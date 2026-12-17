@@ -47,6 +47,7 @@ dependencies = [
  "aai-storage",
  "async-trait",
  "chrono",
+ "curve25519-dalek",
  "data-encoding",
  "getrandom 0.4.4",
  "hmac",
@@ -63,6 +64,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -140,6 +142,23 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "aai-mcp"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-storage",
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -299,10 +318,12 @@ dependencies = [
  "aai-router",
  "aai-runtime",
  "aai-storage",
+ "aai-tasks",
  "async-trait",
  "chrono",
  "serde",
  "serde_json",
+ "sqlx",
  "tempfile",
  "thiserror",
  "tokio",
@@ -807,6 +828,7 @@ dependencies = [
  "fiat-crypto",
  "rustc_version",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]

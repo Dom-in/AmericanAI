@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-18 00:55",
-  "headline": "Failover now works end to end: agent -> router -> gateway, tested with simulated limits and outages.",
+  "updated": "2026-12-18 01:30",
+  "headline": "A task can now be handed to an AI employee, survive a provider limit, and land in review with its result.",
   "lead": [
-    "Connecting organisation + tasks to the runtime so an employee can take a task and work it",
+    "Next: wire organisation data in (real employee profiles), then the app core and desktop screens",
     "Reviewing and committing each agent's crate as it lands"
   ],
   "agents": [
@@ -19,11 +19,6 @@
     {
       "name": "Tool system",
       "task": "Tool registry, permissions, approvals, sandboxed workspace, shell and file tools",
-      "status": "working"
-    },
-    {
-      "name": "Memory",
-      "task": "Six-level memory, keyword + semantic search, dedupe, context assembly",
       "status": "working"
     },
     {
@@ -55,6 +50,11 @@
       "name": "Automation",
       "task": "Schedules, event triggers, conditional workflows, webhooks, run history",
       "status": "working"
+    },
+    {
+      "name": "MCP tools",
+      "task": "Model Context Protocol client so any MCP server's tools can be plugged in",
+      "status": "working"
     }
   ],
   "done": [
@@ -69,10 +69,12 @@
     "Code pushed to private GitHub repo",
     "Model router: explainable selection, failover, context fitting (94 tests)",
     "Task engine: dependencies, evidence-gated completion, scheduler, progress (98 tests)",
-    "End-to-end failover on the real stack: same-provider, cross-provider, outage chain, custom fallback order, wait and resume (9 tests)"
+    "End-to-end failover on the real stack: same-provider, cross-provider, outage chain, custom fallback order, wait and resume (9 tests)",
+    "Memory: scoped memory, keyword + vector search, dedupe, context assembly (57 tests)",
+    "Dispatcher: task -> agent run -> task status, review gate, no duplicate runs (5 tests)"
   ],
   "remaining": [
-    "Connect employees and tasks to agent runs (assignment -> run -> evidence)",
+    "Feed real organisation data (employees, managers, model permissions) into the dispatcher",
     "Integrate tools, memory, communication and Git into the app core",
     "Ten workforce tabs: Overview, Task Board, Tasklist, Agents, Departments, Projects, Activity, Reviews, Reports, AI Resources",
     "Human controls: pause/resume/stop agent, department, project, company",

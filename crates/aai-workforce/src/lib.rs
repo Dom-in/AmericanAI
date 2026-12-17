@@ -2,8 +2,10 @@
 //!
 //! Domain crates do not depend on each other. This crate is where they meet:
 //! it implements the runtime's `ModelClient` over the router and gateway, and
-//! (as the other subsystems land) connects runs to employees, tasks and tools.
+//! connects tasks to agent runs.
 
+mod dispatch;
 mod models;
 
+pub use dispatch::{Dispatcher, EmployeeDirectory, WorkOutcome, WorkerProfile};
 pub use models::{AgentModelPolicy, FallbackEntry, RetryConfig, RoutedModels};

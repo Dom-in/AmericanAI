@@ -15,6 +15,7 @@ members = [
     "crates/aai-bridge",
     "crates/aai-wintest",
     "crates/aai-automation",
+    "crates/aai-mcp",
     "crates/aai-workforce",
     "crates/aai-app",
 ]
@@ -40,6 +41,7 @@ aai-git = { path = "crates/aai-git" }
 aai-bridge = { path = "crates/aai-bridge" }
 aai-wintest = { path = "crates/aai-wintest" }
 aai-automation = { path = "crates/aai-automation" }
+aai-mcp = { path = "crates/aai-mcp" }
 aai-workforce = { path = "crates/aai-workforce" }
 aai-app = { path = "crates/aai-app" }
 
