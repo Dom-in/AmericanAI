@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-17 23:35",
-  "headline": "Building the agent runtime (model switching without losing work)",
+  "updated": "2026-12-18 00:05",
+  "headline": "Runtime done: agents now survive model switches and restarts. Next: wire everything together.",
   "lead": [
-    "Writing aai-runtime engine: run loop, model switching with handover, idempotent tool calls, crash recovery",
-    "Private GitHub repo created (Dom-in/AmericanAI), not pushed yet"
+    "Waiting on crate agents, then integrating router + organisation + tasks + runtime into one working flow",
+    "Writing runtime documentation"
   ],
   "agents": [
     {
@@ -29,7 +29,7 @@
     {
       "name": "Research",
       "task": "Competitor analysis and technology decisions",
-      "status": "working"
+      "status": "done"
     },
     {
       "name": "Tool system",
@@ -54,17 +54,21 @@
     {
       "name": "OpenBot research",
       "task": "Study openbot.run for ideas worth adopting",
-      "status": "working"
+      "status": "done"
     }
   ],
   "done": [
     "Core: typed ids, event bus, approval policy",
     "Storage: SQLite, migrations, event log",
     "Model Gateway: 20 provider kinds, multi-account, live discovery, health and cooldowns",
-    "Gateway contract tests over real HTTP (11 passing)"
+    "Gateway contract tests over real HTTP (11 passing)",
+    "Agent runtime: checkpoints, handover reports, model switching, no duplicated actions, crash recovery (19 tests)",
+    "Per-account default model or Auto",
+    "Research: competitors, technology decisions, OpenBot study",
+    "Roadmap and detailed tasklist",
+    "Private GitHub repo created (not pushed)"
   ],
   "remaining": [
-    "Agent runtime with handover protocol",
     "Wire runtime to router, organisation and tasks",
     "Integrate tools, memory, communication and Git into the app core",
     "Ten workforce tabs: Overview, Task Board, Tasklist, Agents, Departments, Projects, Activity, Reviews, Reports, AI Resources",
