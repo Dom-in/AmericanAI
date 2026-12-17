@@ -1,0 +1,69 @@
+[package]
+name = "aai-wintest"
+description = "AmericanAI real-application testing on Windows: process control, UI Automation, screenshots, monitoring, logs and a test-evidence store."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+# Tiny native Win32 GUI used as the system under test by this crate's own
+# end-to-end tests. Not shipped as product functionality.
+name = "aai-wintest-fixture"
+path = "src/bin/fixture.rs"
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+sqlx.workspace = true
+# `net`: TCP reachability check with a timeout.
+tokio = { workspace = true, features = ["net"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+# PNG encode/decode for screenshots and visual-diff images (pure Rust, small).
+png = "0.18"
+# SHA-256 of evidence files and the machine-name hash. Already in the lockfile via sqlx.
+sha2 = "0.11"
+# Configurable error/panic/exception pattern sets for log scanning. Already in the lockfile.
+regex = "1"
+# Log file path globs (`logs/**/*.log`). Tiny, no dependencies.
+glob = "0.3"
+
+# Raw Win32 + UI Automation COM bindings. One crate covers job objects, window
+# enumeration, GDI capture, UIA, the event log and the test fixture, so the
+# `uiautomation` wrapper (which itself sits on `windows`) would only add a
+# second layer and a second copy of the bindings. Pinned to the release line
+# that shares `windows-core` 0.62 with the rest of the lockfile. Only the
+# feature modules actually used are enabled to keep compile time down.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_EventLog",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "rt-multi-thread", "macros"] }
+
+[lints.rust]
+# `--cfg aai_wintest_stub` compiles the non-Windows code path on Windows so the
+# portable build can be type-checked without a cross toolchain.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(aai_wintest_stub)'] }

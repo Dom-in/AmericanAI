@@ -57,6 +57,15 @@ pub enum EventKind {
     /// An interrupted run was found at startup and prepared for safe resumption.
     AgentRecovered,
     ManagerReassigned,
+    // Work management
+    TaskUpdated,
+    TaskCommented,
+    MilestoneCreated,
+    MilestoneReached,
+    // Automation
+    WorkflowTriggered,
+    WorkflowCompleted,
+    WorkflowFailed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

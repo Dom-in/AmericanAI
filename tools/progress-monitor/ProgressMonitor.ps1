@@ -137,7 +137,7 @@ function Update-View {
         if ($s.agents) {
             $active = @($s.agents | Where-Object { $_.status -eq 'working' }).Count
             Add-Section 'AGENTS' "$active working of $(@($s.agents).Count)"
-            foreach ($a in $s.agents) {
+            foreach ($a in @($s.agents | Where-Object { $_.status -ne 'done' })) {
                 $color = switch ($a.status) { 'working' { '#4DA3FF' } 'done' { '#3FB984' } 'failed' { '#E5604D' } default { '#7C8B9B' } }
                 Add-Row $color "$($a.name) - $($a.status)" $a.task '#E8ECF1'
             }

@@ -12,6 +12,10 @@ members = [
     "crates/aai-memory",
     "crates/aai-comms",
     "crates/aai-git",
+    "crates/aai-bridge",
+    "crates/aai-wintest",
+    "crates/aai-automation",
+    "crates/aai-workforce",
     "crates/aai-app",
 ]
 exclude = ["apps/desktop/src-tauri"]
@@ -33,6 +37,10 @@ aai-tools = { path = "crates/aai-tools" }
 aai-memory = { path = "crates/aai-memory" }
 aai-comms = { path = "crates/aai-comms" }
 aai-git = { path = "crates/aai-git" }
+aai-bridge = { path = "crates/aai-bridge" }
+aai-wintest = { path = "crates/aai-wintest" }
+aai-automation = { path = "crates/aai-automation" }
+aai-workforce = { path = "crates/aai-workforce" }
 aai-app = { path = "crates/aai-app" }
 
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }

@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-18 00:05",
-  "headline": "Runtime done: agents now survive model switches and restarts. Next: wire everything together.",
+  "updated": "2026-12-18 00:55",
+  "headline": "Failover now works end to end: agent -> router -> gateway, tested with simulated limits and outages.",
   "lead": [
-    "Waiting on crate agents, then integrating router + organisation + tasks + runtime into one working flow",
-    "Writing runtime documentation"
+    "Connecting organisation + tasks to the runtime so an employee can take a task and work it",
+    "Reviewing and committing each agent's crate as it lands"
   ],
   "agents": [
     {
@@ -12,24 +12,9 @@
       "status": "working"
     },
     {
-      "name": "Task engine",
-      "task": "Projects, tasks, dependency graph, scheduler, evidence-gated completion",
-      "status": "working"
-    },
-    {
-      "name": "Model router",
-      "task": "Model selection, automatic failover, context fitting, performance stats",
-      "status": "working"
-    },
-    {
       "name": "Desktop app",
       "task": "Tauri + React app: accounts, models, chat, analytics, activity",
       "status": "working"
-    },
-    {
-      "name": "Research",
-      "task": "Competitor analysis and technology decisions",
-      "status": "done"
     },
     {
       "name": "Tool system",
@@ -52,9 +37,24 @@
       "status": "working"
     },
     {
-      "name": "OpenBot research",
-      "task": "Study openbot.run for ideas worth adopting",
-      "status": "done"
+      "name": "Bridge",
+      "task": "Multi-computer: pairing, encrypted transport, task leases, remote models, reconnection",
+      "status": "working"
+    },
+    {
+      "name": "App testing",
+      "task": "Windows automation: launch apps, UI control, screenshots, logs, test evidence",
+      "status": "working"
+    },
+    {
+      "name": "Task management",
+      "task": "Milestones, extra statuses, time tracking, task timeline, dependency override",
+      "status": "working"
+    },
+    {
+      "name": "Automation",
+      "task": "Schedules, event triggers, conditional workflows, webhooks, run history",
+      "status": "working"
     }
   ],
   "done": [
@@ -66,20 +66,22 @@
     "Per-account default model or Auto",
     "Research: competitors, technology decisions, OpenBot study",
     "Roadmap and detailed tasklist",
-    "Private GitHub repo created (not pushed)"
+    "Code pushed to private GitHub repo",
+    "Model router: explainable selection, failover, context fitting (94 tests)",
+    "Task engine: dependencies, evidence-gated completion, scheduler, progress (98 tests)",
+    "End-to-end failover on the real stack: same-provider, cross-provider, outage chain, custom fallback order, wait and resume (9 tests)"
   ],
   "remaining": [
-    "Wire runtime to router, organisation and tasks",
+    "Connect employees and tasks to agent runs (assignment -> run -> evidence)",
     "Integrate tools, memory, communication and Git into the app core",
     "Ten workforce tabs: Overview, Task Board, Tasklist, Agents, Departments, Projects, Activity, Reviews, Reports, AI Resources",
     "Human controls: pause/resume/stop agent, department, project, company",
     "Notifications and global search",
     "Task board, agents, departments, projects, reviews, reports screens",
     "CEO planning: objective to project to tasks",
-    "Bridge (multi-computer)",
-    "Real application testing (Windows automation)",
     "Self-improvement and skills",
     "Marketplace",
-    "Installer and auto-update"
+    "Installer and auto-update",
+    "Integrate Bridge and app testing into the app core"
   ]
 }

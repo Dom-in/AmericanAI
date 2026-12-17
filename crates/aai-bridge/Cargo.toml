@@ -1,0 +1,48 @@
+[package]
+name = "aai-bridge"
+description = "AmericanAI Bridge: paired, grant-checked, lease-fenced cooperation between installations."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["os-keystore"]
+# Device private key in the OS credential store (Windows Credential Manager).
+# Same `keyring` version and features as aai-gateway, so it adds no build work.
+os-keystore = ["dep:keyring"]
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+sqlx.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "rt", "signal"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+uuid.workspace = true
+# Noise Protocol Framework (XX, X25519 / ChaCha20-Poly1305 / BLAKE2s): the
+# mutually authenticated, encrypted channel of the TCP transport.
+snow = "0.10"
+# SHA-256 for file-transfer integrity; HMAC-SHA-256 for the pairing proof.
+sha2 = "0.11"
+hmac = "0.13"
+# OS randomness for pairing codes and reconnection jitter.
+getrandom = "0.4"
+# Constant-size base32 / base64 / hex encodings (tickets, chunk payloads, keys).
+data-encoding = "2.11"
+# Short critical sections around in-memory session state.
+parking_lot = "0.12"
+# CPU / RAM / disk figures for the real ResourceProbe.
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+keyring = { version = "3.6", features = ["windows-native"], optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[bin]]
+name = "aai-bridge-node"
+path = "src/bin/aai-bridge-node.rs"
+required-features = ["os-keystore"]
