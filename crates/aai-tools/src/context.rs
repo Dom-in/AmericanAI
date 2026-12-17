@@ -1,0 +1,97 @@
+//! Per-invocation context handed to the gatekeeper and to tools.
+
+use crate::descriptor::PermissionSet;
+use crate::workspace::Workspace;
+use aai_core::ApprovalPolicy;
+use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+use tokio_util::sync::CancellationToken;
+
+/// Who is calling, where, and under which rules.
+///
+/// The context is built by the runtime from stored state (the employee's
+/// granted permissions, the company's policy). Nothing in it is ever derived
+/// from model output.
+#[derive(Debug, Clone)]
+pub struct ToolContext {
+    pub run_id: RunId,
+    pub employee_id: EmployeeId,
+    pub task_id: Option<TaskId>,
+    pub company_id: Option<CompanyId>,
+    /// The sandbox all file and process tools are confined to.
+    pub workspace: Workspace,
+    /// Permissions granted to the employee.
+    pub permissions: PermissionSet,
+    /// The company's approval policy.
+    pub approval_policy: ApprovalPolicy,
+    /// Shared emergency-stop flag; while set, every invocation is denied.
+    pub emergency_stop: Arc<AtomicBool>,
+    /// Cancels the running tool (and kills its process tree) when triggered.
+    pub cancel: CancellationToken,
+    /// Optional tighter bound than the tool's declared timeout.
+    pub timeout: Option<Duration>,
+}
+
+impl ToolContext {
+    /// A context with no permissions, the default approval policy and no task/company.
+    pub fn new(run_id: RunId, employee_id: EmployeeId, workspace: Workspace) -> Self {
+        Self {
+            run_id,
+            employee_id,
+            task_id: None,
+            company_id: None,
+            workspace,
+            permissions: PermissionSet::new(),
+            approval_policy: ApprovalPolicy::default(),
+            emergency_stop: Arc::new(AtomicBool::new(false)),
+            cancel: CancellationToken::new(),
+            timeout: None,
+        }
+    }
+
+    pub fn with_task(mut self, task_id: TaskId) -> Self {
+        self.task_id = Some(task_id);
+        self
+    }
+
+    pub fn with_company(mut self, company_id: CompanyId) -> Self {
+        self.company_id = Some(company_id);
+        self
+    }
+
+    pub fn with_permissions(mut self, permissions: PermissionSet) -> Self {
+        self.permissions = permissions;
+        self
+    }
+
+    pub fn with_policy(mut self, policy: ApprovalPolicy) -> Self {
+        self.approval_policy = policy;
+        self
+    }
+
+    /// Share an application-wide emergency-stop flag.
+    pub fn with_emergency_stop(mut self, flag: Arc<AtomicBool>) -> Self {
+        self.emergency_stop = flag;
+        self
+    }
+
+    pub fn with_cancel(mut self, cancel: CancellationToken) -> Self {
+        self.cancel = cancel;
+        self
+    }
+
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = Some(timeout);
+        self
+    }
+
+    pub fn emergency_stopped(&self) -> bool {
+        self.emergency_stop.load(Ordering::SeqCst)
+    }
+
+    pub fn has_permission(&self, permission: &str) -> bool {
+        self.permissions.has(permission)
+    }
+}

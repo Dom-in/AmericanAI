@@ -1,0 +1,54 @@
+//! The trait every tool implements.
+
+use crate::context::ToolContext;
+use crate::descriptor::ToolDescriptor;
+use crate::error::ToolError;
+use crate::output::ToolOutput;
+use aai_core::RiskLevel;
+use async_trait::async_trait;
+
+/// Call-specific facts a tool reports to the gatekeeper *before* running.
+///
+/// The gatekeeper combines this with the static descriptor: the effective risk
+/// is the higher of the two, and every extra permission must also be held.
+/// A tool can therefore make a particular call stricter, never laxer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallAssessment {
+    pub risk: RiskLevel,
+    /// Permissions required for this call in addition to the descriptor's.
+    pub extra_permissions: Vec<String>,
+    /// One-line, human-readable description of the action for approvals and
+    /// audit. Must not contain secrets or file contents.
+    pub summary: String,
+}
+
+/// A capability an AI employee can use. Implementations do the work only;
+/// permissions, approvals, timeouts, audit and truncation are enforced by
+/// [`crate::ToolRegistry::invoke`], which is the only intended caller of `execute`.
+#[async_trait]
+pub trait Tool: Send + Sync + 'static {
+    fn descriptor(&self) -> &ToolDescriptor;
+
+    /// Inspect already schema-validated arguments and report the call's real
+    /// risk and extra permission needs. Returning an error refuses the call.
+    /// Must be cheap and free of side effects.
+    fn assess(
+        &self,
+        _ctx: &ToolContext,
+        _args: &serde_json::Value,
+    ) -> Result<CallAssessment, ToolError> {
+        let d = self.descriptor();
+        Ok(CallAssessment {
+            risk: d.risk,
+            extra_permissions: Vec::new(),
+            summary: d.id.clone(),
+        })
+    }
+
+    /// Do the work. Arguments have been validated against the descriptor's schema.
+    async fn execute(
+        &self,
+        ctx: &ToolContext,
+        args: serde_json::Value,
+    ) -> Result<ToolOutput, ToolError>;
+}

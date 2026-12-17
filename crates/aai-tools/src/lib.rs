@@ -1,0 +1,47 @@
+//! AmericanAI Universal Tool System.
+//!
+//! Tools are how AI employees do real work: read and change project files,
+//! run builds, fetch documentation. This crate owns the registry of tools and,
+//! more importantly, the *gatekeeper* in front of them. A model can request
+//! any tool with any arguments; whether anything happens is decided here, in
+//! code, outside the model:
+//!
+//! 1. the tool must exist,
+//! 2. the employee must hold the tool's permission,
+//! 3. the arguments must satisfy the tool's declared JSON schema,
+//! 4. the company's [`aai_core::ApprovalPolicy`] (and the emergency stop)
+//!    decides between deny, hold for human approval, and run,
+//! 5. a run is bounded by a timeout and confined to the project [`Workspace`],
+//! 6. every attempt is written to the audit log.
+//!
+//! Entry points: build a [`ToolRegistry`], call [`register_builtins`], then
+//! [`ToolRegistry::invoke`] with a [`ToolContext`]. Humans decide held calls
+//! through [`ToolRegistry::approvals`]; an approved call is executed exactly
+//! once with [`ToolRegistry::invoke_approved`].
+
+pub mod approval;
+pub mod audit;
+pub mod builtin;
+pub mod context;
+pub mod descriptor;
+pub mod error;
+pub mod output;
+pub mod process;
+pub mod registry;
+pub mod schema;
+pub mod tool;
+pub mod workspace;
+
+pub use approval::{ApprovalId, ApprovalRequest, ApprovalStatus, ApprovalStore, args_digest};
+pub use audit::{AuditDecision, AuditLog, AuditOutcome, AuditRecord};
+pub use builtin::{BuiltinConfig, CommandClass, ProgramRule, ShellPolicy, register_builtins};
+pub use context::ToolContext;
+pub use descriptor::{
+    Effect, ExecEnvironment, PermissionSet, ResourceLimits, ToolDescriptor, perm,
+};
+pub use error::ToolError;
+pub use output::{InvocationId, ToolFailure, ToolOutput, ToolResult, ToolStatus};
+pub use registry::ToolRegistry;
+pub use tokio_util::sync::CancellationToken;
+pub use tool::{CallAssessment, Tool};
+pub use workspace::{Access, ResolvedPath, Workspace};
