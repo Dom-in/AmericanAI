@@ -6,6 +6,10 @@
 
 mod dispatch;
 mod models;
+mod org;
+mod tools;
 
-pub use dispatch::{Dispatcher, EmployeeDirectory, WorkOutcome, WorkerProfile};
+pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
+pub use tools::{RegistryTools, permissions_for};
+pub use org::OrgStaff;
 pub use models::{AgentModelPolicy, FallbackEntry, RetryConfig, RoutedModels};

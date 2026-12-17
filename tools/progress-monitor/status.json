@@ -1,19 +1,14 @@
 {
-  "updated": "2026-12-18 03:10",
-  "headline": "A task can now be handed to an AI employee, survive a provider limit, and land in review with its result.",
+  "updated": "2026-12-18 03:55",
+  "headline": "AI employees from a real company can now be picked for a task by skill, work it on any available model, and use real tools under their permissions.",
   "lead": [
-    "Next: wire organisation data in (real employee profiles), then the app core and desktop screens",
-    "Reviewing and committing each agent's crate as it lands"
+    "Next: background worker that runs assigned tasks continuously and resumes waiting work",
+    "Then wiring everything into the app core for the desktop screens"
   ],
   "agents": [
     {
       "name": "Desktop app",
       "task": "Tauri + React app: accounts, models, chat, analytics, activity",
-      "status": "working"
-    },
-    {
-      "name": "Tool system",
-      "task": "Tool registry, permissions, approvals, sandboxed workspace, shell and file tools",
       "status": "working"
     },
     {
@@ -95,11 +90,11 @@
     "Organisation: companies, departments, hierarchy, 4 company templates, recruitment rules (95 tests)",
     "Communication: channels, task discussion, inbox, escalation, notifications (90 tests)",
     "UI direction brief from the OpenBot study (ideas only; their code is non-commercial licensed)",
-    "Knowledge graph of the project built with Graphify (8,068 nodes)"
+    "Knowledge graph of the project built with Graphify (8,068 nodes)",
+    "Tool system: permissions, approvals, audit, sandboxed file/shell/build/web tools (105 tests)",
+    "Employees use real tools in agent runs: permission-checked, sandboxed, risky actions held for approval (19 workforce tests)"
   ],
   "remaining": [
-    "Feed real organisation data (employees, managers, model permissions) into the dispatcher",
-    "Integrate tools, memory, communication and Git into the app core",
     "Ten workforce tabs: Overview, Task Board, Tasklist, Agents, Departments, Projects, Activity, Reviews, Reports, AI Resources",
     "Human controls: pause/resume/stop agent, department, project, company",
     "Notifications and global search",

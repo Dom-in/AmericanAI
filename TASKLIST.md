@@ -69,7 +69,7 @@ P2 (important), P3 (later).
 | A-09 | Pause, step limit, single-executor guard | P0 | A-01 | aai-runtime | Completed | Pause between steps; runaway stopped; no double execution | 3 tests |
 | A-10 | Wait for resources and resume | P0 | A-04 | aai-runtime | Completed | No busy loop; resumes from checkpoint | `waits_when_no_compatible_model...` |
 | A-11 | Router adapter implementing `ModelClient` | P0 | R-02, A-04 | aai-workforce | Completed | Runtime drives real router and gateway | End-to-end failover tests with mock providers |
-| A-12 | Tool registry adapter implementing `ToolExecutor` | P0 | T-01, A-05 | aai-app | Planned | Permissions and approvals enforced on agent tool calls | Integration test |
+| A-12 | Tool registry adapter implementing `ToolExecutor` | P0 | T-01, A-05 | aai-workforce | Completed | Permissions and approvals enforced on agent tool calls | Integration test |
 | A-13 | Persistent activation queue and worker pool | P0 | A-11 | aai-app | Planned | Concurrency limits; restart resumes queue; one executor per task | Integration test |
 | A-14 | Manager notifications on handover | P1 | A-03, C-01 | aai-app | Planned | Manager receives a handover notice in their inbox | Integration test |
 | A-15 | Task comments and memory in agent context | P1 | A-07, C-01, M-01 | aai-app | Planned | Replacement model sees task discussion and relevant memory | Integration test |
@@ -130,10 +130,10 @@ P2 (important), P3 (later).
 
 | ID | Title | Pri | Depends | Component | Status | Acceptance criteria | Tests |
 |----|-------|-----|---------|-----------|--------|---------------------|-------|
-| T-01 | Tool registry, permissions, risk levels | P0 | F-03 | aai-tools | In progress | Permission checked in code before any execution | Tool tests |
-| T-02 | Approval requests | P0 | T-01 | aai-tools | In progress | Approved runs exactly once; rejected never runs | Tool tests |
-| T-03 | Workspace sandbox | P0 | T-01 | aai-tools | In progress | Every path-escape variant rejected | Tool tests |
-| T-04 | File, shell, HTTP, toolchain tools | P0 | T-03 | aai-tools | In progress | Timeouts kill the process tree; secrets scrubbed from environment; SSRF blocked | Tool tests |
+| T-01 | Tool registry, permissions, risk levels | P0 | F-03 | aai-tools | Completed | Permission checked in code before any execution | Tool tests |
+| T-02 | Approval requests | P0 | T-01 | aai-tools | Completed | Approved runs exactly once; rejected never runs | Tool tests |
+| T-03 | Workspace sandbox | P0 | T-01 | aai-tools | Completed | Every path-escape variant rejected | Tool tests |
+| T-04 | File, shell, HTTP, toolchain tools | P0 | T-03 | aai-tools | Completed | Timeouts kill the process tree; secrets scrubbed from environment; SSRF blocked | Tool tests |
 | D-01 | Local Git wrapper and worktrees | P0 | F-04 | aai-git | In progress | Parallel agents on isolated worktrees; overlap detected | Git tests in temp repos |
 | D-02 | Repository policy engine | P0 | D-01 | aai-git | In progress | Blocked paths, keywords with exclusions, secret detection | Git tests |
 | D-03 | GitHub provider | P0 | D-01 | aai-git | In progress | Issues, pull requests, checks; rate limits handled | Loopback server tests |

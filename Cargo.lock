@@ -450,6 +450,7 @@ dependencies = [
  "aai-runtime",
  "aai-storage",
  "aai-tasks",
+ "aai-tools",
  "async-trait",
  "chrono",
  "serde",

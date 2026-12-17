@@ -33,6 +33,14 @@ pub trait EmployeeDirectory: Send + Sync {
     async fn profile(&self, employee: EmployeeId) -> CoreResult<Option<WorkerProfile>>;
 }
 
+/// Sets up what a run needs before it is activated (for example its tool grant).
+#[async_trait]
+pub trait RunPreparer: Send + Sync {
+    async fn prepare(&self, run: &Run) -> CoreResult<()>;
+    /// The activation has ended, in whatever state.
+    async fn finished(&self, _run: &Run) {}
+}
+
 #[derive(Debug, Clone)]
 pub struct WorkOutcome {
     pub task: Task,
@@ -48,11 +56,17 @@ pub struct Dispatcher {
     tasks: TaskService,
     engine: Engine,
     directory: Arc<dyn EmployeeDirectory>,
+    preparer: Option<Arc<dyn RunPreparer>>,
 }
 
 impl Dispatcher {
     pub fn new(tasks: TaskService, engine: Engine, directory: Arc<dyn EmployeeDirectory>) -> Self {
-        Self { tasks, engine, directory }
+        Self { tasks, engine, directory, preparer: None }
+    }
+
+    pub fn with_preparer(mut self, preparer: Arc<dyn RunPreparer>) -> Self {
+        self.preparer = Some(preparer);
+        self
     }
 
     /// The unfinished run for a task, if there is one. At most one exists:
@@ -87,7 +101,16 @@ impl Dispatcher {
             self.tasks.transition(task_id, Transition::to(TaskStatus::InProgress)).await?;
         }
 
-        let report = self.engine.run(run_id).await?;
+        if let Some(p) = &self.preparer {
+            p.prepare(&self.engine.store().get(run_id).await?).await?;
+        }
+        let ran = self.engine.run(run_id).await;
+        if let Some(p) = &self.preparer {
+            if let Ok(r) = &ran {
+                p.finished(&r.run).await;
+            }
+        }
+        let report = ran?;
         let task = self.settle(task_id, &report.run).await?;
         Ok(WorkOutcome { task, run: report.run, model_switches: report.switches.len(), resumed })
     }
