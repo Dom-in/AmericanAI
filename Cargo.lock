@@ -22,9 +22,16 @@ dependencies = [
 name = "aai-app"
 version = "0.1.0"
 dependencies = [
+ "aai-comms",
  "aai-core",
  "aai-gateway",
+ "aai-org",
+ "aai-router",
+ "aai-runtime",
  "aai-storage",
+ "aai-tasks",
+ "aai-tools",
+ "aai-workforce",
  "async-trait",
  "chrono",
  "futures",
@@ -279,6 +286,7 @@ name = "aai-planner"
 version = "0.1.0"
 dependencies = [
  "aai-core",
+ "aai-gateway",
  "aai-storage",
  "async-trait",
  "chrono",
@@ -289,6 +297,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

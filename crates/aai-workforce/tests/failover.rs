@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 struct World {
+    db: Db,
     gw: Gateway,
     engine: Engine,
 }
@@ -27,7 +28,7 @@ async fn world() -> World {
     let models = RoutedModels::new(&db, router).with_retry(RetryConfig { max_retries: 2, base_delay: Duration::ZERO, max_delay: Duration::ZERO, max_retry_after: Duration::from_secs(1) });
     let never_pause = |_: &Run| None::<String>;
     let engine = Engine::new(&db, bus, Arc::new(models), Arc::new(NoTools), Arc::new(never_pause), EngineConfig::default());
-    World { gw, engine }
+    World { db, gw, engine }
 }
 
 impl World {
@@ -287,4 +288,19 @@ async fn many_agents_fail_over_at_once() {
     }
     assert_eq!(b.requests().len(), 10, "each agent finished exactly once on the fallback");
     assert!(a.requests().len() <= 10, "no agent retried the limited account");
+}
+
+#[tokio::test]
+async fn the_owners_default_fallback_order_applies_when_an_employee_has_none() {
+    let w = world().await;
+    let (a, ma) = w.account("Claude", 1, MockProvider::new(&["claude"])).await;
+    let (b, mb) = w.account("Gemini", 2, MockProvider::new(&["gemini"])).await;
+    // Without an order, priority 1 (Claude) would be chosen first.
+    aai_workforce::set_default_fallback_order(&w.db, &[FallbackEntry { account_id: b, model_id: None }, FallbackEntry { account_id: a, model_id: None }]).await.unwrap();
+    mb.push(MockStep::Text("done".into()));
+    let run = w.start("Write the docs", json!(null)).await;
+    let report = w.engine.run(run).await.unwrap();
+    assert_eq!(report.run.status, AgentStatus::Completed);
+    assert_eq!(mb.requests().len(), 1);
+    assert!(ma.requests().is_empty());
 }

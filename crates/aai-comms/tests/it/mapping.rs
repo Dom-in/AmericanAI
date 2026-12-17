@@ -157,6 +157,8 @@ fn agent_failed_and_blocked() {
         json!({"employee_id": employee, "approval_required": true, "reason": "wants to delete the staging database"}),
         json!({"employee_id": employee, "blocked_on": "approval"}),
         json!({"employee_id": employee, "status": "waiting_for_approval"}),
+        // Exactly what aai-tools publishes when it holds a call.
+        json!({"reason": "tool_approval_required", "approval_id": "0193f0c2-0000-7000-8000-000000000000", "tool": "fs.delete", "risk": "high", "employee_id": employee}),
     ] {
         let n = must(EventKind::AgentBlocked, "Ada needs approval", payload);
         assert_eq!(

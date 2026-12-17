@@ -367,8 +367,10 @@ impl Payload<'_> {
             .iter()
             .any(|k| self.0.get(k).and_then(Value::as_bool) == Some(true));
         let stated = self
-            .text(&["blocked_on", "reason_kind", "kind", "status"])
+            .text(&["blocked_on", "reason_kind", "kind", "status", "reason"])
             .is_some_and(|s| s.to_ascii_lowercase().contains("approval"));
-        flag || stated
+        // The tool registry's held calls carry an approval id.
+        let held = self.0.get("approval_id").is_some_and(|v| !v.is_null());
+        flag || stated || held
     }
 }

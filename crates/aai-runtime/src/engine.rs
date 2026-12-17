@@ -221,7 +221,7 @@ impl Engine {
 
             let handover = if run.state.pending_handover { self.store.handovers(run.id).await?.pop() } else { None };
             let (req, _omitted) = build_request(&run, &transcript, tools, handover.as_ref(), self.cfg.budget);
-            let ctx = CallContext { employee_id: Some(run.employee_id), task_id: run.task_id, purpose: Some("agent_run".into()) };
+            let ctx = CallContext { employee_id: Some(run.employee_id), task_id: run.task_id, purpose: Some(run.state.needs.task_kind.clone().unwrap_or_else(|| "agent_run".into())) };
 
             match self.models.call(&model, &req, &ctx).await {
                 Ok(resp) => {
@@ -254,7 +254,11 @@ impl Engine {
                         break;
                     }
                     let reason = match f.kind {
-                        FailureKind::AccountUnavailable => HandoverReason::UsageLimit { detail: f.message.clone() },
+                        // Only limits are usage limits; a revoked key or missing
+                        // credential makes the account unavailable for another reason.
+                        FailureKind::AccountUnavailable if matches!(f.code.as_str(), "rate_limited" | "quota_exhausted" | "budget_exceeded") => {
+                            HandoverReason::UsageLimit { detail: f.message.clone() }
+                        }
                         FailureKind::ModelIncompatible => HandoverReason::ModelIncompatible { detail: f.message.clone() },
                         _ => HandoverReason::ProviderUnavailable { detail: f.message.clone() },
                     };
@@ -487,6 +491,8 @@ const ACTIVE: &[AgentStatus] = &[
     AgentStatus::Testing,
     AgentStatus::Reviewing,
     AgentStatus::SwitchingModel,
+    // A crash after recovery but before the next step leaves a run here.
+    AgentStatus::Recovering,
 ];
 
 fn report(run: Run, act: Activation) -> RunReport {

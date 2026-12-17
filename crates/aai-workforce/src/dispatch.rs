@@ -26,6 +26,8 @@ pub struct WorkerProfile {
     pub model_policy: serde_json::Value,
     /// Whether this employee works with tools.
     pub uses_tools: bool,
+    /// Whether this employee's work needs a model that can see images.
+    pub needs_vision: bool,
 }
 
 #[async_trait]
@@ -129,7 +131,7 @@ impl Dispatcher {
                 task_id: Some(task.id),
                 objective: objective(task),
                 identity: AgentIdentity { name: profile.name, title: profile.title, instructions: profile.instructions },
-                needs: ModelNeeds { tools: profile.uses_tools, vision: false, task_kind: task.spec.kind.clone(), policy: profile.model_policy },
+                needs: ModelNeeds { tools: profile.uses_tools, vision: profile.needs_vision, task_kind: task.spec.kind.clone(), policy: profile.model_policy },
             })
             .await?;
         Ok(run.id)

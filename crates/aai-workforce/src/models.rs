@@ -59,8 +59,13 @@ impl Default for RetryConfig {
     }
 }
 
+/// Settings key for the owner's default fallback chain, used by every
+/// employee whose own policy does not set one.
+pub const DEFAULT_FALLBACK_ORDER_KEY: &str = "routing.fallback_order";
+
 #[derive(Clone)]
 pub struct RoutedModels {
+    db: aai_storage::Db,
     router: Router,
     gateway: Gateway,
     stats: aai_router::StatsRepo,
@@ -70,7 +75,7 @@ pub struct RoutedModels {
 impl RoutedModels {
     pub fn new(db: &aai_storage::Db, router: Router) -> Self {
         let gateway = router.gateway().clone();
-        Self { router, gateway, stats: aai_router::StatsRepo::new(db.pool().clone()), retry: RetryConfig::default() }
+        Self { db: db.clone(), router, gateway, stats: aai_router::StatsRepo::new(db.pool().clone()), retry: RetryConfig::default() }
     }
 
     pub fn with_retry(mut self, retry: RetryConfig) -> Self {
@@ -78,12 +83,17 @@ impl RoutedModels {
         self
     }
 
-    fn policy(needs: &ModelNeeds) -> Result<AgentModelPolicy, ModelFailure> {
-        if needs.policy.is_null() {
-            return Ok(AgentModelPolicy::default());
+    async fn policy(&self, needs: &ModelNeeds) -> Result<AgentModelPolicy, ModelFailure> {
+        let mut policy: AgentModelPolicy = if needs.policy.is_null() {
+            AgentModelPolicy::default()
+        } else {
+            serde_json::from_value(needs.policy.clone())
+                .map_err(|e| ModelFailure::new(FailureKind::Fatal, "invalid_policy", format!("the agent's model policy is invalid: {e}")))?
+        };
+        if policy.fallback_order.is_empty() {
+            policy.fallback_order = default_fallback_order(&self.db).await?;
         }
-        serde_json::from_value(needs.policy.clone())
-            .map_err(|e| ModelFailure::new(FailureKind::Fatal, "invalid_policy", format!("the agent's model policy is invalid: {e}")))
+        Ok(policy)
     }
 
     async fn routing_request(&self, needs: &ModelNeeds, policy: &AgentModelPolicy) -> Result<RoutingRequest, ModelFailure> {
@@ -111,6 +121,20 @@ impl RoutedModels {
     }
 }
 
+/// The owner's default fallback chain (empty when none is set).
+pub async fn default_fallback_order(db: &aai_storage::Db) -> Result<Vec<FallbackEntry>, ModelFailure> {
+    db.settings()
+        .get::<Vec<FallbackEntry>>(DEFAULT_FALLBACK_ORDER_KEY)
+        .await
+        .map(Option::unwrap_or_default)
+        .map_err(|e| ModelFailure::new(FailureKind::Fatal, "invalid_policy", format!("the default fallback order could not be read: {e}")))
+}
+
+/// Save the owner's default fallback chain. An empty list removes it.
+pub async fn set_default_fallback_order(db: &aai_storage::Db, order: &[FallbackEntry]) -> Result<(), aai_storage::StorageError> {
+    db.settings().set(DEFAULT_FALLBACK_ORDER_KEY, &order).await
+}
+
 fn position(order: &[FallbackEntry], account: AccountId, model: &str) -> Option<usize> {
     order.iter().position(|e| e.account_id == account && e.model_id.as_deref().is_none_or(|m| m == model))
 }
@@ -118,7 +142,7 @@ fn position(order: &[FallbackEntry], account: AccountId, model: &str) -> Option<
 #[async_trait]
 impl ModelClient for RoutedModels {
     async fn select(&self, needs: &ModelNeeds, _estimated_tokens: u32, exclude: &[ModelRef]) -> Result<ModelRef, ModelFailure> {
-        let policy = Self::policy(needs)?;
+        let policy = self.policy(needs).await?;
         let req = self.routing_request(needs, &policy).await?;
         let explanation = self.router.explain(&req).await.map_err(|e| ModelFailure::new(FailureKind::NoRoute, "no_route", e.to_string()))?;
 

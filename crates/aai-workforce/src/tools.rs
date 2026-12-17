@@ -49,6 +49,13 @@ pub fn permissions_for(org_tools: &[String]) -> PermissionSet {
     set
 }
 
+/// Role-level grants that no tool implements yet (for example `git` or
+/// `web.search`), so that the app can show them as granted but unavailable
+/// rather than implying the employee can use them.
+pub fn unbacked_tools(org_tools: &[String]) -> Vec<String> {
+    org_tools.iter().filter(|t| permissions_for(std::slice::from_ref(*t)).iter().next().is_none()).cloned().collect()
+}
+
 /// [`ToolExecutor`] over the tool registry.
 pub struct RegistryTools {
     registry: Arc<ToolRegistry>,

@@ -26,6 +26,7 @@ impl EmployeeDirectory for Staff {
             instructions: "Write tests first.".into(),
             model_policy: json!(null),
             uses_tools: true,
+            needs_vision: false,
         }))
     }
 }

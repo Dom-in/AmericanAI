@@ -9,13 +9,32 @@ license.workspace = true
 aai-core.workspace = true
 aai-storage.workspace = true
 sqlx.workspace = true
-tokio.workspace = true
+# "net" is needed for tokio::net::lookup_host (the system resolver behind the SSRF check).
+tokio = { workspace = true, features = ["net"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
 async-trait.workspace = true
+uuid.workspace = true
+# HTTP client. Workspace features only (json, stream, rustls): deliberately no
+# `cookies` and no automatic decompression, see README "Boundaries".
+reqwest.workspace = true
+# WHATWG URL parsing: the same normalisation browsers apply (e.g. `http://0x7f.1/`
+# becomes 127.0.0.1), which the SSRF checks rely on. Already in the tree via reqwest.
+url = "2.5"
+# html5ever-based DOM (the Servo project's spec-compliant HTML5 parser). Hidden-text
+# stripping must see the tree a browser would build, so a real HTML5 parser is required.
+scraper = { version = "0.29", default-features = false }
+# SHA-256 content hashes for provenance and citations. Already in the tree via sqlx.
+sha2 = "0.11"
+# gzip decoding with an explicit output cap (decompression-bomb limit). Pure-Rust backend.
+flate2 = "1.1"
 
 [dev-dependencies]
 tempfile.workspace = true
+axum = "0.8"
+# Streaming (chunked) response bodies for the size-limit tests.
+futures.workspace = true
+tokio = { workspace = true, features = ["net"] }

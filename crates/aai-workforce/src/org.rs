@@ -5,6 +5,7 @@ use crate::models::AgentModelPolicy;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_org::{Employee, EmploymentStatus, OrgError, OrgService};
+use aai_router::Complexity;
 use aai_tasks::scheduler::{Candidate, WorkforceView};
 use async_trait::async_trait;
 
@@ -31,15 +32,13 @@ impl EmployeeDirectory for OrgStaff {
         // Tools the employee may use right now: their own permissions within
         // the company's ceiling, and none while suspended or retired.
         let tools = self.org.effective_tools(employee).await.map_err(CoreError::from)?;
-        let policy = AgentModelPolicy {
-            policy_id: e.profile.model_policy.allow_local_only.then(|| "local_only".to_string()),
-            ..Default::default()
-        };
+        let policy = model_policy(&e.profile.model_policy);
         Ok(Some(WorkerProfile {
             employee_id: e.id,
             instructions: instructions(&e),
             model_policy: serde_json::to_value(policy).map_err(|err| CoreError::Internal(err.to_string()))?,
             uses_tools: e.profile.model_policy.requires_tools && !tools.is_empty(),
+            needs_vision: e.profile.model_policy.requires_vision,
             name: e.name,
             title: e.title,
         }))
@@ -75,6 +74,28 @@ impl WorkforceView for OrgStaff {
         }
         Ok(out)
     }
+}
+
+/// The employee's stored model policy as routing preferences.
+///
+/// Not carried over, because the router has no equivalent yet:
+/// `requires_long_context` (the runtime fits context to whichever model is
+/// chosen) and `max_cost_per_task_usd` (a per-task budget; the router only
+/// caps the cost of a single request, and using that would misstate it).
+pub fn model_policy(p: &aai_org::ModelPolicy) -> AgentModelPolicy {
+    let mut policy = AgentModelPolicy {
+        complexity: Some(match p.preferred_tier {
+            0 | 1 => Complexity::Trivial,
+            2 => Complexity::Simple,
+            3 => Complexity::Moderate,
+            4 => Complexity::Complex,
+            _ => Complexity::Frontier,
+        }),
+        ..Default::default()
+    };
+    policy.preferences.local_only = p.allow_local_only;
+    policy.preferences.preferred_models = p.preferred_models.clone();
+    policy
 }
 
 /// Role instructions assembled from the employee's stored profile.

@@ -65,3 +65,13 @@ async fn scheduler_picks_a_skilled_employee_who_then_does_the_task() {
     assert!(proposals.iter().all(|p| p.employee != pick.employee));
     let _ = again;
 }
+
+#[test]
+fn an_employees_stored_model_policy_reaches_the_router() {
+    let p = aai_org::ModelPolicy { preferred_tier: 5, allow_local_only: true, preferred_models: vec!["qwen3".into()], ..Default::default() };
+    let m = aai_workforce::model_policy(&p);
+    assert_eq!(m.complexity, Some(aai_router::Complexity::Frontier));
+    assert!(m.preferences.local_only);
+    assert_eq!(m.preferences.preferred_models, vec!["qwen3".to_string()]);
+    assert_eq!(aai_workforce::unbacked_tools(&["git".into(), "fs.read".into(), "web.search".into()]), vec!["git".to_string(), "web.search".to_string()]);
+}

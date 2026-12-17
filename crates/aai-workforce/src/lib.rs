@@ -10,6 +10,6 @@ mod org;
 mod tools;
 
 pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
-pub use tools::{RegistryTools, permissions_for};
-pub use org::OrgStaff;
-pub use models::{AgentModelPolicy, FallbackEntry, RetryConfig, RoutedModels};
+pub use tools::{RegistryTools, permissions_for, unbacked_tools};
+pub use org::{OrgStaff, model_policy};
+pub use models::{AgentModelPolicy, DEFAULT_FALLBACK_ORDER_KEY, FallbackEntry, RetryConfig, RoutedModels, default_fallback_order, set_default_fallback_order};
