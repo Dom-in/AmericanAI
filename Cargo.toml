@@ -3,6 +3,11 @@ resolver = "3"
 members = [
     "crates/aai-core",
     "crates/aai-storage",
+    "crates/aai-gateway",
+    "crates/aai-router",
+    "crates/aai-org",
+    "crates/aai-tasks",
+    "crates/aai-app",
 ]
 exclude = ["apps/desktop/src-tauri"]
 
@@ -10,8 +15,6 @@ exclude = ["apps/desktop/src-tauri"]
 version = "0.1.0"
 edition = "2024"
 license = "Proprietary"
-authors = ["AmericanAI"]
-rust-version = "1.85"
 
 [workspace.dependencies]
 aai-core = { path = "crates/aai-core" }

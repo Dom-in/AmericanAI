@@ -1,0 +1,34 @@
+//! AmericanAI Universal Model Gateway.
+//!
+//! Every model request in the system passes through [`Gateway`]. It owns
+//! provider accounts and their credentials, the live model registry, health
+//! tracking and usage recording. Agents never talk to a provider directly and
+//! never see a credential.
+//!
+//! Layering: `types` (neutral request/response) ← `providers` (wire adapters)
+//! ← `gateway` (accounts, registry, usage). Choosing *which* account and model
+//! to use, and falling back between them, is the job of the `aai-router` crate.
+
+pub mod accounts;
+pub mod catalog;
+pub mod error;
+pub mod gateway;
+mod http;
+pub mod provider;
+pub mod providers;
+pub mod registry;
+pub mod secrets;
+mod sse;
+pub mod types;
+pub mod usage;
+
+pub use accounts::{AccountHealth, AuthMethod, HealthStatus, ProviderAccount};
+pub use catalog::{Protocol, ProviderDescriptor, ProviderKind};
+pub use error::{FailureClass, ProviderError};
+pub use gateway::{AccountPatch, DiscoveryReport, Gateway, GatewayError, NewAccount};
+pub use provider::{EventStream, ModelProvider, ProviderResult};
+pub use providers::{MockProvider, MockStep};
+pub use registry::RegisteredModel;
+pub use secrets::{KeyringStore, MemorySecretStore, SecretError, SecretStore};
+pub use types::*;
+pub use usage::{CallContext, UsageBreakdown, UsageGroup, UsageSummary};

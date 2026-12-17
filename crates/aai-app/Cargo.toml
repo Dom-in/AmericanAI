@@ -1,0 +1,20 @@
+[package]
+name = "aai-app"
+description = "AmericanAI composition root: wires subsystems into one AppCore used by desktop, bridge and tests."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+aai-gateway.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

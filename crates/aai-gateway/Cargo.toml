@@ -1,0 +1,27 @@
+[package]
+name = "aai-gateway"
+description = "AmericanAI Universal Model Gateway: provider-neutral model API, accounts, registry, usage."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+reqwest.workspace = true
+bytes.workspace = true
+parking_lot = "0.12"
+keyring = { version = "3.6", features = ["windows-native"] }
+
+[dev-dependencies]
+axum = "0.8"
+tokio = { workspace = true, features = ["net"] }
