@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18 02:20",
+  "updated": "2026-12-18 03:10",
   "headline": "A task can now be handed to an AI employee, survive a provider limit, and land in review with its result.",
   "lead": [
     "Next: wire organisation data in (real employee profiles), then the app core and desktop screens",
@@ -44,11 +44,6 @@
     {
       "name": "MCP tools",
       "task": "Model Context Protocol client so any MCP server's tools can be plugged in",
-      "status": "working"
-    },
-    {
-      "name": "UI direction",
-      "task": "Studying OpenBot's interface and code to shape AmericanAI's look and feel",
       "status": "working"
     },
     {
@@ -98,7 +93,9 @@
     "Memory: scoped memory, keyword + vector search, dedupe, context assembly (57 tests)",
     "Dispatcher: task -> agent run -> task status, review gate, no duplicate runs (5 tests)",
     "Organisation: companies, departments, hierarchy, 4 company templates, recruitment rules (95 tests)",
-    "Communication: channels, task discussion, inbox, escalation, notifications (90 tests)"
+    "Communication: channels, task discussion, inbox, escalation, notifications (90 tests)",
+    "UI direction brief from the OpenBot study (ideas only; their code is non-commercial licensed)",
+    "Knowledge graph of the project built with Graphify (8,068 nodes)"
   ],
   "remaining": [
     "Feed real organisation data (employees, managers, model permissions) into the dispatcher",
