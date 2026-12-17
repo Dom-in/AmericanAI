@@ -23,5 +23,6 @@ parking_lot = "0.12"
 keyring = { version = "3.6", features = ["windows-native"] }
 
 [dev-dependencies]
+sqlx.workspace = true
 axum = "0.8"
 tokio = { workspace = true, features = ["net"] }
