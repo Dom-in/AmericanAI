@@ -1,0 +1,133 @@
+//! Router errors.
+
+use crate::router::Attempt;
+use crate::selection::NoRoute;
+use aai_core::CoreError;
+use aai_gateway::{GatewayError, ProviderError};
+use aai_storage::StorageError;
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+/// Why the router stopped trying before any candidate succeeded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExhaustedReason {
+    /// Every candidate was tried (or skipped) and none succeeded.
+    AllCandidatesFailed,
+    /// The global cap on attempts per request was reached.
+    AttemptCap,
+    /// The overall deadline for the request passed.
+    Deadline,
+}
+
+impl fmt::Display for ExhaustedReason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::AllCandidatesFailed => "every candidate model failed",
+            Self::AttemptCap => "the attempt limit was reached",
+            Self::Deadline => "the routing deadline passed",
+        })
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RouterError {
+    /// No model passed the filters. The message says which filters removed them.
+    #[error(transparent)]
+    NoRoute(#[from] NoRoute),
+
+    /// The provider rejected the request itself. Another model would reject it
+    /// too, so no fallback was attempted after this error.
+    #[error("request rejected: {error}")]
+    Fatal {
+        error: ProviderError,
+        attempts: Vec<Attempt>,
+    },
+
+    /// Fallback ran out of options. `attempts` lists everything that was tried.
+    #[error("{reason} after {} attempt(s){}", attempts.len(), last_error.as_ref().map(|e| format!("; last error: {e}")).unwrap_or_default())]
+    Exhausted {
+        reason: ExhaustedReason,
+        attempts: Vec<Attempt>,
+        last_error: Option<String>,
+    },
+
+    #[error("invalid routing request: {0}")]
+    InvalidRequest(String),
+
+    #[error("invalid routing policy: {0}")]
+    InvalidPolicy(String),
+
+    #[error("routing policy not found: {0}")]
+    PolicyNotFound(String),
+
+    /// A gateway failure that is not about one provider call (e.g. storage).
+    #[error(transparent)]
+    Gateway(#[from] GatewayError),
+
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+}
+
+impl RouterError {
+    /// The attempts made before the error, when the error carries them.
+    pub fn attempts(&self) -> &[Attempt] {
+        match self {
+            Self::Fatal { attempts, .. } | Self::Exhausted { attempts, .. } => attempts,
+            _ => &[],
+        }
+    }
+}
+
+impl From<RouterError> for CoreError {
+    fn from(e: RouterError) -> Self {
+        match e {
+            RouterError::Fatal {
+                error: ProviderError::InvalidRequest(message),
+                ..
+            } => Self::Invalid(message),
+            RouterError::InvalidRequest(message) | RouterError::InvalidPolicy(message) => {
+                Self::Invalid(message)
+            }
+            RouterError::PolicyNotFound(id) => Self::not_found("routing policy", id),
+            RouterError::Gateway(g) => g.into(),
+            RouterError::Storage(s) => s.into(),
+            other @ (RouterError::NoRoute(_)
+            | RouterError::Fatal { .. }
+            | RouterError::Exhausted { .. }) => Self::Provider(other.to_string()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_to_core_errors_with_fitting_codes() {
+        let no_route: CoreError = RouterError::NoRoute(NoRoute { exclusions: vec![] }).into();
+        assert_eq!(no_route.code(), "provider");
+        assert!(no_route.to_string().contains("no models are registered"));
+
+        let fatal: CoreError = RouterError::Fatal {
+            error: ProviderError::InvalidRequest("bad field".into()),
+            attempts: vec![],
+        }
+        .into();
+        assert_eq!(fatal.code(), "invalid");
+
+        let missing: CoreError = RouterError::PolicyNotFound("x".into()).into();
+        assert_eq!(missing.code(), "not_found");
+
+        let exhausted = RouterError::Exhausted {
+            reason: ExhaustedReason::AttemptCap,
+            attempts: vec![],
+            last_error: Some("rate limited".into()),
+        };
+        assert_eq!(
+            exhausted.to_string(),
+            "the attempt limit was reached after 0 attempt(s); last error: rate limited"
+        );
+        assert_eq!(CoreError::from(exhausted).code(), "provider");
+    }
+}

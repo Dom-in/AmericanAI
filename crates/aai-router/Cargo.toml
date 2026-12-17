@@ -1,5 +1,6 @@
 [package]
 name = "aai-router"
+description = "AmericanAI Intelligent Model Router: candidate selection, fallback, context fitting, performance stats."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
