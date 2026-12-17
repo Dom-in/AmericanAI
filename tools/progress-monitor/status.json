@@ -1,21 +1,12 @@
 {
-  "updated": "2026-12-18 03:55",
+  "updated": "2026-12-18 04:50",
   "headline": "AI employees from a real company can now be picked for a task by skill, work it on any available model, and use real tools under their permissions.",
   "lead": [
+    "Build output now goes to E:; the project folder moves to E:\\AmericanAI once the running agents finish",
     "Next: background worker that runs assigned tasks continuously and resumes waiting work",
     "Then wiring everything into the app core for the desktop screens"
   ],
   "agents": [
-    {
-      "name": "Desktop app",
-      "task": "Tauri + React app: accounts, models, chat, analytics, activity",
-      "status": "working"
-    },
-    {
-      "name": "Git and GitHub",
-      "task": "Worktrees, repository policy, PR modes, issue watcher for auto-fix PRs",
-      "status": "working"
-    },
     {
       "name": "Bridge",
       "task": "Multi-computer: pairing, encrypted transport, task leases, remote models, reconnection",
@@ -92,7 +83,9 @@
     "UI direction brief from the OpenBot study (ideas only; their code is non-commercial licensed)",
     "Knowledge graph of the project built with Graphify (8,068 nodes)",
     "Tool system: permissions, approvals, audit, sandboxed file/shell/build/web tools (105 tests)",
-    "Employees use real tools in agent runs: permission-checked, sandboxed, risky actions held for approval (19 workforce tests)"
+    "Employees use real tools in agent runs: permission-checked, sandboxed, risky actions held for approval (19 workforce tests)",
+    "Desktop app: builds to a Windows installer; chat, accounts, models, usage, activity, emergency stop (88 tests)",
+    "Git and GitHub: safe commits/pushes/PRs under repository policy, isolated worktrees, issue watcher (121 tests)"
   ],
   "remaining": [
     "Ten workforce tabs: Overview, Task Board, Tasklist, Agents, Departments, Projects, Activity, Reviews, Reports, AI Resources",

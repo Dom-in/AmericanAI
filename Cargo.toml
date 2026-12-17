@@ -17,6 +17,7 @@ members = [
     "crates/aai-automation",
     "crates/aai-mcp",
     "crates/aai-skills",
+    "crates/aai-planner",
     "crates/aai-security",
     "crates/aai-backup",
     "crates/aai-analytics",
@@ -48,6 +49,7 @@ aai-wintest = { path = "crates/aai-wintest" }
 aai-automation = { path = "crates/aai-automation" }
 aai-mcp = { path = "crates/aai-mcp" }
 aai-skills = { path = "crates/aai-skills" }
+aai-planner = { path = "crates/aai-planner" }
 aai-security = { path = "crates/aai-security" }
 aai-backup = { path = "crates/aai-backup" }
 aai-analytics = { path = "crates/aai-analytics" }

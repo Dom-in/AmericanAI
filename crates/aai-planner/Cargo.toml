@@ -1,0 +1,21 @@
+[package]
+name = "aai-planner"
+description = "AmericanAI planning: turn an objective into a project plan, tasks and delegation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
