@@ -1,5 +1,6 @@
 [package]
 name = "aai-tasks"
+description = "AmericanAI project and task engine: dependency graph, evidence-gated completion, scheduling, progress."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,3 +15,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
+async-trait.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

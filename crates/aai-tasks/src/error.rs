@@ -1,0 +1,184 @@
+//! Errors of the task engine.
+
+use crate::graph::GraphError;
+use crate::status::{ProjectStatus, TaskStatus};
+use crate::verification::UnverifiedCriterion;
+use aai_core::CoreError;
+use aai_core::id::TaskId;
+use aai_storage::StorageError;
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum TaskError {
+    #[error("{entity} not found: {id}")]
+    NotFound { entity: &'static str, id: String },
+
+    #[error("invalid input: {0}")]
+    Invalid(String),
+
+    #[error("a task cannot move from {from} to {to}")]
+    InvalidTransition { from: TaskStatus, to: TaskStatus },
+
+    #[error("a project cannot move from {from} to {to}")]
+    InvalidProjectTransition {
+        from: ProjectStatus,
+        to: ProjectStatus,
+    },
+
+    /// The task has dependencies that are not Completed.
+    #[error("task {task} cannot become {to}: {} incomplete dependenc{}: {}", .blocking.len(), if .blocking.len() == 1 { "y" } else { "ies" }, join(.blocking))]
+    DependenciesIncomplete {
+        task: TaskId,
+        to: TaskStatus,
+        blocking: Vec<TaskId>,
+    },
+
+    /// Completion was requested without passing evidence for every acceptance criterion.
+    #[error("task {task} cannot be completed: {} acceptance criteri{} not verified by passing evidence: {}", .unverified.len(), if .unverified.len() == 1 { "on is" } else { "a are" }, join(.unverified))]
+    UnverifiedCriteria {
+        task: TaskId,
+        unverified: Vec<UnverifiedCriterion>,
+    },
+
+    /// A parent cannot complete while subtasks are neither Completed nor Cancelled.
+    #[error("task {task} cannot be completed: {} subtask(s) still open: {}", .open.len(), join(.open))]
+    OpenSubtasks { task: TaskId, open: Vec<TaskId> },
+
+    /// Adding the dependency would create a cycle. `path` starts and ends at the same task.
+    #[error("dependency cycle: {rendered}")]
+    DependencyCycle { path: Vec<TaskId>, rendered: String },
+
+    #[error("cross-company reference: {0}")]
+    CrossCompany(String),
+
+    #[error("conflict: {0}")]
+    Conflict(String),
+
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+
+    /// The application's `WorkforceView` failed.
+    #[error("workforce lookup failed: {0}")]
+    Workforce(String),
+}
+
+fn join<T: std::fmt::Display>(items: &[T]) -> String {
+    items
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+impl TaskError {
+    pub(crate) fn not_found(entity: &'static str, id: impl ToString) -> Self {
+        Self::NotFound {
+            entity,
+            id: id.to_string(),
+        }
+    }
+
+    pub(crate) fn invalid(msg: impl Into<String>) -> Self {
+        Self::Invalid(msg.into())
+    }
+}
+
+impl From<sqlx::Error> for TaskError {
+    fn from(e: sqlx::Error) -> Self {
+        Self::Storage(StorageError::Sqlx(e))
+    }
+}
+
+impl From<serde_json::Error> for TaskError {
+    fn from(e: serde_json::Error) -> Self {
+        Self::Storage(StorageError::Json(e))
+    }
+}
+
+impl From<GraphError> for TaskError {
+    fn from(e: GraphError) -> Self {
+        match e {
+            GraphError::UnknownTask(id) => Self::not_found("task", id),
+            GraphError::Cycle { path } => {
+                let rendered = join(&path).replace(", ", " -> ");
+                Self::DependencyCycle { path, rendered }
+            }
+            GraphError::CrossCompany { task, depends_on } => Self::CrossCompany(format!(
+                "task {task} and its dependency {depends_on} belong to different companies"
+            )),
+        }
+    }
+}
+
+impl From<TaskError> for CoreError {
+    fn from(e: TaskError) -> Self {
+        match e {
+            TaskError::NotFound { entity, id } => CoreError::NotFound { entity, id },
+            TaskError::Invalid(_) | TaskError::CrossCompany(_) => CoreError::Invalid(e.to_string()),
+            TaskError::InvalidTransition { .. }
+            | TaskError::InvalidProjectTransition { .. }
+            | TaskError::DependenciesIncomplete { .. }
+            | TaskError::UnverifiedCriteria { .. }
+            | TaskError::OpenSubtasks { .. }
+            | TaskError::DependencyCycle { .. }
+            | TaskError::Conflict(_) => CoreError::Conflict(e.to_string()),
+            TaskError::Storage(s) => s.into(),
+            TaskError::Workforce(m) => CoreError::Internal(format!("workforce lookup failed: {m}")),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::verification::CriterionProblem;
+
+    #[test]
+    fn unverified_criteria_error_lists_each_criterion() {
+        let e = TaskError::UnverifiedCriteria {
+            task: TaskId::new(),
+            unverified: vec![
+                UnverifiedCriterion {
+                    index: 0,
+                    criterion: "tests pass".into(),
+                    problem: CriterionProblem::NoEvidence,
+                },
+                UnverifiedCriterion {
+                    index: 2,
+                    criterion: "docs updated".into(),
+                    problem: CriterionProblem::FailingEvidence,
+                },
+            ],
+        };
+        let msg = e.to_string();
+        assert!(
+            msg.contains("2 acceptance criteria are not verified"),
+            "{msg}"
+        );
+        assert!(msg.contains("#0 \"tests pass\" (no evidence)"), "{msg}");
+        assert!(
+            msg.contains("#2 \"docs updated\" (failing evidence)"),
+            "{msg}"
+        );
+        assert_eq!(CoreError::from(e).code(), "conflict");
+    }
+
+    #[test]
+    fn core_error_mapping_preserves_category() {
+        assert_eq!(
+            CoreError::from(TaskError::not_found("task", "x")).code(),
+            "not_found"
+        );
+        assert_eq!(CoreError::from(TaskError::invalid("bad")).code(), "invalid");
+        assert_eq!(
+            CoreError::from(TaskError::Storage(StorageError::Corrupt("x".into()))).code(),
+            "storage"
+        );
+        let t = TaskError::InvalidTransition {
+            from: TaskStatus::Completed,
+            to: TaskStatus::Ready,
+        };
+        assert_eq!(t.to_string(), "a task cannot move from completed to ready");
+        assert_eq!(CoreError::from(t).code(), "conflict");
+    }
+}
