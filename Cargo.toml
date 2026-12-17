@@ -16,6 +16,11 @@ members = [
     "crates/aai-wintest",
     "crates/aai-automation",
     "crates/aai-mcp",
+    "crates/aai-skills",
+    "crates/aai-security",
+    "crates/aai-backup",
+    "crates/aai-analytics",
+    "crates/aai-browser",
     "crates/aai-workforce",
     "crates/aai-app",
 ]
@@ -42,6 +47,11 @@ aai-bridge = { path = "crates/aai-bridge" }
 aai-wintest = { path = "crates/aai-wintest" }
 aai-automation = { path = "crates/aai-automation" }
 aai-mcp = { path = "crates/aai-mcp" }
+aai-skills = { path = "crates/aai-skills" }
+aai-security = { path = "crates/aai-security" }
+aai-backup = { path = "crates/aai-backup" }
+aai-analytics = { path = "crates/aai-analytics" }
+aai-browser = { path = "crates/aai-browser" }
 aai-workforce = { path = "crates/aai-workforce" }
 aai-app = { path = "crates/aai-app" }
 
