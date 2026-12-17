@@ -1,0 +1,137 @@
+//! AmericanAI persistence layer.
+//!
+//! Owns the SQLite connection pool and schema migrations, plus the two
+//! cross-cutting stores every subsystem uses: the durable event log and
+//! key/value settings. Domain crates (organisation, tasks, gateway) implement
+//! their own repositories on top of [`Db`], keeping SQL next to the types it maps.
+
+mod events;
+mod settings;
+
+pub use events::EventLog;
+pub use settings::Settings;
+
+use aai_core::CoreError;
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
+use sqlx::SqlitePool;
+use std::path::Path;
+use std::str::FromStr;
+use std::time::Duration;
+
+pub use sqlx;
+
+static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+#[derive(Clone)]
+pub struct Db {
+    pool: SqlitePool,
+}
+
+impl Db {
+    /// Open (creating if needed) the database file and apply pending migrations.
+    pub async fn open(path: &Path) -> Result<Self, StorageError> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| StorageError::Io(e.to_string()))?;
+        }
+        let opts = SqliteConnectOptions::from_str(&format!("sqlite://{}", path.display()))?
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal)
+            .synchronous(SqliteSynchronous::Normal)
+            .foreign_keys(true)
+            .busy_timeout(Duration::from_secs(5));
+        let pool = SqlitePoolOptions::new().max_connections(8).connect_with(opts).await?;
+        Self::migrate(pool).await
+    }
+
+    /// A private in-memory database, for tests. One connection, because each
+    /// SQLite in-memory connection is a separate database.
+    pub async fn open_in_memory() -> Result<Self, StorageError> {
+        let opts = SqliteConnectOptions::from_str("sqlite::memory:")?.foreign_keys(true);
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .idle_timeout(None)
+            .max_lifetime(None)
+            .connect_with(opts)
+            .await?;
+        Self::migrate(pool).await
+    }
+
+    async fn migrate(pool: SqlitePool) -> Result<Self, StorageError> {
+        MIGRATOR.run(&pool).await?;
+        Ok(Self { pool })
+    }
+
+    pub fn pool(&self) -> &SqlitePool {
+        &self.pool
+    }
+
+    pub fn events(&self) -> EventLog {
+        EventLog::new(self.pool.clone())
+    }
+
+    pub fn settings(&self) -> Settings {
+        Settings::new(self.pool.clone())
+    }
+
+    pub async fn close(&self) {
+        self.pool.close().await;
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum StorageError {
+    #[error("database error: {0}")]
+    Sqlx(#[from] sqlx::Error),
+    #[error("migration error: {0}")]
+    Migrate(#[from] sqlx::migrate::MigrateError),
+    #[error("serialization error: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("io error: {0}")]
+    Io(String),
+    #[error("corrupt record: {0}")]
+    Corrupt(String),
+}
+
+impl From<StorageError> for CoreError {
+    fn from(e: StorageError) -> Self {
+        CoreError::Storage(e.to_string())
+    }
+}
+
+/// Parse an RFC3339 column. Corrupt timestamps are reported, not silently defaulted.
+pub fn parse_ts(s: &str) -> Result<chrono::DateTime<chrono::Utc>, StorageError> {
+    chrono::DateTime::parse_from_rfc3339(s)
+        .map(|d| d.with_timezone(&chrono::Utc))
+        .map_err(|e| StorageError::Corrupt(format!("timestamp {s:?}: {e}")))
+}
+
+pub fn ts(t: chrono::DateTime<chrono::Utc>) -> String {
+    t.to_rfc3339_opts(chrono::SecondsFormat::Micros, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn migrations_apply_to_fresh_file_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("americanai.db");
+        let db = Db::open(&path).await.unwrap();
+        let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM companies").fetch_one(db.pool()).await.unwrap();
+        assert_eq!(n, 0);
+        db.close().await;
+        // Re-opening an already migrated database must be a no-op.
+        let db = Db::open(&path).await.unwrap();
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn foreign_keys_are_enforced() {
+        let db = Db::open_in_memory().await.unwrap();
+        let r = sqlx::query("INSERT INTO departments (id, company_id, name, created_at) VALUES ('d', 'missing', 'x', 'now')")
+            .execute(db.pool())
+            .await;
+        assert!(r.is_err(), "inserting a department for a missing company must fail");
+    }
+}

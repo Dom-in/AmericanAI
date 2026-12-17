@@ -1,0 +1,19 @@
+//! AmericanAI core primitives.
+//!
+//! This crate has no knowledge of AI providers, storage, or UI. It defines the
+//! vocabulary every other subsystem shares: strongly typed identifiers, the
+//! error type, the in-process event bus and the permission/approval model.
+
+pub mod error;
+pub mod event;
+pub mod id;
+pub mod policy;
+
+pub use error::{CoreError, CoreResult};
+pub use event::{Event, EventBus, EventKind};
+pub use policy::{ApprovalDecision, ApprovalPolicy, RiskLevel};
+
+/// Current UTC timestamp. Centralised so tests and future clock injection have one seam.
+pub fn now() -> chrono::DateTime<chrono::Utc> {
+    chrono::Utc::now()
+}

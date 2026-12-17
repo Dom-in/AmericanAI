@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/aai-core",
+    "crates/aai-storage",
+]
+exclude = ["apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Proprietary"
+authors = ["AmericanAI"]
+rust-version = "1.85"
+
+[workspace.dependencies]
+aai-core = { path = "crates/aai-core" }
+aai-storage = { path = "crates/aai-storage" }
+aai-gateway = { path = "crates/aai-gateway" }
+aai-router = { path = "crates/aai-router" }
+aai-org = { path = "crates/aai-org" }
+aai-tasks = { path = "crates/aai-tasks" }
+aai-app = { path = "crates/aai-app" }
+
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1.29", features = ["v7", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+async-trait = "0.1"
+futures = "0.3"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "chrono", "uuid", "json", "derive", "macros"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls"] }
+bytes = "1"
+tempfile = "3"
+directories = "6"
+
+[profile.dev.package."*"]
+opt-level = 1
