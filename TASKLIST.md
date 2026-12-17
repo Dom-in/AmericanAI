@@ -50,7 +50,7 @@ P2 (important), P3 (later).
 | R-03 | Context fitting for smaller windows | P0 | R-01 | aai-router | Completed | Instructions kept; tool pairs never split | Router unit tests |
 | R-04 | Measured performance per model and task kind | P1 | R-02 | aai-router | Completed | Stats affect ranking only past a sample threshold | Router unit tests |
 | R-05 | Routing policies (local only, cheapest, best, balanced) | P1 | R-01 | aai-router | Completed | Policies persist; attachable to employee, department, task kind | Router tests |
-| R-06 | User-defined fallback order | P0 | R-01 | aai-router, desktop | Completed | Owner sets an ordered chain across providers; router honours it | Integration test |
+| R-06 | User-defined fallback order | P0 | R-01 | aai-router, desktop | In progress (engine done and tested; editor screen pending) | Owner sets an ordered chain across providers; router honours it | Integration test |
 | R-07 | Use account default model in routing | P1 | G-11, R-01 | aai-router | Completed | A default model is preferred on its account; auto scores all | Router test |
 | R-08 | Automatic recovery when an account returns | P0 | R-02 | aai-app | Planned | Waiting runs resume when a cooldown ends | Integration test |
 

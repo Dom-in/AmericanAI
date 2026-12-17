@@ -4,6 +4,24 @@
 //! service and integration tests all construct one of these; none of them
 //! reach into subsystems' internals.
 
+pub mod activity;
+pub mod analytics;
+pub mod chat;
+pub mod conversations;
+pub mod local;
+pub mod models;
+pub mod preferences;
+
+pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
+pub use analytics::{Bucket, UsagePoint};
+pub use chat::{CancelReason, TurnEvent, TurnRequest};
+pub use conversations::{
+    Conversation, ConversationId, ConversationMessage, ConversationStore, ConversationThread, NewConversation, ReplyMeta, TurnError,
+};
+pub use local::LocalProbe;
+pub use models::ModelEntry;
+pub use preferences::{Accent, Preferences, Theme};
+
 use aai_core::{CoreError, CoreResult, Event, EventBus, EventKind};
 use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
 use aai_storage::Db;
@@ -19,6 +37,7 @@ pub struct AppCore {
     pub bus: EventBus,
     pub gateway: Gateway,
     emergency_stop: Arc<AtomicBool>,
+    turns: chat::TurnRegistry,
 }
 
 impl AppCore {
@@ -38,7 +57,7 @@ impl AppCore {
         let bus = EventBus::default();
         let gateway = Gateway::new(&db, secrets, bus.clone());
         let stopped = db.settings().get::<bool>(SETTING_EMERGENCY_STOP).await?.unwrap_or(false);
-        let core = Self { db, bus, gateway, emergency_stop: Arc::new(AtomicBool::new(stopped)) };
+        let core = Self { db, bus, gateway, emergency_stop: Arc::new(AtomicBool::new(stopped)), turns: chat::TurnRegistry::default() };
         core.spawn_event_persister();
         Ok(core)
     }
@@ -72,8 +91,60 @@ impl AppCore {
     pub async fn set_emergency_stop(&self, stop: bool) -> CoreResult<()> {
         self.db.settings().set(SETTING_EMERGENCY_STOP, &stop).await?;
         self.emergency_stop.store(stop, Ordering::SeqCst);
+        if stop {
+            let halted = self.turns.cancel_all(CancelReason::EmergencyStop);
+            if halted > 0 {
+                tracing::warn!(halted, "emergency stop halted running chat turns");
+            }
+        }
         let (kind, msg) = if stop { (EventKind::EmergencyStop, "Emergency stop engaged: all agent activity halted") } else { (EventKind::EmergencyResume, "Emergency stop released") };
         self.bus.publish(Event::new(kind, msg, serde_json::Value::Null));
+        Ok(())
+    }
+
+    // ---- conversations ---------------------------------------------------
+
+    pub fn conversations(&self) -> ConversationStore {
+        ConversationStore::new(self.db.pool().clone())
+    }
+
+    /// A conversation with all of its messages.
+    pub async fn conversation_thread(&self, id: ConversationId) -> CoreResult<ConversationThread> {
+        let store = self.conversations();
+        let conversation = store.get(id).await?.ok_or_else(|| CoreError::not_found("conversation", id))?;
+        Ok(ConversationThread { conversation, messages: store.messages(id).await? })
+    }
+
+    pub async fn rename_conversation(&self, id: ConversationId, title: &str) -> CoreResult<Conversation> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(CoreError::Invalid("a title is required".into()));
+        }
+        let store = self.conversations();
+        if !store.rename(id, title).await? {
+            return Err(CoreError::not_found("conversation", id));
+        }
+        store.get(id).await?.ok_or_else(|| CoreError::not_found("conversation", id))
+    }
+
+    /// Choose the account and model the conversation will use from its next turn on.
+    pub async fn set_conversation_model(&self, id: ConversationId, account: aai_core::id::AccountId, model_id: &str) -> CoreResult<Conversation> {
+        let model_id = model_id.trim();
+        if model_id.is_empty() {
+            return Err(CoreError::Invalid("a model must be chosen".into()));
+        }
+        self.gateway.account(account).await?;
+        let store = self.conversations();
+        if !store.set_model(id, account, model_id).await? {
+            return Err(CoreError::not_found("conversation", id));
+        }
+        store.get(id).await?.ok_or_else(|| CoreError::not_found("conversation", id))
+    }
+
+    pub async fn delete_conversation(&self, id: ConversationId) -> CoreResult<()> {
+        if !self.conversations().delete(id).await? {
+            return Err(CoreError::not_found("conversation", id));
+        }
         Ok(())
     }
 

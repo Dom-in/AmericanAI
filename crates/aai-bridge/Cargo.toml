@@ -26,6 +26,9 @@ uuid.workspace = true
 # Noise Protocol Framework (XX, X25519 / ChaCha20-Poly1305 / BLAKE2s): the
 # mutually authenticated, encrypted channel of the TCP transport.
 snow = "0.10"
+# Same X25519 implementation snow uses; here only to derive a public key from
+# a stored private key (integrity check of the key store entry).
+curve25519-dalek = "5"
 # SHA-256 for file-transfer integrity; HMAC-SHA-256 for the pairing proof.
 sha2 = "0.11"
 hmac = "0.13"
@@ -35,8 +38,10 @@ getrandom = "0.4"
 data-encoding = "2.11"
 # Short critical sections around in-memory session state.
 parking_lot = "0.12"
+# Wipes private-key and pairing-secret buffers on drop.
+zeroize = "1"
 # CPU / RAM / disk figures for the real ResourceProbe.
-sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "gpu"] }
 keyring = { version = "3.6", features = ["windows-native"], optional = true }
 
 [dev-dependencies]
