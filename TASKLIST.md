@@ -45,13 +45,13 @@ P2 (important), P3 (later).
 
 | ID | Title | Pri | Depends | Component | Status | Acceptance criteria | Tests |
 |----|-------|-----|---------|-----------|--------|---------------------|-------|
-| R-01 | Candidate filtering and scoring with explanations | P0 | G-08 | aai-router | In progress | No hardcoded model rankings; each choice has a score breakdown | Router unit tests |
-| R-02 | Fallback execution with backoff and limits | P0 | R-01, G-10 | aai-router | In progress | Transient retried; account-level failure skips the account; fatal stops | Router tests with mock providers |
-| R-03 | Context fitting for smaller windows | P0 | R-01 | aai-router | In progress | Instructions kept; tool pairs never split | Router unit tests |
-| R-04 | Measured performance per model and task kind | P1 | R-02 | aai-router | In progress | Stats affect ranking only past a sample threshold | Router unit tests |
-| R-05 | Routing policies (local only, cheapest, best, balanced) | P1 | R-01 | aai-router | In progress | Policies persist; attachable to employee, department, task kind | Router tests |
-| R-06 | User-defined fallback order | P0 | R-01 | aai-router, desktop | Planned | Owner sets an ordered chain across providers; router honours it | Integration test |
-| R-07 | Use account default model in routing | P1 | G-11, R-01 | aai-router | Planned | A default model is preferred on its account; auto scores all | Router test |
+| R-01 | Candidate filtering and scoring with explanations | P0 | G-08 | aai-router | Completed | No hardcoded model rankings; each choice has a score breakdown | Router unit tests |
+| R-02 | Fallback execution with backoff and limits | P0 | R-01, G-10 | aai-router | Completed | Transient retried; account-level failure skips the account; fatal stops | Router tests with mock providers |
+| R-03 | Context fitting for smaller windows | P0 | R-01 | aai-router | Completed | Instructions kept; tool pairs never split | Router unit tests |
+| R-04 | Measured performance per model and task kind | P1 | R-02 | aai-router | Completed | Stats affect ranking only past a sample threshold | Router unit tests |
+| R-05 | Routing policies (local only, cheapest, best, balanced) | P1 | R-01 | aai-router | Completed | Policies persist; attachable to employee, department, task kind | Router tests |
+| R-06 | User-defined fallback order | P0 | R-01 | aai-router, desktop | Completed | Owner sets an ordered chain across providers; router honours it | Integration test |
+| R-07 | Use account default model in routing | P1 | G-11, R-01 | aai-router | Completed | A default model is preferred on its account; auto scores all | Router test |
 | R-08 | Automatic recovery when an account returns | P0 | R-02 | aai-app | Planned | Waiting runs resume when a cooldown ends | Integration test |
 
 ## Phase 4: Agent runtime
@@ -68,11 +68,12 @@ P2 (important), P3 (later).
 | A-08 | Agent status model (16 states) | P0 | A-01 | aai-runtime | Completed | Status changes publish events | `switching.rs` event assertions |
 | A-09 | Pause, step limit, single-executor guard | P0 | A-01 | aai-runtime | Completed | Pause between steps; runaway stopped; no double execution | 3 tests |
 | A-10 | Wait for resources and resume | P0 | A-04 | aai-runtime | Completed | No busy loop; resumes from checkpoint | `waits_when_no_compatible_model...` |
-| A-11 | Router adapter implementing `ModelClient` | P0 | R-02, A-04 | aai-app | Planned | Runtime drives real router and gateway | End-to-end failover tests with mock providers |
+| A-11 | Router adapter implementing `ModelClient` | P0 | R-02, A-04 | aai-workforce | Completed | Runtime drives real router and gateway | End-to-end failover tests with mock providers |
 | A-12 | Tool registry adapter implementing `ToolExecutor` | P0 | T-01, A-05 | aai-app | Planned | Permissions and approvals enforced on agent tool calls | Integration test |
 | A-13 | Persistent activation queue and worker pool | P0 | A-11 | aai-app | Planned | Concurrency limits; restart resumes queue; one executor per task | Integration test |
 | A-14 | Manager notifications on handover | P1 | A-03, C-01 | aai-app | Planned | Manager receives a handover notice in their inbox | Integration test |
 | A-15 | Task comments and memory in agent context | P1 | A-07, C-01, M-01 | aai-app | Planned | Replacement model sees task discussion and relevant memory | Integration test |
+| A-16 | Dispatcher: task to agent run to task status | P0 | A-11, W-03 | aai-workforce | Completed | One unfinished run per task; criteria send work to review, not completion; waiting and blocked runs reflected on the task | `tests/dispatch.rs` (5) |
 
 ## Phase 5: AI companies
 
@@ -90,17 +91,17 @@ P2 (important), P3 (later).
 
 | ID | Title | Pri | Depends | Component | Status | Acceptance criteria | Tests |
 |----|-------|-----|---------|-----------|--------|---------------------|-------|
-| W-01 | Projects and tasks with state machine | P0 | F-04 | aai-tasks | In progress | Exhaustive transition table | Task tests |
-| W-02 | Dependency graph and readiness | P0 | W-01 | aai-tasks | In progress | Cycles rejected with path; completion promotes dependents | Task tests |
-| W-03 | Evidence-gated completion | P0 | W-01 | aai-tasks | In progress | Cannot complete without passing evidence per criterion | Task tests |
-| W-04 | Scheduler | P0 | W-02 | aai-tasks | In progress | Skill and capacity aware; no duplicate assignment | Task tests |
-| W-05 | Progress from real task state | P0 | W-01 | aai-tasks | In progress | No tasks means no percentage; basis stated | Task tests |
-| W-06 | Extra statuses (Researching, Developing, Paused) and custom statuses | P1 | W-01 | aai-tasks | Planned | Statuses map onto the core state machine | Unit tests |
+| W-01 | Projects and tasks with state machine | P0 | F-04 | aai-tasks | Completed | Exhaustive transition table | Task tests |
+| W-02 | Dependency graph and readiness | P0 | W-01 | aai-tasks | Completed | Cycles rejected with path; completion promotes dependents | Task tests |
+| W-03 | Evidence-gated completion | P0 | W-01 | aai-tasks | Completed | Cannot complete without passing evidence per criterion | Task tests |
+| W-04 | Scheduler | P0 | W-02 | aai-tasks | Completed | Skill and capacity aware; no duplicate assignment | Task tests |
+| W-05 | Progress from real task state | P0 | W-01 | aai-tasks | Completed | No tasks means no percentage; basis stated | Task tests |
+| W-06 | Extra statuses (Researching, Developing, Paused) and custom statuses | P1 | W-01 | aai-tasks | In progress | Statuses map onto the core state machine | Unit tests |
 | W-07 | Task timeline from system events | P0 | W-01, F-05 | aai-app | Planned | Per-task chronological history built only from recorded events | Integration test |
 | W-08 | Task comments and discussion | P0 | C-01 | aai-comms | In progress | Persistent; readable by a replacement model | Comms tests |
-| W-09 | Time tracking: start date, actual time spent | P1 | W-01, A-13 | aai-tasks | Planned | Derived from run records, not estimates | Unit tests |
-| W-10 | Milestones and development phases | P1 | W-01 | aai-tasks | Planned | Tasks grouped into milestones; roadmap persists | Unit tests |
-| W-11 | Authorised dependency override | P2 | W-02, O-01 | aai-tasks | Planned | Only a manager with authority may override; audited | Unit tests |
+| W-09 | Time tracking: start date, actual time spent | P1 | W-01, A-13 | aai-tasks | In progress | Derived from run records, not estimates | Unit tests |
+| W-10 | Milestones and development phases | P1 | W-01 | aai-tasks | In progress | Tasks grouped into milestones; roadmap persists | Unit tests |
+| W-11 | Authorised dependency override | P2 | W-02, O-01 | aai-tasks | In progress | Only a manager with authority may override; audited | Unit tests |
 | W-12 | Task proposals by agents under approval rules | P1 | W-01, T-02 | aai-app | Planned | Proposed tasks wait for approval per policy | Integration test |
 | W-13 | Links to commits and pull requests | P1 | W-01, D-05 | aai-app | Planned | Traceability from request to release | Integration test |
 
@@ -146,10 +147,10 @@ P2 (important), P3 (later).
 
 | ID | Title | Pri | Depends | Component | Status | Acceptance criteria | Tests |
 |----|-------|-----|---------|-----------|--------|---------------------|-------|
-| M-01 | Six-level memory with provenance | P0 | F-04 | aai-memory | In progress | Scope isolation; sources preserved | Memory tests |
-| M-02 | Keyword and vector search, hybrid ranking | P0 | M-01 | aai-memory | In progress | Score breakdown per result | Memory tests |
-| M-03 | Deduplication, consolidation, expiry | P1 | M-01 | aai-memory | In progress | No duplicate memories; secrets rejected | Memory tests |
-| M-04 | Context assembly within a token budget | P0 | M-02 | aai-memory | In progress | Never exceeds budget; cites sources | Memory tests |
+| M-01 | Six-level memory with provenance | P0 | F-04 | aai-memory | Completed | Scope isolation; sources preserved | Memory tests |
+| M-02 | Keyword and vector search, hybrid ranking | P0 | M-01 | aai-memory | Completed | Score breakdown per result | Memory tests |
+| M-03 | Deduplication, consolidation, expiry | P1 | M-01 | aai-memory | Completed | No duplicate memories; secrets rejected | Memory tests |
+| M-04 | Context assembly within a token budget | P0 | M-02 | aai-memory | Completed | Never exceeds budget; cites sources | Memory tests |
 | C-01 | Channels, messages, task discussions, inbox | P0 | F-04 | aai-comms | In progress | Structured work messages; membership enforced | Comms tests |
 | C-02 | Notifications and preferences | P1 | C-01 | aai-comms | In progress | Mapping from system events; dedupe; quiet hours | Comms tests |
 | C-03 | Model-written memory extraction and summaries | P2 | M-01, C-01, A-11 | aai-app | Not started | Uses a routed model through the summariser traits | Mock-provider test |
