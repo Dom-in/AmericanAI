@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-model-set-overrides"
+description = "Enables the model_set_overrides command without any pre-configured scope."
+commands.allow = ["model_set_overrides"]
+
+[[permission]]
+identifier = "deny-model-set-overrides"
+description = "Denies the model_set_overrides command without any pre-configured scope."
+commands.deny = ["model_set_overrides"]

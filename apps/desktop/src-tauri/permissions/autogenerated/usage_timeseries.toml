@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-usage-timeseries"
+description = "Enables the usage_timeseries command without any pre-configured scope."
+commands.allow = ["usage_timeseries"]
+
+[[permission]]
+identifier = "deny-usage-timeseries"
+description = "Denies the usage_timeseries command without any pre-configured scope."
+commands.deny = ["usage_timeseries"]

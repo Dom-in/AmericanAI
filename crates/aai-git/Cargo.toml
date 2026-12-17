@@ -17,7 +17,8 @@ thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
 async-trait.workspace = true
-uuid.workspace = true
+# `v4`: random boundaries for untrusted-content delimiters.
+uuid = { workspace = true, features = ["v4"] }
 # GitHub REST API client (rustls, already used by the gateway).
 reqwest.workspace = true
 # Policy engine: keyword rules in regex mode and the secret-detection rule set.

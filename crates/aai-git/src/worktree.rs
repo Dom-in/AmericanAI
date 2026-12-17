@@ -1,0 +1,421 @@
+//! Worktree manager: one isolated working directory per agent/task.
+//!
+//! Parallel agents never share a checkout. Each gets its own `git worktree` on
+//! its own branch under a managed directory, so one agent's uncommitted files,
+//! index and HEAD cannot disturb another's. A registry table records which
+//! employee/task owns which worktree so the mapping survives restarts;
+//! [`WorktreeManager::reconcile`] repairs it against reality on startup.
+//!
+//! Isolation prevents accidental overwrites while working, but two branches
+//! can still change the same file. [`WorktreeManager::detect_overlaps`]
+//! reports that BEFORE integration, from each worktree's diff against the
+//! commit it forked from.
+
+use crate::error::{GitError, GitResult};
+use crate::ids::{RepositoryId, WorktreeId, enum_parse, enum_str, parse_id, parse_opt_id};
+use crate::local::{DiffTarget, GitCli, Repo, WorktreeInfo};
+use crate::pr::{TemplateVars, Templates, sanitize_branch, slugify};
+use aai_core::id::{EmployeeId, TaskId};
+use aai_storage::{StorageError, parse_ts, ts};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use sqlx::{Row, SqlitePool};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorktreeStatus {
+    Active,
+    /// Registered, but the directory or git's record of it is gone.
+    Stale,
+    Removed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManagedWorktree {
+    pub id: WorktreeId,
+    pub repository_id: Option<RepositoryId>,
+    /// The main repository this worktree belongs to.
+    pub repo_root: PathBuf,
+    pub path: PathBuf,
+    pub branch: String,
+    pub base_ref: String,
+    /// The commit the branch was created from.
+    pub base_commit: String,
+    pub employee_id: Option<EmployeeId>,
+    pub task_id: Option<TaskId>,
+    pub status: WorktreeStatus,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone)]
+pub struct NewWorktree {
+    pub repo_root: PathBuf,
+    pub repository_id: Option<RepositoryId>,
+    /// Branch, tag or commit to start from (e.g. `main`).
+    pub base_ref: String,
+    /// Task/employee the worktree is for; also feeds the branch template.
+    pub vars: TemplateVars,
+    /// Use exactly this branch name instead of the template.
+    pub branch: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RemoveOptions {
+    /// Remove even with uncommitted changes (they are lost) and delete an unmerged branch.
+    pub force: bool,
+    /// Also delete the worktree's branch.
+    pub delete_branch: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReconcileReport {
+    /// Registered as active but missing on disk or unknown to git; now marked stale.
+    pub stale: Vec<ManagedWorktree>,
+    /// Previously stale, found intact again; now active.
+    pub revived: Vec<ManagedWorktree>,
+    /// Worktrees git knows under the managed directory that have no registry row.
+    pub untracked: Vec<WorktreeInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OverlapHolder {
+    pub worktree_id: WorktreeId,
+    pub branch: String,
+    pub employee_id: Option<EmployeeId>,
+    pub task_id: Option<TaskId>,
+}
+
+/// A path changed in more than one active worktree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PathOverlap {
+    pub path: String,
+    pub holders: Vec<OverlapHolder>,
+}
+
+/// Comparable form of a filesystem path: resolved when it exists, forward
+/// slashes, no verbatim prefix, case-folded on Windows.
+fn path_key(p: &Path) -> String {
+    let resolved = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let mut s = resolved.to_string_lossy().replace('\\', "/");
+    if let Some(rest) = s.strip_prefix("//?/") {
+        s = rest.to_string();
+    }
+    let s = s.trim_end_matches('/').to_string();
+    if cfg!(windows) { s.to_lowercase() } else { s }
+}
+
+#[derive(Clone)]
+pub struct WorktreeManager {
+    pool: SqlitePool,
+    cli: GitCli,
+    root: PathBuf,
+    templates: Templates,
+}
+
+const COLS: &str = "id, repository_id, repo_root, path, branch, base_ref, base_commit, employee_id, task_id, status, created_at, updated_at";
+
+impl WorktreeManager {
+    /// `managed_root` is the directory worktrees are created under
+    /// (`<managed_root>/<repo-name>/<branch>`). It must be outside any repository.
+    pub fn new(pool: SqlitePool, cli: GitCli, managed_root: impl Into<PathBuf>) -> Self {
+        Self {
+            pool,
+            cli,
+            root: managed_root.into(),
+            templates: Templates::default(),
+        }
+    }
+
+    /// Use these templates (only `branch` matters here) for naming.
+    pub fn with_templates(mut self, templates: Templates) -> Self {
+        self.templates = templates;
+        self
+    }
+
+    pub fn managed_root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Create a worktree on a new branch for one agent/task and register it.
+    pub async fn create(&self, new: NewWorktree) -> GitResult<ManagedWorktree> {
+        let repo = self.cli.open(&new.repo_root).await?;
+        let branch = match &new.branch {
+            Some(b) => sanitize_branch(b)?,
+            None => self.templates.branch_name(&new.vars)?,
+        };
+        if repo.branch_exists(&branch).await? {
+            return Err(GitError::Conflict(format!(
+                "branch '{branch}' already exists; another worktree or task owns it"
+            )));
+        }
+        let base_commit = repo.rev_parse(&new.base_ref).await?;
+        let repo_dir = new
+            .repo_root
+            .file_name()
+            .map(|n| slugify(&n.to_string_lossy(), 40))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "repo".into());
+        let path = self.root.join(repo_dir).join(branch.replace('/', "-"));
+        if path.exists() {
+            return Err(GitError::Conflict(format!(
+                "worktree directory already exists: {}",
+                path.display()
+            )));
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        repo.worktree_add(&path, &branch, &base_commit).await?;
+
+        let now = aai_core::now();
+        let record = ManagedWorktree {
+            id: WorktreeId::new(),
+            repository_id: new.repository_id,
+            repo_root: new.repo_root.clone(),
+            path: path.clone(),
+            branch: branch.clone(),
+            base_ref: new.base_ref.clone(),
+            base_commit,
+            employee_id: new.vars.employee_id,
+            task_id: new.vars.task_id,
+            status: WorktreeStatus::Active,
+            created_at: now,
+            updated_at: now,
+        };
+        if let Err(e) = self.insert(&record).await {
+            // Do not leave an unregistered worktree behind; report both failures if cleanup fails too.
+            let cleanup = async {
+                repo.worktree_remove(&path, true).await?;
+                repo.delete_branch(&branch, true).await
+            };
+            return Err(match cleanup.await {
+                Ok(()) => e.into(),
+                Err(c) => GitError::Io(format!(
+                    "could not register worktree ({e}) and could not remove it again ({c})"
+                )),
+            });
+        }
+        Ok(record)
+    }
+
+    async fn insert(&self, w: &ManagedWorktree) -> Result<(), StorageError> {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO git_worktrees ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+        )))
+        .bind(w.id.to_string())
+        .bind(w.repository_id.map(|r| r.to_string()))
+        .bind(path_key(&w.repo_root))
+        .bind(w.path.to_string_lossy().into_owned())
+        .bind(&w.branch)
+        .bind(&w.base_ref)
+        .bind(&w.base_commit)
+        .bind(w.employee_id.map(|e| e.to_string()))
+        .bind(w.task_id.map(|t| t.to_string()))
+        .bind(enum_str(&w.status)?)
+        .bind(ts(w.created_at))
+        .bind(ts(w.updated_at))
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    async fn set_status(&self, id: WorktreeId, status: WorktreeStatus) -> Result<(), StorageError> {
+        sqlx::query("UPDATE git_worktrees SET status=?, updated_at=? WHERE id=?")
+            .bind(enum_str(&status)?)
+            .bind(ts(aai_core::now()))
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn get(&self, id: WorktreeId) -> GitResult<Option<ManagedWorktree>> {
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM git_worktrees WHERE id=?"
+        )))
+        .bind(id.to_string())
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(|r| from_row(&r)).transpose()?)
+    }
+
+    /// Registered worktrees of a repository that are not removed (active and stale).
+    pub async fn list(&self, repo_root: &Path) -> GitResult<Vec<ManagedWorktree>> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {COLS} FROM git_worktrees WHERE repo_root=? AND status != 'removed' ORDER BY created_at")))
+            .bind(path_key(repo_root))
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows.iter().map(from_row).collect::<Result<_, _>>()?)
+    }
+
+    /// Every active worktree, across repositories.
+    pub async fn list_active(&self) -> GitResult<Vec<ManagedWorktree>> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM git_worktrees WHERE status = 'active' ORDER BY created_at"
+        )))
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows.iter().map(from_row).collect::<Result<_, _>>()?)
+    }
+
+    /// Worktrees (not removed) created for a task.
+    pub async fn for_task(&self, task: TaskId) -> GitResult<Vec<ManagedWorktree>> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {COLS} FROM git_worktrees WHERE task_id=? AND status != 'removed' ORDER BY created_at")))
+            .bind(task.to_string())
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows.iter().map(from_row).collect::<Result<_, _>>()?)
+    }
+
+    /// A handle for running git in the worktree.
+    pub fn repo(&self, worktree: &ManagedWorktree) -> Repo {
+        self.cli.at(&worktree.path)
+    }
+
+    /// Remove a worktree and mark it removed. Without `force`, git refuses
+    /// when the worktree has uncommitted changes and nothing is changed.
+    pub async fn remove(&self, id: WorktreeId, opts: RemoveOptions) -> GitResult<()> {
+        let w = self
+            .get(id)
+            .await?
+            .ok_or_else(|| GitError::not_found("worktree", id))?;
+        if w.status == WorktreeStatus::Removed {
+            return Ok(());
+        }
+        let repo = self.cli.open(&w.repo_root).await?;
+        if w.path.exists() {
+            repo.worktree_remove(&w.path, opts.force).await?;
+        } else {
+            repo.worktree_prune().await?;
+        }
+        if opts.delete_branch && repo.branch_exists(&w.branch).await? {
+            repo.delete_branch(&w.branch, opts.force).await?;
+        }
+        self.set_status(id, WorktreeStatus::Removed).await?;
+        Ok(())
+    }
+
+    /// `git worktree prune`, then [`reconcile`](Self::reconcile).
+    pub async fn prune(&self, repo_root: &Path) -> GitResult<ReconcileReport> {
+        self.cli.open(repo_root).await?.worktree_prune().await?;
+        self.reconcile(repo_root).await
+    }
+
+    /// Compare the registry with git and the filesystem. Call on startup:
+    /// crashes, manual deletions and moved directories are detected here.
+    pub async fn reconcile(&self, repo_root: &Path) -> GitResult<ReconcileReport> {
+        let repo = self.cli.open(repo_root).await?;
+        let actual = repo.worktree_list().await?;
+        let known: BTreeMap<String, &WorktreeInfo> =
+            actual.iter().map(|w| (path_key(&w.path), w)).collect();
+        let registered = self.list(repo_root).await?;
+        let mut report = ReconcileReport::default();
+
+        for mut w in registered.clone() {
+            let key = path_key(&w.path);
+            let intact = w.path.is_dir()
+                && known.get(&key).is_some_and(|info| {
+                    !info.prunable && info.branch.as_deref() == Some(w.branch.as_str())
+                });
+            match (w.status, intact) {
+                (WorktreeStatus::Active, false) => {
+                    self.set_status(w.id, WorktreeStatus::Stale).await?;
+                    w.status = WorktreeStatus::Stale;
+                    report.stale.push(w);
+                }
+                (WorktreeStatus::Stale, true) => {
+                    self.set_status(w.id, WorktreeStatus::Active).await?;
+                    w.status = WorktreeStatus::Active;
+                    report.revived.push(w);
+                }
+                _ => {}
+            }
+        }
+
+        let managed = path_key(&self.root);
+        let registered_keys: Vec<String> = registered.iter().map(|w| path_key(&w.path)).collect();
+        for info in &actual {
+            let key = path_key(&info.path);
+            if key.starts_with(&format!("{managed}/")) && !registered_keys.contains(&key) {
+                report.untracked.push(info.clone());
+            }
+        }
+        Ok(report)
+    }
+
+    /// Paths this worktree has changed since it forked: committed, staged,
+    /// unstaged and untracked.
+    pub async fn changed_paths(&self, worktree: &ManagedWorktree) -> GitResult<Vec<String>> {
+        let repo = self.repo(worktree);
+        let fork = repo
+            .merge_base(&worktree.base_commit, "HEAD")
+            .await?
+            .unwrap_or_else(|| worktree.base_commit.clone());
+        let mut paths: Vec<String> = Vec::new();
+        for f in repo.changed_files_in(&DiffTarget::Against(fork)).await? {
+            paths.extend(f.old_path);
+            paths.push(f.path);
+        }
+        paths.extend(
+            repo.status()
+                .await?
+                .untracked()
+                .into_iter()
+                .map(str::to_string),
+        );
+        paths.sort();
+        paths.dedup();
+        Ok(paths)
+    }
+
+    /// Paths modified by two or more active worktrees of a repository.
+    ///
+    /// Run before integrating any branch (and periodically while agents work):
+    /// an overlap means the later merge will conflict or silently supersede
+    /// someone's change, so the owners should be told now.
+    pub async fn detect_overlaps(&self, repo_root: &Path) -> GitResult<Vec<PathOverlap>> {
+        let mut by_path: BTreeMap<String, Vec<OverlapHolder>> = BTreeMap::new();
+        for w in self
+            .list(repo_root)
+            .await?
+            .into_iter()
+            .filter(|w| w.status == WorktreeStatus::Active)
+        {
+            let holder = OverlapHolder {
+                worktree_id: w.id,
+                branch: w.branch.clone(),
+                employee_id: w.employee_id,
+                task_id: w.task_id,
+            };
+            for path in self.changed_paths(&w).await? {
+                by_path.entry(path).or_default().push(holder.clone());
+            }
+        }
+        Ok(by_path
+            .into_iter()
+            .filter(|(_, h)| h.len() > 1)
+            .map(|(path, holders)| PathOverlap { path, holders })
+            .collect())
+    }
+}
+
+fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<ManagedWorktree, StorageError> {
+    let id: String = r.get("id");
+    Ok(ManagedWorktree {
+        id: parse_id(&id, "worktree")?,
+        repository_id: parse_opt_id(r.get("repository_id"), "repository")?,
+        repo_root: PathBuf::from(r.get::<String, _>("repo_root")),
+        path: PathBuf::from(r.get::<String, _>("path")),
+        branch: r.get("branch"),
+        base_ref: r.get("base_ref"),
+        base_commit: r.get("base_commit"),
+        employee_id: parse_opt_id(r.get("employee_id"), "employee")?,
+        task_id: parse_opt_id(r.get("task_id"), "task")?,
+        status: enum_parse(r.get("status"))?,
+        created_at: parse_ts(r.get("created_at"))?,
+        updated_at: parse_ts(r.get("updated_at"))?,
+    })
+}

@@ -1,0 +1,68 @@
+use crate::error::ApiResult;
+use crate::state::AppState;
+use serde::Serialize;
+use tauri::State;
+
+#[derive(Debug, Serialize)]
+pub struct EmergencyStopState {
+    pub engaged: bool,
+    /// Chat turns generating right now.
+    pub active_turns: usize,
+}
+
+#[tauri::command]
+pub fn emergency_stop_get(state: State<'_, AppState>) -> EmergencyStopState {
+    EmergencyStopState { engaged: state.core.is_stopped(), active_turns: state.core.active_turns() }
+}
+
+/// Engage or release the global emergency stop. Engaging halts running turns
+/// and blocks new model activity until released; the state survives restarts.
+#[tauri::command]
+pub async fn emergency_stop_set(state: State<'_, AppState>, engaged: bool) -> ApiResult<EmergencyStopState> {
+    state.core.set_emergency_stop(engaged).await?;
+    Ok(EmergencyStopState { engaged: state.core.is_stopped(), active_turns: state.core.active_turns() })
+}
+
+#[derive(Debug, Serialize)]
+pub struct SystemInfo {
+    pub app_version: &'static str,
+    pub tauri_version: &'static str,
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub data_dir: String,
+    pub log_dir: String,
+    pub database_path: String,
+    /// Database file plus its write-ahead log, in bytes.
+    pub database_size_bytes: u64,
+    /// Where API keys are kept. They are never written to the database.
+    pub credential_store: &'static str,
+    pub debug_build: bool,
+}
+
+#[tauri::command]
+pub fn system_info(state: State<'_, AppState>) -> SystemInfo {
+    let db = state.data_dir.join("americanai.db");
+    let size_of = |suffix: &str| {
+        let mut p = db.clone().into_os_string();
+        p.push(suffix);
+        std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
+    };
+    SystemInfo {
+        app_version: env!("CARGO_PKG_VERSION"),
+        tauri_version: tauri::VERSION,
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        data_dir: state.data_dir.display().to_string(),
+        log_dir: state.log_dir.display().to_string(),
+        database_path: db.display().to_string(),
+        database_size_bytes: size_of("") + size_of("-wal"),
+        credential_store: if cfg!(windows) {
+            "Windows Credential Manager"
+        } else if cfg!(target_os = "macos") {
+            "macOS Keychain"
+        } else {
+            "Secret Service"
+        },
+        debug_build: cfg!(debug_assertions),
+    }
+}

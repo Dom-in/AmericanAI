@@ -1,0 +1,878 @@
+//! Typed operations on one working directory (a repository or one of its worktrees).
+
+use super::cli::{Cmd, GitAuth, GitCli, check_ref, validate_remote_url};
+use super::diff::{ChangedFile, Diff, DiffOptions, DiffTarget, parse_name_status, parse_numstat};
+use super::status::{Status, parse_porcelain_v2};
+use crate::error::{GitError, GitResult};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Who a commit is attributed to. Each AI employee commits under its own name
+/// with a no-reply style address, so history shows which employee did what.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Identity {
+    pub name: String,
+    pub email: String,
+}
+
+impl Identity {
+    pub fn new(name: impl Into<String>, email: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            email: email.into(),
+        }
+    }
+
+    /// `Ada Lovelace` + `0193…` → `ada-lovelace+0193…@<domain>`. The address is
+    /// not deliverable by design; pick a domain you control or a `.invalid` one.
+    pub fn no_reply(name: &str, unique: &str, domain: &str) -> Self {
+        let slug = crate::pr::slugify(name, 40);
+        let local = if slug.is_empty() {
+            "employee".to_string()
+        } else {
+            slug
+        };
+        Self {
+            name: name.to_string(),
+            email: format!("{local}+{unique}@{domain}"),
+        }
+    }
+
+    fn validate(&self) -> GitResult<()> {
+        let bad = |s: &str| s.trim().is_empty() || s.contains(['<', '>', '\n', '\r']);
+        if bad(&self.name) || bad(&self.email) {
+            return Err(GitError::invalid(
+                "commit identity needs a non-empty name and email without angle brackets or newlines",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Branch {
+    pub name: String,
+    pub commit: String,
+    pub upstream: Option<String>,
+    pub is_current: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Commit {
+    pub id: String,
+    pub parents: Vec<String>,
+    pub author_name: String,
+    pub author_email: String,
+    pub authored_at: DateTime<Utc>,
+    pub subject: String,
+    pub body: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CloneOptions {
+    pub branch: Option<String>,
+    /// Shallow clone depth.
+    pub depth: Option<u32>,
+    pub auth: Option<GitAuth>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct PushOptions {
+    pub set_upstream: bool,
+    /// Overwrite the remote branch (`--force-with-lease`). Callers must have
+    /// checked the repository policy first; the service layer does.
+    pub force: bool,
+    pub auth: Option<GitAuth>,
+}
+
+#[derive(Debug, Clone)]
+pub struct MergeOptions {
+    /// Always create a merge commit, even when a fast-forward is possible.
+    pub no_ff: bool,
+    pub message: Option<String>,
+    pub identity: Option<Identity>,
+    /// On conflict, run `git merge --abort` so the tree is left as it was
+    /// (default). When false the conflict markers are left for resolution.
+    pub abort_on_conflict: bool,
+}
+
+impl Default for MergeOptions {
+    fn default() -> Self {
+        Self {
+            no_ff: false,
+            message: None,
+            identity: None,
+            abort_on_conflict: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum MergeOutcome {
+    AlreadyUpToDate,
+    FastForward {
+        head: String,
+    },
+    Merged {
+        commit: String,
+    },
+    /// The merge could not be completed. Nothing was committed.
+    Conflicted {
+        files: Vec<String>,
+        /// Whether the half-merge was rolled back.
+        aborted: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum RebaseOutcome {
+    Rebased {
+        head: String,
+    },
+    UpToDate,
+    /// The rebase stopped on conflicts and was aborted; the branch is unchanged.
+    Conflicted {
+        files: Vec<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorktreeInfo {
+    pub path: PathBuf,
+    pub head: Option<String>,
+    /// Short branch name; `None` when detached or bare.
+    pub branch: Option<String>,
+    pub bare: bool,
+    pub locked: bool,
+    /// Git considers the entry removable (its directory is gone).
+    pub prunable: bool,
+}
+
+/// One working directory driven through the git CLI.
+#[derive(Debug, Clone)]
+pub struct Repo {
+    cli: GitCli,
+    dir: PathBuf,
+}
+
+impl GitCli {
+    /// `git init` in `dir` (created if missing) with the given initial branch.
+    pub async fn init(&self, dir: &Path, initial_branch: &str) -> GitResult<Repo> {
+        check_ref(initial_branch, "branch")?;
+        std::fs::create_dir_all(dir)?;
+        self.run(Cmd::new(["init", "--quiet", "--initial-branch", initial_branch]).dir(dir))
+            .await?;
+        Ok(Repo {
+            cli: self.clone(),
+            dir: dir.to_path_buf(),
+        })
+    }
+
+    /// `git init --bare`, e.g. for a local remote.
+    pub async fn init_bare(&self, dir: &Path, initial_branch: &str) -> GitResult<Repo> {
+        check_ref(initial_branch, "branch")?;
+        std::fs::create_dir_all(dir)?;
+        self.run(
+            Cmd::new([
+                "init",
+                "--quiet",
+                "--bare",
+                "--initial-branch",
+                initial_branch,
+            ])
+            .dir(dir),
+        )
+        .await?;
+        Ok(Repo {
+            cli: self.clone(),
+            dir: dir.to_path_buf(),
+        })
+    }
+
+    /// Clone `url` into `dest`. Credentials go in `opts.auth`, never in the URL.
+    pub async fn clone_repo(&self, url: &str, dest: &Path, opts: &CloneOptions) -> GitResult<Repo> {
+        validate_remote_url(url)?;
+        let mut cmd = Cmd::new(["clone", "--quiet"]);
+        if let Some(b) = &opts.branch {
+            check_ref(b, "branch")?;
+            cmd = cmd.args(["--branch", b.as_str()]);
+        }
+        if let Some(d) = opts.depth {
+            cmd = cmd.args(["--depth".to_string(), d.to_string()]);
+        }
+        cmd = cmd.arg("--").arg(url).arg(dest).auth(opts.auth.as_ref());
+        self.run(cmd).await?;
+        Ok(Repo {
+            cli: self.clone(),
+            dir: dest.to_path_buf(),
+        })
+    }
+
+    /// A handle on `dir` without checking it (use [`GitCli::open`] to verify).
+    pub fn at(&self, dir: &Path) -> Repo {
+        Repo {
+            cli: self.clone(),
+            dir: dir.to_path_buf(),
+        }
+    }
+
+    /// Open an existing working directory, verifying git recognises it.
+    pub async fn open(&self, dir: &Path) -> GitResult<Repo> {
+        if !dir.is_dir() {
+            return Err(GitError::not_found("repository directory", dir.display()));
+        }
+        let repo = Repo {
+            cli: self.clone(),
+            dir: dir.to_path_buf(),
+        };
+        repo.git(["rev-parse", "--git-dir"]).await?;
+        Ok(repo)
+    }
+}
+
+impl Repo {
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn cli(&self) -> &GitCli {
+        &self.cli
+    }
+
+    /// A handle on another working directory (e.g. a worktree) of the same installation.
+    pub fn at(&self, dir: &Path) -> Repo {
+        Repo {
+            cli: self.cli.clone(),
+            dir: dir.to_path_buf(),
+        }
+    }
+
+    fn cmd<I, S>(&self, args: I) -> Cmd<'_>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<std::ffi::OsStr>,
+    {
+        Cmd::new(args).dir(&self.dir)
+    }
+
+    async fn git<I, S>(&self, args: I) -> GitResult<String>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<std::ffi::OsStr>,
+    {
+        Ok(self.cli.run(self.cmd(args)).await?.text())
+    }
+
+    /// The top-level directory of this working tree.
+    pub async fn toplevel(&self) -> GitResult<PathBuf> {
+        Ok(PathBuf::from(
+            self.git(["rev-parse", "--show-toplevel"]).await?.trim(),
+        ))
+    }
+
+    /// Set the fallback identity in this repository's local config.
+    pub async fn set_identity(&self, identity: &Identity) -> GitResult<()> {
+        identity.validate()?;
+        self.git(["config", "--local", "user.name", identity.name.as_str()])
+            .await?;
+        self.git(["config", "--local", "user.email", identity.email.as_str()])
+            .await?;
+        Ok(())
+    }
+
+    // ---- inspection -----------------------------------------------------------
+
+    pub async fn status(&self) -> GitResult<Status> {
+        let out = self
+            .cli
+            .run(
+                self.cmd([
+                    "status",
+                    "--porcelain=v2",
+                    "--branch",
+                    "-z",
+                    "--untracked-files=all",
+                ])
+                .env("GIT_OPTIONAL_LOCKS", "0"),
+            )
+            .await?;
+        parse_porcelain_v2(&out.text())
+    }
+
+    /// Current branch name, or `None` when HEAD is detached.
+    pub async fn current_branch(&self) -> GitResult<Option<String>> {
+        let out = self
+            .cli
+            .run(
+                self.cmd(["symbolic-ref", "--short", "-q", "HEAD"])
+                    .allow_failure(),
+            )
+            .await?;
+        match out.code {
+            Some(0) => Ok(Some(out.trimmed())),
+            Some(1) => Ok(None),
+            code => Err(GitError::Command {
+                command: "symbolic-ref --short -q HEAD".into(),
+                code,
+                stderr: out.stderr,
+            }),
+        }
+    }
+
+    /// Resolve a revision to a full commit id.
+    pub async fn rev_parse(&self, rev: &str) -> GitResult<String> {
+        check_ref(rev, "revision")?;
+        Ok(self
+            .git([
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                &format!("{rev}^{{commit}}"),
+            ])
+            .await?
+            .trim()
+            .to_string())
+    }
+
+    pub async fn head_commit(&self) -> GitResult<String> {
+        self.rev_parse("HEAD").await
+    }
+
+    pub async fn branch_exists(&self, name: &str) -> GitResult<bool> {
+        check_ref(name, "branch")?;
+        let out = self
+            .cli
+            .run(
+                self.cmd([
+                    "show-ref",
+                    "--verify",
+                    "--quiet",
+                    &format!("refs/heads/{name}"),
+                ])
+                .allow_failure(),
+            )
+            .await?;
+        Ok(out.success())
+    }
+
+    pub async fn branches(&self) -> GitResult<Vec<Branch>> {
+        let out = self
+            .git([
+                "for-each-ref",
+                "--format=%(refname:short)%1f%(objectname)%1f%(upstream:short)%1f%(HEAD)",
+                "refs/heads",
+            ])
+            .await?;
+        out.lines()
+            .filter(|l| !l.is_empty())
+            .map(|l| {
+                let f: Vec<&str> = l.split('\x1f').collect();
+                if f.len() != 4 {
+                    return Err(GitError::Parse(format!("bad branch record {l:?}")));
+                }
+                Ok(Branch {
+                    name: f[0].to_string(),
+                    commit: f[1].to_string(),
+                    upstream: (!f[2].is_empty()).then(|| f[2].to_string()),
+                    is_current: f[3] == "*",
+                })
+            })
+            .collect()
+    }
+
+    /// Commits reachable from `range` (a revision or `a..b`), newest first.
+    pub async fn log(&self, range: &str, max: usize) -> GitResult<Vec<Commit>> {
+        check_ref(range, "revision")?;
+        let out = self
+            .git([
+                "log",
+                &format!("--max-count={max}"),
+                "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1e",
+                range,
+                "--",
+            ])
+            .await?;
+        out.split('\x1e')
+            .map(|r| r.trim_start_matches(['\n', '\r']))
+            .filter(|r| !r.is_empty())
+            .map(|r| {
+                let f: Vec<&str> = r.splitn(7, '\x1f').collect();
+                if f.len() != 7 {
+                    return Err(GitError::Parse(format!("bad log record {r:?}")));
+                }
+                let authored_at = DateTime::parse_from_rfc3339(f[4])
+                    .map_err(|e| GitError::Parse(format!("commit date {:?}: {e}", f[4])))?
+                    .with_timezone(&Utc);
+                Ok(Commit {
+                    id: f[0].to_string(),
+                    parents: f[1].split_whitespace().map(str::to_string).collect(),
+                    author_name: f[2].to_string(),
+                    author_email: f[3].to_string(),
+                    authored_at,
+                    subject: f[5].to_string(),
+                    body: f[6].trim_end().to_string(),
+                })
+            })
+            .collect()
+    }
+
+    /// Best common ancestor, or `None` for unrelated histories.
+    pub async fn merge_base(&self, a: &str, b: &str) -> GitResult<Option<String>> {
+        check_ref(a, "revision")?;
+        check_ref(b, "revision")?;
+        let out = self
+            .cli
+            .run(self.cmd(["merge-base", a, b]).allow_failure())
+            .await?;
+        match out.code {
+            Some(0) => Ok(Some(out.trimmed())),
+            Some(1) => Ok(None),
+            code => Err(GitError::Command {
+                command: format!("merge-base {a} {b}"),
+                code,
+                stderr: out.stderr,
+            }),
+        }
+    }
+
+    fn target_args(target: &DiffTarget) -> GitResult<Vec<String>> {
+        Ok(match target {
+            DiffTarget::WorkingTree => vec![],
+            DiffTarget::Staged => vec!["--cached".into()],
+            DiffTarget::Against(rev) => {
+                check_ref(rev, "revision")?;
+                vec![rev.clone()]
+            }
+            DiffTarget::MergeBase { base, head } => {
+                check_ref(base, "revision")?;
+                check_ref(head, "revision")?;
+                vec![format!("{base}...{head}")]
+            }
+            DiffTarget::Between { from, to } => {
+                check_ref(from, "revision")?;
+                check_ref(to, "revision")?;
+                vec![from.clone(), to.clone()]
+            }
+        })
+    }
+
+    /// Stat plus patch for `target`. The patch is cut at `opts.max_patch_bytes`.
+    pub async fn diff(&self, target: &DiffTarget, opts: &DiffOptions) -> GitResult<Diff> {
+        let range = Self::target_args(target)?;
+        let base = |extra: &[&str]| {
+            let mut c = self.cmd(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M"]);
+            c = c.args(extra).args(&range).arg("--").args(&opts.paths);
+            c
+        };
+        let stat = parse_numstat(&self.cli.run(base(&["--numstat", "-z"])).await?.text())?;
+        if opts.stat_only {
+            return Ok(Diff {
+                stat,
+                patch: String::new(),
+                patch_truncated: false,
+            });
+        }
+        let context = format!("-U{}", opts.context_lines);
+        let out = self
+            .cli
+            .run(base(&[context.as_str()]).max_stdout(opts.max_patch_bytes))
+            .await?;
+        Ok(Diff {
+            stat,
+            patch: out.text(),
+            patch_truncated: out.truncated,
+        })
+    }
+
+    /// Paths changed for `target`.
+    pub async fn changed_files_in(&self, target: &DiffTarget) -> GitResult<Vec<ChangedFile>> {
+        let range = Self::target_args(target)?;
+        let out = self
+            .cli
+            .run(
+                self.cmd(["diff", "--no-ext-diff", "-M", "--name-status", "-z"])
+                    .args(&range)
+                    .arg("--"),
+            )
+            .await?;
+        parse_name_status(&out.text())
+    }
+
+    /// What `head` changed since it diverged from `base` (`base...head`):
+    /// changes made on `base` after the fork point are not attributed to `head`.
+    pub async fn changed_files(&self, base: &str, head: &str) -> GitResult<Vec<ChangedFile>> {
+        self.changed_files_in(&DiffTarget::MergeBase {
+            base: base.to_string(),
+            head: head.to_string(),
+        })
+        .await
+    }
+
+    // ---- branches -------------------------------------------------------------
+
+    /// Create a branch at `start` (default HEAD) without switching to it.
+    pub async fn create_branch(&self, name: &str, start: Option<&str>) -> GitResult<()> {
+        check_ref(name, "branch")?;
+        let mut cmd = self.cmd(["branch", "--no-track", name]);
+        if let Some(s) = start {
+            check_ref(s, "revision")?;
+            cmd = cmd.arg(s);
+        }
+        self.cli.run(cmd).await?;
+        Ok(())
+    }
+
+    pub async fn switch(&self, name: &str) -> GitResult<()> {
+        check_ref(name, "branch")?;
+        self.git(["switch", "--quiet", name]).await?;
+        Ok(())
+    }
+
+    /// Create a branch at `start` (default HEAD) and switch to it.
+    pub async fn create_and_switch(&self, name: &str, start: Option<&str>) -> GitResult<()> {
+        check_ref(name, "branch")?;
+        let mut cmd = self.cmd(["switch", "--quiet", "--no-track", "-c", name]);
+        if let Some(s) = start {
+            check_ref(s, "revision")?;
+            cmd = cmd.arg(s);
+        }
+        self.cli.run(cmd).await?;
+        Ok(())
+    }
+
+    /// Delete a local branch. Without `force`, git refuses unmerged branches.
+    pub async fn delete_branch(&self, name: &str, force: bool) -> GitResult<()> {
+        check_ref(name, "branch")?;
+        self.git(["branch", if force { "-D" } else { "-d" }, name])
+            .await?;
+        Ok(())
+    }
+
+    // ---- staging and committing -----------------------------------------------
+
+    /// Stage specific paths (relative to this working directory).
+    pub async fn add<P: AsRef<Path>>(&self, paths: &[P]) -> GitResult<()> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let mut cmd = self.cmd(["add", "--"]);
+        for p in paths {
+            cmd = cmd.arg(p.as_ref());
+        }
+        self.cli.run(cmd).await?;
+        Ok(())
+    }
+
+    /// Stage every change, including deletions and untracked files.
+    pub async fn add_all(&self) -> GitResult<()> {
+        self.git(["add", "--all"]).await?;
+        Ok(())
+    }
+
+    /// Remove paths from the index, keeping the files (`git restore --staged`).
+    pub async fn unstage<P: AsRef<Path>>(&self, paths: &[P]) -> GitResult<()> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let mut cmd = self.cmd(["reset", "--quiet", "--"]);
+        for p in paths {
+            cmd = cmd.arg(p.as_ref());
+        }
+        self.cli.run(cmd).await?;
+        Ok(())
+    }
+
+    /// Commit what is staged, authored and committed by `identity`. Returns the commit id.
+    pub async fn commit(&self, message: &str, identity: &Identity) -> GitResult<String> {
+        identity.validate()?;
+        if message.trim().is_empty() {
+            return Err(GitError::invalid("commit message is empty"));
+        }
+        let staged = self
+            .cli
+            .run(self.cmd(["diff", "--cached", "--quiet"]).allow_failure())
+            .await?;
+        if staged.success() {
+            return Err(GitError::invalid("nothing staged to commit"));
+        }
+        self.cli
+            .run(with_identity(
+                self.cmd(["commit", "--quiet", "-m", message]),
+                identity,
+            ))
+            .await?;
+        self.head_commit().await
+    }
+
+    // ---- remotes --------------------------------------------------------------
+
+    pub async fn add_remote(&self, name: &str, url: &str) -> GitResult<()> {
+        check_ref(name, "remote")?;
+        validate_remote_url(url)?;
+        self.git(["remote", "add", name, url]).await?;
+        Ok(())
+    }
+
+    pub async fn remote_url(&self, name: &str) -> GitResult<Option<String>> {
+        check_ref(name, "remote")?;
+        let out = self
+            .cli
+            .run(self.cmd(["remote", "get-url", name]).allow_failure())
+            .await?;
+        Ok(out.success().then(|| out.trimmed()))
+    }
+
+    /// Fetch from `remote`, pruning deleted remote branches.
+    pub async fn fetch(&self, remote: &str, auth: Option<&GitAuth>) -> GitResult<()> {
+        check_ref(remote, "remote")?;
+        self.cli
+            .run(self.cmd(["fetch", "--quiet", "--prune", remote]).auth(auth))
+            .await?;
+        Ok(())
+    }
+
+    /// Push `branch` to the same-named branch on `remote`.
+    ///
+    /// Never forces unless `opts.force` is set, and then only with
+    /// `--force-with-lease` so work pushed by someone else is not destroyed.
+    pub async fn push(&self, remote: &str, branch: &str, opts: &PushOptions) -> GitResult<()> {
+        check_ref(remote, "remote")?;
+        check_ref(branch, "branch")?;
+        let mut cmd = self.cmd(["push", "--quiet", "--porcelain"]);
+        if opts.set_upstream {
+            cmd = cmd.arg("--set-upstream");
+        }
+        if opts.force {
+            cmd = cmd.arg("--force-with-lease");
+        }
+        cmd = cmd
+            .arg(remote)
+            .arg(format!("refs/heads/{branch}:refs/heads/{branch}"))
+            .auth(opts.auth.as_ref())
+            .allow_failure();
+        let out = self.cli.run(cmd).await?;
+        if out.success() {
+            return Ok(());
+        }
+        let all = format!("{}\n{}", out.text(), out.stderr);
+        if all.contains("[rejected]")
+            || all.contains("[remote rejected]")
+            || all.contains("non-fast-forward")
+        {
+            let reason = all
+                .lines()
+                .find(|l| l.contains("rejected"))
+                .unwrap_or("rejected by remote")
+                .trim()
+                .to_string();
+            return Err(GitError::PushRejected(reason));
+        }
+        Err(GitError::Command {
+            command: format!("push {remote} {branch}"),
+            code: out.code,
+            stderr: out.stderr,
+        })
+    }
+
+    // ---- integration ----------------------------------------------------------
+
+    async fn unmerged_files(&self) -> GitResult<Vec<String>> {
+        let out = self
+            .git(["diff", "--name-only", "--diff-filter=U", "-z"])
+            .await?;
+        Ok(out
+            .split('\0')
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect())
+    }
+
+    /// Merge `branch` into the current branch.
+    ///
+    /// A conflict is reported as [`MergeOutcome::Conflicted`] with the affected
+    /// files - never as a silent half-merge.
+    pub async fn merge(&self, branch: &str, opts: &MergeOptions) -> GitResult<MergeOutcome> {
+        check_ref(branch, "revision")?;
+        let before = self.head_commit().await?;
+        let mut cmd = self.cmd(["merge", "--quiet"]);
+        if opts.no_ff {
+            cmd = cmd.arg("--no-ff");
+        }
+        cmd = match &opts.message {
+            Some(m) => cmd.args(["-m", m.as_str()]),
+            None => cmd.arg("--no-edit"),
+        };
+        cmd = cmd.arg(branch).allow_failure();
+        if let Some(id) = &opts.identity {
+            id.validate()?;
+            cmd = with_identity(cmd, id);
+        }
+        let out = self.cli.run(cmd).await?;
+        if !out.success() {
+            let files = self.unmerged_files().await?;
+            if files.is_empty() {
+                return Err(GitError::Command {
+                    command: format!("merge {branch}"),
+                    code: out.code,
+                    stderr: out.stderr,
+                });
+            }
+            if opts.abort_on_conflict {
+                self.git(["merge", "--abort"]).await?;
+            }
+            return Ok(MergeOutcome::Conflicted {
+                files,
+                aborted: opts.abort_on_conflict,
+            });
+        }
+        let after = self.head_commit().await?;
+        if after == before {
+            return Ok(MergeOutcome::AlreadyUpToDate);
+        }
+        let parents = self
+            .git(["rev-list", "--parents", "-n", "1", "HEAD"])
+            .await?;
+        if parents.split_whitespace().count() > 2 {
+            Ok(MergeOutcome::Merged { commit: after })
+        } else {
+            Ok(MergeOutcome::FastForward { head: after })
+        }
+    }
+
+    /// Rebase the current branch onto `onto`. On conflict the rebase is aborted
+    /// and the conflicting files are returned; the branch is left untouched.
+    pub async fn rebase(&self, onto: &str, identity: &Identity) -> GitResult<RebaseOutcome> {
+        check_ref(onto, "revision")?;
+        identity.validate()?;
+        let before = self.head_commit().await?;
+        let cmd = self
+            .cmd(["rebase", "--quiet", onto])
+            .env("GIT_COMMITTER_NAME", &identity.name)
+            .env("GIT_COMMITTER_EMAIL", &identity.email)
+            .allow_failure();
+        let out = self.cli.run(cmd).await?;
+        if !out.success() {
+            let files = self.unmerged_files().await?;
+            // Abort whether or not conflicts were found: a stopped rebase must not linger.
+            let abort = self
+                .cli
+                .run(self.cmd(["rebase", "--abort"]).allow_failure())
+                .await?;
+            if files.is_empty() || !abort.success() {
+                let stderr = if abort.success() {
+                    out.stderr
+                } else {
+                    format!("{}\nrebase --abort: {}", out.stderr, abort.stderr)
+                };
+                return Err(GitError::Command {
+                    command: format!("rebase {onto}"),
+                    code: out.code,
+                    stderr,
+                });
+            }
+            return Ok(RebaseOutcome::Conflicted { files });
+        }
+        let after = self.head_commit().await?;
+        Ok(if after == before {
+            RebaseOutcome::UpToDate
+        } else {
+            RebaseOutcome::Rebased { head: after }
+        })
+    }
+
+    // ---- worktrees ------------------------------------------------------------
+
+    /// `git worktree add -b <branch> <path> <base>`: a new directory on a new branch.
+    pub async fn worktree_add(&self, path: &Path, branch: &str, base: &str) -> GitResult<()> {
+        check_ref(branch, "branch")?;
+        check_ref(base, "revision")?;
+        self.cli
+            .run(
+                self.cmd(["worktree", "add", "--quiet", "-b", branch])
+                    .arg(path)
+                    .arg(base),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn worktree_list(&self) -> GitResult<Vec<WorktreeInfo>> {
+        let out = self.git(["worktree", "list", "--porcelain", "-z"]).await?;
+        let mut list = Vec::new();
+        let mut cur: Option<WorktreeInfo> = None;
+        for field in out.split('\0') {
+            if field.is_empty() {
+                if let Some(w) = cur.take() {
+                    list.push(w);
+                }
+                continue;
+            }
+            let (key, value) = field.split_once(' ').unwrap_or((field, ""));
+            if key == "worktree" {
+                if let Some(w) = cur.take() {
+                    list.push(w);
+                }
+                cur = Some(WorktreeInfo {
+                    path: PathBuf::from(value),
+                    head: None,
+                    branch: None,
+                    bare: false,
+                    locked: false,
+                    prunable: false,
+                });
+                continue;
+            }
+            let Some(w) = cur.as_mut() else {
+                return Err(GitError::Parse(format!(
+                    "worktree attribute {field:?} before any worktree"
+                )));
+            };
+            match key {
+                "HEAD" => w.head = Some(value.to_string()),
+                "branch" => {
+                    w.branch = Some(
+                        value
+                            .strip_prefix("refs/heads/")
+                            .unwrap_or(value)
+                            .to_string(),
+                    )
+                }
+                "bare" => w.bare = true,
+                "locked" => w.locked = true,
+                "prunable" => w.prunable = true,
+                _ => {}
+            }
+        }
+        if let Some(w) = cur {
+            list.push(w);
+        }
+        Ok(list)
+    }
+
+    /// Remove a worktree directory. Without `force`, git refuses when it has
+    /// uncommitted changes, so unfinished work is not destroyed silently.
+    pub async fn worktree_remove(&self, path: &Path, force: bool) -> GitResult<()> {
+        let mut cmd = self.cmd(["worktree", "remove"]);
+        if force {
+            cmd = cmd.arg("--force");
+        }
+        self.cli.run(cmd.arg(path)).await?;
+        Ok(())
+    }
+
+    /// Drop administrative entries for worktrees whose directory no longer exists.
+    pub async fn worktree_prune(&self) -> GitResult<()> {
+        self.git(["worktree", "prune"]).await?;
+        Ok(())
+    }
+}
+
+fn with_identity<'a>(cmd: Cmd<'a>, id: &Identity) -> Cmd<'a> {
+    cmd.env("GIT_AUTHOR_NAME", &id.name)
+        .env("GIT_AUTHOR_EMAIL", &id.email)
+        .env("GIT_COMMITTER_NAME", &id.name)
+        .env("GIT_COMMITTER_EMAIL", &id.email)
+}

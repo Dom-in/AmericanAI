@@ -1,0 +1,97 @@
+use crate::error::ApiResult;
+use crate::state::AppState;
+use aai_core::id::AccountId;
+use aai_gateway::{AccountPatch, NewAccount, ProviderAccount, ProviderDescriptor, ProviderKind};
+use serde::{Deserialize, Deserializer};
+use tauri::State;
+
+/// The static provider catalogue: how to connect to each provider, never which models exist.
+#[tauri::command]
+pub fn provider_catalog() -> Vec<ProviderDescriptor> {
+    ProviderKind::ALL.into_iter().map(ProviderKind::descriptor).collect()
+}
+
+#[tauri::command]
+pub async fn accounts_list(state: State<'_, AppState>) -> ApiResult<Vec<ProviderAccount>> {
+    Ok(state.core.gateway.accounts().await?)
+}
+
+/// `account.api_key` goes straight to the OS credential store. The returned
+/// account reports only `has_secret`.
+#[tauri::command]
+pub async fn account_add(state: State<'_, AppState>, account: NewAccount) -> ApiResult<ProviderAccount> {
+    Ok(state.core.gateway.add_account(account).await?)
+}
+
+/// Wire form of [`AccountPatch`]: a missing field means "leave unchanged",
+/// an explicit `null` on a nullable field means "clear it".
+#[derive(Debug, Default, Deserialize)]
+pub struct AccountPatchInput {
+    pub display_name: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub base_url: Option<Option<String>>,
+    pub api_key: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub account_group: Option<Option<String>>,
+    pub priority: Option<i64>,
+    pub enabled: Option<bool>,
+    #[serde(default, deserialize_with = "present")]
+    pub monthly_limit_usd: Option<Option<f64>>,
+    /// `null` returns the account to automatic model choice.
+    #[serde(default, deserialize_with = "present")]
+    pub default_model: Option<Option<String>>,
+}
+
+fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(d).map(Some)
+}
+
+impl From<AccountPatchInput> for AccountPatch {
+    fn from(p: AccountPatchInput) -> Self {
+        Self {
+            display_name: p.display_name,
+            base_url: p.base_url,
+            api_key: p.api_key,
+            account_group: p.account_group,
+            priority: p.priority,
+            enabled: p.enabled,
+            monthly_limit_usd: p.monthly_limit_usd,
+            default_model: p.default_model,
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn account_update(state: State<'_, AppState>, id: AccountId, patch: AccountPatchInput) -> ApiResult<ProviderAccount> {
+    Ok(state.core.gateway.update_account(id, patch.into()).await?)
+}
+
+#[tauri::command]
+pub async fn account_remove(state: State<'_, AppState>, id: AccountId) -> ApiResult<()> {
+    Ok(state.core.gateway.remove_account(id).await?)
+}
+
+/// Clear a cooldown and error state, e.g. after topping up credit.
+#[tauri::command]
+pub async fn account_reset_health(state: State<'_, AppState>, id: AccountId) -> ApiResult<()> {
+    Ok(state.core.gateway.reset_health(id).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn patch_distinguishes_absent_from_null() {
+        let p: AccountPatchInput = serde_json::from_str(r#"{"base_url":null,"monthly_limit_usd":25.5}"#).unwrap();
+        assert_eq!(p.base_url, Some(None), "null clears");
+        assert_eq!(p.monthly_limit_usd, Some(Some(25.5)));
+        assert_eq!(p.account_group, None, "absent leaves unchanged");
+        assert_eq!(p.enabled, None);
+    }
+
+    #[test]
+    fn catalog_never_omits_a_provider() {
+        assert_eq!(provider_catalog().len(), ProviderKind::ALL.len());
+    }
+}

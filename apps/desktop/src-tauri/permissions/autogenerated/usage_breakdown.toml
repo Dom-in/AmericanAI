@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-usage-breakdown"
+description = "Enables the usage_breakdown command without any pre-configured scope."
+commands.allow = ["usage_breakdown"]
+
+[[permission]]
+identifier = "deny-usage-breakdown"
+description = "Denies the usage_breakdown command without any pre-configured scope."
+commands.deny = ["usage_breakdown"]
