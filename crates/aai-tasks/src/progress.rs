@@ -6,7 +6,7 @@
 
 use crate::error::TaskError;
 use crate::graph::DependencyGraph;
-use crate::model::Task;
+use crate::model::{ProgressNote, Task};
 use crate::service::TaskService;
 use crate::status::{Priority, ProjectStatus, TaskStatus};
 use crate::verification;
@@ -45,6 +45,9 @@ pub struct TaskCounts {
     pub verified_completions: usize,
     /// Completed without evidence (only possible for tasks with no acceptance criteria).
     pub unverified_completions: usize,
+    /// On a human/manager hold. Counted as remaining work, not as in flight.
+    #[serde(default)]
+    pub paused: usize,
 }
 
 /// Completion ratio and how it was measured.
@@ -133,6 +136,9 @@ pub struct EmployeeWorkload {
     pub testing: u32,
     pub waiting: u32,
     pub blocked: u32,
+    /// On a human/manager hold: not occupying capacity until resumed.
+    #[serde(default)]
+    pub paused: u32,
     pub completed: u32,
     pub failed: u32,
     pub overdue: u32,
@@ -166,6 +172,7 @@ pub fn count_tasks<'a>(
             TaskStatus::Cancelled => c.cancelled += 1,
             TaskStatus::Failed => c.failed += 1,
             TaskStatus::Blocked => c.blocked += 1,
+            TaskStatus::Paused => c.paused += 1,
             s if s.is_active() => c.in_flight += 1,
             _ => {}
         }
@@ -385,6 +392,7 @@ pub fn compute_employee_workload(tasks: &[Task], now: DateTime<Utc>) -> Vec<Empl
                 testing: 0,
                 waiting: 0,
                 blocked: 0,
+                paused: 0,
                 completed: 0,
                 failed: 0,
                 overdue: 0,
@@ -398,6 +406,7 @@ pub fn compute_employee_workload(tasks: &[Task], now: DateTime<Utc>) -> Vec<Empl
             TaskStatus::Testing => w.testing += 1,
             TaskStatus::Waiting => w.waiting += 1,
             TaskStatus::Blocked => w.blocked += 1,
+            TaskStatus::Paused => w.paused += 1,
             TaskStatus::Completed => w.completed += 1,
             TaskStatus::Failed => w.failed += 1,
             TaskStatus::Backlog
@@ -419,6 +428,101 @@ pub fn compute_employee_workload(tasks: &[Task], now: DateTime<Utc>) -> Vec<Empl
         }
     }
     by_employee.into_values().collect()
+}
+
+/// How a single task's progress was measured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskProgressBasis {
+    /// From the status alone: 100 when Completed, otherwise 0.
+    Status,
+    /// From the task's non-cancelled subtasks.
+    Subtasks,
+    /// From the share of acceptance criteria verified by passing evidence.
+    Criteria,
+}
+
+/// Measured progress of one task. Derived from stored state every time; no
+/// caller can set it. The worker's own words travel separately in
+/// `self_reported_note` and take no part in the number.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TaskProgress {
+    pub task: TaskId,
+    /// 0.0 ..= 100.0, or `None` for a cancelled task (nothing to measure).
+    pub percent: Option<f64>,
+    pub basis: TaskProgressBasis,
+    /// Units done and in total according to `basis`: completed subtasks of
+    /// live subtasks, verified criteria of criteria, or 0/1 of 1 for `Status`.
+    pub done: usize,
+    pub total: usize,
+    /// What the worker last said about its progress. A claim, not a measurement.
+    pub self_reported_note: Option<ProgressNote>,
+}
+
+/// The progress rule for a single task, in order:
+///
+/// 1. Cancelled => `None`. Completed => 100 (`Status`).
+/// 2. It has non-cancelled subtasks => the mean of their progress, computed
+///    recursively by this same rule (`Subtasks`).
+/// 3. It has acceptance criteria => verified criteria / criteria, capped at
+///    99 because only the Completed status means done (`Criteria`).
+/// 4. Otherwise => 0 (`Status`): with no subtasks and no criteria there is
+///    nothing to measure before completion, and a number is not invented.
+///
+/// `children` maps a task id to its direct subtasks.
+pub fn compute_task_progress(task: &Task, children: &HashMap<TaskId, Vec<&Task>>) -> TaskProgress {
+    let note = task.progress_note.clone();
+    let status_only = |percent: Option<f64>, done: usize| TaskProgress {
+        task: task.id,
+        percent,
+        basis: TaskProgressBasis::Status,
+        done,
+        total: 1,
+        self_reported_note: note.clone(),
+    };
+    match task.status {
+        TaskStatus::Cancelled => return status_only(None, 0),
+        TaskStatus::Completed => return status_only(Some(100.0), 1),
+        _ => {}
+    }
+    let live: Vec<&Task> = children
+        .get(&task.id)
+        .into_iter()
+        .flatten()
+        .copied()
+        .filter(|c| c.status != TaskStatus::Cancelled)
+        .collect();
+    if !live.is_empty() {
+        let sum: f64 = live
+            .iter()
+            .map(|c| compute_task_progress(c, children).percent.unwrap_or(0.0))
+            .sum();
+        return TaskProgress {
+            task: task.id,
+            percent: Some((sum / live.len() as f64).clamp(0.0, 100.0)),
+            basis: TaskProgressBasis::Subtasks,
+            done: live
+                .iter()
+                .filter(|c| c.status == TaskStatus::Completed)
+                .count(),
+            total: live.len(),
+            self_reported_note: note,
+        };
+    }
+    let total = task.spec.acceptance_criteria.len();
+    if total > 0 {
+        let unverified = verification::unverified_criteria(&task.spec, task.result.as_ref()).len();
+        let done = total - unverified;
+        return TaskProgress {
+            task: task.id,
+            percent: Some((done as f64 / total as f64 * 100.0).min(99.0)),
+            basis: TaskProgressBasis::Criteria,
+            done,
+            total,
+            self_reported_note: note,
+        };
+    }
+    status_only(Some(0.0), 0)
 }
 
 /// "3 days", "5 hours", "12 minutes".
@@ -443,7 +547,7 @@ impl TaskService {
             project,
             &snapshot.tasks,
             &graph,
-            crate::service::now(),
+            self.now(),
         ))
     }
 
@@ -455,7 +559,7 @@ impl TaskService {
         self.require_company(company).await?;
         let snapshot = self.snapshot(company).await?;
         let projects = self.projects().list_by_company(company).await?;
-        let now = crate::service::now();
+        let now = self.now();
         let mut projects_by_status: BTreeMap<ProjectStatus, usize> =
             ProjectStatus::ALL.into_iter().map(|s| (s, 0)).collect();
         for p in &projects {
@@ -482,10 +586,7 @@ impl TaskService {
     ) -> Result<Vec<EmployeeWorkload>, TaskError> {
         self.require_company(company).await?;
         let snapshot = self.snapshot(company).await?;
-        Ok(compute_employee_workload(
-            &snapshot.tasks,
-            crate::service::now(),
-        ))
+        Ok(compute_employee_workload(&snapshot.tasks, self.now()))
     }
 }
 
@@ -540,6 +641,17 @@ mod tests {
                 created_at: self.now,
                 updated_at: self.now,
                 completed_at: None,
+                milestone: None,
+                category: Default::default(),
+                phase: None,
+                custom_status: None,
+                responsible_manager: None,
+                progress_note: None,
+                started_at: None,
+                status_changed_at: None,
+                active_micros: 0,
+                rank: 0,
+                pause: None,
             });
             id
         }

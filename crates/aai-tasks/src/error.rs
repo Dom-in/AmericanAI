@@ -4,7 +4,7 @@ use crate::graph::GraphError;
 use crate::status::{ProjectStatus, TaskStatus};
 use crate::verification::UnverifiedCriterion;
 use aai_core::CoreError;
-use aai_core::id::TaskId;
+use aai_core::id::{EmployeeId, TaskId};
 use aai_storage::StorageError;
 use thiserror::Error;
 
@@ -60,6 +60,25 @@ pub enum TaskError {
     /// The application's `WorkforceView` failed.
     #[error("workforce lookup failed: {0}")]
     Workforce(String),
+
+    /// A claim lost: the task is no longer free to be started by this employee.
+    #[error("task {task} cannot be claimed by employee {employee}: {reason}")]
+    ClaimRejected {
+        task: TaskId,
+        employee: EmployeeId,
+        /// Who holds the task now, if anyone.
+        holder: Option<EmployeeId>,
+        status: TaskStatus,
+        reason: String,
+    },
+
+    /// The actor lacks the organisational authority for the action.
+    #[error("not authorised: {0}")]
+    NotAuthorised(String),
+
+    /// The application's `AuthorityView` failed.
+    #[error("authority lookup failed: {0}")]
+    Authority(String),
 }
 
 fn join<T: std::fmt::Display>(items: &[T]) -> String {
@@ -121,7 +140,10 @@ impl From<TaskError> for CoreError {
             | TaskError::UnverifiedCriteria { .. }
             | TaskError::OpenSubtasks { .. }
             | TaskError::DependencyCycle { .. }
+            | TaskError::ClaimRejected { .. }
             | TaskError::Conflict(_) => CoreError::Conflict(e.to_string()),
+            TaskError::NotAuthorised(m) => CoreError::PermissionDenied(m),
+            TaskError::Authority(m) => CoreError::Internal(format!("authority lookup failed: {m}")),
             TaskError::Storage(s) => s.into(),
             TaskError::Workforce(m) => CoreError::Internal(format!("workforce lookup failed: {m}")),
         }

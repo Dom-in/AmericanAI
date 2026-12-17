@@ -1,0 +1,193 @@
+# Security model as implemented
+
+The root [SECURITY.md](../../SECURITY.md) states ten rules. This document
+checks each one against the code: where it is enforced, what test shows it,
+and where the enforcement stops.
+
+**Status: mixed.** Rules 1, 2, 3, 5 and 7 are enforced and tested in committed
+code. Rule 4 is enforced inside `aai-tools` and applies to agent runs that
+are built with the workforce tool adapter; the application builds none. Rules 6 and 8 are enforced more narrowly than
+SECURITY.md's wording suggests. Rules 9 and 10 have in-progress code and no
+user-reachable feature. Nothing here has had an external security review.
+
+## Rule by rule
+
+| # | Rule | Verdict |
+|---|------|---------|
+| 1 | Credentials never in the database, config or logs | Enforced for provider keys; tested |
+| 2 | Agents never receive credentials | Holds by construction for provider keys |
+| 3 | The UI cannot read a stored secret back | Holds; no command returns a secret |
+| 4 | Model output cannot authorise actions | Enforced in `aai-tools` and its workforce adapter; tested; no approval UI |
+| 5 | Critical actions always need a human | Enforced in `ApprovalPolicy::decide`; tested |
+| 6 | The user can stop everything | Partly: stops chat turns only |
+| 7 | Agents cannot grant themselves permissions | Enforced in recruitment; tested |
+| 8 | Sensitive actions leave an audit trail | Partly: best-effort event log, with gaps |
+| 9 | External content is untrusted input | In progress in several crates; not end to end |
+| 10 | No unrestricted remote execution | In progress in `aai-bridge`; nothing is exposed today |
+
+### 1. Credentials are never stored in the database, config files or logs
+
+- `SecretStore` ([crates/aai-gateway/src/secrets.rs](../../crates/aai-gateway/src/secrets.rs));
+  `KeyringStore` writes to the OS credential store under service `AmericanAI`,
+  entry `account:<id>`. `provider_accounts` holds only `has_secret`.
+- Test: `secrets_never_reach_the_database_and_are_removed_with_the_account` in
+  [crates/aai-gateway/tests/contract.rs](../../crates/aai-gateway/tests/contract.rs),
+  using `MemorySecretStore`. The real keyring path is not exercised by an
+  automated test.
+- Limits: any process running as the same Windows user can read Credential
+  Manager entries. Logs: no test asserts that keys never reach log output; it
+  relies on adapters not logging headers. Provider error bodies are stored in
+  `last_error` and in conversation error records; a provider that echoed a key
+  in an error body would have it persisted.
+- Other secrets follow the same pattern in in-progress crates: git tokens
+  (`TokenStore`, entry `git-account:<id>`), MCP secrets (`SecretRef`), bridge
+  private keys (`KeyStore`).
+
+### 2. Agents never receive credentials
+
+Requests are built from `ChatRequest`, which has no credential field; the
+adapter adds the key when sending. `ProviderAccount` serialises `has_secret`
+only. Limit: an agent with a shell or file tool could read credentials that
+exist elsewhere on the machine (environment variables, dotfiles). `aai-tools`
+has a sensitive-path deny list with its own permission
+(`sensitive_files_need_their_own_permission`), which the workforce adapter
+never grants to an agent. That covers the file tools only: a command started
+by `shell.run` is not confined by it. The MCP transport passes a minimal
+environment to servers; it is not wired to a running agent.
+
+### 3. The UI cannot read a stored secret back
+
+The Tauri commands in
+[apps/desktop/src-tauri/src/commands/](../../apps/desktop/src-tauri/src/commands/)
+accept a key on `account_add` and `account_update` and return
+`ProviderAccount`. No command reads from the secret store. Limit: the key
+passes through the webview once, when typed.
+
+### 4. Model output cannot authorise actions
+
+- `aai_core::policy::ApprovalPolicy::decide(risk, emergency_stop)` is a pure
+  function ([crates/aai-core/src/policy.rs](../../crates/aai-core/src/policy.rs)).
+- `aai_tools::ToolRegistry::invoke` applies it on every call, after checking
+  that the tool exists, that the employee holds the permission, and that the
+  arguments match the schema. A tool's own `assess` step may raise the risk or
+  demand more permissions, never lower them. Approvals are bound to a digest
+  of the arguments, the employee and the workspace, and run exactly once.
+  Tests: [crates/aai-tools/tests/gatekeeper.rs](../../crates/aai-tools/tests/gatekeeper.rs)
+  (`a_tool_without_its_permission_never_runs`,
+  `approval_flow_pending_then_approved_runs_exactly_once`,
+  `concurrent_use_of_one_approval_runs_it_once`,
+  `approvals_are_bound_to_employee_workspace_and_current_permissions`).
+- For agent runs, `RegistryTools`
+  ([crates/aai-workforce/src/tools.rs](../../crates/aai-workforce/src/tools.rs))
+  builds the permission set from stored organisation data before each
+  activation and never from model output. Tests in
+  [crates/aai-workforce/tests/tools.rs](../../crates/aai-workforce/tests/tools.rs):
+  `a_tool_the_employee_lacks_is_refused_even_if_the_model_asks_for_it`,
+  `a_high_risk_action_is_held_for_approval_and_does_not_run`.
+- Gaps: the runtime itself has no gate; the rule holds only when the engine
+  is constructed with `RegistryTools`. There is no approval UI and no code
+  path that resumes a run with an approved call.
+
+### 5. Critical actions always need a human
+
+`decide` returns `RequireApproval` for `RiskLevel::Critical` under all three
+policies, including `AllowWithinLimits`. Covered by the policy unit tests in
+`aai-core` and `policy_levels_decide_what_is_held` in the gatekeeper tests.
+Limit: the rule is only as good as the risk assigned to each tool; the
+catalogue is asserted by `risk_catalogue_matches_the_product_spec`.
+
+### 6. The user can stop everything
+
+- `AppCore::set_emergency_stop` persists `emergency_stop`, cancels running
+  chat turns and publishes `emergency_stop`; `ensure_running` refuses new
+  turns ([crates/aai-app/src/lib.rs](../../crates/aai-app/src/lib.rs)). The
+  flag survives a restart.
+- `decide` returns `Deny` for every risk level while stopped (its doc comment
+  describes a softer behaviour for reads; the code denies everything). The
+  gatekeeper honours this: `emergency_stop_denies_everything`.
+- Gap: the three are not connected. `AppCore`'s flag is not the
+  `Arc<AtomicBool>` that `RegistryTools` hands to `ToolContext`, and it does
+  not implement the runtime's `RunControl`. Today that is harmless because the application starts no agent
+  runs; it becomes a defect the moment it does. A model request already sent
+  to a provider is cancelled locally but may still be billed.
+
+### 7. Agents cannot grant themselves permissions
+
+`Recruiter` requires a recruit's tools to be a subset of the requester's and
+of the company's `allowed_tools`, and re-checks at execution. Tests in
+[crates/aai-org/tests/recruitment.rs](../../crates/aai-org/tests/recruitment.rs):
+`agents_cannot_grant_permissions_beyond_their_own`,
+`tampering_with_an_approved_proposal_does_not_bypass_the_rules`,
+`policy_limits_and_the_tool_ceiling_deny_requests`. Gaps:
+`OrgService::update_profile` is the owner-level path and is not restricted in
+the same way, so any code able to call it can change permissions. The
+organisation's tool ids are translated to gatekeeper permissions by
+`permissions_for`, which never yields the elevated permissions
+(`role_grants_never_yield_elevated_permissions`; see
+[../agents/TOOLS.md](../agents/TOOLS.md)).
+
+### 8. Sensitive actions leave an audit trail
+
+SECURITY.md says every domain mutation publishes an event persisted to an
+append-only log. As built:
+
+- Most mutations in gateway, org, tasks and runtime publish events
+  ([EVENTS.md](EVENTS.md)). `aai-memory` and `aai-git` publish none.
+- Persistence is one subscriber on a lossy broadcast channel; a lagging
+  persister drops events and logs a warning.
+- The `events` table has no update or delete API, and nothing at the database
+  level prevents modification. It is not tamper-evident.
+- Events are published after commit. A crash between commit and publish loses
+  the event.
+- Stronger trails exist per subsystem and are written in the same code path
+  as the action: `model_usage` (every model request), `tool_executions`
+  (runtime), `tool_audit` (every gatekeeper decision,
+  `every_invocation_writes_an_audit_row`), `handovers`, and in progress
+  `git_trace`, `bridge_audit`, `mcp_calls`, `skill_audit`, `browser_audit`.
+
+### 9. Repository, web and marketplace content is untrusted input
+
+Marked planned in SECURITY.md. Code exists (`aai-tools` and `aai-git` committed, the rest in progress):
+
+| Crate | Mechanism |
+|-------|-----------|
+| `aai-tools` | `ToolOutput::untrusted`; file reads are marked (`read_returns_whole_files_marked_untrusted`) |
+| `aai-git` | `Untrusted<T>` wrapper with no `Deref` or `Display`; content must be rendered through `render_delimited` |
+| `aai-mcp` | Server-supplied names and descriptions are sanitised; results are wrapped as untrusted; new tools start disabled |
+| `aai-skills` | Packages are hidden from agents until approved; approval is bound to a content hash; a static scan runs before review (its text checks are heuristics) |
+| `aai-browser` | SSRF checks, robots handling, provenance records |
+
+Gaps: marking content as untrusted does not stop a model from following
+instructions inside it. The effective defence is rule 4, the gatekeeper. The
+tool registry's `render_for_model` wraps untrusted results in a delimited
+block telling the model to treat them as data; the runtime adds no framing of
+its own. Package scanning exists only as the in-progress static scan in
+`aai-skills`, which nothing calls yet.
+
+### 10. No unrestricted remote execution
+
+Marked planned in SECURITY.md. `aai-bridge` (in progress) implements pairing
+with one-time tickets, mutual proofs, pinned device keys, Noise-encrypted
+transport and per-device grants that default to resource reports only; see
+[../bridge/OVERVIEW.md](../bridge/OVERVIEW.md). There is no listener in the
+application today, so no remote execution path exists at all.
+
+## Gaps not tied to one rule
+
+- **No authentication inside the process.** Services trust the identity the
+  caller states (`Participant`, `Approver`, employee ids). This is acceptable
+  for a single-user desktop process and must be revisited before the Bridge or
+  any remote client can reach those services.
+- **Data at rest is not encrypted.** Conversations, memories, messages and
+  the event log are plain SQLite.
+- **The tool sandbox is a path check, not an OS sandbox.** `Workspace` states
+  its own limits (hard links, time-of-check races). `shell.run` executes real
+  processes with the user's privileges.
+- **Webview hardening** (content security policy, the Tauri capability set)
+  was not audited for this document.
+- **Dependencies:** no `cargo audit` or `cargo deny` configuration and no CI
+  exist in the repository.
+- **Consumer subscriptions:** the application never uses session cookies or
+  imitates a vendor's client. That is a design rule
+  ([../integrations/PROVIDERS.md](../integrations/PROVIDERS.md)); `AuthMethod`
+  has only `ApiKey` and `None`.

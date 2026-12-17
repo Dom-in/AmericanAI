@@ -8,6 +8,8 @@ use aai_tasks::{
     Evidence, EvidenceKind, NewTask, Task, TaskResult, TaskService, TaskSpec, TaskStatus,
     Transition,
 };
+use chrono::{DateTime, Duration, SubsecRound, Utc};
+use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast::Receiver;
 
 pub struct Fx {
@@ -15,6 +17,8 @@ pub struct Fx {
     pub svc: TaskService,
     pub events: Receiver<Event>,
     pub company: CompanyId,
+    /// Set by [`Fx::with_manual_clock`]: the time the service believes it is.
+    clock: Option<Arc<Mutex<DateTime<Utc>>>>,
 }
 
 impl Fx {
@@ -28,9 +32,47 @@ impl Fx {
             svc,
             events,
             company: CompanyId::new(),
+            clock: None,
         };
         fx.company = fx.add_company("Acme").await;
         fx
+    }
+
+    /// A fixture whose service runs on a clock the test moves by hand
+    /// ([`Fx::advance`]), starting at the real current time.
+    pub async fn with_manual_clock() -> Self {
+        let db = Db::open_in_memory().await.unwrap();
+        let bus = EventBus::new(4096);
+        let events = bus.subscribe();
+        let clock = Arc::new(Mutex::new(Utc::now().trunc_subsecs(6)));
+        let source = clock.clone();
+        let svc =
+            TaskService::with_clock(db.clone(), bus, Arc::new(move || *source.lock().unwrap()));
+        let mut fx = Self {
+            db,
+            svc,
+            events,
+            company: CompanyId::new(),
+            clock: Some(clock),
+        };
+        fx.company = fx.add_company("Acme").await;
+        fx
+    }
+
+    /// Move the manual clock forward.
+    pub fn advance(&self, by: Duration) {
+        let clock = self.clock.as_ref().expect("fixture has no manual clock");
+        *clock.lock().unwrap() += by;
+    }
+
+    /// The manual clock's current time.
+    pub fn time(&self) -> DateTime<Utc> {
+        *self
+            .clock
+            .as_ref()
+            .expect("fixture has no manual clock")
+            .lock()
+            .unwrap()
     }
 
     pub async fn add_company(&self, name: &str) -> CompanyId {

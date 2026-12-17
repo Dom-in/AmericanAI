@@ -1,4 +1,4 @@
-use super::{TaskService, now, required_text};
+use super::{TaskService, required_text};
 use crate::error::TaskError;
 use crate::model::Project;
 use crate::repo::TaskFilter;
@@ -60,7 +60,7 @@ impl TaskService {
             )));
         }
         self.require_company(new.company).await?;
-        let at = now();
+        let at = self.now();
         let project = Project {
             id: ProjectId::new(),
             company: new.company,
@@ -104,7 +104,7 @@ impl TaskService {
         if changed.is_empty() {
             return Ok(project);
         }
-        project.updated_at = now();
+        project.updated_at = self.now();
         self.save_project(&project).await?;
         self.publish(
             EventKind::ProjectUpdated,
@@ -151,7 +151,7 @@ impl TaskService {
             }
         }
         project.status = status;
-        project.updated_at = now();
+        project.updated_at = self.now();
         self.save_project(&project).await?;
         self.publish(
             EventKind::ProjectUpdated,

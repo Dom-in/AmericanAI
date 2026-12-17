@@ -280,6 +280,17 @@ mod tests {
             created_at: now,
             updated_at: now,
             completed_at: None,
+            milestone: None,
+            category: Default::default(),
+            phase: None,
+            custom_status: None,
+            responsible_manager: None,
+            progress_note: None,
+            started_at: None,
+            status_changed_at: None,
+            active_micros: 0,
+            rank: 0,
+            pause: None,
         }
     }
 

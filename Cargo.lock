@@ -275,6 +275,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-planner"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-storage",
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "aai-router"
 version = "0.1.0"
 dependencies = [

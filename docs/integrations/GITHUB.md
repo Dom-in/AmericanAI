@@ -1,0 +1,102 @@
+# Git and GitHub
+
+`aai-git` wraps the local `git` command line, manages one worktree per agent,
+applies a per-repository change policy, and talks to GitHub's REST API for
+pull requests, merges, releases and issue pickup.
+
+**Status: Built and tested against local git and a loopback stand-in for
+GitHub; not wired.** The crate was committed on the day this was written
+(`738a415`), after most of this document was drafted from the working tree.
+Nothing in `aai-app`, `aai-tools`, `aai-workforce` or the desktop uses it: an agent cannot run git operations and the Repositories
+screen is a placeholder. Test files (not run for this document):
+[local_git.rs](../../crates/aai-git/tests/local_git.rs) (12) and
+[worktrees.rs](../../crates/aai-git/tests/worktrees.rs) (6), which need a
+`git` executable; [github_provider.rs](../../crates/aai-git/tests/github_provider.rs)
+(11), against a loopback server that imitates the REST endpoints;
+[service.rs](../../crates/aai-git/tests/service.rs) (11);
+[watcher.rs](../../crates/aai-git/tests/watcher.rs) (13). **github.com is
+never contacted by any test**, so behaviour against the real API is
+unverified.
+
+## Parts
+
+| Module | Role |
+|--------|------|
+| [local/](../../crates/aai-git/src/local/) | `GitCli`, `Repo`: status, branches, commit with an employee `Identity`, diff with size caps, merge, rebase, clone, fetch, push |
+| [worktree.rs](../../crates/aai-git/src/worktree.rs) | `WorktreeManager`: an isolated worktree and branch per agent, persisted in `git_worktrees` |
+| [policy/](../../crates/aai-git/src/policy/) | `RepoPolicy`, `evaluate_change(ChangeSet) -> PolicyReport` with `Violation`s |
+| [provider/](../../crates/aai-git/src/provider/) | `GitProvider` trait; `GitHubProvider` is the only implementation |
+| [accounts.rs](../../crates/aai-git/src/accounts.rs), [token.rs](../../crates/aai-git/src/token.rs) | Connected accounts and repositories; tokens in a `TokenStore` under `git-account:<id>` |
+| [pr/](../../crates/aai-git/src/pr/) | `PrMode`, `merge_readiness`, PR templates, `TraceStore` |
+| [watch/](../../crates/aai-git/src/watch/) | Issue watcher and webhook signature check |
+| [untrusted.rs](../../crates/aai-git/src/untrusted.rs) | `Untrusted<T>` wrapper for content fetched from a repository host |
+| [service.rs](../../crates/aai-git/src/service.rs) | `GitService`: `connect_account`, `rotate_token`, `connect_repository`, `commit`, `push`, `open_pull_request`, `assess_merge`, `try_auto_merge`, `create_release` |
+
+Note: `aai_git::ProviderKind` (git hosts) is a different type from
+`aai_gateway::ProviderKind` (model providers).
+
+## GitHub
+
+- REST API, version header `2022-11-28`. Works with github.com and with
+  GitHub Enterprise Server (`/api/v3`).
+- **Authentication: personal access token only** (`AuthKind::PersonalAccessToken`).
+  GitHub App installation and OAuth device flow are not implemented.
+- Tokens are held in a `TokenStore`, never in the database; `git_accounts`
+  holds a reference. Test `credentials_stay_out_of_urls_config_and_errors`
+  checks that the local git wrapper does not leak them into remote URLs, git
+  config or error text.
+
+## Pull request modes
+
+`PrMode`:
+
+| Mode | Behaviour |
+|------|-----------|
+| `Manual` (default) | The agent's branch is pushed; a person opens and merges the PR |
+| `AutoPr` | A PR is opened automatically; a person merges |
+| `AutoMerge` | The PR is merged when `merge_readiness` reports it ready and the repository policy allows |
+
+## Local safety properties with tests
+
+| Property | Test |
+|----------|------|
+| Pushes are never forced by default | `local_git.rs`: `clone_fetch_and_push_never_force_by_default` |
+| Merge conflicts are reported and rolled back | `merge_conflicts_are_reported_and_rolled_back` |
+| A conflicting rebase is aborted | `rebase_conflict_is_aborted_and_clean_rebase_works` |
+| Commits carry the employee's identity | `commits_carry_the_employee_identity` |
+| Commands time out with a structured error | `commands_time_out_and_fail_with_structure` |
+| Two agents work in isolated worktrees | `worktrees.rs`: `two_agents_work_in_isolated_worktrees` |
+| The worktree registry survives a restart | `registry_survives_a_restart` |
+| Overlapping changes are reported before integration | `overlapping_changes_are_reported_before_integration` |
+| Removing a worktree protects unfinished work unless forced | `remove_protects_unfinished_work_unless_forced` |
+
+## Issue pickup
+
+`IssueWatcher` polls watched repositories for issues, by default only those
+labelled `aai`, with conditional requests (ETag) and caps on how many it takes.
+A claim is recorded once per issue in `git_issue_claims` so two watchers do
+not pick up the same issue. Picked-up issues are handed to an `IssueSink` the
+application supplies; none is implemented.
+
+A webhook signature check (HMAC-SHA-256) exists. A desktop application has no
+public address to receive webhooks, and no relay exists, so polling is the
+only path that could work today.
+
+## Untrusted content
+
+Issue titles and bodies, PR comments and file contents fetched from a host are
+returned as `Untrusted<T>`. The wrapper has no `Deref` or `Display`; a caller
+must explicitly take the inner value or render it with `render_delimited`.
+This forces a decision at each use. It does not make the content safe to
+follow as instructions.
+
+## Not built
+
+- Any connection to agents: no tools registered in `aai-tools`, no
+  `IssueSink`, no caller of `GitService`.
+- Any UI.
+- GitHub App and OAuth authentication.
+- Providers other than GitHub (GitLab, Bitbucket, Gitea).
+- Events: `aai-git` publishes nothing on the event bus. Its record of what
+  was done is the `git_trace` table.
+- Verification against the live GitHub API.

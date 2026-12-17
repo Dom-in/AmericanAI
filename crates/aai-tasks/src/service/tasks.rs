@@ -1,9 +1,15 @@
-use super::{TaskService, now, required_text};
+use super::transitions::dependency_views;
+use super::{TaskService, required_text};
+use crate::board::{ColumnKey, column_of};
 use crate::error::TaskError;
 use crate::graph::DependencyGraph;
-use crate::model::{Task, TaskResult, TaskSpec, TaskSummary};
-use crate::readiness::{self, DependencyView};
-use crate::repo::TaskFilter;
+use crate::history::NewHistoryEntry;
+use crate::ids::MilestoneId;
+use crate::links::{DependencyOverride, TaskLink};
+use crate::model::{Task, TaskCategory, TaskResult, TaskSpec, TaskSummary};
+use crate::progress::{TaskProgress, compute_task_progress};
+use crate::readiness;
+use crate::repo::{RANK_STEP, TaskFilter};
 use crate::status::{Priority, ProjectStatus, TaskStatus};
 use crate::verification::{self, UnverifiedCriterion};
 use aai_core::EventKind;
@@ -11,7 +17,7 @@ use aai_core::id::{CompanyId, DepartmentId, EmployeeId, ProjectId, TaskId};
 use chrono::{DateTime, SubsecRound, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Input for [`TaskService::create_task`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -42,6 +48,14 @@ pub struct NewTask {
     /// Tasks that must be Completed before this one can start.
     #[serde(default)]
     pub dependencies: Vec<TaskId>,
+    /// The roadmap milestone the task counts towards.
+    #[serde(default)]
+    pub milestone: Option<MilestoneId>,
+    #[serde(default)]
+    pub category: TaskCategory,
+    /// The manager accountable for the task.
+    #[serde(default)]
+    pub responsible_manager: Option<EmployeeId>,
 }
 
 impl NewTask {
@@ -59,6 +73,9 @@ impl NewTask {
             spec: TaskSpec::default(),
             deadline: None,
             dependencies: Vec::new(),
+            milestone: None,
+            category: TaskCategory::default(),
+            responsible_manager: None,
         }
     }
 }
@@ -74,6 +91,11 @@ pub struct TaskPatch {
     pub spec: Option<TaskSpec>,
     pub deadline: Option<Option<DateTime<Utc>>>,
     pub department: Option<Option<DepartmentId>>,
+    /// Attach to (or detach from) a milestone. Attaching open work to a
+    /// milestone that was already reached re-opens it.
+    pub milestone: Option<Option<MilestoneId>>,
+    pub category: Option<TaskCategory>,
+    pub responsible_manager: Option<Option<EmployeeId>>,
 }
 
 /// A task with its immediate neighbourhood in the graph.
@@ -85,12 +107,22 @@ pub struct TaskDetail {
     /// What depends on this task.
     pub dependents: Vec<TaskSummary>,
     pub subtasks: Vec<TaskSummary>,
-    /// Direct dependencies that are not Completed yet.
+    /// Direct dependencies that still gate this task: not Completed and not overridden.
     pub blocking: Vec<TaskId>,
     /// Acceptance criteria still lacking passing evidence.
     pub unverified_criteria: Vec<UnverifiedCriterion>,
     /// Whether the current result is fully backed by passing evidence.
     pub verified: bool,
+    /// Authorised decisions to start despite an incomplete dependency.
+    pub dependency_overrides: Vec<DependencyOverride>,
+    /// Related files, commits, pull requests, URLs and runs.
+    pub links: Vec<TaskLink>,
+    /// Measured progress (never the worker's own estimate).
+    pub progress: TaskProgress,
+    /// The board column the task is shown in.
+    pub column: ColumnKey,
+    /// Seconds actually spent in work statuses so far.
+    pub actual_seconds: f64,
 }
 
 /// A task and, recursively, its subtasks (oldest first).
@@ -232,6 +264,12 @@ impl TaskService {
         if let Some(e) = new.assignee {
             self.check_employee(e, new.company).await?;
         }
+        if let Some(m) = new.responsible_manager {
+            self.check_employee(m, new.company).await?;
+        }
+        if let Some(m) = new.milestone {
+            self.check_milestone_fits(m, new.company, project).await?;
+        }
 
         let mut dependencies = new.dependencies;
         dependencies.sort();
@@ -253,7 +291,12 @@ impl TaskService {
             dep_tasks.push(d);
         }
 
-        let at = now();
+        let at = self.now();
+        let rank = self
+            .tasks()
+            .max_rank(new.company)
+            .await?
+            .saturating_add(RANK_STEP);
         let mut task = Task {
             id: TaskId::new(),
             company: new.company,
@@ -272,15 +315,19 @@ impl TaskService {
             created_at: at,
             updated_at: at,
             completed_at: None,
+            milestone: new.milestone,
+            category: new.category,
+            phase: None,
+            custom_status: None,
+            responsible_manager: new.responsible_manager,
+            progress_note: None,
+            started_at: None,
+            status_changed_at: Some(at),
+            active_micros: 0,
+            rank,
+            pause: None,
         };
-        let views: Vec<DependencyView<'_>> = dep_tasks
-            .iter()
-            .map(|d| DependencyView {
-                id: d.id,
-                title: &d.title,
-                status: d.status,
-            })
-            .collect();
+        let views = dependency_views(&dep_tasks, &HashSet::new());
         if let Some(adj) = readiness::evaluate(task.status, None, &views) {
             task.status = adj.to;
             task.status_reason = adj.reason;
@@ -290,7 +337,18 @@ impl TaskService {
             task.status = TaskStatus::Assigned;
         }
 
-        self.tasks().insert(&task, &dependencies).await?;
+        let created = NewHistoryEntry {
+            task: task.id,
+            company: task.company,
+            from: None,
+            to: task.status,
+            at,
+            actor: self.actor(),
+            reason: task.status_reason.as_ref().map(|r| r.message.clone()),
+            cause: "created",
+            failure_category: None,
+        };
+        self.tasks().insert(&task, &dependencies, &created).await?;
         self.publish(
             EventKind::TaskCreated,
             format!("Created task \"{}\" ({})", task.title, task.status),
@@ -306,15 +364,27 @@ impl TaskService {
                 with(task_payload(&task), json!({"previous_assignee_id": null})),
             );
         }
+        if let Some(m) = task.milestone {
+            // New open work re-opens a milestone that had been reached.
+            self.sync_milestone(m).await?;
+        }
         Ok(task)
     }
 
     /// Edit descriptive fields of a task. Finished and cancelled tasks are
-    /// frozen: changing their criteria afterwards would falsify what was verified.
+    /// frozen: changing their criteria afterwards would falsify what was
+    /// verified. Only their filing (milestone, category, responsible manager)
+    /// can still be changed, since that alters nothing about the work itself.
     pub async fn update_task(&self, id: TaskId, patch: TaskPatch) -> Result<Task, TaskError> {
         let _guard = self.lock().await;
         let mut task = self.require_task(id).await?;
-        if task.status.is_terminal() {
+        let edits_content = patch.title.is_some()
+            || patch.description.is_some()
+            || patch.priority.is_some()
+            || patch.spec.is_some()
+            || patch.deadline.is_some()
+            || patch.department.is_some();
+        if task.status.is_terminal() && edits_content {
             return Err(TaskError::Conflict(format!(
                 "task \"{}\" is {} and can no longer be edited",
                 task.title, task.status
@@ -356,19 +426,50 @@ impl TaskService {
             task.department = department;
             changed.push("department");
         }
+        let mut milestones_to_sync = Vec::new();
+        if let Some(milestone) = patch.milestone
+            && milestone != task.milestone
+        {
+            if let Some(m) = milestone {
+                self.check_milestone_fits(m, task.company, task.project)
+                    .await?;
+            }
+            milestones_to_sync.extend(task.milestone);
+            milestones_to_sync.extend(milestone);
+            task.milestone = milestone;
+            changed.push("milestone");
+        }
+        if let Some(category) = patch.category
+            && category != task.category
+        {
+            task.category = category;
+            changed.push("category");
+        }
+        if let Some(manager) = patch.responsible_manager
+            && manager != task.responsible_manager
+        {
+            if let Some(m) = manager {
+                self.check_employee(m, task.company).await?;
+            }
+            task.responsible_manager = manager;
+            changed.push("responsible_manager");
+        }
         if changed.is_empty() {
             return Ok(task);
         }
-        task.updated_at = now();
+        task.updated_at = self.now();
         self.save_task(&task).await?;
         self.publish(
-            EventKind::ProjectUpdated,
+            EventKind::TaskUpdated,
             format!("Updated task \"{}\" ({})", task.title, changed.join(", ")),
             with(
                 task_payload(&task),
                 json!({"change": "task_updated", "fields": changed}),
             ),
         );
+        for m in milestones_to_sync {
+            self.sync_milestone(m).await?;
+        }
         Ok(task)
     }
 
@@ -386,10 +487,10 @@ impl TaskService {
         validate_result(&task.spec, &result)?;
         let evidence = result.evidence.len();
         task.result = Some(result);
-        task.updated_at = now();
+        task.updated_at = self.now();
         self.save_task(&task).await?;
         self.publish(
-            EventKind::ProjectUpdated,
+            EventKind::TaskUpdated,
             format!(
                 "Recorded result for task \"{}\" ({evidence} piece(s) of evidence)",
                 task.title
@@ -430,10 +531,13 @@ impl TaskService {
                 t.title, t.status
             )));
         }
-        if !t.status.is_pre_work() && d.status != TaskStatus::Completed {
+        // A paused task counts as what it was paused from: pausing started
+        // work must not open a door to putting unfinished work underneath it.
+        let effective = t.effective_status();
+        if !effective.is_pre_work() && d.status != TaskStatus::Completed {
             return Err(TaskError::Conflict(format!(
                 "task \"{}\" is already {}; it cannot gain the unfinished dependency \"{}\" ({})",
-                t.title, t.status, d.title, d.status
+                t.title, effective, d.title, d.status
             )));
         }
         let snapshot = self.snapshot(t.company).await?;
@@ -473,7 +577,7 @@ impl TaskService {
         }
         self.deps().add(task, depends_on).await?;
         self.publish(
-            EventKind::ProjectUpdated,
+            EventKind::TaskUpdated,
             format!("Task \"{}\" now depends on \"{}\"", t.title, d.title),
             with(
                 task_payload(&t),
@@ -485,6 +589,7 @@ impl TaskService {
     }
 
     /// Remove a dependency and re-evaluate the task (it may become Ready).
+    /// An override recorded on the edge disappears with it.
     pub async fn remove_dependency(
         &self,
         task: TaskId,
@@ -499,7 +604,7 @@ impl TaskService {
             ));
         }
         self.publish(
-            EventKind::ProjectUpdated,
+            EventKind::TaskUpdated,
             format!(
                 "Task \"{}\" no longer depends on task {depends_on}",
                 t.title
@@ -532,7 +637,7 @@ impl TaskService {
         }
         self.check_employee(employee, t.company).await?;
         let previous = t.assignee.replace(employee);
-        t.updated_at = now();
+        t.updated_at = self.now();
         self.save_task(&t).await?;
         self.publish(
             EventKind::TaskAssigned,
@@ -567,7 +672,7 @@ impl TaskService {
         let Some(previous) = t.assignee.take() else {
             return Ok(t);
         };
-        t.updated_at = now();
+        t.updated_at = self.now();
         self.save_task(&t).await?;
         self.publish(
             EventKind::TaskAssigned,
@@ -585,9 +690,10 @@ impl TaskService {
         self.require_task(id).await
     }
 
-    /// Tasks matching the filter, oldest first.
+    /// Tasks matching the filter, oldest first. See `list_tasks_sorted` for
+    /// other orders and `search_tasks` for ranked full-text search.
     pub async fn list_tasks(&self, filter: &TaskFilter) -> Result<Vec<Task>, TaskError> {
-        Ok(self.tasks().list(filter).await?)
+        Ok(self.tasks().list_at(filter, self.now()).await?)
     }
 
     /// A task with its dependencies, dependents, subtasks and verification state.
@@ -603,10 +709,18 @@ impl TaskService {
             .tasks()
             .list(&TaskFilter::default().with_parent(id))
             .await?;
+        let dependency_overrides = self.links().overrides_of(id).await?;
+        let overridden: HashSet<TaskId> =
+            dependency_overrides.iter().map(|o| o.depends_on).collect();
         Ok(TaskDetail {
+            links: self.links().links_of(id).await?,
+            progress: self.task_progress(id).await?,
+            column: column_of(&task),
+            actual_seconds: task.actual_seconds(self.now()),
+            dependency_overrides,
             blocking: dependencies
                 .iter()
-                .filter(|d| d.status != TaskStatus::Completed)
+                .filter(|d| d.status != TaskStatus::Completed && !overridden.contains(&d.id))
                 .map(|d| d.id)
                 .collect(),
             unverified_criteria: verification::unverified_criteria(
@@ -642,7 +756,24 @@ impl TaskService {
         self.snapshot(company).await?.graph()
     }
 
-    /// Direct dependencies of a task that are not Completed.
+    /// Measured progress of one task: see [`compute_task_progress`] for the rule.
+    pub async fn task_progress(&self, id: TaskId) -> Result<TaskProgress, TaskError> {
+        let task = self.require_task(id).await?;
+        let all = self
+            .tasks()
+            .list(&TaskFilter::company(task.company))
+            .await?;
+        let mut children: HashMap<TaskId, Vec<&Task>> = HashMap::new();
+        for t in &all {
+            if let Some(p) = t.parent {
+                children.entry(p).or_default().push(t);
+            }
+        }
+        Ok(compute_task_progress(&task, &children))
+    }
+
+    /// Direct dependencies of a task that still gate it: not Completed and
+    /// not covered by an authorised override.
     pub(crate) async fn incomplete_dependencies(
         &self,
         task: TaskId,
@@ -650,10 +781,25 @@ impl TaskService {
         let deps = self
             .load_tasks(self.deps().dependencies_of(task).await?)
             .await?;
+        let overridden = self.overridden_dependencies(task).await?;
         Ok(deps
             .iter()
-            .filter(|d| d.status != TaskStatus::Completed)
+            .filter(|d| d.status != TaskStatus::Completed && !overridden.contains(&d.id))
             .map(|d| d.id)
+            .collect())
+    }
+
+    /// The dependencies of `task` whose gate has been lifted by an override.
+    pub(crate) async fn overridden_dependencies(
+        &self,
+        task: TaskId,
+    ) -> Result<HashSet<TaskId>, TaskError> {
+        Ok(self
+            .links()
+            .overrides_of(task)
+            .await?
+            .into_iter()
+            .map(|o| o.depends_on)
             .collect())
     }
 
@@ -676,7 +822,7 @@ impl TaskService {
         Ok(out)
     }
 
-    async fn check_employee(
+    pub(crate) async fn check_employee(
         &self,
         employee: EmployeeId,
         company: CompanyId,
@@ -690,7 +836,7 @@ impl TaskService {
         }
     }
 
-    async fn check_department(
+    pub(crate) async fn check_department(
         &self,
         department: DepartmentId,
         company: CompanyId,

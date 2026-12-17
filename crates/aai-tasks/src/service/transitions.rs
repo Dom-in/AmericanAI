@@ -1,7 +1,8 @@
+use super::TaskService;
 use super::tasks::{task_payload, validate_result, with as merge};
-use super::{TaskService, now};
 use crate::error::TaskError;
-use crate::model::{FailureCategory, FailureInfo, StatusReason, Task, TaskResult};
+use crate::history::NewHistoryEntry;
+use crate::model::{FailureCategory, FailureInfo, PauseScope, StatusReason, Task, TaskResult};
 use crate::readiness::{self, DependencyView};
 use crate::repo::TaskFilter;
 use crate::status::TaskStatus;
@@ -10,7 +11,7 @@ use aai_core::EventKind;
 use aai_core::id::{CompanyId, TaskId};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A requested status change.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -76,15 +77,37 @@ impl TransitionOutcome {
     }
 }
 
+/// Dependencies as the readiness rule should see them: one that has been
+/// overridden counts as satisfied, whatever its real status.
+pub(crate) fn dependency_views<'a>(
+    deps: &'a [Task],
+    overridden: &HashSet<TaskId>,
+) -> Vec<DependencyView<'a>> {
+    deps.iter()
+        .map(|d| DependencyView {
+            id: d.id,
+            title: &d.title,
+            status: if overridden.contains(&d.id) {
+                TaskStatus::Completed
+            } else {
+                d.status
+            },
+        })
+        .collect()
+}
+
 impl TaskService {
     /// Move a task to another status, enforcing every rule of the engine:
     ///
     /// * the move must be in the transition table ([`TaskStatus::allowed_next`]);
-    /// * Ready/Assigned/InProgress require every dependency to be Completed;
+    /// * Ready/Assigned/InProgress require every dependency to be Completed
+    ///   (or explicitly overridden, see `override_dependency`);
     /// * Assigned/InProgress require an assignee;
     /// * Completed requires passing evidence for every acceptance criterion,
     ///   no recorded failure or failing tests, and no open subtasks;
-    /// * Failed requires a failure description (in the result or as the reason).
+    /// * Failed requires a failure description (in the result or as the reason);
+    /// * Paused places a hold on this one task (see `pause_tasks`); a paused
+    ///   task can only be resumed (`resume_tasks`) or cancelled.
     ///
     /// Knock-on effects are applied and reported: completing promotes
     /// dependents whose dependencies are now all complete; failing or
@@ -93,12 +116,25 @@ impl TaskService {
     ///
     /// Moving an Assigned/InProgress task to Ready releases it (clears the
     /// assignee). Any other move to Ready on an owned task lands on Assigned.
+    ///
+    /// Every status change, cascades included, is written to the status
+    /// history together with this handle's actor.
     pub async fn transition(
         &self,
         id: TaskId,
         request: Transition,
     ) -> Result<TransitionOutcome, TaskError> {
         let _guard = self.lock().await;
+        self.transition_locked(id, request, "transition").await
+    }
+
+    /// [`TaskService::transition`] for callers that already hold the write lock.
+    pub(crate) async fn transition_locked(
+        &self,
+        id: TaskId,
+        request: Transition,
+        cause: &'static str,
+    ) -> Result<TransitionOutcome, TaskError> {
         let mut task = self.require_task(id).await?;
         let from = task.status;
         let to = request.to;
@@ -109,37 +145,33 @@ impl TaskService {
             .reason
             .map(|r| r.trim().to_string())
             .filter(|r| !r.is_empty());
+        if from == TaskStatus::Paused && to != TaskStatus::Cancelled {
+            return Err(paused_error(&task));
+        }
+        if to == TaskStatus::Paused {
+            if request.result.is_some() {
+                return Err(TaskError::invalid(
+                    "a pause cannot carry a result: record the result first, then pause",
+                ));
+            }
+            self.hold(&mut task, PauseScope::Task(id), reason).await?;
+            return Ok(TransitionOutcome {
+                task,
+                side_effects: Vec::new(),
+            });
+        }
         if let Some(result) = request.result {
             validate_result(&task.spec, &result)?;
             task.result = Some(result);
         }
-
-        if to.requires_complete_dependencies() {
-            let blocking = self.incomplete_dependencies(id).await?;
-            if !blocking.is_empty() {
-                return Err(TaskError::DependenciesIncomplete {
-                    task: id,
-                    to,
-                    blocking,
-                });
-            }
-        }
-        if matches!(to, TaskStatus::Assigned | TaskStatus::InProgress) && task.assignee.is_none() {
-            return Err(TaskError::invalid(format!(
-                "task \"{}\" needs an assignee before it can be {to}",
-                task.title
-            )));
-        }
+        self.check_gates(&task, to, reason.is_some()).await?;
 
         let mut released = None;
         match to {
-            TaskStatus::Completed => self.check_completion(&task).await?,
             TaskStatus::Failed => {
                 let result = task.result.get_or_insert_with(TaskResult::default);
                 if result.failure.is_none() {
-                    let message = reason.clone().ok_or_else(|| {
-                        TaskError::invalid("failing a task requires a failure description: pass a reason or a result with failure info")
-                    })?;
+                    let message = reason.clone().ok_or_else(failure_description_missing)?;
                     result.failure = Some(FailureInfo {
                         category: FailureCategory::Unknown,
                         message,
@@ -161,12 +193,7 @@ impl TaskService {
         }
 
         let change = self
-            .set_status(
-                &mut task,
-                to,
-                reason.map(StatusReason::manual),
-                "transition",
-            )
+            .set_status(&mut task, to, reason.map(StatusReason::manual), cause)
             .await?;
         if let Some(previous) = released {
             self.publish(
@@ -186,6 +213,45 @@ impl TaskService {
             self.reevaluate_dependents(id, &mut side_effects).await?;
         }
         Ok(TransitionOutcome { task, side_effects })
+    }
+
+    /// The business gates on moving `task` (as it would be stored) to `to`,
+    /// beyond the transition table. Reads only; used both by the real
+    /// transition and to validate a board move before anything is touched.
+    pub(crate) async fn check_gates(
+        &self,
+        task: &Task,
+        to: TaskStatus,
+        has_reason: bool,
+    ) -> Result<(), TaskError> {
+        if to.requires_complete_dependencies() {
+            let blocking = self.incomplete_dependencies(task.id).await?;
+            if !blocking.is_empty() {
+                return Err(TaskError::DependenciesIncomplete {
+                    task: task.id,
+                    to,
+                    blocking,
+                });
+            }
+        }
+        if matches!(to, TaskStatus::Assigned | TaskStatus::InProgress) && task.assignee.is_none() {
+            return Err(TaskError::invalid(format!(
+                "task \"{}\" needs an assignee before it can be {to}",
+                task.title
+            )));
+        }
+        match to {
+            TaskStatus::Completed => self.check_completion(task).await,
+            TaskStatus::Failed => {
+                let described = task.result.as_ref().is_some_and(|r| r.failure.is_some());
+                if described || has_reason {
+                    Ok(())
+                } else {
+                    Err(failure_description_missing())
+                }
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Complete a task with the given result. Shorthand for a `Completed` transition.
@@ -240,6 +306,7 @@ impl TaskService {
     /// Recompute Ready/Blocked across a company's whole graph from stored
     /// state. Idempotent; run it after a restart (a crash between a status
     /// change and its knock-on effects is healed here). Returns what changed.
+    /// Paused tasks are never touched.
     pub async fn refresh_readiness(
         &self,
         company: CompanyId,
@@ -251,6 +318,13 @@ impl TaskService {
         for (task, depends_on) in &snapshot.edges {
             deps_of.entry(*task).or_default().push(*depends_on);
         }
+        let overridden: HashSet<(TaskId, TaskId)> = self
+            .links()
+            .overrides_for_company(company)
+            .await?
+            .into_iter()
+            .map(|o| (o.task, o.depends_on))
+            .collect();
         // Adjustments only touch tasks that have not started, and the rule only
         // looks at whether dependencies are Completed/Failed/Cancelled, so one
         // pass over the original snapshot is exact regardless of order.
@@ -264,7 +338,11 @@ impl TaskService {
                 .map(|d| DependencyView {
                     id: d.id,
                     title: &d.title,
-                    status: d.status,
+                    status: if overridden.contains(&(task.id, d.id)) {
+                        TaskStatus::Completed
+                    } else {
+                        d.status
+                    },
                 })
                 .collect();
             if let Some(adj) = readiness::evaluate(task.status, task.status_reason.as_ref(), &views)
@@ -321,8 +399,14 @@ impl TaskService {
         Ok(())
     }
 
-    /// Write a status change and publish it. Returns `None` when the task
-    /// already has the resulting status (only its reason is refreshed).
+    /// Write a status change, its history entry (in the same database
+    /// transaction) and publish it. Returns `None` when the task already has
+    /// the resulting status (only its reason is refreshed).
+    ///
+    /// This is the single place a stored task changes status (apart from the
+    /// compare-and-set in `claim`), so the bookkeeping that hangs off a
+    /// status lives here: time accounting, the phase and custom column that
+    /// belong to the old status, the pause memory, and milestone tracking.
     ///
     /// `Ready` on an owned task resolves to `Assigned`: Ready is reserved for
     /// work the scheduler may hand out.
@@ -342,18 +426,54 @@ impl TaskService {
         if from == to && task.status_reason == reason {
             return Ok(None);
         }
-        let at = now();
+        let at = self.now();
         task.status = to;
         task.status_reason = reason;
         task.updated_at = at;
+        if from == to {
+            self.save_task(task).await?;
+            return Ok(None);
+        }
+        // Time actually worked: close the interval that just ended.
+        if from.is_work()
+            && let Some(since) = task.status_changed_at
+        {
+            let spent = (at - since).num_microseconds().unwrap_or(0).max(0);
+            task.active_micros = task.active_micros.saturating_add(spent);
+        }
+        task.status_changed_at = Some(at);
+        if to.is_work() && task.started_at.is_none() {
+            task.started_at = Some(at);
+        }
         if to == TaskStatus::Completed {
             task.completed_at = Some(at);
         }
-        self.save_task(task).await?;
-        if from == to {
-            return Ok(None);
+        if to != TaskStatus::InProgress {
+            task.phase = None;
+        }
+        // A custom column belongs to the status it maps to.
+        task.custom_status = None;
+        if from == TaskStatus::Paused {
+            task.pause = None;
         }
         let message = task.status_reason.as_ref().map(|r| r.message.clone());
+        let entry = NewHistoryEntry {
+            task: task.id,
+            company: task.company,
+            from: Some(from),
+            to,
+            at,
+            actor: self.actor(),
+            reason: message.clone(),
+            cause,
+            failure_category: (to == TaskStatus::Failed)
+                .then(|| task.result.as_ref().and_then(|r| r.failure.as_ref()))
+                .flatten()
+                .map(|f| f.category),
+        };
+        if !self.tasks().update_with_history(task, &entry).await? {
+            return Err(TaskError::not_found("task", task.id));
+        }
         let summary = match &message {
             Some(m) => format!("Task \"{}\" moved from {from} to {to}: {m}", task.title),
             None => format!("Task \"{}\" moved from {from} to {to}", task.title),
@@ -366,6 +486,9 @@ impl TaskService {
                 json!({"from": from, "to": to, "reason": message, "cause": cause}),
             ),
         );
+        if let Some(milestone) = task.milestone {
+            self.sync_milestone(milestone).await?;
+        }
         Ok(Some(StatusChange {
             task: task.id,
             from,
@@ -383,14 +506,8 @@ impl TaskService {
         let deps = self
             .load_tasks(self.deps().dependencies_of(id).await?)
             .await?;
-        let views: Vec<DependencyView<'_>> = deps
-            .iter()
-            .map(|d| DependencyView {
-                id: d.id,
-                title: &d.title,
-                status: d.status,
-            })
-            .collect();
+        let overridden = self.overridden_dependencies(id).await?;
+        let views = dependency_views(&deps, &overridden);
         match readiness::evaluate(task.status, task.status_reason.as_ref(), &views) {
             Some(adj) => {
                 self.set_status(&mut task, adj.to, adj.reason, "dependency_change")
@@ -453,4 +570,22 @@ impl TaskService {
         }
         Ok(())
     }
+}
+
+/// The refusal for any attempt to move a paused task other than by resuming or cancelling it.
+pub(crate) fn paused_error(task: &Task) -> TaskError {
+    let by = task
+        .pause
+        .as_ref()
+        .map_or_else(String::new, |p| format!(" by {}", p.by));
+    TaskError::Conflict(format!(
+        "task \"{}\" is paused{by}; resume it before changing its status (it can still be cancelled)",
+        task.title
+    ))
+}
+
+fn failure_description_missing() -> TaskError {
+    TaskError::invalid(
+        "failing a task requires a failure description: pass a reason or a result with failure info",
+    )
 }

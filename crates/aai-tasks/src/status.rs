@@ -33,44 +33,60 @@ pub enum TaskStatus {
     Failed,
     /// Terminal.
     Cancelled,
+    /// Held by a human or manager decision. Unlike `Waiting`, a pause is never
+    /// lifted automatically (the readiness engine does not touch it), the task
+    /// remembers the status it was paused from ([`crate::model::PauseInfo`])
+    /// and the only ways out are an explicit resume back to that status or
+    /// cancellation. Declared last so the order of the older statuses is stable.
+    Paused,
 }
 
 use TaskStatus::*;
 
 impl TaskStatus {
     /// Every status, in lifecycle order.
-    pub const ALL: [TaskStatus; 12] = [
+    pub const ALL: [TaskStatus; 13] = [
         Backlog, Planned, Ready, Assigned, InProgress, Waiting, Blocked, Reviewing, Testing,
-        Completed, Failed, Cancelled,
+        Completed, Failed, Cancelled, Paused,
     ];
 
     /// The statuses this one may move to. Exhaustive: anything not listed is rejected.
     pub fn allowed_next(self) -> &'static [TaskStatus] {
         match self {
-            Backlog => &[Planned, Ready, Waiting, Blocked, Cancelled],
-            Planned => &[Backlog, Ready, Waiting, Blocked, Cancelled],
+            Backlog => &[Planned, Ready, Waiting, Blocked, Cancelled, Paused],
+            Planned => &[Backlog, Ready, Waiting, Blocked, Cancelled, Paused],
             Ready => &[
-                Backlog, Planned, Assigned, InProgress, Waiting, Blocked, Cancelled,
+                Backlog, Planned, Assigned, InProgress, Waiting, Blocked, Cancelled, Paused,
             ],
-            Assigned => &[Ready, InProgress, Waiting, Blocked, Failed, Cancelled],
+            Assigned => &[
+                Ready, InProgress, Waiting, Blocked, Failed, Cancelled, Paused,
+            ],
             InProgress => &[
-                Ready, Assigned, Waiting, Blocked, Reviewing, Testing, Completed, Failed, Cancelled,
+                Ready, Assigned, Waiting, Blocked, Reviewing, Testing, Completed, Failed,
+                Cancelled, Paused,
             ],
             Waiting => &[
-                Backlog, Planned, Ready, Assigned, InProgress, Blocked, Failed, Cancelled,
+                Backlog, Planned, Ready, Assigned, InProgress, Blocked, Failed, Cancelled, Paused,
             ],
             Blocked => &[
-                Backlog, Planned, Ready, Assigned, InProgress, Waiting, Failed, Cancelled,
+                Backlog, Planned, Ready, Assigned, InProgress, Waiting, Failed, Cancelled, Paused,
             ],
             Reviewing => &[
-                InProgress, Testing, Completed, Waiting, Blocked, Failed, Cancelled,
+                InProgress, Testing, Completed, Waiting, Blocked, Failed, Cancelled, Paused,
             ],
             Testing => &[
-                InProgress, Reviewing, Completed, Waiting, Blocked, Failed, Cancelled,
+                InProgress, Reviewing, Completed, Waiting, Blocked, Failed, Cancelled, Paused,
             ],
             Completed => &[],
+            // A failed task is not in motion, so there is nothing to pause.
             Failed => &[Ready, Cancelled],
             Cancelled => &[],
+            // Structurally a pause can return to any status it could have been
+            // entered from; the service only ever restores the remembered one.
+            Paused => &[
+                Backlog, Planned, Ready, Assigned, InProgress, Waiting, Blocked, Reviewing,
+                Testing, Cancelled,
+            ],
         }
     }
 
@@ -91,6 +107,23 @@ impl TaskStatus {
     /// Occupies its assignee's capacity.
     pub fn is_active(self) -> bool {
         matches!(self, Assigned | InProgress | Reviewing | Testing)
+    }
+
+    /// Somebody is actually working on it: the statuses whose time counts as
+    /// time spent, and whose interruption needs the worker's run paused first.
+    /// `Assigned` is owned but not started, so it is active without being work.
+    pub fn is_work(self) -> bool {
+        matches!(self, InProgress | Reviewing | Testing)
+    }
+
+    /// On a human/manager hold ([`TaskStatus::Paused`]).
+    pub fn is_held(self) -> bool {
+        matches!(self, Paused)
+    }
+
+    /// Whether a pause can be placed on a task in this status.
+    pub fn can_pause(self) -> bool {
+        self.can_transition_to(Paused)
     }
 
     /// A dependency in this state can never satisfy its dependents without intervention.
@@ -117,6 +150,7 @@ impl TaskStatus {
             Completed => "completed",
             Failed => "failed",
             Cancelled => "cancelled",
+            Paused => "paused",
         }
     }
 }
@@ -256,20 +290,21 @@ mod tests {
     /// The full transition matrix, written out independently of `allowed_next`
     /// so a careless edit to either side fails the test. Rows are `from`,
     /// columns follow `TaskStatus::ALL`.
-    const MATRIX: [(TaskStatus, [u8; 12]); 12] = [
-        //             Bk Pl Rd As IP Wt Bl Rv Ts Co Fa Ca
-        (Backlog, [0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1]),
-        (Planned, [1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1]),
-        (Ready, [1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1]),
-        (Assigned, [0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 1, 1]),
-        (InProgress, [0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1]),
-        (Waiting, [1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 1, 1]),
-        (Blocked, [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1]),
-        (Reviewing, [0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1]),
-        (Testing, [0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1]),
-        (Completed, [0; 12]),
-        (Failed, [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]),
-        (Cancelled, [0; 12]),
+    const MATRIX: [(TaskStatus, [u8; 13]); 13] = [
+        //             Bk Pl Rd As IP Wt Bl Rv Ts Co Fa Ca Pa
+        (Backlog, [0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1]),
+        (Planned, [1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1]),
+        (Ready, [1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1]),
+        (Assigned, [0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1]),
+        (InProgress, [0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1]),
+        (Waiting, [1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1]),
+        (Blocked, [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1]),
+        (Reviewing, [0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1]),
+        (Testing, [0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1]),
+        (Completed, [0; 13]),
+        (Failed, [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]),
+        (Cancelled, [0; 13]),
+        (Paused, [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0]),
     ];
 
     #[test]
@@ -315,7 +350,13 @@ mod tests {
     #[test]
     fn status_classes_partition_sensibly() {
         for s in TaskStatus::ALL {
-            let classes = [s.is_pre_work(), s.is_active(), s.is_terminal(), s == Failed];
+            let classes = [
+                s.is_pre_work(),
+                s.is_active(),
+                s.is_terminal(),
+                s == Failed,
+                s.is_held(),
+            ];
             assert_eq!(
                 classes.iter().filter(|c| **c).count(),
                 1,
@@ -348,6 +389,29 @@ mod tests {
             assert_eq!(p.as_str().parse::<Priority>().unwrap(), p);
         }
         assert!("nonsense".parse::<TaskStatus>().is_err());
+    }
+
+    #[test]
+    fn paused_is_a_hold_that_only_resumes_or_cancels() {
+        // Everything that is in motion (or could be set in motion) can be paused.
+        for s in TaskStatus::ALL {
+            let expected = !s.is_terminal() && s != Failed && s != Paused;
+            assert_eq!(s.can_pause(), expected, "{s}");
+            // A pause can return to exactly the statuses it can be entered from.
+            assert_eq!(
+                Paused.can_transition_to(s),
+                expected || s == Cancelled,
+                "{s}"
+            );
+        }
+        // It is not work the readiness engine may move, not capacity, not finished.
+        assert!(!Paused.is_pre_work() && !Paused.is_active() && !Paused.is_terminal());
+        assert!(!Paused.is_broken() && !Paused.requires_complete_dependencies());
+        assert!(!Paused.can_transition_to(Completed));
+        // Work statuses are the active ones minus Assigned.
+        for s in TaskStatus::ALL {
+            assert_eq!(s.is_work(), s.is_active() && s != Assigned, "{s}");
+        }
     }
 
     #[test]

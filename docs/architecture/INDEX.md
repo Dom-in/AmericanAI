@@ -1,0 +1,134 @@
+# Documentation index
+
+Every document under `docs/`, grouped by audience, with the status of what it
+describes. This file stands in for a `docs/README.md`.
+
+**Status of this index: current as of 2026-12-17, commit `738a415` plus the
+uncommitted working tree.** The code was changing while these documents were
+written (three commits landed during the day). Each document states the date
+and what its author did and did not verify. None of the documents written on
+this date is based on running the tests or the application; they are based on
+reading the source and the tests.
+
+## Status vocabulary
+
+| Status | Meaning |
+|--------|---------|
+| Built and tested | Committed; tests exist and are named in the document |
+| Built, not wired | As above, but the desktop application does not use it |
+| In progress | Source not yet in git, changing; described as read on the date above |
+| Planned | No code |
+
+## What a user can actually do
+
+Only this: connect AI provider accounts and local model servers, chat with
+their models, and view usage and activity. Everything else in this index is
+engine code or work in progress.
+
+| Document | Covers |
+|----------|--------|
+| [Getting started](../user-guide/GETTING_STARTED.md) | What the application does today; what is not available yet |
+| [Connecting AI accounts](../user-guide/CONNECTING_AI_ACCOUNTS.md) | API keys versus subscriptions; adding cloud and local accounts |
+| [FAQ](../user-guide/FAQ.md) | Cost, supported accounts, limits, key storage, what is not built |
+
+## Architecture
+
+| Document | Subject | Status of the subject |
+|----------|---------|-----------------------|
+| [OVERVIEW.md](OVERVIEW.md) | Crate map, dependency rule, one task end to end, where state lives | Mixed; see its table |
+| [STORAGE.md](STORAGE.md) | SQLite, migrations, conventions | Built and tested |
+| [EVENTS.md](EVENTS.md) | Event bus, every event kind with publisher and payload, inconsistencies | Built and tested; payloads inconsistent |
+| [MODEL_GATEWAY.md](MODEL_GATEWAY.md) | Accounts, providers, registry, usage, health | Built and tested; used by the desktop |
+| [ROUTER.md](ROUTER.md) | Model selection, fallback, context fitting, policies | Built, not wired |
+| [AGENT_RUNTIME.md](AGENT_RUNTIME.md) | Persistent agent runs, checkpoints, recovery | Built, not wired |
+| [TASKS.md](TASKS.md) | Projects, tasks, dependencies, evidence-gated completion | Built, not wired; extension in progress |
+| [ORGANISATION.md](ORGANISATION.md) | Companies, departments, employees, recruitment | Built, not wired |
+| [MEMORY.md](MEMORY.md) | Scoped memory, search, context assembly | Built, not wired |
+| [COMMUNICATION.md](COMMUNICATION.md) | Channels, messages, inbox, notifications | Built, not wired |
+| [WORKFORCE.md](WORKFORCE.md) | Model client over the router, dispatcher, organisation and tool adapters | Built, not wired |
+| [FAILOVER.md](FAILOVER.md) | A provider limit followed through gateway, runtime and workforce | Built and tested with scripted providers; never against a live provider; not wired |
+| [SECURITY_MODEL.md](SECURITY_MODEL.md) | The ten SECURITY.md rules checked against the code | Mixed; see its table |
+
+`MODEL_GATEWAY.md` and `AGENT_RUNTIME.md` predate the other documents and
+were not revised with them. Two details in them lag the code: the gateway's
+"three consecutive failures open the circuit" applies to transient failures
+other than rate limits (a rate limit sets a cooldown at once; see
+[FAILOVER.md](FAILOVER.md)), and the runtime document's test list omits two
+of the sixteen tests in `tests/switching.rs`
+(`agent_can_report_a_blocker_and_stops`,
+`recovery_ignores_runs_that_were_not_mid_execution`).
+
+## Agents
+
+| Document | Subject | Status of the subject |
+|----------|---------|-----------------------|
+| [EMPLOYEES.md](../agents/EMPLOYEES.md) | The employee record and how much of it reaches a run | Data model built and tested; partly connected |
+| [MODEL_POLICY.md](../agents/MODEL_POLICY.md) | Account defaults, employee policy, what is honoured | Routing built and tested; employee bridge incomplete |
+| [HANDOVER.md](../agents/HANDOVER.md) | The handover report and uncertain operations | Built, not wired |
+| [TOOLS.md](../agents/TOOLS.md) | Tool registry, gatekeeper, built-in tools, the run adapter | Built and tested; no approval path; not wired |
+
+## Integrations
+
+| Document | Subject | Status of the subject |
+|----------|---------|-----------------------|
+| [PROVIDERS.md](../integrations/PROVIDERS.md) | Provider kinds, API keys versus subscriptions, local models, cost | Built and tested against loopback servers; used by the desktop |
+| [GITHUB.md](../integrations/GITHUB.md) | `aai-git`: local git, worktrees, GitHub REST, issue watcher | Built and tested against stand-ins; not wired |
+| [MCP.md](../integrations/MCP.md) | `aai-mcp`: MCP client | In progress |
+| [SKILLS.md](../integrations/SKILLS.md) | `aai-skills`: skill packages | In progress |
+
+## Bridge
+
+| Document | Subject | Status of the subject |
+|----------|---------|-----------------------|
+| [OVERVIEW.md](../bridge/OVERVIEW.md) | `aai-bridge`: pairing, authentication, grants, leases | In progress; no listener in the application |
+
+## Development
+
+| Document | Subject |
+|----------|---------|
+| [SETUP.md](../development/SETUP.md) | Toolchain, build and test commands, data locations |
+| [TESTING.md](../development/TESTING.md) | Test layout, kinds of test, counts, what is not covered |
+| [CONVENTIONS.md](../development/CONVENTIONS.md) | Errors, crate boundaries, migrations, how to add a provider, a tool, an event kind |
+| [SWARM.md](../development/SWARM.md) | How parallel agents work on this repository |
+
+## Crates without a document
+
+In progress, source not in git, read only at the level of their `lib.rs` on
+2026-12-17. Line counts show size, not completeness. None is used by the
+application.
+
+| Crate | Stated purpose (from its own crate documentation) | Size seen |
+|-------|---------------------------------------------------|-----------|
+| `aai-automation` | Scheduling and automation engine on SQLite: cron schedules, event triggers, conditions, actions, webhooks | about 7,300 lines |
+| `aai-wintest` | Testing a running Windows application through UI Automation: windows, input, capture, logs; tested against its own fixture application | about 9,500 lines |
+| `aai-browser` | Web research: guarded fetching (SSRF checks, robots, rate limits), search through provider APIs, extraction, sessions with citable sources | about 5,700 lines |
+| `aai-analytics` | Reports computed from recorded data, with anything unrecorded reported as unknown | about 9,300 lines |
+| `aai-security` | Local users and roles, optional app lock, sessions, one authorisation table | about 5,900 lines |
+| `aai-backup` | Backup archives (crate documentation was still `//! wip`; modules for archive reading and writing, encryption, manifest, verification) | about 6,000 lines |
+
+The event kinds `workflow_triggered`, `workflow_completed` and
+`workflow_failed` exist for the automation engine; nothing published them
+when the event catalogue was compiled.
+
+## Other documentation in the repository
+
+Not written or revised as part of this set:
+
+| Location | Content |
+|----------|---------|
+| Root `README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `TASKLIST.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md` | Project-level documents. Several statements in them lag the code; where they disagree with a document in this index, the document here was checked against source more recently |
+| `docs/research/` | Technology decisions and research notes |
+| `docs/design/` | UI direction |
+| `apps/desktop/README.md` | The desktop application's own readme |
+
+## Reading order
+
+- To use the application: the three user-guide documents.
+- To understand the system: [OVERVIEW.md](OVERVIEW.md), then
+  [FAILOVER.md](FAILOVER.md), then the document for the crate you will touch.
+- Before integrating two crates: [EVENTS.md](EVENTS.md),
+  [../agents/TOOLS.md](../agents/TOOLS.md) and
+  [../agents/MODEL_POLICY.md](../agents/MODEL_POLICY.md), which list the
+  known mismatches.
+- Before writing code: [../development/CONVENTIONS.md](../development/CONVENTIONS.md)
+  and [../development/SWARM.md](../development/SWARM.md).

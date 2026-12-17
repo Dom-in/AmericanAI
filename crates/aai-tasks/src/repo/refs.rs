@@ -49,4 +49,18 @@ impl RefRepo {
         row.map(|r| parse_id(r.get("company_id"), "company"))
             .transpose()
     }
+
+    /// Ids of a company's departments, by id.
+    pub async fn department_ids(
+        &self,
+        company: CompanyId,
+    ) -> Result<Vec<DepartmentId>, StorageError> {
+        let rows = sqlx::query("SELECT id FROM departments WHERE company_id=? ORDER BY id")
+            .bind(company.to_string())
+            .fetch_all(&self.pool)
+            .await?;
+        rows.iter()
+            .map(|r| parse_id(r.get("id"), "department"))
+            .collect()
+    }
 }

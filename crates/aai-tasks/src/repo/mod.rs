@@ -1,14 +1,26 @@
 //! SQL repositories. Thin row mapping only: no business rules live here.
 
+mod board_repo;
 mod dependency_repo;
+mod history_repo;
+mod link_repo;
+mod milestone_repo;
 mod project_repo;
 mod refs;
+mod search_repo;
 mod task_repo;
 
+pub use board_repo::BoardRepo;
 pub use dependency_repo::DependencyRepo;
+pub use history_repo::{HistoryRepo, LoggedEvent};
+pub use link_repo::LinkRepo;
+pub use milestone_repo::MilestoneRepo;
 pub use project_repo::ProjectRepo;
 pub use refs::RefRepo;
+pub use search_repo::SearchRepo;
 pub use task_repo::{TaskFilter, TaskRepo};
+
+pub(crate) use task_repo::RANK_STEP;
 
 use aai_storage::StorageError;
 use std::str::FromStr;

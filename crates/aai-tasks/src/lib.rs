@@ -17,8 +17,14 @@
 //! The crate knows employees, departments and companies only by their ids;
 //! anything else it needs about people comes through [`WorkforceView`].
 
+pub mod actor;
+pub mod board;
 pub mod error;
 pub mod graph;
+pub mod history;
+pub mod ids;
+pub mod links;
+pub mod milestone;
 pub mod model;
 pub mod progress;
 pub mod readiness;
@@ -27,22 +33,38 @@ pub mod scheduler;
 pub mod service;
 pub mod status;
 pub mod verification;
+pub mod view;
 
+pub use actor::{Actor, AuthorityView};
+pub use board::{BoardColumn, ColumnKey, CustomStatus};
 pub use error::TaskError;
 pub use graph::{BrokenChain, CriticalPath, DependencyGraph, GraphError, GraphNode};
+pub use history::{ActualTime, StatusHistoryEntry, TimeInStatus};
+pub use ids::{CustomStatusId, LinkId, MilestoneId, SavedViewId};
+pub use links::{DependencyOverride, LinkKind, NewLink, TaskLink};
+pub use milestone::{
+    Milestone, MilestoneProgress, MilestoneStatus, Roadmap, RoadmapMilestone, RoadmapPhase,
+    RoadmapTask, RoadmapUnscheduled,
+};
 pub use model::{
-    Attachment, Deliverable, Evidence, EvidenceKind, FailureCategory, FailureInfo, Project,
-    ReasonSource, StatusReason, Task, TaskResult, TaskSpec, TaskSummary, TestResults,
+    Attachment, CompletionReport, Deliverable, Evidence, EvidenceKind, FailureCategory,
+    FailureInfo, PauseInfo, PauseScope, ProgressNote, Project, ReasonSource, StatusReason, Task,
+    TaskCategory, TaskResult, TaskSpec, TaskSummary, TestResults,
 };
 pub use progress::{
     CompanyTaskStats, Completion, EmployeeWorkload, ProgressBasis, ProjectProgress, Risk, RiskKind,
-    RiskSeverity, TaskCounts,
+    RiskSeverity, TaskCounts, TaskProgress, TaskProgressBasis,
 };
 pub use repo::TaskFilter;
 pub use scheduler::{Candidate, ProposedAssignment, WorkforceView};
 pub use service::{
-    NewProject, NewTask, ProjectPatch, StatusChange, TaskDetail, TaskNode, TaskPatch, TaskService,
-    Transition, TransitionOutcome,
+    Board, BoardLane, Claim, Clock, CustomStatusPatch, DayCount, DepartmentProgress,
+    MilestonePatch, MoveOutcome, MoveRefusal, MoveRefusalKind, NewCustomStatus, NewMilestone,
+    NewProject, NewSavedView, NewTask, PauseOutcome, PausedTask, Placement, ProjectDashboard,
+    ProjectPatch, ReportRange, ResumeOutcome, ResumedTask, SavedViewPatch, SearchBackend,
+    StatusChange, TaskDetail, TaskNode, TaskPatch, TaskReports, TaskService, TimelineEntry,
+    TimelineSource, Transition, TransitionOutcome,
 };
 pub use status::{Priority, ProjectStatus, TaskStatus};
 pub use verification::{CriterionProblem, UnverifiedCriterion};
+pub use view::{SavedView, SortKey, TaskSort, ViewLayout};
