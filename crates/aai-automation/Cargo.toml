@@ -1,15 +1,9 @@
 [package]
 name = "aai-automation"
-description = "AmericanAI Bridge: paired, grant-checked, lease-fenced cooperation between installations."
+description = "AmericanAI automation: schedules, event triggers, durable workflows."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-
-[features]
-default = ["os-keystore"]
-# Device private key in the OS credential store (Windows Credential Manager).
-# Same `keyring` version and features as aai-gateway, so it adds no build work.
-os-keystore = ["dep:keyring"]
 
 [dependencies]
 aai-core.workspace = true
