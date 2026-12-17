@@ -364,3 +364,21 @@ async fn rediscovery_marks_vanished_models_unavailable_and_keeps_overrides() {
     assert_eq!(a.overrides.tier, Some(4));
     assert_eq!(a.info.context_window, Some(1234));
 }
+
+#[tokio::test]
+async fn account_default_model_must_be_a_known_model_and_can_return_to_auto() {
+    let (gw, _db, _) = gateway().await;
+    let acc = gw.add_account(account(ProviderKind::Mock, "", None)).await.unwrap();
+    assert_eq!(acc.default_model, None, "new accounts start on auto");
+    gw.discover_models(acc.id).await.unwrap();
+
+    let unknown = AccountPatch { default_model: Some(Some("not-a-model".into())), ..Default::default() };
+    assert!(gw.update_account(acc.id, unknown).await.is_err());
+
+    let pick = AccountPatch { default_model: Some(Some("mock-smart".into())), ..Default::default() };
+    assert_eq!(gw.update_account(acc.id, pick).await.unwrap().default_model.as_deref(), Some("mock-smart"));
+    assert_eq!(gw.account(acc.id).await.unwrap().default_model.as_deref(), Some("mock-smart"), "persisted");
+
+    let auto = AccountPatch { default_model: Some(None), ..Default::default() };
+    assert_eq!(gw.update_account(acc.id, auto).await.unwrap().default_model, None);
+}

@@ -66,6 +66,9 @@ pub struct AccountPatch {
     pub priority: Option<i64>,
     pub enabled: Option<bool>,
     pub monthly_limit_usd: Option<Option<f64>>,
+    /// `Some(None)` sets the account back to auto.
+    #[serde(default)]
+    pub default_model: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -139,6 +142,7 @@ impl Gateway {
             priority: new.priority.unwrap_or(100),
             enabled: true,
             monthly_limit_usd: new.monthly_limit_usd,
+            default_model: None,
             health: AccountHealth::default(),
             created_at: now,
             updated_at: now,
@@ -192,6 +196,19 @@ impl Gateway {
         }
         if let Some(l) = patch.monthly_limit_usd {
             a.monthly_limit_usd = l;
+        }
+        if let Some(m) = patch.default_model {
+            let m = m.map(|m| m.trim().to_string()).filter(|m| !m.is_empty());
+            if let Some(model) = &m {
+                // Only a model this account is known to offer can be its default.
+                let known = self.inner.models.list(Some(id)).await?.iter().any(|r| &r.info.model_id == model);
+                if !known {
+                    return Err(GatewayError::Invalid(format!(
+                        "\"{model}\" is not a known model for this account; discover models or add it manually first"
+                    )));
+                }
+            }
+            a.default_model = m;
         }
         self.inner.accounts.update(&a).await?;
         self.inner.providers.write().remove(&id);
@@ -335,10 +352,10 @@ impl Gateway {
                 };
                 settled |= outcome.is_some();
                 async move {
-                    if let Some(outcome) = outcome {
-                        if let Err(e) = this.finish(&a, &model, &ctx, started, outcome).await {
-                            tracing::error!(error = %e, "failed to record streamed usage");
-                        }
+                    if let Some(outcome) = outcome
+                        && let Err(e) = this.finish(&a, &model, &ctx, started, outcome).await
+                    {
+                        tracing::error!(error = %e, "failed to record streamed usage");
                     }
                     ev
                 }

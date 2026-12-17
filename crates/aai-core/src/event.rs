@@ -41,6 +41,22 @@ pub enum EventKind {
     SettingsChanged,
     EmergencyStop,
     EmergencyResume,
+    // Agent runtime
+    AgentStarted,
+    AgentResumed,
+    AgentStatusChanged,
+    AgentCompleted,
+    AgentFailed,
+    AgentPaused,
+    AgentBlocked,
+    AgentRequestedHelp,
+    /// A structured handover report was persisted.
+    AgentHandover,
+    /// The agent's work moved to a different account or model.
+    AgentModelSwitched,
+    /// An interrupted run was found at startup and prepared for safe resumption.
+    AgentRecovered,
+    ManagerReassigned,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

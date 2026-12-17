@@ -1,0 +1,67 @@
+//! AmericanAI agent runtime.
+//!
+//! The central rule: **AmericanAI owns the employee's work; a model is a
+//! replaceable worker.** A [`Run`] is one employee pursuing one objective. Its
+//! transcript, structured progress notes, tool execution records and handover
+//! reports are persisted after every step, in a provider-neutral form. Any
+//! model can therefore pick the run up: after a usage limit, a provider outage,
+//! a pause, or an application restart.
+//!
+//! The runtime knows nothing about providers. It talks to models through
+//! [`ModelClient`] and to the outside world through [`ToolExecutor`]; the
+//! application layer supplies both.
+
+mod context;
+mod engine;
+mod handover;
+mod model;
+mod state;
+mod status;
+mod store;
+mod tools;
+
+pub use context::{build_request, ContextBudget};
+pub use engine::{Engine, EngineConfig, RunControl, RunReport, StartRun};
+pub use handover::{HandoverReason, HandoverReport};
+pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
+pub use state::{AgentIdentity, ProgressNotes, Run, RunState};
+pub use status::AgentStatus;
+pub use store::{ExecutionStatus, RunStore, ToolExecution};
+pub use tools::{NoTools, ToolEffect, ToolExecutor, ToolOutput};
+
+use aai_core::CoreError;
+
+#[derive(Debug, thiserror::Error)]
+pub enum RuntimeError {
+    #[error("run not found: {0}")]
+    RunNotFound(aai_core::id::RunId),
+    #[error(transparent)]
+    Storage(#[from] aai_storage::StorageError),
+    #[error("run {0} is already being executed")]
+    AlreadyRunning(aai_core::id::RunId),
+    #[error("corrupt run state: {0}")]
+    Corrupt(String),
+}
+
+impl From<sqlx::Error> for RuntimeError {
+    fn from(e: sqlx::Error) -> Self {
+        Self::Storage(e.into())
+    }
+}
+
+impl From<serde_json::Error> for RuntimeError {
+    fn from(e: serde_json::Error) -> Self {
+        Self::Storage(e.into())
+    }
+}
+
+impl From<RuntimeError> for CoreError {
+    fn from(e: RuntimeError) -> Self {
+        match e {
+            RuntimeError::RunNotFound(id) => CoreError::not_found("run", id),
+            RuntimeError::Storage(s) => s.into(),
+            RuntimeError::AlreadyRunning(id) => CoreError::Conflict(format!("run {id} is already being executed")),
+            RuntimeError::Corrupt(m) => CoreError::Internal(m),
+        }
+    }
+}

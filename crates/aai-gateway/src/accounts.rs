@@ -51,6 +51,10 @@ pub struct ProviderAccount {
     pub priority: i64,
     pub enabled: bool,
     pub monthly_limit_usd: Option<f64>,
+    /// Model to prefer on this account. `None` is "auto": the router chooses
+    /// among the account's discovered models for each request.
+    #[serde(default)]
+    pub default_model: Option<String>,
     pub health: AccountHealth,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -79,7 +83,7 @@ pub struct AccountRepo {
     pool: SqlitePool,
 }
 
-const COLS: &str = "id, provider, display_name, auth_method, base_url, secret_ref, account_group, priority, enabled, monthly_limit_usd, health, created_at, updated_at";
+const COLS: &str = "id, provider, display_name, auth_method, base_url, secret_ref, account_group, priority, enabled, monthly_limit_usd, health, created_at, updated_at, default_model";
 
 impl AccountRepo {
     pub fn new(pool: SqlitePool) -> Self {
@@ -87,7 +91,7 @@ impl AccountRepo {
     }
 
     pub async fn insert(&self, a: &ProviderAccount) -> Result<(), StorageError> {
-        sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO provider_accounts ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")))
+        sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO provider_accounts ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")))
             .bind(a.id.to_string())
             .bind(enum_str(&a.provider)?)
             .bind(&a.display_name)
@@ -101,6 +105,7 @@ impl AccountRepo {
             .bind(serde_json::to_string(&a.health)?)
             .bind(ts(a.created_at))
             .bind(ts(a.updated_at))
+            .bind(&a.default_model)
             .execute(&self.pool)
             .await?;
         Ok(())
@@ -109,7 +114,7 @@ impl AccountRepo {
     pub async fn update(&self, a: &ProviderAccount) -> Result<(), StorageError> {
         sqlx::query(
             "UPDATE provider_accounts SET display_name=?, base_url=?, secret_ref=?, account_group=?, priority=?, enabled=?,
-             monthly_limit_usd=?, health=?, updated_at=? WHERE id=?",
+             monthly_limit_usd=?, health=?, default_model=?, updated_at=? WHERE id=?",
         )
         .bind(&a.display_name)
         .bind(&a.base_url)
@@ -119,6 +124,7 @@ impl AccountRepo {
         .bind(a.enabled)
         .bind(a.monthly_limit_usd)
         .bind(serde_json::to_string(&a.health)?)
+        .bind(&a.default_model)
         .bind(ts(aai_core::now()))
         .bind(a.id.to_string())
         .execute(&self.pool)
@@ -177,6 +183,7 @@ fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<ProviderAccount, StorageError
         priority: r.get("priority"),
         enabled: r.get("enabled"),
         monthly_limit_usd: r.get("monthly_limit_usd"),
+        default_model: r.get("default_model"),
         health: serde_json::from_str(r.get("health"))?,
         created_at: parse_ts(r.get("created_at"))?,
         updated_at: parse_ts(r.get("updated_at"))?,

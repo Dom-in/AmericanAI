@@ -1,0 +1,81 @@
+{
+  "updated": "2026-12-17 23:35",
+  "headline": "Building the agent runtime (model switching without losing work)",
+  "lead": [
+    "Writing aai-runtime engine: run loop, model switching with handover, idempotent tool calls, crash recovery",
+    "Private GitHub repo created (Dom-in/AmericanAI), not pushed yet"
+  ],
+  "agents": [
+    {
+      "name": "Organisation",
+      "task": "Companies, departments, employees, hierarchy, recruitment engine",
+      "status": "working"
+    },
+    {
+      "name": "Task engine",
+      "task": "Projects, tasks, dependency graph, scheduler, evidence-gated completion",
+      "status": "working"
+    },
+    {
+      "name": "Model router",
+      "task": "Model selection, automatic failover, context fitting, performance stats",
+      "status": "working"
+    },
+    {
+      "name": "Desktop app",
+      "task": "Tauri + React app: accounts, models, chat, analytics, activity",
+      "status": "working"
+    },
+    {
+      "name": "Research",
+      "task": "Competitor analysis and technology decisions",
+      "status": "working"
+    },
+    {
+      "name": "Tool system",
+      "task": "Tool registry, permissions, approvals, sandboxed workspace, shell and file tools",
+      "status": "working"
+    },
+    {
+      "name": "Memory",
+      "task": "Six-level memory, keyword + semantic search, dedupe, context assembly",
+      "status": "working"
+    },
+    {
+      "name": "Communication",
+      "task": "Channels, task comments, inbox, escalations, notifications",
+      "status": "working"
+    },
+    {
+      "name": "Git and GitHub",
+      "task": "Worktrees, repository policy, PR modes, issue watcher for auto-fix PRs",
+      "status": "working"
+    },
+    {
+      "name": "OpenBot research",
+      "task": "Study openbot.run for ideas worth adopting",
+      "status": "working"
+    }
+  ],
+  "done": [
+    "Core: typed ids, event bus, approval policy",
+    "Storage: SQLite, migrations, event log",
+    "Model Gateway: 20 provider kinds, multi-account, live discovery, health and cooldowns",
+    "Gateway contract tests over real HTTP (11 passing)"
+  ],
+  "remaining": [
+    "Agent runtime with handover protocol",
+    "Wire runtime to router, organisation and tasks",
+    "Integrate tools, memory, communication and Git into the app core",
+    "Ten workforce tabs: Overview, Task Board, Tasklist, Agents, Departments, Projects, Activity, Reviews, Reports, AI Resources",
+    "Human controls: pause/resume/stop agent, department, project, company",
+    "Notifications and global search",
+    "Task board, agents, departments, projects, reviews, reports screens",
+    "CEO planning: objective to project to tasks",
+    "Bridge (multi-computer)",
+    "Real application testing (Windows automation)",
+    "Self-improvement and skills",
+    "Marketplace",
+    "Installer and auto-update"
+  ]
+}

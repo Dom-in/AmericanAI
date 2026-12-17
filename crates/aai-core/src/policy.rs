@@ -18,21 +18,16 @@ pub enum RiskLevel {
     Critical,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalPolicy {
     /// Every action that changes anything needs human approval.
     AlwaysAsk,
     /// Low and medium run automatically; high and critical need approval.
+    #[default]
     AskForHighRisk,
     /// Everything except critical runs automatically (within other limits).
     AllowWithinLimits,
-}
-
-impl Default for ApprovalPolicy {
-    fn default() -> Self {
-        Self::AskForHighRisk
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

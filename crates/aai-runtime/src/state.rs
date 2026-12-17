@@ -1,0 +1,81 @@
+use crate::model::{ModelNeeds, ModelRef};
+use crate::status::AgentStatus;
+use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+/// Who the agent is. Copied into the run so the run is self-contained.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AgentIdentity {
+    pub name: String,
+    pub title: String,
+    /// Role instructions: responsibilities, communication style, conventions.
+    pub instructions: String,
+}
+
+/// Structured working memory of the run. Agents update it through the
+/// `record_progress` tool; the runtime also updates it from tool results.
+/// It always travels with the run, so it survives transcript trimming and
+/// model switches.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProgressNotes {
+    pub completed: Vec<String>,
+    pub decisions: Vec<String>,
+    pub findings: Vec<String>,
+    pub files_modified: Vec<String>,
+    pub blockers: Vec<String>,
+    pub pending: Vec<String>,
+    pub next_action: Option<String>,
+}
+
+impl ProgressNotes {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+
+    pub(crate) fn add_files(&mut self, files: &[String]) {
+        for f in files {
+            if !self.files_modified.contains(f) {
+                self.files_modified.push(f.clone());
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RunState {
+    pub identity: AgentIdentity,
+    pub needs: ModelNeeds,
+    pub notes: ProgressNotes,
+    /// The model currently serving the run. Kept across steps so work stays on
+    /// one model until there is a reason to move.
+    pub current_model: Option<ModelRef>,
+    /// Description of the last action that definitely finished.
+    pub last_completed_action: Option<String>,
+    pub steps: u32,
+    pub model_switches: u32,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// Why the run is waiting, paused, blocked or failed.
+    pub status_reason: Option<String>,
+    /// Final answer when completed.
+    pub result: Option<String>,
+    /// A handover report was written and the next model has not yet responded.
+    /// While set, the latest report is included in the model's context.
+    #[serde(default)]
+    pub pending_handover: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Run {
+    pub id: RunId,
+    pub employee_id: EmployeeId,
+    pub company_id: Option<CompanyId>,
+    pub task_id: Option<TaskId>,
+    pub status: AgentStatus,
+    pub objective: String,
+    pub state: RunState,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+}
