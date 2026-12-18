@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-planning-sessions"
+description = "Enables the planning_sessions command without any pre-configured scope."
+commands.allow = ["planning_sessions"]
+
+[[permission]]
+identifier = "deny-planning-sessions"
+description = "Denies the planning_sessions command without any pre-configured scope."
+commands.deny = ["planning_sessions"]

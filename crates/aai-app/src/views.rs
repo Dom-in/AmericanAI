@@ -454,6 +454,7 @@ impl AppCore {
             AgentStatus::Reviewing,
             AgentStatus::WaitingForAgent,
             AgentStatus::WaitingForResources,
+            AgentStatus::WaitingForApproval,
             AgentStatus::Paused,
             AgentStatus::SwitchingModel,
             AgentStatus::Recovering,

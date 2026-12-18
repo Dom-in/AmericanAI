@@ -27,6 +27,7 @@ export const AGENT_STATUS: Record<AgentStatus, StatusLook> = {
   reviewing: { label: "Reviewing", tone: "accent", icon: "reviewing", meaning: "Checking work before handing it in." },
   waiting_for_agent: { label: "Waiting for a colleague", tone: "warn", icon: "waiting_agent", meaning: "Needs something from another employee." },
   waiting_for_resources: { label: "Waiting for a model", tone: "warn", icon: "waiting_resources", meaning: "No usable account or model right now; continues when one is." },
+  waiting_for_approval: { label: "Waiting for your approval", tone: "warn", icon: "waiting_approval", meaning: "Asked to take an action that needs your decision; continues once you approve or reject it." },
   paused: { label: "Paused", tone: "warn", icon: "paused", meaning: "Stopped between steps; can be continued." },
   switching_model: { label: "Switching model", tone: "accent", icon: "switching", meaning: "Handing its work over to a different model." },
   recovering: { label: "Recovering", tone: "warn", icon: "recovering", meaning: "Picking up a run that was interrupted." },

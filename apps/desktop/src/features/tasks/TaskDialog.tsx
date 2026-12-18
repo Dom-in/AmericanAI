@@ -16,6 +16,8 @@ interface Props {
   task: Task | null;
   onClose: () => void;
   onSaved?: (task: Task) => void;
+  /** Create the task inside this project, optionally on one of its milestones. */
+  project?: { id: string; name: string; milestones: readonly { id: string; name: string }[] };
 }
 
 /** `YYYY-MM-DD` in local time for a date input. */
@@ -32,7 +34,7 @@ function fromDateInput(value: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-export function TaskDialog({ companyId, task, onClose, onSaved }: Props) {
+export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props) {
   const client = useQueryClient();
   const org = useOrgView(companyId, false);
   const others = useTasks({ company: companyId }, task === null);
@@ -45,6 +47,7 @@ export function TaskDialog({ companyId, task, onClose, onSaved }: Props) {
   const [criteria, setCriteria] = useState<string[]>(task?.spec.acceptance_criteria.length ? task.spec.acceptance_criteria : [""]);
   const [skills, setSkills] = useState((task?.spec.required_skills ?? []).join(", "));
   const [dependencies, setDependencies] = useState<ReadonlySet<string>>(new Set());
+  const [milestone, setMilestone] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
   const candidates = useMemo(() => (others.data ?? []).filter((t) => isOpenTask(t.status)), [others.data]);
@@ -76,6 +79,8 @@ export function TaskDialog({ companyId, task, onClose, onSaved }: Props) {
         deadline: fromDateInput(deadline),
         dependencies: [...dependencies],
         spec: { acceptance_criteria: cleanCriteria, required_skills: cleanSkills },
+        project: project?.id ?? null,
+        milestone: milestone || null,
       });
     },
     onSuccess: (saved) => {
@@ -99,6 +104,7 @@ export function TaskDialog({ companyId, task, onClose, onSaved }: Props) {
       open
       onClose={onClose}
       title={task ? "Edit task" : "New task"}
+      description={!task && project ? `In project ${project.name}` : undefined}
       size="lg"
       footer={
         <>
@@ -157,6 +163,21 @@ export function TaskDialog({ companyId, task, onClose, onSaved }: Props) {
                       {r.employee.name} ({r.employee.title})
                     </option>
                   ))}
+              </select>
+            )}
+          </Field>
+        )}
+
+        {!task && project && project.milestones.length > 0 && (
+          <Field label="Milestone" optional hint="The milestone this task counts towards.">
+            {(p) => (
+              <select className="select" value={milestone} onChange={(e) => setMilestone(e.target.value)} {...p}>
+                <option value="">None</option>
+                {project.milestones.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
               </select>
             )}
           </Field>

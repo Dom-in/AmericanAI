@@ -139,7 +139,7 @@ impl ToolExecutor for Tools {
         self.executed.lock().push((tool.to_string(), arguments.clone()));
         match tool {
             "read_file" => ToolOutput::ok("fn main() {}"),
-            "write_file" => ToolOutput { content: "written".into(), is_error: false, files_modified: vec![arguments["path"].as_str().unwrap_or("?").to_string()] },
+            "write_file" => ToolOutput { content: "written".into(), is_error: false, files_modified: vec![arguments["path"].as_str().unwrap_or("?").to_string()], held_for_approval: None },
             "publish" => ToolOutput::ok("published v1.0.0"),
             _ => ToolOutput::error("unknown tool"),
         }

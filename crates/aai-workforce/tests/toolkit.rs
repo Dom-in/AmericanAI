@@ -57,11 +57,14 @@ async fn git_push_is_held_for_approval_and_runs_once_approved() {
     let w = world().await;
     let ada = w.employee(DEV).await;
     script_write_and_commit(&w);
-    w.mock.push(call("git_push", json!({}))).push(aai_gateway::MockStep::Text("Waiting for approval to push.".into()));
+    w.mock.push(call("git_push", json!({}))).push(aai_gateway::MockStep::Text("Pushed the branch.".into()));
     let task = w.task_for(ada).await;
     let out = w.dispatcher.work_on(task).await.unwrap();
 
-    assert!(w.results(4).contains("needs approval from a person"), "{}", w.results(4));
+    // The run waits for the decision; the model is not asked to carry on without it.
+    assert_eq!(out.run.status, aai_runtime::AgentStatus::WaitingForApproval);
+    assert_eq!(out.task.status, TaskStatus::Waiting);
+    assert_eq!(w.mock.requests().len(), 4);
     let origin = w.cli.open(&w.origin).await.unwrap();
     assert!(!origin.branch_exists("ada/notes").await.unwrap(), "nothing may be pushed before approval");
     let pending = w.registry.approvals().list_pending(Some(w.company)).await.unwrap();
@@ -78,6 +81,28 @@ async fn git_push_is_held_for_approval_and_runs_once_approved() {
     let pushed = w.registry.invoke_approved(&ctx, pending[0].id).await;
     assert_eq!(pushed.status, aai_tools::ToolStatus::Success, "{}", pushed.render_for_model());
     assert!(origin.branch_exists("ada/notes").await.unwrap());
+
+    // The run is told the real result at the held call, and finishes.
+    let engine = w.dispatcher.engine();
+    engine
+        .resolve_approval(out.run.id, &pending[0].id.to_string(), aai_runtime::ApprovalResolution::Approved { output: tool_output(&pushed) })
+        .await
+        .unwrap();
+    let done = w.dispatcher.work_on(task).await.unwrap();
+    assert_eq!(done.task.status, TaskStatus::Completed);
+    assert_eq!(done.run.id, out.run.id);
+    let shown: Vec<_> = w.mock.requests()[4]
+        .messages
+        .iter()
+        .flat_map(|m| m.content.clone())
+        .filter_map(|p| match p {
+            aai_gateway::ContentPart::ToolResult { call_id, content, is_error } if call_id == "c-git_push" => Some((content, is_error)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shown.len(), 1);
+    assert!(!shown[0].1, "{shown:?}");
+    assert_eq!(shown[0].0, pushed.render_for_model(), "the real result of the approved call");
 }
 
 #[tokio::test]

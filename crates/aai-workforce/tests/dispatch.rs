@@ -194,3 +194,79 @@ async fn unassigned_and_finished_tasks_are_refused() {
     assert!(w.dispatcher.work_on(done.id).await.is_err(), "completed work is not started again");
     let _ = TaskResult::default();
 }
+
+// ---- a task is in progress only while its run is really being driven ---------
+
+/// Fails every preparation, as when the workspace cannot be created.
+struct BrokenWorkspace {
+    finished: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait]
+impl RunPreparer for BrokenWorkspace {
+    async fn prepare(&self, _run: &Run) -> CoreResult<()> {
+        Err(aai_core::CoreError::Internal("cannot create workspace: access denied".into()))
+    }
+    async fn finished(&self, _run: &Run) {
+        self.finished.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Prepares fine, then damages the run so that the engine fails to load it.
+struct Sabotage {
+    db: Db,
+    finished: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait]
+impl RunPreparer for Sabotage {
+    async fn prepare(&self, run: &Run) -> CoreResult<()> {
+        sqlx::query("UPDATE agent_runs SET state='damaged' WHERE id=?").bind(run.id.to_string()).execute(self.db.pool()).await.unwrap();
+        Ok(())
+    }
+    async fn finished(&self, _run: &Run) {
+        self.finished.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[tokio::test]
+async fn a_task_is_not_put_in_progress_when_its_run_cannot_be_prepared() {
+    let w = world().await;
+    let claude = w.account("Claude", 1, "claude").await;
+    let task = w.task("Fix the lexer", &[]).await;
+    let broken = Arc::new(BrokenWorkspace { finished: Default::default() });
+    let dispatcher = w.dispatcher.clone().with_preparer(broken.clone());
+
+    let e = dispatcher.work_on(task.id).await.unwrap_err();
+    assert!(e.to_string().contains("access denied"), "{e}");
+    assert_eq!(w.tasks.get_task(task.id).await.unwrap().status, TaskStatus::Assigned, "nobody is working on it");
+    assert!(claude.requests().is_empty());
+
+    // Once the problem is gone, the same run is used and the work completes.
+    claude.push(MockStep::Text("Fixed.".into()));
+    let out = w.dispatcher.work_on(task.id).await.unwrap();
+    assert!(out.resumed);
+    assert_eq!(out.task.status, TaskStatus::Completed);
+}
+
+#[tokio::test]
+async fn a_run_that_fails_to_execute_takes_its_task_out_of_in_progress() {
+    let w = world().await;
+    w.account("Claude", 1, "claude").await;
+    let sabotage = Arc::new(Sabotage { db: w.db.clone(), finished: Default::default() });
+    let dispatcher = w.dispatcher.clone().with_preparer(sabotage.clone());
+
+    // From Assigned: back to Assigned, with the error as the reason.
+    let task = w.task("Fix the parser", &[]).await;
+    assert!(dispatcher.work_on(task.id).await.is_err());
+    let t = w.tasks.get_task(task.id).await.unwrap();
+    assert_eq!(t.status, TaskStatus::Assigned);
+    assert!(t.status_reason.unwrap().message.starts_with("Work did not continue"));
+    assert_eq!(sabotage.finished.load(std::sync::atomic::Ordering::SeqCst), 1, "the preparer is told the activation ended");
+
+    // Found in progress (e.g. after a restart): it goes to Assigned, not left in progress.
+    let other = w.task("Fix the printer", &[]).await;
+    w.tasks.transition(other.id, aai_tasks::Transition::to(TaskStatus::InProgress)).await.unwrap();
+    assert!(dispatcher.work_on(other.id).await.is_err());
+    assert_eq!(w.tasks.get_task(other.id).await.unwrap().status, TaskStatus::Assigned);
+}

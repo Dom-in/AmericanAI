@@ -5,6 +5,14 @@
 //! true to what the agent is actually doing. An agent saying "done" is not
 //! evidence: a task with acceptance criteria goes to review, and only
 //! verification completes it.
+//!
+//! A task is `InProgress` only while a run of it is actually being driven.
+//! [`Dispatcher::work_on`] moves it there only after the run exists and has
+//! been prepared, immediately before the engine takes over. If the engine then
+//! fails without settling the run, the task goes back to the status it had
+//! before (`Assigned` if it was already `InProgress`, e.g. after a restart),
+//! with the error as the reason, so it never shows work that nobody is doing.
+//! A failure before that point leaves the task untouched.
 
 use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
@@ -77,9 +85,17 @@ impl Dispatcher {
         Ok(self.engine.store().list_for_task(task).await?.into_iter().rev().find(|r| !r.status.is_terminal()))
     }
 
+    /// The engine driving the runs.
+    pub fn engine(&self) -> &Engine {
+        &self.engine
+    }
+
     /// Start work on an assigned task, or continue its unfinished run.
     /// Drives the agent until it completes, fails, blocks, pauses or has to
     /// wait, then brings the task's status in line.
+    ///
+    /// On an error the task is not left `InProgress` by this call: see the
+    /// module documentation.
     pub async fn work_on(&self, task_id: TaskId) -> CoreResult<WorkOutcome> {
         let task = self.tasks.get_task(task_id).await?;
         if task.status.is_terminal() {
@@ -97,22 +113,62 @@ impl Dispatcher {
             }
             None => (self.start_run(&task, assignee).await?, false),
         };
-
-        // Reflect that work is under way. Dependency rules are enforced here by the task engine.
-        if task.status != TaskStatus::InProgress {
-            self.tasks.transition(task_id, Transition::to(TaskStatus::InProgress)).await?;
+        // Someone else is driving it right now: leave the task to them.
+        if self.engine.is_executing(run_id) {
+            return Err(CoreError::Conflict(format!("task \"{}\" is already being worked on", task.title)));
         }
 
+        let run = self.engine.store().get(run_id).await?;
+        // Still held for a person's decision: there is nothing to drive yet.
+        if run.status == AgentStatus::WaitingForApproval && !self.engine.approval_decided(&run).await? {
+            let task = if task.status == TaskStatus::Waiting { task } else { self.settle(task_id, &run).await? };
+            return Ok(WorkOutcome { task, run, model_switches: 0, resumed: true });
+        }
         if let Some(p) = &self.preparer {
-            p.prepare(&self.engine.store().get(run_id).await?).await?;
+            p.prepare(&run).await?;
         }
+
+        // Work is about to be under way. Dependency rules are enforced here by the task engine.
+        let before = task.status;
+        if before != TaskStatus::InProgress
+            && let Err(e) = self.tasks.transition(task_id, Transition::to(TaskStatus::InProgress)).await
+        {
+            if let Some(p) = &self.preparer {
+                p.finished(&run).await;
+            }
+            return Err(e.into());
+        }
+
         let ran = self.engine.run(run_id).await;
-        if let (Some(p), Ok(r)) = (&self.preparer, &ran) {
-            p.finished(&r.run).await;
+        if let Some(p) = &self.preparer {
+            match &ran {
+                Ok(r) => p.finished(&r.run).await,
+                Err(_) => p.finished(&run).await,
+            }
         }
-        let report = ran?;
+        let report = match ran {
+            Ok(r) => r,
+            Err(e) => {
+                let e = CoreError::from(e);
+                // Another executor got there between the check and the run: it owns the task now.
+                if !matches!(e, CoreError::Conflict(_)) {
+                    self.revert(task_id, before, &e).await;
+                }
+                return Err(e);
+            }
+        };
         let task = self.settle(task_id, &report.run).await?;
         Ok(WorkOutcome { task, run: report.run, model_switches: report.switches.len(), resumed })
+    }
+
+    /// The run was not driven to a settled state: take the task out of
+    /// `InProgress` again. Best effort; the original error is what is reported.
+    async fn revert(&self, task_id: TaskId, before: TaskStatus, error: &CoreError) {
+        let to = if before == TaskStatus::InProgress { TaskStatus::Assigned } else { before };
+        let t = Transition::to(to).with_reason(format!("Work did not continue: {error}"));
+        if let Err(revert) = self.tasks.transition(task_id, t).await {
+            tracing::error!(task = %task_id, error = %revert, cause = %error, "could not take a task out of in-progress after its run failed");
+        }
     }
 
     async fn start_run(&self, task: &Task, assignee: EmployeeId) -> CoreResult<RunId> {
@@ -158,6 +214,10 @@ impl Dispatcher {
             AgentStatus::Blocked => self.hold(task_id, TaskStatus::Blocked, reason.unwrap_or_else(|| "the agent reported a blocker".into())).await,
             AgentStatus::WaitingForResources => {
                 self.hold(task_id, TaskStatus::Waiting, format!("Waiting for an available model: {}", reason.unwrap_or_default())).await
+            }
+            AgentStatus::WaitingForApproval => {
+                let what = run.state.awaiting_approval.as_ref().map(|a| format!("`{}`", a.tool)).unwrap_or_else(|| "an action".into());
+                self.hold(task_id, TaskStatus::Waiting, format!("Waiting for a person to approve {what}")).await
             }
             AgentStatus::Paused => self.hold(task_id, TaskStatus::Waiting, format!("Paused: {}", reason.unwrap_or_default())).await,
             // Any other status means the engine returned mid-flight, which it does not do.

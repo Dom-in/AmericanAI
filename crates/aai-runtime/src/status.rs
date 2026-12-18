@@ -16,6 +16,9 @@ pub enum AgentStatus {
     WaitingForAgent,
     /// No usable model or resource right now; resumes when one returns.
     WaitingForResources,
+    /// A tool call is held for a person's decision. The run resumes from that
+    /// exact call once it is decided (see `Engine::resolve_approval`).
+    WaitingForApproval,
     Paused,
     SwitchingModel,
     /// Found interrupted at startup; being reconciled before it continues.
@@ -47,7 +50,7 @@ impl AgentStatus {
 
     /// Needs a human or manager to look at it.
     pub fn needs_attention(self) -> bool {
-        matches!(self, Self::Blocked | Self::Failed | Self::WaitingForResources)
+        matches!(self, Self::Blocked | Self::Failed | Self::WaitingForResources | Self::WaitingForApproval)
     }
 
     /// Working sub-status a model may declare for itself through `record_progress`.

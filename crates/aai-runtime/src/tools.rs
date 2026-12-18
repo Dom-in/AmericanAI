@@ -26,14 +26,53 @@ pub struct ToolOutput {
     /// Files this call created or changed, for the handover report.
     #[serde(default)]
     pub files_modified: Vec<String>,
+    /// Set when nothing ran because the call is held for a person's decision:
+    /// the id of that approval request. The engine then stops the run in
+    /// `WaitingForApproval` instead of showing this output to the model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_for_approval: Option<String>,
 }
 
 impl ToolOutput {
     pub fn ok(content: impl Into<String>) -> Self {
-        Self { content: content.into(), is_error: false, files_modified: vec![] }
+        Self { content: content.into(), is_error: false, files_modified: vec![], held_for_approval: None }
     }
     pub fn error(content: impl Into<String>) -> Self {
-        Self { content: content.into(), is_error: true, files_modified: vec![] }
+        Self { content: content.into(), is_error: true, files_modified: vec![], held_for_approval: None }
+    }
+    /// Nothing ran: the call waits for the decision on approval `approval_id`.
+    pub fn held(content: impl Into<String>, approval_id: impl Into<String>) -> Self {
+        Self { content: content.into(), is_error: true, files_modified: vec![], held_for_approval: Some(approval_id.into()) }
+    }
+}
+
+/// A person's decision on a held call, as the run is told it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "decision")]
+pub enum ApprovalResolution {
+    /// Approved, and the approved call has been run (exactly once, by the
+    /// approval layer). This is its real output.
+    Approved { output: ToolOutput },
+    /// Rejected: the call never runs.
+    Rejected { reason: Option<String> },
+}
+
+impl ApprovalResolution {
+    /// The tool result the model receives for the held call.
+    pub(crate) fn into_output(self, tool: &str) -> ToolOutput {
+        match self {
+            Self::Approved { mut output } => {
+                output.held_for_approval = None;
+                output
+            }
+            Self::Rejected { reason } => {
+                let why = reason.as_deref().map(str::trim).filter(|r| !r.is_empty()).map(|r| format!(" Reason given: {r}")).unwrap_or_default();
+                ToolOutput::error(format!(
+                    "REJECTED: a person reviewed this `{tool}` call and rejected it. It was not run and will not be.{why} \
+                     Do not attempt the same thing another way. Continue with work that does not depend on it, or finish with what you have."
+                ))
+            }
+        }
     }
 }
 
@@ -48,6 +87,15 @@ pub trait ToolExecutor: Send + Sync {
     /// Execute one call. Failures are returned as an error output for the
     /// model to see, not as a Rust error: a failed tool does not fail the run.
     async fn execute(&self, run: &Run, tool: &str, arguments: &serde_json::Value) -> ToolOutput;
+
+    /// The decision on a held call, if it was made without
+    /// `Engine::resolve_approval` being told (for example the application
+    /// stopped between running the approved call and reporting it). `None`
+    /// means still undecided, or unknown here: the run keeps waiting.
+    /// Implementations must only look the decision up, never run anything.
+    async fn approval_resolution(&self, _run: &Run, _approval_id: &str) -> Option<ApprovalResolution> {
+        None
+    }
 }
 
 /// An executor with no tools, for conversation-only agents.

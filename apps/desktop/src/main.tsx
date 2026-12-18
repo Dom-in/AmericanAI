@@ -11,6 +11,7 @@ import "@/styles/components.css";
 import "@/styles/shell.css";
 import "@/styles/features.css";
 import "@/styles/work.css";
+import "@/styles/operations.css";
 
 // Paint with the last known theme immediately; the stored preferences follow once the backend answers.
 applyAppearance(readCachedAppearance());

@@ -8,10 +8,13 @@
 
 pub mod accounts;
 pub mod activity;
+pub mod audit;
 pub mod chat;
 pub mod companies;
 pub mod models;
 pub mod notifications;
+pub mod planning;
+pub mod projects;
 pub mod reviews;
 pub mod settings;
 pub mod system;

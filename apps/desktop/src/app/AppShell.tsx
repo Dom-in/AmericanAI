@@ -6,6 +6,7 @@ import { Toasts } from "@/components/Toasts";
 import { Button } from "@/components/ui";
 import { useEmergencyStop, usePreferenceState, useSetEmergencyStop } from "@/lib/queries";
 import { useAppActions } from "./actions";
+import { AuditBanner } from "./AuditBanner";
 import { CommandPalette } from "./CommandPalette";
 import { useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
@@ -62,6 +63,7 @@ export function AppShell() {
               </Button>
             </div>
           )}
+          <AuditBanner />
           <div className="app-content">
             <Outlet />
           </div>

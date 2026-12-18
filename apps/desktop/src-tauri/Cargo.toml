@@ -31,6 +31,7 @@ aai-tasks = { path = "../../../crates/aai-tasks" }
 aai-tools = { path = "../../../crates/aai-tools" }
 aai-comms = { path = "../../../crates/aai-comms" }
 aai-security = { path = "../../../crates/aai-security" }
+aai-planner = { path = "../../../crates/aai-planner" }
 
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }

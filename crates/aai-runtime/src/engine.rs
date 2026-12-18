@@ -10,14 +10,19 @@
 //! 4. A run stays on its current model until that model fails in a way that
 //!    retrying will not fix.
 //! 5. Every loop is bounded (steps, switches).
+//! 6. A call held for a person's approval stops the run in
+//!    `WaitingForApproval` before the model sees anything. The run resumes at
+//!    that exact call once the decision is known ([`Engine::resolve_approval`],
+//!    or [`ToolExecutor::approval_resolution`] as a fallback); the held call
+//!    itself is never executed by the engine again.
 
 use crate::context::{self, build_request, ContextBudget, BLOCKER_TOOL, PROGRESS_TOOL};
 use crate::handover::{HandoverReason, HandoverReport};
 use crate::model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
-use crate::state::{AgentIdentity, Run, RunState};
+use crate::state::{AgentIdentity, AwaitedApproval, Run, RunState};
 use crate::status::AgentStatus;
 use crate::store::{ExecutionStatus, RunStore, ToolExecution};
-use crate::tools::{ToolEffect, ToolExecutor, ToolOutput};
+use crate::tools::{ApprovalResolution, ToolEffect, ToolExecutor, ToolOutput};
 use crate::RuntimeError;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{Event, EventBus, EventKind};
@@ -25,6 +30,7 @@ use aai_gateway::{CallContext, ContentPart, Message, Role};
 use serde_json::json;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EngineConfig {
@@ -98,10 +104,24 @@ impl Drop for Guard {
     }
 }
 
+#[derive(Default)]
 struct Activation {
     exclude: Vec<ModelRef>,
     switches: Vec<(Option<ModelRef>, ModelRef)>,
     handovers: usize,
+    /// Shortest provider-requested wait among the failures of this activation.
+    retry_after: Option<Duration>,
+}
+
+fn shortest(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+fn exec_status(out: &ToolOutput) -> ExecutionStatus {
+    if out.is_error { ExecutionStatus::Failed } else { ExecutionStatus::Succeeded }
 }
 
 impl Engine {
@@ -151,8 +171,12 @@ impl Engine {
             Guard { set: self.executing.clone(), id }
         };
         let mut run = self.store.get(id).await?;
-        let mut act = Activation { exclude: vec![], switches: vec![], handovers: 0 };
+        let mut act = Activation::default();
         if run.status.is_terminal() {
+            return Ok(report(run, act));
+        }
+        // Held for a person's decision: nothing to do until it is made.
+        if run.status == AgentStatus::WaitingForApproval && !self.approval_decided(&run).await? {
             return Ok(report(run, act));
         }
 
@@ -163,6 +187,7 @@ impl Engine {
             act.handovers += 1;
         }
         let resumed = run.state.steps > 0 || run.status != AgentStatus::Available;
+        run.state.retry_at = None;
         self.set_status(&mut run, AgentStatus::Working, None).await?;
         self.publish(
             if resumed { EventKind::AgentResumed } else { EventKind::AgentStarted },
@@ -212,7 +237,7 @@ impl Engine {
                         self.store.save(&mut run).await?;
                     }
                     Err(f) => {
-                        self.wait_for_resources(&mut run, &f).await?;
+                        self.wait_for_resources(&mut run, &f, &act).await?;
                         break;
                     }
                 }
@@ -249,8 +274,9 @@ impl Engine {
                     break;
                 }
                 Err(f) => {
+                    act.retry_after = shortest(act.retry_after, f.retry_after);
                     if act.switches.len() as u32 >= self.cfg.max_switches_per_activation {
-                        self.wait_for_resources(&mut run, &ModelFailure::new(FailureKind::NoRoute, "switch_limit", format!("every candidate model failed; last error: {}", f.message))).await?;
+                        self.wait_for_resources(&mut run, &ModelFailure::new(FailureKind::NoRoute, "switch_limit", format!("every candidate model failed; last error: {}", f.message)), &act).await?;
                         break;
                     }
                     let reason = match f.kind {
@@ -289,13 +315,71 @@ impl Engine {
         self.store.list_by_statuses(&[AgentStatus::WaitingForResources]).await
     }
 
+    /// Runs holding a tool call for a person's decision.
+    pub async fn waiting_for_approval(&self) -> Result<Vec<Run>, RuntimeError> {
+        self.store.list_by_statuses(&[AgentStatus::WaitingForApproval]).await
+    }
+
+    /// Whether an activation of this run is executing in this process now.
+    pub fn is_executing(&self, id: RunId) -> bool {
+        self.executing.lock().map(|s| s.contains(&id)).unwrap_or(false)
+    }
+
+    /// Whether calling `run` would make progress on a run held for approval:
+    /// true unless its held call is still undecided. Always true for a run
+    /// that is not holding a call.
+    pub async fn approval_decided(&self, run: &Run) -> Result<bool, RuntimeError> {
+        if run.status != AgentStatus::WaitingForApproval {
+            return Ok(true);
+        }
+        let Some(awaited) = &run.state.awaiting_approval else { return Ok(true) };
+        if self.store.held_execution(run.id, &awaited.approval_id).await?.is_none() {
+            return Ok(true);
+        }
+        Ok(self.tools.approval_resolution(run, &awaited.approval_id).await.is_some())
+    }
+
+    /// Apply a person's decision on a call the run holds for approval.
+    ///
+    /// `Approved` carries the real output of the approved call, which the
+    /// approval layer has run exactly once; `Rejected` tells the model the call
+    /// was refused and why. The decision is recorded against the held call's
+    /// execution record, so it is safe while an activation of the run is in
+    /// flight, and is applied at most once. Nothing runs here: call
+    /// [`Engine::run`] afterwards (directly or through the dispatcher) and the
+    /// run continues from exactly that call, the model receiving the decision
+    /// as that call's result.
+    ///
+    /// Fails with `NotAwaitingApproval` when the run holds no undecided call
+    /// for this approval (never held, already resolved, or the run ended).
+    pub async fn resolve_approval(&self, run_id: RunId, approval_id: &str, decision: ApprovalResolution) -> Result<(), RuntimeError> {
+        let not_awaiting = || RuntimeError::NotAwaitingApproval { run: run_id, approval: approval_id.to_string() };
+        let run = self.store.get(run_id).await?;
+        if run.status.is_terminal() {
+            return Err(not_awaiting());
+        }
+        let held = self.store.held_execution(run_id, approval_id).await?.ok_or_else(not_awaiting)?;
+        let approved = matches!(decision, ApprovalResolution::Approved { .. });
+        let out = decision.into_output(&held.tool);
+        if !self.store.resolve_held_execution(run_id, &held.call_id, exec_status(&out), &out).await? {
+            return Err(not_awaiting());
+        }
+        self.publish(
+            EventKind::AgentStatusChanged,
+            format!("{}'s held `{}` call was {}", run.state.identity.name, held.tool, if approved { "approved" } else { "rejected" }),
+            &run,
+            json!({"status": run.status, "approval_id": approval_id, "call_id": held.call_id, "approved": approved}),
+        );
+        Ok(())
+    }
+
     // ---- internals ------------------------------------------------------
 
     async fn reconcile_interrupted(&self, run: &mut Run) -> Result<(), RuntimeError> {
         let uncertain = self.store.mark_started_uncertain(run.id).await?;
         run.status = AgentStatus::Recovering;
         run.state.status_reason = Some("interrupted; resuming from the last checkpoint".into());
-        let mut act = Activation { exclude: vec![], switches: vec![], handovers: 0 };
+        let mut act = Activation::default();
         self.write_handover(run, HandoverReason::Interrupted, &mut act).await?;
         self.store.save(run).await?;
         self.publish(
@@ -365,15 +449,45 @@ impl Engine {
                 Ok(true)
             }
             Err(f) => {
-                self.wait_for_resources(run, &f).await?;
+                self.wait_for_resources(run, &f, act).await?;
                 Ok(false)
             }
         }
     }
 
-    async fn wait_for_resources(&self, run: &mut Run, f: &ModelFailure) -> Result<(), RuntimeError> {
+    async fn wait_for_resources(&self, run: &mut Run, f: &ModelFailure, act: &Activation) -> Result<(), RuntimeError> {
         run.state.current_model = None;
+        // Any one model coming back is enough, so the earliest known time counts.
+        run.state.retry_at = shortest(f.retry_after, act.retry_after)
+            .and_then(|d| chrono::Duration::from_std(d).ok())
+            .and_then(|d| aai_core::now().checked_add_signed(d));
         self.set_status(run, AgentStatus::WaitingForResources, Some(f.message.clone())).await
+    }
+
+    /// Stop the run until a person decides on the held call.
+    async fn await_approval(&self, run: &mut Run, call_id: &str, tool: &str, approval_id: String) -> Result<(), RuntimeError> {
+        let reason = format!("waiting for a person to approve `{tool}` (approval {approval_id})");
+        run.state.awaiting_approval = Some(AwaitedApproval { approval_id, call_id: call_id.to_string(), tool: tool.to_string(), since: aai_core::now() });
+        self.set_status(run, AgentStatus::WaitingForApproval, Some(reason)).await
+    }
+
+    /// The outcome of a call that was held for approval, once decided. `None`:
+    /// still undecided, and the run now waits for it.
+    async fn decided_output(&self, run: &mut Run, call_id: &str, name: &str, held: Option<ToolOutput>) -> Result<Option<ToolOutput>, RuntimeError> {
+        let approval_id = held.and_then(|o| o.held_for_approval).unwrap_or_default();
+        let Some(decision) = self.tools.approval_resolution(run, &approval_id).await else {
+            self.await_approval(run, call_id, name, approval_id).await?;
+            return Ok(None);
+        };
+        let out = decision.into_output(name);
+        if self.store.resolve_held_execution(run.id, call_id, exec_status(&out), &out).await? {
+            return Ok(Some(out));
+        }
+        // `resolve_approval` recorded the decision first: its outcome stands.
+        match self.store.execution(run.id, call_id).await? {
+            Some(ToolExecution { status: ExecutionStatus::Succeeded | ExecutionStatus::Failed, result: Some(recorded), .. }) => Ok(Some(recorded)),
+            _ => Ok(Some(out)),
+        }
     }
 
     async fn fail(&self, run: &mut Run, reason: &str) -> Result<(), RuntimeError> {
@@ -410,7 +524,8 @@ impl Engine {
     }
 
     /// Resolve one tool call and append its result to the transcript.
-    /// Returns `true` if the run must stop (the agent reported a blocker).
+    /// Returns `true` if the run must stop (the agent reported a blocker, or
+    /// the call is held for approval).
     async fn settle_call(&self, run: &mut Run, call_id: &str, name: &str, args: &serde_json::Value) -> Result<bool, RuntimeError> {
         if name == PROGRESS_TOOL {
             let activity = apply_progress(run, args);
@@ -448,12 +563,23 @@ impl Engine {
         };
         let output = match self.store.begin_execution(&record).await? {
             // First time this call is seen: run it.
-            None => self.execute(run, call_id, name, args).await?,
+            None => match self.execute(run, call_id, name, args).await? {
+                Some(out) => out,
+                None => return Ok(true),
+            },
             Some(prev) => match (prev.status, prev.result) {
-                // Already finished before an interruption: reuse the recorded result.
+                // Held for approval: decided by now, or the run waits again. Never re-run.
+                (ExecutionStatus::AwaitingApproval, held) => match self.decided_output(run, call_id, name, held).await? {
+                    Some(out) => out,
+                    None => return Ok(true),
+                },
+                // Already finished (or decided) before: reuse the recorded result.
                 (ExecutionStatus::Succeeded | ExecutionStatus::Failed, Some(out)) => out,
                 // Read-only calls are safe to repeat.
-                _ if prev.effect == ToolEffect::Read => self.execute(run, call_id, name, args).await?,
+                _ if prev.effect == ToolEffect::Read => match self.execute(run, call_id, name, args).await? {
+                    Some(out) => out,
+                    None => return Ok(true),
+                },
                 // Started but never confirmed, with side effects: do not repeat.
                 _ => {
                     let out = ToolOutput::error(format!(
@@ -467,6 +593,9 @@ impl Engine {
             },
         };
         self.store.append_message(run.id, &Message::tool_result(call_id, output.content.clone(), output.is_error)).await?;
+        if run.state.awaiting_approval.as_ref().is_some_and(|a| a.call_id == call_id) {
+            run.state.awaiting_approval = None;
+        }
         run.state.notes.add_files(&output.files_modified);
         if !output.is_error {
             run.state.last_completed_action = Some(format!("{name}({})", short(&args.to_string())));
@@ -475,11 +604,16 @@ impl Engine {
         Ok(false)
     }
 
-    async fn execute(&self, run: &Run, call_id: &str, name: &str, args: &serde_json::Value) -> Result<ToolOutput, RuntimeError> {
+    /// Run the call. `None`: it was held for approval and the run now waits.
+    async fn execute(&self, run: &mut Run, call_id: &str, name: &str, args: &serde_json::Value) -> Result<Option<ToolOutput>, RuntimeError> {
         let out = self.tools.execute(run, name, args).await;
-        let status = if out.is_error { ExecutionStatus::Failed } else { ExecutionStatus::Succeeded };
-        self.store.finish_execution(run.id, call_id, status, Some(&out)).await?;
-        Ok(out)
+        if let Some(approval_id) = out.held_for_approval.clone() {
+            self.store.hold_execution(run.id, call_id, &out).await?;
+            self.await_approval(run, call_id, name, approval_id).await?;
+            return Ok(None);
+        }
+        self.store.finish_execution(run.id, call_id, exec_status(&out), Some(&out)).await?;
+        Ok(Some(out))
     }
 }
 

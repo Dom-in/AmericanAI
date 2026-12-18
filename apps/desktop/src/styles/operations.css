@@ -1,0 +1,48 @@
+/* Projects, planning, the audit trail, backups and reports. Tokens only. */
+
+.text-danger {
+  color: var(--danger);
+}
+.text-warn {
+  color: var(--warn);
+}
+.list-label-flush {
+  padding: var(--s3) 0 var(--s1);
+}
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.check-row input {
+  flex: none;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.text-ok {
+  color: var(--ok);
+}
+
+/* A problem with the security audit trail: on every screen until it is resolved. */
+.audit-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  background: var(--danger-soft);
+}
+.audit-banner > svg {
+  flex: none;
+  color: var(--danger);
+}
+.audit-banner > div {
+  flex: 1;
+  min-width: 0;
+}
+.integrity-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+}

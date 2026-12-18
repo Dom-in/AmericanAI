@@ -19,6 +19,10 @@ pub enum ExecutionStatus {
     Failed,
     /// Was `Started` when the process stopped. Must be verified before any retry.
     Uncertain,
+    /// Nothing ran: the call is held for a person's decision. `result` holds
+    /// the tool layer's hold notice, whose `held_for_approval` names the
+    /// approval. Becomes `Succeeded` or `Failed` once decided.
+    AwaitingApproval,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -110,18 +114,20 @@ impl RunStore {
         run_from(&row)
     }
 
+    /// Runs in any of `statuses`, oldest first. Filtered in SQL.
     pub async fn list_by_statuses(&self, statuses: &[AgentStatus]) -> Result<Vec<Run>, RuntimeError> {
-        let all = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {RUN_COLS} FROM agent_runs ORDER BY created_at")))
-            .fetch_all(&self.pool)
-            .await?;
-        let mut out = Vec::new();
-        for row in &all {
-            let r = run_from(row)?;
-            if statuses.contains(&r.status) {
-                out.push(r);
-            }
+        if statuses.is_empty() {
+            return Ok(Vec::new());
         }
-        Ok(out)
+        // Only `?` placeholders are formatted in; every value is bound.
+        let placeholders = vec!["?"; statuses.len()].join(",");
+        let sql = format!("SELECT {RUN_COLS} FROM agent_runs WHERE status IN ({placeholders}) ORDER BY created_at");
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
+        for s in statuses {
+            q = q.bind(enum_str(s)?);
+        }
+        let rows = q.fetch_all(&self.pool).await?;
+        rows.iter().map(run_from).collect()
     }
 
     pub async fn list_for_employee(&self, employee: EmployeeId, limit: i64) -> Result<Vec<Run>, RuntimeError> {
@@ -229,6 +235,51 @@ impl RunStore {
             .fetch_all(&self.pool)
             .await?;
         rows.iter().map(exec_from).collect()
+    }
+
+    /// Mark a call that has just returned "held for approval". Only a call
+    /// still `Started` (or `Uncertain`, for a repeated read) is changed;
+    /// returns whether it was.
+    pub async fn hold_execution(&self, run: RunId, call_id: &str, out: &crate::tools::ToolOutput) -> Result<bool, RuntimeError> {
+        let n = sqlx::query("UPDATE tool_executions SET status=?, result=? WHERE run_id=? AND call_id=? AND status IN (?,?)")
+            .bind(enum_str(&ExecutionStatus::AwaitingApproval)?)
+            .bind(serde_json::to_string(out)?)
+            .bind(run.to_string())
+            .bind(call_id)
+            .bind(enum_str(&ExecutionStatus::Started)?)
+            .bind(enum_str(&ExecutionStatus::Uncertain)?)
+            .execute(&self.pool)
+            .await?
+            .rows_affected();
+        Ok(n == 1)
+    }
+
+    /// The run's call held for approval `approval_id`, if it is still held.
+    pub async fn held_execution(&self, run: RunId, approval_id: &str) -> Result<Option<ToolExecution>, RuntimeError> {
+        let row = sqlx::query("SELECT * FROM tool_executions WHERE run_id=? AND status=? AND json_extract(result, '$.held_for_approval')=?")
+            .bind(run.to_string())
+            .bind(enum_str(&ExecutionStatus::AwaitingApproval)?)
+            .bind(approval_id)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.as_ref().map(exec_from).transpose()
+    }
+
+    /// Record the decided outcome of a held call. Only a call still
+    /// `AwaitingApproval` is changed, so a decision is applied at most once;
+    /// returns whether it was applied.
+    pub async fn resolve_held_execution(&self, run: RunId, call_id: &str, status: ExecutionStatus, out: &crate::tools::ToolOutput) -> Result<bool, RuntimeError> {
+        let n = sqlx::query("UPDATE tool_executions SET status=?, result=?, finished_at=? WHERE run_id=? AND call_id=? AND status=?")
+            .bind(enum_str(&status)?)
+            .bind(serde_json::to_string(out)?)
+            .bind(ts(aai_core::now()))
+            .bind(run.to_string())
+            .bind(call_id)
+            .bind(enum_str(&ExecutionStatus::AwaitingApproval)?)
+            .execute(&self.pool)
+            .await?
+            .rows_affected();
+        Ok(n == 1)
     }
 
     /// Calls that were started but never finished become `Uncertain`.

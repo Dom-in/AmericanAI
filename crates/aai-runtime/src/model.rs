@@ -5,6 +5,7 @@ use aai_core::id::AccountId;
 use aai_gateway::{CallContext, ChatRequest, ChatResponse};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 
 /// One concrete model on one concrete account.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -57,11 +58,20 @@ pub struct ModelFailure {
     /// Stable identifier such as "rate_limited" or "quota_exhausted".
     pub code: String,
     pub message: String,
+    /// How long the provider asked callers to wait before retrying (a rate
+    /// limit's `retry-after`), or until when nothing qualifies, when known.
+    #[serde(default)]
+    pub retry_after: Option<Duration>,
 }
 
 impl ModelFailure {
     pub fn new(kind: FailureKind, code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self { kind, code: code.into(), message: message.into() }
+        Self { kind, code: code.into(), message: message.into(), retry_after: None }
+    }
+
+    pub fn with_retry_after(mut self, retry_after: Option<Duration>) -> Self {
+        self.retry_after = retry_after;
+        self
     }
 }
 

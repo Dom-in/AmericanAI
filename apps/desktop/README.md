@@ -86,8 +86,9 @@ Rules for the command layer:
    owner without an app lock: the owner account is created on first run and an unlocked
    session is opened at startup (there is no sign-in screen yet). Engaging the emergency
    stop is recorded in the audit trail; releasing it is authorised and recorded.
-   `review_complete` and `review_send_back` are also only called from this layer; they do
-   not go through the security check yet.
+   `review_complete` and `review_send_back` work the same way: the session's actor is
+   authorised for `task.update` on the task and the review is recorded in the audit trail
+   before the task changes (a review the task engine then refuses is recorded as `failed`).
 6. No shell, filesystem, HTTP or dialog plugins are installed. Add one only when a
    feature needs it, and scope its permission.
 
@@ -99,7 +100,7 @@ Rust (`account_id`); fields inside structs keep their Rust names.
 ```
 main.tsx                 providers (React Query, HashRouter), style imports
 app/                     the shell
-  nav.ts                 ALL 25 areas (id, path, label, icon, hub, status, phase, description) and the hubs
+  nav.ts                 ALL 27 areas (id, path, label, icon, hub, status, phase, description) and the hubs
   routes.tsx             routes of live areas
   AppShell.tsx           frame: title bar, sidebar, content, status bar, palette, toasts
   TitleBar.tsx           brand, command search, notifications bell, STOP control, window controls
@@ -115,7 +116,7 @@ lib/                     no JSX; pure or data-layer code, unit tested
   queries.ts             one React Query hook per backend read; event subscription
   turns.ts               in-flight chat turns (streaming state outside React Query; deltas commit once per frame)
   stream.ts              Markdown block splitting and hold-back of half-typed syntax for live replies
-  work.ts                status vocabularies (16 run statuses, task, employment), org-chart
+  work.ts                status vocabularies (17 run statuses, task, employment), org-chart
                          layout, task sorting
   company.ts             which company the company-scoped screens show (a view preference)
   format.ts, ranges.ts, chart.ts, models.ts, palette.ts, failures.ts, toast.ts, clipboard.ts
@@ -241,5 +242,8 @@ Against the 27 changes in `docs/design/UI_DIRECTION.md` section 5:
   chat turns and starting or resuming task work; engaging it cancels turns in flight,
   pauses runs before their next step and makes the tool layer refuse to execute. The state
   is shown in the title bar at all times.
-- Tool calls above an employee's authority are held as approval requests. The run pauses
-  until the owner decides; an approved call runs once with the recorded arguments.
+- Tool calls above an employee's authority are held as approval requests. The run waits
+  ("Waiting for your approval") until the owner decides; an approved call runs once with the
+  recorded arguments and its real output becomes the held call's result, a rejection becomes
+  a "REJECTED" result with the reason. Decisions made while the app was closed are picked up
+  at startup.

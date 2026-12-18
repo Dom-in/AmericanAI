@@ -21,6 +21,7 @@ aai-toolkit.workspace = true
 aai-git.workspace = true
 aai-browser.workspace = true
 aai-memory.workspace = true
+aai-planner.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

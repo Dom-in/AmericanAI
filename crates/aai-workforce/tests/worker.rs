@@ -4,7 +4,10 @@ use aai_core::EventBus;
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, OrgService, RoleKind};
 use aai_router::Router;
+use aai_core::CoreResult;
 use aai_runtime::{Engine, EngineConfig, NoTools, Run};
+use async_trait::async_trait;
+use std::sync::atomic::AtomicUsize;
 use aai_storage::Db;
 use aai_tasks::{NewTask, TaskService, TaskStatus};
 use aai_workforce::*;
@@ -24,6 +27,10 @@ struct World {
 }
 
 async fn world(max_concurrent: usize) -> World {
+    world_with(max_concurrent, None).await
+}
+
+async fn world_with(max_concurrent: usize, preparer: Option<Arc<dyn RunPreparer>>) -> World {
     let db = Db::open_in_memory().await.unwrap();
     let bus = EventBus::new(4096);
     let gw = Gateway::new(&db, Arc::new(MemorySecretStore::default()), bus.clone());
@@ -32,7 +39,10 @@ async fn world(max_concurrent: usize) -> World {
     let engine = Engine::new(&db, bus.clone(), Arc::new(models), Arc::new(NoTools), Arc::new(|_: &Run| None::<String>), EngineConfig::default());
     let tasks = TaskService::new(db.clone(), bus.clone());
     let org = OrgService::new(db.clone(), bus.clone());
-    let dispatcher = Dispatcher::new(tasks.clone(), engine, Arc::new(OrgStaff::new(org.clone())));
+    let mut dispatcher = Dispatcher::new(tasks.clone(), engine, Arc::new(OrgStaff::new(org.clone())));
+    if let Some(p) = preparer {
+        dispatcher = dispatcher.with_preparer(p);
+    }
     let stop = Arc::new(AtomicBool::new(false));
     let now = Arc::new(Mutex::new(chrono::Utc::now()));
     let clock = now.clone();
@@ -147,3 +157,69 @@ async fn the_spawned_loop_runs_until_shut_down() {
     tx.send(true).unwrap();
     tokio::time::timeout(Duration::from_secs(2), handle).await.expect("loop stops").unwrap();
 }
+
+/// Fails to prepare the first `failures` activations.
+struct Flaky {
+    failures: AtomicUsize,
+}
+
+#[async_trait]
+impl RunPreparer for Flaky {
+    async fn prepare(&self, _run: &Run) -> CoreResult<()> {
+        if self.failures.load(Ordering::SeqCst) > 0 {
+            self.failures.fetch_sub(1, Ordering::SeqCst);
+            return Err(aai_core::CoreError::Internal("the workspace disk is full".into()));
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_task_whose_work_fails_to_start_is_not_left_in_progress_and_backs_off() {
+    let w = world_with(4, Some(Arc::new(Flaky { failures: AtomicUsize::new(1) }))).await;
+    let a = w.assigned_task("flaky").await;
+    w.mock.push(MockStep::Text("Done at last.".into()));
+
+    assert_eq!(w.worker.pass().await.unwrap().started, vec![a]);
+    w.settle().await;
+    assert_eq!(w.status(a).await, TaskStatus::Assigned, "no worker, so not in progress");
+    assert!(w.worker.last_error(a).unwrap().contains("disk is full"));
+
+    // Not retried on every pass...
+    let p = w.worker.pass().await.unwrap();
+    assert!(p.started.is_empty() && p.resumed.is_empty(), "{p:?}");
+    assert_eq!(p.backing_off, vec![a]);
+    assert!(w.mock.requests().is_empty());
+
+    // ...but once the back-off has passed, it is picked up again as fresh work.
+    w.advance(601);
+    assert_eq!(w.worker.pass().await.unwrap().started, vec![a]);
+    w.settle().await;
+    assert_eq!(w.status(a).await, TaskStatus::Completed);
+    assert!(w.worker.last_error(a).is_none());
+}
+
+#[tokio::test]
+async fn a_provider_retry_after_sets_the_wait_instead_of_the_blind_back_off() {
+    let w = world(4).await;
+    let a = w.assigned_task("limited").await;
+    w.mock.push(MockStep::Fail(ProviderError::RateLimited { retry_after: Some(Duration::from_secs(120)) }));
+    w.worker.pass().await.unwrap();
+    w.settle().await;
+    assert_eq!(w.status(a).await, TaskStatus::Waiting);
+
+    // The blind back-off would retry after 30s; the provider said 120s.
+    w.advance(31);
+    assert_eq!(w.worker.pass().await.unwrap().backing_off, vec![a]);
+    w.advance(60);
+    assert_eq!(w.worker.pass().await.unwrap().backing_off, vec![a]);
+
+    let acc = w.gw.accounts().await.unwrap()[0].id;
+    w.gw.reset_health(acc).await.unwrap();
+    w.mock.push(MockStep::Text("Done after the limit.".into()));
+    w.advance(30);
+    assert_eq!(w.worker.pass().await.unwrap().resumed, vec![a]);
+    w.settle().await;
+    assert_eq!(w.status(a).await, TaskStatus::Completed);
+}
+

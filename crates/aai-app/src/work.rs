@@ -6,18 +6,19 @@
 //! the event log), never dropped.
 //!
 //! The same module owns the human side of tool approvals: the owner approves or
-//! rejects a held call here, the approved call runs exactly once, and the
-//! employee's run is told the outcome and continued.
+//! rejects a held call here, the approved call runs exactly once, its real
+//! result (or the rejection) is handed to the waiting run as the held call's
+//! result, and the run is continued.
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, Event, EventKind};
 use aai_gateway::{ChatResponse, ContentPart, Message, MockProvider, MockStep, ProviderKind, Role, StopReason, Usage};
 use aai_security::{ApproverRequirement, HeldAction, Verdict};
-use aai_runtime::{AgentStatus, Run, RunControl, ToolEffect, ToolExecutor, ToolOutput};
-use aai_tasks::{Actor, ColumnKey, Evidence, EvidenceKind, MoveOutcome, ProposedAssignment, Task, TaskPatch, TaskStatus, Transition};
-use aai_tools::{ApprovalId, ApprovalRequest, ToolContext, ToolRegistry, ToolResult, ToolStatus, Workspace};
-use aai_workforce::permissions_for;
+use aai_runtime::{AgentStatus, ApprovalResolution, Run, RunControl, RuntimeError};
+use aai_tasks::{Actor, ColumnKey, MoveOutcome, ProposedAssignment, Task, TaskStatus, Transition};
+use aai_tools::{ApprovalId, ApprovalRequest, ApprovalStatus, ToolContext, ToolResult, Workspace};
+use aai_workforce::{permissions_for, tool_output};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -91,25 +92,12 @@ pub struct ApprovalOutcome {
     pub not_resumed_reason: Option<String>,
 }
 
-/// The owner's verdict on one acceptance criterion.
-#[derive(Debug, Clone, Deserialize)]
-pub struct CriterionVerdict {
-    pub index: usize,
-    /// What the owner checked. Stored as the evidence description.
-    #[serde(default)]
-    pub note: Option<String>,
-}
 
 #[derive(Default)]
 struct Inner {
     running: HashMap<TaskId, ActiveWork>,
     /// Runs the owner asked to stop; cleared when the activation ends.
     stops: HashSet<RunId>,
-    /// Runs holding a tool call the owner has not decided yet. They stay
-    /// paused: the employee does not carry on as if the action had been refused.
-    awaiting: HashSet<RunId>,
-    /// Messages for a run, delivered to its transcript before its next activation.
-    notes: HashMap<RunId, Vec<String>>,
     errors: HashMap<TaskId, WorkError>,
     recovery: Option<RecoveryReport>,
     /// Account state at the last automatic retry of waiting runs.
@@ -136,61 +124,8 @@ impl WorkState {
             if emergency_stop.load(Ordering::SeqCst) {
                 return Some("emergency stop is engaged".to_string());
             }
-            let inner = state.lock();
-            if inner.stops.contains(&run.id) {
-                return Some("stopped by the owner".to_string());
-            }
-            inner.awaiting.contains(&run.id).then(|| AWAITING_APPROVAL.to_string())
+            state.lock().stops.contains(&run.id).then(|| "stopped by the owner".to_string())
         })
-    }
-}
-
-/// Why a run is paused while one of its tool calls waits for the owner.
-pub const AWAITING_APPROVAL: &str = "waiting for your approval of an action";
-
-/// The engine's tool layer with one addition: when a call ends up held for
-/// approval, the run is marked so the engine pauses it before the next step
-/// instead of asking the model to continue without the answer.
-pub(crate) struct ApprovalGate {
-    inner: Arc<dyn ToolExecutor>,
-    registry: Arc<ToolRegistry>,
-    state: WorkState,
-}
-
-impl ApprovalGate {
-    pub(crate) fn new(inner: Arc<dyn ToolExecutor>, registry: Arc<ToolRegistry>, state: WorkState) -> Self {
-        Self { inner, registry, state }
-    }
-}
-
-#[async_trait::async_trait]
-impl ToolExecutor for ApprovalGate {
-    fn specs(&self, run: &Run) -> Vec<aai_gateway::ToolSpec> {
-        self.inner.specs(run)
-    }
-
-    fn effect(&self, tool: &str) -> ToolEffect {
-        self.inner.effect(tool)
-    }
-
-    async fn execute(&self, run: &Run, tool: &str, arguments: &serde_json::Value) -> ToolOutput {
-        let output = self.inner.execute(run, tool, arguments).await;
-        if has_pending_approval(&self.registry, run).await {
-            self.state.lock().awaiting.insert(run.id);
-        }
-        output
-    }
-}
-
-/// Whether the run has a tool call the owner has not decided. A storage
-/// failure counts as "no": it must not freeze a run that is not waiting.
-async fn has_pending_approval(registry: &ToolRegistry, run: &Run) -> bool {
-    match registry.approvals().list_pending(run.company_id).await {
-        Ok(pending) => pending.iter().any(|a| a.run_id == run.id),
-        Err(e) => {
-            tracing::warn!(run = %run.id, error = %e, "could not check for pending approvals");
-            false
-        }
     }
 }
 
@@ -287,41 +222,15 @@ impl AppCore {
         Ok(work)
     }
 
-    /// The worker: drive the task's run until it settles, delivering any
-    /// messages queued for it (approval outcomes) between activations.
+    /// The worker: drive the task's run until it settles.
     async fn drive(&self, task_id: TaskId) {
-        let _guard = WorkerGuard { state: self.work.clone(), task: task_id };
-        let ended = loop {
-            if let Err(e) = self.deliver_notes(task_id).await {
-                break Err(e);
-            }
-            match self.dispatcher.work_on(task_id).await {
-                Err(e) => break Err(e),
-                Ok(outcome) => {
-                    let run = &outcome.run;
-                    let again = {
-                        let mut inner = self.work.lock();
-                        let stop_requested = inner.stops.remove(&run.id);
-                        let has_notes = inner.notes.get(&run.id).is_some_and(|n| !n.is_empty());
-                        if run.status.is_terminal() {
-                            inner.notes.remove(&run.id);
-                            inner.awaiting.remove(&run.id);
-                        }
-                        let again = has_notes && !run.status.is_terminal() && !stop_requested && !self.is_stopped();
-                        if !again {
-                            // Deregister under the same lock that queues notes, so a
-                            // decision made now starts a new worker instead of being lost.
-                            inner.running.remove(&task_id);
-                        }
-                        again
-                    };
-                    if !again {
-                        break Ok(outcome);
-                    }
-                }
-            }
+        let guard = WorkerGuard { state: self.work.clone(), task: task_id };
+        let ended = self.dispatcher.work_on(task_id).await;
+        let stop_requested = match &ended {
+            Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
+            Err(_) => false,
         };
-        self.work.lock().running.remove(&task_id);
+        drop(guard);
         match ended {
             Ok(outcome) => {
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
@@ -334,6 +243,12 @@ impl AppCore {
                         "task_status": outcome.task.status, "run_status": outcome.run.status,
                     }),
                 ));
+                // A decision that arrived while this activation was ending found the
+                // task still registered and left the continuing to it. The worker is
+                // deregistered now, so check once more and continue if it was decided.
+                if outcome.run.status == AgentStatus::WaitingForApproval && !stop_requested && !self.is_stopped() {
+                    self.continue_if_decided(&outcome.run).await;
+                }
             }
             Err(e) => {
                 tracing::error!(task = %task_id, error = %e, "work on a task could not be driven");
@@ -356,14 +271,36 @@ impl AppCore {
         }
     }
 
-    /// Append queued messages to the transcript of the task's unfinished run.
-    async fn deliver_notes(&self, task_id: TaskId) -> CoreResult<()> {
-        let Some(run) = self.dispatcher.open_run(task_id).await? else { return Ok(()) };
-        let notes = self.work.lock().notes.remove(&run.id).unwrap_or_default();
-        for note in notes {
-            self.engine.store().append_message(run.id, &Message::user(note)).await?;
-        }
-        Ok(())
+    /// Continue a run held for approval once its held call has been decided.
+    /// Returns whether a worker now drives it, and why not when it does not.
+    ///
+    /// Boxed: it starts a worker, whose worker may call it again.
+    fn continue_if_decided<'a>(&'a self, run: &'a Run) -> std::pin::Pin<Box<dyn std::future::Future<Output = (bool, Option<String>)> + Send + 'a>> {
+        Box::pin(async move {
+            let Some(task) = run.task_id else {
+                return (false, Some("the run is not attached to a task".into()));
+            };
+            match self.engine.approval_decided(run).await {
+                Ok(true) => {}
+                Ok(false) => return (false, Some("its held action is still waiting for a decision".into())),
+                Err(e) => {
+                    tracing::warn!(run = %run.id, error = %e, "could not check whether a held call was decided");
+                    return (false, Some(e.to_string()));
+                }
+            }
+            if self.work.lock().running.contains_key(&task) {
+                return (true, None);
+            }
+            match self.start_task_work(task).await {
+                Ok(_) => (true, None),
+                // Started by a concurrent decision or by the ending worker: it is being driven.
+                Err(CoreError::Conflict(m)) if self.work.lock().running.contains_key(&task) => {
+                    tracing::debug!(task = %task, reason = %m, "run already continued");
+                    (true, None)
+                }
+                Err(e) => (false, Some(e.to_string())),
+            }
+        })
     }
 
     /// Tell the router how the model's work on this task turned out.
@@ -376,7 +313,7 @@ impl AppCore {
         self.record_task_outcome(task, run, verified).await;
     }
 
-    async fn record_task_outcome(&self, task: &Task, run: &Run, verified: bool) {
+    pub(crate) async fn record_task_outcome(&self, task: &Task, run: &Run, verified: bool) {
         let Some(model) = &run.state.current_model else { return };
         let kind = task.spec.kind.clone().unwrap_or_else(|| "general".to_string());
         let model = aai_router::ModelRef::new(model.account_id, model.model_id.clone());
@@ -540,9 +477,6 @@ impl AppCore {
         for company in self.org.list_companies().await? {
             report.readiness_changes += self.tasks.refresh_readiness(company.id).await?.len();
         }
-        // Calls held for approval before the restart still hold their runs.
-        let held: Vec<RunId> = self.tools.approvals().list_pending(None).await?.into_iter().map(|a| a.run_id).collect();
-        self.work.lock().awaiting.extend(held);
         for run in self.engine.recover_interrupted().await? {
             let (resumed, why) = match run.task_id {
                 None => (false, Some("the run is not attached to a task".to_string())),
@@ -551,6 +485,27 @@ impl AppCore {
                     Ok(_) => (true, None),
                     Err(e) => (false, Some(e.to_string())),
                 },
+            };
+            report.interrupted.push(RecoveredRun {
+                run_id: run.id,
+                task_id: run.task_id,
+                employee_id: run.employee_id,
+                employee_name: run.state.identity.name.clone(),
+                objective: run.objective.clone(),
+                resumed,
+                not_resumed_reason: why,
+            });
+        }
+        // Runs held for approval stay waiting, except those whose call was
+        // decided before the restart but not yet handed to the run.
+        for run in self.engine.waiting_for_approval().await? {
+            if !self.engine.approval_decided(&run).await? {
+                continue;
+            }
+            let (resumed, why) = if self.is_stopped() {
+                (false, Some("emergency stop is engaged".to_string()))
+            } else {
+                self.continue_if_decided(&run).await
             };
             report.interrupted.push(RecoveredRun {
                 run_id: run.id,
@@ -607,66 +562,6 @@ impl AppCore {
         Ok(self.tasks.confirm_move(task_id, column, Actor::Owner).await?)
     }
 
-    // ---- reviews -------------------------------------------------------
-
-    /// The owner has checked the listed acceptance criteria. Records owner
-    /// evidence for each and completes the task; the task engine still refuses
-    /// if any criterion is left without passing evidence.
-    pub async fn review_complete(&self, task_id: TaskId, verified: Vec<CriterionVerdict>) -> CoreResult<Task> {
-        let tasks = self.owner_tasks();
-        let task = tasks.get_task(task_id).await?;
-        let mut result = task.result.clone().unwrap_or_default();
-        for v in &verified {
-            if v.index >= task.spec.acceptance_criteria.len() {
-                return Err(CoreError::Invalid(format!("the task has no acceptance criterion #{}", v.index + 1)));
-            }
-            // An earlier owner verdict on the same criterion is replaced, not stacked.
-            result.evidence.retain(|e| !(e.criterion_index == Some(v.index) && e.kind == EvidenceKind::Manual && e.verified_by.is_none()));
-            result.evidence.push(Evidence {
-                criterion_index: Some(v.index),
-                kind: EvidenceKind::Manual,
-                description: v.note.as_deref().map(str::trim).filter(|n| !n.is_empty()).unwrap_or("Checked and accepted by the owner").to_string(),
-                passed: true,
-                verified_by: None,
-                reference: None,
-            });
-        }
-        let done = tasks.complete(task_id, result).await?.task;
-        if let Some(run) = self.engine.store().list_for_task(task_id).await?.pop() {
-            self.record_task_outcome(&done, &run, true).await;
-        }
-        Ok(done)
-    }
-
-    /// Send reviewed work back. The feedback is recorded as the reason for the
-    /// status change and appended to the task description, which is what the
-    /// next attempt is given. With `restart`, work starts again immediately.
-    pub async fn review_send_back(&self, task_id: TaskId, feedback: &str, restart: bool) -> CoreResult<Task> {
-        let feedback = feedback.trim();
-        if feedback.is_empty() {
-            return Err(CoreError::Invalid("say what needs to change before sending the work back".into()));
-        }
-        let tasks = self.owner_tasks();
-        let task = tasks.get_task(task_id).await?;
-        if !matches!(task.status, TaskStatus::Reviewing | TaskStatus::Testing) {
-            return Err(CoreError::Conflict(format!("task \"{}\" is {} and is not awaiting review", task.title, task.status)));
-        }
-        let sent = tasks.transition(task_id, Transition::to(TaskStatus::InProgress).with_reason(format!("Sent back by the owner: {feedback}"))).await?.task;
-        let mut description = sent.description.trim_end().to_string();
-        if !description.is_empty() {
-            description.push_str("\n\n");
-        }
-        description.push_str(&format!("Review feedback from the owner ({}): {feedback}", aai_core::now().format("%Y-%m-%d %H:%M UTC")));
-        let updated = tasks.update_task(task_id, TaskPatch { description: Some(description), ..Default::default() }).await?;
-        if let Some(run) = self.engine.store().list_for_task(task_id).await?.pop() {
-            self.record_task_outcome(&updated, &run, false).await;
-        }
-        if restart {
-            self.start_task_work(task_id).await?;
-        }
-        Ok(updated)
-    }
-
     // ---- approvals (human only) ----------------------------------------
 
     /// Approve a held tool call, run it exactly once, and let the employee
@@ -691,16 +586,13 @@ impl AppCore {
             }
         };
         let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
-        let outcome_text = match result.status {
-            ToolStatus::Success => format!("It has now been run. Result:\n{}", result.render_for_model()),
-            _ => format!("It could not be run: {}", result.render_for_model()),
-        };
-        let note_for_run = format!(
-            "The owner approved your request to run `{}` ({}). {outcome_text}\nContinue with the task.",
-            request.tool, request.summary
-        );
         self.publish_decision(&request, "approved", &decided_by, result.error.as_ref().map(|e| e.message.as_str()));
-        let (resumed, not_resumed_reason) = self.continue_run_with(&request, note_for_run).await;
+        if request.status != ApprovalStatus::Executed {
+            // Refused before the call was claimed: nothing ran, and the run keeps waiting.
+            let why = format!("the approved call was not run: {}", result.render_for_model());
+            return Ok(ApprovalOutcome { request, result: Some(result), resumed: false, not_resumed_reason: Some(why) });
+        }
+        let (resumed, not_resumed_reason) = self.hand_decision_to_run(&request, ApprovalResolution::Approved { output: tool_output(&result) }).await;
         Ok(ApprovalOutcome { request, result: Some(result), resumed, not_resumed_reason })
     }
 
@@ -708,14 +600,9 @@ impl AppCore {
     /// continues without it. Human only, checked like `approve_tool_call`.
     pub async fn reject_tool_call(&self, actor: &aai_security::Actor, id: ApprovalId, reason: Option<String>) -> CoreResult<ApprovalOutcome> {
         let (request, decided_by) = self.decide(actor, id, Verdict::Deny, reason.as_deref()).await?;
-        let why = reason.as_deref().map(str::trim).filter(|r| !r.is_empty()).map(|r| format!(" Reason given: {r}")).unwrap_or_default();
-        let note_for_run = format!(
-            "The owner rejected your request to run `{}` ({}). It was not run and will not be.{why}\n\
-             Do not attempt the same thing another way. Continue with work that does not depend on it, or finish with what you have.",
-            request.tool, request.summary
-        );
         self.publish_decision(&request, "rejected", &decided_by, None);
-        let (resumed, not_resumed_reason) = self.continue_run_with(&request, note_for_run).await;
+        let reason = reason.map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
+        let (resumed, not_resumed_reason) = self.hand_decision_to_run(&request, ApprovalResolution::Rejected { reason }).await;
         Ok(ApprovalOutcome { request, result: None, resumed, not_resumed_reason })
     }
 
@@ -788,11 +675,20 @@ impl AppCore {
         ));
     }
 
-    /// Queue a message for the requesting run and make sure the run continues.
-    async fn continue_run_with(&self, request: &ApprovalRequest, note: String) -> (bool, Option<String>) {
-        let Some(task) = request.task_id else {
+    /// Give the waiting run the held call's result (the approved call's real
+    /// output, or the rejection) and make sure the run continues.
+    async fn hand_decision_to_run(&self, request: &ApprovalRequest, decision: ApprovalResolution) -> (bool, Option<String>) {
+        match self.engine.resolve_approval(request.run_id, &request.id.to_string(), decision).await {
+            // Already applied (or nothing is held for it any more): the run reads it itself.
+            Ok(()) | Err(RuntimeError::NotAwaitingApproval { .. }) => {}
+            Err(e) => {
+                tracing::error!(run = %request.run_id, approval = %request.id, error = %e, "could not hand the decision to the run");
+                return (false, Some(format!("the decision is recorded but could not be handed to the run: {e}")));
+            }
+        }
+        if request.task_id.is_none() {
             return (false, Some("the request did not come from a task".into()));
-        };
+        }
         let run = match self.engine.store().get(request.run_id).await {
             Ok(r) => r,
             Err(e) => return (false, Some(e.to_string())),
@@ -800,26 +696,10 @@ impl AppCore {
         if run.status.is_terminal() {
             return (false, Some(format!("{}'s run had already ended", run.state.identity.name)));
         }
-        // Decided: unless another of its calls is still held, the run may move again.
-        if !has_pending_approval(&self.tools, &run).await {
-            self.work.lock().awaiting.remove(&run.id);
-        }
-        let already_running = {
-            let mut inner = self.work.lock();
-            inner.notes.entry(request.run_id).or_default().push(note);
-            inner.running.contains_key(&task)
-        };
-        if already_running {
-            // The worker delivers the message when its current activation ends.
-            return (true, None);
-        }
-        if run.status == AgentStatus::Paused && self.is_stopped() {
+        if self.is_stopped() {
             return (false, Some("emergency stop is engaged".into()));
         }
-        match self.start_task_work(task).await {
-            Ok(_) => (true, None),
-            Err(e) => (false, Some(e.to_string())),
-        }
+        self.continue_if_decided(&run).await
     }
 
     // ---- scripted mock (development and automated checks) ---------------

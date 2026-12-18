@@ -28,6 +28,7 @@ dependencies = [
  "aai-git",
  "aai-memory",
  "aai-org",
+ "aai-planner",
  "aai-router",
  "aai-runtime",
  "aai-security",

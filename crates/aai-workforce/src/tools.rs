@@ -15,9 +15,9 @@ use aai_core::id::{CompanyId, RunId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::ToolSpec;
 use aai_org::OrgService;
-use aai_runtime::{Run, ToolEffect, ToolExecutor, ToolOutput};
+use aai_runtime::{ApprovalResolution, Run, ToolEffect, ToolExecutor, ToolOutput};
 use aai_toolkit::perm as tk;
-use aai_tools::{Effect, PermissionSet, ToolContext, ToolRegistry, ToolStatus, Workspace, perm};
+use aai_tools::{ApprovalId, ApprovalStatus, Effect, PermissionSet, ToolContext, ToolRegistry, ToolResult, ToolStatus, Workspace, perm};
 use async_trait::async_trait;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -176,15 +176,61 @@ impl ToolExecutor for RegistryTools {
             ctx = ctx.with_company(c);
         }
         let result = self.registry.invoke(&ctx, tool, arguments.clone()).await;
-        let content = match result.status {
-            ToolStatus::ApprovalPending => format!(
-                "NOT RUN: this action needs approval from a person before it can run (approval request {}). \
-                 Do not retry it or look for another way to do the same thing. Continue with work that does not \
-                 depend on it, or call report_blocker explaining what you are waiting for.",
-                result.approval_id.map(|id| id.to_string()).unwrap_or_default()
-            ),
-            _ => result.render_for_model(),
+        tool_output(&result)
+    }
+
+    /// Looks the decision up in the approval store; never runs anything.
+    /// Rejected: the reason given. Run after approval: its recorded outcome
+    /// (the output itself is only known to whoever ran it, which should report
+    /// it through `Engine::resolve_approval`). Pending, approved but not yet
+    /// run, or being run right now: `None`, so the run keeps waiting.
+    async fn approval_resolution(&self, _run: &Run, approval_id: &str) -> Option<ApprovalResolution> {
+        let id: ApprovalId = approval_id.parse().ok()?;
+        let request = match self.registry.approvals().get(id).await {
+            Ok(r) => r?,
+            Err(e) => {
+                tracing::warn!(approval = %approval_id, error = %e, "could not look up an approval");
+                return None;
+            }
         };
-        ToolOutput { content, is_error: result.status != ToolStatus::Success, files_modified: result.files_modified }
+        match request.status {
+            ApprovalStatus::Pending | ApprovalStatus::Approved => None,
+            ApprovalStatus::Rejected => Some(ApprovalResolution::Rejected { reason: request.decision_note }),
+            ApprovalStatus::Executed => {
+                let outcome = match request.outcome {
+                    Some(o) => o,
+                    // Claimed but no outcome yet: still running, unless it has been far too long.
+                    None if request.executed_at.is_some_and(|t| aai_core::now() - t > chrono::Duration::minutes(15)) => "unknown".to_string(),
+                    None => return None,
+                };
+                let ok = outcome == "success";
+                let content = format!(
+                    "A person approved this `{}` call and it was run once (outcome: {outcome}). Its output was not kept; \
+                     inspect the current state if you need the details.",
+                    request.tool
+                );
+                Some(ApprovalResolution::Approved { output: if ok { ToolOutput::ok(content) } else { ToolOutput::error(content) } })
+            }
+        }
+    }
+}
+
+/// What a run's model is shown for a registry result. A call held for
+/// approval becomes a [`ToolOutput::held`], which stops the run until the
+/// decision. Use this for the result of `ToolRegistry::invoke_approved` too,
+/// when reporting it with `Engine::resolve_approval`.
+pub fn tool_output(result: &ToolResult) -> ToolOutput {
+    match (result.status, result.approval_id) {
+        (ToolStatus::ApprovalPending, Some(id)) => ToolOutput::held(result.render_for_model(), id.to_string()),
+        (ToolStatus::ApprovalPending, None) => ToolOutput::error(format!(
+            "NOT RUN: this action needs approval from a person, but no approval request could be recorded. {}",
+            result.render_for_model()
+        )),
+        _ => ToolOutput {
+            content: result.render_for_model(),
+            is_error: result.status != ToolStatus::Success,
+            files_modified: result.files_modified.clone(),
+            held_for_approval: None,
+        },
     }
 }

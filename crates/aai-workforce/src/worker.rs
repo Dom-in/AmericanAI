@@ -6,8 +6,15 @@
 //!
 //! * assigned tasks that have not started;
 //! * tasks in progress whose run is not being executed (after a restart);
-//! * tasks waiting for a model, retried with growing gaps so an exhausted
-//!   provider is not hammered.
+//! * tasks waiting for a model, retried when the provider said a retry could
+//!   succeed (its `retry-after`), otherwise with growing gaps so an exhausted
+//!   provider is not hammered;
+//! * tasks whose run held a tool call for approval, once that is decided.
+//!
+//! A task whose last attempt failed with an error is not retried before
+//! `retry_max` has passed, whatever its status. The dispatcher never leaves
+//! such a task `InProgress`: it returns to the status it had (`Assigned` if
+//! it was in progress), so the retry picks it up again as fresh work.
 //!
 //! Nothing starts while the emergency stop is engaged. A task is never worked
 //! twice at once: the worker tracks what it is running, and the runtime
@@ -47,7 +54,8 @@ impl Default for WorkerConfig {
 pub struct PassReport {
     pub started: Vec<TaskId>,
     pub resumed: Vec<TaskId>,
-    /// Waiting tasks not retried yet because their back-off has not elapsed.
+    /// Tasks not retried yet because their back-off has not elapsed (waiting
+    /// for a model, or failed with an error on their last attempt).
     pub backing_off: Vec<TaskId>,
     /// Eligible tasks left for a later pass because the worker was full.
     pub deferred: Vec<TaskId>,
@@ -140,15 +148,26 @@ impl Worker {
         }
         for t in waiting {
             let Some(run) = self.dispatcher.open_run(t.id).await? else { continue };
-            if run.status != AgentStatus::WaitingForResources {
-                continue; // paused by a person, or waiting on something else
-            }
-            let due = self.lock()?.backoff.get(&t.id).is_none_or(|b| b.next_at <= now);
-            if due {
+            let resumable = match run.status {
+                AgentStatus::WaitingForResources => true,
+                // Only once a person has decided; until then there is nothing to do.
+                AgentStatus::WaitingForApproval => self.dispatcher.engine().approval_decided(&run).await?,
+                _ => false, // paused by a person, or waiting on something else
+            };
+            if resumable {
                 candidates.push((t.id, true, t.created_at));
-            } else {
-                report.backing_off.push(t.id);
             }
+        }
+        // Back-off applies to every kind of candidate.
+        {
+            let s = self.lock()?;
+            candidates.retain(|c| {
+                let due = s.backoff.get(&c.0).is_none_or(|b| b.next_at <= now);
+                if !due {
+                    report.backing_off.push(c.0);
+                }
+                due
+            });
         }
         candidates.sort_by_key(|c| c.2);
 
@@ -185,7 +204,10 @@ impl Worker {
         s.running.remove(&task);
         match result {
             Ok(out) if out.task.status == TaskStatus::Waiting && out.run.status == AgentStatus::WaitingForResources => {
-                let gap = s.backoff.get(&task).map_or(self.cfg.retry_initial, |b| (b.gap * 2).min(self.cfg.retry_max));
+                // The provider's own retry-after when it gave one; otherwise
+                // exponential. Measured on the engine's clock, applied on ours.
+                let asked = out.run.state.retry_at.map(|at| (at - out.run.updated_at).to_std().unwrap_or(Duration::ZERO));
+                let gap = asked.unwrap_or_else(|| s.backoff.get(&task).map_or(self.cfg.retry_initial, |b| (b.gap * 2).min(self.cfg.retry_max)));
                 let next_at = now + chrono::Duration::from_std(gap).unwrap_or(chrono::Duration::MAX);
                 s.backoff.insert(task, Backoff { next_at, gap });
                 s.last_error.remove(&task);

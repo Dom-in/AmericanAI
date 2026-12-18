@@ -179,6 +179,20 @@ async fn a_company_from_a_template_takes_a_task_and_completes_it() {
     assert_eq!((counts.working, counts.pending_approvals, counts.reviewing_tasks), (0, 0, 0));
 }
 
+/// The result of the last tool call in the model's latest request. It must be
+/// the last message: nothing may come between a tool call and its result.
+fn last_tool_result(w: &World) -> (String, bool) {
+    let request = w.mock.requests().last().cloned().expect("the model was asked");
+    let last = request.messages.last().expect("a message");
+    last.content
+        .iter()
+        .find_map(|p| match p {
+            ContentPart::ToolResult { content, is_error, .. } => Some((content.clone(), *is_error)),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the last message is not a tool result: {last:?}"))
+}
+
 async fn held_delete(w: &World) -> TaskId {
     let ada = w.employee("Ada", &["fs.read", "fs.write"]).await;
     std::fs::create_dir_all(w.workspace()).unwrap();
@@ -203,8 +217,7 @@ async fn approving_a_held_action_runs_it_exactly_once_and_the_run_continues() {
     assert_eq!(w.mock.requests().len(), 1, "the model was asked again while its action was held");
     assert_eq!(w.status(task).await, TaskStatus::Waiting);
     let held = w.core.task_view(task).await.unwrap();
-    assert_eq!(held.runs[0].status, AgentStatus::Paused);
-    assert_eq!(held.runs[0].status_reason.as_deref(), Some(aai_app::work::AWAITING_APPROVAL));
+    assert_eq!(held.runs[0].status, AgentStatus::WaitingForApproval);
     assert!(!held.executing);
     // Asking to continue does not get around the hold.
     w.core.start_task_work(task).await.unwrap();
@@ -230,9 +243,10 @@ async fn approving_a_held_action_runs_it_exactly_once_and_the_run_continues() {
 
     w.idle().await;
     assert_eq!(w.status(task).await, TaskStatus::Completed);
-    // The employee was told the outcome before continuing.
-    let told = w.mock.requests().last().unwrap().messages.iter().map(Message::text).collect::<String>();
-    assert!(told.contains("The owner approved your request to run `fs.delete`"), "{told}");
+    // The held call's result, as the model saw it, is the approved call's real output.
+    let (told, is_error) = last_tool_result(&w);
+    assert!(!is_error, "{told}");
+    assert!(told.contains("old.txt") && !told.to_lowercase().contains("approval"), "{told}");
 
     // Exactly once: a second decision is refused and nothing more ran.
     let again = w.core.approve_tool_call(&w.owner, p.request.id, None).await;
@@ -296,8 +310,8 @@ async fn rejecting_a_held_action_never_runs_it() {
 
     assert!(w.workspace().join("old.txt").exists(), "a rejected action must not run");
     assert_eq!(w.status(task).await, TaskStatus::Completed);
-    let told = w.mock.requests().last().unwrap().messages.iter().map(Message::text).collect::<String>();
-    assert!(told.contains("rejected your request") && told.contains("keep that file"), "{told}");
+    let (told, is_error) = last_tool_result(&w);
+    assert!(is_error && told.starts_with("REJECTED") && told.contains("keep that file"), "{told}");
     // It can never be approved afterwards.
     assert!(matches!(w.core.approve_tool_call(&w.owner, id, None).await, Err(CoreError::Conflict(_))));
     assert!(w.workspace().join("old.txt").exists());
@@ -398,6 +412,49 @@ async fn startup_recovery_resumes_an_interrupted_run() {
     assert_eq!(view.runs[0].status, AgentStatus::Completed);
     let detail = restarted.run_detail(run.id).await.unwrap();
     assert!(detail.handovers.iter().any(|h| h.reason == HandoverReason::Interrupted));
+}
+
+#[tokio::test]
+async fn recovery_continues_a_held_run_whose_call_was_decided_before_the_restart() {
+    let w = world().await;
+    let task = held_delete(&w).await;
+    let pending = w.core.approvals_pending(None).await.unwrap();
+    let request = pending[0].request.clone();
+    // The decision reached the approval store, but the process ended before
+    // it was handed to the run.
+    w.core.tools.approvals().reject(request.id, "user:owner", Some("not now")).await.unwrap();
+    let undecided = w.core.approvals_pending(None).await.unwrap();
+    assert!(undecided.is_empty());
+
+    let restarted = AppCore::assemble(w.core.db.clone(), Arc::new(MemorySecretStore::default()), w.dir.path().to_path_buf()).await.unwrap();
+    let account = restarted.gateway.accounts().await.unwrap().remove(0);
+    let mock = MockProvider::new(&["m"]);
+    mock.push(MockStep::Text("Left the file alone.".into()));
+    restarted.gateway.install_provider(account.id, Arc::new(mock.clone()));
+    let report = restarted.recover_interrupted_work().await.unwrap();
+    assert_eq!(report.interrupted.len(), 1, "{report:?}");
+    assert!(report.interrupted[0].resumed, "{:?}", report.interrupted[0]);
+    assert!(restarted.wait_for_idle(WAIT).await);
+
+    assert_eq!(restarted.task_view(task).await.unwrap().detail.task.status, TaskStatus::Completed);
+    assert!(w.workspace().join("old.txt").exists(), "a rejected action must not run");
+    let seen = mock.requests().last().cloned().unwrap();
+    let result = seen.messages.last().unwrap().content.iter().find_map(|p| match p {
+        ContentPart::ToolResult { content, .. } => Some(content.clone()),
+        _ => None,
+    });
+    assert!(result.as_deref().is_some_and(|r| r.starts_with("REJECTED") && r.contains("not now")), "{result:?}");
+}
+
+#[tokio::test]
+async fn recovery_leaves_an_undecided_held_run_waiting() {
+    let w = world().await;
+    let task = held_delete(&w).await;
+    let restarted = AppCore::assemble(w.core.db.clone(), Arc::new(MemorySecretStore::default()), w.dir.path().to_path_buf()).await.unwrap();
+    let report = restarted.recover_interrupted_work().await.unwrap();
+    assert!(report.interrupted.is_empty(), "{report:?}");
+    assert!(restarted.work_running().is_empty());
+    assert_eq!(restarted.task_view(task).await.unwrap().runs[0].status, AgentStatus::WaitingForApproval);
 }
 
 #[tokio::test]
@@ -525,29 +582,77 @@ async fn reviewed_work_is_completed_only_with_every_criterion_verified_or_sent_b
     assert_eq!(reviews[0].detail.unverified_criteria.len(), 2);
     assert_eq!(w.core.work_counts().await.unwrap().reviewing_tasks, 1);
 
-    let partial = w.core.review_complete(task, vec![CriterionVerdict { index: 0, note: None }]).await;
+    let partial = w.core.review_complete(&w.owner, task, vec![CriterionVerdict { index: 0, note: None }]).await;
     assert!(matches!(partial, Err(CoreError::Conflict(_))), "{partial:?}");
     assert_eq!(w.status(task).await, TaskStatus::Reviewing);
 
     // Sent back with feedback, which the next attempt is given.
     w.mock.push(MockStep::Text("Added troubleshooting.".into()));
-    let back = w.core.review_send_back(task, "The troubleshooting section is missing", true).await.unwrap();
+    let back = w.core.review_send_back(&w.owner, task, "The troubleshooting section is missing", true).await.unwrap();
     assert!(back.description.contains("The troubleshooting section is missing"));
     w.idle().await;
     assert_eq!(w.status(task).await, TaskStatus::Reviewing);
     let objective = w.mock.requests().last().unwrap().system.clone().unwrap_or_default() + &w.mock.requests().last().unwrap().messages.iter().map(Message::text).collect::<String>();
     assert!(objective.contains("The troubleshooting section is missing"), "{objective}");
-    assert!(matches!(w.core.review_send_back(task, "  ", false).await, Err(CoreError::Invalid(_))));
+    assert!(matches!(w.core.review_send_back(&w.owner, task, "  ", false).await, Err(CoreError::Invalid(_))));
 
     let done = w
         .core
-        .review_complete(task, vec![CriterionVerdict { index: 0, note: Some("Read it".into()) }, CriterionVerdict { index: 1, note: None }])
+        .review_complete(&w.owner, task, vec![CriterionVerdict { index: 0, note: Some("Read it".into()) }, CriterionVerdict { index: 1, note: None }])
         .await
         .unwrap();
     assert_eq!(done.status, TaskStatus::Completed);
     let view = w.core.task_view(task).await.unwrap();
     assert!(view.detail.verified);
     assert_eq!(view.detail.task.result.unwrap().evidence.len(), 2);
+}
+
+#[tokio::test]
+async fn only_a_signed_in_human_can_review_and_every_review_is_audited() {
+    let w = world().await;
+    let ada = w.employee("Ada", &[]).await;
+    let task = w.task("Write the notes", ada, &["Lists the changes"]).await;
+    w.mock.push(MockStep::Text("Notes written.".into()));
+    w.core.start_task_work(task).await.unwrap();
+    w.idle().await;
+    assert_eq!(w.status(task).await, TaskStatus::Reviewing);
+
+    // The employee whose work it is, and the system, can neither complete nor send back.
+    for actor in [aai_security::Actor::Employee(ada), aai_security::Actor::System] {
+        let done = w.core.review_complete(&actor, task, vec![CriterionVerdict { index: 0, note: None }]).await;
+        assert!(matches!(done, Err(CoreError::PermissionDenied(_))), "{done:?}");
+        let back = w.core.review_send_back(&actor, task, "Redo it", false).await;
+        assert!(matches!(back, Err(CoreError::PermissionDenied(_))), "{back:?}");
+    }
+    assert_eq!(w.status(task).await, TaskStatus::Reviewing, "a refused review changes nothing");
+
+    let audit = |outcome: aai_security::AuditOutcome| {
+        let core = w.core.clone();
+        async move {
+            let q = aai_security::AuditQuery { action: Some("task.update".into()), task_id: Some(task), outcome: Some(outcome), ..Default::default() };
+            core.security.audit().query(&q).await.unwrap().entries
+        }
+    };
+    assert_eq!(audit(aai_security::AuditOutcome::Denied).await.len(), 4, "each refusal is on record");
+
+    // An authorised review the task engine then refuses is recorded as failed.
+    let wrong = w.core.review_complete(&w.owner, task, vec![CriterionVerdict { index: 5, note: None }]).await;
+    assert!(matches!(wrong, Err(CoreError::Invalid(_))), "{wrong:?}");
+    let failed = audit(aai_security::AuditOutcome::Failed).await;
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].details["review"], "complete");
+
+    // The owner completes it; the decision is attributed to the signed-in user.
+    let done = w.core.review_complete(&w.owner, task, vec![CriterionVerdict { index: 0, note: Some("Read them".into()) }]).await.unwrap();
+    assert_eq!(done.status, TaskStatus::Completed);
+    let allowed = audit(aai_security::AuditOutcome::Allowed).await;
+    assert_eq!(allowed.len(), 2, "the refused attempt and the completion were both authorised");
+    let latest = &allowed[0];
+    assert_eq!(latest.details["review"], "complete");
+    assert_eq!(latest.actor.kind(), aai_security::ActorKind::Human);
+    assert_eq!(latest.actor.id(), Some(w.owner.human().unwrap().user_id().to_string().as_str()));
+    assert_eq!(latest.company_id.as_deref(), Some(w.company.to_string().as_str()));
+    assert!(w.core.security.audit().verify_chain().await.unwrap().ok);
 }
 
 #[tokio::test]

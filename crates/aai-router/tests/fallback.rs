@@ -640,3 +640,43 @@ async fn an_empty_conversation_is_rejected_before_any_call() {
     assert!(matches!(err, RouterError::InvalidRequest(_)));
     assert!(provider_a.requests().is_empty());
 }
+
+#[tokio::test]
+async fn a_provider_retry_after_is_carried_on_the_attempt_and_the_error() {
+    let env = env().await;
+    let (_a, provider_a) = env.mock("Account A", 1, "model-a").await;
+    let (_b, provider_b) = env.mock("Account B", 2, "model-b").await;
+    // Both rate limited, asking for waits too long to sit out.
+    provider_a.push(MockStep::Fail(ProviderError::RateLimited {
+        retry_after: Some(Duration::from_secs(300)),
+    }));
+    provider_b.push(MockStep::Fail(ProviderError::RateLimited {
+        retry_after: Some(Duration::from_secs(90)),
+    }));
+
+    let err = env.router.chat(&request(simple("hi"))).await.unwrap_err();
+    let attempts = err.attempts();
+    assert_eq!(attempts.len(), 2);
+    assert_eq!(attempts[0].retry_after_ms, Some(300_000));
+    assert_eq!(attempts[1].retry_after(), Some(Duration::from_secs(90)));
+    // The earliest moment any of the models tried may accept the request again.
+    assert_eq!(err.retry_after(), Some(Duration::from_secs(90)));
+    // It survives serialisation (attempts are shown in the UI and stored in events).
+    let json = serde_json::to_value(&attempts[1]).unwrap();
+    assert_eq!(json["retry_after_ms"], 90_000);
+}
+
+#[tokio::test]
+async fn failures_without_a_retry_after_report_none() {
+    let env = env().await;
+    let (_a, provider_a) = env.mock("Account A", 1, "model-a").await;
+    provider_a.push(MockStep::Fail(ProviderError::QuotaExhausted("empty".into())));
+    let err = env.router.chat(&request(simple("hi"))).await.unwrap_err();
+    assert!(err.attempts().iter().all(|a| a.retry_after_ms.is_none()));
+    assert_eq!(err.retry_after(), None);
+    // Older serialised attempts, without the field, still read.
+    let mut old = serde_json::to_value(&err.attempts()[0]).unwrap();
+    old.as_object_mut().unwrap().remove("retry_after_ms");
+    let back: aai_router::Attempt = serde_json::from_value(old).unwrap();
+    assert_eq!(back.retry_after_ms, None);
+}

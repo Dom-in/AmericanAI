@@ -93,7 +93,8 @@ export function toAppError(value: unknown): AppError {
 /** True when running inside the desktop shell (false in a plain browser tab). */
 export const hasBackend = (): boolean => isTauri();
 
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+/** Invoke a backend command; rejections become `AppError`. Used by the `api-*.ts` modules. */
+export async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(command, args);
   } catch (e) {
@@ -792,6 +793,8 @@ export interface Task {
   created_at: IsoDateTime;
   updated_at: IsoDateTime;
   completed_at: IsoDateTime | null;
+  /** `MilestoneId`: the roadmap milestone the task counts towards. */
+  milestone: Uuid | null;
   category: TaskCategory;
   phase: string | null;
   responsible_manager: EmployeeId | null;
@@ -813,6 +816,9 @@ export interface NewTask {
   deadline?: IsoDateTime | null;
   dependencies?: TaskId[];
   category?: TaskCategory;
+  project?: ProjectId | null;
+  /** `MilestoneId`: a milestone of the same company (and project, when it has one). */
+  milestone?: Uuid | null;
 }
 
 /** `TaskPatchInput` (src-tauri/src/commands/tasks.rs). Omit to leave unchanged; `null` clears a clearable field. */
@@ -829,6 +835,7 @@ export interface TaskPatch {
 /** `TaskFilter` (`#[serde(default)]`). */
 export interface TaskFilter {
   company?: CompanyId | null;
+  project?: ProjectId | null;
   statuses?: TaskStatus[];
   assignee?: EmployeeId | null;
   unassigned_only?: boolean;
@@ -1004,6 +1011,7 @@ export const AGENT_STATUSES = [
   "reviewing",
   "waiting_for_agent",
   "waiting_for_resources",
+  "waiting_for_approval",
   "paused",
   "switching_model",
   "recovering",

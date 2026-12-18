@@ -13,6 +13,7 @@ dependencies = [
  "aai-git",
  "aai-memory",
  "aai-org",
+ "aai-planner",
  "aai-router",
  "aai-runtime",
  "aai-security",
@@ -158,6 +159,24 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "aai-planner"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-gateway",
+ "aai-storage",
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -363,6 +382,7 @@ dependencies = [
  "aai-core",
  "aai-gateway",
  "aai-org",
+ "aai-planner",
  "aai-security",
  "aai-storage",
  "aai-tasks",

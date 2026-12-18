@@ -21,6 +21,9 @@ export const queryKeys = {
   usageTimeseries: (since: string, bucket: string) => ["usage", "timeseries", since, bucket] as const,
   activity: ["activity"] as const,
   activityFeed: (kinds: readonly string[], pageSize: number) => ["activity", [...kinds].sort().join(","), pageSize] as const,
+  // Security-relevant events are recorded in the audit trail as they happen: every event refreshes it.
+  auditLog: (filters: unknown) => ["activity", "audit", JSON.stringify(filters)] as const,
+  auditIntegrity: ["audit-integrity"] as const,
   settings: ["settings"] as const,
   emergencyStop: ["emergency-stop"] as const,
   system: ["system"] as const,
@@ -38,6 +41,12 @@ export const queryKeys = {
   taskBoard: (companyId: string) => ["tasks", "board", companyId] as const,
   taskDetail: (id: string) => ["tasks", "detail", id] as const,
   taskProposals: (companyId: string) => ["tasks", "proposals", companyId] as const,
+  // Projects are made of tasks: they live under the tasks prefix, so every task change refreshes them.
+  projectList: (companyId: string) => ["tasks", "projects", companyId] as const,
+  projectDetail: (id: string) => ["tasks", "project", id] as const,
+  // Planning sessions turn into projects and tasks; they refresh with them.
+  planningSessions: (companyId: string) => ["tasks", "planning", companyId] as const,
+  planningSession: (id: string) => ["tasks", "planning-session", id] as const,
   work: ["work"] as const,
   workCounts: ["work", "counts"] as const,
   briefing: ["work", "briefing"] as const,

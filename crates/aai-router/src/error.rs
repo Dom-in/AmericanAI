@@ -77,6 +77,13 @@ impl RouterError {
             _ => &[],
         }
     }
+
+    /// The shortest wait any failed attempt's provider asked for (a rate
+    /// limit's `retry-after`): the earliest moment one of the models tried may
+    /// accept the request again. `None` when no provider said.
+    pub fn retry_after(&self) -> Option<std::time::Duration> {
+        self.attempts().iter().filter_map(Attempt::retry_after).min()
+    }
 }
 
 impl From<RouterError> for CoreError {

@@ -43,13 +43,17 @@ pub async fn reviews_pending(state: State<'_, AppState>, company_id: Option<Comp
     Ok(state.core.reviews_pending(company_id).await?)
 }
 
-/// Record the owner's verification of the listed criteria and complete the task.
+/// Record the owner's verification of the listed criteria and complete the
+/// task, as the signed-in human: authorised and audited by `aai-security`.
 #[tauri::command]
 pub async fn review_complete(state: State<'_, AppState>, task_id: TaskId, verified: Vec<CriterionVerdict>) -> ApiResult<Task> {
-    Ok(state.core.review_complete(task_id, verified).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.review_complete(&actor, task_id, verified).await?)
 }
 
+/// Send reviewed work back with feedback, as the signed-in human: authorised and audited.
 #[tauri::command]
 pub async fn review_send_back(state: State<'_, AppState>, task_id: TaskId, feedback: String, restart: bool) -> ApiResult<Task> {
-    Ok(state.core.review_send_back(task_id, &feedback, restart).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.review_send_back(&actor, task_id, &feedback, restart).await?)
 }

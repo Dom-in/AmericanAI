@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-milestone-create"
+description = "Enables the project_milestone_create command without any pre-configured scope."
+commands.allow = ["project_milestone_create"]
+
+[[permission]]
+identifier = "deny-project-milestone-create"
+description = "Denies the project_milestone_create command without any pre-configured scope."
+commands.deny = ["project_milestone_create"]

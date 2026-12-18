@@ -8,11 +8,11 @@ const person = (id: string): EmployeeSummary => ({ id, name: id, title: "t", rol
 const node = (id: string, reports: OrgNode[] = []): OrgNode => ({ employee: person(id), span: reports.reduce((n, r) => n + 1 + r.span, 0), reports });
 
 describe("status vocabularies", () => {
-  it("give every one of the sixteen run statuses its own label and icon", () => {
-    expect(AGENT_STATUSES).toHaveLength(16);
+  it("give every one of the seventeen run statuses its own label and icon", () => {
+    expect(AGENT_STATUSES).toHaveLength(17);
     const looks = AGENT_STATUSES.map((s) => AGENT_STATUS[s]);
-    expect(new Set(looks.map((l) => l.label)).size).toBe(16);
-    expect(new Set(looks.map((l) => l.icon)).size).toBe(16);
+    expect(new Set(looks.map((l) => l.label)).size).toBe(17);
+    expect(new Set(looks.map((l) => l.icon)).size).toBe(17);
     for (const look of looks) expect(look.meaning.length).toBeGreaterThan(0);
   });
 
@@ -32,6 +32,8 @@ describe("status vocabularies", () => {
     expect(runFinished("completed")).toBe(true);
     expect(runFinished("paused")).toBe(false);
     expect(runHeld({ status: "waiting_for_resources", executing: false })).toBe(true);
+    expect(runHeld({ status: "waiting_for_approval", executing: false })).toBe(true);
+    expect(AGENT_STATUS.waiting_for_approval.label).toBe("Waiting for your approval");
     expect(runHeld({ status: "working", executing: true })).toBe(false);
     expect(runHeld({ status: "failed", executing: false })).toBe(false);
   });

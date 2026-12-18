@@ -7,6 +7,10 @@ import { QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } 
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { api, BACKEND_EVENT, BACKEND_EVENTS_LAGGED, BACKEND_NOTIFICATION, hasBackend, type AccountId, type AppEvent, type AppNotification, type Bucket, type EventKind, type Preferences, type TaskFilter, type UsageGroup } from "./api";
+import { auditApi } from "./api-audit";
+import { planningApi } from "./api-planning";
+import { projectsApi } from "./api-projects";
+import { AUDIT_PAGE_SIZE, auditQuery, type AuditFilters } from "./audit";
 import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "./events";
 import { toast } from "./toast";
 
@@ -89,6 +93,17 @@ export const useActivity = (kinds: readonly EventKind[], pageSize: number) =>
     getNextPageParam: (last) => last.next,
   });
 
+/** The audit trail, newest first, paged by sequence number. */
+export const useAuditLog = (filters: AuditFilters) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.auditLog(filters),
+    queryFn: ({ pageParam }) => auditApi.auditList(auditQuery(filters, pageParam, AUDIT_PAGE_SIZE)),
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) => last.next_before_seq,
+  });
+/** The last verification of the audit trail; changes only when it is verified again. */
+export const useAuditIntegrity = () => useQuery({ queryKey: queryKeys.auditIntegrity, queryFn: auditApi.auditIntegrity, enabled: hasBackend() });
+
 export const useLocalProbes = () => useQuery({ queryKey: queryKeys.localProbes, queryFn: api.localProbeAll });
 
 export function usePreferences() {
@@ -152,6 +167,11 @@ export const useTask = (id: string | null) => useQuery({ queryKey: queryKeys.tas
 export const useAssignmentProposals = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskProposals(companyId ?? ""), queryFn: () => api.assignmentProposals(companyId as string, 10), enabled: !!companyId });
 
+export const useProjects = (companyId: string | null) =>
+  useQuery({ queryKey: queryKeys.projectList(companyId ?? ""), queryFn: () => projectsApi.projectsList(companyId as string), enabled: !!companyId });
+export const useProject = (id: string | null) =>
+  useQuery({ queryKey: queryKeys.projectDetail(id ?? ""), queryFn: () => projectsApi.projectGet(id as string), enabled: !!id });
+
 export const useWorkCounts = () => useQuery({ queryKey: queryKeys.workCounts, queryFn: api.workCounts });
 export const useBriefing = () => useQuery({ queryKey: queryKeys.briefing, queryFn: api.briefing });
 export const useAgentRuns = (companyId: string | null) => useQuery({ queryKey: queryKeys.agentRuns(companyId), queryFn: () => api.agentRuns(companyId, 20) });
@@ -166,3 +186,11 @@ export const useReviewsPending = (companyId: string | null = null) =>
 
 export const useNotifications = (enabled: boolean) => useQuery({ queryKey: queryKeys.notificationList, queryFn: () => api.notificationsList(false, 40), enabled });
 export const useUnreadNotifications = () => useQuery({ queryKey: queryKeys.notificationCount, queryFn: api.notificationsUnreadCount });
+
+export function usePlanningSessions(companyId: string) {
+  return useQuery({ queryKey: queryKeys.planningSessions(companyId), queryFn: () => planningApi.sessions(companyId) });
+}
+
+export function usePlanningSession(id: string | null) {
+  return useQuery({ queryKey: queryKeys.planningSession(id ?? ""), queryFn: () => planningApi.session(id ?? ""), enabled: id !== null });
+}

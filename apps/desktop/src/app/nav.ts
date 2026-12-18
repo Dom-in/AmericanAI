@@ -1,5 +1,5 @@
 /**
- * The navigation registry: all 25 product areas, in one place.
+ * The navigation registry: all 27 product areas, in one place.
  *
  * Adding a screen for a planned area means: build the page under
  * `src/features/<id>/`, register its route in `routes.tsx`, and flip the area's
@@ -14,6 +14,7 @@ import {
   Bot,
   Building2,
   Code2,
+  Compass,
   Cpu,
   FlaskConical,
   FolderKanban,
@@ -24,6 +25,7 @@ import {
   ListChecks,
   MessagesSquare,
   Network,
+  ScrollText,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -114,8 +116,10 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Every run: who is working on which model, and who is held up and why.", keywords: "runs working status model" },
   { id: "reviews", path: "/reviews", label: "Reviews", icon: ShieldCheck, hub: "work", status: "live", phase: 3,
     description: "Approve or deny risky actions, and check finished work against its acceptance criteria.", keywords: "approvals approve deny verify" },
-  { id: "projects", path: "/projects", label: "Projects", icon: FolderKanban, hub: "work", status: "planned", phase: 3,
-    description: "Group work into projects with objectives and a status, owned by a company." },
+  { id: "projects", path: "/projects", label: "Projects", icon: FolderKanban, hub: "work", status: "live", phase: 3,
+    description: "Projects with objectives, milestones and tasks; progress counted from the tasks themselves.", keywords: "milestones roadmap objectives" },
+  { id: "planning", path: "/planning", label: "Planning", icon: Compass, hub: "work", status: "live", phase: 3,
+    description: "Give the CEO an objective; review, revise and approve its plan before any task is created.", keywords: "plan objective ceo roadmap draft approve" },
   { id: "workflows", path: "/workflows", label: "Workflows", icon: Workflow, hub: "work", status: "planned", phase: 3,
     description: "Define repeatable multi-step processes that hand work between employees, with approval gates for risky steps.", keywords: "automation" },
   { id: "communication", path: "/communication", label: "Communication", icon: MessagesSquare, hub: "chat", status: "planned", phase: 3,
@@ -147,7 +151,9 @@ export const NAV_AREAS: readonly NavArea[] = [
   { id: "analytics", path: "/analytics", label: "Analytics", icon: BarChart3, hub: "insight", status: "live", phase: 1,
     description: "Usage and cost by account and by model over time, from recorded requests.", keywords: "usage cost tokens spend" },
   { id: "activity", path: "/activity", label: "Activity", icon: Activity, hub: "insight", status: "live", phase: 1,
-    description: "The durable event log: everything the system did, newest first.", keywords: "audit log events history" },
+    description: "The durable event log: everything the system did, newest first.", keywords: "events history timeline" },
+  { id: "audit", path: "/audit", label: "Audit Log", icon: ScrollText, hub: "insight", status: "live", phase: 2,
+    description: "The tamper-evident security trail: who did what, allowed or refused, and whether the trail is intact.", keywords: "audit security trail integrity permissions denied" },
 
   { id: "settings", path: "/settings", label: "Settings", icon: Settings, hub: "system", status: "live", phase: 1,
     description: "Appearance, data location and information about this installation.", keywords: "theme accent preferences about" },

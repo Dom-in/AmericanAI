@@ -5,17 +5,23 @@
 //! reach into subsystems' internals.
 
 mod adapters;
+mod planner_adapters;
 pub mod activity;
+pub mod audit;
 pub mod analytics;
 pub mod chat;
 pub mod conversations;
 pub mod local;
 pub mod models;
+pub mod planning;
 pub mod preferences;
+pub mod projects;
+pub mod reviews;
 pub mod views;
 pub mod work;
 
 pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
+pub use audit::AuditIntegrity;
 pub use analytics::{Bucket, UsagePoint};
 pub use chat::{CancelReason, TurnEvent, TurnRequest};
 pub use conversations::{
@@ -23,12 +29,15 @@ pub use conversations::{
 };
 pub use local::LocalProbe;
 pub use models::ModelEntry;
+pub use planning::PlanApproval;
 pub use preferences::{Accent, Preferences, Theme};
+pub use projects::{NewProjectMilestone, ProjectRow, ProjectView};
 pub use views::{
     ApprovalView, Briefing, CompanyBrief, CompanyOverview, EmployeeProfileView, EmployeeRow, OrgView, RunDetail, RunSummary, TaskBrief, TaskView,
     WorkCounts,
 };
-pub use work::{ActiveWork, ApprovalOutcome, CriterionVerdict, RecoveredRun, RecoveryReport, ResumeAttempt, WorkError, mock_script_from_json};
+pub use reviews::CriterionVerdict;
+pub use work::{ActiveWork, ApprovalOutcome, RecoveredRun, RecoveryReport, ResumeAttempt, WorkError, mock_script_from_json};
 
 use aai_core::{CoreError, CoreResult, Event, EventBus, EventKind};
 use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
@@ -38,6 +47,7 @@ use aai_git::{DefaultProviderFactory, GitCli, GitService};
 use aai_memory::MemoryService;
 use aai_toolkit::ToolkitServices;
 use aai_org::OrgService;
+use aai_planner::{PlannerConfig, PlannerService};
 use aai_router::Router;
 use aai_runtime::{Engine, EngineConfig};
 use aai_storage::Db;
@@ -85,6 +95,11 @@ pub struct AppCore {
     /// once by the desktop command layer; nothing that runs for an AI
     /// employee holds a session.
     pub security: SecurityService,
+    /// CEO planning, without a model: each planning step attaches the model
+    /// of the company's CEO (see `planning`).
+    planner: PlannerService,
+    /// The last verification of the audit trail (see `audit`).
+    integrity: Arc<std::sync::Mutex<Option<audit::AuditIntegrity>>>,
     staff: OrgStaff,
     /// Each company works in its own folder under this directory.
     workspaces: PathBuf,
@@ -162,14 +177,18 @@ impl AppCore {
             &db,
             bus.clone(),
             Arc::new(RoutedModels::new(&db, router.clone())),
-            // Held tool calls pause their run until the owner decides.
-            Arc::new(work::ApprovalGate::new(run_tools.clone(), tools.clone(), work.clone())),
+            // A held tool call leaves its run WaitingForApproval; the engine
+            // reads the owner's decision through `approval_resolution`.
+            run_tools.clone(),
             work.control(emergency_stop.clone()),
             EngineConfig::default(),
         );
         let staff = OrgStaff::new(org.clone());
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), Arc::new(staff.clone())).with_preparer(run_tools);
         let notifications = NotificationService::new(db.clone(), bus.clone());
+        let planner = PlannerService::new(db.clone(), bus.clone(), PlannerConfig::default())
+            .with_company_view(Arc::new(planner_adapters::OrgCompanyView { org: org.clone(), tasks: tasks.clone() }))
+            .with_sink(Arc::new(planner_adapters::TaskPlanSink { db: db.clone(), tasks: tasks.acting_as(Actor::Owner), notifications: notifications.clone() }));
 
         let core = Self {
             db,
@@ -183,6 +202,8 @@ impl AppCore {
             tools,
             notifications,
             security,
+            planner,
+            integrity: Arc::default(),
             staff,
             workspaces,
             emergency_stop,

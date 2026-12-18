@@ -78,11 +78,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     let owner = tauri::async_runtime::block_on(async {
         let owner = state::OwnerSession::start(&core).await;
-        match core.security.audit().verify_chain().await {
-            Ok(report) if report.ok => {}
-            Ok(report) => tracing::error!(?report, "the security audit trail failed verification"),
-            Err(e) => tracing::error!(error = %e, "the security audit trail could not be verified"),
-        }
+        // Kept for the webview: a failed or incomplete trail is shown as a banner.
+        core.verify_audit_trail().await;
         owner
     });
 
@@ -170,6 +167,22 @@ pub fn run() {
             commands::reviews::reviews_pending,
             commands::reviews::review_complete,
             commands::reviews::review_send_back,
+            commands::projects::projects_list,
+            commands::projects::project_get,
+            commands::projects::project_create,
+            commands::projects::project_update,
+            commands::projects::project_set_status,
+            commands::projects::project_milestone_create,
+            commands::planning::planning_sessions,
+            commands::planning::planning_session,
+            commands::planning::plan_start,
+            commands::planning::plan_revise,
+            commands::planning::plan_retry,
+            commands::planning::plan_approve,
+            commands::planning::plan_reject,
+            commands::audit::audit_list,
+            commands::audit::audit_integrity,
+            commands::audit::audit_verify,
             commands::notifications::notifications_list,
             commands::notifications::notifications_unread_count,
             commands::notifications::notification_mark_read,

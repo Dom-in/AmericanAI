@@ -64,6 +64,23 @@ pub struct RunState {
     /// While set, the latest report is included in the model's context.
     #[serde(default)]
     pub pending_handover: bool,
+    /// While `WaitingForApproval`: the held call and the approval it waits for.
+    #[serde(default)]
+    pub awaiting_approval: Option<AwaitedApproval>,
+    /// While `WaitingForResources`: the earliest time a provider said a retry
+    /// could succeed, when one said so. `None` means unknown.
+    #[serde(default)]
+    pub retry_at: Option<DateTime<Utc>>,
+}
+
+/// A tool call held for a person's decision.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AwaitedApproval {
+    /// The approval request's id, as the tool layer issued it.
+    pub approval_id: String,
+    pub call_id: String,
+    pub tool: String,
+    pub since: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

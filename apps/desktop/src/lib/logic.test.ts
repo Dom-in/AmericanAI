@@ -140,11 +140,11 @@ describe("turn events applied to the thread cache", () => {
 });
 
 describe("shell logic", () => {
-  it("has all 25 areas with unique ids and paths", () => {
-    expect(NAV_AREAS).toHaveLength(25);
-    expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(25);
-    expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(25);
-    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "models", "accounts", "local", "analytics", "activity", "settings"]);
+  it("has all 27 areas with unique ids and paths", () => {
+    expect(NAV_AREAS).toHaveLength(27);
+    expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(27);
+    expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(27);
+    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "models", "accounts", "local", "analytics", "activity", "audit", "settings"]);
   });
   it("maps locations to areas", () => {
     expect(areaForPath("/")?.id).toBe("home");

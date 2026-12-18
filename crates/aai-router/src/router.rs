@@ -124,6 +124,17 @@ pub struct Attempt {
     pub latency_ms: u64,
     /// Messages trimmed from the conversation for this attempt (0 = sent in full).
     pub omitted_messages: usize,
+    /// How long the provider asked callers to wait before retrying (a rate
+    /// limit's `retry-after`), in milliseconds. `None` when it did not say.
+    #[serde(default)]
+    pub retry_after_ms: Option<u64>,
+}
+
+impl Attempt {
+    /// The provider-requested wait before retrying, if any.
+    pub fn retry_after(&self) -> Option<Duration> {
+        self.retry_after_ms.map(Duration::from_millis)
+    }
 }
 
 /// A completed chat plus how it was routed.
@@ -542,6 +553,7 @@ impl Router {
                             error_message: Some(e.to_string()),
                             latency_ms: 0,
                             omitted_messages: 0,
+                            retry_after_ms: None,
                         });
                         last_error = Some(e.to_string());
                         pending.get_or_insert(fail_over("context_cannot_fit", e.to_string()));
@@ -577,7 +589,7 @@ impl Router {
                     .send(mode, candidate.account_id, &chat, &request.ctx)
                     .await;
                 let latency_ms = elapsed_ms(started);
-                let failed = |kind: &str, message: String| Attempt {
+                let failed = |kind: &str, message: String, retry_after: Option<Duration>| Attempt {
                     account_id: candidate.account_id,
                     model_id: candidate.model_id.clone(),
                     outcome: AttemptOutcome::Failed,
@@ -585,6 +597,7 @@ impl Router {
                     error_message: Some(message),
                     latency_ms,
                     omitted_messages: omitted,
+                    retry_after_ms: retry_after.map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
                 };
 
                 let error = match result {
@@ -597,6 +610,7 @@ impl Router {
                             error_message: None,
                             latency_ms,
                             omitted_messages: omitted,
+                            retry_after_ms: None,
                         });
                         return Ok(Routed {
                             sent,
@@ -613,7 +627,7 @@ impl Router {
                     // credential store failure, misconfigured): leave it.
                     Err(other) => {
                         let message = other.to_string();
-                        attempts.push(failed("gateway", message.clone()));
+                        attempts.push(failed("gateway", message.clone(), None));
                         last_error = Some(message.clone());
                         skipped_accounts.insert(candidate.account_id);
                         pending = Some(fail_over("gateway", message));
@@ -622,7 +636,7 @@ impl Router {
                 };
 
                 let class = error.class();
-                attempts.push(failed(error.kind(), error.to_string()));
+                attempts.push(failed(error.kind(), error.to_string(), error.retry_after()));
                 last_error = Some(error.to_string());
                 if counts_against_model(class) {
                     self.record_stats(&model, &request.task_kind, &failure_outcome(started))

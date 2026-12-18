@@ -218,7 +218,8 @@ impl ModelClient for RoutedModels {
                 FailureClass::ModelIncompatible => FailureKind::ModelIncompatible,
                 FailureClass::Fatal => FailureKind::Fatal,
             };
-            let failure = ModelFailure::new(kind, error.kind(), error.to_string());
+            // A provider's retry-after travels with the failure, so the run can wait exactly that long.
+            let failure = ModelFailure::new(kind, error.kind(), error.to_string()).with_retry_after(error.retry_after());
             if class != FailureClass::Transient || attempt >= self.retry.max_retries {
                 return Err(failure);
             }
