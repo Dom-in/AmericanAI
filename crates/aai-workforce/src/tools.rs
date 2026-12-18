@@ -4,17 +4,23 @@
 //! the registry's gatekeeper from a grant that this layer builds from stored
 //! organisation data - never from anything the model says. A run with no
 //! grant has no tools.
+//!
+//! Role grants map to exact registry permissions in [`permissions_for`]; the
+//! tools behind them come from `aai-tools` (files, shell, cargo, http) and
+//! `aai-toolkit` (git, web, research, memory, tasks, messages), registered
+//! together by [`crate::register_workforce_tools`].
 
 use crate::dispatch::RunPreparer;
-use aai_core::id::RunId;
+use aai_core::id::{CompanyId, RunId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::ToolSpec;
 use aai_org::OrgService;
 use aai_runtime::{Run, ToolEffect, ToolExecutor, ToolOutput};
+use aai_toolkit::perm as tk;
 use aai_tools::{Effect, PermissionSet, ToolContext, ToolRegistry, ToolStatus, Workspace, perm};
 use async_trait::async_trait;
-use std::collections::HashMap;
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, RwLock};
 
@@ -26,34 +32,74 @@ struct Grant {
     policy: ApprovalPolicy,
 }
 
+/// What every employee holds as soon as it has any tool grant at all: it
+/// cannot do its own task without reading it, reporting on it, reading its
+/// inbox and keeping notes. Writes stay limited by the toolkit to the
+/// employee's own task, inbox and memory scopes.
+pub const BASELINE_PERMISSIONS: [&str; 5] = [tk::TASK_READ, tk::TASK_WRITE, tk::MESSAGE_READ, tk::MEMORY_READ, tk::MEMORY_WRITE];
+
+/// The registry permissions one role-level grant carries. Unknown grants carry
+/// nothing. `git` includes push and pull requests: both are High risk, so the
+/// default approval policy holds them for a person.
+fn role_permissions(org_tool: &str) -> &'static [&'static str] {
+    match org_tool {
+        "fs.read" => &[perm::FS_READ, perm::FS_LIST, perm::FS_SEARCH],
+        "code.search" => &[perm::FS_LIST, perm::FS_SEARCH],
+        "fs.write" | "docs.write" => &[perm::FS_WRITE, perm::FS_EDIT, perm::FS_MOVE, perm::FS_DELETE],
+        "shell.run" => &[perm::SHELL_RUN, perm::SYS_INSPECT],
+        "build.run" | "tests.run" => &[perm::BUILD_CARGO],
+        "git" => &[tk::GIT_READ, tk::GIT_WRITE, tk::GIT_PUSH, tk::GIT_PR],
+        "web.search" => &[tk::WEB_SEARCH, tk::WEB_FETCH],
+        "web.fetch" => &[tk::WEB_FETCH, perm::HTTP_FETCH],
+        "task.manage" => &[tk::TASK_PROPOSE],
+        "message.send" => &[tk::MESSAGE_SEND],
+        _ => &[],
+    }
+}
+
 /// Translate the organisation's role-level tool grants into the registry's
-/// exact permissions. Anything not listed grants nothing. The elevated
-/// permissions (`fs.sensitive`, `shell.unrestricted`, `http.local`) are never
-/// derived from a role grant.
+/// exact permissions, plus [`BASELINE_PERMISSIONS`] when there is any grant.
+/// No grants (for example a suspended employee, whose effective tools are
+/// empty) means no permissions at all. The elevated permissions
+/// (`fs.sensitive`, `shell.unrestricted`, `http.local`) are never derived
+/// from a role grant.
 pub fn permissions_for(org_tools: &[String]) -> PermissionSet {
     let mut set = PermissionSet::new();
+    if org_tools.is_empty() {
+        return set;
+    }
+    for p in BASELINE_PERMISSIONS {
+        set.grant(p);
+    }
     for t in org_tools {
-        let granted: &[&str] = match t.as_str() {
-            "fs.read" => &[perm::FS_READ, perm::FS_LIST, perm::FS_SEARCH],
-            "code.search" => &[perm::FS_LIST, perm::FS_SEARCH],
-            "fs.write" | "docs.write" => &[perm::FS_WRITE, perm::FS_EDIT, perm::FS_MOVE, perm::FS_DELETE],
-            "shell.run" => &[perm::SHELL_RUN, perm::SYS_INSPECT],
-            "build.run" | "tests.run" => &[perm::BUILD_CARGO],
-            "web.fetch" => &[perm::HTTP_FETCH],
-            _ => &[],
-        };
-        for p in granted {
+        for p in role_permissions(t) {
             set.grant(*p);
         }
     }
     set
 }
 
-/// Role-level grants that no tool implements yet (for example `git` or
-/// `web.search`), so that the app can show them as granted but unavailable
-/// rather than implying the employee can use them.
+/// Role-level grants that map to no permission at all (for example `browser`
+/// or `deploy`), so that the app can show them as granted but unavailable
+/// rather than implying the employee can use them. The baseline is not
+/// counted: it is not carried by any one grant.
 pub fn unbacked_tools(org_tools: &[String]) -> Vec<String> {
-    org_tools.iter().filter(|t| permissions_for(std::slice::from_ref(*t)).iter().next().is_none()).cloned().collect()
+    org_tools.iter().filter(|t| role_permissions(t).is_empty()).cloned().collect()
+}
+
+/// Like [`unbacked_tools`], but against what `registry` actually holds: a
+/// grant is unbacked when no registered tool requires any of its
+/// permissions (for example `git` when the application registered no git
+/// service).
+pub fn unbacked_tools_in(registry: &ToolRegistry, org_tools: &[String]) -> Vec<String> {
+    let required: HashSet<&str> = registry.descriptors().into_iter().map(|d| d.permission.as_str()).collect();
+    org_tools.iter().filter(|t| !role_permissions(t).iter().any(|p| required.contains(p))).cloned().collect()
+}
+
+/// The folder a company's employees work in: `<workspaces>/<company id>`.
+/// Runs not bound to a company use `<workspaces>/unassigned`.
+pub fn company_workspace(workspaces: &Path, company: Option<CompanyId>) -> PathBuf {
+    workspaces.join(company.map(|c| c.to_string()).unwrap_or_else(|| "unassigned".to_string()))
 }
 
 /// [`ToolExecutor`] over the tool registry.
@@ -82,11 +128,11 @@ impl RunPreparer for RegistryTools {
     /// every activation, so a permission removed since the last one is gone.
     async fn prepare(&self, run: &Run) -> CoreResult<()> {
         let org_tools = self.org.effective_tools(run.employee_id).await.map_err(CoreError::from)?;
-        let (policy, folder) = match run.company_id {
-            Some(c) => (self.org.get_company(c).await.map_err(CoreError::from)?.policy.approval_policy, c.to_string()),
-            None => (ApprovalPolicy::default(), "unassigned".to_string()),
+        let policy = match run.company_id {
+            Some(c) => self.org.get_company(c).await.map_err(CoreError::from)?.policy.approval_policy,
+            None => ApprovalPolicy::default(),
         };
-        let root = self.workspaces.join(folder);
+        let root = company_workspace(&self.workspaces, run.company_id);
         std::fs::create_dir_all(&root).map_err(|e| CoreError::Internal(format!("cannot create workspace {}: {e}", root.display())))?;
         let grant = Grant { permissions: permissions_for(&org_tools), workspace: Workspace::new(&root).map_err(CoreError::from)?, policy };
         self.grants.write().map_err(|_| CoreError::Internal("tool grants lock poisoned".into()))?.insert(run.id, grant);

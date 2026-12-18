@@ -144,5 +144,19 @@ async fn role_grants_never_yield_elevated_permissions() {
         assert!(!p.has(elevated), "{elevated}");
     }
     assert!(p.has("fs.read") && p.has("shell.run") && p.has("build.cargo") && p.has("http.fetch"));
-    assert!(permissions_for(&["*".into(), "fs.*".into(), "unknown".into()]).iter().next().is_none());
+    // Unknown grants carry nothing beyond the baseline every employee with tools holds.
+    let unknown = permissions_for(&["*".into(), "fs.*".into(), "unknown".into()]);
+    let mut got: Vec<&str> = unknown.iter().collect();
+    got.sort();
+    let mut expected = BASELINE_PERMISSIONS.to_vec();
+    expected.sort();
+    assert_eq!(got, expected);
+    // No grant at all (for example a suspended employee) means no permission at all.
+    assert!(permissions_for(&[]).iter().next().is_none());
+    // git includes push and PR; web.search includes fetching; web.fetch keeps http.fetch.
+    let p = permissions_for(&["git".into(), "web.search".into(), "web.fetch".into(), "task.manage".into(), "message.send".into()]);
+    for granted in ["git.read", "git.write", "git.push", "git.pr", "web.search", "web.fetch", "http.fetch", "task.propose", "message.send"] {
+        assert!(p.has(granted), "{granted}");
+    }
+    assert_eq!(unbacked_tools(&["git".into(), "browser".into(), "deploy".into()]), ["browser", "deploy"]);
 }

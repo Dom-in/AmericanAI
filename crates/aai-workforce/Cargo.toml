@@ -14,6 +14,9 @@ aai-runtime.workspace = true
 aai-tasks.workspace = true
 aai-org.workspace = true
 aai-tools.workspace = true
+# Git, web/research, memory, task and messaging tools for employees.
+aai-toolkit.workspace = true
+aai-git.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -25,3 +28,4 @@ async-trait.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 sqlx.workspace = true
+aai-memory.workspace = true

@@ -73,5 +73,6 @@ fn an_employees_stored_model_policy_reaches_the_router() {
     assert_eq!(m.complexity, Some(aai_router::Complexity::Frontier));
     assert!(m.preferences.local_only);
     assert_eq!(m.preferences.preferred_models, vec!["qwen3".to_string()]);
-    assert_eq!(aai_workforce::unbacked_tools(&["git".into(), "fs.read".into(), "web.search".into()]), vec!["git".to_string(), "web.search".to_string()]);
+    // git and web.search are backed by the toolkit; browser and deploy have no tool yet.
+    assert_eq!(aai_workforce::unbacked_tools(&["git".into(), "fs.read".into(), "browser".into(), "web.search".into(), "deploy".into()]), vec!["browser".to_string(), "deploy".to_string()]);
 }
