@@ -122,8 +122,8 @@ const INBOX_SELECT: &str = "SELECT i.id, i.recipient, i.reason, i.message_id, i.
 
 impl CommsService {
     /// Who must be told about a message, and why. Fails if an addressed
-    /// employee could not read the message where it is being posted (task
-    /// discussions are open, so anyone can be addressed there).
+    /// employee could not read the message where it is being posted (in a
+    /// task discussion, anyone of the task's company can be addressed).
     pub(crate) async fn inbox_recipients(
         &self,
         channel: &Channel,
@@ -164,9 +164,11 @@ impl CommsService {
                 add(member.participant, InboxReason::DirectMessage);
             }
         }
-        if !matches!(channel.kind, ChannelKind::Task(_)) {
-            for (who, _) in &out {
-                if matches!(who, Participant::Employee(_)) {
+        for (who, _) in &out {
+            if matches!(who, Participant::Employee(_)) {
+                if matches!(channel.kind, ChannelKind::Task(_)) {
+                    self.ensure_can_read(channel, *who).await?;
+                } else {
                     self.ensure_member(channel.id, *who).await?;
                 }
             }
@@ -261,7 +263,16 @@ impl CommsService {
             _ => Participant::Owner,
         };
         let channel = match task {
-            Some(task) => self.task_channel(task).await?,
+            // The discussion is recorded under the escalating employee's
+            // company; a task of another company is refused there.
+            Some(task) => {
+                let company = self.employee_company(from).await?.ok_or_else(|| {
+                    CommsError::PermissionDenied(format!(
+                        "employee {from} belongs to no known company and cannot escalate about a task"
+                    ))
+                })?;
+                self.task_channel_for(task, company).await?
+            }
             None => self.direct_channel(author, to).await?,
         };
         let payload = MessagePayload::Escalation(Escalation {

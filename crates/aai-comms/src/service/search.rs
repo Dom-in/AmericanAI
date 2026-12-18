@@ -121,8 +121,10 @@ impl CommsService {
 
     /// Search live messages the reader is allowed to see, newest first.
     ///
-    /// Employees see matches from channels they are members of and from task
-    /// discussions; the owner and the system see everything. A query with no
+    /// Employees see matches from channels they are members of and from the
+    /// task discussions of their own company (a discussion recorded without a
+    /// company is not searchable by employees); the owner and the system see
+    /// everything. A query with no
     /// usable terms and no filters returns nothing rather than everything.
     pub async fn search(
         &self,
@@ -180,10 +182,21 @@ impl CommsService {
             sql.push_str(" AND m.created_at < ?");
             binds.push(ts(to));
         }
-        if matches!(reader, Participant::Employee(_)) {
+        if let Participant::Employee(employee) = reader {
+            // Member channels, plus the task discussions of the employee's own
+            // company (task discussions are reached by company, never by a
+            // membership left over from an earlier policy).
             sql.push_str(
-                " AND (EXISTS (SELECT 1 FROM comms_members mb WHERE mb.channel_id = m.channel_id AND mb.participant = ?) \
-                 OR EXISTS (SELECT 1 FROM comms_channels c WHERE c.id = m.channel_id AND c.kind = 'task'))",
+                " AND EXISTS (SELECT 1 FROM comms_channels c WHERE c.id = m.channel_id AND \
+                 ((c.kind = 'task' AND c.company_id = ?) \
+                  OR (c.kind <> 'task' AND EXISTS (SELECT 1 FROM comms_members mb WHERE mb.channel_id = c.id AND mb.participant = ?))))",
+            );
+            // An employee of no known company matches no task discussion.
+            binds.push(
+                self.employee_company(employee)
+                    .await?
+                    .map(|c| c.to_string())
+                    .unwrap_or_default(),
             );
             binds.push(reader.key());
         }

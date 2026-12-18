@@ -1,5 +1,7 @@
 use super::TaskService;
+use super::results::merge_result;
 use super::tasks::{task_payload, validate_result, with as merge};
+use crate::actor::Actor;
 use crate::error::TaskError;
 use crate::history::NewHistoryEntry;
 use crate::model::{FailureCategory, FailureInfo, PauseScope, StatusReason, Task, TaskResult};
@@ -161,6 +163,16 @@ impl TaskService {
             });
         }
         if let Some(result) = request.result {
+            // The owner and the system hand in a complete result; an employee's
+            // result is merged under the same rules as `record_result`, so a
+            // worker cannot verify their own task by completing it.
+            let result = match self.actor() {
+                Actor::Employee(_) => {
+                    let who = self.contributor(&task, "hand in a result for")?;
+                    merge_result(task.result.as_ref(), result, who)?
+                }
+                Actor::Owner | Actor::System => result,
+            };
             validate_result(&task.spec, &result)?;
             task.result = Some(result);
         }

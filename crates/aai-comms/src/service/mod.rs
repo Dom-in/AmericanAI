@@ -6,9 +6,16 @@
 //! * the **owner** can read every channel and post everywhere except into a
 //!   direct channel they are not one of the two members of;
 //! * the **system** can read and post everywhere except foreign direct channels;
-//! * an **employee** must be a member, except that task discussions are open
-//!   to everyone (and joining happens automatically on first post), and
-//!   posting announcements needs the directory's `can_announce`.
+//! * an **employee** must be a member, except that a task discussion is open
+//!   to every employee *of the task's company* (joining happens automatically
+//!   on first post) and closed to everyone else, and posting announcements
+//!   needs the directory's `can_announce`.
+//!
+//! The company of an employee or a task comes from the [`Directory`] and,
+//! when the directory does not know, from the shared `employees` / `tasks`
+//! tables (read only; this crate does not depend on the org or task crates).
+//! When it cannot be determined the employee is refused: the company
+//! boundary fails closed.
 
 mod channels;
 mod discussion;
@@ -33,7 +40,7 @@ use crate::message::Message;
 use crate::participant::Participant;
 use crate::summary::{StructuredSummariser, Summariser};
 use aai_core::EventBus;
-use aai_core::id::{ChannelId, EmployeeId, MessageId};
+use aai_core::id::{ChannelId, CompanyId, EmployeeId, MessageId, TaskId};
 use aai_storage::Db;
 use chrono::{DateTime, Utc};
 use sqlx::SqlitePool;
@@ -214,7 +221,10 @@ impl CommsService {
         who: Participant,
     ) -> CommsResult<()> {
         match (who, channel.kind) {
-            (Participant::Owner | Participant::System, _) | (_, ChannelKind::Task(_)) => Ok(()),
+            (Participant::Owner | Participant::System, _) => Ok(()),
+            (Participant::Employee(e), ChannelKind::Task(task)) => {
+                self.ensure_in_task_company(channel, task, e).await
+            }
             (Participant::Employee(_), _) => self.ensure_member(channel.id, who).await,
         }
     }
@@ -226,7 +236,10 @@ impl CommsService {
         who: Participant,
     ) -> CommsResult<()> {
         match (channel.kind, who) {
-            (ChannelKind::Task(_), _) => Ok(()),
+            (ChannelKind::Task(_), Participant::Owner | Participant::System) => Ok(()),
+            (ChannelKind::Task(task), Participant::Employee(e)) => {
+                self.ensure_in_task_company(channel, task, e).await
+            }
             // A private conversation stays between its two members, whoever asks.
             (ChannelKind::Direct, _) => self.ensure_member(channel.id, who).await,
             (_, Participant::Owner | Participant::System) => Ok(()),
@@ -235,6 +248,60 @@ impl CommsService {
             }
             (_, Participant::Employee(_)) => self.ensure_member(channel.id, who).await,
         }
+    }
+
+    /// A task discussion is open to the employees of the task's company only.
+    /// The company is the channel's own, or (for a discussion recorded
+    /// without one) the task's. Unknown on either side means no.
+    async fn ensure_in_task_company(
+        &self,
+        channel: &Channel,
+        task: TaskId,
+        employee: EmployeeId,
+    ) -> CommsResult<()> {
+        let company = match channel.company_id {
+            Some(c) => Some(c),
+            None => self.task_company(task).await?,
+        };
+        let Some(company) = company else {
+            return Err(CommsError::PermissionDenied(format!(
+                "the discussion of task {task} belongs to no known company; employees cannot use it"
+            )));
+        };
+        if self.employee_company(employee).await? == Some(company) {
+            Ok(())
+        } else {
+            Err(CommsError::PermissionDenied(format!(
+                "employee {employee} does not belong to the company of task {task}"
+            )))
+        }
+    }
+
+    /// The company an employee belongs to, if known.
+    pub(crate) async fn employee_company(
+        &self,
+        employee: EmployeeId,
+    ) -> CommsResult<Option<CompanyId>> {
+        if let Some(company) = self.directory().employee_company(employee).await? {
+            return Ok(Some(company));
+        }
+        let row: Option<(String,)> = sqlx::query_as("SELECT company_id FROM employees WHERE id = ?")
+            .bind(employee.to_string())
+            .fetch_optional(self.pool())
+            .await?;
+        row.map(|(c,)| parse_id("company id", &c)).transpose()
+    }
+
+    /// The company a task belongs to, if known.
+    pub(crate) async fn task_company(&self, task: TaskId) -> CommsResult<Option<CompanyId>> {
+        if let Some(company) = self.directory().task_company(task).await? {
+            return Ok(Some(company));
+        }
+        let row: Option<(String,)> = sqlx::query_as("SELECT company_id FROM tasks WHERE id = ?")
+            .bind(task.to_string())
+            .fetch_optional(self.pool())
+            .await?;
+        row.map(|(c,)| parse_id("company id", &c)).transpose()
     }
 
     async fn ensure_can_announce(

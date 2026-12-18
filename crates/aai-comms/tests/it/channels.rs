@@ -157,10 +157,16 @@ async fn task_channel_is_one_per_task() {
         c1.id
     );
 
+    // The company is looked up and recorded even on the compatibility path.
+    assert_eq!(c1.company_id, Some(h.dir.home));
+
+    // A task the directory does not place takes the company it is given.
     let company = CompanyId::new();
+    let unplaced = TaskId::new();
+    h.dir.place_task(unplaced, None);
     let c3 = h
         .comms
-        .task_channel_in(TaskId::new(), Some(company))
+        .task_channel_in(unplaced, Some(company))
         .await
         .unwrap();
     assert_eq!(c3.company_id, Some(company));

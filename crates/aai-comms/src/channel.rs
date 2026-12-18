@@ -21,7 +21,9 @@ pub enum ChannelKind {
     /// the [`crate::Directory`] allows may post. One per company.
     Announcements,
     /// The discussion attached to a task. One per task, open to every
-    /// participant so reviewers and replacement models can always read it.
+    /// employee of the task's company (and to the owner and the system) so
+    /// reviewers and replacement models can always read it; closed to
+    /// employees of other companies.
     Task(TaskId),
 }
 
@@ -65,7 +67,8 @@ impl ChannelKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Channel {
     pub id: ChannelId,
-    /// Absent for direct channels and for task discussions created without a company.
+    /// Absent for direct channels and for task discussions whose company
+    /// could not be determined when they were created (legacy rows).
     pub company_id: Option<CompanyId>,
     pub kind: ChannelKind,
     pub name: String,

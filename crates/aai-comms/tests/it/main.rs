@@ -3,6 +3,7 @@
 mod common;
 
 mod channels;
+mod company;
 mod discussion;
 mod guard;
 mod inbox;

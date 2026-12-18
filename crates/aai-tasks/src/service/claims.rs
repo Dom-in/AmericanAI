@@ -118,9 +118,11 @@ impl TaskService {
 
     /// Attach a related file, commit, pull request, URL or run to a task.
     /// Adding a `(kind, reference)` the task already holds returns the existing link.
+    /// An employee may only link to tasks assigned to them or that they manage.
     pub async fn add_link(&self, task: TaskId, new: NewLink) -> Result<TaskLink, TaskError> {
         let _guard = self.lock().await;
         let t = self.require_task(task).await?;
+        self.contributor(&t, "add a link to")?;
         let reference = required_text("link reference", &new.reference)?;
         if reference.len() > MAX_REFERENCE_LEN {
             return Err(TaskError::invalid(format!(
@@ -161,7 +163,7 @@ impl TaskService {
         Ok(link)
     }
 
-    /// Remove a link from its task.
+    /// Remove a link from its task. Same authorization as [`Self::add_link`].
     pub async fn remove_link(&self, link: LinkId) -> Result<(), TaskError> {
         let _guard = self.lock().await;
         let existing = self
@@ -170,6 +172,7 @@ impl TaskService {
             .await?
             .ok_or_else(|| TaskError::not_found("link", link))?;
         let t = self.require_task(existing.task).await?;
+        self.contributor(&t, "remove a link from")?;
         if !self.links().delete_link(link).await? {
             return Err(TaskError::not_found("link", link));
         }
@@ -206,6 +209,7 @@ impl TaskService {
     ) -> Result<Task, TaskError> {
         let _guard = self.lock().await;
         let mut t = self.require_task(task).await?;
+        self.contributor(&t, "record a completion report on")?;
         if t.status.is_terminal() {
             return Err(TaskError::Conflict(format!(
                 "task \"{}\" is {} and its result can no longer be changed",
@@ -244,7 +248,8 @@ impl TaskService {
 
     /// Store (or clear) what the worker says about its progress. The note is
     /// kept verbatim, attributed to this handle's actor and flagged
-    /// `self_reported`; it never feeds any computed progress figure.
+    /// `self_reported`; it never feeds any computed progress figure. An
+    /// employee may only note progress on tasks assigned to them or that they manage.
     pub async fn set_progress_note(
         &self,
         task: TaskId,
@@ -252,6 +257,7 @@ impl TaskService {
     ) -> Result<Task, TaskError> {
         let _guard = self.lock().await;
         let mut t = self.require_task(task).await?;
+        self.contributor(&t, "note progress on")?;
         let text = note.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
         if let Some(text) = &text
             && text.chars().count() > MAX_NOTE_LEN

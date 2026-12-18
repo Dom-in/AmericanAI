@@ -5,7 +5,7 @@
 //! implementation to [`crate::CommsService`].
 
 use crate::error::CommsResult;
-use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
+use aai_core::id::{CompanyId, DepartmentId, EmployeeId, TaskId};
 use async_trait::async_trait;
 
 #[async_trait]
@@ -24,4 +24,20 @@ pub trait Directory: Send + Sync {
     /// Human-readable name used when rendering discussions for agent context.
     /// `None` falls back to a shortened id.
     async fn display_name(&self, employee: EmployeeId) -> CommsResult<Option<String>>;
+
+    /// The company an employee belongs to. Used to keep task discussions
+    /// inside their company. The default answers `None` ("this directory does
+    /// not know"); the service then falls back to the shared `employees`
+    /// table, and an employee whose company is still unknown is refused.
+    async fn employee_company(&self, employee: EmployeeId) -> CommsResult<Option<CompanyId>> {
+        let _ = employee;
+        Ok(None)
+    }
+
+    /// The company a task belongs to. Same default and fallback as
+    /// [`Self::employee_company`], over the shared `tasks` table.
+    async fn task_company(&self, task: TaskId) -> CommsResult<Option<CompanyId>> {
+        let _ = task;
+        Ok(None)
+    }
 }

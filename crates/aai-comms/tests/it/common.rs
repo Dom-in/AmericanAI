@@ -5,22 +5,53 @@ use aai_comms::{
     NewChannel, Participant,
 };
 use aai_core::EventBus;
-use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
+use aai_core::id::{CompanyId, DepartmentId, EmployeeId, TaskId};
 use aai_storage::Db;
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-#[derive(Default)]
+/// Every employee and task belongs to `home` unless placed elsewhere with
+/// [`FakeDirectory::place_employee`] / [`FakeDirectory::place_task`].
 pub struct FakeDirectory {
     pub managers: Mutex<HashMap<EmployeeId, EmployeeId>>,
     pub announcers: Mutex<HashSet<EmployeeId>>,
     pub departments: Mutex<HashMap<DepartmentId, Vec<EmployeeId>>>,
     pub names: Mutex<HashMap<EmployeeId, String>>,
+    pub home: CompanyId,
+    pub employee_companies: Mutex<HashMap<EmployeeId, Option<CompanyId>>>,
+    pub task_companies: Mutex<HashMap<TaskId, Option<CompanyId>>>,
+}
+
+impl Default for FakeDirectory {
+    fn default() -> Self {
+        Self {
+            managers: Mutex::default(),
+            announcers: Mutex::default(),
+            departments: Mutex::default(),
+            names: Mutex::default(),
+            home: CompanyId::new(),
+            employee_companies: Mutex::default(),
+            task_companies: Mutex::default(),
+        }
+    }
 }
 
 impl FakeDirectory {
+    /// `None` makes the employee's company unknown to the directory.
+    pub fn place_employee(&self, employee: EmployeeId, company: Option<CompanyId>) {
+        self.employee_companies
+            .lock()
+            .unwrap()
+            .insert(employee, company);
+    }
+
+    /// `None` makes the task's company unknown to the directory.
+    pub fn place_task(&self, task: TaskId, company: Option<CompanyId>) {
+        self.task_companies.lock().unwrap().insert(task, company);
+    }
+
     pub fn set_manager(&self, employee: EmployeeId, manager: EmployeeId) {
         self.managers.lock().unwrap().insert(employee, manager);
     }
@@ -63,6 +94,26 @@ impl Directory for FakeDirectory {
 
     async fn display_name(&self, employee: EmployeeId) -> CommsResult<Option<String>> {
         Ok(self.names.lock().unwrap().get(&employee).cloned())
+    }
+
+    async fn employee_company(&self, employee: EmployeeId) -> CommsResult<Option<CompanyId>> {
+        Ok(self
+            .employee_companies
+            .lock()
+            .unwrap()
+            .get(&employee)
+            .copied()
+            .unwrap_or(Some(self.home)))
+    }
+
+    async fn task_company(&self, task: TaskId) -> CommsResult<Option<CompanyId>> {
+        Ok(self
+            .task_companies
+            .lock()
+            .unwrap()
+            .get(&task)
+            .copied()
+            .unwrap_or(Some(self.home)))
     }
 }
 

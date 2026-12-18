@@ -9,7 +9,7 @@ use super::{CommsService, count_u64};
 use crate::error::CommsResult;
 use crate::message::{Message, MessagePage, MessagePayload, NewMessage, Page, short};
 use crate::participant::Participant;
-use aai_core::id::{EmployeeId, TaskId};
+use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -37,9 +37,28 @@ pub fn estimate_tokens(text: &str) -> usize {
 const DIGEST_WINDOW: u32 = 500;
 
 impl CommsService {
-    /// Add a comment to a task's discussion, creating the discussion on first
-    /// use. The author joins the discussion automatically. `payload` decides
-    /// the message kind; pass [`MessagePayload::Chat`] for a plain comment.
+    /// Add a comment to the discussion of a task of `company`, creating the
+    /// discussion (with its company recorded) on first use. The author joins
+    /// the discussion automatically; an employee must belong to `company`.
+    /// `payload` decides the message kind; pass [`MessagePayload::Chat`] for
+    /// a plain comment.
+    pub async fn comment_on_task_in(
+        &self,
+        task: TaskId,
+        company: CompanyId,
+        author: Participant,
+        body: &str,
+        payload: MessagePayload,
+    ) -> CommsResult<Message> {
+        let channel = self.task_channel_for(task, company).await?;
+        self.post(NewMessage::structured(channel.id, author, body, payload).reference_task(task))
+            .await
+    }
+
+    /// Like [`Self::comment_on_task_in`] for callers without the company at
+    /// hand: the task's company is looked up (see [`Self::task_channel`]).
+    /// It is never taken from the author, so commenting first cannot claim a
+    /// foreign task's discussion for the author's company.
     pub async fn comment_on_task(
         &self,
         task: TaskId,

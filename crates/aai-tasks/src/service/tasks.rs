@@ -1,3 +1,4 @@
+use super::results::merge_result;
 use super::transitions::dependency_views;
 use super::{TaskService, required_text};
 use crate::board::{ColumnKey, column_of};
@@ -473,19 +474,30 @@ impl TaskService {
         Ok(task)
     }
 
-    /// Attach or replace a task's result (deliverables, evidence) without
+    /// Record a task's result (summary, deliverables, evidence) without
     /// changing its status, e.g. while it is being reviewed or tested.
+    ///
+    /// The result is *merged* into the stored one (see
+    /// [`super::results::merge_result`]): evidence already recorded is never
+    /// dropped, and only the owner, the system or the task's responsible
+    /// manager (when not also its assignee) may add evidence. An employee may
+    /// only record results on tasks assigned to them or that they manage;
+    /// anything else is `NotAuthorised`.
     pub async fn record_result(&self, id: TaskId, result: TaskResult) -> Result<Task, TaskError> {
         let _guard = self.lock().await;
         let mut task = self.require_task(id).await?;
+        let who = self.contributor(&task, "record a result on")?;
         if task.status.is_terminal() {
             return Err(TaskError::Conflict(format!(
                 "task \"{}\" is {} and its result can no longer be changed",
                 task.title, task.status
             )));
         }
+        let before = task.result.as_ref().map_or(0, |r| r.evidence.len());
+        let result = merge_result(task.result.as_ref(), result, who)?;
         validate_result(&task.spec, &result)?;
         let evidence = result.evidence.len();
+        let evidence_added = evidence.saturating_sub(before);
         task.result = Some(result);
         task.updated_at = self.now();
         self.save_task(&task).await?;
@@ -497,7 +509,8 @@ impl TaskService {
             ),
             with(
                 task_payload(&task),
-                json!({"change": "task_result_recorded", "evidence_count": evidence}),
+                json!({"change": "task_result_recorded", "evidence_count": evidence,
+                       "evidence_added": evidence_added}),
             ),
         );
         Ok(task)

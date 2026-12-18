@@ -58,20 +58,61 @@ impl CommsService {
     }
 
     /// The discussion channel of a task, created on first use.
+    ///
+    /// Compatibility path for callers that do not have the company at hand:
+    /// the company is looked up (directory, then the shared `tasks` table) and
+    /// recorded. Prefer [`Self::task_channel_for`] when the company is known.
     pub async fn task_channel(&self, task: TaskId) -> CommsResult<Channel> {
         self.task_channel_in(task, None).await
     }
 
-    /// Like [`Self::task_channel`], recording the owning company when the
-    /// channel is first created (an existing channel is returned unchanged).
+    /// The discussion channel of a task of `company`, created on first use
+    /// with that company recorded.
+    pub async fn task_channel_for(&self, task: TaskId, company: CompanyId) -> CommsResult<Channel> {
+        self.task_channel_in(task, Some(company)).await
+    }
+
+    /// The discussion channel of a task, created on first use.
+    ///
+    /// The company recorded is `company`, or, when `None`, the task's company
+    /// as the directory / `tasks` table know it. A company that contradicts the
+    /// task's known company, or the company an existing discussion already
+    /// records, is refused. An existing discussion recorded without a company
+    /// gets it recorded now.
     pub async fn task_channel_in(
         &self,
         task: TaskId,
         company: Option<CompanyId>,
     ) -> CommsResult<Channel> {
+        let known = self.task_company(task).await?;
+        let company = match (company, known) {
+            (Some(given), Some(known)) if given != known => {
+                return Err(CommsError::PermissionDenied(format!(
+                    "task {task} does not belong to company {given}"
+                )));
+            }
+            (given, known) => given.or(known),
+        };
         let _guard = self.lock().await;
         if let Some(existing) = self.find_task_channel(task).await? {
-            return Ok(existing);
+            return match (existing.company_id, company) {
+                (Some(recorded), Some(given)) if recorded != given => {
+                    Err(CommsError::PermissionDenied(format!(
+                        "the discussion of task {task} belongs to another company"
+                    )))
+                }
+                (None, Some(given)) => {
+                    sqlx::query(
+                        "UPDATE comms_channels SET company_id = ? WHERE id = ? AND company_id IS NULL",
+                    )
+                    .bind(given.to_string())
+                    .bind(existing.id.to_string())
+                    .execute(self.pool())
+                    .await?;
+                    self.channel_updated(existing.id).await
+                }
+                _ => Ok(existing),
+            };
         }
         let seed = ChannelSeed {
             company_id: company,
