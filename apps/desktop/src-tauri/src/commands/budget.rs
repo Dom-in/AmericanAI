@@ -1,0 +1,146 @@
+//! Spending caps and budget incidents (aai-budget). Reading is open; every
+//! change is authorised by the gate from the signed-in session's actor and
+//! the audit data it returns is written to the audit trail.
+
+use crate::error::ApiResult;
+use crate::state::AppState;
+use aai_budget::{
+    Cap, CapChange, CapReading, Incident, IncidentId, Limit, Metric, Period, Resolution, Scope,
+};
+use aai_core::id::{CompanyId, EmployeeId};
+use aai_core::{Event, EventKind};
+use serde_json::json;
+use tauri::State;
+
+async fn companies(state: &AppState, company_id: Option<CompanyId>) -> ApiResult<Vec<CompanyId>> {
+    Ok(match company_id {
+        Some(c) => vec![c],
+        None => state
+            .core
+            .org
+            .list_companies()
+            .await?
+            .into_iter()
+            .map(|c| c.id)
+            .collect(),
+    })
+}
+
+/// Caps of one company, or of every company.
+#[tauri::command]
+pub async fn budget_caps(
+    state: State<'_, AppState>,
+    company_id: Option<CompanyId>,
+) -> ApiResult<Vec<Cap>> {
+    let mut out = Vec::new();
+    for c in companies(&state, company_id).await? {
+        out.extend(state.core.budget.caps(c).await?);
+    }
+    Ok(out)
+}
+
+/// Every cap that applies to a company or employee, with its use this period.
+#[tauri::command]
+pub async fn budget_status(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    employee_id: Option<EmployeeId>,
+) -> ApiResult<Vec<CapReading>> {
+    Ok(state.core.budget.status(company_id, employee_id).await?)
+}
+
+#[tauri::command]
+pub async fn budget_set_cap(
+    state: State<'_, AppState>,
+    scope: Scope,
+    period: Period,
+    limit: Limit,
+) -> ApiResult<CapChange> {
+    let actor = state.owner.current().await?.actor();
+    let change = state
+        .core
+        .budget
+        .set_cap(scope, period, limit, &actor)
+        .await?;
+    state.core.record_budget_change(&actor, &change.audit).await;
+    Ok(change)
+}
+
+#[tauri::command]
+pub async fn budget_remove_cap(
+    state: State<'_, AppState>,
+    scope: Scope,
+    period: Period,
+    metric: Metric,
+) -> ApiResult<Cap> {
+    let actor = state.owner.current().await?.actor();
+    let removal = state
+        .core
+        .budget
+        .remove_cap(scope, period, metric, &actor)
+        .await?;
+    state
+        .core
+        .record_budget_change(&actor, &removal.audit)
+        .await;
+    Ok(removal.removed)
+}
+
+#[tauri::command]
+pub async fn budget_set_allow_unpriced(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    allow: bool,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    let audit = state
+        .core
+        .budget
+        .set_allow_unpriced(company_id, allow, &actor)
+        .await?;
+    state.core.record_budget_change(&actor, &audit).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn budget_incidents(
+    state: State<'_, AppState>,
+    company_id: Option<CompanyId>,
+    open_only: bool,
+) -> ApiResult<Vec<Incident>> {
+    let mut out = Vec::new();
+    for c in companies(&state, company_id).await? {
+        out.extend(state.core.budget.incidents(c, open_only).await?);
+    }
+    out.sort_by_key(|i| std::cmp::Reverse(i.opened_at));
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn budget_resolve_incident(
+    state: State<'_, AppState>,
+    incident_id: IncidentId,
+    choice: Resolution,
+    note: Option<String>,
+) -> ApiResult<Incident> {
+    let actor = state.owner.current().await?.actor();
+    let resolved = state
+        .core
+        .budget
+        .resolve_incident(incident_id, choice, &actor, note)
+        .await?;
+    state
+        .core
+        .record_budget_change(&actor, &resolved.audit)
+        .await;
+    state.core.bus.publish(Event::new(
+        EventKind::BudgetIncidentResolved,
+        "A budget incident was resolved",
+        json!({
+            "incident_id": resolved.incident.id.to_string(),
+            "company_id": resolved.incident.scope.company,
+            "employee_id": resolved.incident.scope.employee,
+        }),
+    ));
+    Ok(resolved.incident)
+}

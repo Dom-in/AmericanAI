@@ -1,0 +1,158 @@
+/* Missing-prerequisite popup. Tokens only (pnpm lint:tokens). Builds on the
+   shared .dialog classes in styles/components.css. */
+
+.pq-head {
+  min-width: 0;
+}
+
+.pq-count {
+  margin-bottom: var(--s1);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+
+.pq-body {
+  display: grid;
+  gap: var(--s4);
+}
+
+/* What will be installed */
+.pq-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  font-size: var(--t-13);
+}
+.pq-facts dt {
+  color: var(--text-muted);
+}
+.pq-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pq-facts code {
+  display: block;
+  padding: var(--s1h) var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  color: var(--text);
+  font-size: var(--t-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pq-facts-compact {
+  font-size: var(--t-12);
+}
+
+.pq-faint {
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+
+.pq-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.pq-note-admin {
+  background: var(--warn-soft);
+  color: var(--text);
+}
+.pq-note-admin svg {
+  flex: none;
+  margin-top: var(--s0);
+  color: var(--warn);
+}
+
+.pq-notice {
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+
+/* Who installs it, licence */
+.pq-form {
+  display: grid;
+  gap: var(--s3);
+}
+.pq-check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--t-13);
+}
+.pq-check input {
+  margin: 0;
+}
+/* Keeps the global transparent outline, which forced colours turn visible. */
+.pq-check input:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.pq-check-hint {
+  margin-top: calc(var(--s2) * -1);
+}
+
+/* Live status */
+.pq-tracking {
+  display: grid;
+  gap: var(--s3);
+}
+.pq-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  font-size: var(--t-13);
+}
+.pq-status-ok {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.pq-status-danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.pq-status-accent {
+  border-color: var(--accent-line);
+}
+.pq-status-text {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+
+.pq-details-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--t-13);
+}
+.pq-log {
+  max-height: 220px;
+  margin: var(--s2) 0 0;
+  padding: var(--s2) var(--s3);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-size: var(--t-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pq-log:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.pq-later {
+  font-size: var(--t-13);
+}

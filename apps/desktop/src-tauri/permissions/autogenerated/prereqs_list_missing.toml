@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prereqs-list-missing"
+description = "Enables the prereqs_list_missing command without any pre-configured scope."
+commands.allow = ["prereqs_list_missing"]
+
+[[permission]]
+identifier = "deny-prereqs-list-missing"
+description = "Denies the prereqs_list_missing command without any pre-configured scope."
+commands.deny = ["prereqs_list_missing"]

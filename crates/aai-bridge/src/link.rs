@@ -43,6 +43,9 @@ const MAX_SERVING_INFERENCE: usize = 8;
 /// already sent. A peer that closes right after its last words (a revocation,
 /// a goodbye) must still be heard even if we were mid-send at that moment.
 const DRAIN_GRACE: Duration = Duration::from_secs(2);
+/// How long a cancelled inference backend may take to stop on its own before
+/// its work is dropped.
+const CANCEL_GRACE: Duration = Duration::from_secs(1);
 const MAX_INCOMING_FILES: usize = 4;
 const MAX_LOG_LINES: u32 = 1000;
 const MAX_LOG_LINE_CHARS: usize = 4096;
@@ -77,6 +80,8 @@ pub(crate) struct Link {
     pub(crate) peer: DeviceId,
     pub(crate) peer_name: String,
     pub(crate) session_id: Uuid,
+    /// Protocol version negotiated for this session.
+    pub(crate) version: u16,
     clock: Arc<dyn Clock>,
     out: mpsc::Sender<Outbound>,
     closed: watch::Sender<bool>,
@@ -98,6 +103,7 @@ pub(crate) struct LinkParams {
     pub(crate) peer: DeviceId,
     pub(crate) peer_name: String,
     pub(crate) session_id: Uuid,
+    pub(crate) version: u16,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) send_timeout: Duration,
 }
@@ -117,6 +123,7 @@ impl Link {
             peer: params.peer,
             peer_name: params.peer_name,
             session_id: params.session_id,
+            version: params.version,
             clock: params.clock,
             out,
             closed,
@@ -276,6 +283,38 @@ impl Link {
         }
         self.closed_locally.store(true, Ordering::SeqCst);
         self.mark_closed();
+    }
+
+    /// Stop all inference on this session, in both directions: calls this
+    /// side made are cancelled at the peer and end with `Failed(reason)` for
+    /// their consumer; requests this side was serving are cancelled locally.
+    /// Returns how many were stopped. Used by the emergency stop.
+    pub(crate) fn stop_inference(&self, reason: &str) -> usize {
+        let calls: Vec<(Uuid, InferenceCall)> = self.inference_calls.lock().drain().collect();
+        let serving: Vec<CancelHandle> = self
+            .inference_serving
+            .lock()
+            .drain()
+            .map(|(_, c)| c)
+            .collect();
+        let stopped = calls.len() + serving.len();
+        for (request_id, call) in calls {
+            let cancel = Outbound::Message(Box::new(Message::InferenceCancel { request_id }));
+            if self.out.try_send(cancel).is_err() {
+                tracing::debug!(%request_id, "could not queue inference cancel");
+            }
+            if call
+                .events
+                .try_send(InferenceEvent::Failed(reason.to_string()))
+                .is_err()
+            {
+                tracing::trace!(%request_id, "inference consumer gone");
+            }
+        }
+        for cancel in serving {
+            cancel.cancel();
+        }
+        stopped
     }
 
     /// Fail everything that was waiting for the peer.
@@ -873,9 +912,19 @@ impl Services {
                 seq: AtomicU64::new(0),
             });
             let mut cancelled = signal.clone();
+            let infer = backend.infer(request, sink, signal);
+            tokio::pin!(infer);
+            // The backend is polled first so a cooperative backend always
+            // sees its own cancel signal; one that ignores it is given a
+            // short grace period and then dropped.
             let result = tokio::select! {
-                result = backend.infer(request, sink, signal) => result,
-                _ = cancelled.cancelled() => Err("cancelled".to_string()),
+                biased;
+                result = &mut infer => result,
+                _ = cancelled.cancelled() => {
+                    tokio::time::timeout(CANCEL_GRACE, &mut infer)
+                        .await
+                        .unwrap_or_else(|_| Err("cancelled".to_string()))
+                }
             };
             link.inference_serving.lock().remove(&request_id);
             let message = match result {

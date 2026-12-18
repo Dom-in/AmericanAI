@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-profile-get"
+description = "Enables the job_profile_get command without any pre-configured scope."
+commands.allow = ["job_profile_get"]
+
+[[permission]]
+identifier = "deny-job-profile-get"
+description = "Denies the job_profile_get command without any pre-configured scope."
+commands.deny = ["job_profile_get"]

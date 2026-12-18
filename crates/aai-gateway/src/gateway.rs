@@ -20,6 +20,16 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+mod build;
+mod connection;
+mod models;
+mod requests;
+
+pub use connection::{
+    ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, PAID_TEST_NEEDS_CONSENT,
+    TestBilling,
+};
+
 #[derive(Debug, thiserror::Error)]
 pub enum GatewayError {
     #[error(transparent)]
@@ -119,6 +129,12 @@ impl Gateway {
 
     pub async fn add_account(&self, new: NewAccount) -> Result<ProviderAccount, GatewayError> {
         let d = new.provider.descriptor();
+        if !d.adapter_ready {
+            return Err(GatewayError::Invalid(format!(
+                "{} cannot be connected yet: {}",
+                d.name, d.notes
+            )));
+        }
         let name = new.display_name.trim();
         if name.is_empty() {
             return Err(GatewayError::Invalid("display name is required".into()));
@@ -296,330 +312,6 @@ impl Gateway {
 
     pub async fn accounts(&self) -> Result<Vec<ProviderAccount>, GatewayError> {
         Ok(self.inner.accounts.list().await?)
-    }
-
-    // ---- providers ------------------------------------------------------
-
-    /// Replace the provider behind an account with a scripted mock (tests).
-    pub fn install_provider(&self, id: AccountId, provider: Arc<dyn ModelProvider>) {
-        self.inner.providers.write().insert(id, provider);
-    }
-
-    fn provider(&self, a: &ProviderAccount) -> Result<Arc<dyn ModelProvider>, GatewayError> {
-        if let Some(p) = self.inner.providers.read().get(&a.id) {
-            return Ok(p.clone());
-        }
-        let d = a.provider.descriptor();
-        let key = if a.has_secret {
-            self.inner.secrets.get(&a.secret_ref())?
-        } else {
-            None
-        };
-        if d.requires_api_key && key.is_none() {
-            return Err(ProviderError::MissingCredential(format!(
-                "no stored API key for \"{}\"",
-                a.display_name
-            ))
-            .into());
-        }
-        let url = a.effective_base_url();
-        let client = self.inner.client.clone();
-        let need_url = || {
-            url.clone()
-                .ok_or_else(|| GatewayError::Invalid("account has no base URL".into()))
-        };
-        let p: Arc<dyn ModelProvider> = match d.protocol {
-            Protocol::AnthropicMessages => Arc::new(AnthropicProvider::new(
-                client,
-                &need_url()?,
-                key.unwrap_or_default(),
-            )),
-            Protocol::Ollama => Arc::new(OllamaProvider::new(client, &need_url()?)),
-            Protocol::OpenAiChat => Arc::new(
-                OpenAiCompatProvider::new(client, &need_url()?, key)
-                    .with_max_completion_tokens(a.provider == ProviderKind::OpenAi)
-                    .local(d.local),
-            ),
-            Protocol::Mock => Arc::new(MockProvider::new(&["mock-fast", "mock-smart"])),
-        };
-        self.inner.providers.write().insert(a.id, p.clone());
-        Ok(p)
-    }
-
-    // ---- models ---------------------------------------------------------
-
-    /// Ask the account which models it offers and sync the registry.
-    /// Also serves as the connection test: health is updated either way.
-    pub async fn discover_models(&self, id: AccountId) -> Result<DiscoveryReport, GatewayError> {
-        let a = self.account(id).await?;
-        let provider = self.provider(&a)?;
-        match provider.list_models().await {
-            Ok(models) => {
-                self.inner.models.sync(id, &models).await?;
-                self.note_success(&a).await?;
-                self.inner.bus.publish(Event::new(
-                    EventKind::ModelsDiscovered,
-                    format!(
-                        "Discovered {} models on \"{}\"",
-                        models.len(),
-                        a.display_name
-                    ),
-                    json!({"account_id": id, "count": models.len()}),
-                ));
-                Ok(DiscoveryReport {
-                    account_id: id,
-                    models_found: models.len(),
-                })
-            }
-            Err(e) => {
-                self.note_failure(&a, &e).await?;
-                Err(e.into())
-            }
-        }
-    }
-
-    pub async fn add_manual_model(
-        &self,
-        id: AccountId,
-        model_id: &str,
-    ) -> Result<(), GatewayError> {
-        let a = self.account(id).await?;
-        let model_id = model_id.trim();
-        if model_id.is_empty() {
-            return Err(GatewayError::Invalid("model id is required".into()));
-        }
-        let mut info = ModelInfo::basic(model_id);
-        if a.provider.descriptor().local {
-            info.pricing = Some(Pricing {
-                input_per_mtok: 0.0,
-                output_per_mtok: 0.0,
-                source: InfoSource::Local,
-            });
-        }
-        Ok(self.inner.models.add_manual(id, &info).await?)
-    }
-
-    pub async fn set_model_overrides(
-        &self,
-        id: AccountId,
-        model_id: &str,
-        o: &ModelOverrides,
-    ) -> Result<(), GatewayError> {
-        if !self.inner.models.set_overrides(id, model_id, o).await? {
-            return Err(GatewayError::Invalid(format!(
-                "model {model_id} is not registered for this account"
-            )));
-        }
-        Ok(())
-    }
-
-    pub async fn models(
-        &self,
-        account: Option<AccountId>,
-    ) -> Result<Vec<RegisteredModel>, GatewayError> {
-        Ok(self.inner.models.list(account).await?)
-    }
-
-    // ---- requests -------------------------------------------------------
-
-    /// Send one chat request through a specific account. Records usage and
-    /// updates account health. Retrying and fallback are the router's job.
-    pub async fn chat(
-        &self,
-        id: AccountId,
-        req: &ChatRequest,
-        ctx: &CallContext,
-    ) -> Result<ChatResponse, GatewayError> {
-        let a = self.account(id).await?;
-        let provider = self.provider(&a)?;
-        let started = Instant::now();
-        let result = provider.chat(req).await;
-        self.finish(
-            &a,
-            &req.model,
-            ctx,
-            started,
-            result.as_ref().map(|r| r.usage).map_err(Clone::clone),
-        )
-        .await?;
-        Ok(result?)
-    }
-
-    /// Streaming variant. Usage is recorded when the stream completes or fails.
-    pub async fn chat_stream(
-        &self,
-        id: AccountId,
-        req: &ChatRequest,
-        ctx: &CallContext,
-    ) -> Result<EventStream, GatewayError> {
-        let a = self.account(id).await?;
-        let provider = self.provider(&a)?;
-        let started = Instant::now();
-        let stream = match provider.chat_stream(req).await {
-            Ok(s) => s,
-            Err(e) => {
-                self.finish(&a, &req.model, ctx, started, Err(e.clone()))
-                    .await?;
-                return Err(e.into());
-            }
-        };
-        let (this, model, ctx) = (self.clone(), req.model.clone(), ctx.clone());
-        let mut settled = false;
-        Ok(stream
-            .then(move |ev| {
-                let (this, a, model, ctx) = (this.clone(), a.clone(), model.clone(), ctx.clone());
-                let outcome = match &ev {
-                    Ok(StreamEvent::Completed { response }) if !settled => Some(Ok(response.usage)),
-                    Err(e) if !settled => Some(Err(e.clone())),
-                    _ => None,
-                };
-                settled |= outcome.is_some();
-                async move {
-                    if let Some(outcome) = outcome
-                        && let Err(e) = this.finish(&a, &model, &ctx, started, outcome).await
-                    {
-                        tracing::error!(error = %e, "failed to record streamed usage");
-                    }
-                    ev
-                }
-            })
-            .boxed())
-    }
-
-    async fn finish(
-        &self,
-        a: &ProviderAccount,
-        model: &str,
-        ctx: &CallContext,
-        started: Instant,
-        outcome: Result<Usage, ProviderError>,
-    ) -> Result<(), GatewayError> {
-        let latency_ms = started.elapsed().as_millis() as u64;
-        let mut rec = UsageRecord {
-            account_id: a.id,
-            model_id: model.to_string(),
-            ctx: ctx.clone(),
-            input_tokens: None,
-            output_tokens: None,
-            cost_usd: None,
-            latency_ms,
-            success: outcome.is_ok(),
-            error_kind: None,
-            error_message: None,
-        };
-        match &outcome {
-            Ok(usage) => {
-                rec.input_tokens = usage.input_tokens;
-                rec.output_tokens = usage.output_tokens;
-                let pricing = self
-                    .inner
-                    .models
-                    .list(Some(a.id))
-                    .await?
-                    .into_iter()
-                    .find(|m| m.info.model_id == model)
-                    .and_then(|m| m.info.pricing);
-                rec.cost_usd = pricing.and_then(|p| p.cost(*usage));
-                self.inner.models.mark_verified(a.id, model).await?;
-                self.note_success(a).await?;
-            }
-            Err(e) => {
-                rec.error_kind = Some(e.kind().to_string());
-                rec.error_message = Some(e.to_string());
-                self.note_failure(a, e).await?;
-            }
-        }
-        self.inner.usage.record(&rec).await?;
-        self.inner.bus.publish(Event::new(
-            EventKind::ModelRequestCompleted,
-            format!("{} request to {} via \"{}\"", if rec.success { "Completed" } else { "Failed" }, model, a.display_name),
-            json!({"account_id": a.id, "model": model, "success": rec.success, "latency_ms": latency_ms,
-                   "input_tokens": rec.input_tokens, "output_tokens": rec.output_tokens, "cost_usd": rec.cost_usd,
-                   "error_kind": rec.error_kind, "employee_id": ctx.employee_id, "task_id": ctx.task_id}),
-        ));
-        Ok(())
-    }
-
-    // ---- health ---------------------------------------------------------
-
-    async fn note_success(&self, a: &ProviderAccount) -> Result<(), GatewayError> {
-        let changed = a.health.status != HealthStatus::Healthy;
-        let h = AccountHealth {
-            status: HealthStatus::Healthy,
-            last_success_at: Some(aai_core::now()),
-            consecutive_failures: 0,
-            unavailable_until: None,
-            ..a.health.clone()
-        };
-        self.inner.accounts.set_health(a.id, &h).await?;
-        if changed {
-            self.publish_health(a, &h);
-        }
-        Ok(())
-    }
-
-    async fn note_failure(
-        &self,
-        a: &ProviderAccount,
-        e: &ProviderError,
-    ) -> Result<(), GatewayError> {
-        // Failures caused by the request or model say nothing about the account.
-        let class = e.class();
-        if matches!(class, FailureClass::Fatal | FailureClass::ModelIncompatible) {
-            return Ok(());
-        }
-        let now = aai_core::now();
-        let failures = a.health.consecutive_failures + 1;
-        let (status, cooldown_secs) = match (class, e) {
-            // Credentials/quota: stay unavailable until the user fixes it or the cooldown lapses.
-            (FailureClass::AccountUnavailable, ProviderError::QuotaExhausted(_)) => {
-                (HealthStatus::Unavailable, 3600)
-            }
-            (FailureClass::AccountUnavailable, _) => (HealthStatus::Unavailable, 6 * 3600),
-            (_, ProviderError::RateLimited { retry_after }) => (
-                HealthStatus::Degraded,
-                retry_after.map_or(backoff_secs(failures), |d| {
-                    d.as_secs().clamp(1, 3600) as i64
-                }),
-            ),
-            // Transient: only open the circuit after repeated failures.
-            _ if failures >= 3 => (HealthStatus::Unavailable, backoff_secs(failures)),
-            _ => (HealthStatus::Degraded, 0),
-        };
-        let h = AccountHealth {
-            status,
-            last_success_at: a.health.last_success_at,
-            last_error_at: Some(now),
-            last_error_kind: Some(e.kind().to_string()),
-            last_error: Some(e.to_string()),
-            consecutive_failures: failures,
-            unavailable_until: (cooldown_secs > 0)
-                .then(|| now + chrono::Duration::seconds(cooldown_secs)),
-        };
-        self.inner.accounts.set_health(a.id, &h).await?;
-        if h.status != a.health.status {
-            self.publish_health(a, &h);
-        }
-        Ok(())
-    }
-
-    fn publish_health(&self, a: &ProviderAccount, h: &AccountHealth) {
-        self.inner.bus.publish(Event::new(
-            EventKind::AccountHealthChanged,
-            format!("Account \"{}\" is now {:?}", a.display_name, h.status).to_lowercase(),
-            json!({"account_id": a.id, "status": h.status, "error_kind": h.last_error_kind, "unavailable_until": h.unavailable_until}),
-        ));
-    }
-
-    /// Manually clear a cooldown (e.g. after the user tops up credit).
-    pub async fn reset_health(&self, id: AccountId) -> Result<(), GatewayError> {
-        let a = self.account(id).await?;
-        self.inner
-            .accounts
-            .set_health(id, &AccountHealth::default())
-            .await?;
-        self.publish_health(&a, &AccountHealth::default());
-        Ok(())
     }
 }
 

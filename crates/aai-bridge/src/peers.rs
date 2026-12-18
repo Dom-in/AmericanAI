@@ -241,7 +241,7 @@ impl PeerRepo {
         keep: u32,
     ) -> BridgeResult<()> {
         let json = serde_json::to_string(snapshot).map_err(StorageError::Json)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         sqlx::query("UPDATE bridge_peers SET resources = ?, resources_at = ? WHERE device_id = ?")
             .bind(&json)
             .bind(ts(now))

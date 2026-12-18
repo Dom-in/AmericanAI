@@ -26,6 +26,7 @@ pub mod context;
 pub mod descriptor;
 pub mod error;
 pub mod fence;
+pub mod grants;
 pub mod output;
 pub mod process;
 pub mod registry;
@@ -35,13 +36,16 @@ pub mod workspace;
 
 pub use approval::{ApprovalId, ApprovalRequest, ApprovalStatus, ApprovalStore, args_digest};
 pub use audit::{AuditDecision, AuditLog, AuditOutcome, AuditRecord};
-pub use builtin::{BuiltinConfig, CommandClass, ProgramRule, ShellPolicy, register_builtins};
+pub use builtin::{
+    BuiltinConfig, CommandClass, ProgramRule, ProjectFacts, Routine, ShellPolicy, register_builtins,
+};
 pub use context::ToolContext;
 pub use descriptor::{
     Effect, ExecEnvironment, PermissionSet, ResourceLimits, ToolDescriptor, perm,
 };
 pub use error::ToolError;
 pub use fence::{UNTRUSTED_TAG, defuse_tags, fence_untrusted};
+pub use grants::{Attendance, GrantAction, GrantAnswer, GrantCall, GrantCheck, GrantRefusal};
 pub use output::{InvocationId, ToolFailure, ToolOutput, ToolResult, ToolStatus};
 pub use registry::ToolRegistry;
 pub use tokio_util::sync::CancellationToken;

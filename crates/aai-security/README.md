@@ -14,6 +14,7 @@ what was done, and which settings govern it.
 | Settings | `SecurityPolicy`, versions | `policy.rs` |
 | Secret hygiene | `redact`, `redact_json`, `find_secrets`, `Secret<T>` | `redact.rs`, `secret.rs` |
 | Everything together | `SecurityService` | `service.rs` |
+| Agent tool-call grants and hard limits | `GrantPolicy::evaluate`, `HARD_REFUSED` | `grants/` (wiring: `grants/WIRING.md`) |
 
 Not here: tool permissions of AI employees (`aai-tools`), authentication of
 remote devices (`aai-bridge`), provider credentials (`aai-gateway::secrets`).

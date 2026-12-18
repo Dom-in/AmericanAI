@@ -28,7 +28,15 @@ pub async fn emergency_stop_set(
     if engaged {
         // Stopping is never blocked: engage first, then put it on record.
         state.core.set_emergency_stop(true).await?;
-        let session = state.owner.current().await.ok();
+        // No signed-in owner (locked, or not set up yet) must not block the
+        // stop: it is then recorded without a session, and the reason is logged.
+        let session = match state.owner.current().await {
+            Ok(session) => Some(session),
+            Err(e) => {
+                tracing::warn!(error = %e, "emergency stop engaged without an owner session");
+                None
+            }
+        };
         let receipt = state
             .core
             .security

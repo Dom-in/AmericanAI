@@ -1,0 +1,144 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { History, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/Dialog";
+import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Switch } from "@/components/ui";
+import { automationsApi, type AutomationView } from "@/lib/api-automations";
+import { runCountsText } from "@/lib/automations";
+import { queryKeys } from "@/lib/events";
+import { formatDateTime, formatRelative } from "@/lib/format";
+import { useAutomations, useEmergencyStop } from "@/lib/queries";
+import { t } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
+import { HeldRuns } from "./HeldRuns";
+import { RunHistory } from "./RunHistory";
+import { TemplateDialog } from "./TemplateDialog";
+
+export function AutomationsPage() {
+  const list = useAutomations();
+  const stop = useEmergencyStop();
+  const client = useQueryClient();
+  const [creating, setCreating] = useState(false);
+  const [history, setHistory] = useState<AutomationView | null>(null);
+
+  return (
+    <Page
+      wide
+      title={t("automations.title")}
+      description={t("automations.description")}
+      actions={
+        <>
+          <Button variant="ghost" icon={RefreshCw} onClick={() => void client.invalidateQueries({ queryKey: queryKeys.automations })}>
+            {t("automations.refresh")}
+          </Button>
+          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
+            {t("automations.newFromStarter")}
+          </Button>
+        </>
+      }
+    >
+      {stop.data?.engaged && <ErrorState compact error={new Error(t("automations.stopEngaged"))} title={t("automations.halted")} />}
+      <HeldRuns />
+      <Panel title={t("automations.title")} flush>
+        {list.error && <ErrorState compact error={list.error} title={t("automations.loadFailed")} onRetry={() => void list.refetch()} />}
+        {list.isPending && (
+          <div className="panel-body">
+            <Skeleton lines={3} />
+          </div>
+        )}
+        {list.data && list.data.length === 0 && (
+          <EmptyState compact title={t("automations.none")} actions={<Button onClick={() => setCreating(true)}>{t("automations.chooseStarter")}</Button>}>
+            <p>{t("automations.noneBody")}</p>
+          </EmptyState>
+        )}
+        {list.data && list.data.length > 0 && (
+          <ul className="fact-list">
+            {list.data.map((a) => (
+              <AutomationRow key={a.workflow.id} view={a} onHistory={() => setHistory(a)} />
+            ))}
+          </ul>
+        )}
+      </Panel>
+      <RunHistory workflowId={history?.workflow.id ?? null} workflowName={history?.workflow.name ?? null} onShowAll={() => setHistory(null)} />
+      <TemplateDialog open={creating} onClose={() => setCreating(false)} />
+    </Page>
+  );
+}
+
+function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: () => void }) {
+  const client = useQueryClient();
+  const wf = view.workflow;
+  const [deleting, setDeleting] = useState(false);
+  const runnable = view.availability.unavailable.length === 0;
+  const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.automations });
+
+  const toggle = useMutation({
+    mutationFn: (enabled: boolean) => automationsApi.setEnabled(wf.id, enabled),
+    onSuccess: (w) => {
+      refresh();
+      toast("success", w.enabled ? t("automations.isOn", { name: w.name }) : t("automations.isOff", { name: w.name }));
+    },
+    onError: (err) => toast("error", t("automations.notChanged"), err.message),
+  });
+  const run = useMutation({
+    mutationFn: () => automationsApi.runNow(wf.id),
+    onSuccess: (outcome) => {
+      refresh();
+      if (outcome.run) toast("success", t("automations.started", { name: wf.name }), t("automations.startedBody"));
+      else toast("info", t("automations.noRunStarted"), outcome.skipped ?? undefined);
+    },
+    onError: (err) => toast("error", t("automations.didNotRun"), err.message),
+  });
+  const remove = useMutation({
+    mutationFn: () => automationsApi.remove(wf.id),
+    onSuccess: () => {
+      refresh();
+      setDeleting(false);
+      toast("success", t("automations.deleted", { name: wf.name }));
+    },
+    onError: (err) => {
+      setDeleting(false);
+      toast("error", t("automations.notDeleted"), err.message);
+    },
+  });
+
+  const counts = runCountsText(view.stats);
+  return (
+    <li>
+      <span>
+        <strong>{wf.name}</strong> {view.company_name ? <Badge>{view.company_name}</Badge> : <Badge>{t("automations.noCompany")}</Badge>}
+        <br />
+        <span className="muted">{view.trigger}</span>
+        {view.next_run_at && <span className="faint"> · {t("automations.next", { time: formatDateTime(view.next_run_at) })}</span>}
+        <br />
+        <span className="faint">
+          {counts ?? t("automations.neverRan")}
+          {view.stats.last_run_at && ` · ${t("automations.last", { time: formatRelative(view.stats.last_run_at) })}`}
+        </span>
+        {view.availability.unavailable.map((u) => (
+          <span key={u.step} className="tone-warn">
+            <br />
+            {u.step}: {u.reason}
+          </span>
+        ))}
+        {view.availability.trigger_note && (
+          <>
+            <br />
+            <span className="muted">{view.availability.trigger_note}</span>
+          </>
+        )}
+      </span>
+      <span className="row-actions">
+        <Switch label={t("automations.switchOn", { name: wf.name })} compact checked={wf.enabled} disabled={toggle.isPending || (!wf.enabled && !runnable)} onChange={(on) => toggle.mutate(on)} />
+        <Button size="sm" icon={Play} busy={run.isPending} disabled={!runnable || !wf.enabled} onClick={() => run.mutate()} title={wf.enabled ? undefined : t("automations.switchOnFirst")}>
+          {t("automations.runNow")}
+        </Button>
+        <IconButton icon={History} label={t("automations.showRuns")} onClick={onHistory} />
+        <IconButton icon={Trash2} label={t("automations.deleteAutomation")} onClick={() => setDeleting(true)} />
+      </span>
+      <ConfirmDialog open={deleting} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate()} title={t("automations.deleteTitle", { name: wf.name })} confirmLabel={t("automations.deleteAutomation")} danger busy={remove.isPending}>
+        <p>{t("automations.deleteBody")}</p>
+      </ConfirmDialog>
+    </li>
+  );
+}

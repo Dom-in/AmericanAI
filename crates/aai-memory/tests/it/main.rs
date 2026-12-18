@@ -4,8 +4,10 @@ mod context;
 mod dedupe;
 mod lessons;
 mod lifecycle;
+mod listing;
 mod maintenance;
 mod search;
+mod semantic;
 mod transfer;
 
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};

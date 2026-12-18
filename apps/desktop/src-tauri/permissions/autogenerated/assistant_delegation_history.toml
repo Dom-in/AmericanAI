@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-delegation-history"
+description = "Enables the assistant_delegation_history command without any pre-configured scope."
+commands.allow = ["assistant_delegation_history"]
+
+[[permission]]
+identifier = "deny-assistant-delegation-history"
+description = "Denies the assistant_delegation_history command without any pre-configured scope."
+commands.deny = ["assistant_delegation_history"]

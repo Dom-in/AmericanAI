@@ -1,0 +1,237 @@
+//! Classifying direct invocations and scripts.
+
+use super::args::*;
+use super::*;
+
+impl ShellPolicy {
+    /// Classify a direct `program` + `args` invocation run in a directory
+    /// described by `project`.
+    pub fn classify_direct(
+        &self,
+        program: &str,
+        args: &[String],
+        project: &ProjectFacts,
+    ) -> CommandClass {
+        let Some(name) = normalise_program(program) else {
+            return CommandClass::Unrestricted {
+                reason: "an explicit program path is not on the allowlist".into(),
+            };
+        };
+        if self.denied_programs.contains(&name) {
+            return CommandClass::Denied {
+                reason: format!("{name} is on the command deny list"),
+            };
+        }
+        let Some(rule) = self.allowed.iter().find(|r| r.program == name) else {
+            return CommandClass::Unrestricted {
+                reason: format!("{name} is not on the command allowlist"),
+            };
+        };
+        if let Some(reason) = self.unrestricted_use(&name, rule, args) {
+            return CommandClass::Unrestricted { reason };
+        }
+        if let Some(reason) = self.non_routine_use(&name, rule, args) {
+            return CommandClass::NeedsApproval { reason };
+        }
+        if let Some(arg) = args.iter().find(|a| points_outside(a)) {
+            return CommandClass::NeedsApproval {
+                reason: format!("argument `{arg}` of {name} points outside the workspace"),
+            };
+        }
+        let after_toolchain = match args.first() {
+            Some(first) if first.starts_with('+') => &args[1..],
+            _ => args,
+        };
+        let is_info = |arg: &String| rule.info_args.iter().any(|i| i.eq_ignore_ascii_case(arg));
+        let info_only = matches!(after_toolchain, [only] if is_info(only));
+        if let Some(reason) = project.hazard_for(&name, info_only) {
+            return CommandClass::NeedsApproval {
+                reason: reason.to_string(),
+            };
+        }
+        CommandClass::Allowlisted
+    }
+
+    /// Uses that need `shell.unrestricted`: non-allowlisted subcommands,
+    /// installs/publishes/credentials, inline code, global scope.
+    fn unrestricted_use(&self, name: &str, rule: &ProgramRule, args: &[String]) -> Option<String> {
+        let first = args.first().map(|a| a.to_lowercase());
+        if let Some(allowed) = &rule.allowed_subcommands {
+            match &first {
+                Some(sub) if allowed.contains(sub) => {}
+                Some(sub) => {
+                    return Some(format!("`{name} {sub}` is not an allowlisted subcommand"));
+                }
+                None => return Some(format!("`{name}` without a subcommand is not allowlisted")),
+            }
+        }
+        // The subcommand is normally the first argument that is not a flag
+        // (`cargo +nightly install`). When flags come first, which positional
+        // is the subcommand depends on which flags take values, so every
+        // positional argument is checked.
+        let positionals: Vec<String> = args
+            .iter()
+            .map(|a| a.to_lowercase())
+            .filter(|a| !a.starts_with('-') && !a.starts_with('+'))
+            .collect();
+        let flags_first = args
+            .iter()
+            .take_while(|a| a.starts_with('-') || a.starts_with('+'))
+            .any(|a| a.starts_with('-'));
+        let checked = if flags_first {
+            &positionals[..]
+        } else {
+            &positionals[..positionals.len().min(1)]
+        };
+        if let Some(sub) = checked
+            .iter()
+            .find(|s| rule.elevated_subcommands.contains(s))
+        {
+            return Some(format!(
+                "`{name} {sub}` installs, publishes, runs downloaded packages or changes credentials"
+            ));
+        }
+        if let Some(arg) = args
+            .iter()
+            .find(|a| rule.elevated_args.iter().any(|flag| flag_hits(a, flag)))
+        {
+            return Some(format!("argument `{arg}` of {name} is not allowlisted"));
+        }
+        if is_python(name) {
+            return python_elevation(args);
+        }
+        None
+    }
+
+    /// Why a call that is not unrestricted is still not routine.
+    fn non_routine_use(&self, name: &str, rule: &ProgramRule, args: &[String]) -> Option<String> {
+        if let [only] = args
+            && rule.info_args.iter().any(|i| i.eq_ignore_ascii_case(only))
+        {
+            return None;
+        }
+        // rustup toolchain selector, only as the very first argument.
+        let mut rest = args;
+        if let Some(first) = args.first()
+            && first.starts_with('+')
+        {
+            if !(matches!(name, "cargo" | "rustc" | "rustfmt") && plain_toolchain_name(first)) {
+                return Some(format!("`{first}` is not a plain toolchain name"));
+            }
+            rest = &args[1..];
+            if let [only] = rest
+                && rule.info_args.iter().any(|i| i.eq_ignore_ascii_case(only))
+            {
+                return None;
+            }
+        }
+        if let Some(arg) = rest.iter().find(|a| a.starts_with('+')) {
+            return Some(format!("argument `{arg}` of {name} is not routine"));
+        }
+        match &rule.routine {
+            Routine::Any => {}
+            Routine::InfoOnly => {
+                return Some(format!(
+                    "`{}` can execute project or downloaded code; only version and help queries of {name} are routine",
+                    preview(name, args)
+                ));
+            }
+            Routine::Subcommands(list) => {
+                let trusted_build = self.trust_project_builds && name == "cargo";
+                match rest.first().map(|a| a.to_lowercase()) {
+                    Some(sub)
+                        if list.contains(&sub)
+                            || (trusted_build
+                                && PROJECT_BUILD_SUBCOMMANDS.contains(&sub.as_str())) => {}
+                    Some(sub) if sub.starts_with('-') => {
+                        return Some(format!(
+                            "`{}`: a flag before the subcommand is not routine",
+                            preview(name, args)
+                        ));
+                    }
+                    Some(sub) => {
+                        return Some(format!(
+                            "`{name} {sub}` can build, run, test or install project or downloaded code"
+                        ));
+                    }
+                    None => return Some(format!("`{name}` without a subcommand is not routine")),
+                }
+            }
+        }
+        if let Some(allowed) = &rule.routine_flags
+            && let Some(flag) = rest
+                .iter()
+                .skip(1)
+                .take_while(|a| *a != "--")
+                .filter(|a| a.starts_with('-'))
+                .find(|a| !allowed.iter().any(|f| flag_is(a, f)))
+        {
+            return Some(format!("flag `{flag}` of {name} is not routine"));
+        }
+        if let Some(arg) = rest
+            .iter()
+            .find(|a| rule.approval_args.iter().any(|flag| flag_hits(a, flag)))
+        {
+            return Some(format!("argument `{arg}` of {name} is not routine"));
+        }
+        None
+    }
+
+    /// Classify a shell script. Only a *simple command line* - bare words
+    /// separated by spaces, no quoting, piping, chaining, variables or
+    /// redirection - can be allowlisted, because only then is the program
+    /// that runs certain to be the one that was checked. Everything else is
+    /// arbitrary script and needs the unrestricted permission.
+    pub fn classify_script(&self, script: &str, project: &ProjectFacts) -> CommandClass {
+        if let Some(word) = script_words(script).find(|w| self.denied_programs.contains(w)) {
+            return CommandClass::Denied {
+                reason: format!("{word} is on the command deny list"),
+            };
+        }
+        match simple_command(script) {
+            Some((program, args)) => self.classify_direct(&program, &args, project),
+            None => CommandClass::Unrestricted {
+                reason:
+                    "shell scripts with quoting, pipes, chaining or variables are not allowlisted"
+                        .into(),
+            },
+        }
+    }
+}
+
+pub(super) fn preview(name: &str, args: &[String]) -> String {
+    let mut text = std::iter::once(name)
+        .chain(args.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(" ");
+    if text.chars().count() > 120 {
+        text = text.chars().take(120).collect::<String>() + "...";
+    }
+    text
+}
+
+/// Split a script into a program and arguments if, and only if, it contains
+/// nothing a shell would interpret.
+pub fn simple_command(script: &str) -> Option<(String, Vec<String>)> {
+    const SHELL_SYNTAX: &[char] = &[
+        ';', '|', '&', '$', '(', ')', '{', '}', '<', '>', '`', '"', '\'', '@', '#', ',', '%', '*',
+        '?', '[', ']', '!', '~',
+    ];
+    if script
+        .chars()
+        .any(|c| c.is_control() || SHELL_SYNTAX.contains(&c))
+    {
+        return None;
+    }
+    let mut words = script.split_whitespace().map(str::to_string);
+    let program = words.next()?;
+    Some((program, words.collect()))
+}
+
+/// Lowercased command-like words of a script, extensions stripped, for the deny list.
+pub(super) fn script_words(script: &str) -> impl Iterator<Item = String> + '_ {
+    script
+        .split(|c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_' | '.')))
+        .filter(|w| !w.is_empty())
+        .filter_map(normalise_program)
+}

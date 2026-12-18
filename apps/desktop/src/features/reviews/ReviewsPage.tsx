@@ -6,10 +6,12 @@ import { Avatar, RiskMark } from "@/components/work";
 import { Badge, Button, EmptyState, ErrorState, Kbd, Page, Panel, Skeleton, Switch } from "@/components/ui";
 import { api, type ApprovalOutcome, type ApprovalView, type TaskView } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
-import { formatRelative, humanize, plural } from "@/lib/format";
+import { formatRelative, humanize } from "@/lib/format";
 import { useApprovalsDecided, useApprovalsPending, useReviewsPending } from "@/lib/queries";
+import { focusProgrammatically } from "@/lib/focusReturn";
 import { toast } from "@/lib/toast";
 import { prettyArguments } from "@/lib/work";
+import { t as tt, tr } from "@/lib/i18n";
 
 export function ReviewsPage() {
   const approvals = useApprovalsPending();
@@ -24,18 +26,18 @@ export function ReviewsPage() {
   };
 
   return (
-    <Page title="Reviews" description="What is waiting for your decision: actions an employee may not take alone, and finished work to check.">
-      <section ref={cards} aria-label="Approvals" className="stack">
+    <Page title={tt("reviews.title")} description={tt("reviews.description")}>
+      <section ref={cards} aria-label={tt("reviews.approvals")} className="stack">
         <header className="section-head">
-          <h2>Approvals</h2>
+          <h2 id="approvals-heading">{tt("reviews.approvals")}</h2>
           {approvals.data && approvals.data.length > 0 && (
             <span className="faint key-legend">
               <Kbd>J</Kbd>
-              <Kbd>K</Kbd> move · <Kbd>A</Kbd> allow once · <Kbd>D</Kbd> deny
+              <Kbd>K</Kbd> {tt("reviews.keyMove")} · <Kbd>Alt+A</Kbd> {tt("reviews.keyAllow")} · <Kbd>D</Kbd> {tt("reviews.keyDeny")}
             </span>
           )}
         </header>
-        {approvals.error && <ErrorState error={approvals.error} title="Approvals could not be loaded" onRetry={() => void approvals.refetch()} />}
+        {approvals.error && <ErrorState error={approvals.error} title={tt("reviews.approvalsFailed")} onRetry={() => void approvals.refetch()} />}
         {approvals.isPending && (
           <div className="panel">
             <Skeleton />
@@ -43,8 +45,8 @@ export function ReviewsPage() {
         )}
         {approvals.data && approvals.data.length === 0 && (
           <div className="panel">
-            <EmptyState compact icon={ShieldCheck} title="Nothing is waiting for approval">
-              <p>When an employee wants to do something its company's policy does not let it do alone, the exact action appears here and nothing runs until you decide.</p>
+            <EmptyState compact icon={ShieldCheck} title={tt("reviews.noApprovals")}>
+              <p>{tt("reviews.noApprovalsBody")}</p>
             </EmptyState>
           </div>
         )}
@@ -53,11 +55,11 @@ export function ReviewsPage() {
         ))}
       </section>
 
-      <section aria-label="Work to review" className="stack">
+      <section aria-label={tt("reviews.workToReview")} className="stack">
         <header className="section-head">
-          <h2>Work to review</h2>
+          <h2>{tt("reviews.workToReview")}</h2>
         </header>
-        {reviews.error && <ErrorState error={reviews.error} title="Reviews could not be loaded" onRetry={() => void reviews.refetch()} />}
+        {reviews.error && <ErrorState error={reviews.error} title={tt("reviews.reviewsFailed")} onRetry={() => void reviews.refetch()} />}
         {reviews.isPending && (
           <div className="panel">
             <Skeleton />
@@ -65,8 +67,8 @@ export function ReviewsPage() {
         )}
         {reviews.data && reviews.data.length === 0 && (
           <div className="panel">
-            <EmptyState compact icon={ClipboardCheck} title="No work is waiting for review">
-              <p>When an employee hands in a task that has acceptance criteria, it stops here until you have checked each one.</p>
+            <EmptyState compact icon={ClipboardCheck} title={tt("reviews.noReviews")}>
+              <p>{tt("reviews.noReviewsBody")}</p>
             </EmptyState>
           </div>
         )}
@@ -76,7 +78,7 @@ export function ReviewsPage() {
       </section>
 
       {(decided.data ?? []).length > 0 && (
-        <Panel title="Recently decided" flush>
+        <Panel title={tt("reviews.recentlyDecided")} flush>
           <ul className="fact-list">
             {(decided.data ?? []).map((a) => (
               <li key={a.request.id}>
@@ -85,9 +87,9 @@ export function ReviewsPage() {
                 </span>
                 <span className="row-actions">
                   <span className="faint">
-                    {a.employee_name ?? "Unknown employee"} · {a.request.decided_at ? formatRelative(a.request.decided_at) : ""}
+                    {a.employee_name ?? tt("reviews.unknownEmployee")} · {a.request.decided_at ? formatRelative(a.request.decided_at) : ""}
                   </span>
-                  <Badge tone={a.request.status === "rejected" ? "danger" : "ok"}>{a.request.status === "executed" ? "Allowed and run" : humanize(a.request.status)}</Badge>
+                  <Badge tone={a.request.status === "rejected" ? "danger" : "ok"}>{a.request.status === "executed" ? tt("reviews.allowedAndRun") : tr(`reviews.reqStatus.${a.request.status}`, humanize(a.request.status))}</Badge>
                 </span>
               </li>
             ))}
@@ -99,43 +101,67 @@ export function ReviewsPage() {
 }
 
 function reportOutcome(outcome: ApprovalOutcome, approved: boolean) {
-  const continued = outcome.resumed ? "The employee is continuing with the result." : `The run was not continued: ${outcome.not_resumed_reason ?? "no reason given"}.`;
+  const continued = outcome.resumed ? tt("reviews.continuing") : tt("reviews.notContinued", { reason: outcome.not_resumed_reason ?? tt("reviews.noReason") });
   if (!approved) {
-    toast("info", "Denied. The action did not run.", continued);
+    toast("info", tt("reviews.deniedToast"), continued);
     return;
   }
   const result = outcome.result;
-  if (result && result.status !== "success") toast("error", `Allowed, but ${outcome.request.tool} did not succeed`, `${result.error?.message ?? result.content} ${continued}`);
-  else toast("success", `Allowed. ${outcome.request.tool} ran once.`, continued);
+  if (result && result.status !== "success") toast("error", tt("reviews.allowedFailed", { tool: outcome.request.tool }), `${result.error?.message ?? result.content} ${continued}`);
+  else toast("success", tt("reviews.allowedRan", { tool: outcome.request.tool }), continued);
+}
+
+/**
+ * Where focus goes once a decision removes this card: the next card, else the previous one,
+ * else the Approvals heading. Chosen before the card disappears.
+ */
+function focusAfterDecision(card: HTMLElement | null): () => void {
+  const all = [...document.querySelectorAll<HTMLElement>("[data-approval]")];
+  const i = card ? all.indexOf(card) : -1;
+  const next = i >= 0 ? (all[i + 1] ?? all[i - 1] ?? null) : null;
+  return () => {
+    if (card?.isConnected && card.contains(document.activeElement)) return;
+    if (next?.isConnected) next.focus();
+    else {
+      const heading = document.getElementById("approvals-heading");
+      if (heading) focusProgrammatically(heading);
+    }
+  };
 }
 
 function ApprovalCard({ view, onStep }: { view: ApprovalView; onStep: (from: HTMLElement, delta: number) => void }) {
   const client = useQueryClient();
   const r = view.request;
+  const cardRef = useRef<HTMLElement>(null);
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState("");
   const decide = useMutation({
     mutationFn: (approve: boolean) => (approve ? api.approvalApprove(r.id, null) : api.approvalReject(r.id, reason.trim() || null)),
-    onSuccess: (outcome, approve) => {
+    onSuccess: async (outcome, approve) => {
+      const refocus = focusAfterDecision(cardRef.current);
       reportOutcome(outcome, approve);
-      for (const key of [queryKeys.approvals, queryKeys.work, queryKeys.tasks]) void client.invalidateQueries({ queryKey: key });
+      await Promise.all([queryKeys.approvals, queryKeys.work, queryKeys.tasks].map((key) => client.invalidateQueries({ queryKey: key })));
+      refocus();
     },
   });
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     // Only when the card itself has focus: typing a reason must not trigger a decision.
-    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey || decide.isPending) return;
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || decide.isPending) return;
     const key = e.key.toLowerCase();
-    if (key === "j") onStep(e.currentTarget, 1);
+    // Allowing runs a real action, so it needs Alt: a stray key or a dictated word must not approve.
+    if (e.altKey) {
+      if (key !== "a") return;
+      decide.mutate(true);
+    } else if (key === "j") onStep(e.currentTarget, 1);
     else if (key === "k") onStep(e.currentTarget, -1);
-    else if (key === "a") decide.mutate(true);
     else if (key === "d") setDenying(true);
     else return;
     e.preventDefault();
   };
 
   return (
-    <article className="approval-card" data-approval tabIndex={0} onKeyDown={onKeyDown} aria-label={`Approval request from ${view.employee_name ?? "an employee"}: ${r.summary}`}>
+    <article ref={cardRef} className="approval-card" data-approval tabIndex={0} aria-keyshortcuts="Alt+A D J K" onKeyDown={onKeyDown} aria-label={tt("reviews.requestFrom", { name: view.employee_name ?? tt("reviews.anEmployee"), summary: r.summary })}>
       <header className="approval-who">
         <Avatar name={view.employee_name ?? "?"} />
         <div className="approval-who-text">
@@ -145,22 +171,21 @@ function ApprovalCard({ view, onStep }: { view: ApprovalView; onStep: (from: HTM
                 {view.employee_name}
               </Link>
             ) : (
-              "Unknown employee"
+              tt("reviews.unknownEmployee")
             )}{" "}
-            <span className="muted">wants to use</span> <span className="mono">{r.tool}</span>
+            <span className="muted">{tt("reviews.wantsToUse")}</span> <span className="mono">{r.tool}</span>
           </strong>
           <small className="muted">
             {[view.employee_title, view.company_name].filter(Boolean).join(" · ")}
             {r.task_id && (
               <>
-                {" · for "}
+                {` · ${tt("reviews.for")} `}
                 <Link to={`/tasks/${r.task_id}`} className="link-btn">
-                  {view.task_title ?? "a task"}
+                  {view.task_title ?? tt("reviews.aTask")}
                 </Link>
               </>
             )}
-            {" · asked "}
-            {formatRelative(r.created_at)}
+            {` · ${tt("reviews.asked", { when: formatRelative(r.created_at) })}`}
           </small>
         </div>
         <RiskMark risk={r.risk} />
@@ -169,28 +194,23 @@ function ApprovalCard({ view, onStep }: { view: ApprovalView; onStep: (from: HTM
       <p className="approval-summary selectable">{r.summary}</p>
       <div className="approval-action">
         <div className="approval-action-head">
-          <span>Exactly what will run</span>
-          <span className="faint">{r.effect === "read" ? "Reads only" : r.effect === "write" ? "Changes files or data" : "Reaches outside this machine"}</span>
+          <span>{tt("reviews.exactlyWhat")}</span>
+          <span className="faint">{r.effect === "read" ? tt("reviews.effectRead") : r.effect === "write" ? tt("reviews.effectWrite") : tt("reviews.effectNetwork")}</span>
         </div>
         <pre className="code-plain selectable">{prettyArguments(r.arguments)}</pre>
         <div className="approval-cwd">
-          <span className="faint">Working folder</span> <span className="mono selectable">{r.workspace_root || "none"}</span>
+          <span className="faint">{tt("reviews.workingFolder")}</span> <span className="mono selectable">{r.workspace_root || tt("reviews.noneLower")}</span>
         </div>
       </div>
       <p className="muted approval-why">
-        Asked because{" "}
-        {view.policy === "always_ask"
-          ? "this company's policy asks you before every action that changes something."
-          : view.policy === "ask_for_high_risk"
-            ? "this company's policy asks you before high-risk actions."
-            : "the action is above what this employee may decide alone."}{" "}
-        Allowing runs it once with exactly these arguments; a later request asks again.
+        {tt(view.policy === "always_ask" ? "reviews.why.always_ask" : view.policy === "ask_for_high_risk" ? "reviews.why.ask_for_high_risk" : "reviews.why.authority")}{" "}
+        {tt("reviews.allowingRunsOnce")}
       </p>
 
-      {decide.error && <ErrorState compact error={decide.error} title="The decision could not be recorded" />}
+      {decide.error && <ErrorState compact error={decide.error} title={tt("reviews.decisionFailed")} />}
       {denying && (
         <label className="approval-reason">
-          <span>Reason (optional, the employee is told)</span>
+          <span>{tt("reviews.reasonLabel")}</span>
           <input
             className="input"
             value={reason}
@@ -210,19 +230,19 @@ function ApprovalCard({ view, onStep }: { view: ApprovalView; onStep: (from: HTM
         {denying ? (
           <>
             <Button variant="ghost" onClick={() => setDenying(false)}>
-              Back
+              {tt("common.back")}
             </Button>
             <Button variant="danger" onClick={() => decide.mutate(false)} busy={decide.isPending}>
-              Deny
+              {tt("reviews.deny")}
             </Button>
           </>
         ) : (
           <>
             <Button onClick={() => setDenying(true)} disabled={decide.isPending}>
-              Deny
+              {tt("reviews.deny")}
             </Button>
             <Button variant="primary" onClick={() => decide.mutate(true)} busy={decide.isPending}>
-              Allow once
+              {tt("reviews.allowOnce")}
             </Button>
           </>
         )}
@@ -246,14 +266,14 @@ function ReviewCard({ view }: { view: TaskView }) {
   const complete = useMutation({
     mutationFn: () => api.reviewComplete(task.id, [...checked].map((index) => ({ index }))),
     onSuccess: (done) => {
-      toast("success", "Task completed", done.title);
+      toast("success", tt("reviews.taskCompleted"), done.title);
       refresh();
     },
   });
   const sendBack = useMutation({
     mutationFn: () => api.reviewSendBack(task.id, feedback, restart),
     onSuccess: (sent) => {
-      toast("info", "Sent back", restart ? `${view.assignee?.name ?? "The employee"} is working on "${sent.title}" again.` : sent.title);
+      toast("info", tt("reviews.sentBack"), restart ? tt("reviews.workingAgain", { name: view.assignee?.name ?? tt("reviews.theEmployee"), title: sent.title }) : sent.title);
       refresh();
     },
   });
@@ -271,22 +291,22 @@ function ReviewCard({ view }: { view: TaskView }) {
             </Link>
           </strong>
           <small className="muted">
-            Handed in by {view.assignee?.name ?? "an unknown employee"} · {view.company_name} · {formatRelative(task.updated_at)}
+            {tt("reviews.handedInBy", { name: view.assignee?.name ?? tt("reviews.anUnknownEmployee") })} · {view.company_name} · {formatRelative(task.updated_at)}
           </small>
         </div>
       </header>
 
-      {result?.summary ? <p className="prose selectable">{result.summary}</p> : <p className="muted">The employee handed this in without a summary.</p>}
+      {result?.summary ? <p className="prose selectable">{result.summary}</p> : <p className="muted">{tt("reviews.noSummary")}</p>}
       {view.runs[0] && (
         <p>
           <Link to={`/agents/${view.runs[0].id}`} className="link-btn">
-            Read the full run
+            {tt("reviews.readFullRun")}
           </Link>
         </p>
       )}
 
       {criteria.length === 0 ? (
-        <p className="muted">This task has no acceptance criteria, so there is nothing to tick: completing it accepts the work as it is.</p>
+        <p className="muted">{tt("reviews.noCriteria")}</p>
       ) : (
         <ul className="review-criteria">
           {criteria.map((c, i) => {
@@ -311,11 +331,11 @@ function ReviewCard({ view }: { view: TaskView }) {
                   <span className="selectable">{c}</span>
                 </label>
                 <small className="criteria-state">
-                  {!problem ? "Already has passing evidence" : problem.problem === "failing_evidence" ? "The evidence recorded says this is not met. Tick it only if you have checked it yourself." : "No evidence recorded. Tick it once you have checked it yourself."}
+                  {!problem ? tt("reviews.hasEvidence") : problem.problem === "failing_evidence" ? tt("reviews.failingEvidence") : tt("reviews.noEvidence")}
                 </small>
                 {evidence.map((e, j) => (
                   <small key={j} className="criteria-evidence selectable">
-                    {humanize(e.kind)} · {e.passed ? "passed" : "failed"} · {e.verified_by ? "from an employee" : "from you"} · {e.description}
+                    {tr(`reviews.evidenceKind.${e.kind}`, humanize(e.kind))} · {e.passed ? tt("reviews.passed") : tt("reviews.failed")} · {e.verified_by ? tt("reviews.fromEmployee") : tt("reviews.fromYou")} · {e.description}
                   </small>
                 ))}
               </li>
@@ -324,35 +344,35 @@ function ReviewCard({ view }: { view: TaskView }) {
         </ul>
       )}
 
-      {complete.error && <ErrorState compact error={complete.error} title="The task could not be completed" />}
-      {sendBack.error && <ErrorState compact error={sendBack.error} title="The work could not be sent back" />}
+      {complete.error && <ErrorState compact error={complete.error} title={tt("reviews.completeFailed")} />}
+      {sendBack.error && <ErrorState compact error={sendBack.error} title={tt("reviews.sendBackFailed")} />}
       {sendingBack && (
         <div className="review-sendback">
           <label className="approval-reason">
-            <span>What needs to change</span>
+            <span>{tt("reviews.whatNeedsToChange")}</span>
             <textarea className="textarea" rows={3} value={feedback} autoFocus onChange={(e) => setFeedback(e.target.value)} />
           </label>
-          <Switch checked={restart} onChange={setRestart} label="Start work again straight away" />
+          <Switch checked={restart} onChange={setRestart} label={tt("reviews.startAgain")} />
         </div>
       )}
       <footer className="approval-actions">
         {sendingBack ? (
           <>
             <Button variant="ghost" onClick={() => setSendingBack(false)}>
-              Back
+              {tt("common.back")}
             </Button>
             <Button variant="primary" onClick={() => sendBack.mutate()} busy={sendBack.isPending} disabled={!feedback.trim()}>
-              Send back
+              {tt("reviews.sendBack")}
             </Button>
           </>
         ) : (
           <>
-            {outstanding > 0 && <span className="muted">{plural(outstanding, "criterion", "criteria")} still to check</span>}
+            {outstanding > 0 && <span className="muted">{tt("reviews.stillToCheck", { count: outstanding })}</span>}
             <Button onClick={() => setSendingBack(true)} disabled={complete.isPending}>
-              Send back
+              {tt("reviews.sendBack")}
             </Button>
             <Button variant="primary" onClick={() => complete.mutate()} busy={complete.isPending} disabled={outstanding > 0}>
-              {criteria.length > 0 ? "Mark verified and complete" : "Accept and complete"}
+              {criteria.length > 0 ? tt("reviews.markVerified") : tt("reviews.acceptComplete")}
             </Button>
           </>
         )}

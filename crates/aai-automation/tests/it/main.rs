@@ -2,8 +2,12 @@
 //! temporary-file) database, a recording executor and a manual clock.
 
 mod approvals;
+mod caps;
 mod events;
 mod execution;
+mod health;
+mod precheck_faults;
+mod prechecks;
 mod recovery;
 mod scheduling;
 mod webhooks;

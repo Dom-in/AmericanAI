@@ -1,0 +1,32 @@
+/* Budget meters and small layout pieces. Design tokens only. */
+.budget-meter {
+  position: relative;
+  block-size: var(--s1);
+  min-inline-size: calc(var(--s6) * 2);
+  border-radius: var(--r-full);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.budget-meter-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: var(--r-full);
+  background: var(--ok);
+}
+.budget-meter.tone-warn .budget-meter-fill {
+  background: var(--warn);
+}
+.budget-meter.tone-danger .budget-meter-fill {
+  background: var(--danger);
+}
+.budget-choices {
+  display: grid;
+  gap: var(--s2);
+}
+fieldset.budget-choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}

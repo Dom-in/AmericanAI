@@ -83,8 +83,11 @@ Rules for the command layer:
    session and passes its `Actor` to `AppCore`, which calls
    `SecurityService::decide_approval` (authorise, audit) before the approval store is
    touched. An `Actor::Employee` or `Actor::System` is refused. This build has one local
-   owner without an app lock: the owner account is created on first run and an unlocked
-   session is opened at startup (there is no sign-in screen yet). Engaging the emergency
+   owner: the owner account is created on first run and a session is opened at startup.
+   The owner can turn on an app lock with a password (Settings); then the app opens on
+   the lock screen, locks itself after the chosen idle time (a webview timer, with the
+   session also expiring in the backend), and every command except the session and lock
+   commands is refused while it is locked (`src-tauri/src/gate.rs`). Engaging the emergency
    stop is recorded in the audit trail; releasing it is authorised and recorded.
    `review_complete` and `review_send_back` work the same way: the session's actor is
    authorised for `task.update` on the task and the review is recorded in the audit trail
@@ -100,7 +103,7 @@ Rust (`account_id`); fields inside structs keep their Rust names.
 ```
 main.tsx                 providers (React Query, HashRouter), style imports
 app/                     the shell
-  nav.ts                 ALL 27 areas (id, path, label, icon, hub, status, phase, description) and the hubs
+  nav.ts                 ALL 31 areas (id, path, label, icon, hub, status, phase, description) and the hubs
   routes.tsx             routes of live areas
   AppShell.tsx           frame: title bar, sidebar, content, status bar, palette, toasts
   TitleBar.tsx           brand, command search, notifications bell, STOP control, window controls
@@ -148,8 +151,23 @@ Live areas beyond phase 1, each on real records only:
 | Task Board | `/board` | Kanban; pointer drag or the card's Move menu; refused moves stay put and show the reason; moving a task an employee is working on asks first |
 | Agents | `/agents`, `/agents/:id` | runs working, held up (with reason and retry) and finished; one run's notes, handovers, tool calls and transcript |
 | Reviews | `/reviews` | approval cards (Deny / Allow once, keys J K A D); finished work checked against its criteria, completed or sent back |
+| Projects | `/projects` | bodies of work with objectives, milestones and tasks; progress counted from the tasks |
+| Planning | `/planning` | the CEO drafts a plan for an objective from the real roster and open work; nothing is created until the owner approves |
+| Automations | `/workflows` | templates whose steps this build can run; create (off until switched on), run now, history, held runs to approve or cancel |
+| MCP Servers | `/mcp` | add a local or remote server (untrusted), approve launch, list and approve tools, approve for employees; changes to a running server need a restart |
+| Skills | `/skills` | installed skill packages (built-ins), switch on or off; which companies and employees may use each |
+| Reports | `/reports` | figures computed from records for a period (requests, costs, task outcomes, events); copy as Markdown |
+| Audit Log | `/audit` | the tamper-evident audit trail, filterable, with chain verification |
+| Backups | `/backups` | encrypted backups now or on a schedule, verify, export, restore (confirmed, with a safety backup first) |
 
-Home shows the briefing (needs you, then in progress); the status bar shows employees
+The Employees page also has a **Map** view: the company drawn around its lead, each
+person with their status colour, model (only when a run reports one) and open tasks,
+with company-wide Start and Stop (both audited). Employee profiles show what they
+learned from reviews (lessons, deletable) and the MCP tools and skills granted to them.
+
+Home and the AI Workspace have a collapsible **Today** panel: what needs you (approvals,
+reviews, blocked and failed work, runs waiting), what is in progress and what was
+finished today, each line linking to where you act. The status bar shows employees
 working and items waiting for you.
 
 ### Conventions

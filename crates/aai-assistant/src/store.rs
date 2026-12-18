@@ -14,29 +14,29 @@ pub(crate) fn db_err(e: sqlx::Error) -> CoreError {
     CoreError::Storage(e.to_string())
 }
 
-fn corrupt(what: &str, e: impl std::fmt::Display) -> CoreError {
+pub(crate) fn corrupt(what: &str, e: impl std::fmt::Display) -> CoreError {
     CoreError::Internal(format!("stored {what} is unreadable: {e}"))
 }
 
-fn parse<T: FromStr>(what: &str, s: &str) -> CoreResult<T>
+pub(crate) fn parse<T: FromStr>(what: &str, s: &str) -> CoreResult<T>
 where
     T::Err: std::fmt::Display,
 {
     T::from_str(s).map_err(|e| corrupt(what, e))
 }
 
-fn parse_opt<T: FromStr>(what: &str, s: Option<String>) -> CoreResult<Option<T>>
+pub(crate) fn parse_opt<T: FromStr>(what: &str, s: Option<String>) -> CoreResult<Option<T>>
 where
     T::Err: std::fmt::Display,
 {
     s.map(|s| parse(what, &s)).transpose()
 }
 
-fn time(s: &str) -> CoreResult<DateTime<Utc>> {
+pub(crate) fn time(s: &str) -> CoreResult<DateTime<Utc>> {
     parse_ts(s).map_err(|e| corrupt("timestamp", e))
 }
 
-fn time_opt(s: Option<String>) -> CoreResult<Option<DateTime<Utc>>> {
+pub(crate) fn time_opt(s: Option<String>) -> CoreResult<Option<DateTime<Utc>>> {
     s.map(|s| time(&s)).transpose()
 }
 
@@ -132,7 +132,7 @@ fn message_row(r: &SqliteRow) -> CoreResult<AssistantMessage> {
     })
 }
 
-fn delegation_row(r: &SqliteRow) -> CoreResult<Delegation> {
+pub(crate) fn delegation_row(r: &SqliteRow) -> CoreResult<Delegation> {
     Ok(Delegation {
         id: parse("delegation id", r.get::<&str, _>("id"))?,
         conversation_id: parse("conversation id", r.get::<&str, _>("conversation_id"))?,
@@ -165,7 +165,7 @@ fn proposal_row(r: &SqliteRow) -> CoreResult<Proposal> {
     })
 }
 
-async fn insert_message<'e, E>(
+pub(crate) async fn insert_message<'e, E>(
     exec: E,
     conversation: ConversationId,
     m: NewMessage,
@@ -210,6 +210,10 @@ where
 impl Store {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
+    }
+
+    pub(crate) fn pool(&self) -> &SqlitePool {
+        &self.pool
     }
 
     // --- conversations -------------------------------------------------
@@ -268,7 +272,7 @@ impl Store {
         m: NewMessage,
         at: DateTime<Utc>,
     ) -> CoreResult<AssistantMessage> {
-        let mut tx = self.pool.begin().await.map_err(db_err)?;
+        let mut tx = aai_storage::begin_write(&self.pool).await.map_err(db_err)?;
         let msg = insert_message(&mut *tx, conversation, m, at).await?;
         touch(&mut tx, conversation, at).await?;
         tx.commit().await.map_err(db_err)?;
@@ -311,41 +315,6 @@ impl Store {
     }
 
     // --- delegations ---------------------------------------------------
-
-    /// Record a delegation and its confirmation message together.
-    pub async fn insert_delegation(
-        &self,
-        d: &Delegation,
-        confirmation: NewMessage,
-    ) -> CoreResult<AssistantMessage> {
-        let mut tx = self.pool.begin().await.map_err(db_err)?;
-        sqlx::query(concat!(
-            "INSERT INTO assistant_delegations (",
-            delegation_columns!(),
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        ))
-        .bind(d.id.to_string())
-        .bind(d.conversation_id.to_string())
-        .bind(d.request_message_id.map(|m| m.to_string()))
-        .bind(d.kind.as_str())
-        .bind(d.company_id.to_string())
-        .bind(&d.title)
-        .bind(&d.detail)
-        .bind(d.task_id.map(|t| t.to_string()))
-        .bind(d.plan_session_id.map(|p| p.to_string()))
-        .bind(&d.last_reported)
-        .bind(d.outcome.map(DelegationOutcome::as_str))
-        .bind(ts(d.created_at))
-        .bind(ts(d.updated_at))
-        .bind(d.closed_at.map(ts))
-        .execute(&mut *tx)
-        .await
-        .map_err(db_err)?;
-        let msg = insert_message(&mut *tx, d.conversation_id, confirmation, d.created_at).await?;
-        touch(&mut tx, d.conversation_id, d.created_at).await?;
-        tx.commit().await.map_err(db_err)?;
-        Ok(msg)
-    }
 
     pub async fn delegation(&self, id: DelegationId) -> CoreResult<Option<Delegation>> {
         sqlx::query(concat!(
@@ -430,7 +399,7 @@ impl Store {
         message: NewMessage,
         at: DateTime<Utc>,
     ) -> CoreResult<Option<AssistantMessage>> {
-        let mut tx = self.pool.begin().await.map_err(db_err)?;
+        let mut tx = aai_storage::begin_write(&self.pool).await.map_err(db_err)?;
         let changed = sqlx::query(
             "UPDATE assistant_delegations
              SET last_reported = ?, updated_at = ?,
@@ -459,34 +428,6 @@ impl Store {
     }
 
     // --- proposals -----------------------------------------------------
-
-    pub async fn insert_proposal(
-        &self,
-        p: &Proposal,
-        message: NewMessage,
-    ) -> CoreResult<AssistantMessage> {
-        let mut tx = self.pool.begin().await.map_err(db_err)?;
-        sqlx::query(concat!(
-            "INSERT INTO assistant_proposals (",
-            proposal_columns!(),
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-        ))
-        .bind(p.id.to_string())
-        .bind(p.conversation_id.to_string())
-        .bind(p.request_message_id.map(|m| m.to_string()))
-        .bind(serde_json::to_string(&p.actions).map_err(|e| CoreError::Internal(e.to_string()))?)
-        .bind(p.reason.as_str())
-        .bind(p.status.as_str())
-        .bind(ts(p.created_at))
-        .bind(p.decided_at.map(ts))
-        .execute(&mut *tx)
-        .await
-        .map_err(db_err)?;
-        let msg = insert_message(&mut *tx, p.conversation_id, message, p.created_at).await?;
-        touch(&mut tx, p.conversation_id, p.created_at).await?;
-        tx.commit().await.map_err(db_err)?;
-        Ok(msg)
-    }
 
     pub async fn proposal(&self, id: ProposalId) -> CoreResult<Option<Proposal>> {
         sqlx::query(concat!(
@@ -554,7 +495,7 @@ impl Store {
     }
 }
 
-async fn touch(
+pub(crate) async fn touch(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     conversation: ConversationId,
     at: DateTime<Utc>,
@@ -565,5 +506,59 @@ async fn touch(
         .execute(&mut **tx)
         .await
         .map_err(db_err)?;
+    Ok(())
+}
+
+/// Insert a delegation row (no message), inside the caller's transaction.
+pub(crate) async fn insert_delegation_row<'e, E>(exec: E, d: &Delegation) -> CoreResult<()>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+{
+    sqlx::query(concat!(
+        "INSERT INTO assistant_delegations (",
+        delegation_columns!(),
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ))
+    .bind(d.id.to_string())
+    .bind(d.conversation_id.to_string())
+    .bind(d.request_message_id.map(|m| m.to_string()))
+    .bind(d.kind.as_str())
+    .bind(d.company_id.to_string())
+    .bind(&d.title)
+    .bind(&d.detail)
+    .bind(d.task_id.map(|t| t.to_string()))
+    .bind(d.plan_session_id.map(|p| p.to_string()))
+    .bind(&d.last_reported)
+    .bind(d.outcome.map(DelegationOutcome::as_str))
+    .bind(ts(d.created_at))
+    .bind(ts(d.updated_at))
+    .bind(d.closed_at.map(ts))
+    .execute(exec)
+    .await
+    .map_err(db_err)?;
+    Ok(())
+}
+
+/// Insert a proposal row (no message), inside the caller's transaction.
+pub(crate) async fn insert_proposal_row<'e, E>(exec: E, p: &Proposal) -> CoreResult<()>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+{
+    sqlx::query(concat!(
+        "INSERT INTO assistant_proposals (",
+        proposal_columns!(),
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    ))
+    .bind(p.id.to_string())
+    .bind(p.conversation_id.to_string())
+    .bind(p.request_message_id.map(|m| m.to_string()))
+    .bind(serde_json::to_string(&p.actions).map_err(|e| CoreError::Internal(e.to_string()))?)
+    .bind(p.reason.as_str())
+    .bind(p.status.as_str())
+    .bind(ts(p.created_at))
+    .bind(p.decided_at.map(ts))
+    .execute(exec)
+    .await
+    .map_err(db_err)?;
     Ok(())
 }

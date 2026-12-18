@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ci-watch-settings-get"
+description = "Enables the ci_watch_settings_get command without any pre-configured scope."
+commands.allow = ["ci_watch_settings_get"]
+
+[[permission]]
+identifier = "deny-ci-watch-settings-get"
+description = "Denies the ci_watch_settings_get command without any pre-configured scope."
+commands.deny = ["ci_watch_settings_get"]

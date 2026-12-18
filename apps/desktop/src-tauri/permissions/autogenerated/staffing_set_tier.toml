@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-set-tier"
+description = "Enables the staffing_set_tier command without any pre-configured scope."
+commands.allow = ["staffing_set_tier"]
+
+[[permission]]
+identifier = "deny-staffing-set-tier"
+description = "Denies the staffing_set_tier command without any pre-configured scope."
+commands.deny = ["staffing_set_tier"]

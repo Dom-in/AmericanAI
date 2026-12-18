@@ -33,7 +33,7 @@ impl ModelRepo {
     /// Overrides are preserved across re-discovery.
     pub async fn sync(&self, account: AccountId, models: &[ModelInfo]) -> Result<(), StorageError> {
         let now = ts(aai_core::now());
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         sqlx::query("UPDATE models SET available = 0 WHERE account_id = ?")
             .bind(account.to_string())
             .execute(&mut *tx)

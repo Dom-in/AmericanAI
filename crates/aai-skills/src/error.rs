@@ -49,6 +49,14 @@ pub enum SkillError {
     #[error("cannot grant a permission the package did not request: {0}")]
     PermissionNotRequested(String),
 
+    /// A learned skill asked for more than the task it was learned from was permitted.
+    #[error("exceeds the permissions of the work it was learned from: {0}")]
+    ExceedsSource(String),
+
+    /// The actor may not do this (an AI employee approving, a device proposing, a role too low).
+    #[error("not permitted: {0}")]
+    NotPermitted(String),
+
     /// Approval was attempted without acknowledging serious scan findings.
     #[error("review required: {0}")]
     ReviewRequired(String),
@@ -137,10 +145,14 @@ impl From<SkillError> for CoreError {
             | SkillError::TooLarge { .. }
             | SkillError::Archive(_)
             | SkillError::LimitExceeded(_)
-            | SkillError::Invalid(_)
             | SkillError::Unsupported(_) => CoreError::Invalid(e.to_string()),
-            SkillError::Conflict(_) => CoreError::Conflict(e.to_string()),
+            // These share the core variant's prefix ("invalid input", "conflict"):
+            // pass the bare message so it is not shown twice.
+            SkillError::Invalid(message) => CoreError::Invalid(message),
+            SkillError::Conflict(message) => CoreError::Conflict(message),
             SkillError::PermissionNotRequested(_)
+            | SkillError::ExceedsSource(_)
+            | SkillError::NotPermitted(_)
             | SkillError::NotAvailable(_)
             | SkillError::Quarantined { .. } => CoreError::PermissionDenied(e.to_string()),
             SkillError::ReviewRequired(_) => CoreError::ApprovalRequired(e.to_string()),
@@ -152,3 +164,16 @@ impl From<SkillError> for CoreError {
 }
 
 pub type SkillResult<T> = Result<T, SkillError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn core_errors_do_not_repeat_the_prefix() {
+        let conflict = CoreError::from(SkillError::Conflict("already installed".into()));
+        assert_eq!(conflict.to_string(), "conflict: already installed");
+        let invalid = CoreError::from(SkillError::Invalid("bad version".into()));
+        assert_eq!(invalid.to_string(), "invalid input: bad version");
+    }
+}

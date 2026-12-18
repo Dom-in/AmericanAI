@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-run-get"
+description = "Enables the automation_run_get command without any pre-configured scope."
+commands.allow = ["automation_run_get"]
+
+[[permission]]
+identifier = "deny-automation-run-get"
+description = "Denies the automation_run_get command without any pre-configured scope."
+commands.deny = ["automation_run_get"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ext-agents-list"
+description = "Enables the ext_agents_list command without any pre-configured scope."
+commands.allow = ["ext_agents_list"]
+
+[[permission]]
+identifier = "deny-ext-agents-list"
+description = "Denies the ext_agents_list command without any pre-configured scope."
+commands.deny = ["ext_agents_list"]

@@ -46,7 +46,9 @@ pub struct LaunchSpec {
     pub args: Vec<String>,
     #[serde(default)]
     pub working_dir: Option<PathBuf>,
-    /// Added to (or overriding) the inherited environment.
+    /// Added to (or overriding) the child's environment. The child does not
+    /// inherit the app's environment: it starts from a short allow-list of
+    /// system variables (no API keys or tokens) and these entries.
     #[serde(default)]
     pub env: BTreeMap<String, String>,
     /// Redirect stdout/stderr into pipes and keep what the application prints.

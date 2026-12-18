@@ -8,6 +8,10 @@ use std::fmt;
 use std::str::FromStr;
 use uuid::Uuid;
 
+mod source;
+
+pub use source::*;
+
 /// Identifier of a memory. UUIDv7, like every other entity id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -185,88 +189,6 @@ impl fmt::Display for Kind {
     }
 }
 
-/// The sort of place a memory came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SourceKind {
-    Task,
-    Run,
-    Message,
-    Document,
-    Url,
-    User,
-}
-
-impl SourceKind {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Task => "task",
-            Self::Run => "run",
-            Self::Message => "message",
-            Self::Document => "document",
-            Self::Url => "url",
-            Self::User => "user",
-        }
-    }
-}
-
-/// Provenance. Every memory records where it came from, and the provenance of
-/// everything merged into it, so a claim can always be traced and re-checked.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Source {
-    pub kind: SourceKind,
-    /// Identifier of the origin: a task/run/message id, a document path, a URL,
-    /// or a description of the user action.
-    pub reference: String,
-    /// The exact words the memory was derived from, when available.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quote: Option<String>,
-}
-
-impl Source {
-    pub fn new(kind: SourceKind, reference: impl Into<String>) -> Self {
-        Self {
-            kind,
-            reference: reference.into(),
-            quote: None,
-        }
-    }
-
-    pub fn with_quote(mut self, quote: impl Into<String>) -> Self {
-        self.quote = Some(quote.into());
-        self
-    }
-
-    pub fn task(id: TaskId) -> Self {
-        Self::new(SourceKind::Task, id.to_string())
-    }
-
-    pub fn run(id: aai_core::id::RunId) -> Self {
-        Self::new(SourceKind::Run, id.to_string())
-    }
-
-    pub fn message(id: aai_core::id::MessageId) -> Self {
-        Self::new(SourceKind::Message, id.to_string())
-    }
-
-    pub fn document(path: impl Into<String>) -> Self {
-        Self::new(SourceKind::Document, path)
-    }
-
-    pub fn url(url: impl Into<String>) -> Self {
-        Self::new(SourceKind::Url, url)
-    }
-
-    pub fn user(reference: impl Into<String>) -> Self {
-        Self::new(SourceKind::User, reference)
-    }
-
-    /// Short citation used in rendered prompt blocks, e.g. `task 0192...`.
-    pub fn citation(&self) -> String {
-        format!("{} {}", self.kind.as_str(), self.reference)
-    }
-}
-
 /// A stored piece of knowledge.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Memory {
@@ -418,10 +340,22 @@ pub struct ListFilter {
     pub tags: Vec<String>,
     pub include_superseded: bool,
     pub include_expired: bool,
+    /// Rows to skip. Kept for compatibility: SQLite still reads every
+    /// skipped row, so deep pages get slower. Prefer `after`.
     pub offset: u32,
     /// 1 - 500.
     pub limit: u32,
+    /// Continue after the previous page ([`Page::next`]); keyset paging that
+    /// costs the same at any depth. Any `offset` is applied after it.
+    #[serde(default)]
+    pub after: Option<MemoryCursor>,
 }
+
+/// Where the next page of a listing starts. Opaque: take it from
+/// [`Page::next`] and hand it back in [`ListFilter::after`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct MemoryCursor(pub(crate) i64);
 
 impl Default for ListFilter {
     fn default() -> Self {
@@ -433,6 +367,7 @@ impl Default for ListFilter {
             include_expired: false,
             offset: 0,
             limit: 50,
+            after: None,
         }
     }
 }
@@ -445,6 +380,10 @@ pub struct Page {
     pub total: u64,
     pub offset: u32,
     pub limit: u32,
+    /// Pass as [`ListFilter::after`] for the next page; `None` when this
+    /// page is the last.
+    #[serde(default)]
+    pub next: Option<MemoryCursor>,
 }
 
 /// Lowercase, trim, drop empties, de-duplicate and sort tags.
@@ -464,48 +403,4 @@ where
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn scope_roundtrips_through_storage_parts() {
-        let scopes = [
-            Scope::Employee(EmployeeId::new()),
-            Scope::Department(DepartmentId::new()),
-            Scope::Company(CompanyId::new()),
-            Scope::Project(ProjectId::new()),
-            Scope::Task(TaskId::new()),
-            Scope::Shared(CompanyId::new()),
-        ];
-        for s in scopes {
-            assert_eq!(Scope::from_parts(s.level(), &s.id_string()), Some(s));
-        }
-        assert_eq!(
-            Scope::from_parts("galaxy", &Uuid::now_v7().to_string()),
-            None
-        );
-    }
-
-    #[test]
-    fn company_and_shared_scopes_are_distinct() {
-        let c = CompanyId::new();
-        assert_ne!(Scope::Company(c), Scope::Shared(c));
-        assert_ne!(Scope::Company(c).level(), Scope::Shared(c).level());
-    }
-
-    #[test]
-    fn kind_names_match_serde() {
-        for k in Kind::ALL {
-            assert_eq!(serde_json::to_value(k).unwrap(), k.as_str());
-            assert_eq!(Kind::parse(k.as_str()), Some(k));
-        }
-    }
-
-    #[test]
-    fn tags_are_normalised() {
-        assert_eq!(
-            normalise_tags([" Rust ", "db", "rust", ""]),
-            vec!["db".to_string(), "rust".to_string()]
-        );
-    }
-}
+mod tests;

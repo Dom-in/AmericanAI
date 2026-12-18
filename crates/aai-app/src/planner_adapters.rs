@@ -451,3 +451,105 @@ impl PlanSink for TaskPlanSink {
         Ok(())
     }
 }
+
+// ---------------------------------------------------------------------------
+// The main assistant's planning desk
+// ---------------------------------------------------------------------------
+
+/// How the main assistant starts and reads planning sessions: like
+/// [`crate::AppCore::plan_start`], the company's CEO drafts through the
+/// router. The owner already authorised the request that led here (the
+/// assistant's `send` or `confirm_proposal`), so the session is requested by
+/// that owner; their user id is recorded on each authorised request.
+#[derive(Clone)]
+pub(crate) struct AssistantPlanningDesk {
+    pub planner: aai_planner::PlannerService,
+    pub org: OrgService,
+    pub router: Router,
+    pub emergency_stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The user id of the owner who last sent the assistant a request.
+    pub owner: std::sync::Arc<std::sync::RwLock<Option<String>>>,
+}
+
+/// Who a planning session is requested by when no owner has been recorded
+/// in this process yet (follow-up only reads sessions; starting one always
+/// follows an authorised request).
+const ASSISTANT_PLANNING_OWNER: &str = "owner";
+
+impl AssistantPlanningDesk {
+    fn owner_id(&self) -> String {
+        self.owner
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+            .unwrap_or_else(|| ASSISTANT_PLANNING_OWNER.to_string())
+    }
+}
+
+#[async_trait]
+impl aai_assistant::PlanningDesk for AssistantPlanningDesk {
+    async fn start(
+        &self,
+        company: CompanyId,
+        objective: &str,
+    ) -> CoreResult<aai_planner::PlanSessionId> {
+        if self
+            .emergency_stop
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(CoreError::PermissionDenied(
+                "the emergency stop is engaged; no plan is drafted until it is released".into(),
+            ));
+        }
+        let ceo = self
+            .org
+            .list_employees(company, false)
+            .await?
+            .into_iter()
+            .find(|e| {
+                e.role_kind == RoleKind::Ceo && e.status != aai_org::EmploymentStatus::Suspended
+            })
+            .ok_or_else(|| {
+                CoreError::Conflict(
+                    "the company has no CEO to draft a plan; hire or reinstate one first".into(),
+                )
+            })?;
+        let planner = self
+            .planner
+            .clone()
+            .with_model(std::sync::Arc::new(CeoModel::new(
+                self.router.clone(),
+                &ceo,
+            )));
+        let session = planner
+            .start_session(aai_planner::NewSession {
+                company,
+                requested_by: aai_planner::PlannerActor::owner(self.owner_id()),
+                objective: objective.to_string(),
+                context: Vec::new(),
+            })
+            .await?;
+        Ok(session.id)
+    }
+
+    async fn session(
+        &self,
+        id: aai_planner::PlanSessionId,
+    ) -> CoreResult<Option<aai_assistant::PlanBrief>> {
+        match self.planner.session(id).await {
+            Ok(s) => Ok(Some(aai_assistant::PlanBrief::from(&s))),
+            Err(aai_planner::PlannerError::NotFound { .. }) => Ok(None),
+            Err(e) => Err(CoreError::from(e)),
+        }
+    }
+
+    async fn sessions(&self, company: CompanyId) -> CoreResult<Vec<aai_assistant::PlanBrief>> {
+        Ok(self
+            .planner
+            .sessions(company)
+            .await?
+            .iter()
+            .map(aai_assistant::PlanBrief::from)
+            .collect())
+    }
+}

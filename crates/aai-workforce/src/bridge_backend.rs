@@ -1,0 +1,175 @@
+//! The device side of remote models: serves this installation's *local*
+//! models (Ollama, LM Studio, vLLM...) to the hub it is paired with.
+//!
+//! Only accounts whose provider is local (`ProviderDescriptor::local`) are
+//! ever served. A cloud account on this device is never used on behalf of
+//! another installation, so no credential of this device is spent, or
+//! exposed, by a peer's request. The owner can narrow the set further to
+//! named accounts with [`GatewayInferenceBackend::only_accounts`].
+//!
+//! Requests arrive as `{"kind": "aai.chat.v1", "request": <ChatRequest>}`
+//! and are answered with `{"kind": "aai.chat.v1", "response": <ChatResponse>}`.
+//! Nothing is executed here: a tool call in the answer is just part of the
+//! answer, carried out (or not) by the requesting installation.
+
+use crate::bridge_models::{REMOTE_CHAT_KIND, RemoteModelError};
+use aai_bridge::app::{
+    CancelSignal, ChunkSink, InferenceBackend, InferenceOutcome, InferenceRequest,
+};
+use aai_core::id::AccountId;
+use aai_gateway::{
+    CallContext, ChatRequest, FailureClass, Gateway, GatewayError, ProviderAccount, Support,
+};
+use async_trait::async_trait;
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+/// Serves the local models of this device's gateway to paired peers.
+#[derive(Clone)]
+pub struct GatewayInferenceBackend {
+    gateway: Gateway,
+    only: Option<Vec<AccountId>>,
+}
+
+impl GatewayInferenceBackend {
+    /// Serve every enabled local-provider account of `gateway`.
+    pub fn new(gateway: Gateway) -> Self {
+        Self {
+            gateway,
+            only: None,
+        }
+    }
+
+    /// Serve only these accounts (still only if their provider is local).
+    pub fn only_accounts(mut self, accounts: Vec<AccountId>) -> Self {
+        self.only = Some(accounts);
+        self
+    }
+
+    fn servable(&self, account: &ProviderAccount) -> bool {
+        account.enabled
+            && account.provider.descriptor().local
+            && self
+                .only
+                .as_ref()
+                .is_none_or(|only| only.contains(&account.id))
+    }
+
+    /// `(account, model descriptor)` for every model served, first account wins a model id.
+    async fn served(&self) -> Result<Vec<(AccountId, String, Value)>, GatewayError> {
+        let mut out: Vec<(AccountId, String, Value)> = Vec::new();
+        for account in self.gateway.accounts().await? {
+            if !self.servable(&account) {
+                continue;
+            }
+            for model in self.gateway.models(Some(account.id)).await? {
+                if !model.available || out.iter().any(|(_, id, _)| *id == model.info.model_id) {
+                    continue;
+                }
+                let caps = &model.info.capabilities;
+                let descriptor = json!({
+                    "id": model.info.model_id,
+                    "context_window": model.info.context_window,
+                    "tools": caps.tools == Support::Yes,
+                    "vision": caps.vision == Support::Yes,
+                });
+                out.push((account.id, model.info.model_id.clone(), descriptor));
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn class_name(class: FailureClass) -> &'static str {
+    match class {
+        FailureClass::Transient => "transient",
+        FailureClass::AccountUnavailable => "account_unavailable",
+        FailureClass::ModelIncompatible => "model_incompatible",
+        FailureClass::Fatal => "fatal",
+    }
+}
+
+fn model_error(class: &str, kind: &str, message: impl Into<String>) -> String {
+    RemoteModelError {
+        class: class.into(),
+        kind: kind.into(),
+        message: message.into(),
+        retry_after_ms: None,
+    }
+    .encode()
+}
+
+#[async_trait]
+impl InferenceBackend for GatewayInferenceBackend {
+    async fn models(&self) -> Vec<Value> {
+        match self.served().await {
+            Ok(models) => models.into_iter().map(|(_, _, d)| d).collect(),
+            Err(e) => {
+                tracing::warn!(error = %e, "could not list local models for paired devices");
+                Vec::new()
+            }
+        }
+    }
+
+    async fn infer(
+        &self,
+        request: InferenceRequest,
+        _chunks: Arc<dyn ChunkSink>,
+        mut cancel: CancelSignal,
+    ) -> Result<InferenceOutcome, String> {
+        if request.payload.get("kind").and_then(Value::as_str) != Some(REMOTE_CHAT_KIND) {
+            return Err(model_error(
+                "fatal",
+                "invalid_request",
+                "unsupported request kind",
+            ));
+        }
+        let mut chat: ChatRequest = request
+            .payload
+            .get("request")
+            .cloned()
+            .and_then(|r| serde_json::from_value(r).ok())
+            .ok_or_else(|| model_error("fatal", "invalid_request", "malformed chat request"))?;
+        chat.model = request.model.clone();
+        let served = self
+            .served()
+            .await
+            .map_err(|e| model_error("account_unavailable", "gateway", e.to_string()))?;
+        let Some((account, _, _)) = served.into_iter().find(|(_, id, _)| *id == chat.model) else {
+            return Err(model_error(
+                "model_incompatible",
+                "model_not_found",
+                format!("{} is not served by this device", chat.model),
+            ));
+        };
+        // Usage is recorded on this device too, without the peer's ids.
+        let ctx = CallContext {
+            employee_id: None,
+            task_id: None,
+            purpose: Some("bridge_peer".into()),
+        };
+        let response = tokio::select! {
+            r = self.gateway.chat(account, &chat, &ctx) => r,
+            _ = cancel.cancelled() => return Err("cancelled".into()),
+        };
+        match response {
+            Ok(resp) => Ok(InferenceOutcome {
+                usage: Some(json!({
+                    "input_tokens": resp.usage.input_tokens,
+                    "output_tokens": resp.usage.output_tokens,
+                })),
+                response: Some(json!({ "kind": REMOTE_CHAT_KIND, "response": resp })),
+            }),
+            Err(GatewayError::Provider(e)) => Err(RemoteModelError {
+                class: class_name(e.class()).into(),
+                kind: e.kind().into(),
+                message: e.to_string(),
+                retry_after_ms: e
+                    .retry_after()
+                    .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
+            }
+            .encode()),
+            Err(e) => Err(model_error("account_unavailable", "gateway", e.to_string())),
+        }
+    }
+}

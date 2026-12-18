@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ownerlink-events"
+description = "Enables the ownerlink_events command without any pre-configured scope."
+commands.allow = ["ownerlink_events"]
+
+[[permission]]
+identifier = "deny-ownerlink-events"
+description = "Denies the ownerlink_events command without any pre-configured scope."
+commands.deny = ["ownerlink_events"]

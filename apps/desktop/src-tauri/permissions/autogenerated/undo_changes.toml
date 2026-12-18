@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-undo-changes"
+description = "Enables the undo_changes command without any pre-configured scope."
+commands.allow = ["undo_changes"]
+
+[[permission]]
+identifier = "deny-undo-changes"
+description = "Denies the undo_changes command without any pre-configured scope."
+commands.deny = ["undo_changes"]

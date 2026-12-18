@@ -163,6 +163,13 @@
     color: var(--text);
   }
 }
+.provider-option {
+  line-height: 28px;
+}
+.provider-option.is-active {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent-text);
+}
 .provider-option.is-selected {
   background: var(--accent-soft);
   color: var(--text);
@@ -805,6 +812,10 @@
   .model-option:hover {
     background: var(--bg-raised);
   }
+}
+.model-option.is-active {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent-text);
 }
 .model-option-check {
   visibility: hidden;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-company-model-cap"
+description = "Enables the automation_company_model_cap command without any pre-configured scope."
+commands.allow = ["automation_company_model_cap"]
+
+[[permission]]
+identifier = "deny-automation-company-model-cap"
+description = "Denies the automation_company_model_cap command without any pre-configured scope."
+commands.deny = ["automation_company_model_cap"]

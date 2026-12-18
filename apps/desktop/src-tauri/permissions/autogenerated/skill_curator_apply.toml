@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-curator-apply"
+description = "Enables the skill_curator_apply command without any pre-configured scope."
+commands.allow = ["skill_curator_apply"]
+
+[[permission]]
+identifier = "deny-skill-curator-apply"
+description = "Denies the skill_curator_apply command without any pre-configured scope."
+commands.deny = ["skill_curator_apply"]

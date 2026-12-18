@@ -18,7 +18,7 @@ pub use milestone_repo::MilestoneRepo;
 pub use project_repo::ProjectRepo;
 pub use refs::RefRepo;
 pub use search_repo::SearchRepo;
-pub use task_repo::{TaskFilter, TaskRepo};
+pub use task_repo::{MAX_PAGE, TaskCursor, TaskFilter, TaskRepo};
 
 pub(crate) use task_repo::RANK_STEP;
 

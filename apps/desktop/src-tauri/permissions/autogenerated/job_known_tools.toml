@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-known-tools"
+description = "Enables the job_known_tools command without any pre-configured scope."
+commands.allow = ["job_known_tools"]
+
+[[permission]]
+identifier = "deny-job-known-tools"
+description = "Denies the job_known_tools command without any pre-configured scope."
+commands.deny = ["job_known_tools"]

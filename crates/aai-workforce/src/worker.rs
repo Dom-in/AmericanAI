@@ -16,12 +16,15 @@
 //! such a task `InProgress`: it returns to the status it had (`Assigned` if
 //! it was in progress), so the retry picks it up again as fresh work.
 //!
-//! Nothing starts while the emergency stop is engaged. A task is never worked
+//! Nothing starts while the emergency stop is engaged, and nothing of an
+//! employee held by an owner pause (company, department or employee; see
+//! [`crate::pause`]) once [`Worker::with_pauses`] is set. A task is never worked
 //! twice at once: the worker tracks what it is running, and the runtime
 //! refuses a second executor for the same run.
 
 use crate::dispatch::Dispatcher;
-use aai_core::id::TaskId;
+use crate::pause::{PauseBoard, PauseCheck, PauseHold, check_and_record, parked_by_pause};
+use aai_core::id::{EmployeeId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_runtime::AgentStatus;
 use aai_tasks::{TaskFilter, TaskService, TaskStatus};
@@ -30,6 +33,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+/// (task, resume, created, assignee)
+type Candidate = (TaskId, bool, DateTime<Utc>, Option<EmployeeId>);
 
 #[derive(Debug, Clone, Copy)]
 pub struct WorkerConfig {
@@ -64,6 +70,9 @@ pub struct PassReport {
     pub backing_off: Vec<TaskId>,
     /// Eligible tasks left for a later pass because the worker was full.
     pub deferred: Vec<TaskId>,
+    /// Tasks held because an owner pause covers their assignee (or the pause
+    /// check failed). Left exactly as they are; picked up again once lifted.
+    pub paused: Vec<(TaskId, PauseHold)>,
     pub emergency_stopped: bool,
 }
 
@@ -76,6 +85,8 @@ struct Backoff {
 #[derive(Default)]
 struct State {
     running: HashSet<TaskId>,
+    /// Assignee of each running task, for the between-steps pause board.
+    running_for: HashMap<TaskId, EmployeeId>,
     backoff: HashMap<TaskId, Backoff>,
     last_error: HashMap<TaskId, String>,
 }
@@ -87,6 +98,7 @@ pub struct Worker {
     emergency_stop: Arc<AtomicBool>,
     cfg: WorkerConfig,
     state: Arc<Mutex<State>>,
+    pauses: Option<(Arc<dyn PauseCheck>, PauseBoard)>,
     clock: Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>,
 }
 
@@ -103,6 +115,7 @@ impl Worker {
             emergency_stop,
             cfg,
             state: Arc::default(),
+            pauses: None,
             clock: Arc::new(Utc::now),
         }
     }
@@ -110,6 +123,14 @@ impl Worker {
     /// Replace the clock (tests).
     pub fn with_clock(mut self, clock: Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>) -> Self {
         self.clock = clock;
+        self
+    }
+
+    /// Apply owner pauses: `check` is asked before any task is started or
+    /// resumed, and `board` (shared with the engine's run control, see
+    /// [`PauseBoard::control_after`]) is kept current for running work.
+    pub fn with_pauses(mut self, check: Arc<dyn PauseCheck>, board: PauseBoard) -> Self {
+        self.pauses = Some((check, board));
         self
     }
 
@@ -148,6 +169,7 @@ impl Worker {
             return Ok(report);
         }
         let now = (self.clock)();
+        self.refresh_running_pauses().await?;
 
         let mut fresh = self
             .tasks
@@ -164,16 +186,21 @@ impl Worker {
             .await?;
 
         // Oldest first, so nothing starves.
-        let mut candidates: Vec<(TaskId, bool, DateTime<Utc>)> = Vec::new();
+        let mut candidates: Vec<Candidate> = Vec::new();
         for t in fresh {
-            candidates.push((t.id, false, t.created_at));
+            candidates.push((t.id, false, t.created_at, t.assignee));
         }
         for t in in_progress {
             if let Some(run) = self.dispatcher.open_run(t.id).await?
-                && run.status != AgentStatus::Paused
+                && (run.status != AgentStatus::Paused || parked_by_pause(&run))
                 && run.status != AgentStatus::Blocked
             {
-                candidates.push((t.id, true, t.created_at));
+                candidates.push((
+                    t.id,
+                    true,
+                    t.created_at,
+                    t.assignee.or(Some(run.employee_id)),
+                ));
             }
         }
         for t in waiting {
@@ -186,10 +213,17 @@ impl Worker {
                 AgentStatus::WaitingForApproval => {
                     self.dispatcher.engine().approval_decided(&run).await?
                 }
+                // Parked by an owner pause: resumed once it is lifted (checked below).
+                AgentStatus::Paused => parked_by_pause(&run),
                 _ => false, // paused by a person, or waiting on something else
             };
             if resumable {
-                candidates.push((t.id, true, t.created_at));
+                candidates.push((
+                    t.id,
+                    true,
+                    t.created_at,
+                    t.assignee.or(Some(run.employee_id)),
+                ));
             }
         }
         // Back-off applies to every kind of candidate.
@@ -205,9 +239,28 @@ impl Worker {
         }
         candidates.sort_by_key(|c| c.2);
 
-        for (task, resume, _) in candidates {
+        for (task, resume, _, assignee) in candidates {
+            {
+                let s = self.lock()?;
+                if s.running.contains(&task) {
+                    continue;
+                }
+                if s.running.len() >= self.cfg.max_concurrent {
+                    report.deferred.push(task);
+                    continue;
+                }
+            }
+            // At pick-up: an owner pause holds the task as it is.
+            if let (Some((check, board)), Some(employee)) = (&self.pauses, assignee)
+                && let Some(hold) = check_and_record(check.as_ref(), board, employee).await
+            {
+                tracing::debug!(%task, %employee, why = %hold.describe(), "task held by a pause");
+                report.paused.push((task, hold));
+                continue;
+            }
             {
                 let mut s = self.lock()?;
+                // Re-checked: the lock was released for the pause check.
                 if s.running.contains(&task) {
                     continue;
                 }
@@ -216,6 +269,9 @@ impl Worker {
                     continue;
                 }
                 s.running.insert(task);
+                if let Some(employee) = assignee {
+                    s.running_for.insert(task, employee);
+                }
             }
             if resume {
                 report.resumed.push(task);
@@ -236,6 +292,7 @@ impl Worker {
             return;
         };
         s.running.remove(&task);
+        s.running_for.remove(&task);
         match result {
             Ok(out)
                 if out.task.status == TaskStatus::Waiting
@@ -281,6 +338,19 @@ impl Worker {
                 );
             }
         }
+    }
+
+    /// Re-check the pauses of the employees whose work is running, so the
+    /// engine parks their runs at the next step boundary (fail closed).
+    async fn refresh_running_pauses(&self) -> CoreResult<()> {
+        let Some((check, board)) = &self.pauses else {
+            return Ok(());
+        };
+        let employees: HashSet<EmployeeId> = self.lock()?.running_for.values().copied().collect();
+        for employee in employees {
+            check_and_record(check.as_ref(), board, employee).await;
+        }
+        Ok(())
     }
 
     /// Run passes until `shutdown` turns true. Errors in a pass are logged

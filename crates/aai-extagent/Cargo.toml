@@ -1,0 +1,61 @@
+[package]
+name = "aai-extagent"
+description = "AmericanAI external agent runtime: runs a vendor's own official coding-agent CLI (Claude Code, Gemini CLI, ...) inside an employee's worktree, with no shell, a cleared environment, a killable process tree, bounded output, fenced results and a reviewable diff."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# `fence_untrusted` (CLI output reaches a model only inside a fence) and
+# `is_secret_env_name` (secret-looking names may not be passed through).
+aai-tools.workspace = true
+# `SecretStore`: API keys for the ApiKey auth mode (OS credential store).
+aai-gateway.workspace = true
+# `HumanActor`: only a verified human opens a visible login/terminal window.
+aai-security.workspace = true
+sqlx.workspace = true
+tokio = { workspace = true, features = ["process", "io-util", "rt"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+uuid.workspace = true
+# Cancellation of a running CLI (already in the tree via aai-tools).
+tokio-util = "0.7"
+# Spec digests that bind an owner approval to one exact spec (already in the tree).
+sha2 = "0.11"
+hex = "0.4"
+# Canonical paths without the `\\?\` prefix, which many CLIs mishandle (already in the tree).
+dunce = "1"
+
+[target.'cfg(windows)'.dependencies]
+# Job Objects: the whole process tree of a vendor CLI is killed on cancel, timeout or emergency stop.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp",
+] }
+
+[target.'cfg(unix)'.dependencies]
+# Killing the CLI's process group on cancel, timeout and emergency stop.
+libc = "0.2"
+
+[dev-dependencies]
+tempfile.workspace = true
+aai-security = { workspace = true, features = ["test-support"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time"] }
+
+# Test fixture only: a tiny stand-in for a vendor CLI, driven by its arguments.
+# Integration tests locate it through CARGO_BIN_EXE_aai-extagent-fake-cli.
+[[bin]]
+name = "aai-extagent-fake-cli"
+path = "fake_cli/main.rs"
+test = false
+doctest = false
+bench = false

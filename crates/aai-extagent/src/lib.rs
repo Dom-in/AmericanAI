@@ -1,0 +1,68 @@
+//! AmericanAI external agent runtime.
+//!
+//! Some coding agents are only legitimately usable through the vendor's own
+//! official CLI (Claude Code, Gemini CLI, ...), often signed in with the
+//! owner's subscription. This crate runs such a CLI as a worker for one
+//! employee, inside that employee's git worktree:
+//!
+//! * [`ExternalAgentSpec`]: owner-configured data (never model-generated):
+//!   executable, fixed argument template, output format, env allowlist,
+//!   timeout, output cap, and the auth modes the vendor's terms allow.
+//! * [`launch`]: no shell, cleared environment, prompt in a file, stdin
+//!   closed or the prompt file, bounded output, timeout, and on Windows a Job
+//!   Object so cancel / emergency stop kills the whole process tree.
+//! * [`parse`]: output into neutral [`AgentEvent`]s; untrusted, fenced before
+//!   any model sees it, never executed.
+//! * [`policy`]: permission, first-use owner approval, company approval
+//!   policy, stop/pause, checked before every launch.
+//! * [`diff`]: after the run, git's view of the worktree is the change set,
+//!   so the normal review gate applies.
+//! * [`connect`]: installed? version? signed in? and the vendor's own login
+//!   window. Never installs anything; never reads vendor credential files.
+//!
+//! **Trust boundary.** The vendor CLI's internal tools (its file edits and
+//! shell commands) run outside AmericanAI's per-tool gatekeeper. The only
+//! boundaries are the worktree as working directory, the owner's approval to
+//! launch, the Job Object, and review of the resulting diff. See README.md.
+
+pub mod argcheck;
+pub mod auth;
+pub mod connect;
+pub mod diff;
+pub mod env;
+pub mod error;
+mod job;
+pub mod launch;
+pub mod parse;
+pub mod paths;
+pub mod policy;
+pub mod presets;
+mod report;
+pub mod runner;
+pub mod spec;
+pub mod store;
+pub mod terminal;
+
+pub use auth::{Allowance, ApiKeyConfig, AuthConfig, AuthMode, LoginCommand, StatusCheck};
+pub use connect::{ConnectionStatus, Detection, connection_status, detect, interpret_status};
+pub use diff::{ChangeSet, ChangedFile, REPO_CONFIG_PATHS, change_set, is_repo_config_path};
+pub use env::{VENDOR_KEY_VARS, build_env};
+pub use error::{ExtAgentError, ExtResult};
+pub use launch::{
+    ExitKind, LaunchOutcome, LaunchPlan, LineWatch, StdinSource, launch, launch_watched,
+};
+pub use parse::{AgentEvent, LimitNotice, Usage, fence_for_model, parse_output};
+pub use paths::{PRIVATE_DIR, PromptFile, Worktree, resolve_executable};
+pub use policy::{
+    LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, PERM_EXTERNAL_AGENT, check_launch,
+};
+pub use runner::{
+    EnvSource, ExternalAgentRunner, ExternalRunReport, Handover, RunOutcome, RunRequest,
+};
+pub use spec::{
+    API_KEY_EXPOSURE_WARNING, CUSTOM_CLI_WARNING, ExternalAgentSpec, OutputFormat, PromptDelivery,
+    RunStyle,
+};
+pub use store::{ApprovalRecord, ApprovalScope, ApprovalState, ExtAgentStore, StoredSpec};
+pub use terminal::{TerminalHandle, open_in_terminal, open_login_window};
+pub use tokio_util::sync::CancellationToken;

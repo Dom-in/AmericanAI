@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-global-search"
+description = "Enables the global_search command without any pre-configured scope."
+commands.allow = ["global_search"]
+
+[[permission]]
+identifier = "deny-global-search"
+description = "Denies the global_search command without any pre-configured scope."
+commands.deny = ["global_search"]

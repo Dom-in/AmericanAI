@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-budget-remove-cap"
+description = "Enables the budget_remove_cap command without any pre-configured scope."
+commands.allow = ["budget_remove_cap"]
+
+[[permission]]
+identifier = "deny-budget-remove-cap"
+description = "Denies the budget_remove_cap command without any pre-configured scope."
+commands.deny = ["budget_remove_cap"]

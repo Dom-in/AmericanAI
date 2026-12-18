@@ -144,8 +144,11 @@ async fn output_that_is_not_the_contract_is_fed_back_too() {
             .text()
             .contains("not a single valid JSON object")
     );
+    // A repair carries only the pinned context, the last output and its
+    // errors, never the earlier attempts.
     let third = h.model.request(2);
-    let ContentPart::ToolResult { content, .. } = &third.messages[4].content[0] else {
+    assert_eq!(third.messages.len(), 3);
+    let ContentPart::ToolResult { content, .. } = &third.messages[2].content[0] else {
         panic!("expected a tool result");
     };
     assert!(content.contains("you called the tool 'grant_admin_access', which does not exist"));

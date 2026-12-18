@@ -1,0 +1,242 @@
+import { describe, expect, it } from "vitest";
+import { CUSTOM, MODELS, ORG, PROFILES, QA, RESEARCHER, REVERSE_ENGINEER, SUGGESTION } from "./fixtures.test-data";
+import { KNOWN_TOOLS, RE_TOOL_IDS } from "./types";
+import {
+  EMPTY_PURPOSE,
+  HIRE_STEPS,
+  problemsAnnouncement,
+  stepAnnouncement,
+  stepNumber,
+  buildHireRequest,
+  cloneTitle,
+  emptyDraft,
+  hireProblems,
+  initialModel,
+  isReverseEngineer,
+  managersFor,
+  modelChoice,
+  modelChoices,
+  orderProfiles,
+  outcomeText,
+  parseSkills,
+  pendingSuggestions,
+  purposeProblems,
+  refusedAim,
+  searchProfiles,
+  specToDraft,
+  tierAtLeast,
+  titleTaken,
+  validateDraft,
+  type HireDraft,
+  type PurposeDraft,
+  type SpecDraft,
+} from "./logic";
+
+const GOOD_PURPOSE: PurposeDraft = { purpose: "interoperability", statement: "Our own save-file format, to write a converter.", rights_confirmed: true };
+
+describe("hire dialog steps", () => {
+  it("numbers the three steps in order", () => {
+    expect(HIRE_STEPS.map((s) => s.id)).toEqual(["profile", "details", "confirm"]);
+    expect(["profile", "details", "confirm"].map((s) => stepNumber(s as "profile"))).toEqual([1, 2, 3]);
+  });
+
+  it("announces the step's position and heading", () => {
+    expect(stepAnnouncement("details")).toBe("Step 2 of 3: Name, place and model");
+    expect(stepAnnouncement("confirm")).toBe("Step 3 of 3: Review and confirm");
+  });
+
+  it("announces refused attempts once, with a count and every problem", () => {
+    expect(problemsAnnouncement([], "hire")).toBe("");
+    expect(problemsAnnouncement(["Choose a model."], "hire")).toBe("Fix 1 problem before you hire: Choose a model.");
+    expect(problemsAnnouncement(["Keep the title short.", "Add a duty."], "save")).toBe("Fix 2 problems before you save: Keep the title short. Add a duty.");
+  });
+});
+
+describe("profiles", () => {
+  it("lists Researcher and Reverse Engineer first, then built-ins, then custom by title", () => {
+    expect(orderProfiles(PROFILES).map((p) => p.id)).toEqual(["builtin:researcher", "builtin:reverse_engineer", "builtin:qa_tester", "custom:1"]);
+  });
+
+  it("searches title, skills, tools and keywords by word prefix; every word must match", () => {
+    expect(searchProfiles(PROFILES, "disas").map((p) => p.id)).toEqual(["builtin:reverse_engineer"]);
+    expect(searchProfiles(PROFILES, "re.analyze").map((p) => p.id)).toEqual(["builtin:reverse_engineer"]);
+    expect(searchProfiles(PROFILES, "decompil").map((p) => p.id)).toEqual(["builtin:reverse_engineer"]);
+    expect(searchProfiles(PROFILES, "research archive").map((p) => p.id)).toEqual(["custom:1"]);
+    expect(searchProfiles(PROFILES, "  ")).toHaveLength(4);
+    expect(searchProfiles(PROFILES, "zzz")).toEqual([]);
+  });
+
+  it("recognises a Reverse Engineer by id, by clone or by its tools", () => {
+    expect(isReverseEngineer(REVERSE_ENGINEER)).toBe(true);
+    expect(isReverseEngineer({ ...CUSTOM, cloned_from: "builtin:reverse_engineer" })).toBe(true);
+    expect(isReverseEngineer({ ...CUSTOM, spec: { ...CUSTOM.spec, tools: ["re.analyze"] } })).toBe(true);
+    expect(isReverseEngineer(RESEARCHER)).toBe(false);
+  });
+});
+
+describe("models", () => {
+  it("compares tiers like aai-staffing; unrated meets no minimum", () => {
+    expect(tierAtLeast("frontier", "strong")).toBe(true);
+    expect(tierAtLeast("standard", "strong")).toBe(false);
+    expect(tierAtLeast("unrated", "light")).toBe(false);
+  });
+
+  it("keeps the backend's reason and adds the profile's own checks", () => {
+    const [small, big, tiny] = MODELS;
+    expect(modelChoice(small!, REVERSE_ENGINEER.spec).selectable).toBe(false);
+    expect(modelChoice(small!, REVERSE_ENGINEER.spec).reason).toContain("A Reverse Engineer needs a Frontier model");
+    expect(modelChoice(big!, REVERSE_ENGINEER.spec)).toMatchObject({ selectable: true, reason: null });
+    // The backend said eligible, but the model is unrated: still greyed out.
+    expect(modelChoice(tiny!, REVERSE_ENGINEER.spec)).toMatchObject({ selectable: false, reason: "This job needs a Frontier model or better; Tiny is not rated yet." });
+    expect(modelChoice({ ...big!, vision: false }, { min_tier: "light", needs_vision: true }).reason).toBe("This job needs a model that accepts images.");
+  });
+
+  it("orders selectable models first and pre-chooses only a preferred selectable one", () => {
+    const choices = modelChoices(MODELS, REVERSE_ENGINEER.spec);
+    expect(choices.map((c) => c.model.model_id)).toEqual(["big", "small", "tiny"]);
+    expect(initialModel(choices, [])).toBeNull();
+    expect(initialModel(choices, ["small", "anthropic/big"])).toEqual({ provider: "anthropic", model_id: "big", account_id: "acc-work" });
+  });
+});
+
+describe("org", () => {
+  it("offers company-wide bosses plus the department's managers", () => {
+    expect(managersFor(ORG, null).map((m) => m.id)).toEqual(["e-ceo"]);
+    expect(managersFor(ORG, "d-eng").map((m) => m.id)).toEqual(["e-ceo", "e-eng"]);
+  });
+});
+
+describe("stated purpose", () => {
+  it("finds refused aims", () => {
+    expect(refusedAim("Remove the DRM from it")).toBe("circumventing DRM");
+    expect(refusedAim("Get past the License Check")).toBe("bypassing licence checks");
+    expect(refusedAim("Write a compatible reader")).toBeNull();
+  });
+
+  it("needs a purpose, a 15-character statement, no refused aim and the rights confirmation", () => {
+    expect(purposeProblems(EMPTY_PURPOSE)).toEqual([
+      "Choose the purpose of the analysis.",
+      "Describe the purpose in 15 to 2000 characters.",
+      "Confirm that you have the right to analyse the files.",
+    ]);
+    expect(purposeProblems({ ...GOOD_PURPOSE, statement: "Write a keygen for the installer" })).toEqual(["Analysis for making key generators is not offered. If you mean something else, rephrase it."]);
+    expect(purposeProblems(GOOD_PURPOSE)).toEqual([]);
+  });
+});
+
+describe("hire", () => {
+  const choices = modelChoices(MODELS, REVERSE_ENGINEER.spec);
+  const draft = (over: Partial<HireDraft> = {}): HireDraft => ({ name: "", department_id: "d-eng", manager_id: null, model: { provider: "anthropic", model_id: "big", account_id: "acc-work" }, purpose: GOOD_PURPOSE, ...over });
+
+  it("is ready with a selectable model and, for analysis jobs, a stated purpose", () => {
+    expect(hireProblems(draft(), REVERSE_ENGINEER, choices, ORG)).toEqual([]);
+    expect(hireProblems(draft({ purpose: EMPTY_PURPOSE }), REVERSE_ENGINEER, choices, ORG)).toHaveLength(3);
+    expect(hireProblems(draft({ purpose: EMPTY_PURPOSE }), QA, modelChoices(MODELS, QA.spec), ORG)).toEqual([]);
+  });
+
+  it("refuses an ineligible or missing model, an unknown department and a manager from another department", () => {
+    expect(hireProblems(draft({ model: null }), REVERSE_ENGINEER, choices, ORG)).toEqual(["Choose a model."]);
+    expect(hireProblems(draft({ model: { provider: "anthropic", model_id: "small", account_id: "acc-work" } }), REVERSE_ENGINEER, choices, ORG)[0]).toContain("Small One is Light");
+    expect(hireProblems(draft({ department_id: "d-x" }), REVERSE_ENGINEER, choices, ORG)).toContain("Choose a department of this company.");
+    expect(hireProblems(draft({ manager_id: "e-res" }), REVERSE_ENGINEER, choices, ORG)).toEqual(["Choose a manager who can lead this department."]);
+    expect(hireProblems(draft({ name: "x".repeat(81) }), REVERSE_ENGINEER, choices, ORG)).toEqual(["Keep the name to 80 characters."]);
+  });
+
+  it("builds the request with a trimmed name and the purpose only for analysis jobs", () => {
+    const req = buildHireRequest(draft({ name: "  Rex " }), REVERSE_ENGINEER, ORG);
+    expect(req).toEqual({
+      profile_id: "builtin:reverse_engineer",
+      profile_version: 1,
+      company_id: "co-1",
+      department_id: "d-eng",
+      manager_id: null,
+      name: "Rex",
+      model: { provider: "anthropic", model_id: "big", account_id: "acc-work" },
+      stated_purpose: { purpose: "interoperability", statement: GOOD_PURPOSE.statement, rights_confirmed: true },
+    });
+    expect(buildHireRequest(draft(), QA, ORG)?.stated_purpose).toBeNull();
+    expect(buildHireRequest(draft(), QA, ORG)?.name).toBeNull();
+    expect(buildHireRequest(draft({ model: null }), QA, ORG)).toBeNull();
+  });
+
+  it("words every outcome", () => {
+    expect(outcomeText({ status: "hired", employee_id: "e", employee_name: "Rex", tools_withheld: ["re.analyze"] })).toEqual({ tone: "ok", title: "Rex was hired.", detail: "Withheld by company policy: re.analyze." });
+    expect(outcomeText({ status: "use_existing", employee_id: "e", employee_name: "Rhea", reason: "free" }).tone).toBe("warn");
+    expect(outcomeText({ status: "denied", reason: "no room" })).toMatchObject({ tone: "danger", detail: "no room" });
+  });
+
+  it("lists pending suggestions newest first", () => {
+    const older = { ...SUGGESTION, id: "a", created_at: "2026-12-17T00:00:00Z" };
+    const done = { ...SUGGESTION, id: "b", status: "accepted" as const };
+    expect(pendingSuggestions([older, done, SUGGESTION]).map((s) => s.id)).toEqual(["sug-1", "a"]);
+  });
+});
+
+describe("profile editor", () => {
+  const valid = (): SpecDraft => specToDraft(RESEARCHER.spec);
+
+  it("round-trips a spec through the draft", () => {
+    const r = validateDraft(valid());
+    expect(r.ok && r.spec).toEqual({ ...RESEARCHER.spec, tools: ["docs.write", "web.fetch", "web.search"] });
+  });
+
+  it("rejects unknown tools with the list of known ones", () => {
+    const r = validateDraft({ ...valid(), tools: ["web.search", "shell.anything"] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.errors.tools).toMatch(/^Unknown tool id\(s\): shell\.anything\. Known tool ids are: fs\.read, /);
+      expect(r.errors.tools).toContain("re.analyze");
+    }
+  });
+
+  it("accepts the built-in Reverse Engineer: it lists the re.analyze grant", () => {
+    const r = validateDraft(specToDraft(REVERSE_ENGINEER.spec));
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.spec.tools).toContain("re.analyze");
+    expect(KNOWN_TOOLS.filter((t) => t.startsWith("re."))).toEqual(["re.analyze"]);
+  });
+
+  it("rejects the individual re.* tool ids: they are unlocked by the grant, not listed", () => {
+    expect(RE_TOOL_IDS).toHaveLength(8);
+    const r = validateDraft({ ...specToDraft(REVERSE_ENGINEER.spec), tools: ["fs.read", "re.identify"] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.tools).toMatch(/^Unknown tool id\(s\): re\.identify\./);
+  });
+
+  it("checks text, duties, skills and keywords like validate_spec", () => {
+    const r = validateDraft({ ...emptyDraft(), skills: "Research: 7\n", keywords: "ab*" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.errors).toMatchObject({
+        title: "Title must not be empty.",
+        summary: "Summary must not be empty.",
+        duties: "A job needs at least one duty.",
+        skills: 'Skill "Research" has level 7; levels range from 1 to 5.',
+        instructions: "Working instructions must not be empty.",
+        deliverable: "Report format must not be empty.",
+        keywords: 'Keyword "ab*": a word ending in * needs at least 3 letters before it.',
+      });
+    }
+    const dup = validateDraft({ ...valid(), skills: "Static analysis: 3\nstatic-analysis: 4" });
+    expect(!dup.ok && dup.errors.skills).toBe('Skill "static-analysis" is listed more than once.');
+    const noSkills = validateDraft({ ...valid(), skills: "" });
+    expect(!noSkills.ok && noSkills.errors.skills).toBe("A job needs between 1 and 16 skills, got 0.");
+  });
+
+  it("parses skills as Name: level and explains a bad line", () => {
+    expect(parseSkills("Binary analysis: 5\nC# - 3")).toEqual({ skills: [{ name: "Binary analysis", level: 5 }, { name: "C#", level: 3 }], error: null });
+    expect(parseSkills("Just a name").error).toContain('write each skill as "Name: level"');
+  });
+
+  it("normalises keywords and drops duplicates", () => {
+    const r = validateDraft({ ...valid(), keywords: "Reverse  Engineer*, reverse engineer*\nPCAP" });
+    expect(r.ok && r.spec.keywords).toEqual(["reverse engineer*", "pcap"]);
+  });
+
+  it("finds a free clone title and spots taken titles", () => {
+    expect(cloneTitle("Researcher", ["Researcher"])).toBe("Copy of Researcher");
+    expect(cloneTitle("Researcher", ["Researcher", "copy of researcher"])).toBe("Copy of Researcher (2)");
+    expect(titleTaken("  archive RESEARCHER ", PROFILES, null)).toBe(true);
+    expect(titleTaken("Archive Researcher", PROFILES, "custom:1")).toBe(false);
+  });
+});

@@ -2,12 +2,15 @@
 //! OpenAI-compatible `/v1` endpoint for chat.
 
 use super::openai_compat::OpenAiCompatProvider;
+use crate::catalog::ProviderKind;
 use crate::error::ProviderError;
 use crate::http;
 use crate::provider::{EventStream, ModelProvider, ProviderResult};
 use crate::types::*;
 use async_trait::async_trait;
 use serde_json::{Value, json};
+
+const KIND: Option<ProviderKind> = Some(ProviderKind::Ollama);
 
 #[derive(Clone)]
 pub struct OllamaProvider {
@@ -22,8 +25,9 @@ impl OllamaProvider {
             .trim_end_matches('/')
             .trim_end_matches("/v1")
             .to_string();
-        let chat =
-            OpenAiCompatProvider::new(client.clone(), &format!("{base}/v1"), None).local(true);
+        let chat = OpenAiCompatProvider::new(client.clone(), &format!("{base}/v1"), None)
+            .local(true)
+            .kind(ProviderKind::Ollama);
         Self {
             client,
             base_url: base,
@@ -48,9 +52,34 @@ impl OllamaProvider {
         }
     }
 
+    /// Generic `/api/tags` reading, used when no profile parser applies.
+    fn parse_tags(tags: &Value) -> Vec<ModelInfo> {
+        let mut out = Vec::new();
+        for m in tags["models"].as_array().cloned().unwrap_or_default() {
+            let Some(name) = m["name"].as_str() else {
+                continue;
+            };
+            let mut info = ModelInfo::basic(name);
+            info.size_bytes = m["size"].as_u64();
+            // A cloud model (`remote_model`) is not free (GW-18).
+            if m.get("remote_model").is_none_or(Value::is_null) {
+                info.pricing = Some(Pricing {
+                    input_per_mtok: 0.0,
+                    output_per_mtok: 0.0,
+                    source: InfoSource::Local,
+                });
+            }
+            info.capabilities.streaming = Support::Yes;
+            info.details = m["details"].clone();
+            out.push(info);
+        }
+        out
+    }
+
     /// Download a model (blocking until complete). Caller is responsible for approval.
     pub async fn pull(&self, name: &str) -> ProviderResult<()> {
         let v = http::json(
+            KIND,
             self.client
                 .post(format!("{}/api/pull", self.base_url))
                 .json(&json!({"model": name, "stream": false})),
@@ -67,6 +96,7 @@ impl OllamaProvider {
     /// Delete a local model. Destructive: caller is responsible for approval.
     pub async fn delete(&self, name: &str) -> ProviderResult<()> {
         http::send(
+            KIND,
             self.client
                 .delete(format!("{}/api/delete", self.base_url))
                 .json(&json!({"model": name})),
@@ -77,41 +107,34 @@ impl OllamaProvider {
 
     /// Models currently loaded in memory, with their memory footprint.
     pub async fn running(&self) -> ProviderResult<Value> {
-        http::json(self.client.get(format!("{}/api/ps", self.base_url))).await
+        http::json(KIND, self.client.get(format!("{}/api/ps", self.base_url))).await
     }
 }
 
 #[async_trait]
 impl ModelProvider for OllamaProvider {
     async fn list_models(&self) -> ProviderResult<Vec<ModelInfo>> {
-        let tags = http::json(self.client.get(format!("{}/api/tags", self.base_url))).await?;
-        let mut out = Vec::new();
-        for m in tags["models"].as_array().cloned().unwrap_or_default() {
-            let Some(name) = m["name"].as_str() else {
-                continue;
-            };
-            let mut info = ModelInfo::basic(name);
-            info.size_bytes = m["size"].as_u64();
-            info.pricing = Some(Pricing {
-                input_per_mtok: 0.0,
-                output_per_mtok: 0.0,
-                source: InfoSource::Local,
-            });
-            info.capabilities.streaming = Support::Yes;
+        let tags = http::json(KIND, self.client.get(format!("{}/api/tags", self.base_url))).await?;
+        let mut out = match crate::profiles::parse_models(KIND, &tags) {
+            Some(parsed) => parsed?,
+            None => Self::parse_tags(&tags),
+        };
+        for info in &mut out {
             // /api/show gives capabilities and context length. A failure here
             // degrades to "unknown", it does not hide the model.
             match http::json(
+                KIND,
                 self.client
                     .post(format!("{}/api/show", self.base_url))
-                    .json(&json!({"model": name})),
+                    .json(&json!({"model": info.model_id})),
             )
             .await
             {
-                Ok(show) => Self::apply_show(&mut info, &show),
-                Err(e) => tracing::warn!(model = name, error = %e, "ollama /api/show failed"),
+                Ok(show) => Self::apply_show(info, &show),
+                Err(e) => {
+                    tracing::warn!(model = %info.model_id, error = %e, "ollama /api/show failed")
+                }
             }
-            info.details = m["details"].clone();
-            out.push(info);
         }
         Ok(out)
     }

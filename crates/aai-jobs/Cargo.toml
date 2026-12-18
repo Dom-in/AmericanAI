@@ -1,0 +1,27 @@
+[package]
+name = "aai-jobs"
+description = "AmericanAI job profiles: built-in and owner-made jobs (Researcher, Reverse Engineer, ...), deterministic matching of work to jobs, and hire proposals."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# Human actor: custom profiles are changed only by a signed-in person.
+aai-security.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+# Custom profile ids (UUIDv7).
+uuid.workspace = true
+
+[dev-dependencies]
+# Checks that mirrored tool ids and the hire request match aai-org, and that
+# the recruitment engine accepts a hire request.
+aai-org.workspace = true
+tokio.workspace = true
+# MemoryKeyProvider, to obtain a real human session in tests.
+aai-security = { workspace = true, features = ["test-support"] }

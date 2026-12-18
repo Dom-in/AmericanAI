@@ -2,12 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Button, EmptyState, ErrorState, Skeleton, cx } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Skeleton, StatusDot, cx } from "@/components/ui";
 import { api, type AppNotification } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { useNotifications, useUnreadNotifications } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { t, useT } from "@/lib/i18n";
 
 /** Where a notification leads: the review queue for approvals, else the thing it is about. */
 export function notificationTarget(n: Pick<AppNotification, "kind" | "entities">): string | null {
@@ -20,15 +21,24 @@ export function notificationTarget(n: Pick<AppNotification, "kind" | "entities">
 }
 
 const SEVERITY_TONE = { info: "neutral", success: "ok", warning: "warn", critical: "danger" } as const;
+const severityLabel = (s: AppNotification["severity"]) => t(`app.severity.${s}`);
 
 export function NotificationBell() {
+  useT();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
   const unread = useUnreadNotifications();
   const list = useNotifications(open);
   const count = unread.data ?? 0;
+
+  // Opening moves focus into the popover, so keyboard users land on what they opened.
+  useEffect(() => {
+    if (open) pop.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -36,7 +46,11 @@ export function NotificationBell() {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      // Escape from inside the popover returns focus to the bell, not to the page top.
+      const inside = root.current?.contains(document.activeElement) ?? false;
+      setOpen(false);
+      if (inside) button.current?.focus();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -47,7 +61,7 @@ export function NotificationBell() {
   }, [open]);
 
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.notifications });
-  const markAll = useMutation({ mutationFn: api.notificationsMarkAllRead, onSuccess: refresh, onError: (e) => toast("error", "Could not mark notifications read", e.message) });
+  const markAll = useMutation({ mutationFn: api.notificationsMarkAllRead, onSuccess: refresh, onError: (e) => toast("error", t("app.markReadFailed"), e.message) });
   const markOne = useMutation({ mutationFn: (id: string) => api.notificationMarkRead(id), onSuccess: refresh });
 
   const openItem = (n: AppNotification) => {
@@ -61,37 +75,37 @@ export function NotificationBell() {
 
   return (
     <div className="bell" ref={root}>
-      <button type="button" className={cx("bell-btn", open && "is-active")} aria-haspopup="dialog" aria-expanded={open} aria-label={count > 0 ? `Notifications, ${count} unread` : "Notifications"} title="Notifications" onClick={() => setOpen((o) => !o)}>
+      <button ref={button} type="button" className={cx("bell-btn", open && "is-active")} aria-haspopup="dialog" aria-expanded={open} aria-label={count > 0 ? t("app.notificationsUnread", { count }) : t("app.notifications")} title={t("app.notifications")} onClick={() => setOpen((o) => !o)}>
         <Bell size={15} aria-hidden />
         {count > 0 && <span className="bell-count num">{count > 99 ? "99+" : count}</span>}
       </button>
       {open && (
-        <div className="bell-pop" role="dialog" aria-label="Notifications">
+        <div className="bell-pop" role="dialog" aria-modal="false" aria-label={t("app.notifications")} tabIndex={-1} ref={pop}>
           <header className="bell-head">
-            <strong>Notifications</strong>
+            <strong>{t("app.notifications")}</strong>
             <Button size="sm" variant="ghost" onClick={() => markAll.mutate()} disabled={count === 0} busy={markAll.isPending}>
-              Mark all read
+              {t("app.markAllRead")}
             </Button>
           </header>
           <div className="bell-body">
             {list.isPending && <Skeleton lines={3} />}
             {list.error && <ErrorState compact error={list.error} onRetry={() => void list.refetch()} />}
             {list.data && list.data.length === 0 && (
-              <EmptyState compact title="No notifications">
-                <p>Completed tasks, blocked or failed work and approval requests are announced here.</p>
+              <EmptyState compact title={t("app.noNotifications")}>
+                <p>{t("app.noNotificationsBody")}</p>
               </EmptyState>
             )}
             <ul className="bell-list">
               {(list.data ?? []).map((n) => (
                 <li key={n.id}>
                   <button type="button" className={cx("bell-item", !n.read_at && "is-unread")} onClick={() => openItem(n)}>
-                    <span className={cx("bell-dot", `tone-dot-${SEVERITY_TONE[n.severity] ?? "neutral"}`)} aria-hidden />
+                    <StatusDot className="bell-dot" tone={SEVERITY_TONE[n.severity] ?? "neutral"} label={`${severityLabel(n.severity)}:`} />
                     <span className="bell-item-text">
                       <strong>{n.title}</strong>
                       {n.body && <span className="muted">{n.body}</span>}
                       <span className="faint">
                         {formatRelative(n.created_at)}
-                        {n.read_at ? "" : " · unread"}
+                        {n.read_at ? "" : ` · ${t("app.unread")}`}
                       </span>
                     </span>
                   </button>

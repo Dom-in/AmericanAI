@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-hire-proposals-list"
+description = "Enables the job_hire_proposals_list command without any pre-configured scope."
+commands.allow = ["job_hire_proposals_list"]
+
+[[permission]]
+identifier = "deny-job-hire-proposals-list"
+description = "Denies the job_hire_proposals_list command without any pre-configured scope."
+commands.deny = ["job_hire_proposals_list"]

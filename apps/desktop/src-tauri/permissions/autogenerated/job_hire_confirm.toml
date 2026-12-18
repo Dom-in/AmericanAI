@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-hire-confirm"
+description = "Enables the job_hire_confirm command without any pre-configured scope."
+commands.allow = ["job_hire_confirm"]
+
+[[permission]]
+identifier = "deny-job-hire-confirm"
+description = "Denies the job_hire_confirm command without any pre-configured scope."
+commands.deny = ["job_hire_confirm"]

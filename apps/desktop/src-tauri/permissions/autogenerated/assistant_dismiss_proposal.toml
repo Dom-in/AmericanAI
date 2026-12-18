@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-dismiss-proposal"
+description = "Enables the assistant_dismiss_proposal command without any pre-configured scope."
+commands.allow = ["assistant_dismiss_proposal"]
+
+[[permission]]
+identifier = "deny-assistant-dismiss-proposal"
+description = "Denies the assistant_dismiss_proposal command without any pre-configured scope."
+commands.deny = ["assistant_dismiss_proposal"]

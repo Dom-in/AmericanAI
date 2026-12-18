@@ -1,0 +1,127 @@
+/* Today panel (features/home/TodayPanel.tsx) and the layout that carries it. */
+
+.with-today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+.with-today > :first-child {
+  min-width: 0;
+  min-height: 0;
+}
+
+.today {
+  display: flex;
+  flex-direction: column;
+  width: var(--today-w);
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+.today-closed {
+  width: auto;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s1);
+}
+.today-count {
+  min-width: 18px;
+  padding: 0 var(--s1);
+  border-radius: var(--r-full);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+  text-align: center;
+}
+.today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s3) var(--s3) var(--s2) var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+.today-head h2 {
+  font-size: var(--t-14);
+  font-weight: var(--w-strong);
+}
+.today-body {
+  flex: 1;
+  overflow: auto;
+  padding: var(--s2) 0 var(--s6);
+}
+.today-section {
+  padding: var(--s2) 0;
+}
+.today-section + .today-section {
+  border-top: 1px solid var(--border);
+}
+.today-section h3 {
+  padding: var(--s1) var(--s4);
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+  color: var(--text-muted);
+}
+.today-empty {
+  margin: 0;
+  padding: var(--s1) var(--s4);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.today-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.today-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.today-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding-right: var(--s2);
+}
+.today-link {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--s0);
+  padding: var(--s1h) var(--s4);
+  color: var(--text);
+  font-size: var(--t-13);
+}
+.today-link small {
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+@media (hover: hover) and (pointer: fine) {
+  .today-link:hover {
+    background: var(--bg-raised);
+    text-decoration: none;
+  }
+}
+.today-kind {
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+  color: var(--warn);
+}
+.today-error .today-kind,
+.today-blocked .today-kind,
+.today-failed .today-kind {
+  color: var(--danger);
+}
+.today-run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+@media (max-width: 1100px) {
+  .today:not(.today-closed) {
+    width: var(--today-w-narrow);
+  }
+}

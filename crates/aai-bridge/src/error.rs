@@ -65,6 +65,10 @@ pub enum BridgeError {
     Refused(String),
     #[error("device {0} is offline")]
     Offline(DeviceId),
+    /// The owner's emergency stop is engaged on this hub: nothing is
+    /// dispatched to devices and no remote model is called until it is released.
+    #[error("the emergency stop is engaged")]
+    Halted,
     #[error("{entity} not found: {id}")]
     NotFound { entity: &'static str, id: String },
     #[error("conflict: {0}")]
@@ -125,7 +129,8 @@ impl From<BridgeError> for CoreError {
             | BridgeError::UnknownDevice
             | BridgeError::Pairing(_)
             | BridgeError::PeerKeyMismatch
-            | BridgeError::Rejected(_)) => CoreError::PermissionDenied(e.to_string()),
+            | BridgeError::Rejected(_)
+            | BridgeError::Halted) => CoreError::PermissionDenied(e.to_string()),
             other => CoreError::Internal(other.to_string()),
         }
     }

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { UsagePoint } from "@/lib/api";
 import { axisTicks, labelIndices, niceMax } from "@/lib/chart";
-import { formatCompact, formatInt, formatUsd, plural } from "@/lib/format";
+import { formatCompact, formatInt, formatUsd } from "@/lib/format";
 import { bucketAxisLabel } from "@/lib/ranges";
+import { t as tt } from "@/lib/i18n";
 
 export type ChartMetric = "requests" | "tokens" | "cost";
 
@@ -35,20 +36,18 @@ export function UsageChart({ points, metric }: { points: readonly UsagePoint[]; 
           {current ? (
             <>
               <strong>{bucketAxisLabel(current.bucket)}</strong>
-              <span>{plural(current.summary.requests, "request")}</span>
-              <span>{current.summary.failures} failed</span>
-              <span>
-                {formatCompact(current.summary.input_tokens)} in / {formatCompact(current.summary.output_tokens)} out tokens
-              </span>
-              <span>{formatUsd(current.summary.known_cost_usd)} known cost</span>
-              {current.summary.requests_with_unknown_cost > 0 && <span className="tone-warn">{plural(current.summary.requests_with_unknown_cost, "request")} with unknown cost</span>}
+              <span>{tt("analytics.nRequests", { count: current.summary.requests })}</span>
+              <span>{tt("analytics.nFailed", { count: current.summary.failures })}</span>
+              <span>{tt("analytics.tokensReadout", { input: formatCompact(current.summary.input_tokens), output: formatCompact(current.summary.output_tokens) })}</span>
+              <span>{tt("analytics.knownCostReadout", { cost: formatUsd(current.summary.known_cost_usd) })}</span>
+              {current.summary.requests_with_unknown_cost > 0 && <span className="tone-warn">{tt("analytics.nUnknownCost", { count: current.summary.requests_with_unknown_cost })}</span>}
             </>
           ) : (
-            <span className="faint">Point at a bar, or focus one with Tab, for its figures.</span>
+            <span className="faint">{tt("analytics.pointAtBar")}</span>
           )}
         </div>
         <button type="button" className="link-btn" onClick={() => setView((v) => (v === "chart" ? "table" : "chart"))}>
-          {view === "chart" ? "Show as table" : "Show as chart"}
+          {view === "chart" ? tt("analytics.showTable") : tt("analytics.showChart")}
         </button>
       </div>
 
@@ -93,16 +92,16 @@ export function UsageChart({ points, metric }: { points: readonly UsagePoint[]; 
         </div>
       ) : (
         <div className="table-wrap chart-table">
-          <table className="table">
+          <table aria-label={tt("analytics.usagePerPeriod")} className="table">
             <thead>
               <tr>
-                <th>Period</th>
-                <th className="col-num">Requests</th>
-                <th className="col-num">Failed</th>
-                <th className="col-num">Tokens in</th>
-                <th className="col-num">Tokens out</th>
-                <th className="col-num">Known cost</th>
-                <th className="col-num">Unknown cost</th>
+                <th scope="col">{tt("reports.period")}</th>
+                <th scope="col" className="col-num">{tt("analytics.requests")}</th>
+                <th scope="col" className="col-num">{tt("analytics.failed")}</th>
+                <th scope="col" className="col-num">{tt("analytics.tokensIn")}</th>
+                <th scope="col" className="col-num">{tt("analytics.tokensOut")}</th>
+                <th scope="col" className="col-num">{tt("analytics.knownCost")}</th>
+                <th scope="col" className="col-num">{tt("analytics.unknownCost")}</th>
               </tr>
             </thead>
             <tbody>

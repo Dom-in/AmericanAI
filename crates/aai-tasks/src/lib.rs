@@ -55,7 +55,7 @@ pub use progress::{
     CompanyTaskStats, Completion, EmployeeWorkload, ProgressBasis, ProjectProgress, Risk, RiskKind,
     RiskSeverity, TaskCounts, TaskProgress, TaskProgressBasis,
 };
-pub use repo::TaskFilter;
+pub use repo::{TaskCursor, TaskFilter};
 pub use scheduler::{Candidate, ProposedAssignment, WorkforceView};
 pub use service::{
     Board, BoardLane, Claim, Clock, CustomStatusPatch, DayCount, DepartmentProgress,

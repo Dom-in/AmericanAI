@@ -2,14 +2,15 @@
 //! plan drafting and the critique pass.
 
 use super::PlannerService;
-use crate::context::{PlanContext, critique_context, plan_context};
+use crate::context::{PlanContext, critique_context, plan_context, plan_repair_context};
 use crate::critique::{Critique, CritiqueOutcome};
+use crate::diff::diff_plans;
 use crate::error::{PlannerError, PlannerResult};
 use crate::ids::PlanSessionId;
 use crate::output::extract;
 use crate::plan::Plan;
 use crate::prompts::{
-    CRITIQUE_SYSTEM, PLAN_SYSTEM, REPAIR_TEMPLATE, ROSTER_RULE, UNTRUSTED_DATA_RULE,
+    PLAN_SYSTEM, REPAIR_TEMPLATE, ROSTER_RULE, UNTRUSTED_DATA_RULE, critique_rules,
 };
 use crate::resolve::resolve_plan;
 use crate::schema::{CRITIQUE_TOOL, PLAN_TOOL, attach, critique_schema, plan_schema};
@@ -42,6 +43,20 @@ pub(crate) struct Contract {
     pub tool: &'static str,
     pub description: &'static str,
     pub schema: Value,
+    /// `ChatRequest::max_tokens` of every attempt.
+    pub max_tokens: Option<u32>,
+}
+
+/// The user messages of one structured call.
+pub(crate) struct Prompt {
+    /// The static rules. Identical for every call of a kind, so providers can
+    /// cache it as a prefix.
+    pub system: String,
+    /// The first attempt's user message.
+    pub user: String,
+    /// The user message of repair attempts: the pinned context only. `None`
+    /// re-sends `user`.
+    pub repair_user: Option<String>,
 }
 
 /// The system prompt: the task's own rules plus the two rules every call shares.
@@ -65,11 +80,15 @@ impl PlannerService {
     /// `accept` gets the submitted JSON object and returns the accepted value
     /// with its warnings, or the errors to show the model. A provider failure
     /// ends the loop with [`PlannerError::Model`].
+    ///
+    /// A repair attempt does not replay the conversation. It sends the system
+    /// prompt, the pinned user message (`prompt.repair_user`, else the first
+    /// one), the model's last output and the errors in it: three turns
+    /// however many attempts came before.
     pub(crate) async fn structured_loop<T, F>(
         &self,
         model: &dyn PlannerModel,
-        system: String,
-        user: String,
+        prompt: Prompt,
         contract: Contract,
         mut accept: F,
     ) -> PlannerResult<LoopOutcome<T>>
@@ -78,17 +97,32 @@ impl PlannerService {
     {
         let cfg = self.config();
         let max_attempts = cfg.max_attempts.max(1);
-        let mut messages = vec![Message::user(user)];
+        let Prompt {
+            system,
+            user,
+            repair_user,
+        } = prompt;
+        let first = Message::user(user);
+        let pinned = repair_user.map(Message::user);
+        // The last output and its errors, sent after the pinned context.
+        let mut repair: Vec<Message> = Vec::new();
         let mut last_model: Option<String> = None;
         let mut last_errors: Vec<String> = Vec::new();
 
         for attempt in 1..=max_attempts {
+            let head = match (&pinned, attempt) {
+                (Some(p), 2..) => p.clone(),
+                _ => first.clone(),
+            };
+            let mut messages = Vec::with_capacity(1 + repair.len());
+            messages.push(head);
+            messages.append(&mut repair);
             let mut request = ChatRequest {
                 model: cfg.model.clone().unwrap_or_default(),
                 system: Some(system.clone()),
-                messages: messages.clone(),
+                messages,
                 tools: Vec::new(),
-                max_tokens: cfg.max_output_tokens,
+                max_tokens: contract.max_tokens,
                 temperature: cfg.temperature,
                 json_schema: None,
             };
@@ -129,17 +163,19 @@ impl PlannerService {
                 "planner output rejected"
             );
 
-            // Show the model its own output and exactly what was wrong with it.
+            // Show the model its own last output and exactly what was wrong
+            // with it, after the pinned context only: earlier attempts and
+            // their errors are not replayed.
             let feedback = REPAIR_TEMPLATE.replace("{errors}", &numbered(&errors));
             let call_ids: Vec<String> = response
                 .tool_calls()
                 .map(|(id, _, _)| id.to_string())
                 .collect();
             if !response.message.content.is_empty() {
-                messages.push(response.message.clone());
+                repair.push(response.message.clone());
             }
             if call_ids.is_empty() {
-                messages.push(Message::user(feedback));
+                repair.push(Message::user(feedback));
             } else {
                 // Every tool call must be answered; the first carries the errors.
                 let content = call_ids
@@ -155,7 +191,7 @@ impl PlannerService {
                         is_error: true,
                     })
                     .collect();
-                messages.push(Message {
+                repair.push(Message {
                     role: Role::Tool,
                     content,
                 });
@@ -263,7 +299,7 @@ impl PlannerService {
             (Some(p), Some(prev)) if p.address_critique => prev.critique.critique(),
             _ => None,
         };
-        let built = plan_context(&PlanContext {
+        let input = PlanContext {
             objective: &session.objective,
             company: &company,
             extra_documents: &session.context,
@@ -273,17 +309,23 @@ impl PlannerService {
             critique,
             limits: &cfg.limits,
             budget_tokens: cfg.context_budget_tokens,
-        })?;
+        };
+        let built = plan_context(&input)?;
+        let pinned = plan_repair_context(&input)?;
 
         let outcome = self
             .structured_loop(
                 model.as_ref(),
-                system_prompt(PLAN_SYSTEM),
-                built.text,
+                Prompt {
+                    system: system_prompt(PLAN_SYSTEM),
+                    user: built.text,
+                    repair_user: Some(pinned.text),
+                },
                 Contract {
                     tool: PLAN_TOOL,
                     description: "Submit the complete plan.",
                     schema: plan_schema(),
+                    max_tokens: cfg.max_tokens(cfg.output_caps.plan),
                 },
                 |value| {
                     let mut plan: Plan = serde_json::from_value(value)
@@ -310,11 +352,12 @@ impl PlannerService {
             }
         };
 
-        let critique = if cfg.critique {
-            self.critique(model.as_ref(), &accepted.value, &company)
-                .await
-        } else {
-            CritiqueOutcome::NotRequested
+        let critique = match review_decision(cfg, &session, &accepted.value) {
+            Review::Run => {
+                self.critique(model.as_ref(), &accepted.value, &company)
+                    .await
+            }
+            Review::Keep(outcome) => outcome,
         };
 
         let produced_by = match pending {
@@ -371,12 +414,16 @@ impl PlannerService {
         let outcome = self
             .structured_loop(
                 model,
-                system_prompt(CRITIQUE_SYSTEM),
-                built.text,
+                Prompt {
+                    system: system_prompt(&critique_rules()),
+                    user: built.text,
+                    repair_user: None,
+                },
                 Contract {
                     tool: CRITIQUE_TOOL,
                     description: "Submit the review findings.",
                     schema: critique_schema(),
+                    max_tokens: self.config().max_tokens(self.config().output_caps.critique),
                 },
                 |value| {
                     let critique: Critique = serde_json::from_value(value)
@@ -406,6 +453,62 @@ impl PlannerService {
                 }
             }
         }
+    }
+}
+
+/// What to do about the review pass of a newly accepted plan.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Review {
+    /// Call the model.
+    Run,
+    /// Record this outcome without a model call.
+    Keep(CritiqueOutcome),
+}
+
+/// Decide whether the review pass runs for `plan`, the plan just accepted
+/// for `session`. Pure, so it is cheap and testable.
+///
+/// * Review switched off: nothing.
+/// * `review_every_draft`: always run.
+/// * The plan still has blocking open questions: it is not the final draft,
+///   because answering them produces another; skip until then.
+/// * The plan matches the last revision that has a completed review, apart
+///   from questions gaining answers: keep that review, it is about the same
+///   plan.
+/// * Otherwise (first final draft, or a material change): run.
+pub(crate) fn review_decision(
+    cfg: &super::PlannerConfig,
+    session: &PlanningSession,
+    plan: &Plan,
+) -> Review {
+    if !cfg.critique {
+        return Review::Keep(CritiqueOutcome::NotRequested);
+    }
+    if cfg.review_every_draft {
+        return Review::Run;
+    }
+    if plan.blocking_questions().next().is_some() {
+        return Review::Keep(CritiqueOutcome::Skipped {
+            reason:
+                "the plan still has blocking open questions; it is reviewed once they are answered"
+                    .into(),
+        });
+    }
+    let last_reviewed = session
+        .revisions
+        .iter()
+        .rev()
+        .find(|r| r.critique.critique().is_some());
+    match last_reviewed {
+        Some(r) if !diff_plans(&r.plan, plan).is_material() => {
+            tracing::info!(
+                session = %session.id,
+                from_revision = r.number,
+                "plan unchanged since its last review; review kept"
+            );
+            Review::Keep(r.critique.clone())
+        }
+        _ => Review::Run,
     }
 }
 

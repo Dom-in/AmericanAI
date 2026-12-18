@@ -332,6 +332,8 @@ impl WorkforceActions {
                 "Create a task in a company (optionally in a project and assigned to an employee). Returns {task_id, status}.",
             )
             .title("Create a task")
+            // Model-free actions do not count against the daily model-run caps.
+            .uses_model(false)
             .schema(json!({
                 "type": "object",
                 "required": ["title"],
@@ -352,6 +354,7 @@ impl WorkforceActions {
             .risk(RiskLevel::Medium),
             ActionSpec::new("employee.assign", "Assign an employee to a task. Returns {task_id, employee_id, status}.")
                 .title("Assign an employee")
+                .uses_model(false)
                 .schema(json!({
                     "type": "object",
                     "required": ["task_id"],
@@ -369,6 +372,7 @@ impl WorkforceActions {
             .idempotent(true),
             ActionSpec::new("notify.owner", "Send a notification to the owner. Returns {notification_id, delivered}.")
                 .title("Notify the owner")
+                .uses_model(false)
                 .schema(json!({
                     "type": "object",
                     "required": ["title"],
@@ -386,6 +390,7 @@ impl WorkforceActions {
                 "Message whoever holds a role (e.g. manager, or a title such as development_manager) in the company announcements. Returns {notified, message_id}.",
             )
             .title("Notify a role")
+            .uses_model(false)
             .schema(json!({
                 "type": "object",
                 "required": ["role", "title"],
@@ -396,6 +401,7 @@ impl WorkforceActions {
                 "Post a message in a company channel or a task discussion. Give channel_id, task_id, or channel: \"announcements\". Returns {message_id, channel_id}.",
             )
             .title("Post a message")
+            .uses_model(false)
             .schema(json!({
                 "type": "object",
                 "required": ["body"],
@@ -1060,6 +1066,8 @@ impl AutomationHandle {
     /// Stop the loop and wait for it. Runs in flight are persisted step by step
     /// and settled by recovery at the next start.
     pub async fn shutdown(self) -> AutomationResult<()> {
+        // Fails only when the loop has already exited; the join below reports
+        // how it ended either way.
         let _ = self.shutdown.send(true);
         match self.join.await {
             Ok(result) => result,
@@ -1138,6 +1146,24 @@ mod tests {
         let supported = WorkforceActions::supported_kinds();
         assert!(supported.contains(&"task.create".to_string()));
         assert!(!supported.contains(&"agent.run".to_string()));
+    }
+
+    #[test]
+    fn only_model_free_actions_are_marked_model_free() {
+        let catalog = WorkforceActions::catalog();
+        for kind in [
+            "task.create",
+            "employee.assign",
+            "notify.owner",
+            "notify.role",
+            "channel.post",
+        ] {
+            assert!(!catalog.get(kind).expect(kind).uses_model, "{kind}");
+        }
+        // Starting work wakes an employee's model; so do the template-only kinds.
+        for kind in ["task.start", "agent.run", "report.generate"] {
+            assert!(catalog.get(kind).expect(kind).uses_model, "{kind}");
+        }
     }
 
     #[test]

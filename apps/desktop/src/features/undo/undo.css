@@ -1,0 +1,41 @@
+/* Undo screen layout. Design tokens only. */
+.undo-layout {
+  display: grid;
+  grid-template-columns: minmax(calc(var(--s6) * 9), 1fr) 3fr;
+  gap: var(--s4);
+  align-items: start;
+}
+.undo-runs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.undo-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  inline-size: 100%;
+  padding: var(--s2) var(--s3);
+  border: 0;
+  border-block-end: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.undo-run:hover {
+  background: var(--bg-hover);
+}
+.undo-run.is-selected {
+  background: var(--bg-selected);
+}
+.undo-diff {
+  max-block-size: calc(var(--s6) * 12);
+  overflow: auto;
+  margin: var(--s2) 0 0;
+  padding: var(--s2);
+  background: var(--bg-sunken);
+  border-radius: var(--r-sm);
+  white-space: pre;
+}

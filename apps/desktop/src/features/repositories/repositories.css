@@ -1,0 +1,324 @@
+/*
+ * Repositories screen. Tokens only (see styles/tokens.css): no literal
+ * colours, type sizes or durations. Imported by RepositoriesScreen.tsx.
+ */
+
+.rp-screen,
+.rp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.rp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  min-height: var(--h-md);
+}
+.rp-toolbar-actions,
+.rp-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.rp-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: var(--s3);
+}
+
+.rp-sub {
+  margin-top: var(--s1);
+  font-size: var(--t-12);
+}
+
+/* ---- List -------------------------------------------------------------------- */
+
+.rp-list td {
+  vertical-align: top;
+}
+.rp-row-selected td {
+  background: var(--bg-selected);
+}
+.rp-repo-name {
+  font-weight: var(--w-strong);
+  text-align: left;
+}
+.rp-branch-select {
+  min-width: 140px;
+  max-width: 240px;
+  font-family: var(--font-mono);
+}
+
+.rp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--h-sm);
+  cursor: pointer;
+}
+.rp-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.rp-check.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+/* Why a control is unavailable, as text rather than a tooltip. */
+.rp-reason {
+  display: block;
+  max-width: 32ch;
+  margin-top: var(--s1);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+/* ---- Tabs -------------------------------------------------------------------- */
+
+.rp-tabs {
+  display: flex;
+  gap: var(--s1);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--s4);
+  overflow-x: auto;
+}
+.rp-tab {
+  height: var(--h-md);
+  padding: 0 var(--s3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+  transition: color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
+}
+.rp-tab:hover {
+  color: var(--text);
+}
+.rp-tab.is-selected {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+/* The global ring (base.css) keeps its transparent outline, which forced colours turn visible. */
+.rp-tab:focus-visible {
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-sm);
+}
+
+/* ---- Text bits ------------------------------------------------------------------ */
+
+.rp-branch {
+  overflow-wrap: anywhere;
+}
+.rp-derived {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+.rp-warn {
+  margin-top: var(--s1);
+  color: var(--warn);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+}
+.rp-blocker {
+  color: var(--danger);
+  font-weight: var(--w-medium);
+}
+.rp-detail {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  overflow-wrap: anywhere;
+}
+.rp-intro {
+  margin-bottom: var(--s3);
+}
+.rp-h3 {
+  margin: var(--s4) 0 var(--s2);
+  font-size: var(--t-13);
+  font-weight: var(--w-strong);
+}
+
+.rp-plain,
+.rp-rules,
+.rp-failing,
+.rp-affected,
+.rp-prereqs,
+.rp-outcomes,
+.rp-runs,
+.rp-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rp-plain li,
+.rp-rules li {
+  padding: var(--s1) 0;
+}
+.rp-rules {
+  margin-top: var(--s3);
+  border-top: 1px solid var(--border-subtle);
+}
+.rp-failing {
+  margin-top: var(--s1);
+  color: var(--danger);
+  font-size: var(--t-12);
+}
+
+.rp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+.rp-dl {
+  margin-top: var(--s2);
+}
+
+/* ---- Forms ---------------------------------------------------------------------- */
+
+.rp-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  max-width: 640px;
+}
+.rp-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+.rp-num-input {
+  max-width: 120px;
+}
+
+/* ---- Lists of branches, outcomes, prerequisites ---------------------------------- */
+
+.rp-affected,
+.rp-outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.rp-affected li,
+.rp-outcomes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding: var(--s1h) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rp-affected li:last-child,
+.rp-outcomes li:last-child {
+  border-bottom: 0;
+}
+
+.rp-prereqs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rp-prereqs li:last-child {
+  border-bottom: 0;
+}
+
+.rp-runs > li {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rp-runs > li:last-child {
+  border-bottom: 0;
+}
+.rp-details > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s4);
+  cursor: pointer;
+}
+.rp-runs .rp-outcomes {
+  padding: 0 var(--s4) var(--s3) var(--s8);
+}
+.rp-run-counts {
+  display: inline-flex;
+  gap: var(--s1);
+  margin-left: auto;
+}
+.rp-steps + .rp-details > summary,
+.rp-stack .panel .rp-details > summary {
+  padding-left: 0;
+}
+
+/* ---- Check plan ------------------------------------------------------------------ */
+
+.rp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.rp-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.rp-step.is-off {
+  background: var(--bg-sunken);
+}
+.rp-step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.rp-step-n {
+  flex: none;
+  width: var(--s6);
+  color: var(--text-muted);
+  font-weight: var(--w-strong);
+  text-align: center;
+}
+.rp-step-title {
+  flex: 1;
+  min-width: 0;
+}
+.rp-step-cmd {
+  resize: vertical;
+}
+.rp-step-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+/* The work-branch select, its Switch and Cancel buttons, and a load error below them. */
+.rp-branch-picker {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* Move buttons at the ends stay focusable (aria-disabled), so focus is not lost after a move. */
+.rp-step-head .icon-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}

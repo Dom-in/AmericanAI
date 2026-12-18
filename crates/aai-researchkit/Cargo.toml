@@ -1,0 +1,25 @@
+[package]
+name = "aai-researchkit"
+description = "AmericanAI research notebook: questions, sources, quotes and claims per task, with citation lint and cited Markdown export for Researcher employees"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# The Tool trait, descriptors, registry and the untrusted-text fence.
+aai-tools.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+# URL parsing for normalisation. Already in Cargo.lock (reqwest).
+url = "2"
+# Content hashes of sources. Already in Cargo.lock (aai-tools).
+sha2 = "0.11"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }

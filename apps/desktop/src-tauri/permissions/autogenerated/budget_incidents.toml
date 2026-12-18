@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-budget-incidents"
+description = "Enables the budget_incidents command without any pre-configured scope."
+commands.allow = ["budget_incidents"]
+
+[[permission]]
+identifier = "deny-budget-incidents"
+description = "Denies the budget_incidents command without any pre-configured scope."
+commands.deny = ["budget_incidents"]

@@ -95,16 +95,37 @@ pub struct PathOverlap {
     pub holders: Vec<OverlapHolder>,
 }
 
-/// Comparable form of a filesystem path: resolved when it exists, forward
-/// slashes, no verbatim prefix, case-folded on Windows.
+/// Comparable form of a filesystem path: resolved through its nearest
+/// existing ancestor (so a deleted directory under a short 8.3 name such as
+/// `RUNNER~1` still matches git's long form), forward slashes, no verbatim
+/// prefix, case-folded on Windows.
 fn path_key(p: &Path) -> String {
-    let resolved = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let resolved = resolve_existing_prefix(p);
     let mut s = resolved.to_string_lossy().replace('\\', "/");
     if let Some(rest) = s.strip_prefix("//?/") {
         s = rest.to_string();
     }
     let s = s.trim_end_matches('/').to_string();
     if cfg!(windows) { s.to_lowercase() } else { s }
+}
+
+/// Canonicalizes the longest existing ancestor of `p` and re-appends the
+/// missing tail. Falls back to `p` unchanged if no ancestor resolves.
+fn resolve_existing_prefix(p: &Path) -> PathBuf {
+    let mut tail = Vec::new();
+    let mut cur = p;
+    loop {
+        if let Ok(base) = std::fs::canonicalize(cur) {
+            return tail.iter().rev().fold(base, |acc, part| acc.join(part));
+        }
+        match (cur.parent(), cur.file_name()) {
+            (Some(parent), Some(name)) => {
+                tail.push(name.to_os_string());
+                cur = parent;
+            }
+            _ => return p.to_path_buf(),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -339,7 +360,11 @@ impl WorktreeManager {
         let registered_keys: Vec<String> = registered.iter().map(|w| path_key(&w.path)).collect();
         for info in &actual {
             let key = path_key(&info.path);
-            if key.starts_with(&format!("{managed}/")) && !registered_keys.contains(&key) {
+            // A prunable entry's directory is gone: nothing there to adopt.
+            if !info.prunable
+                && key.starts_with(&format!("{managed}/"))
+                && !registered_keys.contains(&key)
+            {
                 report.untracked.push(info.clone());
             }
         }

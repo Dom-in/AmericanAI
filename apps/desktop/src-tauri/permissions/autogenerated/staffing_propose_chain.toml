@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-propose-chain"
+description = "Enables the staffing_propose_chain command without any pre-configured scope."
+commands.allow = ["staffing_propose_chain"]
+
+[[permission]]
+identifier = "deny-staffing-propose-chain"
+description = "Denies the staffing_propose_chain command without any pre-configured scope."
+commands.deny = ["staffing_propose_chain"]

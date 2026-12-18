@@ -122,6 +122,14 @@ pub enum NodeEvent {
         path: PathBuf,
         size: u64,
     },
+    /// The hub's owner engaged the emergency stop: every task run for that
+    /// hub was stopped and its lease given back, and inference on the session
+    /// was cancelled.
+    Halted {
+        hub: DeviceId,
+        reason: String,
+        leases_dropped: usize,
+    },
 }
 
 pub struct BridgeNodeBuilder {
@@ -714,6 +722,7 @@ impl NodeInner {
                     peer: hub.device_id,
                     peer_name: hub.name.clone(),
                     session_id: ack.session_id,
+                    version: ack.version,
                     clock: self.clock.clone(),
                     send_timeout: self.config.request_timeout,
                 },
@@ -1240,6 +1249,7 @@ impl LinkHandler for NodeInner {
                 this.on_reconcile_ack(link, confirmed, revoked).await
             }
             Message::LeaseOffer(offer) => this.on_offer(link, offer).await,
+            Message::Halt { reason } => self.on_halt(link, reason).await,
             Message::LeaseRevoke { lease_id, reason } => {
                 let reason = match reason {
                     RevokeReason::Expired => "expired on the hub",
@@ -1318,6 +1328,35 @@ impl LinkHandler for NodeInner {
 }
 
 impl NodeInner {
+    /// The hub's emergency stop: stop all work for it, give the leases back
+    /// (with any result not yet delivered), and stop inference on the session.
+    async fn on_halt(&self, link: &Arc<Link>, reason: String) -> BridgeResult<()> {
+        let reason: String = reason
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(200)
+            .collect();
+        let hub = link.peer;
+        let leases_dropped = self.held.list(hub).await?.len();
+        self.drop_all(hub, "emergency stop on the hub").await?;
+        let inference_stopped = link.stop_inference("stopped: emergency stop on the hub");
+        self.services
+            .audit
+            .record(
+                Some(hub),
+                "halt_received",
+                AuditOutcome::Info,
+                json!({ "reason": reason, "leases_dropped": leases_dropped, "inference_stopped": inference_stopped }),
+            )
+            .await?;
+        self.emit(NodeEvent::Halted {
+            hub,
+            reason,
+            leases_dropped,
+        });
+        Ok(())
+    }
+
     /// `Arc<Self>` for the session `link` belongs to, if it is the current one.
     fn current(&self, link: &Arc<Link>) -> Option<Arc<Self>> {
         let session = self.session.lock();

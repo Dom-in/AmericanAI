@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-wake-rules"
+description = "Enables the employee_wake_rules command without any pre-configured scope."
+commands.allow = ["employee_wake_rules"]
+
+[[permission]]
+identifier = "deny-employee-wake-rules"
+description = "Denies the employee_wake_rules command without any pre-configured scope."
+commands.deny = ["employee_wake_rules"]

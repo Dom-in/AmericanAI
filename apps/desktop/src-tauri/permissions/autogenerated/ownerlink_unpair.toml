@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ownerlink-unpair"
+description = "Enables the ownerlink_unpair command without any pre-configured scope."
+commands.allow = ["ownerlink_unpair"]
+
+[[permission]]
+identifier = "deny-ownerlink-unpair"
+description = "Denies the ownerlink_unpair command without any pre-configured scope."
+commands.deny = ["ownerlink_unpair"]

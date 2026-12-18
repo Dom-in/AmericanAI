@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-hire-preview"
+description = "Enables the job_hire_preview command without any pre-configured scope."
+commands.allow = ["job_hire_preview"]
+
+[[permission]]
+identifier = "deny-job-hire-preview"
+description = "Denies the job_hire_preview command without any pre-configured scope."
+commands.deny = ["job_hire_preview"]

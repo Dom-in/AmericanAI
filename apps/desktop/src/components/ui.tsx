@@ -4,10 +4,12 @@
  */
 import { AlertTriangle, Copy, LoaderCircle, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { AppError } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { errorReference, errorReport, failureCopy } from "@/lib/failures";
+import { useRoving } from "@/lib/roving";
+import { t } from "@/lib/i18n";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -58,12 +60,28 @@ export function Badge({ tone = "neutral", children, title }: { tone?: Tone; chil
   );
 }
 
-/** A coloured status dot with its label. Status is never conveyed by colour alone. */
-export function Status({ tone, children }: { tone: Tone; children: ReactNode }) {
+/**
+ * A status mark with its label. Status is never conveyed by colour alone: each tone
+ * has its own shape (circle, square, diamond, ring), which also survives forced colours.
+ */
+export function Status({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
   return (
-    <span className={cx("status", `status-${tone}`)}>
+    <span className={cx("status", `status-${tone}`)} title={title}>
       <span className="status-dot" aria-hidden />
       {children}
+    </span>
+  );
+}
+
+/**
+ * A status mark without visible text (lists where the label would crowd the row).
+ * The label is still read by screen readers, so the mark is never colour only.
+ */
+export function StatusDot({ tone, label, className }: { tone: Tone; label: string; className?: string }) {
+  return (
+    <span className={cx("status", `status-${tone}`, "status-mark", className)}>
+      <span className="status-dot" aria-hidden />
+      <span className="sr-only">{label}</span>
     </span>
   );
 }
@@ -80,7 +98,7 @@ export function Kbd({ children }: { children: string }) {
   );
 }
 
-export function Spinner({ label = "Loading" }: { label?: string }) {
+export function Spinner({ label = t("ui.loading") }: { label?: string }) {
   return (
     <span className="spinner" role="status">
       <LoaderCircle className="spin" size={14} aria-hidden />
@@ -91,7 +109,7 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
 
 export function Skeleton({ lines = 3 }: { lines?: number }) {
   return (
-    <div className="skeleton" role="status" aria-label="Loading">
+    <div className="skeleton" role="status" aria-label={t("ui.loading")}>
       {Array.from({ length: lines }, (_, i) => (
         <div key={i} className="skeleton-line" style={{ width: `${88 - ((i * 17) % 40)}%` }} />
       ))}
@@ -137,7 +155,7 @@ export function Field({ label, hint, error, optional, children }: FieldProps) {
     <div className="field">
       <label className="field-label" htmlFor={id}>
         {label}
-        {optional && <span className="field-optional">optional</span>}
+        {optional && <span className="field-optional">{t("ui.optional")}</span>}
       </label>
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {hint && (
@@ -145,11 +163,10 @@ export function Field({ label, hint, error, optional, children }: FieldProps) {
           {hint}
         </p>
       )}
-      {error && (
-        <p className="field-error" id={errorId} role="alert">
-          {error}
-        </p>
-      )}
+      {/* Always rendered: a polite live region must exist before its text, and is not re-announced as an alert on every keystroke. */}
+      <p className="field-error" id={errorId} aria-live="polite">
+        {error ?? ""}
+      </p>
     </div>
   );
 }
@@ -161,15 +178,87 @@ interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
 }
 
+/** A radio group: one Tab stop, arrow keys move and select, Home and End go to the ends. */
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
+  const item = useRoving({
+    count: options.length,
+    selectedIndex: options.findIndex((o) => o.value === value),
+    onMove: (i) => {
+      const option = options[i];
+      if (option) onChange(option.value);
+    },
+    orientation: "horizontal",
+  });
   return (
     <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className={cx("segmented-item", o.value === value && "is-selected")} onClick={() => onChange(o.value)}>
+      {options.map((o, i) => (
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className={cx("segmented-item", o.value === value && "is-selected")} onClick={() => onChange(o.value)} {...item(i)}>
           {o.label}
         </button>
       ))}
     </div>
+  );
+}
+
+interface ApplySelectProps {
+  /** The saved value. */
+  value: string;
+  /** Commits the chosen value; called only on the Apply button or Enter, never while browsing. */
+  onApply: (value: string) => void;
+  label: string;
+  applyLabel?: string;
+  disabled?: boolean;
+  busy?: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+/**
+ * A select whose change takes effect only on an explicit action (WCAG 3.2.2). Arrow keys on
+ * a closed select fire a change for every step, so committing on change would perform each
+ * intermediate choice.
+ */
+export function ApplySelect({ value, onApply, label, applyLabel = t("ui.apply"), disabled, busy, className, children }: ApplySelectProps) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const dirty = draft !== value;
+  const apply = () => {
+    if (!dirty) return;
+    onApply(draft);
+    setDraft(value);
+  };
+  return (
+    <span className="apply-select">
+      <select
+        className={className}
+        aria-label={label}
+        value={draft}
+        disabled={disabled}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && dirty) {
+            e.preventDefault();
+            apply();
+          } else if (e.key === "Escape" && dirty) {
+            e.preventDefault();
+            e.stopPropagation();
+            setDraft(value);
+          }
+        }}
+      >
+        {children}
+      </select>
+      {dirty && (
+        <>
+          <Button size="sm" variant="primary" onClick={apply} busy={busy} disabled={disabled}>
+            {applyLabel}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setDraft(value)}>
+            Cancel
+          </Button>
+        </>
+      )}
+    </span>
   );
 }
 
@@ -201,14 +290,14 @@ export function ErrorState({ error, title, onRetry, compact }: { error: unknown;
     <div className={cx("error-state", compact && "error-state-compact")} role="alert">
       <AlertTriangle size={16} aria-hidden />
       <div className="error-state-body">
-        <strong>{copy?.title ?? title ?? "Something went wrong"}</strong>
+        <strong>{copy?.title ?? title ?? t("ui.somethingWrong")}</strong>
         <p className="selectable">{message}</p>
         {copy && <p className="muted">{copy.advice}</p>}
         <ErrorReference reference={errorReference(app?.code, app?.providerKind)} message={message} />
       </div>
       {onRetry && (
         <Button size="sm" onClick={onRetry}>
-          Try again
+          {t("ui.tryAgain")}
         </Button>
       )}
     </div>
@@ -218,10 +307,10 @@ export function ErrorState({ error, title, onRetry, compact }: { error: unknown;
 /** The error's stable reference, with its details one click from the clipboard. */
 export function ErrorReference({ reference, message }: { reference: string; message: string }) {
   return (
-    <button type="button" className="error-ref" title="Copy the reference, time and message" onClick={() => void copyText(errorReport(reference, message), "Error details copied")}>
+    <button type="button" className="error-ref" title={t("ui.copyDetailsTitle")} onClick={() => void copyText(errorReport(reference, message), t("ui.errorCopied"))}>
       <span className="mono">{reference}</span>
       <Copy size={11} aria-hidden />
-      <span>Copy details</span>
+      <span>{t("ui.copyDetails")}</span>
     </button>
   );
 }
@@ -247,7 +336,7 @@ export function Page({ title, description, actions, children, wide }: { title: s
       <div className={cx("page", wide && "page-wide")}>
         <header className="page-head">
           <div className="page-head-text">
-            <h1>{title}</h1>
+            <h1 tabIndex={-1}>{title}</h1>
             {description && <p className="page-desc">{description}</p>}
           </div>
           {actions && <div className="page-actions">{actions}</div>}

@@ -5,6 +5,7 @@
  */
 import type { Answer, Estimate, Plan, PlanningSession, PlanSeverity, Revision, SessionStatus } from "./api-planning";
 import type { WorkTone } from "./work";
+import { formatNumber, localizeTable, plural, t } from "./i18n";
 
 export const SESSION_STATUS: Record<SessionStatus, { label: string; tone: WorkTone; meaning: string }> = {
   drafting: { label: "Drafting", tone: "accent", meaning: "The CEO is writing the plan." },
@@ -15,6 +16,7 @@ export const SESSION_STATUS: Record<SessionStatus, { label: string; tone: WorkTo
   rejected: { label: "Rejected", tone: "neutral", meaning: "Closed without creating anything." },
   failed: { label: "Failed", tone: "danger", meaning: "The CEO could not produce a usable plan." },
 };
+localizeTable(SESSION_STATUS, "planning.status", ["label", "meaning"]);
 
 export const SEVERITY_TONE: Record<PlanSeverity, WorkTone> = { low: "neutral", medium: "warn", high: "danger" };
 
@@ -46,14 +48,11 @@ export function collectAnswers(plan: Plan, typed: Record<string, string>): Answe
   });
 }
 
-const UNIT: Record<Estimate["unit"], [string, string]> = { points: ["point", "points"], hours: ["hour", "hours"], days: ["day", "days"] };
-
-/** "3 days (based on: ...)". The planner rejects estimates without a basis, so one is always shown. */
+/** "3 days", "2.5 hours". The planner rejects estimates without a basis; the page shows the basis separately. */
 export function describeEstimate(estimate: Estimate | null): string {
-  if (!estimate) return "No estimate";
-  const [one, many] = UNIT[estimate.unit];
-  const value = Number.isInteger(estimate.value) ? String(estimate.value) : estimate.value.toFixed(1);
-  return `${value} ${estimate.value === 1 ? one : many}`;
+  if (!estimate) return t("planning.noEstimate");
+  const value = formatNumber(estimate.value, { maximumFractionDigits: 1 });
+  return plural(`planning.unit.${estimate.unit}`, estimate.value, { value });
 }
 
 /** Sessions with the most recent activity first. */

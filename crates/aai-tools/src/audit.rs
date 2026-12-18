@@ -80,6 +80,8 @@ pub struct AuditRecord {
     pub error_code: Option<String>,
     pub error: Option<String>,
     pub approval_id: Option<ApprovalId>,
+    /// The standing or run grant that let the call run without a person.
+    pub grant_id: Option<String>,
     pub files_modified: Vec<String>,
     pub output_bytes: u64,
     pub truncated: bool,
@@ -93,7 +95,7 @@ pub struct AuditLog {
 }
 
 const COLS: &str = "id, at, run_id, employee_id, task_id, company_id, tool, tool_version, args_digest, summary, risk, effect, decision, \
-                    outcome, error_code, error, approval_id, files_modified, output_bytes, truncated, duration_ms";
+                    outcome, error_code, error, approval_id, grant_id, files_modified, output_bytes, truncated, duration_ms";
 
 impl AuditLog {
     pub fn new(pool: SqlitePool) -> Self {
@@ -102,7 +104,7 @@ impl AuditLog {
 
     pub(crate) async fn insert(&self, r: &AuditRecord) -> Result<(), ToolError> {
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO tool_audit ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+            "INSERT INTO tool_audit ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         )))
         .bind(r.id.to_string())
         .bind(ts(r.at))
@@ -121,6 +123,7 @@ impl AuditLog {
         .bind(&r.error_code)
         .bind(&r.error)
         .bind(r.approval_id.map(|a| a.to_string()))
+        .bind(&r.grant_id)
         .bind(serde_json::to_string(&r.files_modified)?)
         .bind(to_i64(r.output_bytes))
         .bind(r.truncated)
@@ -239,6 +242,7 @@ fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<AuditRecord, StorageError> {
             .get::<Option<String>, _>("approval_id")
             .map(|s| parse_id("approval id", &s))
             .transpose()?,
+        grant_id: r.get("grant_id"),
         files_modified: serde_json::from_str(r.get("files_modified"))?,
         output_bytes: to_u64(r.get("output_bytes")),
         truncated: r.get("truncated"),

@@ -1,0 +1,80 @@
+/*
+ * Token use screen. Tokens only (see styles/tokens.css): no literal colours,
+ * type sizes or durations. Bars reuse the app's `.share-bar`.
+ */
+
+.tu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.tu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.tu-company {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.tu-muted { color: var(--text-muted); font-size: var(--t-12); }
+.tu-faint { color: var(--text-faint); font-size: var(--t-12); }
+
+.tu-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.tu-pad { padding: var(--s3) var(--s4) 0; }
+
+.tu-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.tu-kind {
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+
+.tu-table td { vertical-align: top; }
+.tu-table td:first-child {
+  width: 30%;
+  min-width: 160px;
+  max-width: 280px;
+}
+
+.tu-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.tu-suggestion {
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.tu-suggestion p {
+  margin: var(--s1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.tu-suggestion-icon {
+  flex: none;
+  margin-top: var(--s0);
+  color: var(--accent-text);
+}

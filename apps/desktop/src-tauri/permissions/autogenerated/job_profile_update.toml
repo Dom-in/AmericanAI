@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-profile-update"
+description = "Enables the job_profile_update command without any pre-configured scope."
+commands.allow = ["job_profile_update"]
+
+[[permission]]
+identifier = "deny-job-profile-update"
+description = "Denies the job_profile_update command without any pre-configured scope."
+commands.deny = ["job_profile_update"]

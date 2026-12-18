@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-router-default-chain-get"
+description = "Enables the router_default_chain_get command without any pre-configured scope."
+commands.allow = ["router_default_chain_get"]
+
+[[permission]]
+identifier = "deny-router-default-chain-get"
+description = "Denies the router_default_chain_get command without any pre-configured scope."
+commands.deny = ["router_default_chain_get"]

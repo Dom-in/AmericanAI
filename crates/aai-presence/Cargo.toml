@@ -1,0 +1,18 @@
+[package]
+name = "aai-presence"
+description = "AmericanAI OS Discord Rich Presence: a privacy-first PresenceState -> Activity builder, the owner's sharing settings, and a small client for Discord's local IPC protocol (named pipe / Unix socket) with reconnect back-off and update throttling."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+# "net" for the named pipe / Unix socket, "io-util" for framed reads and writes.
+tokio = { workspace = true, features = ["net", "io-util"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["net", "io-util", "test-util"] }

@@ -1,3 +1,12 @@
+//! Provider failures and their classification.
+//!
+//! `ProviderError::from_http` (in `error/generic.rs`) holds the generic rules.
+//! Provider-specific rules live in `profiles/<slug>.rs`; [`classify`] asks the
+//! account's profile first and falls back to the generic rules.
+
+mod generic;
+
+use crate::catalog::ProviderKind;
 use std::time::Duration;
 use thiserror::Error;
 
@@ -43,10 +52,26 @@ pub enum FailureClass {
     Fatal,
 }
 
+/// Start of the message of a [`ProviderError::Network`] raised because nothing
+/// answers on a loopback address: a local model server that is switched off.
+/// Waiting and retrying will not start it, so the class is AccountUnavailable
+/// (GW-15) and the gateway re-checks the port before using the account again.
+pub const LOCAL_SERVER_DOWN: &str = "local server is not running";
+
 impl ProviderError {
+    /// A local model server on a loopback address refused the connection.
+    pub fn local_server_down(detail: impl std::fmt::Display) -> Self {
+        Self::Network(format!("{LOCAL_SERVER_DOWN}: {detail}"))
+    }
+
+    pub fn is_local_server_down(&self) -> bool {
+        matches!(self, Self::Network(m) if m.starts_with(LOCAL_SERVER_DOWN))
+    }
+
     pub fn class(&self) -> FailureClass {
         use FailureClass::*;
         match self {
+            e if e.is_local_server_down() => AccountUnavailable,
             Self::RateLimited { .. } | Self::Server { .. } | Self::Network(_) | Self::Timeout => {
                 Transient
             }
@@ -84,45 +109,38 @@ impl ProviderError {
             _ => None,
         }
     }
+}
 
-    /// Classify an HTTP error response. Body text is used to separate quota
-    /// exhaustion and context-length errors from generic 4xx responses.
-    pub fn from_http(status: u16, body: &str, retry_after: Option<Duration>) -> Self {
-        let lower = body.to_ascii_lowercase();
-        let msg = truncate(body, 400);
-        let mentions = |needles: &[&str]| needles.iter().any(|n| lower.contains(n));
-        match status {
-            401 | 403 => Self::Auth(msg),
-            402 => Self::QuotaExhausted(msg),
-            404 => Self::ModelNotFound(msg),
-            408 => Self::Timeout,
-            413 => Self::ContextTooLong(msg),
-            429 if mentions(&["insufficient_quota", "quota", "credit", "billing"]) => {
-                Self::QuotaExhausted(msg)
-            }
-            429 => Self::RateLimited { retry_after },
-            400 | 422
-                if mentions(&[
-                    "context length",
-                    "context_length",
-                    "too many tokens",
-                    "prompt is too long",
-                    "maximum context",
-                ]) =>
-            {
-                Self::ContextTooLong(msg)
-            }
-            400 | 422 if mentions(&["credit balance", "insufficient_quota"]) => {
-                Self::QuotaExhausted(msg)
-            }
-            400..=499 => Self::InvalidRequest(msg),
-            529 => Self::RateLimited { retry_after }, // Anthropic "overloaded"
-            _ => Self::Server {
-                status,
-                message: msg,
-            },
-        }
-    }
+/// Classify an HTTP error for an account of `kind`: the provider's profile
+/// first, then the generic rules. `None` (no known kind) uses only the generic rules.
+pub fn classify(
+    kind: Option<ProviderKind>,
+    status: u16,
+    body: &str,
+    retry_after: Option<Duration>,
+) -> ProviderError {
+    kind.and_then(crate::profiles::profile_for)
+        .and_then(|p| (p.classify)(status, body, retry_after))
+        .unwrap_or_else(|| ProviderError::from_http(status, body, retry_after))
+}
+
+/// Classify an error object found inside a 200 response or a stream chunk
+/// (GW-5). The HTTP-like status comes from `error.code` or `error.status`
+/// when it is one; otherwise 500.
+pub fn classify_body_error(kind: Option<ProviderKind>, err: &serde_json::Value) -> ProviderError {
+    let status = ["code", "status"]
+        .iter()
+        .find_map(|k| err[*k].as_u64().or_else(|| err[*k].as_str()?.parse().ok()))
+        .filter(|c| (400..=599).contains(c))
+        .map_or(500, |c| c as u16);
+    classify(kind, status, &err.to_string(), None)
+}
+
+/// MiniMax style `base_resp` (GW-12): a non-zero `status_code` is a failure,
+/// even inside an HTTP 200. Returns the classified error, if any.
+pub fn base_resp_error(kind: Option<ProviderKind>, v: &serde_json::Value) -> Option<ProviderError> {
+    let code = v["base_resp"]["status_code"].as_i64()?;
+    (code != 0).then(|| classify(kind, 500, &v.to_string(), None))
 }
 
 impl From<reqwest::Error> for ProviderError {
@@ -131,10 +149,24 @@ impl From<reqwest::Error> for ProviderError {
             Self::Timeout
         } else if e.is_decode() {
             Self::Decode(e.to_string())
+        } else if e.is_connect() && e.url().is_some_and(is_loopback) {
+            Self::local_server_down(e)
         } else {
             Self::Network(e.to_string())
         }
     }
+}
+
+/// Whether a URL points at this machine.
+pub fn is_loopback(url: &reqwest::Url) -> bool {
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
 }
 
 pub(crate) fn truncate(s: &str, max: usize) -> String {
@@ -146,49 +178,4 @@ pub(crate) fn truncate(s: &str, max: usize) -> String {
         end -= 1;
     }
     format!("{}…", &s[..end])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn classifies_http_errors() {
-        assert_eq!(
-            ProviderError::from_http(429, "slow down", None).class(),
-            FailureClass::Transient
-        );
-        assert_eq!(
-            ProviderError::from_http(429, r#"{"error":{"code":"insufficient_quota"}}"#, None)
-                .class(),
-            FailureClass::AccountUnavailable
-        );
-        assert_eq!(
-            ProviderError::from_http(401, "bad key", None).class(),
-            FailureClass::AccountUnavailable
-        );
-        assert_eq!(
-            ProviderError::from_http(
-                400,
-                "This model's maximum context length is 8192 tokens",
-                None
-            )
-            .class(),
-            FailureClass::ModelIncompatible
-        );
-        assert_eq!(
-            ProviderError::from_http(400, "bad field", None).class(),
-            FailureClass::Fatal
-        );
-        assert_eq!(
-            ProviderError::from_http(503, "", None).class(),
-            FailureClass::Transient
-        );
-    }
-
-    #[test]
-    fn truncate_respects_char_boundaries() {
-        let s = "ééééé";
-        assert!(truncate(s, 3).starts_with('é'));
-    }
 }

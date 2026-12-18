@@ -6,7 +6,9 @@ import type { ConversationMessage, ReplyMeta } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { FAILURE_CLASS_LABEL, errorReference, failureCopy, isRetryable } from "@/lib/failures";
 import { PRICING_SOURCE_LABEL, formatClock, formatDateTime, formatInt, formatLatency, formatUsd } from "@/lib/format";
+import { t, useT } from "@/lib/i18n";
 import { Markdown } from "./Markdown";
+import { rich } from "@/components/RichText";
 
 export function messageText(message: ConversationMessage): string {
   return message.content.map((p) => (p.type === "text" ? p.text : "")).join("");
@@ -16,15 +18,19 @@ export function messageText(message: ConversationMessage): string {
 export function replyFacts(reply: ReplyMeta): string[] {
   const facts: string[] = [];
   if (reply.cancelled) {
-    facts.push("usage not reported for a stopped reply");
+    facts.push(t("workspace.fact.stoppedNoUsage"));
   } else {
-    facts.push(reply.input_tokens == null && reply.output_tokens == null ? "tokens not reported" : `${reply.input_tokens == null ? "?" : formatInt(reply.input_tokens)} in / ${reply.output_tokens == null ? "?" : formatInt(reply.output_tokens)} out tokens`);
+    facts.push(
+      reply.input_tokens == null && reply.output_tokens == null
+        ? t("workspace.fact.tokensNotReported")
+        : t("workspace.fact.tokens", { input: reply.input_tokens == null ? "?" : formatInt(reply.input_tokens), output: reply.output_tokens == null ? "?" : formatInt(reply.output_tokens) }),
+    );
     if (reply.cost_usd != null) facts.push(`${formatUsd(reply.cost_usd)}${reply.pricing_source ? ` (${PRICING_SOURCE_LABEL[reply.pricing_source]})` : ""}`);
-    else facts.push(reply.pricing_source ? "cost unknown (tokens not reported)" : "cost unknown (no pricing for this model)");
+    else facts.push(t(reply.pricing_source ? "workspace.fact.costUnknownTokens" : "workspace.fact.costUnknownPricing"));
   }
   facts.push(formatLatency(reply.latency_ms));
-  if (reply.stop_reason === "max_tokens") facts.push("cut off at the output limit");
-  if (reply.stop_reason === "content_filter") facts.push("stopped by the provider's content filter");
+  if (reply.stop_reason === "max_tokens") facts.push(t("workspace.fact.cutOff"));
+  if (reply.stop_reason === "content_filter") facts.push(t("workspace.fact.contentFilter"));
   return facts;
 }
 
@@ -42,13 +48,14 @@ interface Props {
  * cache) are not rendered again.
  */
 export const MessageView = memo(function MessageView({ message, switchedFrom, onRegenerate }: Props) {
+  const t = useT();
   const text = messageText(message);
 
   if (message.role === "user") {
     return (
-      <article className="msg msg-user" aria-label="You">
+      <article className="msg msg-user" aria-label={t("workspace.you")}>
         <header className="msg-head">
-          <span className="msg-author">You</span>
+          <span className="msg-author">{t("workspace.you")}</span>
           <time className="faint" dateTime={message.created_at} title={formatDateTime(message.created_at)}>
             {formatClock(message.created_at)}
           </time>
@@ -66,32 +73,32 @@ export const MessageView = memo(function MessageView({ message, switchedFrom, on
         <div className="msg-switch" role="note">
           <ArrowRightLeft size={12} aria-hidden />
           <span>
-            Continued on <strong>{reply.model_id}</strong> via {reply.account_name}
-            <span className="faint"> (was {switchedFrom.model_id} via {switchedFrom.account_name})</span>
+            {rich(t("workspace.continuedOn", { account: reply.account_name }), { model: <strong>{reply.model_id}</strong> })}
+            <span className="faint"> {t("workspace.wasOn", { model: switchedFrom.model_id, account: switchedFrom.account_name })}</span>
           </span>
         </div>
       )}
-      <article className="msg msg-assistant" aria-label={reply ? `Reply from ${reply.model_id}` : "Reply"}>
+      <article className="msg msg-assistant" aria-label={reply ? t("workspace.replyFrom", { model: reply.model_id }) : t("workspace.reply")}>
         <header className="msg-head">
-          <span className="msg-author">{reply?.model_id ?? "Assistant"}</span>
+          <span className="msg-author">{reply?.model_id ?? t("workspace.assistant")}</span>
           {reply && <span className="faint">{reply.account_name}</span>}
           {reply?.fallback_from && (
-            <span className="faint" title="The account or model you chose could not answer, so the router used the next one that could.">
-              fell back from {reply.fallback_from}
+            <span className="faint" title={t("workspace.fellBackTitle")}>
+              {t("workspace.fellBackFrom", { model: reply.fallback_from })}
             </span>
           )}
           {isMock && (
-            <Badge tone="warn" title="Produced by the built-in mock provider: a scripted echo, not AI output">
-              Mock output
+            <Badge tone="warn" title={t("workspace.mockTitle")}>
+              {t("workspace.mockOutput")}
             </Badge>
           )}
-          {reply?.cancelled && <Badge>Stopped</Badge>}
+          {reply?.cancelled && <Badge>{t("workspace.stopped")}</Badge>}
           <time className="faint" dateTime={message.created_at} title={formatDateTime(message.created_at)}>
             {formatClock(message.created_at)}
           </time>
           <span className="msg-tools">
-            {text && <IconButton icon={Copy} label="Copy reply" size={13} onClick={() => void copyText(text, "Reply copied")} />}
-            {onRegenerate && !message.error && <IconButton icon={RotateCcw} label="Regenerate with the selected model" size={13} onClick={onRegenerate} />}
+            {text && <IconButton icon={Copy} label={t("workspace.copyReply")} size={13} onClick={() => void copyText(text, t("workspace.replyCopied"))} />}
+            {onRegenerate && !message.error && <IconButton icon={RotateCcw} label={t("workspace.regenerate")} size={13} onClick={onRegenerate} />}
           </span>
         </header>
 
@@ -100,7 +107,7 @@ export const MessageView = memo(function MessageView({ message, switchedFrom, on
             <Markdown text={text} />
           </div>
         )}
-        {!text && reply?.cancelled && <p className="msg-body muted">Stopped before any text arrived.</p>}
+        {!text && reply?.cancelled && <p className="msg-body muted">{t("workspace.stoppedBeforeText")}</p>}
 
         {message.error ? (
           <FailureBlock message={message} onRetry={onRegenerate} />
@@ -119,6 +126,7 @@ export const MessageView = memo(function MessageView({ message, switchedFrom, on
 });
 
 function FailureBlock({ message, onRetry }: { message: ConversationMessage; onRetry?: () => void }) {
+  const t = useT();
   const error = message.error;
   if (!error) return null;
   const copy = failureCopy(error.kind);
@@ -130,7 +138,7 @@ function FailureBlock({ message, onRetry }: { message: ConversationMessage; onRe
         <div className="msg-failure-title">
           <strong>{copy.title}</strong>
           <Badge tone="danger">{FAILURE_CLASS_LABEL[error.class] ?? error.class}</Badge>
-          {error.retry_after_secs != null && <span className="muted">provider asks to wait {error.retry_after_secs} s</span>}
+          {error.retry_after_secs != null && <span className="muted">{t("workspace.waitSecs", { seconds: error.retry_after_secs })}</span>}
         </div>
         <p>{copy.advice}</p>
         <p className="msg-failure-raw selectable">{error.message}</p>
@@ -138,17 +146,17 @@ function FailureBlock({ message, onRetry }: { message: ConversationMessage; onRe
         <div className="msg-failure-actions">
           {onRetry && (
             <Button size="sm" icon={RotateCcw} onClick={onRetry}>
-              {isRetryable(error.class) ? "Retry" : "Retry with the selected model"}
+              {isRetryable(error.class) ? t("common.retry") : t("workspace.retryWithSelected")}
             </Button>
           )}
           {accountProblem && (
-            <Link to="/accounts" className="link-btn">
-              Open AI Accounts
+            <Link to="/connections" className="link-btn">
+              {t("workspace.openArea", { area: t("nav.area.connections.label") })}
             </Link>
           )}
           {message.reply && (
             <span className="faint">
-              {message.reply.model_id} via {message.reply.account_name} · failed after {formatLatency(message.reply.latency_ms)}
+              {t("workspace.failedAfter", { model: message.reply.model_id, account: message.reply.account_name, time: formatLatency(message.reply.latency_ms) })}
             </span>
           )}
         </div>

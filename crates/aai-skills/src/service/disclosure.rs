@@ -68,6 +68,7 @@ impl SkillService {
 
     /// The installed, approved, intact version's record of a skill.
     async fn served(&self, skill: &SkillRef) -> SkillResult<(VersionRow, SkillInfo)> {
+        self.require_not_archived(skill).await?;
         let (_, row) = self.verified_active(&skill.package_id).await?;
         let info = self
             .store

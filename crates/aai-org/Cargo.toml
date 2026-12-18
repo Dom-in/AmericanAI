@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+# Human actor type for owner-only changes (pause, wake rules, quiet thresholds).
+aai-security.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 serde.workspace = true
@@ -15,6 +17,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
+# Pause record ids (UUIDv7, same scheme as aai-core ids).
+uuid.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# MemoryKeyProvider, to obtain a real human session in tests.
+aai-security = { workspace = true, features = ["test-support"] }

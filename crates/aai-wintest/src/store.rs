@@ -111,7 +111,7 @@ impl EvidenceStore {
     /// Record a run with its step results, measurements and evidence
     /// references, atomically. A run can be saved only once.
     pub async fn save_run(&self, run: &TestRun) -> Result<()> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         let inserted = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO test_runs ({RUN_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING"
         )))

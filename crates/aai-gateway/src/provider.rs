@@ -17,4 +17,13 @@ pub trait ModelProvider: Send + Sync {
 
     /// Streaming chat. The stream ends with exactly one `Completed` event on success.
     async fn chat_stream(&self, req: &ChatRequest) -> ProviderResult<EventStream>;
+
+    /// GET `url` with this account's credentials, for a connection test.
+    /// The gateway only passes URLs on the account's own server or the
+    /// provider's default host.
+    async fn authenticated_get(&self, _url: &str) -> ProviderResult<serde_json::Value> {
+        Err(ProviderError::Unsupported(
+            "this provider has no authenticated test request".into(),
+        ))
+    }
 }

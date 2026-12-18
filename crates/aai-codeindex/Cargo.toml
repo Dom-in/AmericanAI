@@ -1,0 +1,27 @@
+[package]
+name = "aai-codeindex"
+description = "AmericanAI code navigation: incremental symbol index, repo map and bounded read-only code tools for large multi-language worktrees"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+# The Tool trait, descriptors, Workspace path guard and the untrusted fence.
+aai-tools.workspace = true
+# rt: indexing and searching run on the blocking pool.
+tokio = { workspace = true, features = ["rt"] }
+serde.workspace = true
+# The on-disk index file and package.json descriptions.
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+async-trait.workspace = true
+# Symbol extractors and code.grep. Already in Cargo.lock (aai-tools); linear-time
+# engine, so model-supplied patterns cannot cause catastrophic backtracking.
+regex = "1"
+
+[dev-dependencies]
+aai-storage.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }

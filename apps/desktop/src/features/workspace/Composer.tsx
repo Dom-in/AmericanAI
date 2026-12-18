@@ -1,0 +1,73 @@
+/** The message box under a conversation: send, stop and the model it will use. */
+import { CircleStop, Send } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { Button } from "@/components/ui";
+import { useT } from "@/lib/i18n";
+
+// ---- composer -------------------------------------------------------------------
+
+interface ComposerProps {
+  draft: string;
+  onDraft: (text: string) => void;
+  onSend: () => void;
+  onStop: () => void;
+  generating: boolean;
+  stopping: boolean;
+  /** Why sending is impossible right now, if it is. */
+  blocked: string | null;
+  modelLabel: string | null;
+}
+
+export function Composer({ draft, onDraft, onSend, onStop, generating, stopping, blocked, modelLabel }: ComposerProps) {
+  const t = useT();
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+  }, [draft]);
+
+  useEffect(() => {
+    if (!generating) ref.current?.focus();
+  }, [generating]);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      onSend();
+    }
+  };
+
+  return (
+    <div className="composer">
+      <div className="composer-box">
+        <textarea
+          ref={ref}
+          className="composer-input"
+          rows={1}
+          value={draft}
+          onChange={(e) => onDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={blocked ?? t("workspace.composerPlaceholder")}
+          aria-label={t("workspace.message")}
+          disabled={blocked !== null && !generating}
+        />
+        {generating ? (
+          <Button variant="danger-quiet" icon={CircleStop} onClick={onStop} busy={stopping} title={t("workspace.stopTitle")}>
+            {t("workspace.stop")}
+          </Button>
+        ) : (
+          <Button variant="primary" icon={Send} onClick={onSend} disabled={blocked !== null || draft.trim() === ""}>
+            {t("workspace.send")}
+          </Button>
+        )}
+      </div>
+      <div className="composer-foot faint">
+        {blocked ? <span className="tone-warn">{blocked}</span> : <span className="truncate">{t("workspace.nextReplyFrom", { model: modelLabel ?? "" })}</span>}
+        <span>{t("workspace.storedNeutral")}</span>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-budget-set-cap"
+description = "Enables the budget_set_cap command without any pre-configured scope."
+commands.allow = ["budget_set_cap"]
+
+[[permission]]
+identifier = "deny-budget-set-cap"
+description = "Denies the budget_set_cap command without any pre-configured scope."
+commands.deny = ["budget_set_cap"]

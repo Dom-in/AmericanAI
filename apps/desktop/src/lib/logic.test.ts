@@ -140,11 +140,11 @@ describe("turn events applied to the thread cache", () => {
 });
 
 describe("shell logic", () => {
-  it("has all 27 areas with unique ids and paths", () => {
-    expect(NAV_AREAS).toHaveLength(27);
-    expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(27);
-    expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(27);
-    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "models", "accounts", "local", "analytics", "activity", "audit", "settings"]);
+  it("has all 36 areas with unique ids and paths", () => {
+    expect(NAV_AREAS).toHaveLength(36);
+    expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(36);
+    expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(36);
+    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "workflows", "undo", "resources", "budgets", "models", "connections", "local", "mcp", "skills", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
   });
   it("maps locations to areas", () => {
     expect(areaForPath("/")?.id).toBe("home");
@@ -152,9 +152,9 @@ describe("shell logic", () => {
     expect(areaForPath("/nowhere")).toBeUndefined();
   });
   it("pins in order and ignores unknown ids", () => {
-    expect(togglePinned(["models"], "accounts")).toEqual(["models", "accounts"]);
+    expect(togglePinned(["models"], "connections")).toEqual(["models", "connections"]);
     expect(togglePinned(["models", "accounts"], "models")).toEqual(["accounts"]);
-    expect(pinnedAreas(["accounts", "removed-area", "home"]).map((a) => a.id)).toEqual(["accounts", "home"]);
+    expect(pinnedAreas(["connections", "removed-area", "home"]).map((a) => a.id)).toEqual(["connections", "home"]);
   });
   it("matches shortcuts exactly, including modifiers", () => {
     const key = (k: string, mods: Partial<{ ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({ key: k, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });

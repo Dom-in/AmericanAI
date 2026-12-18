@@ -1,0 +1,26 @@
+[package]
+name = "aai-undo"
+description = "AmericanAI undo of employee file changes: per-run snapshots before writes, change list with diffs, conflict-aware restore and retention."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# Actor / ActorRef: restores require a human actor and return who acted.
+aai-security.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+# SHA-256 content addresses for the snapshot store (same version as the other crates).
+sha2 = "0.11"
+
+[dev-dependencies]
+tokio.workspace = true
+tempfile.workspace = true
+serde_json.workspace = true
+aai-security = { workspace = true, features = ["test-support"] }

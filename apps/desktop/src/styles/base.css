@@ -79,20 +79,47 @@ button {
 a {
   color: var(--accent-text);
   text-decoration: none;
+  text-underline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
   a:hover {
     text-decoration: underline;
   }
 }
+a:focus-visible,
+.link-btn:focus-visible {
+  text-decoration: underline;
+}
+/* Links inside running text are told apart by more than colour (WCAG 1.4.1). */
+p a:not(.btn),
+li a:not(.btn),
+dd a:not(.btn),
+.prose a,
+.md a,
+p .link-btn,
+li .link-btn {
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+}
 
-:focus {
+/* No ring for pointer focus; keyboard focus gets the ring below. */
+:focus:not(:focus-visible) {
   outline: none;
 }
+/*
+ * The ring is drawn with box-shadow; the transparent outline is what survives
+ * Windows high-contrast (forced colors), where box-shadow is removed.
+ */
 :focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   box-shadow: var(--focus-ring);
   border-radius: var(--r-sm);
+}
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 ::selection {
@@ -173,4 +200,18 @@ a {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+/* Settings > Display > Reduce motion: the same, regardless of the Windows setting. */
+[data-reduce-motion] *,
+[data-reduce-motion] *::before,
+[data-reduce-motion] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Settings > Display > Interface size. */
+#root {
+  zoom: var(--ui-zoom, 1);
 }

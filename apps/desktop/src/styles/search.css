@@ -1,0 +1,14 @@
+/* ---- Global search in the command palette ------------------------------------ */
+
+.palette-scope {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1h) var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+.palette-search-status {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}

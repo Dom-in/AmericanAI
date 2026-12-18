@@ -1,0 +1,259 @@
+/*
+ * Provider dashboard. Tokens only (see styles/tokens.css): no literal colours,
+ * type sizes or durations.
+ */
+
+.pd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.pd-muted { color: var(--text-muted); font-size: var(--t-12); }
+.pd-faint { color: var(--text-faint); font-size: var(--t-12); }
+.pd-error { color: var(--danger); font-size: var(--t-12); }
+.pd-spacer { flex: 1; }
+
+.pd-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--accent-text);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pd-link:hover { text-decoration: underline; }
+}
+
+/* ---- Explainer and warnings ------------------------------------------------ */
+
+.pd-explainer {
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent-text);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.pd-explainer > svg { flex: none; margin-top: var(--s0); color: var(--accent-text); }
+.pd-explainer h2 { font-size: var(--t-14); font-weight: var(--w-strong); margin-bottom: var(--s1); }
+.pd-explainer p { color: var(--text-muted); font-size: var(--t-13); line-height: 20px; max-width: 880px; }
+.pd-explainer p + p { margin-top: var(--s1); }
+
+.pd-warning {
+  display: flex;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: var(--t-12);
+  line-height: 18px;
+}
+.pd-warning > svg { flex: none; margin-top: var(--s0); color: var(--warn); }
+.pd-warning strong { font-weight: var(--w-strong); }
+
+/* ---- Toolbar and sections ----------------------------------------------------- */
+
+.pd-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.pd-search { width: min(360px, 100%); }
+
+.pd-section { display: flex; flex-direction: column; gap: var(--s3); }
+.pd-section-head { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+.pd-section-head h2 { font-size: var(--t-16); font-weight: var(--w-strong); }
+
+.pd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: var(--s3);
+  align-items: start;
+}
+
+/* ---- Provider card ------------------------------------------------------------- */
+
+.pd-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.pd-card-connected { border-color: var(--border-strong); }
+.pd-card:has(.pd-account.is-open) { grid-column: 1 / -1; }
+
+.pd-card-head { display: flex; flex-direction: column; gap: var(--s1h); }
+.pd-card-title { display: flex; align-items: center; gap: var(--s2); }
+.pd-card-title h3 { font-size: var(--t-14); font-weight: var(--w-strong); }
+.pd-card-meta { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; font-size: var(--t-12); }
+
+.pd-card-foot { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+
+/* ---- Billing facts ---------------------------------------------------------------- */
+
+.pd-billing { display: flex; flex-direction: column; gap: var(--s1); list-style: none; padding: 0; margin: 0; }
+.pd-claim { font-size: var(--t-12); line-height: 18px; color: var(--text); }
+.pd-claim-may-end { padding-left: var(--s2); border-left: 2px solid var(--warn); }
+.pd-billing-compact .pd-claim { color: var(--text-muted); }
+.pd-billing-none { color: var(--text-faint); font-size: var(--t-12); }
+.pd-source { margin-left: var(--s1); }
+
+/* ---- Accounts ------------------------------------------------------------------------- */
+
+.pd-accounts {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+}
+.pd-account + .pd-account { border-top: 1px solid var(--border-subtle); }
+.pd-account.is-open { background: var(--bg-raised); }
+.pd-account.is-dragging { opacity: 0.5; }
+.pd-account.is-drop-target { box-shadow: inset 0 2px 0 var(--accent-text); }
+.pd-account.is-disabled .pd-account-name { color: var(--text-muted); }
+
+.pd-account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--h-lg);
+  padding: 0 var(--s2);
+}
+.pd-grip { display: inline-flex; color: var(--text-faint); cursor: grab; }
+.pd-grip:active { cursor: grabbing; }
+.pd-position {
+  min-width: var(--s5);
+  height: var(--h-xs);
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.pd-account-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+.pd-account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--w-medium); }
+.pd-order { display: inline-flex; }
+/* Move buttons at the ends stay focusable (aria-disabled), so focus is not lost after a move. */
+.pd-order .icon-btn[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+
+/* ---- Account details ----------------------------------------------------------------- */
+
+.pd-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s3) var(--s4) var(--s4);
+  border-top: 1px solid var(--border-subtle);
+}
+.pd-health { display: flex; flex-direction: column; gap: var(--s1); }
+
+.pd-actions { display: flex; align-items: flex-start; gap: var(--s3); flex-wrap: wrap; }
+.pd-test { display: flex; flex-direction: column; gap: var(--s1); max-width: 360px; }
+.pd-cost { color: var(--text-muted); font-size: var(--t-12); line-height: 16px; }
+.pd-cost-paid { color: var(--warn); }
+
+.pd-test-result {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  font-size: var(--t-12);
+}
+.pd-test-ok { background: var(--ok-soft); color: var(--ok); }
+.pd-test-fail { background: var(--danger-soft); color: var(--danger); }
+
+.pd-facts { font-size: var(--t-13); }
+.pd-limits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s0); }
+
+.pd-cap { display: flex; flex-direction: column; gap: var(--s1h); }
+.pd-bar {
+  display: block;
+  width: min(280px, 100%);
+  height: var(--s1);
+  border-radius: var(--r-full);
+  background: var(--bg-sunken);
+  overflow: hidden;
+}
+.pd-bar-fill { display: block; height: 100%; border-radius: var(--r-full); background: var(--text-faint); }
+.pd-bar-ok { background: var(--ok); }
+.pd-bar-warn { background: var(--warn); }
+.pd-bar-danger { background: var(--danger); }
+
+.pd-inline-form { display: flex; align-items: center; gap: var(--s2); }
+.pd-prefix { color: var(--text-muted); }
+.pd-num-input { width: 140px; }
+
+/* ---- Models ------------------------------------------------------------------------------ */
+
+.pd-models { display: flex; flex-direction: column; gap: var(--s2); }
+.pd-models-head { display: flex; align-items: baseline; gap: var(--s2); }
+.pd-models-head h4 { font-size: var(--t-13); font-weight: var(--w-strong); }
+.pd-model-off td:first-child { color: var(--text-muted); }
+.pd-model-table td { vertical-align: top; }
+
+/* ---- Account form ----------------------------------------------------------------------- */
+
+.pd-key { position: relative; display: flex; align-items: center; }
+.pd-key > svg { position: absolute; left: var(--s2); color: var(--text-faint); pointer-events: none; }
+.pd-key > .input { padding-left: var(--s8); }
+.pd-form-billing { display: flex; flex-direction: column; gap: var(--s1); }
+
+/* ---- Connection kinds and sign-in ------------------------------------------------------ */
+
+.pd-kinds { display: flex; flex-direction: column; gap: var(--s1h); border: 0; padding: 0; margin: 0; min-width: 0; }
+.pd-kind {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.pd-kind input { margin-top: var(--s0); accent-color: var(--accent); }
+.pd-kind.is-selected { border-color: var(--accent-line); background: var(--bg-selected); }
+.pd-kind.is-disabled { opacity: 0.7; }
+.pd-kind.is-disabled .pd-kind-label { color: var(--text-muted); }
+.pd-kind-text { display: flex; flex-direction: column; gap: var(--s0); min-width: 0; }
+.pd-kind-label { font-weight: var(--w-medium); }
+
+.pd-login {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+}
+.pd-login-promise { display: flex; gap: var(--s1h); color: var(--text-muted); font-size: var(--t-12); line-height: 18px; }
+.pd-login-promise > svg { flex: none; margin-top: var(--s1); }
+.pd-login-row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.pd-login-line { display: flex; align-items: center; gap: var(--s1h); flex-wrap: wrap; font-size: var(--t-12); }

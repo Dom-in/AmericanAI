@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-proposal-reject"
+description = "Enables the skill_proposal_reject command without any pre-configured scope."
+commands.allow = ["skill_proposal_reject"]
+
+[[permission]]
+identifier = "deny-skill-proposal-reject"
+description = "Denies the skill_proposal_reject command without any pre-configured scope."
+commands.deny = ["skill_proposal_reject"]

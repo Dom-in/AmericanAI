@@ -39,13 +39,13 @@ impl SseParser {
             match byte {
                 b'\r' => {
                     self.skip_lf = true;
-                    self.end_line(out);
+                    self.end_line(out)?;
                 }
                 b'\n' => {
                     if self.skip_lf {
                         self.skip_lf = false;
                     } else {
-                        self.end_line(out);
+                        self.end_line(out)?;
                     }
                 }
                 other => {
@@ -62,7 +62,10 @@ impl SseParser {
         Ok(())
     }
 
-    fn end_line(&mut self, out: &mut Vec<SseEvent>) {
+    /// Finish one line. The cap is checked again after decoding: the raw-byte
+    /// check in [`Self::feed`] alone is not enough, because each invalid UTF-8
+    /// byte decodes to U+FFFD, which takes three bytes.
+    fn end_line(&mut self, out: &mut Vec<SseEvent>) -> McpResult<()> {
         let line = std::mem::take(&mut self.line);
         if line.is_empty() {
             if self.has_data {
@@ -78,10 +81,10 @@ impl SseParser {
             self.data.clear();
             self.has_data = false;
             self.event = None;
-            return;
+            return Ok(());
         }
         if line[0] == b':' {
-            return;
+            return Ok(());
         }
         let text = String::from_utf8_lossy(&line);
         let (field, value) = match text.split_once(':') {
@@ -93,9 +96,29 @@ impl SseParser {
                 self.data.push_str(value);
                 self.data.push('\n');
                 self.has_data = true;
+                // The trailing newline is removed when the event completes.
+                if self.data.len() - 1 > self.max_event_bytes {
+                    return Err(self.too_large());
+                }
             }
-            "event" => self.event = Some(value.to_string()),
+            "event" => {
+                if value.len() > self.max_event_bytes {
+                    return Err(self.too_large());
+                }
+                self.event = Some(value.to_string());
+            }
             _ => {}
+        }
+        Ok(())
+    }
+
+    /// Drop the event being assembled and report it as too large.
+    fn too_large(&mut self) -> McpError {
+        self.data.clear();
+        self.has_data = false;
+        self.event = None;
+        McpError::MessageTooLarge {
+            limit: self.max_event_bytes,
         }
     }
 }
@@ -155,5 +178,32 @@ mod tests {
             )
             .unwrap_err();
         assert!(matches!(error, McpError::MessageTooLarge { limit: 64 }));
+    }
+
+    #[test]
+    fn invalid_utf8_cannot_grow_an_event_past_the_cap() {
+        // 10 invalid bytes pass the raw check (15 bytes with "data:") but
+        // decode to 30 bytes of U+FFFD.
+        let max = 15;
+        let mut bytes = b"data:".to_vec();
+        bytes.extend([0x80; 10]);
+        bytes.extend(b"\n\n");
+        let mut parser = SseParser::new(max);
+        let mut out = Vec::new();
+        let result = parser.feed(&bytes, &mut out);
+        assert!(
+            matches!(result, Err(McpError::MessageTooLarge { limit: 15 })),
+            "{result:?}"
+        );
+        assert!(out.is_empty(), "{out:?}");
+
+        // Within the cap after decoding, the event is delivered.
+        let mut parser = SseParser::new(max);
+        let mut bytes = b"data:".to_vec();
+        bytes.extend([0x80; 4]);
+        bytes.extend(b"\n\n");
+        parser.feed(&bytes, &mut out).unwrap();
+        assert_eq!(out.len(), 1);
+        assert!(out[0].data.len() <= max);
     }
 }

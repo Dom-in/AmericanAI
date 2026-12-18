@@ -502,4 +502,8 @@ async fn role_grants_never_yield_elevated_permissions() {
         unbacked_tools(&["git".into(), "browser".into(), "deploy".into()]),
         ["browser", "deploy"]
     );
+    // The reverse-engineering grant carries exactly its own read-only permission.
+    let re = permissions_for(&["re.analyze".into()]);
+    assert!(re.has("re.analyze"));
+    assert!(!re.has("shell.run") && !re.has("fs.write") && !re.has("re.*"));
 }

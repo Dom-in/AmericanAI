@@ -103,6 +103,11 @@ Your last output was not accepted. These are the exact errors:
 Fix every one of them and submit the complete corrected output again. Change nothing that the \
 errors do not require.";
 
+/// Opens the user message of a plan repair attempt. A repair re-sends only
+/// the pinned context (objective, owner input, roster, limits), not the
+/// reference material of the first attempt.
+pub const REPAIR_CONTEXT_NOTE: &str = "This is a repair attempt. Reference documents, existing projects and any previous plan were shown with the first attempt and are left out here. Your last output and the errors in it follow this message.";
+
 /// Sent when the model's output was cut off by the token limit.
 pub const TRUNCATED_OUTPUT_ERROR: &str = "the output was cut off before it was complete (token limit reached); produce a more compact answer with shorter descriptions";
 
@@ -155,6 +160,22 @@ problems, each tied to a checklist item and, where it applies, to task keys. Do 
 plan. Reply only by calling the submit_critique tool (or, if no tool is offered, with a single \
 JSON object matching the given schema and nothing else). Set verdict to \"revise\" if any finding \
 is a blocker, otherwise \"accept\".";
+
+/// The full task rules of the critique pass: [`CRITIQUE_SYSTEM`] followed by
+/// the checklist. Static, so it belongs in the system prompt, where it forms a
+/// stable prefix that provider prompt caches can reuse; only the plan under
+/// review goes in the user message.
+pub fn critique_rules() -> String {
+    let mut out = String::from(CRITIQUE_SYSTEM);
+    out.push_str("\n\nChecklist (each finding's check is one of these ids):");
+    for (id, question) in CRITIQUE_CHECKLIST {
+        out.push_str("\n- ");
+        out.push_str(id);
+        out.push_str(": ");
+        out.push_str(question);
+    }
+    out
+}
 
 /// System prompt for re-planning one blocked or failed task.
 ///

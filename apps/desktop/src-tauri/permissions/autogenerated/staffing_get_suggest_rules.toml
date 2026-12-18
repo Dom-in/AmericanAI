@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-get-suggest-rules"
+description = "Enables the staffing_get_suggest_rules command without any pre-configured scope."
+commands.allow = ["staffing_get_suggest_rules"]
+
+[[permission]]
+identifier = "deny-staffing-get-suggest-rules"
+description = "Denies the staffing_get_suggest_rules command without any pre-configured scope."
+commands.deny = ["staffing_get_suggest_rules"]

@@ -1,0 +1,162 @@
+/* Team map (features/organisation/TeamMap.tsx): SVG drawn with tokens only. */
+
+.tm-wrap {
+  padding: var(--s3);
+}
+.tm-canvas {
+  position: relative;
+  height: calc(100vh - 260px);
+  min-height: 420px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.tm-canvas:active {
+  cursor: grabbing;
+}
+.tm-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tm-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tm-lines line {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.tm-node {
+  cursor: pointer;
+}
+.tm-node:focus-visible .tm-ring,
+.tm-node:hover .tm-ring {
+  stroke-width: 5;
+}
+.tm-node.is-off {
+  opacity: 0.6;
+}
+.tm-ring {
+  fill: var(--bg-surface);
+  stroke-width: 3;
+}
+.tm-ring-working { stroke: var(--info); }
+.tm-ring-needs_you { stroke: var(--warn); }
+.tm-ring-ready { stroke: var(--ok); }
+.tm-ring-error { stroke: var(--danger); }
+.tm-ring-off { stroke: var(--text-faint); stroke-dasharray: 4 3; }
+
+.tm-face.tm-hue-0 { fill: var(--tile-0); }
+.tm-face.tm-hue-1 { fill: var(--tile-1); }
+.tm-face.tm-hue-2 { fill: var(--tile-2); }
+.tm-face.tm-hue-3 { fill: var(--tile-3); }
+.tm-face.tm-hue-4 { fill: var(--tile-4); }
+.tm-face.tm-hue-5 { fill: var(--tile-5); }
+.tm-owner-face {
+  fill: var(--bg-raised);
+  stroke: var(--border-strong);
+  stroke-width: 2;
+}
+
+.tm-svg text {
+  text-anchor: middle;
+  font-family: var(--font-ui);
+}
+.tm-initials {
+  fill: var(--on-tile);
+  font-size: var(--t-13);
+  font-weight: var(--w-strong);
+}
+.tm-owner .tm-initials,
+.tm-owner-face + .tm-initials {
+  fill: var(--text);
+}
+.tm-name {
+  fill: var(--text);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+}
+.tm-status {
+  font-size: var(--t-12);
+}
+.tm-status-working { fill: var(--info); }
+.tm-status-needs_you { fill: var(--warn); }
+.tm-status-ready { fill: var(--text-muted); }
+.tm-status-error { fill: var(--danger); }
+.tm-status-off { fill: var(--text-faint); }
+.tm-svg .tm-model {
+  fill: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--t-12);
+}
+.tm-badge circle {
+  fill: var(--accent);
+  stroke: var(--bg-sunken);
+  stroke-width: 2;
+}
+.tm-badge text {
+  fill: var(--on-accent);
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+}
+
+.tm-legend {
+  position: absolute;
+  top: var(--s3);
+  left: var(--s3);
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  font-size: var(--t-12);
+  color: var(--text-muted);
+}
+.tm-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.tm-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-full);
+  border: 2px solid transparent;
+}
+.tm-dot-working { background: var(--info); }
+.tm-dot-needs_you { background: var(--warn); }
+.tm-dot-ready { background: var(--ok); }
+.tm-dot-error { background: var(--danger); }
+.tm-dot-off { border: 2px dashed var(--text-faint); }
+
+.tm-zoom {
+  position: absolute;
+  top: var(--s3);
+  right: var(--s3);
+  display: flex;
+  gap: var(--s1);
+  padding: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.tm-hint {
+  margin: 0;
+  padding: 0 var(--s4) var(--s3);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+
+/* The map's keyboard and pointer controls, visible to everyone, not only in the label. */
+.tm-keys {
+  padding-top: var(--s2);
+  font-size: var(--t-12);
+}

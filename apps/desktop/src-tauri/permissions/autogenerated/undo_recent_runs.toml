@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-undo-recent-runs"
+description = "Enables the undo_recent_runs command without any pre-configured scope."
+commands.allow = ["undo_recent_runs"]
+
+[[permission]]
+identifier = "deny-undo-recent-runs"
+description = "Denies the undo_recent_runs command without any pre-configured scope."
+commands.deny = ["undo_recent_runs"]

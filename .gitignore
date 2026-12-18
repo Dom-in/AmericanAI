@@ -9,3 +9,8 @@ apps/desktop/src-tauri/gen
 .env
 .env.*
 graphify-out/
+
+# Signing material never belongs in the repository (docs/development/RELEASE.md).
+*.key
+*.pfx
+*.p12

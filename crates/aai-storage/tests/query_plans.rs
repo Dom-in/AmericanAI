@@ -63,13 +63,13 @@ impl Case {
 
 // ---- SQL fragments copied from the crates that own them ----
 
-/// aai-tasks/src/repo/task_repo.rs:160
+/// aai-tasks/src/repo/task_repo.rs:181
 const TASK_COLS: &str = "id, company_id, project_id, parent_id, department_id, assignee_id, title, description, priority, status, \
                     status_reason, spec, result, deadline, created_at, updated_at, completed_at, \
                     milestone_id, category, phase, custom_status_id, responsible_manager_id, progress_note, \
                     started_at, status_changed_at, active_micros, rank, pause";
 
-/// aai-tasks/src/repo/task_repo.rs:154
+/// aai-tasks/src/repo/task_repo.rs:175
 const OPEN_BLOCKER_EXISTS: &str = "EXISTS (SELECT 1 FROM task_dependencies d \
      JOIN tasks dt ON dt.id = d.depends_on_id \
      WHERE d.task_id = tasks.id AND dt.status <> 'completed' \
@@ -82,7 +82,7 @@ const HISTORY_COLS: &str = "seq, task_id, company_id, from_status, to_status, at
 /// aai-runtime/src/store.rs:65
 const RUN_COLS: &str = "id, employee_id, company_id, task_id, status, objective, state, created_at, updated_at, finished_at";
 
-/// aai-comms/src/notification/service.rs:22
+/// aai-comms/src/notification/service.rs:29
 const NOTE_COLS: &str = "id, kind, severity, title, body, task_id, project_id, employee_id, company_id, account_id, created_at, read_at, dismissed_at";
 
 /// aai-comms/src/service/messages.rs:19
@@ -115,7 +115,7 @@ fn cases() -> Vec<Case> {
         // ---- tasks ----
         case(
             "worker pass: tasks by status, across companies",
-            "aai-tasks/src/repo/task_repo.rs:427 (TaskFilter::default().with_status, aai-workforce/src/worker.rs:154)",
+            "aai-tasks/src/repo/task_repo.rs:465 (TaskFilter::default().with_status, aai-workforce/src/worker.rs:154)",
             format!("SELECT {TASK_COLS} FROM tasks WHERE status IN (?) ORDER BY created_at, id"),
             &[S("assigned")],
         )
@@ -123,41 +123,41 @@ fn cases() -> Vec<Case> {
         .sorted(),
         case(
             "task list of a company",
-            "aai-tasks/src/repo/task_repo.rs:427 (TaskFilter::company)",
+            "aai-tasks/src/repo/task_repo.rs:465 (TaskFilter::company)",
             format!("SELECT {TASK_COLS} FROM tasks WHERE company_id = ? ORDER BY created_at, id"),
             &[S("c3")],
         ),
         case(
             "task board: company and statuses",
-            "aai-tasks/src/repo/task_repo.rs:427",
+            "aai-tasks/src/repo/task_repo.rs:465",
             format!("SELECT {TASK_COLS} FROM tasks WHERE company_id = ? AND status IN (?,?) ORDER BY created_at, id"),
             &[S("c3"), S("ready"), S("assigned")],
         )
         .using("idx_tasks_company_status"),
         case(
             "subtasks",
-            "aai-tasks/src/repo/task_repo.rs:427 (TaskFilter::with_parent)",
+            "aai-tasks/src/repo/task_repo.rs:465 (TaskFilter::with_parent)",
             format!("SELECT {TASK_COLS} FROM tasks WHERE parent_id = ? ORDER BY created_at, id"),
             &[S("t5")],
         )
         .using("idx_tasks_parent"),
         case(
             "project tasks",
-            "aai-tasks/src/repo/task_repo.rs:427 (TaskFilter::project)",
+            "aai-tasks/src/repo/task_repo.rs:465 (TaskFilter::project)",
             format!("SELECT {TASK_COLS} FROM tasks WHERE project_id = ? ORDER BY created_at, id"),
             &[S("p3")],
         )
         .using("idx_tasks_project"),
         case(
             "assignee tasks",
-            "aai-tasks/src/repo/task_repo.rs:427 (TaskFilter::with_assignee)",
+            "aai-tasks/src/repo/task_repo.rs:465 (TaskFilter::with_assignee)",
             format!("SELECT {TASK_COLS} FROM tasks WHERE assignee_id = ? ORDER BY created_at, id"),
             &[S("e7")],
         )
         .using("idx_tasks_assignee"),
         case(
             "overdue tasks of a company",
-            "aai-tasks/src/repo/task_repo.rs:396",
+            "aai-tasks/src/repo/task_repo.rs:436",
             format!(
                 "SELECT {TASK_COLS} FROM tasks WHERE company_id = ? AND deadline IS NOT NULL AND deadline < ? \
                  AND status NOT IN ('completed','cancelled') ORDER BY created_at, id"
@@ -166,13 +166,13 @@ fn cases() -> Vec<Case> {
         ),
         case(
             "blocked tasks of a company",
-            "aai-tasks/src/repo/task_repo.rs:418",
+            "aai-tasks/src/repo/task_repo.rs:449",
             format!("SELECT {TASK_COLS} FROM tasks WHERE company_id = ? AND {OPEN_BLOCKER_EXISTS} ORDER BY created_at, id"),
             &[S("c3")],
         ),
         case(
             "claim a Ready task",
-            "aai-tasks/src/repo/task_repo.rs:294",
+            "aai-tasks/src/repo/task_repo.rs:315",
             format!(
                 "UPDATE tasks SET assignee_id = ?1, status = 'in_progress', status_reason = NULL, \
                  updated_at = ?2, status_changed_at = ?2, started_at = COALESCE(started_at, ?2), \
@@ -184,18 +184,86 @@ fn cases() -> Vec<Case> {
         .using("sqlite_autoindex_tasks_1"),
         case(
             "neighbour rank",
-            "aai-tasks/src/repo/task_repo.rs:466",
+            "aai-tasks/src/repo/task_repo.rs:618",
             "SELECT MAX(rank) FROM tasks WHERE company_id = ? AND rank < ? AND id <> ?",
             &[S("c3"), I(100_000), S("t3")],
         )
         .using("idx_tasks_company_rank")
         .sorted(),
         case(
-            "renumber ranks",
-            "aai-tasks/src/repo/task_repo.rs:495",
-            "SELECT id FROM tasks WHERE company_id = ? ORDER BY rank, created_at, id",
+            "renumber ranks (one UPDATE .. FROM)",
+            "aai-tasks/src/repo/task_repo.rs:650",
+            "UPDATE tasks SET rank = ordered.n * ?2 \
+             FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY rank, created_at, id) AS n \
+                   FROM tasks WHERE company_id = ?1) AS ordered \
+             WHERE tasks.id = ordered.id",
+            &[S("c3"), I(1024)],
+        ),
+        case(
+            "task list page after a cursor",
+            "aai-tasks/src/repo/task_repo.rs:458-465 (list_page_at)",
+            format!(
+                "SELECT {TASK_COLS} FROM tasks WHERE company_id = ? AND (created_at > ? OR (created_at = ? AND id > ?)) \
+                 ORDER BY created_at, id LIMIT ?"
+            ),
+            &[S("c3"), S("2026-01-02"), S("2026-01-02"), S("t10"), I(100)],
+        ),
+        case(
+            "scheduler: open work per assignee",
+            "aai-tasks/src/repo/task_repo.rs:503 (active_workload)",
+            "SELECT assignee_id, COUNT(*) AS n FROM tasks \
+             WHERE company_id = ? AND status IN (?,?,?,?) AND assignee_id IS NOT NULL \
+             GROUP BY assignee_id",
+            &[S("c3"), S("assigned"), S("in_progress"), S("reviewing"), S("testing")],
+        )
+        .using("idx_tasks_company_status"),
+        case(
+            "scheduler: Ready unassigned tasks",
+            "aai-tasks/src/scheduler.rs:237 -> task_repo.rs:465",
+            format!(
+                "SELECT {TASK_COLS} FROM tasks WHERE company_id = ? AND assignee_id IS NULL AND status IN (?) \
+                 ORDER BY created_at, id"
+            ),
+            &[S("c3"), S("ready")],
+        )
+        .sorted(),
+        case(
+            "descendants of a task (subtask tree, task progress)",
+            "aai-tasks/src/repo/task_repo.rs:535",
+            format!(
+                "WITH RECURSIVE below(id) AS ( \
+                     SELECT id FROM tasks WHERE parent_id = ?1 AND +company_id = ?2 \
+                     UNION SELECT t.id FROM tasks t JOIN below b ON t.parent_id = b.id WHERE +t.company_id = ?2) \
+                 SELECT {TASK_COLS} FROM tasks WHERE id IN (SELECT id FROM below) ORDER BY created_at, id"
+            ),
+            &[S("t5"), S("c5")],
+        )
+        .using("idx_tasks_parent"),
+        case(
+            "tasks on milestones (milestone list)",
+            "aai-tasks/src/repo/task_repo.rs:550",
+            format!(
+                "SELECT {TASK_COLS} FROM tasks WHERE company_id = ? AND milestone_id IS NOT NULL \
+                 ORDER BY created_at, id"
+            ),
             &[S("c3")],
         ),
+        case(
+            "report: timing of tasks completed in a range",
+            "aai-tasks/src/repo/task_repo.rs:567",
+            "SELECT id, started_at, active_micros FROM tasks WHERE company_id = ?1 AND id IN ( \
+                 SELECT task_id FROM task_status_history \
+                 WHERE company_id = ?1 AND at >= ?2 AND at < ?3 AND to_status = 'completed')",
+            &[S("c3"), S("2026-01-02"), S("2026-01-03")],
+        )
+        .using("idx_task_history_company_at_status"),
+        case(
+            "task search index: trigger row lookup",
+            "migration 0032 triggers task_search_update / task_search_delete",
+            "SELECT key FROM task_search_keys WHERE task_id = ?",
+            &[S("t10")],
+        )
+        .using("sqlite_autoindex_task_search_keys_1"),
         // ---- task history ----
         case(
             "history of a task",
@@ -306,14 +374,14 @@ fn cases() -> Vec<Case> {
         // ---- notifications ----
         case(
             "unread notification count",
-            "aai-comms/src/notification/service.rs:358",
+            "aai-comms/src/notification/service.rs:378",
             "SELECT COUNT(*) FROM notifications WHERE read_at IS NULL AND dismissed_at IS NULL",
             &[],
         )
         .using("idx_notifications_unread"),
         case(
             "notification centre",
-            "aai-comms/src/notification/service.rs:300-333",
+            "aai-comms/src/notification/service.rs:305-349",
             format!(
                 "SELECT {NOTE_COLS} FROM notifications WHERE 1 = 1 AND dismissed_at IS NULL \
                  ORDER BY (read_at IS NOT NULL), created_at DESC, id DESC LIMIT ? OFFSET ?"
@@ -323,8 +391,32 @@ fn cases() -> Vec<Case> {
         .using("idx_notifications_listing")
         .sorted(),
         case(
+            "notification centre, page after a read cursor",
+            "aai-comms/src/notification/service.rs:23 (KEYSET_IN_READ), :305-349",
+            format!(
+                "SELECT {NOTE_COLS} FROM notifications WHERE 1 = 1 AND dismissed_at IS NULL \
+                 AND (read_at IS NOT NULL) = 1 AND created_at <= ? AND (created_at < ? OR id < ?) \
+                 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+            ),
+            &[S("2026-01-02"), S("2026-01-02"), S("n10"), I(50), I(0)],
+        )
+        .using("idx_notifications_listing")
+        .sorted(),
+        case(
+            "notification centre, page after an unread cursor",
+            "aai-comms/src/notification/service.rs:26 (KEYSET_IN_UNREAD), :305-349",
+            format!(
+                "SELECT {NOTE_COLS} FROM notifications WHERE 1 = 1 AND dismissed_at IS NULL \
+                 AND (((read_at IS NOT NULL) = 0 AND created_at <= ? AND (created_at < ? OR id < ?)) OR (read_at IS NOT NULL) = 1) \
+                 ORDER BY (read_at IS NOT NULL), created_at DESC, id DESC LIMIT ? OFFSET ?"
+            ),
+            &[S("2026-01-02"), S("2026-01-02"), S("n10"), I(50), I(0)],
+        )
+        .using("idx_notifications_listing")
+        .sorted(),
+        case(
             "notification centre, unread of a company",
-            "aai-comms/src/notification/service.rs:300-333",
+            "aai-comms/src/notification/service.rs:305-349",
             format!(
                 "SELECT {NOTE_COLS} FROM notifications WHERE 1 = 1 AND read_at IS NULL AND dismissed_at IS NULL \
                  AND company_id = ? ORDER BY (read_at IS NOT NULL), created_at DESC, id DESC LIMIT ? OFFSET ?"
@@ -340,7 +432,7 @@ fn cases() -> Vec<Case> {
         .using("idx_notifications_task"),
         case(
             "notification dedupe",
-            "aai-comms/src/notification/service.rs:168",
+            "aai-comms/src/notification/service.rs:175",
             "SELECT id FROM notifications WHERE dedupe_key = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1",
             &[S("d3"), S("2026-01-01")],
         )
@@ -423,16 +515,34 @@ fn cases() -> Vec<Case> {
         // ---- memory ----
         case(
             "memories of a scope, newest first",
-            "aai-memory/src/store.rs:278",
+            "aai-memory/src/store.rs:294",
             format!(
-                "SELECT {MEMORY_COLS} FROM memories m WHERE ((m.scope_level = ? AND m.scope_id = ?)) AND m.superseded_by IS NULL \
+                "SELECT {MEMORY_COLS}, m.seq FROM memories m WHERE ((m.scope_level = ? AND m.scope_id = ?)) AND m.superseded_by IS NULL \
                  AND (m.expires_at IS NULL OR m.expires_at > ?) ORDER BY m.seq DESC LIMIT ? OFFSET ?"
             ),
             &[S("employee"), S("e3"), S(NOW), I(50), I(0)],
         ),
         case(
+            "memories of a scope, page after a cursor",
+            "aai-memory/src/store.rs:294",
+            format!(
+                "SELECT {MEMORY_COLS}, m.seq FROM memories m WHERE ((m.scope_level = ? AND m.scope_id = ?)) AND m.superseded_by IS NULL \
+                 AND (m.expires_at IS NULL OR m.expires_at > ?) AND m.seq < ? ORDER BY m.seq DESC LIMIT ? OFFSET ?"
+            ),
+            &[S("employee"), S("e3"), S(NOW), I(2_000), I(50), I(0)],
+        ),
+        case(
+            "memory decay batch",
+            "aai-memory/src/store.rs:538",
+            "SELECT seq, id, importance, created_at, decayed_at FROM memories \
+             WHERE access_count = 0 AND superseded_by IS NULL AND kind <> 'instruction' AND created_at < ? \
+             AND seq > ? ORDER BY seq LIMIT ?",
+            &[S(NOW), I(0), I(500)],
+        )
+        .sorted(),
+        case(
             "most important memories of two scopes",
-            "aai-memory/src/store.rs:308",
+            "aai-memory/src/store.rs:329",
             format!(
                 "SELECT {MEMORY_COLS} FROM memories m WHERE ((m.scope_level = ? AND m.scope_id = ?) OR (m.scope_level = ? AND m.scope_id = ?)) \
                  AND m.superseded_by IS NULL AND (m.expires_at IS NULL OR m.expires_at > ?) \
@@ -442,7 +552,7 @@ fn cases() -> Vec<Case> {
         ),
         case(
             "memory full-text search",
-            "aai-memory/src/store.rs:328",
+            "aai-memory/src/store.rs:349",
             format!(
                 "SELECT {MEMORY_COLS}, {BM25} AS bm25_rank FROM memories_fts JOIN memories m ON m.seq = memories_fts.rowid \
                  WHERE memories_fts MATCH ? AND ((m.scope_level = ? AND m.scope_id = ?)) AND m.superseded_by IS NULL \
@@ -452,14 +562,14 @@ fn cases() -> Vec<Case> {
         ),
         case(
             "memory vectors of a scope",
-            "aai-memory/src/store.rs:351",
+            "aai-memory/src/store.rs:372",
             "SELECT m.id, v.vector FROM memory_vectors v JOIN memories m ON m.id = v.memory_id \
              WHERE v.embedder_id = ? AND v.dimensions = ? AND ((m.scope_level = ? AND m.scope_id = ?))",
             &[S("emb"), I(3), S("employee"), S("e3")],
         ),
         case(
             "memory exact dedupe",
-            "aai-memory/src/store.rs:252",
+            "aai-memory/src/store.rs:255",
             format!(
                 "SELECT {MEMORY_COLS} FROM memories m WHERE m.scope_level = ? AND m.scope_id = ? AND m.kind = ? \
                  AND m.content_hash = ? AND m.superseded_by IS NULL ORDER BY m.seq LIMIT 1"
@@ -530,14 +640,42 @@ fn cases() -> Vec<Case> {
         )
         .using("idx_analytics_task_history_to"),
         case(
-            "workforce: history of a company",
-            "aai-analytics/src/workforce/mod.rs:271-277",
-            "SELECT h.task_id, h.from_status, h.to_status, h.at FROM task_status_history h WHERE h.at < ? AND h.company_id = ? ORDER BY h.seq",
+            "workforce: tasks of a company with their history counts",
+            "aai-analytics/src/workforce/mod.rs:223-245",
+            "SELECT t.id, t.assignee_id, COALESCE(e.department_id, t.department_id) AS department_id,
+                t.status, t.created_at, t.started_at, t.completed_at, t.deadline,
+                CASE WHEN t.status NOT IN ('completed', 'cancelled') THEN
+                    CAST(CASE WHEN json_valid(t.spec) THEN json_extract(t.spec, '$.estimated_effort') END AS REAL)
+                END AS effort,
+                (SELECT COUNT(*) FROM task_status_history h WHERE h.task_id = t.id AND h.at < ?) AS history_rows
+         FROM tasks t LEFT JOIN employees e ON e.id = t.assignee_id WHERE 1 = 1 AND t.company_id = ?",
             &[S(NOW), S("c3")],
-        ),
+        )
+        .using("idx_task_history_task"),
+        case(
+            "workforce: history of the tasks that need it",
+            "aai-analytics/src/workforce/mod.rs:285-320",
+            "SELECT h.task_id, h.from_status, h.to_status, h.at FROM task_status_history h WHERE h.at < ? \
+             AND h.task_id IN (SELECT value FROM json_each(?) \
+             UNION SELECT hr.task_id FROM task_status_history hr WHERE hr.at >= ? AND hr.at < ? AND hr.company_id = ? \
+             UNION SELECT hb.task_id FROM task_status_history hb WHERE hb.to_status = 'blocked' AND hb.at < ? AND hb.company_id = ? \
+             AND NOT EXISTS (SELECT 1 FROM task_status_history hn
+                         WHERE hn.task_id = hb.task_id AND hn.seq > hb.seq AND hn.at < ?)) ORDER BY h.seq",
+            &[
+                S(NOW),
+                S(r#"["t5","t15"]"#),
+                S("2026-01-02"),
+                S("2026-01-03"),
+                S("c3"),
+                S("2026-01-03"),
+                S("c3"),
+                S("2026-01-03"),
+            ],
+        )
+        .using("idx_task_history_task"),
         case(
             "workforce: tool executions in a range",
-            "aai-analytics/src/workforce/mod.rs:663-673",
+            "aai-analytics/src/workforce/mod.rs:709-718",
             "SELECT r.employee_id, x.status, COUNT(*) AS n
          FROM tool_executions x JOIN agent_runs r ON r.id = x.run_id WHERE x.started_at >= ? AND x.started_at < ? \
              GROUP BY r.employee_id, x.status",
@@ -546,7 +684,7 @@ fn cases() -> Vec<Case> {
         .using("idx_analytics_tool_exec_started"),
         case(
             "workforce: cost of tasks completed in a range",
-            "aai-analytics/src/workforce/mod.rs:509",
+            "aai-analytics/src/workforce/mod.rs:555",
             "SELECT u.task_id, TOTAL(u.cost_usd) AS cost, SUM(u.cost_usd IS NOT NULL) AS known,
                 SUM(u.success = 1 AND u.cost_usd IS NULL) AS missing
          FROM model_usage u JOIN tasks t ON t.id = u.task_id WHERE t.completed_at >= ? AND t.completed_at < ? \
@@ -608,7 +746,7 @@ const LARGE: &[&str] = &[
 fn table_of(alias: &str) -> &str {
     match alias {
         "t" | "dt" => "tasks",
-        "h" => "task_status_history",
+        "h" | "hr" | "hb" | "hn" => "task_status_history",
         "d" => "task_dependencies",
         "ev" => "events",
         "r" => "agent_runs",

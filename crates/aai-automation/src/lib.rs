@@ -22,6 +22,8 @@
 //! | [`webhook`] | Tokens, HMAC verification, [`WebhookResult`] |
 //! | [`service`] | [`AutomationService`]: CRUD, triggers, durable execution, scheduler |
 //! | [`templates`] | Starter workflows as data |
+//! | [`precheck`] | Cheap, model-free checks that decide whether a run's steps run at all |
+//! | [`health`] | Failure streaks, incidents, the health summary |
 //! | [`clock`] | Injectable time |
 //!
 //! ## Using it
@@ -58,9 +60,13 @@ pub mod clock;
 pub mod condition;
 pub mod cron;
 pub mod error;
+mod gate_store;
+pub mod health;
+mod health_store;
 pub mod ids;
 pub mod model;
 pub mod path;
+pub mod precheck;
 pub mod schedule;
 pub mod service;
 mod store;
@@ -73,15 +79,21 @@ pub use action::{
     ActionCall, ActionCatalog, ActionExecutor, ActionOutcome, ActionSpec, ApprovalGrant,
     EmergencyStop, NoSecrets, RunContext, SecretLookup,
 };
+pub use chrono_tz::Tz;
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use condition::{Condition, ConditionError, Expr};
 pub use error::{AutomationError, AutomationResult};
-pub use ids::{WorkflowId, WorkflowRunId};
+pub use health::{
+    AutomationHealth, CheckHealth, CheckOutcome, CompanyModelRuns, FailureRecord, HealthStatus,
+    HealthSummary, HumanActor, Incident, ModelRunUsage,
+};
+pub use ids::{IncidentId, WorkflowId, WorkflowRunId};
 pub use model::{
     ApprovalDecisionRecord, ApprovalSource, ApprovalState, ConcurrencyPolicy, Edge, EdgeLabel,
     Position, RetryPolicy, RunStatus, SCHEMA_VERSION, Step, StepKind, StepRun, StepStatus,
     StopOutcome, Trigger, TriggerInfo, TriggerKind, Workflow, WorkflowRun, WorkflowSpec,
 };
+pub use precheck::{CheckOutput, CheckProbe, NoProbes, PreCheck, ProbeContext, ProbeFindings};
 pub use schedule::{MissedRunPolicy, Schedule, ScheduleSpec, Weekday};
 pub use service::{
     AutomationService, AutomationServiceBuilder, EngineConfig, EventDispatch, PendingApproval,

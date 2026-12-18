@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-review-company"
+description = "Enables the assistant_review_company command without any pre-configured scope."
+commands.allow = ["assistant_review_company"]
+
+[[permission]]
+identifier = "deny-assistant-review-company"
+description = "Denies the assistant_review_company command without any pre-configured scope."
+commands.deny = ["assistant_review_company"]

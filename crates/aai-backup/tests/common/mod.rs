@@ -58,7 +58,7 @@ impl Env {
     }
 
     pub fn config(&self) -> BackupConfig {
-        BackupConfig::new(self.layout.clone()).unwrap()
+        BackupConfig::new(self.layout.clone(), marker_key()).unwrap()
     }
 
     pub fn service(&self, db: &Db) -> BackupService {
@@ -454,4 +454,10 @@ pub fn edit_manifest(entries: &mut [RawEntry], edit: impl FnOnce(&mut serde_json
         .position(|e| e.name == b"manifest.sha256")
         .unwrap();
     entries[digest_position].data = digest.into_bytes();
+}
+
+/// The restore-marker key every test environment uses (as the application
+/// would derive it from its key provider).
+pub fn marker_key() -> aai_backup::MarkerKey {
+    aai_backup::MarkerKey::derive(b"test restore marker secret").unwrap()
 }

@@ -1,0 +1,113 @@
+# aai-extagent: external agent runtime
+
+Runs a vendor's own official coding-agent CLI as the worker for one AI
+employee, inside that employee's git worktree. It is for agents that are only
+legitimately usable through the vendor's CLI, often with the owner's own
+subscription (see `docs/integrations/MUST_SUPPORT.md`).
+
+## The trust boundary
+
+**A vendor CLI's internal tools run outside AmericanAI's per-tool
+gatekeeper.** When Claude Code, Gemini CLI or Antigravity edits a file or
+runs a shell command, AmericanAI does not see that call before it happens and
+cannot hold it for approval. The only boundaries are:
+
+1. **The worktree.** The CLI's working directory is the employee's validated
+   worktree (inside the company's worktree folder, never the folder itself).
+   This is *not* a file-system sandbox: the CLI runs with the owner's account
+   and can read and write anything the owner can.
+2. **Approval to launch.** The first use of each exact spec (bound to a
+   SHA-256 digest of the spec) in a company needs the owner's approval; any
+   change to the spec needs a new one. Under the `AlwaysAsk` policy every
+   launch needs its own one-time approval. The emergency stop, a company or
+   employee pause and a missing `external_agent.run` permission refuse the
+   launch.
+3. **The CLI's own permission controls.** Each known vendor CLI has an
+   argument **allowlist** (`argcheck.rs`); anything else is refused. No
+   auto-approve or permission-widening flag can be passed (`--yolo`, `-y`,
+   `--dangerously-skip-permissions`, `--permission-mode acceptEdits` or
+   `bypassPermissions`, `--allowedTools Bash`, `--mcp-config`, ...).
+   Recommended per vendor (from MUST_SUPPORT.md):
+   - Claude Code: `--permission-mode dontAsk` plus specific `--allowedTools`
+     (for example `Read,Edit,Bash(cargo test)`); later
+     `--permission-prompt-tool` pointing at AmericanAI's approval queue.
+   - Gemini CLI: default approval mode; never `--yolo`.
+   - Antigravity: scoped `permissions.allow` rules in its own settings.
+   - Mistral Vibe: `--approval-policy accept-edits` or `ask`.
+   - Muse Code: default approvals with the sandbox on.
+4. **The Job Object.** On Windows the whole process tree is in a kill-on-close
+   job: cancel, timeout, a usage limit and the emergency stop kill it all.
+   (Elsewhere the process group is killed.)
+5. **Review of the diff.** After the run, `git status`/`git diff HEAD` of the
+   worktree is the change set. It goes through the normal review gate; the
+   CLI's own account of what it did is informational only.
+
+All CLI output is untrusted: it is parsed into neutral events, never
+executed, and reaches a model only inside the standard untrusted-content
+fence (`fence_for_model`).
+
+## Repository configuration
+
+Claude Code without `--bare`, and likely every other CLI, loads hooks, MCP
+servers and permission rules from the repository (`.claude/`, `.mcp.json`,
+`.gemini/`, `.codex/`, `.muse/`, `.vibe/`, `.agents/`). So such a CLI:
+
+- launches only in repositories the owner marked trusted
+  (`LaunchGate::repo_trusted`);
+- needs the branch's base (`RunRequest::base_ref`), and is refused when the
+  branch since that base, or the uncommitted working tree, changes any of
+  those paths. An agent writing `permissions.allow` into `.claude/` in one run
+  cannot widen its own permissions in the next.
+
+Post-run git is hermetic (no system/global config, no fsmonitor, external
+diff, textconv or attributes file) and refuses to run when the repository's
+config defines filters, textconv/diff commands, includes or fsmonitor.
+
+## Sign-in
+
+- **Vendor login** (subscription): the CLI holds the login. AmericanAI opens
+  the CLI's own login command in a visible terminal (only for a verified
+  human, never during an emergency stop, in a job object) and asks the CLI's
+  own status command whether it is signed in. It never reads, copies or moves
+  the CLI's token or cookie files, and never offers its own vendor login.
+  The child keeps `USERPROFILE`/`APPDATA`/`LOCALAPPDATA` so the CLI finds its
+  own login; all vendor key variables (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`,
+  ...) are stripped so a stray key cannot silently replace the subscription.
+- **API key**: the key comes from the OS credential store and is set only in
+  that child's environment under the vendor's documented variable. **The
+  CLI's own shell tools inherit it**, so the AI driving the CLI could read it.
+  No supported vendor mechanism keeps it out of the child's shells yet
+  (Claude Code's `apiKeyHelper` is the candidate; see WIRING.md), so API-key
+  mode is an explicit owner opt-in (`api_key_exposure_acknowledged`, with
+  `API_KEY_EXPOSURE_WARNING` on the approval card). After the run the key is
+  redacted from the output and diff, changed files are scanned for it, and a
+  leak is reported with "rotate the key".
+- Each spec declares which modes the vendor's terms allow:
+  `Allowed`, `NotAllowed { reason }`, or `Unclear { reason }` ("Unclear (ask
+  vendor)"). Only `Allowed` can be used.
+
+## Limits and honesty
+
+- One concurrent run per login by default; more needs
+  `concurrency_warning_acknowledged`.
+- A usage limit, billing error or lost login reported by the CLI stops the run
+  at once and is returned as a `Handover` with the reset time ("Claude
+  subscription limit reached until ..."). AmericanAI never retries to get
+  around a limit and never switches accounts.
+- One launch is one whole task. A CLI is never used as a per-turn model
+  endpoint for AmericanAI's own loop.
+
+## Presets
+
+`presets::all()`: Claude Code (subscription; `claude -p --output-format
+stream-json --verbose --permission-mode dontAsk`), Claude Code (API key,
+`--bare`), Gemini CLI (API key only: Google sign-in ended), Antigravity
+(`agy -p`, Google account), Freebuff (visible terminal only: no headless mode),
+Mistral Vibe and Muse Code (API key; subscription "Unclear (ask vendor)"),
+GitHub Copilot CLI (your Copilot account, Free included; account access, not
+API: `copilot -s --no-color --no-ask-user --no-auto-update` with the task piped
+on stdin, never `-p "<prompt>"`, never `--allow-all*`, `--yolo`,
+`--assisted-approval` or `--trust-folder`; sign-in via `copilot login`).
+Prompt delivery on stdin is unconfirmed for Gemini, Antigravity, Muse and
+Copilot (a file on stdin counting as "piped");
+check `--help` of the installed version before approving.

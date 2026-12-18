@@ -10,6 +10,11 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqliteConnection, SqlitePool};
 
+mod query;
+mod ranks;
+mod rows;
+use rows::*;
+
 #[derive(Clone)]
 pub struct TaskRepo {
     pool: SqlitePool,
@@ -136,6 +141,27 @@ impl TaskFilter {
     }
 }
 
+/// Where a page of the oldest-first task listing resumes: the
+/// `(created_at, id)` of the last task already shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskCursor {
+    pub created_at: DateTime<Utc>,
+    pub id: TaskId,
+}
+
+impl TaskCursor {
+    /// The cursor that continues after `task`.
+    pub fn after(task: &Task) -> Self {
+        Self {
+            created_at: task.created_at,
+            id: task.id,
+        }
+    }
+}
+
+/// Largest page [`TaskRepo::list_page_at`] returns.
+pub const MAX_PAGE: u32 = 1000;
+
 /// Escape a user string for use inside a `LIKE ... ESCAPE '\'` pattern.
 pub(crate) fn like_pattern(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
@@ -182,7 +208,7 @@ impl TaskRepo {
         dependencies: &[TaskId],
         created: &NewHistoryEntry,
     ) -> Result<(), StorageError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO tasks ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         )))
@@ -242,7 +268,7 @@ impl TaskRepo {
         t: &Task,
         entry: &NewHistoryEntry,
     ) -> Result<bool, StorageError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         if !update_on(&mut tx, t).await? {
             return Ok(false);
         }
@@ -278,7 +304,7 @@ impl TaskRepo {
         actor: crate::actor::Actor,
         origin: Option<&crate::actor::Origin>,
     ) -> Result<Option<TaskStatus>, StorageError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         let mut claimed_from = None;
         for (from, guard) in [
             (
@@ -331,287 +357,4 @@ impl TaskRepo {
         tx.commit().await?;
         Ok(Some(from))
     }
-
-    pub async fn get(&self, id: TaskId) -> Result<Option<Task>, StorageError> {
-        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "SELECT {COLS} FROM tasks WHERE id=?"
-        )))
-        .bind(id.to_string())
-        .fetch_optional(&self.pool)
-        .await?;
-        row.map(|r| from_row(&r)).transpose()
-    }
-
-    /// Matching tasks, oldest first. `overdue_only` is judged against the system clock.
-    pub async fn list(&self, f: &TaskFilter) -> Result<Vec<Task>, StorageError> {
-        self.list_at(f, aai_core::now()).await
-    }
-
-    /// Matching tasks, oldest first, with `overdue_only` judged against `now`.
-    pub async fn list_at(
-        &self,
-        f: &TaskFilter,
-        now: DateTime<Utc>,
-    ) -> Result<Vec<Task>, StorageError> {
-        // The statement is assembled only from the constant fragments below;
-        // every value travels as a bound parameter.
-        let mut clauses: Vec<String> = Vec::new();
-        let mut binds: Vec<String> = Vec::new();
-        let mut eq = |column: &'static str, value: Option<String>| {
-            if let Some(v) = value {
-                clauses.push(format!("{column} = ?"));
-                binds.push(v);
-            }
-        };
-        eq("company_id", f.company.map(|x| x.to_string()));
-        eq("project_id", f.project.map(|x| x.to_string()));
-        eq("assignee_id", f.assignee.map(|x| x.to_string()));
-        eq("department_id", f.department.map(|x| x.to_string()));
-        eq("parent_id", f.parent.map(|x| x.to_string()));
-        eq("milestone_id", f.milestone.map(|x| x.to_string()));
-        eq(
-            "responsible_manager_id",
-            f.responsible_manager.map(|x| x.to_string()),
-        );
-        if f.unassigned_only {
-            clauses.push("assignee_id IS NULL".to_string());
-        }
-        if f.top_level_only {
-            clauses.push("parent_id IS NULL".to_string());
-        }
-        if f.no_milestone {
-            clauses.push("milestone_id IS NULL".to_string());
-        }
-        let mut any_of = |column: &'static str, values: Vec<&'static str>| {
-            if !values.is_empty() {
-                clauses.push(format!(
-                    "{column} IN ({})",
-                    vec!["?"; values.len()].join(",")
-                ));
-                binds.extend(values.into_iter().map(str::to_string));
-            }
-        };
-        any_of("status", f.statuses.iter().map(|s| s.as_str()).collect());
-        any_of(
-            "priority",
-            f.priorities.iter().map(|p| p.as_str()).collect(),
-        );
-        any_of(
-            "category",
-            f.categories.iter().map(|c| c.as_str()).collect(),
-        );
-        if f.overdue_only {
-            clauses.push(
-                "deadline IS NOT NULL AND deadline < ? AND status NOT IN ('completed','cancelled')"
-                    .to_string(),
-            );
-            binds.push(ts(now));
-        }
-        if let Some(text) = f.text.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
-            clauses
-                .push("(title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')".to_string());
-            let pattern = like_pattern(text);
-            binds.push(pattern.clone());
-            binds.push(pattern);
-        }
-        match f.has_blockers {
-            Some(true) => clauses.push(OPEN_BLOCKER_EXISTS.to_string()),
-            Some(false) => clauses.push(format!("NOT {OPEN_BLOCKER_EXISTS}")),
-            None => {}
-        }
-        let filter = if clauses.is_empty() {
-            String::new()
-        } else {
-            format!(" WHERE {}", clauses.join(" AND "))
-        };
-        let sql = format!("SELECT {COLS} FROM tasks{filter} ORDER BY created_at, id");
-        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
-        for b in binds {
-            q = q.bind(b);
-        }
-        let rows = q.fetch_all(&self.pool).await?;
-        rows.iter().map(from_row).collect()
-    }
-
-    /// The highest rank in the company (0 when it has no tasks).
-    pub async fn max_rank(&self, company: CompanyId) -> Result<i64, StorageError> {
-        let (max,): (i64,) =
-            sqlx::query_as("SELECT COALESCE(MAX(rank), 0) FROM tasks WHERE company_id = ?")
-                .bind(company.to_string())
-                .fetch_one(&self.pool)
-                .await?;
-        Ok(max)
-    }
-
-    /// The lowest rank in the company (0 when it has no tasks).
-    pub async fn min_rank(&self, company: CompanyId) -> Result<i64, StorageError> {
-        let (min,): (i64,) =
-            sqlx::query_as("SELECT COALESCE(MIN(rank), 0) FROM tasks WHERE company_id = ?")
-                .bind(company.to_string())
-                .fetch_one(&self.pool)
-                .await?;
-        Ok(min)
-    }
-
-    /// The closest rank below (`below = true`) or above `rank` among the
-    /// company's other tasks.
-    pub async fn neighbour_rank(
-        &self,
-        company: CompanyId,
-        rank: i64,
-        below: bool,
-        excluding: TaskId,
-    ) -> Result<Option<i64>, StorageError> {
-        let sql = if below {
-            "SELECT MAX(rank) FROM tasks WHERE company_id = ? AND rank < ? AND id <> ?"
-        } else {
-            "SELECT MIN(rank) FROM tasks WHERE company_id = ? AND rank > ? AND id <> ?"
-        };
-        let (found,): (Option<i64>,) = sqlx::query_as(sql)
-            .bind(company.to_string())
-            .bind(rank)
-            .bind(excluding.to_string())
-            .fetch_one(&self.pool)
-            .await?;
-        Ok(found)
-    }
-
-    /// Whether two tasks of the company share a rank (possible only for rows
-    /// that predate ranking), which would make "between" ambiguous.
-    pub async fn has_rank_ties(&self, company: CompanyId) -> Result<bool, StorageError> {
-        let (ties,): (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) - COUNT(DISTINCT rank) FROM tasks WHERE company_id = ?",
-        )
-        .bind(company.to_string())
-        .fetch_one(&self.pool)
-        .await?;
-        Ok(ties > 0)
-    }
-
-    /// Respace the company's ranks to multiples of [`RANK_STEP`], keeping the order.
-    pub async fn renumber_ranks(&self, company: CompanyId) -> Result<(), StorageError> {
-        let mut tx = self.pool.begin().await?;
-        let ids: Vec<(String,)> = sqlx::query_as(
-            "SELECT id FROM tasks WHERE company_id = ? ORDER BY rank, created_at, id",
-        )
-        .bind(company.to_string())
-        .fetch_all(&mut *tx)
-        .await?;
-        for (i, (id,)) in ids.iter().enumerate() {
-            sqlx::query("UPDATE tasks SET rank = ? WHERE id = ?")
-                .bind((i as i64 + 1) * RANK_STEP)
-                .bind(id)
-                .execute(&mut *tx)
-                .await?;
-        }
-        tx.commit().await?;
-        Ok(())
-    }
-
-    /// Set one task's rank. Returns whether the task existed.
-    pub async fn set_rank(&self, task: TaskId, rank: i64) -> Result<bool, StorageError> {
-        let r = sqlx::query("UPDATE tasks SET rank = ? WHERE id = ?")
-            .bind(rank)
-            .bind(task.to_string())
-            .execute(&self.pool)
-            .await?;
-        Ok(r.rows_affected() > 0)
-    }
-
-    /// Detach every task from a custom board column (before it is deleted or remapped).
-    pub async fn clear_custom_status(
-        &self,
-        custom: crate::ids::CustomStatusId,
-    ) -> Result<u64, StorageError> {
-        let r = sqlx::query("UPDATE tasks SET custom_status_id = NULL WHERE custom_status_id = ?")
-            .bind(custom.to_string())
-            .execute(&self.pool)
-            .await?;
-        Ok(r.rows_affected())
-    }
-}
-
-async fn update_on(conn: &mut SqliteConnection, t: &Task) -> Result<bool, StorageError> {
-    let r = sqlx::query(
-        "UPDATE tasks SET project_id=?, department_id=?, assignee_id=?, title=?, description=?, priority=?, status=?,
-         status_reason=?, spec=?, result=?, deadline=?, updated_at=?, completed_at=?,
-         milestone_id=?, category=?, phase=?, custom_status_id=?, responsible_manager_id=?, progress_note=?,
-         started_at=?, status_changed_at=?, active_micros=?, rank=?, pause=? WHERE id=?",
-    )
-    .bind(t.project.map(|x| x.to_string()))
-    .bind(t.department.map(|x| x.to_string()))
-    .bind(t.assignee.map(|x| x.to_string()))
-    .bind(&t.title)
-    .bind(&t.description)
-    .bind(t.priority.as_str())
-    .bind(t.status.as_str())
-    .bind(json_opt(t.status_reason.as_ref())?)
-    .bind(serde_json::to_string(&t.spec)?)
-    .bind(json_opt(t.result.as_ref())?)
-    .bind(t.deadline.map(ts))
-    .bind(ts(t.updated_at))
-    .bind(t.completed_at.map(ts))
-    .bind(t.milestone.map(|x| x.to_string()))
-    .bind(t.category.as_str())
-    .bind(&t.phase)
-    .bind(t.custom_status.map(|x| x.to_string()))
-    .bind(t.responsible_manager.map(|x| x.to_string()))
-    .bind(json_opt(t.progress_note.as_ref())?)
-    .bind(t.started_at.map(ts))
-    .bind(t.status_changed_at.map(ts))
-    .bind(t.active_micros)
-    .bind(t.rank)
-    .bind(json_opt(t.pause.as_ref())?)
-    .bind(t.id.to_string())
-    .execute(&mut *conn)
-    .await?;
-    Ok(r.rows_affected() > 0)
-}
-
-fn opt_ts(r: &sqlx::sqlite::SqliteRow, col: &str) -> Result<Option<DateTime<Utc>>, StorageError> {
-    r.get::<Option<String>, _>(col)
-        .map(|s| parse_ts(&s))
-        .transpose()
-}
-
-fn opt_json<T: serde::de::DeserializeOwned>(
-    r: &sqlx::sqlite::SqliteRow,
-    col: &str,
-) -> Result<Option<T>, StorageError> {
-    Ok(r.get::<Option<String>, _>(col)
-        .map(|s| serde_json::from_str(&s))
-        .transpose()?)
-}
-
-fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<Task, StorageError> {
-    Ok(Task {
-        id: parse_id(r.get("id"), "task")?,
-        company: parse_id(r.get("company_id"), "company")?,
-        project: parse_opt_id(r.get("project_id"), "project")?,
-        parent: parse_opt_id(r.get("parent_id"), "task")?,
-        department: parse_opt_id(r.get("department_id"), "department")?,
-        assignee: parse_opt_id(r.get("assignee_id"), "employee")?,
-        title: r.get("title"),
-        description: r.get("description"),
-        priority: parse_enum(r.get("priority"))?,
-        status: parse_enum(r.get("status"))?,
-        status_reason: opt_json(r, "status_reason")?,
-        spec: serde_json::from_str(r.get("spec"))?,
-        result: opt_json(r, "result")?,
-        deadline: opt_ts(r, "deadline")?,
-        created_at: parse_ts(r.get("created_at"))?,
-        updated_at: parse_ts(r.get("updated_at"))?,
-        completed_at: opt_ts(r, "completed_at")?,
-        milestone: parse_opt_id(r.get("milestone_id"), "milestone")?,
-        category: parse_enum(r.get("category"))?,
-        phase: r.get("phase"),
-        custom_status: parse_opt_id(r.get("custom_status_id"), "custom status")?,
-        responsible_manager: parse_opt_id(r.get("responsible_manager_id"), "employee")?,
-        progress_note: opt_json(r, "progress_note")?,
-        started_at: opt_ts(r, "started_at")?,
-        status_changed_at: opt_ts(r, "status_changed_at")?,
-        active_micros: r.get("active_micros"),
-        rank: r.get("rank"),
-        pause: opt_json(r, "pause")?,
-    })
 }

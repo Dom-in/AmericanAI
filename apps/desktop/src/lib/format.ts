@@ -1,5 +1,6 @@
 /** Pure display formatters. No value is ever invented: unknown inputs render as an explicit "unknown" marker. */
 import type { InfoSource, IsoDateTime, Pricing } from "./api";
+import { formatDate as formatIntlDate, formatMoney, formatNumber, getLocale, localizeFields, t } from "./i18n";
 
 export const UNKNOWN = "—";
 
@@ -8,12 +9,16 @@ export { plural };
 
 // Intl formatters are costly to build and `toLocale*String` builds one per call.
 // Long lists format thousands of values per render, so each one is built once.
-const INT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const USD_2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const DAY_THIS_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-const DAY_WITH_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
-const DATE_TIME = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
-const CLOCK = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+// The formatters follow the app language and are cached per language in lib/i18n.
+const fmt = (options: Intl.DateTimeFormatOptions) => ({ format: (d: Date) => formatIntlDate(d, options) });
+const INT = { format: (n: number) => formatNumber(n, { maximumFractionDigits: 0 }) };
+const USD_2 = { format: (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) };
+const DAY_THIS_YEAR = fmt({ month: "short", day: "numeric" });
+const DAY_WITH_YEAR = fmt({ month: "short", day: "numeric", year: "numeric" });
+const DATE_TIME = fmt({ month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+const CLOCK = fmt({ hour: "numeric", minute: "2-digit" });
+// Same output as `Date.prototype.toLocaleDateString()` with no arguments (the system locale).
+const DATE = new Intl.DateTimeFormat();
 
 /** 1234 -> "1,234". */
 export function formatInt(n: number): string {
@@ -65,7 +70,7 @@ export function formatUsd(amount: number): string {
 
 /** Cost of one request; `null` means the cost is unknown, which is not the same as free. */
 export function formatCost(cost: number | null | undefined): string {
-  return cost == null ? "cost unknown" : formatUsd(cost);
+  return cost == null ? t("lib.costUnknown") : formatUsd(cost);
 }
 
 /** 840 -> "840 ms", 2340 -> "2.3 s", 75_000 -> "1 min 15 s". */
@@ -103,44 +108,55 @@ export const PRICING_SOURCE_LABEL: Record<InfoSource, string> = {
   local: "local, no per-token charge",
   unknown: "unknown",
 };
+localizeFields(PRICING_SOURCE_LABEL, "lib.pricingSource", ["provider", "user", "local", "unknown"]);
 
-/** "$3 / $15 per MTok", or "Free" when both rates are zero. */
+/**
+ * Input / output price per MTok in the current locale's money format: "$3 / $15".
+ * A zero price shows as "$0 / $0", never as "Free": a priced service is never described as free.
+ */
 export function formatPricing(pricing: Pricing | null): string {
-  if (!pricing) return "Unknown";
-  if (pricing.input_per_mtok === 0 && pricing.output_per_mtok === 0) return "Free";
-  const rate = (v: number) => `$${Number(v.toFixed(4)).toString()}`;
+  if (!pricing) return t("lib.unknown");
+  const rate = (v: number) => formatMoney(v, "USD", { minimumFractionDigits: 0, maximumFractionDigits: 4 });
   return `${rate(pricing.input_per_mtok)} / ${rate(pricing.output_per_mtok)}`;
 }
 
 /** Relative time for feeds: "just now", "4 min ago", "3 h ago", "yesterday", then a date. */
 export function formatRelative(iso: IsoDateTime | null | undefined, now: Date = new Date()): string {
-  if (!iso) return "never";
+  if (!iso) return t("lib.never");
   const then = new Date(iso);
   if (Number.isNaN(then.getTime())) return UNKNOWN;
   const seconds = Math.round((now.getTime() - then.getTime()) / 1000);
   if (seconds < 0) return formatUntil(iso, now);
-  if (seconds < 45) return "just now";
-  if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))} min ago`;
-  if (seconds < 86_400) return `${Math.round(seconds / 3600)} h ago`;
-  if (seconds < 172_800) return "yesterday";
-  if (seconds < 7 * 86_400) return `${Math.floor(seconds / 86_400)} days ago`;
+  if (seconds < 45) return t("lib.justNow");
+  if (seconds < 3600) return t("lib.minAgo", { n: Math.max(1, Math.round(seconds / 60)) });
+  if (seconds < 86_400) return t("lib.hAgo", { n: Math.round(seconds / 3600) });
+  if (seconds < 172_800) return t("lib.yesterday");
+  if (seconds < 7 * 86_400) return t("lib.daysAgo", { count: Math.floor(seconds / 86_400) });
   return (then.getFullYear() === now.getFullYear() ? DAY_THIS_YEAR : DAY_WITH_YEAR).format(then);
 }
 
 /** Time remaining until a future instant: "in 40 s", "in 12 min", "in 5 h". Past instants return "now". */
 export function formatUntil(iso: IsoDateTime, now: Date = new Date()): string {
   const seconds = Math.round((new Date(iso).getTime() - now.getTime()) / 1000);
-  if (!(seconds > 0)) return "now";
-  if (seconds < 60) return `in ${seconds} s`;
-  if (seconds < 3600) return `in ${Math.ceil(seconds / 60)} min`;
-  if (seconds < 86_400) return `in ${Math.ceil(seconds / 3600)} h`;
-  return `in ${Math.ceil(seconds / 86_400)} days`;
+  if (!(seconds > 0)) return t("lib.now");
+  if (seconds < 60) return t("lib.inS", { n: seconds });
+  if (seconds < 3600) return t("lib.inMin", { n: Math.ceil(seconds / 60) });
+  if (seconds < 86_400) return t("lib.inH", { n: Math.ceil(seconds / 3600) });
+  return t("lib.inDays", { count: Math.ceil(seconds / 86_400) });
 }
 
 export function formatDateTime(iso: IsoDateTime): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return UNKNOWN;
   return DATE_TIME.format(d);
+}
+
+/** Short calendar date in the system locale, as `toLocaleDateString()` gives it. */
+export function formatDate(iso: IsoDateTime): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return UNKNOWN;
+  // English keeps the system's own date order; other languages use their own.
+  return getLocale() === "en" ? DATE.format(d) : formatIntlDate(d, { dateStyle: "short" });
 }
 
 export function formatClock(iso: IsoDateTime): string {

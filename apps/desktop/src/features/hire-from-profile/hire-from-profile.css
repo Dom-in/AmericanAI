@@ -1,0 +1,468 @@
+/*
+ * Hire from a job profile: gallery, preview, hire form, suggested hires and
+ * the profile manager. Tokens only (pnpm lint:tokens). Builds on the shared
+ * .dialog, .field, .input, .select, .textarea, .badge and .table classes.
+ */
+
+.hfp-faint {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.hfp-error-text {
+  color: var(--danger);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+}
+.hfp-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hfp-label {
+  color: var(--text-muted);
+}
+
+/* ---- Tier badge -------------------------------------------------------------- */
+
+.hfp-tier {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 var(--s1h);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.hfp-tier-frontier {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.hfp-tier-strong {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.hfp-tier-unrated {
+  border-style: dashed;
+  color: var(--text-faint);
+}
+.hfp-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1h);
+}
+
+/* ---- Steps --------------------------------------------------------------------- */
+
+/* Each step's heading; focus moves here when the step changes. */
+.hfp-step-title {
+  margin: 0 0 var(--s3);
+  font-size: var(--t-14);
+  font-weight: var(--w-strong);
+}
+
+/* ---- Gallery ------------------------------------------------------------------- */
+
+.hfp-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .hfp-gallery {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.hfp-gallery-list {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+.hfp-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.hfp-search svg {
+  position: absolute;
+  left: var(--s2);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.hfp-search .input {
+  width: 100%;
+  padding-left: var(--s6);
+}
+.hfp-cards {
+  display: grid;
+  gap: var(--s1h);
+}
+.hfp-card {
+  display: grid;
+  gap: var(--s1);
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hfp-card:hover {
+    background: var(--bg-hover);
+  }
+}
+.hfp-card:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.hfp-card.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.hfp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.hfp-card-title {
+  font-weight: var(--w-strong);
+}
+.hfp-card-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.hfp-card-meta {
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+
+/* ---- Preview --------------------------------------------------------------------- */
+
+.hfp-gallery-preview {
+  min-width: 0;
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+  padding-right: var(--s1);
+}
+.hfp-preview {
+  display: grid;
+  gap: var(--s3);
+}
+.hfp-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.hfp-preview-head h3 {
+  font-size: var(--t-16);
+}
+.hfp-summary {
+  color: var(--text);
+}
+.hfp-subhead {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+}
+.hfp-list {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-left: var(--s5);
+}
+.hfp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1h);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hfp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  height: var(--h-xs);
+  padding: 0 var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: var(--bg-raised);
+  font-size: var(--t-12);
+}
+.hfp-chip-note {
+  color: var(--text-muted);
+}
+.hfp-chip-bad {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.hfp-level {
+  color: var(--text-faint);
+}
+.hfp-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s1h) var(--s4);
+  margin: 0;
+}
+.hfp-facts dt {
+  color: var(--text-muted);
+}
+.hfp-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hfp-instructions summary {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+  cursor: pointer;
+}
+.hfp-instructions-text {
+  margin-top: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--t-12);
+  line-height: 18px;
+}
+
+/* ---- Reverse Engineer rules ------------------------------------------------------ */
+
+.hfp-rules {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warn);
+  border-left-width: 3px;
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+}
+.hfp-rules-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--warn);
+  font-size: var(--t-13);
+  font-weight: var(--w-strong);
+}
+.hfp-rules ul {
+  display: grid;
+  gap: var(--s1h);
+  margin: 0;
+  padding-left: var(--s5);
+}
+.hfp-rules strong {
+  color: var(--text);
+}
+
+/* ---- Hire form ----------------------------------------------------------------------- */
+
+.hfp-form {
+  display: grid;
+  gap: var(--s4);
+}
+.hfp-lead {
+  color: var(--text);
+}
+.hfp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s3);
+}
+.hfp-models,
+.hfp-purpose,
+.hfp-tools {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.hfp-purpose {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+}
+.hfp-purpose legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s1);
+  font-weight: var(--w-strong);
+}
+.hfp-model-list {
+  display: grid;
+  gap: var(--s1);
+}
+.hfp-model {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.hfp-model.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.hfp-model.is-disabled {
+  cursor: not-allowed;
+  background: var(--bg-sunken);
+}
+.hfp-model.is-disabled .hfp-model-name {
+  color: var(--text-faint);
+}
+.hfp-model input {
+  margin-top: var(--s0);
+  accent-color: var(--accent);
+}
+.hfp-model-text {
+  display: grid;
+  gap: var(--s0);
+  min-width: 0;
+}
+.hfp-model-name {
+  font-weight: var(--w-medium);
+}
+.hfp-model-reason {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.hfp-model-reason-label {
+  font-weight: var(--w-medium);
+}
+.hfp-check-text {
+  display: grid;
+  gap: var(--s0);
+  min-width: 0;
+}
+.hfp-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  cursor: pointer;
+}
+.hfp-check input {
+  margin-top: var(--s0);
+  accent-color: var(--accent);
+}
+.hfp-checks {
+  display: grid;
+  gap: var(--s2);
+  align-content: end;
+}
+.hfp-problems {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-left: var(--s5);
+  color: var(--danger);
+  font-size: var(--t-12);
+}
+.hfp-outcome {
+  display: grid;
+  gap: var(--s2);
+}
+
+/* ---- Suggested hires ------------------------------------------------------------------ */
+
+.hfp-suggestions {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hfp-suggestion {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.hfp-suggestion:last-child {
+  border-bottom: 0;
+}
+.hfp-suggestion-main {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+.hfp-suggestion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.hfp-suggestion-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--s1h);
+}
+
+/* ---- Manager ---------------------------------------------------------------------------- */
+
+.hfp-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hfp-link:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+}
+.hfp-link:focus-visible {
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-xs);
+}
+.hfp-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s1);
+}
+.hfp-tool-group {
+  display: grid;
+  gap: var(--s1);
+}
+.hfp-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--s1) var(--s3);
+  font-size: var(--t-12);
+}
+.hfp-add-tool {
+  display: flex;
+  gap: var(--s2);
+  max-width: 360px;
+}
+.hfp-add-tool .input {
+  flex: 1;
+}

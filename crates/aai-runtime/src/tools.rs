@@ -31,6 +31,12 @@ pub struct ToolOutput {
     /// `WaitingForApproval` instead of showing this output to the model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_for_approval: Option<String>,
+    /// The call was started and then cancelled (emergency stop, or the run
+    /// was stopped) before it finished. It may have partly taken effect. The
+    /// engine records it as [`crate::ExecutionStatus::Cancelled`] and pauses
+    /// the run instead of carrying on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cancelled: bool,
 }
 
 impl ToolOutput {
@@ -40,6 +46,7 @@ impl ToolOutput {
             is_error: false,
             files_modified: vec![],
             held_for_approval: None,
+            cancelled: false,
         }
     }
     pub fn error(content: impl Into<String>) -> Self {
@@ -48,6 +55,7 @@ impl ToolOutput {
             is_error: true,
             files_modified: vec![],
             held_for_approval: None,
+            cancelled: false,
         }
     }
     /// Nothing ran: the call waits for the decision on approval `approval_id`.
@@ -57,6 +65,17 @@ impl ToolOutput {
             is_error: true,
             files_modified: vec![],
             held_for_approval: Some(approval_id.into()),
+            cancelled: false,
+        }
+    }
+    /// The call was cancelled while it ran; it may have partly taken effect.
+    pub fn cancelled(content: impl Into<String>) -> Self {
+        Self {
+            content: content.into(),
+            is_error: true,
+            files_modified: vec![],
+            held_for_approval: None,
+            cancelled: true,
         }
     }
 }

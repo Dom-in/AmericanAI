@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ownerlink-setup"
+description = "Enables the ownerlink_setup command without any pre-configured scope."
+commands.allow = ["ownerlink_setup"]
+
+[[permission]]
+identifier = "deny-ownerlink-setup"
+description = "Denies the ownerlink_setup command without any pre-configured scope."
+commands.deny = ["ownerlink_setup"]

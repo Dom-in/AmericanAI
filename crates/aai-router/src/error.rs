@@ -1,5 +1,6 @@
 //! Router errors.
 
+use crate::fallback::{NoEligibleOption, OptionsExhausted};
 use crate::router::Attempt;
 use crate::selection::NoRoute;
 use aai_core::CoreError;
@@ -52,6 +53,16 @@ pub enum RouterError {
         last_error: Option<String>,
     },
 
+    /// An employee's fallback walk found nothing usable. Lists each option
+    /// and why it is out.
+    #[error(transparent)]
+    OptionsExhausted(#[from] OptionsExhausted),
+
+    /// Usable options exist but the employee's candidate filter refused them
+    /// all: the run waits for the owner instead of using a refused model.
+    #[error(transparent)]
+    NoEligibleOption(#[from] NoEligibleOption),
+
     #[error("invalid routing request: {0}")]
     InvalidRequest(String),
 
@@ -102,9 +113,11 @@ impl From<RouterError> for CoreError {
             RouterError::PolicyNotFound(id) => Self::not_found("routing policy", id),
             RouterError::Gateway(g) => g.into(),
             RouterError::Storage(s) => s.into(),
+            RouterError::NoEligibleOption(e) => Self::ApprovalRequired(e.to_string()),
             other @ (RouterError::NoRoute(_)
             | RouterError::Fatal { .. }
-            | RouterError::Exhausted { .. }) => Self::Provider(other.to_string()),
+            | RouterError::Exhausted { .. }
+            | RouterError::OptionsExhausted(_)) => Self::Provider(other.to_string()),
         }
     }
 }

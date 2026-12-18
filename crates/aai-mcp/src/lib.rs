@@ -22,9 +22,11 @@
 pub mod client;
 pub mod config;
 pub mod error;
+mod fence;
 pub mod hash;
 pub mod import;
 pub mod manager;
+pub mod model_view;
 pub mod namespace;
 pub mod policy;
 pub mod protocol;
@@ -46,6 +48,7 @@ pub use manager::{
     McpManager, McpToolInfo, ServerStatus, ToolSyncReport, WorkforceApproval, WorkforceServer,
     WorkforceState, WorkforceTool,
 };
+pub use model_view::{ModelToolView, TokenCaps, TokenCapsOverride, TokenSettings};
 pub use policy::{
     ApprovalState, ServerHints, SideEffectClass, ToolPolicy, ToolPolicyDefaults, ToolPolicyPatch,
 };

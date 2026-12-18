@@ -1,11 +1,16 @@
 import { CornerDownLeft, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { Announcer } from "@/components/Announcer";
 import { Kbd, cx } from "@/components/ui";
+import { debouncedAnnouncer, resultCountText } from "@/lib/announce";
+import { captureFocus } from "@/lib/focusReturn";
 import { cycleIndex, filterCommands, groupBySection, type PaletteCommand } from "@/lib/palette";
 import { usePreferenceState } from "@/lib/queries";
+import { useSearchCommands } from "@/features/search/useSearchCommands";
 import { useAppActions } from "./actions";
 import { NAV_AREAS, ROADMAP, hubById } from "./nav";
+import { useT } from "@/lib/i18n";
 
 interface Props {
   open: boolean;
@@ -17,6 +22,7 @@ interface Props {
 }
 
 export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar }: Props) {
+  const t = useT();
   const navigate = useNavigate();
   const actions = useAppActions();
   const { preferences, update } = usePreferenceState();
@@ -28,20 +34,20 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
   const commands = useMemo<PaletteCommand[]>(() => {
     const darkNow = document.documentElement.dataset.theme !== "light";
     const act: PaletteCommand[] = [
-      { id: "act-new-conversation", section: "Actions", title: "New conversation", shortcut: "Ctrl+N", keywords: "chat start", run: () => void actions.newConversation() },
-      { id: "act-add-account", section: "Actions", title: "Add AI account", keywords: "provider api key connect", run: actions.openAddAccount },
-      { id: "act-discover", section: "Actions", title: "Discover models on all accounts", keywords: "refresh test connection sync", run: () => void actions.discoverAll() },
-      { id: "act-theme", section: "Actions", title: darkNow ? "Switch to light theme" : "Switch to dark theme", keywords: "toggle theme appearance dark light", run: () => update({ theme: darkNow ? "light" : "dark" }) },
-      { id: "act-sidebar", section: "Actions", title: preferences.nav_collapsed ? "Show the section list" : "Hide the section list", shortcut: "Ctrl+B", keywords: "sidebar navigation collapse expand", run: onToggleSidebar },
+      { id: "act-new-conversation", section: t("app.sectionActions"), title: t("app.newConversation"), shortcut: "Ctrl+N", keywords: "chat start", run: () => void actions.newConversation() },
+      { id: "act-add-account", section: t("app.sectionActions"), title: t("app.addAccount"), keywords: "provider api key connect", run: actions.openAddAccount },
+      { id: "act-discover", section: t("app.sectionActions"), title: t("app.discoverAll"), keywords: "refresh test connection sync", run: () => void actions.discoverAll() },
+      { id: "act-theme", section: t("app.sectionActions"), title: darkNow ? t("app.lightTheme") : t("app.darkTheme"), keywords: "toggle theme appearance dark light", run: () => update({ theme: darkNow ? "light" : "dark" }) },
+      { id: "act-sidebar", section: t("app.sectionActions"), title: preferences.nav_collapsed ? t("app.showSectionList") : t("app.hideSectionList"), shortcut: "Ctrl+B", keywords: "sidebar navigation collapse expand", run: onToggleSidebar },
       stopEngaged
-        ? { id: "act-resume", section: "Actions", title: "Release emergency stop", keywords: "resume allow", run: onRequestResume }
-        : { id: "act-stop", section: "Actions", title: "Engage emergency stop", hint: "Halts all model activity now", shortcut: "Ctrl+Shift+E", keywords: "halt kill panic", run: onEngageStop },
+        ? { id: "act-resume", section: t("app.sectionActions"), title: t("app.releaseEmergencyStop"), keywords: "resume allow", run: onRequestResume }
+        : { id: "act-stop", section: t("app.sectionActions"), title: t("app.engageEmergencyStop"), hint: t("app.haltsNow"), shortcut: "Ctrl+Shift+E", keywords: "halt kill panic", run: onEngageStop },
     ];
     const go: PaletteCommand[] = NAV_AREAS.map((a) => ({
       id: `go-${a.id}`,
-      section: "Go to",
+      section: t("app.sectionGoTo"),
       title: a.label,
-      hint: a.status === "planned" ? `Planned, phase ${a.phase} (${ROADMAP[a.phase]?.name ?? ""})` : a.hub === "home" || a.hub === "system" ? undefined : hubById(a.hub).label,
+      hint: a.status === "planned" ? t("app.plannedPhase", { phase: a.phase, name: ROADMAP[a.phase]?.name ?? "" }) : a.hub === "home" || a.hub === "system" ? undefined : hubById(a.hub).label,
       keywords: a.keywords,
       run: () => navigate(a.path),
     }));
@@ -50,21 +56,39 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, open]);
 
-  const results = useMemo(() => filterCommands(commands, query), [commands, query]);
+  // Records found by global search follow the matching commands and areas.
+  const search = useSearchCommands(query, open);
+  const results = useMemo(() => [...filterCommands(commands, query), ...search.commands], [commands, query, search.commands]);
   const groups = useMemo(() => groupBySection(results), [results]);
   // Grouping can reorder relative to `results`; index against the rendered order.
   const ordered = useMemo(() => groups.flatMap((g) => g.commands), [groups]);
 
-  useEffect(() => {
+  // The palette unmounts when it closes, so focus is returned here rather than by the browser.
+  useLayoutEffect(() => {
     const el = dialogRef.current;
-    if (!el) return;
-    if (open && !el.open) {
-      setQuery("");
-      setActive(0);
-      el.showModal();
-    }
-    if (!open && el.open) el.close();
+    if (!open || !el) return;
+    const restoreFocus = captureFocus();
+    setQuery("");
+    setActive(0);
+    if (!el.open) el.showModal();
+    el.querySelector<HTMLInputElement>(".palette-input")?.focus();
+    return () => {
+      if (el.open) el.close();
+      restoreFocus();
+    };
   }, [open]);
+
+  // The result count is spoken once typing pauses.
+  const [countAnnouncer] = useState(() => debouncedAnnouncer(400));
+  useEffect(() => {
+    if (!open) {
+      countAnnouncer.cancel();
+      return;
+    }
+    if (query.trim() === "") return;
+    countAnnouncer.push(resultCountText(ordered.length));
+  }, [open, query, ordered.length, countAnnouncer]);
+  useEffect(() => () => countAnnouncer.cancel(), [countAnnouncer]);
 
   useEffect(() => setActive(0), [query]);
 
@@ -84,7 +108,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
     <dialog
       ref={dialogRef}
       className="palette"
-      aria-label="Command palette"
+      aria-label={t("app.cmdPalette")}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -98,12 +122,12 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
             className="palette-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Go to an area or run a command"
+            placeholder={t("app.palettePlaceholder")}
             role="combobox"
             aria-expanded
             aria-controls="palette-list"
             aria-activedescendant={ordered[active] ? `palette-${ordered[active].id}` : undefined}
-            aria-label="Command"
+            aria-label={t("app.command")}
             autoFocus
             spellCheck={false}
             onKeyDown={(e) => {
@@ -113,9 +137,17 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setActive((i) => cycleIndex(i, -1, ordered.length));
+              } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+                // Tab switches the search scope between every company and the current one.
+                e.preventDefault();
+                search.cycleScope();
               } else if (e.key === "Enter") {
                 e.preventDefault();
                 runCommand(ordered[active]);
+              } else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+                // Ctrl+K toggles the palette; global shortcuts are off while a dialog is open.
+                e.preventDefault();
+                onClose();
               } else if (e.ctrlKey && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
                 // Ctrl+1..9 runs the nth result directly.
                 e.preventDefault();
@@ -124,8 +156,9 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
             }}
           />
         </div>
-        <div className="palette-list" id="palette-list" role="listbox" aria-label="Commands" ref={listRef}>
-          {ordered.length === 0 && <div className="palette-empty">No command or area matches “{query}”.</div>}
+        {search.scopeRow}
+        <div className="palette-list" id="palette-list" role="listbox" aria-label={t("app.commands")} ref={listRef}>
+          {ordered.length === 0 && <div className="palette-empty">{t("app.nothingMatches", { query })}</div>}
           {groups.map((group) => (
             <div key={group.section} role="group" aria-label={group.section}>
               <div className="palette-section">
@@ -139,12 +172,18 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
                     id={`palette-${c.id}`}
                     role="option"
                     aria-selected={index === active}
+                    aria-labelledby={`palette-${c.id}-title`}
+                    aria-describedby={c.hint ? `palette-${c.id}-hint` : undefined}
                     className={cx("palette-item", index === active && "is-active")}
                     onMouseMove={() => index !== active && setActive(index)}
                     onClick={() => runCommand(c)}
                   >
-                    <span className="palette-title">{c.title}</span>
-                    <span className="palette-hint">{c.hint}</span>
+                    <span className="palette-title" id={`palette-${c.id}-title`}>
+                      {c.title}
+                    </span>
+                    <span className="palette-hint" id={`palette-${c.id}-hint`}>
+                      {c.hint}
+                    </span>
                     {c.shortcut && <Kbd>{c.shortcut}</Kbd>}
                     {index === active ? <CornerDownLeft className="palette-enter" size={13} aria-hidden /> : index < 9 ? <span className="palette-ordinal" aria-hidden>{index + 1}</span> : <span className="palette-ordinal" aria-hidden />}
                   </div>
@@ -155,19 +194,23 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
         </div>
         <div className="palette-foot">
           <span>
-            <Kbd>↑</Kbd> <Kbd>↓</Kbd> to move
+            <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t("app.toMove")}
           </span>
           <span>
-            <CornerDownLeft size={12} aria-hidden /> to run
+            <CornerDownLeft size={12} aria-hidden /> {t("app.toRun")}
           </span>
           <span>
-            <Kbd>Ctrl</Kbd> <Kbd>1</Kbd>–<Kbd>9</Kbd> to run by number
+            <Kbd>Ctrl</Kbd> <Kbd>1</Kbd>–<Kbd>9</Kbd> {t("app.toRunByNumber")}
           </span>
           <span>
-            <Kbd>Esc</Kbd> to close
+            <Kbd>Tab</Kbd> {t("app.searchScope")}
+          </span>
+          <span>
+            <Kbd>Esc</Kbd> {t("app.toClose")}
           </span>
         </div>
       </div>
+      <Announcer />
     </dialog>
   );
 }

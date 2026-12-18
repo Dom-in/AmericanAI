@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-check-draft-chain"
+description = "Enables the staffing_check_draft_chain command without any pre-configured scope."
+commands.allow = ["staffing_check_draft_chain"]
+
+[[permission]]
+identifier = "deny-staffing-check-draft-chain"
+description = "Denies the staffing_check_draft_chain command without any pre-configured scope."
+commands.deny = ["staffing_check_draft_chain"]

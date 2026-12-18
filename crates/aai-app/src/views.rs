@@ -416,6 +416,21 @@ impl AppCore {
         })
     }
 
+    /// Tasks completed at or after `since` (the Today panel passes local
+    /// midnight), newest first, from the recorded completion time.
+    pub async fn tasks_completed_since(&self, since: DateTime<Utc>) -> CoreResult<Vec<TaskBrief>> {
+        let look = self.lookup(None).await?;
+        let mut done: Vec<&Task> = look
+            .tasks
+            .values()
+            .filter(|t| {
+                t.status == TaskStatus::Completed && t.completed_at.is_some_and(|at| at >= since)
+            })
+            .collect();
+        done.sort_by_key(|t| std::cmp::Reverse(t.completed_at));
+        Ok(done.into_iter().map(|t| look.brief(t)).collect())
+    }
+
     pub async fn briefing(&self) -> CoreResult<Briefing> {
         let look = self.lookup(None).await?;
         let mut companies: Vec<CompanyBrief> = look

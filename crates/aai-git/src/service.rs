@@ -449,6 +449,30 @@ impl GitService {
         branch: &str,
         force: bool,
     ) -> GitResult<PolicyReport> {
+        self.push_checked(repo, workdir, branch, force, None).await
+    }
+
+    /// [`push`](Self::push) with `force = true`, leased on the exact commit
+    /// the caller last saw on the remote (see [`Repo::push_with_lease`]).
+    pub async fn push_with_lease(
+        &self,
+        repo: &ConnectedRepo,
+        workdir: &Path,
+        branch: &str,
+        expected: &str,
+    ) -> GitResult<PolicyReport> {
+        self.push_checked(repo, workdir, branch, true, Some(expected))
+            .await
+    }
+
+    async fn push_checked(
+        &self,
+        repo: &ConnectedRepo,
+        workdir: &Path,
+        branch: &str,
+        force: bool,
+        lease: Option<&str>,
+    ) -> GitResult<PolicyReport> {
         let gate = check_push(&repo.policy, branch, force);
         if !gate.allowed {
             return Err(GitError::PolicyDenied {
@@ -496,16 +520,18 @@ impl GitService {
             }
         }
         let auth = self.git_auth(repo).await?;
-        git.push(
-            "origin",
-            branch,
-            &PushOptions {
-                set_upstream: true,
-                force,
-                auth,
-            },
-        )
-        .await?;
+        let opts = PushOptions {
+            set_upstream: true,
+            force,
+            auth,
+        };
+        match lease {
+            Some(expected) => {
+                git.push_with_lease("origin", branch, expected, &opts)
+                    .await?
+            }
+            None => git.push("origin", branch, &opts).await?,
+        }
         Ok(report)
     }
 

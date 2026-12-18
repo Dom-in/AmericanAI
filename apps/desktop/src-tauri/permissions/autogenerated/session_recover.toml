@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-session-recover"
+description = "Enables the session_recover command without any pre-configured scope."
+commands.allow = ["session_recover"]
+
+[[permission]]
+identifier = "deny-session-recover"
+description = "Denies the session_recover command without any pre-configured scope."
+commands.deny = ["session_recover"]

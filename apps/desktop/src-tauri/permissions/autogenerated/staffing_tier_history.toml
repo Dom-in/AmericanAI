@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-tier-history"
+description = "Enables the staffing_tier_history command without any pre-configured scope."
+commands.allow = ["staffing_tier_history"]
+
+[[permission]]
+identifier = "deny-staffing-tier-history"
+description = "Denies the staffing_tier_history command without any pre-configured scope."
+commands.deny = ["staffing_tier_history"]

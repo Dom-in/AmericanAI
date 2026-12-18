@@ -30,7 +30,8 @@ pub async fn companies_list(state: State<'_, AppState>) -> ApiResult<Vec<Company
 
 #[tauri::command]
 pub async fn company_create(state: State<'_, AppState>, company: NewCompany) -> ApiResult<Company> {
-    Ok(state.core.org.create_company(company).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_create_company(&actor, company).await?)
 }
 
 #[tauri::command]
@@ -39,10 +40,10 @@ pub async fn company_create_from_template(
     template_id: String,
     options: TemplateOptions,
 ) -> ApiResult<InstantiatedCompany> {
+    let actor = state.owner.current().await?.actor();
     Ok(state
         .core
-        .org
-        .create_company_from_template(&template_id, options)
+        .admin_create_company_from_template(&actor, &template_id, options)
         .await?)
 }
 
@@ -52,7 +53,8 @@ pub async fn company_update(
     id: CompanyId,
     patch: CompanyPatch,
 ) -> ApiResult<Company> {
-    Ok(state.core.org.update_company(id, patch).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_update_company(&actor, id, patch).await?)
 }
 
 #[tauri::command]
@@ -78,7 +80,11 @@ pub async fn department_create(
     state: State<'_, AppState>,
     department: NewDepartment,
 ) -> ApiResult<Department> {
-    Ok(state.core.org.create_department(department).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .admin_create_department(&actor, department)
+        .await?)
 }
 
 #[tauri::command]
@@ -94,7 +100,8 @@ pub async fn employee_hire(
     state: State<'_, AppState>,
     employee: NewEmployee,
 ) -> ApiResult<Employee> {
-    Ok(state.core.org.hire_employee(employee).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_hire_employee(&actor, employee).await?)
 }
 
 #[tauri::command]
@@ -103,7 +110,8 @@ pub async fn employee_update(
     id: EmployeeId,
     patch: EmployeePatch,
 ) -> ApiResult<Employee> {
-    Ok(state.core.org.update_employee(id, patch).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_update_employee(&actor, id, patch).await?)
 }
 
 /// Change an employee's status (for example suspend). The organisation's
@@ -114,17 +122,23 @@ pub async fn employee_set_status(
     id: EmployeeId,
     status: EmploymentStatus,
 ) -> ApiResult<Employee> {
-    Ok(state.core.org.change_status(id, status).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .admin_set_employee_status(&actor, id, status)
+        .await?)
 }
 
 #[tauri::command]
 pub async fn employee_reinstate(state: State<'_, AppState>, id: EmployeeId) -> ApiResult<Employee> {
-    Ok(state.core.org.reinstate_employee(id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_reinstate_employee(&actor, id).await?)
 }
 
 #[tauri::command]
 pub async fn employee_retire(state: State<'_, AppState>, id: EmployeeId) -> ApiResult<Employee> {
-    Ok(state.core.org.retire_employee(id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_retire_employee(&actor, id).await?)
 }
 
 /// `manager_id: null` detaches the employee from any manager.
@@ -134,7 +148,11 @@ pub async fn employee_change_manager(
     id: EmployeeId,
     manager_id: Option<EmployeeId>,
 ) -> ApiResult<Employee> {
-    Ok(state.core.org.change_manager(id, manager_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .admin_change_manager(&actor, id, manager_id)
+        .await?)
 }
 
 /// `department_id: null` unassigns the employee from their department.
@@ -144,5 +162,9 @@ pub async fn employee_move_department(
     id: EmployeeId,
     department_id: Option<DepartmentId>,
 ) -> ApiResult<Employee> {
-    Ok(state.core.org.move_department(id, department_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .admin_move_department(&actor, id, department_id)
+        .await?)
 }
