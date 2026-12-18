@@ -1,0 +1,451 @@
+//! git.* through the registry gatekeeper, over the real GitService and
+//! WorktreeManager, on throwaway repositories in a temp directory.
+
+mod common;
+
+use aai_core::ApprovalPolicy;
+use aai_git::local::{CloneOptions, PushOptions};
+use aai_git::provider::MergeStrategy;
+use aai_git::service::NewConnectedRepo;
+use aai_git::{
+    DefaultProviderFactory, GitCli, GitService, Identity, MemoryTokenStore, PrMode, RepoPolicy,
+    Templates, WorktreeManager,
+};
+use aai_toolkit::{GitTools, perm};
+use aai_tools::ToolStatus;
+use common::{Extra, Fx, code, message, ok};
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+const ALL_GIT: &[&str] = &[
+    perm::GIT_READ,
+    perm::GIT_WRITE,
+    perm::GIT_PUSH,
+    perm::GIT_PR,
+];
+
+struct GitFx {
+    fx: Fx,
+    _repos: tempfile::TempDir,
+    origin: PathBuf,
+    cli: GitCli,
+}
+
+async fn git_fx() -> GitFx {
+    let repos = tempfile::tempdir().unwrap();
+    let cli = GitCli::new().hermetic(repos.path().join("gitconfig"));
+    let origin = repos.path().join("origin.git");
+    cli.init_bare(&origin, "main").await.unwrap();
+    let seed = cli.init(&repos.path().join("seed"), "main").await.unwrap();
+    std::fs::write(seed.dir().join("README.md"), "# Widgets\n").unwrap();
+    seed.add_all().await.unwrap();
+    seed.commit(
+        "Initial commit",
+        &Identity::new("Seed", "seed@example.invalid"),
+    )
+    .await
+    .unwrap();
+    seed.add_remote("origin", &origin.to_string_lossy())
+        .await
+        .unwrap();
+    seed.push("origin", "main", &PushOptions::default())
+        .await
+        .unwrap();
+    let clone = repos.path().join("clone");
+    cli.clone_repo(
+        &origin.to_string_lossy(),
+        &clone,
+        &CloneOptions {
+            branch: None,
+            depth: None,
+            auth: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    let tool_cli = cli.clone();
+    let fx = Fx::with(move |db, ws| {
+        let tokens = Arc::new(MemoryTokenStore::default());
+        let providers = Arc::new(DefaultProviderFactory::new(tokens.clone()).unwrap());
+        let service = GitService::new(db, tokens, providers, tool_cli.clone());
+        let worktrees = WorktreeManager::new(db.pool().clone(), tool_cli, ws.join("worktrees"));
+        Extra {
+            git: Some(GitTools::new(service, worktrees)),
+            ..Extra::default()
+        }
+    })
+    .await;
+    fx.git
+        .as_ref()
+        .unwrap()
+        .service
+        .connect_repository(NewConnectedRepo {
+            account_id: None,
+            project_id: Some(fx.project),
+            owner: "acme".into(),
+            name: "widgets".into(),
+            default_branch: Some("main".into()),
+            local_path: Some(clone),
+            pr_mode: PrMode::Manual,
+            merge_strategy: MergeStrategy::default(),
+            policy: RepoPolicy::default(),
+            templates: Templates::default(),
+        })
+        .await
+        .unwrap();
+    GitFx {
+        fx,
+        _repos: repos,
+        origin,
+        cli,
+    }
+}
+
+impl GitFx {
+    /// Absolute path of Alice's worktree, from the worktree manager.
+    async fn alice_worktree(&self) -> PathBuf {
+        let w = self
+            .fx
+            .git
+            .as_ref()
+            .unwrap()
+            .worktrees
+            .for_task(self.fx.task)
+            .await
+            .unwrap();
+        w.into_iter()
+            .find(|w| w.employee_id == Some(self.fx.alice))
+            .unwrap()
+            .path
+    }
+
+    async fn start(&self) -> String {
+        let r = self
+            .fx
+            .call(
+                &self.fx.alice(ALL_GIT),
+                "git.branch",
+                json!({"action": "start"}),
+            )
+            .await;
+        ok(&r);
+        r.data["branch"].as_str().unwrap().to_string()
+    }
+}
+
+#[tokio::test]
+async fn status_before_start_explains_the_next_step() {
+    let g = git_fx().await;
+    let r =
+        g.fx.call(&g.fx.alice(&[perm::GIT_READ]), "git.status", json!({}))
+            .await;
+    ok(&r);
+    assert!(r.content.contains("action=start"), "{}", r.content);
+    let log =
+        g.fx.call(&g.fx.alice(&[perm::GIT_READ]), "git.log", json!({}))
+            .await;
+    ok(&log);
+    assert!(log.content.contains("Initial commit"));
+    assert!(log.untrusted, "commit messages are untrusted text");
+}
+
+#[tokio::test]
+async fn start_commit_and_log_in_the_employees_own_worktree() {
+    let g = git_fx().await;
+    let branch = g.start().await;
+    assert_ne!(branch, "main");
+    let again =
+        g.fx.call(
+            &g.fx.alice(ALL_GIT),
+            "git.branch",
+            json!({"action": "start"}),
+        )
+        .await;
+    ok(&again);
+    assert_eq!(again.data["created"], false);
+
+    let wt = g.alice_worktree().await;
+    assert!(
+        wt.starts_with(g.fx.dir.path()),
+        "managed inside the workspace"
+    );
+    std::fs::write(wt.join("importer.rs"), "pub fn import() {}\n").unwrap();
+
+    let status =
+        g.fx.call(&g.fx.alice(ALL_GIT), "git.status", json!({}))
+            .await;
+    ok(&status);
+    assert!(status.content.contains("importer.rs"), "{}", status.content);
+    let diff =
+        g.fx.call(
+            &g.fx.alice(ALL_GIT),
+            "git.diff",
+            json!({"target": "working"}),
+        )
+        .await;
+    ok(&diff);
+
+    let r =
+        g.fx.call(
+            &g.fx.alice(ALL_GIT),
+            "git.commit",
+            json!({"message": "Add importer skeleton", "all": true}),
+        )
+        .await;
+    ok(&r);
+    assert_eq!(r.data["branch"], branch);
+    let head = g.cli.open(&wt).await.unwrap();
+    let commits = head.log("HEAD", 1).await.unwrap();
+    assert_eq!(commits[0].subject, "Add importer skeleton");
+    assert_eq!(commits[0].author_name, "Alice Smith");
+    assert!(
+        commits[0]
+            .author_email
+            .ends_with("employees.americanai.invalid")
+    );
+
+    let log = g.fx.call(&g.fx.alice(ALL_GIT), "git.log", json!({})).await;
+    ok(&log);
+    assert!(log.content.contains("Add importer skeleton"));
+    assert!(!log.content.contains("Initial commit"), "branch scope only");
+
+    let diff =
+        g.fx.call(
+            &g.fx.alice(ALL_GIT),
+            "git.diff",
+            json!({"target": "branch", "stat_only": true}),
+        )
+        .await;
+    ok(&diff);
+    assert!(diff.content.contains("importer.rs"));
+}
+
+#[tokio::test]
+async fn policy_refusals_come_back_as_findings_and_nothing_is_committed() {
+    let g = git_fx().await;
+    g.start().await;
+    let wt = g.alice_worktree().await;
+    let before = g.cli.open(&wt).await.unwrap().head_commit().await.unwrap();
+    std::fs::write(wt.join(".env"), "DATABASE_PASSWORD=hunter2hunter2\n").unwrap();
+    let r =
+        g.fx.call(
+            &g.fx.alice(ALL_GIT),
+            "git.commit",
+            json!({"message": "Add config", "all": true}),
+        )
+        .await;
+    assert_eq!(code(&r), "policy_denied");
+    assert!(message(&r).contains(".env"), "{}", message(&r));
+    assert!(message(&r).contains("BLOCKING"), "{}", message(&r));
+    let after = g.cli.open(&wt).await.unwrap().head_commit().await.unwrap();
+    assert_eq!(before, after);
+}
+
+#[tokio::test]
+async fn paths_outside_the_worktree_are_rejected() {
+    let g = git_fx().await;
+    g.start().await;
+    for bad in [
+        "../../outside.txt",
+        "C:/Windows/win.ini",
+        "/etc/passwd",
+        ":(top)x",
+        "--all",
+    ] {
+        let r =
+            g.fx.call(
+                &g.fx.alice(ALL_GIT),
+                "git.commit",
+                json!({"message": "sneaky", "paths": [bad]}),
+            )
+            .await;
+        assert_eq!(code(&r), "path_rejected", "{bad}");
+        let r =
+            g.fx.call(&g.fx.alice(ALL_GIT), "git.diff", json!({"paths": [bad]}))
+                .await;
+        assert_eq!(code(&r), "path_rejected", "{bad}");
+    }
+    // No tool accepts a filesystem path for the repository itself.
+    let r =
+        g.fx.call(&g.fx.alice(ALL_GIT), "git.status", json!({"path": "C:/"}))
+            .await;
+    assert_eq!(code(&r), "invalid_arguments");
+}
+
+#[tokio::test]
+async fn protected_and_foreign_branches_are_off_limits() {
+    let g = git_fx().await;
+    g.start().await;
+    for name in ["main", "release/1.0"] {
+        let r =
+            g.fx.call(
+                &g.fx.alice(ALL_GIT),
+                "git.branch",
+                json!({"action": "switch", "name": name}),
+            )
+            .await;
+        assert_eq!(code(&r), "policy_denied", "{name}");
+        let r =
+            g.fx.call(
+                &g.fx.alice(ALL_GIT),
+                "git.branch",
+                json!({"action": "create", "name": name}),
+            )
+            .await;
+        assert_eq!(code(&r), "policy_denied", "{name}");
+    }
+    ok(&g
+        .fx
+        .call(
+            &g.fx.alice(ALL_GIT),
+            "git.branch",
+            json!({"action": "create", "name": "alice/csv-errors"}),
+        )
+        .await);
+
+    // Bob, on his own task, has no worktree here and cannot use Alice's.
+    let bob = g.fx.ctx(g.fx.bob, Some(g.fx.bob_task), ALL_GIT);
+    let r =
+        g.fx.call(
+            &bob,
+            "git.commit",
+            json!({"message": "hijack", "all": true}),
+        )
+        .await;
+    assert_eq!(code(&r), "execution");
+    assert!(message(&r).contains("action=start"));
+    // Bob in a run claiming Alice's task is refused: it is not his.
+    let bob_on_alice = g.fx.ctx(g.fx.bob, Some(g.fx.task), ALL_GIT);
+    let r =
+        g.fx.call(
+            &bob_on_alice,
+            "git.commit",
+            json!({"message": "hijack", "all": true}),
+        )
+        .await;
+    assert_ne!(r.status, ToolStatus::Success);
+}
+
+#[tokio::test]
+async fn runs_without_a_project_repository_cannot_use_git() {
+    let g = git_fx().await;
+    let r =
+        g.fx.call(
+            &g.fx.ctx(g.fx.loner, None, ALL_GIT),
+            "git.status",
+            json!({}),
+        )
+        .await;
+    assert_ne!(r.status, ToolStatus::Success);
+    let r =
+        g.fx.call(
+            &g.fx.alice(ALL_GIT),
+            "git.status",
+            json!({"repository": "globex/merger"}),
+        )
+        .await;
+    assert_eq!(code(&r), "not_found");
+}
+
+#[tokio::test]
+async fn push_is_held_for_approval_and_never_forced() {
+    let g = git_fx().await;
+    let branch = g.start().await;
+    let wt = g.alice_worktree().await;
+    std::fs::write(wt.join("importer.rs"), "pub fn import() {}\n").unwrap();
+    ok(&g
+        .fx
+        .call(
+            &g.fx.alice(ALL_GIT),
+            "git.commit",
+            json!({"message": "Add importer", "all": true}),
+        )
+        .await);
+
+    let ctx =
+        g.fx.alice(ALL_GIT)
+            .with_policy(ApprovalPolicy::AskForHighRisk);
+    let held = g.fx.call(&ctx, "git.push", json!({})).await;
+    assert_eq!(held.status, ToolStatus::ApprovalPending);
+    let origin = g.cli.open(&g.origin).await.unwrap();
+    assert!(
+        !origin.branch_exists(&branch).await.unwrap(),
+        "nothing pushed yet"
+    );
+
+    let pending = g.fx.registry.approvals().list_pending(None).await.unwrap();
+    let approval = pending.iter().find(|a| a.run_id == ctx.run_id).unwrap();
+    g.fx.registry
+        .approvals()
+        .approve(approval.id, "owner", Some("ok"))
+        .await
+        .unwrap();
+    let pushed = g.fx.registry.invoke_approved(&ctx, approval.id).await;
+    ok(&pushed);
+    assert!(origin.branch_exists(&branch).await.unwrap());
+
+    let r =
+        g.fx.call(&g.fx.alice(ALL_GIT), "git.push", json!({"force": true}))
+            .await;
+    assert_eq!(code(&r), "invalid_arguments", "there is no force option");
+
+    let r =
+        g.fx.call(
+            &g.fx.alice(&[perm::GIT_READ, perm::GIT_WRITE]),
+            "git.push",
+            json!({}),
+        )
+        .await;
+    assert_eq!(r.status, ToolStatus::Denied);
+}
+
+#[tokio::test]
+async fn manual_mode_prepares_the_pull_request_without_opening_it() {
+    let g = git_fx().await;
+    g.start().await;
+    let wt = g.alice_worktree().await;
+    std::fs::write(wt.join("importer.rs"), "pub fn import() {}\n").unwrap();
+    ok(&g
+        .fx
+        .call(
+            &g.fx.alice(ALL_GIT),
+            "git.commit",
+            json!({"message": "Add importer", "all": true}),
+        )
+        .await);
+    ok(&g.fx.call(&g.fx.alice(ALL_GIT), "git.push", json!({})).await);
+    let r =
+        g.fx.call(
+            &g.fx.alice(ALL_GIT),
+            "git.open_pull_request",
+            json!({"summary": "Adds the CSV importer skeleton; tested with cargo test."}),
+        )
+        .await;
+    ok(&r);
+    assert_eq!(r.data["opened"], false);
+    assert!(r.content.contains("NOT opened"));
+
+    let ctx =
+        g.fx.alice(ALL_GIT)
+            .with_policy(ApprovalPolicy::AskForHighRisk);
+    let held =
+        g.fx.call(
+            &ctx,
+            "git.open_pull_request",
+            json!({"summary": "Adds the CSV importer skeleton."}),
+        )
+        .await;
+    assert_eq!(held.status, ToolStatus::ApprovalPending);
+}
+
+#[tokio::test]
+async fn there_is_no_merge_tool() {
+    let g = git_fx().await;
+    assert!(g.fx.registered.iter().all(|id| !id.contains("merge")));
+    let r =
+        g.fx.call(&g.fx.alice(ALL_GIT), "git.merge", json!({}))
+            .await;
+    assert_ne!(r.status, ToolStatus::Success);
+}

@@ -15,7 +15,19 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
-async-trait.workspace = true
+# v4: random bytes for restore confirmation tokens.
+uuid = { workspace = true, features = ["v4"] }
+futures.workspace = true
+# Archive container. A plain tar stream keeps a backup recoverable with
+# standard tools even if this application is unavailable.
+tar = { version = "0.4.47", default-features = false }
+# gzip compression of the tar stream (pure-Rust backend, streaming).
+flate2 = "1.1"
+# SHA-256 of every archived file, of the manifest and of the archive itself.
+sha2 = "0.11"
+# Passphrase encryption in the age v1 format (scrypt + ChaCha20-Poly1305
+# STREAM). Used as-is; this crate implements no cryptography of its own.
+age = { version = "0.13", default-features = false }
 
 [dev-dependencies]
 tempfile.workspace = true

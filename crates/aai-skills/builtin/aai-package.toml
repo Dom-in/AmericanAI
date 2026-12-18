@@ -1,0 +1,16 @@
+format = 1
+id = "americanai.starter-skills"
+name = "AmericanAI starter skills"
+version = "1.0.0"
+publisher = "AmericanAI"
+license = "Proprietary"
+description = "First-party working practices for AI employees: handover notes, code review, bug triage, acceptance criteria and cited research. Instructions only; no tools, network access or scripts."
+
+[contents]
+skills = [
+    "acceptance-criteria",
+    "bug-report-triage",
+    "code-review-checklist",
+    "handover-note",
+    "research-with-citations",
+]

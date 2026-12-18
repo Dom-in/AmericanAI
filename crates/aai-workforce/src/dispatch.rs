@@ -107,10 +107,8 @@ impl Dispatcher {
             p.prepare(&self.engine.store().get(run_id).await?).await?;
         }
         let ran = self.engine.run(run_id).await;
-        if let Some(p) = &self.preparer {
-            if let Ok(r) = &ran {
-                p.finished(&r.run).await;
-            }
+        if let (Some(p), Ok(r)) = (&self.preparer, &ran) {
+            p.finished(&r.run).await;
         }
         let report = ran?;
         let task = self.settle(task_id, &report.run).await?;

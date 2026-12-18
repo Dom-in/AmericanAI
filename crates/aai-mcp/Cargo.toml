@@ -1,6 +1,6 @@
 [package]
 name = "aai-mcp"
-description = "AmericanAI MCP client: connect external tool servers."
+description = "AmericanAI MCP client: connect external tool servers under AmericanAI's own permission rules."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,14 +8,53 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+# Only for the `ToolSpec` type shown to models.
+aai-gateway.workspace = true
 sqlx.workspace = true
-tokio.workspace = true
+# process: stdio servers are child processes; io-util: bounded line framing on their pipes; rt: reader tasks.
+tokio = { workspace = true, features = ["process", "io-util", "rt"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
 async-trait.workspace = true
+# Server, call and log ids (UUIDv7, same scheme as aai-core ids).
+uuid.workspace = true
+# Streamable HTTP transport (the workspace HTTP stack; also provides URL parsing).
+reqwest.workspace = true
+# Incremental reading of HTTP bodies and SSE streams under a size cap.
+futures.workspace = true
+bytes.workspace = true
+# SHA-256 of launch specs, tool definitions (rug-pull detection) and call arguments (audit). Already in the tree via sqlx.
+sha2 = "0.11"
+# CancellationToken for tool calls and background tasks. Already in the tree via reqwest/hyper.
+tokio-util = "0.7"
+# Synchronous locks for request tables and log buffers that are never held across an await. Already in the tree.
+parking_lot = "0.12"
+# `=?base64?...?=` encoding of Mcp-Name / Mcp-Param-* headers required by revision 2026-07-28. Already in the tree via reqwest.
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+# Job Objects (servers and everything they spawn die with the client) and suspended start.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp",
+] }
 
 [dev-dependencies]
 tempfile.workspace = true
+# In-process HTTP MCP server for transport tests.
+axum = "0.8"
+tokio = { workspace = true, features = ["net"] }
+
+# Test fixture: an independent stdio MCP server used by the end-to-end tests.
+# It is not part of the product and nothing in the library depends on it.
+[[bin]]
+name = "aai-mcp-test-server"
+path = "src/bin/test_server.rs"
+test = false
+doc = false

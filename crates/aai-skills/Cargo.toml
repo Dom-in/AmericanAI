@@ -16,6 +16,24 @@ thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
 async-trait.workspace = true
+# Source ids, audit ids and staging directory names (UUIDv7, same scheme as aai-core ids).
+uuid.workspace = true
+# SHA-256 of bundled files and the canonical package content hash. Already in the tree via sqlx.
+sha2 = "0.11"
+# Package versions are semantic versions; ordering decides "update available" and "downgrade". Already in the tree.
+semver = "1"
+# SKILL.md frontmatter is YAML. Real skills use block scalars, quoting and nested maps, so a real
+# parser is used rather than a hand-rolled subset. Maintained fork of dtolnay's serde_yaml.
+serde_yaml_ng = "0.10"
+# The package manifest (`aai-package.toml`) is TOML.
+toml = "1"
+# Reading `.zip` packages. Deflate only (pure Rust via flate2/miniz_oxide, already in the tree);
+# no encryption, bzip2, zstd or time features.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# Selects the pure-Rust inflate backend (miniz_oxide) for `zip`; no C code. Already in the tree.
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+# Optional publisher signatures: Ed25519 verification of the package content hash.
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 tempfile.workspace = true

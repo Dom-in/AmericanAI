@@ -1,0 +1,11 @@
+# The Rust toolchain this repository is built and tested with.
+# Matches `rustc --version` on the development machine: 1.100.1 (2026-11-25).
+# Edition 2024 (root Cargo.toml) needs 1.85 or newer; the pin keeps rustfmt and
+# clippy output identical for everyone working in the repository.
+# To move to a newer release: change `channel`, run scripts/check.ps1, fix what
+# the new clippy reports, and commit the three together.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["x86_64-pc-windows-msvc"]
+profile = "minimal"

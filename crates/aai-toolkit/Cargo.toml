@@ -8,6 +8,14 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+# The Tool trait, descriptors, gatekeeper types.
+aai-tools.workspace = true
+# The services the tools wrap.
+aai-git.workspace = true
+aai-browser.workspace = true
+aai-memory.workspace = true
+aai-tasks.workspace = true
+aai-comms.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 serde.workspace = true
@@ -19,3 +27,5 @@ async-trait.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# Loopback HTTP server for the web tests (net + io-util).
+tokio = { workspace = true, features = ["net", "io-util", "process"] }

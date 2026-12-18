@@ -1,6 +1,6 @@
 [package]
 name = "aai-security"
-description = "AmericanAI users, roles, permissions and audit trail"
+description = "AmericanAI human-side security: principals, local users and roles, authorisation, tamper-evident audit trail, security policy and secret hygiene."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,13 +9,32 @@ license.workspace = true
 aai-core.workspace = true
 aai-storage.workspace = true
 sqlx.workspace = true
+# sync: audit append lock; rt: spawn_blocking for Argon2 and the key store; macros/time already in the workspace set.
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
-async-trait.workspace = true
+# UserId / SessionId / AuditId (UUIDv7, same scheme as aai-core ids).
+uuid.workspace = true
+# Argon2id password hashing (RustCrypto). Used through the low-level
+# `hash_password_into` API only; default features off (no PHC helper crates).
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+# SHA-256 for the audit hash chain and session-token digests (same version as aai-tools / aai-bridge).
+sha2 = "0.11"
+# HMAC-SHA-256 over audit rows, segments and the chain anchor (same version as aai-bridge).
+hmac = "0.13"
+# Constant-time comparison of password hashes, token digests and MACs.
+subtle = "2.6"
+# Wipes password, token and key buffers on drop (`Secret<T>`).
+zeroize = "1.9"
+# OS CSPRNG for salts, session tokens, recovery codes and the audit key (same version as aai-bridge).
+getrandom = "0.4"
+# Hex / base64url / base32 encodings (already in the tree via aai-bridge).
+data-encoding = "2.11"
+# Secret patterns for redaction and scanning; linear-time engine (already in the tree via aai-tools).
+regex = "1"
 
 [dev-dependencies]
 tempfile.workspace = true

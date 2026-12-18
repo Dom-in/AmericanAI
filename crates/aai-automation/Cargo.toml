@@ -1,6 +1,6 @@
 [package]
 name = "aai-automation"
-description = "AmericanAI automation: schedules, event triggers, durable workflows."
+description = "AmericanAI automation engine: schedules, event/webhook/manual triggers, durable conditional workflows with approvals, retries and run history."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,6 +16,17 @@ thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
 async-trait.workspace = true
+uuid.workspace = true
+# Named IANA time zones. "Every morning at 09:00" must stay at 09:00 local time
+# across daylight-saving changes, which a fixed UTC offset cannot express. The
+# zone database is compiled in, so behaviour does not depend on the host OS.
+chrono-tz = "0.10"
+# Webhook signature verification (HMAC-SHA256). Same versions as aai-git and
+# aai-bridge, so they add no build work.
+hmac = "0.13"
+sha2 = "0.11"
+# OS randomness for webhook path tokens and retry jitter (same as aai-bridge).
+getrandom = "0.4"
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+# Types only (ChatRequest/ChatResponse/Message/ToolSpec): no provider is called from here.
+aai-gateway.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 serde.workspace = true
@@ -16,6 +18,7 @@ thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
 async-trait.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
