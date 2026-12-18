@@ -280,9 +280,9 @@ impl AppCore {
             Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
             Err(_) => false,
         };
-        drop(guard);
         match ended {
             Ok(outcome) => {
+                drop(guard);
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
                 self.bus.publish(Event::new(
                     EventKind::TaskUpdated,
@@ -325,6 +325,9 @@ impl AppCore {
                     }
                     inner.errors.insert(task_id, error);
                 }
+                // The worker stays registered until its error is recorded, so
+                // nobody sees the task idle without the failure that ended it.
+                drop(guard);
                 let company = self.tasks.get_task(task_id).await.ok().map(|t| t.company);
                 self.bus.publish(Event::new(
                     EventKind::AgentFailed,

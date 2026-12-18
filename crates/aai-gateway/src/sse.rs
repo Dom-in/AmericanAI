@@ -17,24 +17,29 @@ pub struct SseEvent {
 #[derive(Default)]
 pub struct SseParser {
     buf: Vec<u8>,
+    /// A `\r` was the last byte seen: it ends a line, but whether a `\n`
+    /// follows (one `\r\n` terminator) is only known from the next byte.
+    pending_cr: bool,
 }
 
 impl SseParser {
     pub fn push(&mut self, chunk: &[u8]) -> Vec<SseEvent> {
-        self.buf.extend_from_slice(chunk);
-        if self.buf.contains(&b'\r') {
-            // Drop the `\r` of every `\r\n`; a trailing lone `\r` waits for
-            // the next chunk.
-            let mut out = Vec::with_capacity(self.buf.len());
-            let mut i = 0;
-            while i < self.buf.len() {
-                let b = self.buf[i];
-                if !(b == b'\r' && self.buf.get(i + 1) == Some(&b'\n')) {
-                    out.push(b);
+        // `\r\n`, `\n` and a lone `\r` all end a line. Normalise them to
+        // `\n` byte by byte, carrying a trailing `\r` into the next chunk, so
+        // the result never depends on where the network split the stream.
+        self.buf.reserve(chunk.len());
+        for &b in chunk {
+            if std::mem::take(&mut self.pending_cr) {
+                self.buf.push(b'\n');
+                if b == b'\n' {
+                    continue;
                 }
-                i += 1;
             }
-            self.buf = out;
+            if b == b'\r' {
+                self.pending_cr = true;
+            } else {
+                self.buf.push(b);
+            }
         }
         let mut out = Vec::new();
         while let Some(pos) = self.buf.windows(2).position(|w| w == b"\n\n") {
@@ -154,6 +159,20 @@ mod tests {
             evs.extend(p.push(&text[cut..]));
             assert_eq!(evs.len(), 1, "cut at {cut}");
             assert_eq!(evs[0].data, "héllo € 😀", "cut at {cut}");
+        }
+    }
+
+    #[test]
+    fn lone_cr_line_ends_give_the_same_events_however_split() {
+        // Found by the aai-proptests split-invariance property on CI.
+        let stream = b"data:\nid: 1data: id: 1data: retry: 10\n\r\r\ndata: x\r\rdata: y\r";
+        let whole = SseParser::default().push(stream);
+        assert_eq!(whole.len(), 2, "{whole:?}");
+        for cut in 0..=stream.len() {
+            let mut p = SseParser::default();
+            let mut got = p.push(&stream[..cut]);
+            got.extend(p.push(&stream[cut..]));
+            assert_eq!(got, whole, "cut at {cut}");
         }
     }
 
