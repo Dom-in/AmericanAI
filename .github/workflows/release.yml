@@ -52,7 +52,7 @@ jobs:
       HAS_PFX: ${{ secrets.AMERICANAI_SIGN_PFX_BASE64 != '' }}
       HAS_TRUSTED_SIGNING: ${{ secrets.AZURE_CLIENT_SECRET != '' && vars.AMERICANAI_TRUSTED_SIGNING_ENDPOINT != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
 
