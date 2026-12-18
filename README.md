@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/banner-dark.svg">
-  <img alt="AmericanAI: an operating system for AI companies, on Windows" src="docs/assets/readme/banner-light.svg" width="100%">
+  <img src="docs/assets/readme/banner-light.svg" width="100%">
 </picture>
 
 <img alt="Platform: Windows. Rust 1.100.1, edition 2024. Desktop: Tauri 2 + React 19. Status: early development. Private repository." src="docs/assets/readme/badges.svg" width="896">
