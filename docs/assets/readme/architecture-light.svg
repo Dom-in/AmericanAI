@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="916" viewBox="0 0 880 916" role="img" aria-labelledby="title desc">
+<title id="title">AmericanAI architecture</title>
+<desc id="desc">Layers: the desktop app calls aai-app, which composes the orchestration crates (workforce, planner, assistant) over domain crates grouped as models, agents, company and work, tools, and platform, all built on aai-core and aai-storage.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b9c0ca"/></marker>
+<marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f48c2"/></marker>
+<marker id="arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#835400"/></marker>
+<marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#14703f"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="879" height="915" rx="14" fill="#f2f3f5" stroke="#d8dce2" stroke-width="1"/>
+<text x="24" y="40" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="20" font-weight="650" fill="#15181d" text-anchor="start">Architecture</text>
+<text x="24" y="62" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#4a5261" text-anchor="start">One Rust workspace. The desktop app is a thin command layer over one composition root.</text>
+<rect x="24" y="80" width="832" height="56" rx="10" fill="#e6ecfb" stroke="#2853d3" stroke-width="1.2"/>
+<text x="40" y="104" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#15181d" text-anchor="start">Desktop app</text>
+<text x="40" y="123" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#4a5261" text-anchor="start">apps/desktop: Tauri 2 + React + TypeScript. Each command parses input, calls AppCore, maps the error.</text>
+<path d="M440 136 L440 154" fill="none" stroke="#1f48c2" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+<rect x="24" y="156" width="832" height="56" rx="10" fill="#ffffff" stroke="#b9c0ca" stroke-width="1.2"/>
+<text x="40" y="180" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="15" font-weight="650" fill="#15181d" text-anchor="start">aai-app</text>
+<text x="40" y="199" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#4a5261" text-anchor="start">AppCore, the composition root: builds every service once and shares one emergency-stop flag.</text>
+<path d="M440 212 L440 230" fill="none" stroke="#b9c0ca" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="24" y="232" width="832" height="80" rx="10" fill="#ffffff" stroke="#d8dce2" stroke-width="1"/>
+<text x="40" y="254" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="600" fill="#636c7b" text-anchor="start" letter-spacing="0.8">ORCHESTRATION</text>
+<rect x="40" y="260" width="268" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="50" y="279" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-workforce</text>
+<text x="50" y="296" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">an employee works a task</text>
+<rect x="320" y="260" width="260" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="330" y="279" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-planner</text>
+<text x="330" y="296" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">objective to a plan you approve</text>
+<rect x="592" y="260" width="248" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="602" y="279" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-assistant</text>
+<text x="602" y="296" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">the one assistant you talk to</text>
+<path d="M440 312 L440 330" fill="none" stroke="#b9c0ca" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="24.0" y="332" width="199.0" height="356" rx="10" fill="#ffffff" stroke="#d8dce2" stroke-width="1"/>
+<rect x="38.0" y="348" width="10" height="10" rx="3" fill="#1f48c2"/>
+<text x="55.0" y="358" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="start">Models</text>
+<rect x="36.0" y="372" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="46.0" y="391" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-gateway</text>
+<text x="46.0" y="408" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">providers and accounts</text>
+<rect x="36.0" y="424" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="46.0" y="443" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-router</text>
+<text x="46.0" y="460" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">choice, retry, fallback</text>
+<text x="38.0" y="500" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#636c7b" text-anchor="start">20 provider kinds:</text>
+<text x="38.0" y="518" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#636c7b" text-anchor="start">cloud API keys, local</text>
+<text x="38.0" y="536" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#636c7b" text-anchor="start">model servers, custom</text>
+<text x="38.0" y="554" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#636c7b" text-anchor="start">endpoints, offline mock</text>
+<rect x="235.0" y="332" width="199.0" height="356" rx="10" fill="#ffffff" stroke="#d8dce2" stroke-width="1"/>
+<rect x="249.0" y="348" width="10" height="10" rx="3" fill="#0a5f66"/>
+<text x="266.0" y="358" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="start">Agents</text>
+<rect x="247.0" y="372" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="257.0" y="391" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-runtime</text>
+<text x="257.0" y="408" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">runs and checkpoints</text>
+<rect x="247.0" y="424" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="257.0" y="443" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-memory</text>
+<text x="257.0" y="460" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">scoped memory, search</text>
+<rect x="247.0" y="476" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="257.0" y="495" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-skills</text>
+<text x="257.0" y="512" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">SKILL.md packages</text>
+<rect x="446.0" y="332" width="199.0" height="356" rx="10" fill="#ffffff" stroke="#d8dce2" stroke-width="1"/>
+<rect x="460.0" y="348" width="10" height="10" rx="3" fill="#553ebf"/>
+<text x="477.0" y="358" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="start">Company and work</text>
+<rect x="458.0" y="372" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="468.0" y="391" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-org</text>
+<text x="468.0" y="408" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">companies, people, roles</text>
+<rect x="458.0" y="424" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="468.0" y="443" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-tasks</text>
+<text x="468.0" y="460" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">tasks, criteria, board</text>
+<rect x="458.0" y="476" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="468.0" y="495" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-comms</text>
+<text x="468.0" y="512" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">channels, inbox, alerts</text>
+<rect x="458.0" y="528" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="468.0" y="547" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-automation</text>
+<text x="468.0" y="564" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">schedules, triggers</text>
+<rect x="657.0" y="332" width="199.0" height="356" rx="10" fill="#ffffff" stroke="#d8dce2" stroke-width="1"/>
+<rect x="671.0" y="348" width="10" height="10" rx="3" fill="#835400"/>
+<text x="688.0" y="358" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="start">Tools</text>
+<rect x="669.0" y="372" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="679.0" y="391" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-tools</text>
+<text x="679.0" y="408" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">gatekeeper and sandbox</text>
+<rect x="669.0" y="424" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="679.0" y="443" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-toolkit</text>
+<text x="679.0" y="460" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">30 employee tools</text>
+<rect x="669.0" y="476" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="679.0" y="495" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-git</text>
+<text x="679.0" y="512" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">worktrees, GitHub, PRs</text>
+<rect x="669.0" y="528" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="679.0" y="547" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-browser</text>
+<text x="679.0" y="564" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">guarded web research</text>
+<rect x="669.0" y="580" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="679.0" y="599" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-mcp</text>
+<text x="679.0" y="616" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">MCP server tools</text>
+<rect x="669.0" y="632" width="175.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="679.0" y="651" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-wintest</text>
+<text x="679.0" y="668" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">Windows UI testing</text>
+<rect x="24" y="700" width="832" height="94" rx="10" fill="#ffffff" stroke="#d8dce2" stroke-width="1"/>
+<rect x="38" y="716" width="10" height="10" rx="3" fill="#14703f"/>
+<text x="55" y="726" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="start">Platform</text>
+<rect x="36.0" y="738" width="193.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="46.0" y="757" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-security</text>
+<text x="46.0" y="774" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">users, approvals, audit</text>
+<rect x="241.0" y="738" width="193.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="251.0" y="757" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-backup</text>
+<text x="251.0" y="774" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">encrypted backups</text>
+<rect x="446.0" y="738" width="193.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="456.0" y="757" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-analytics</text>
+<text x="456.0" y="774" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">reports from records</text>
+<rect x="651.0" y="738" width="193.0" height="46" rx="6" fill="#f5f6f8" stroke="#d8dce2" stroke-width="1"/>
+<text x="661.0" y="757" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-bridge</text>
+<text x="661.0" y="774" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#4a5261" text-anchor="start">paired computers</text>
+<rect x="24" y="806" width="832" height="64" rx="10" fill="#eceef1" stroke="#d8dce2" stroke-width="1"/>
+<text x="40" y="832" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="600" fill="#636c7b" text-anchor="start" letter-spacing="0.8">FOUNDATION</text>
+<text x="40" y="854" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-core</text>
+<text x="112" y="854" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#4a5261" text-anchor="start">ids, errors, event bus, risk levels, approval policy</text>
+<text x="470" y="854" font-family="'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace" font-size="13" font-weight="600" fill="#15181d" text-anchor="start">aai-storage</text>
+<text x="566" y="854" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#4a5261" text-anchor="start">SQLite (WAL), migrations, event log</text>
+<text x="24" y="896" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#636c7b" text-anchor="start">Layers, not every dependency. Crates still in progress (budget, undo, bundles, digest, run reports) are not shown.</text>
+</svg>

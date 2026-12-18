@@ -14,7 +14,7 @@ CI configuration in the repository.
 
 | Tool | Version on the development machine | Pinned in the repository? |
 |------|-------------------------------------|---------------------------|
-| Rust (`rustc`, `cargo`) | 1.100.1, `stable-x86_64-pc-windows-msvc` | **No.** There is no `rust-toolchain` file and no `rust-version` in the workspace manifest. The workspace uses edition 2024 and resolver 3, which set the practical minimum |
+| Rust (`rustc`, `cargo`) | 1.100.1, `x86_64-pc-windows-msvc` | **Yes.** [rust-toolchain.toml](../../rust-toolchain.toml) pins 1.100.1 with rustfmt, clippy and the MSVC target; rustup installs it on first use. The workspace uses edition 2024 and resolver 3 |
 | MSVC build tools (linker) | installed with Visual Studio Build Tools | no |
 | Node.js | v26.13.0 | no |
 | pnpm | 12.16.1 | no |

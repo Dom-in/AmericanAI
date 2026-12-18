@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="230" viewBox="0 0 880 230" role="img" aria-labelledby="title desc">
+<title id="title">AmericanAI</title>
+<desc id="desc">AmericanAI: an operating system for AI companies, on Windows. Persistent AI employees plan, build and test software on the models you connect.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b9c0ca"/></marker>
+<marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f48c2"/></marker>
+<marker id="arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#835400"/></marker>
+<marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#14703f"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="879" height="229" rx="14" fill="#f2f3f5" stroke="#d8dce2" stroke-width="1"/>
+<g transform="translate(36 52) scale(0.08984)"><rect x="64" y="64" width="896" height="896" rx="200" fill="#11254d"/><path d="M250 742 L512 250 L774 742" fill="none" stroke="#ffffff" stroke-width="92" stroke-miterlimit="8"/><path d="M402 742 L512 536 L622 742" fill="none" stroke="#e5484d" stroke-width="76" stroke-miterlimit="8"/></g>
+<text x="146" y="104" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="44" fill="#15181d"><tspan font-weight="400">American</tspan><tspan font-weight="700">AI</tspan></text>
+<text x="148" y="134" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="400" fill="#4a5261" text-anchor="start">An operating system for AI companies, on Windows.</text>
+<text x="148" y="172" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="400" fill="#636c7b" text-anchor="start">Persistent AI employees plan, build and test software</text>
+<text x="148" y="192" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="400" fill="#636c7b" text-anchor="start">on the models you connect, and keep their work when a model stops.</text>
+<path d="M724 62 L724 80" fill="none" stroke="#b9c0ca" stroke-width="1.4"/>
+<path d="M724 114 L724 124 M652 124 L796 124 M652 124 L652 132 M724 124 L724 132 M796 124 L796 132" fill="none" stroke="#b9c0ca" stroke-width="1.4"/>
+<path d="M652 166 L652 178 M634 178 L670 178 M634 178 L634 186 M670 178 L670 186" fill="none" stroke="#b9c0ca" stroke-width="1.2"/>
+<path d="M724 166 L724 178 M706 178 L742 178 M706 178 L706 186 M742 178 L742 186" fill="none" stroke="#b9c0ca" stroke-width="1.2"/>
+<path d="M796 166 L796 178 M778 178 L814 178 M778 178 L778 186 M814 178 L814 186" fill="none" stroke="#b9c0ca" stroke-width="1.2"/>
+<rect x="698" y="28" width="52" height="24" rx="12" fill="none" stroke="#1f48c2" stroke-width="1.5"/>
+<text x="724" y="45" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="600" fill="#1f48c2" text-anchor="middle">You</text>
+<rect x="702" y="70" width="44" height="44" rx="10" fill="#3466e8"/>
+<text x="724" y="97" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="650" fill="#ffffff" text-anchor="middle">CEO</text>
+<rect x="630" y="122" width="44" height="44" rx="10" fill="#0e7c84"/>
+<text x="652" y="149" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="650" fill="#ffffff" text-anchor="middle">ENG</text>
+<rect x="702" y="122" width="44" height="44" rx="10" fill="#6a53d4"/>
+<text x="724" y="149" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="650" fill="#ffffff" text-anchor="middle">QA</text>
+<rect x="774" y="122" width="44" height="44" rx="10" fill="#1d7a48"/>
+<text x="796" y="149" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="650" fill="#ffffff" text-anchor="middle">OPS</text>
+<rect x="625" y="186" width="18" height="18" rx="5" fill="#9a6a12" opacity="0.85"/>
+<rect x="661" y="186" width="18" height="18" rx="5" fill="#6a53d4" opacity="0.85"/>
+<rect x="697" y="186" width="18" height="18" rx="5" fill="#c5376b" opacity="0.85"/>
+<rect x="733" y="186" width="18" height="18" rx="5" fill="#3466e8" opacity="0.85"/>
+<rect x="769" y="186" width="18" height="18" rx="5" fill="#0e7c84" opacity="0.85"/>
+<rect x="805" y="186" width="18" height="18" rx="5" fill="#1d7a48" opacity="0.85"/>
+</svg>

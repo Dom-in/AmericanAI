@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="500" viewBox="0 0 880 500" role="img" aria-labelledby="title desc">
+<title id="title">How work flows in AmericanAI</title>
+<desc id="desc">You state an objective; the main assistant routes it; the company CEO drafts a plan you approve; tasks are assigned to employees; each run uses a model chosen by the router and hands over on a limit; tools are permission-checked and risky actions wait for your approval; you review each acceptance criterion; the task is done and lessons are kept, or it is sent back.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3a414d"/></marker>
+<marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8eb0ff"/></marker>
+<marker id="arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e5a93b"/></marker>
+<marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4cc38a"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="879" height="499" rx="14" fill="#101216" stroke="#272c35" stroke-width="1"/>
+<text x="24" y="40" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="20" font-weight="650" fill="#e9ebef" text-anchor="start">How work flows</text>
+<text x="24" y="62" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">You set direction and decide what counts as done. Rules are enforced in code, not by the model.</text>
+<rect x="24" y="84" width="196" height="132" rx="10" fill="#17223d" stroke="#3466e8" stroke-width="1"/>
+<circle cx="46" cy="108" r="11" fill="none" stroke="#8eb0ff" stroke-width="1.5"/>
+<text x="46" y="112.5" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="650" fill="#8eb0ff" text-anchor="middle">1</text>
+<text x="64" y="113" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#e9ebef" text-anchor="start">You</text>
+<text x="38" y="140" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">State an objective, ask a</text>
+<text x="38" y="159" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">question or create a task.</text>
+<path d="M222 150.0 L233 150.0" fill="none" stroke="#3a414d" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="236" y="84" width="196" height="132" rx="10" fill="#161a1f" stroke="#272c35" stroke-width="1"/>
+<circle cx="258" cy="108" r="11" fill="none" stroke="#8eb0ff" stroke-width="1.5"/>
+<text x="258" y="112.5" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="650" fill="#8eb0ff" text-anchor="middle">2</text>
+<text x="276" y="113" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#e9ebef" text-anchor="start">Main assistant</text>
+<text x="250" y="140" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">Works out what you want</text>
+<text x="250" y="159" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">and routes it to the right</text>
+<text x="250" y="178" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">company.</text>
+<rect x="333" y="186" width="85" height="20" rx="10" fill="#2c2414" stroke="#e5a93b" stroke-width="1"/>
+<text x="375.5" y="200" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="600" fill="#e5a93b" text-anchor="middle">in progress</text>
+<path d="M434 150.0 L445 150.0" fill="none" stroke="#3a414d" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="448" y="84" width="196" height="132" rx="10" fill="#161a1f" stroke="#272c35" stroke-width="1"/>
+<circle cx="470" cy="108" r="11" fill="none" stroke="#8eb0ff" stroke-width="1.5"/>
+<text x="470" y="112.5" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="650" fill="#8eb0ff" text-anchor="middle">3</text>
+<text x="488" y="113" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#e9ebef" text-anchor="start">CEO plans</text>
+<text x="462" y="140" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">Project, milestones, tasks</text>
+<text x="462" y="159" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">with acceptance criteria.</text>
+<text x="462" y="178" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">Nothing is created until</text>
+<text x="462" y="197" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">you approve the plan.</text>
+<path d="M646 150.0 L657 150.0" fill="none" stroke="#3a414d" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="660" y="84" width="196" height="132" rx="10" fill="#161a1f" stroke="#272c35" stroke-width="1"/>
+<circle cx="682" cy="108" r="11" fill="none" stroke="#8eb0ff" stroke-width="1.5"/>
+<text x="682" y="112.5" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="650" fill="#8eb0ff" text-anchor="middle">4</text>
+<text x="700" y="113" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#e9ebef" text-anchor="start">Tasks</text>
+<text x="674" y="140" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">Dependencies, scheduler,</text>
+<text x="674" y="159" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">board. Each task goes to</text>
+<text x="674" y="178" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">an employee with the</text>
+<text x="674" y="197" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">right skills.</text>
+<rect x="24" y="274" width="196" height="132" rx="10" fill="#161a1f" stroke="#272c35" stroke-width="1"/>
+<circle cx="46" cy="298" r="11" fill="none" stroke="#8eb0ff" stroke-width="1.5"/>
+<text x="46" y="302.5" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="650" fill="#8eb0ff" text-anchor="middle">5</text>
+<text x="64" y="303" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#e9ebef" text-anchor="start">Employee run</text>
+<text x="38" y="330" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">The router picks an</text>
+<text x="38" y="349" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">account and model. Every</text>
+<text x="38" y="368" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">step is checkpointed; on a</text>
+<text x="38" y="387" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">limit the run hands over.</text>
+<path d="M222 340.0 L233 340.0" fill="none" stroke="#3a414d" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="236" y="274" width="196" height="132" rx="10" fill="#161a1f" stroke="#272c35" stroke-width="1"/>
+<circle cx="258" cy="298" r="11" fill="none" stroke="#8eb0ff" stroke-width="1.5"/>
+<text x="258" y="302.5" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="650" fill="#8eb0ff" text-anchor="middle">6</text>
+<text x="276" y="303" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#e9ebef" text-anchor="start">Tools</text>
+<text x="250" y="330" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">Permission checked outside</text>
+<text x="250" y="349" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">the model. Actions above</text>
+<text x="250" y="368" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">the employee's authority</text>
+<text x="250" y="387" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">wait for you.</text>
+<path d="M434 340.0 L445 340.0" fill="none" stroke="#3a414d" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="448" y="274" width="196" height="132" rx="10" fill="#161a1f" stroke="#272c35" stroke-width="1"/>
+<circle cx="470" cy="298" r="11" fill="none" stroke="#8eb0ff" stroke-width="1.5"/>
+<text x="470" y="302.5" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="650" fill="#8eb0ff" text-anchor="middle">7</text>
+<text x="488" y="303" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#e9ebef" text-anchor="start">Review gate</text>
+<text x="462" y="330" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">You check each acceptance</text>
+<text x="462" y="349" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">criterion against the</text>
+<text x="462" y="368" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">evidence, then complete</text>
+<text x="462" y="387" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">or send back.</text>
+<path d="M646 340.0 L657 340.0" fill="none" stroke="#3a414d" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="660" y="274" width="196" height="132" rx="10" fill="#132a20" stroke="#4cc38a" stroke-width="1"/>
+<circle cx="682" cy="298" r="11" fill="none" stroke="#4cc38a" stroke-width="1.5"/>
+<text x="682" y="302.5" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="650" fill="#4cc38a" text-anchor="middle">8</text>
+<text x="700" y="303" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="650" fill="#e9ebef" text-anchor="start">Done</text>
+<text x="674" y="330" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">The task closes with its</text>
+<text x="674" y="349" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">evidence. Lessons from</text>
+<text x="674" y="368" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">your review are kept</text>
+<text x="674" y="387" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#a6adb9" text-anchor="start">(in progress).</text>
+<path d="M758.0 218 L758.0 237 Q758.0 245 750.0 245 L130.0 245 Q122.0 245 122.0 253 L122.0 271" fill="none" stroke="#3a414d" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="440.0" y="237" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#808898" text-anchor="middle">assigned and started</text>
+<path d="M546.0 408 L546.0 446 Q546.0 454 538.0 454 L130.0 454 Q122.0 454 122.0 446 L122.0 409" fill="none" stroke="#e5a93b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-warn)"/>
+<text x="334.0" y="472" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#e5a93b" text-anchor="middle">sent back with your feedback</text>
+<rect x="244" y="416" width="171" height="20" rx="10" fill="#17223d" stroke="#3466e8" stroke-width="1"/>
+<text x="329.5" y="430" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="600" fill="#8eb0ff" text-anchor="middle">You: Allow once or Deny</text>
+</svg>
