@@ -22,6 +22,7 @@
 use crate::action::ActionCall;
 use crate::condition::Condition;
 use crate::ids::{WorkflowId, WorkflowRunId};
+use crate::precheck::PreCheck;
 use crate::schedule::Schedule;
 use aai_core::EventKind;
 use aai_core::id::CompanyId;
@@ -72,6 +73,20 @@ pub struct WorkflowSpec {
     /// A run still unfinished this long after it started is failed.
     #[serde(default)]
     pub run_timeout_secs: Option<u64>,
+    /// A cheap, model-free check that runs before the steps of an unprompted
+    /// run; the steps only run when it finds something (see [`crate::precheck`]).
+    #[serde(default)]
+    pub pre_check: Option<PreCheck>,
+    /// Cost guard: at most this many model runs (runs that get past the
+    /// pre-check to their steps) per calendar day. `None` uses the engine
+    /// default. Runs started by hand are counted but never refused.
+    #[serde(default)]
+    pub max_model_runs_per_day: Option<u32>,
+    /// The model this automation would like its work done with. Only stored
+    /// and passed on (`workflow.preferred_model` in the run context); the
+    /// application's router decides whether it is available.
+    #[serde(default)]
+    pub preferred_model: Option<String>,
 }
 
 impl WorkflowSpec {
@@ -90,6 +105,9 @@ impl WorkflowSpec {
             max_runs_per_hour: None,
             max_runs_per_day: None,
             run_timeout_secs: None,
+            pre_check: None,
+            max_model_runs_per_day: None,
+            preferred_model: None,
         }
     }
 

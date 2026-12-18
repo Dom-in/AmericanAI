@@ -9,6 +9,8 @@
 //! * [`SecurityPolicy`]: versioned settings, changeable only by an authorised human.
 //! * Secret hygiene: [`redact`], [`redact_json`], [`find_secrets`], [`Secret`].
 //! * [`SecurityService`] ties it together.
+//! * [`GrantPolicy`]: scoped standing / per-run approval grants and the fixed
+//!   hard-refused list for AI employees' tool calls (see [`grants`]).
 //!
 //! Tool permissions of AI employees are enforced in `aai-tools`; device
 //! authentication is in `aai-bridge`. This crate depends on neither.
@@ -23,6 +25,7 @@ pub mod authz;
 pub mod clock;
 mod crypto;
 pub mod error;
+pub mod grants;
 pub mod ids;
 pub mod keys;
 pub mod password;
@@ -49,6 +52,7 @@ pub use authority::{Bootstrap, LoginCandidate, SessionAuthority};
 pub use authz::{Action, Cell, Decision, MATRIX, Resource, Row, authorize};
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use error::{SecurityError, SecurityResult};
+pub use grants::{GrantPolicy, GrantRequest, Outcome};
 pub use ids::{AuditId, SegmentId, SessionId, UserId};
 #[cfg(any(test, feature = "test-support"))]
 pub use keys::MemoryKeyProvider;

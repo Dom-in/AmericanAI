@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-dismiss-clarification"
+description = "Enables the assistant_dismiss_clarification command without any pre-configured scope."
+commands.allow = ["assistant_dismiss_clarification"]
+
+[[permission]]
+identifier = "deny-assistant-dismiss-clarification"
+description = "Denies the assistant_dismiss_clarification command without any pre-configured scope."
+commands.deny = ["assistant_dismiss_clarification"]

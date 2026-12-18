@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-connect-repository"
+description = "Enables the git_connect_repository command without any pre-configured scope."
+commands.allow = ["git_connect_repository"]
+
+[[permission]]
+identifier = "deny-git-connect-repository"
+description = "Denies the git_connect_repository command without any pre-configured scope."
+commands.deny = ["git_connect_repository"]

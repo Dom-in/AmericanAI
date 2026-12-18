@@ -52,6 +52,9 @@ pub struct TickReport {
     /// Schedules that were due but did not start a run, and why
     /// (`None`: missed and the policy is `skip`).
     pub not_fired: Vec<(WorkflowId, Option<SkipReason>)>,
+    /// Schedules that were due but held (daily model-run cap reached,
+    /// pre-check backing off). The occurrence is consumed.
+    pub held: Vec<(WorkflowId, String)>,
     /// Runs handed to the engine in this tick.
     pub driven: Vec<WorkflowRunId>,
     /// Problems with individual schedules or runs; the rest of the tick was unaffected.
@@ -119,6 +122,15 @@ impl AutomationService {
                 .advance_schedule(workflow_id, due_at, next, now)
                 .await?;
             report.not_fired.push((workflow_id, None));
+            return Ok(());
+        }
+        if let Some(reason) = self.check_hold(&wf, TriggerKind::Schedule).await? {
+            // Consumed like any other skipped occurrence, so it does not
+            // re-fire on every tick.
+            self.store()
+                .advance_schedule(workflow_id, due_at, next, now)
+                .await?;
+            report.held.push((workflow_id, reason));
             return Ok(());
         }
         // Occurrences that passed without running, the one being caught up included.

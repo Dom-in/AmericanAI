@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mcp-update-server"
+description = "Enables the mcp_update_server command without any pre-configured scope."
+commands.allow = ["mcp_update_server"]
+
+[[permission]]
+identifier = "deny-mcp-update-server"
+description = "Denies the mcp_update_server command without any pre-configured scope."
+commands.deny = ["mcp_update_server"]

@@ -339,22 +339,26 @@ impl McpToolset {
     }
 
     fn set_gate(&self, server: &WorkforceServer) {
-        if let Ok(mut gates) = self.shared.gates.write() {
-            gates.insert(
-                server.server_id,
-                Gate {
-                    open: server.exposable(),
-                    name: server.name.clone(),
-                    scope: server.scope.clone(),
-                    approval_required: server
-                        .tools
-                        .iter()
-                        .filter(|t| mcp_tool_requires_approval(server.trust, t))
-                        .map(|t| t.exposed_name.clone())
-                        .collect(),
-                },
-            );
-        }
+        // A poisoned lock fails closed: `gate` then answers `None`, so every
+        // MCP tool reads as closed. The skipped update is logged, not hidden.
+        let Ok(mut gates) = self.shared.gates.write() else {
+            tracing::error!(server = %server.server_id, "MCP gate lock poisoned; tools stay closed");
+            return;
+        };
+        gates.insert(
+            server.server_id,
+            Gate {
+                open: server.exposable(),
+                name: server.name.clone(),
+                scope: server.scope.clone(),
+                approval_required: server
+                    .tools
+                    .iter()
+                    .filter(|t| mcp_tool_requires_approval(server.trust, t))
+                    .map(|t| t.exposed_name.clone())
+                    .collect(),
+            },
+        );
     }
 
     fn gate(&self, server: McpServerId) -> Option<Gate> {
@@ -615,10 +619,17 @@ impl Tool for McpRegistryTool {
         let result = outcome.map_err(|e| {
             if matches!(e, McpError::WorkforceNotApproved(_)) {
                 // Seen at call time: close the gate without waiting for a refresh.
-                if let Ok(mut gates) = self.set.shared.gates.write()
-                    && let Some(g) = gates.get_mut(&self.server_id)
-                {
-                    g.open = false;
+                // A poisoned lock already reads as closed (`gate` answers `None`).
+                match self.set.shared.gates.write() {
+                    Ok(mut gates) => {
+                        if let Some(g) = gates.get_mut(&self.server_id) {
+                            g.open = false;
+                        }
+                    }
+                    Err(_) => tracing::error!(
+                        server = %self.server_id,
+                        "MCP gate lock poisoned; tools stay closed"
+                    ),
                 }
             }
             classify(e, stopped, &self.exposed_name)

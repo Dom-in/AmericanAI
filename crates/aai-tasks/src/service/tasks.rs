@@ -11,7 +11,7 @@ use crate::links::{DependencyOverride, TaskLink};
 use crate::model::{Task, TaskCategory, TaskResult, TaskSpec, TaskSummary};
 use crate::progress::{TaskProgress, compute_task_progress};
 use crate::readiness;
-use crate::repo::{RANK_STEP, TaskFilter};
+use crate::repo::{RANK_STEP, TaskCursor, TaskFilter};
 use crate::status::{Priority, ProjectStatus, TaskStatus};
 use crate::verification::{self, UnverifiedCriterion};
 use aai_core::EventKind;
@@ -759,6 +759,22 @@ impl TaskService {
         Ok(self.tasks().list_at(filter, self.now()).await?)
     }
 
+    /// One page of [`TaskService::list_tasks`]: at most `limit` tasks
+    /// (clamped to 1..=1000) after `after`, oldest first. Pass
+    /// [`TaskCursor::after`] of the last task returned to get the next page;
+    /// a page shorter than `limit` is the last one.
+    pub async fn list_tasks_page(
+        &self,
+        filter: &TaskFilter,
+        after: Option<TaskCursor>,
+        limit: u32,
+    ) -> Result<Vec<Task>, TaskError> {
+        Ok(self
+            .tasks()
+            .list_page_at(filter, self.now(), after.as_ref(), limit)
+            .await?)
+    }
+
     /// A task with its dependencies, dependents, subtasks and verification state.
     pub async fn task_detail(&self, id: TaskId) -> Result<TaskDetail, TaskError> {
         let task = self.require_task(id).await?;
@@ -801,10 +817,7 @@ impl TaskService {
     /// The task and all its descendants as a tree.
     pub async fn subtask_tree(&self, root: TaskId) -> Result<TaskNode, TaskError> {
         let root = self.require_task(root).await?;
-        let all = self
-            .tasks()
-            .list(&TaskFilter::company(root.company))
-            .await?;
+        let all = self.tasks().descendants(root.id, root.company).await?;
         let mut children: HashMap<TaskId, Vec<Task>> = HashMap::new();
         for t in all {
             if let Some(p) = t.parent {
@@ -822,10 +835,8 @@ impl TaskService {
     /// Measured progress of one task: see [`compute_task_progress`] for the rule.
     pub async fn task_progress(&self, id: TaskId) -> Result<TaskProgress, TaskError> {
         let task = self.require_task(id).await?;
-        let all = self
-            .tasks()
-            .list(&TaskFilter::company(task.company))
-            .await?;
+        // Progress only looks down the tree, so only the descendants are read.
+        let all = self.tasks().descendants(task.id, task.company).await?;
         let mut children: HashMap<TaskId, Vec<&Task>> = HashMap::new();
         for t in &all {
             if let Some(p) = t.parent {

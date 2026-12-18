@@ -31,8 +31,8 @@ async fn a_session_continues_after_the_database_is_reopened() {
 
         let mut plan = plan_json(&team);
         plan["open_questions"] = json!([{"key": "backend", "question": "Own server or third party?", "blocks": ["sync"]}]);
+        // A draft with a blocking question is not final: it is not reviewed.
         model.push_call("submit_plan", plan.clone());
-        model.push_call("submit_critique", critique_json());
         let session = service
             .start_session(aai_planner::NewSession {
                 company: team.company,
@@ -85,7 +85,11 @@ async fn a_session_continues_after_the_database_is_reopened() {
             loaded.revisions[1].plan.open_questions[0].answer.as_deref(),
             Some("Own server")
         );
-        assert!(loaded.revisions[0].critique.critique().is_some());
+        assert!(matches!(
+            loaded.revisions[0].critique,
+            aai_planner::CritiqueOutcome::Skipped { .. }
+        ));
+        assert!(loaded.revisions[1].critique.critique().is_some());
 
         // Approval and a partial apply need no model.
         service

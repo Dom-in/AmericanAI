@@ -21,7 +21,13 @@ use uuid::Uuid;
 /// Lowest protocol version this build speaks.
 pub const PROTOCOL_MIN: u16 = 1;
 /// Highest protocol version this build speaks.
-pub const PROTOCOL_MAX: u16 = 1;
+///
+/// Version 2 adds [`Message::Halt`]. A session that negotiated version 1 is
+/// never sent it; the hub stops such a node with per-lease revocations and
+/// inference cancellations instead, which version 1 already has.
+pub const PROTOCOL_MAX: u16 = 2;
+/// First protocol version with [`Message::Halt`].
+pub const HALT_VERSION: u16 = 2;
 /// Largest frame either side accepts. Larger payloads must be chunked.
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 /// Raw bytes per file chunk (before base64).
@@ -247,6 +253,14 @@ pub enum Message {
     Goodbye {
         reason: CloseReason,
     },
+    /// Hub -> node (version 2 and later): the owner engaged the emergency
+    /// stop. The node stops every task it runs for this hub, gives the leases
+    /// back, and stops serving and requesting inference on this session. The
+    /// session itself stays up, so the hub can say more once the stop is
+    /// released. A node never sends it.
+    Halt {
+        reason: String,
+    },
     /// Node -> hub. Lists the leases the node holds; the hub renews the valid ones.
     Heartbeat {
         seq: u64,
@@ -407,6 +421,7 @@ impl Message {
             Self::HelloAck(_) => "hello_ack",
             Self::Reject { .. } => "reject",
             Self::Goodbye { .. } => "goodbye",
+            Self::Halt { .. } => "halt",
             Self::Heartbeat { .. } => "heartbeat",
             Self::HeartbeatAck { .. } => "heartbeat_ack",
             Self::Refused { .. } => "refused",
@@ -494,6 +509,20 @@ mod tests {
             big.encode(),
             Err(BridgeError::FrameTooLarge { .. })
         ));
+    }
+
+    #[test]
+    fn halt_roundtrips_and_is_tagged() {
+        let m = Message::Halt {
+            reason: "emergency stop".into(),
+        };
+        let bytes = m.encode().unwrap();
+        let v: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(v["type"], "halt");
+        assert_eq!(Message::decode(&bytes).unwrap(), m);
+        assert_eq!(m.name(), "halt");
+        assert!(HALT_VERSION <= PROTOCOL_MAX);
+        assert_eq!(negotiate((PROTOCOL_MIN, PROTOCOL_MAX), (1, 1)), Some(1));
     }
 
     #[test]

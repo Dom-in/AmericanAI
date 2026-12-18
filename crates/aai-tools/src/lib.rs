@@ -35,7 +35,9 @@ pub mod workspace;
 
 pub use approval::{ApprovalId, ApprovalRequest, ApprovalStatus, ApprovalStore, args_digest};
 pub use audit::{AuditDecision, AuditLog, AuditOutcome, AuditRecord};
-pub use builtin::{BuiltinConfig, CommandClass, ProgramRule, ShellPolicy, register_builtins};
+pub use builtin::{
+    BuiltinConfig, CommandClass, ProgramRule, ProjectFacts, Routine, ShellPolicy, register_builtins,
+};
 pub use context::ToolContext;
 pub use descriptor::{
     Effect, ExecEnvironment, PermissionSet, ResourceLimits, ToolDescriptor, perm,

@@ -17,7 +17,7 @@ const SCHEMA_MAX_NODES: usize = 4000;
 const SCHEMA_MAX_KEY: usize = 128;
 
 /// True for characters that render as nothing or reorder surrounding text.
-fn is_invisible(c: char) -> bool {
+pub(crate) fn is_invisible(c: char) -> bool {
     matches!(c,
         '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{115F}' | '\u{1160}' | '\u{17B4}' | '\u{17B5}'
         | '\u{180B}'..='\u{180F}'
@@ -132,12 +132,15 @@ fn clean_schema(value: &Value, depth: usize, nodes: &mut usize) -> Value {
                 match key.as_str() {
                     "$comment" | "examples" | "x-mcp-header" => {}
                     "description" | "title" => {
-                        if let Value::String(text) = child {
-                            out.insert(
-                                key.clone(),
-                                Value::String(sanitize_text(text, SCHEMA_TEXT_LIMIT)),
-                            );
-                        }
+                        let cleaned = match child {
+                            Value::String(text) => {
+                                Value::String(sanitize_text(text, SCHEMA_TEXT_LIMIT))
+                            }
+                            // A property named "description" or "title", not an annotation.
+                            Value::Object(_) => clean_schema(child, depth + 1, nodes),
+                            _ => continue,
+                        };
+                        out.insert(key.clone(), cleaned);
                     }
                     _ => {
                         out.insert(key.clone(), clean_schema(child, depth + 1, nodes));

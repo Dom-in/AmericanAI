@@ -1,5 +1,6 @@
 /** Time ranges for usage queries. Starts are local-day aligned so query keys stay stable within a day. */
 import type { Bucket } from "./api";
+import { localizeFields } from "@/lib/i18n";
 
 export type RangeId = "today" | "7d" | "30d" | "90d";
 
@@ -16,6 +17,7 @@ export const RANGES: readonly Range[] = [
   { id: "30d", label: "30 days", days: 30, bucket: "day" },
   { id: "90d", label: "90 days", days: 90, bucket: "day" },
 ];
+for (const r of RANGES) localizeFields(r, `lib.range.${r.id}`, ["label"]);
 
 /** Local midnight `days - 1` days before `now`, as a UTC ISO string. */
 export function rangeStart(days: number, now: Date = new Date()): string {

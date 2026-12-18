@@ -33,8 +33,24 @@ const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../builtin/acceptance-criteria/SKILL.md"),
     ),
     (
+        "americasm-expert/SKILL.md",
+        include_str!("../../builtin/americasm-expert/SKILL.md"),
+    ),
+    (
+        "americasm-expert/README.md",
+        include_str!("../../builtin/americasm-expert/README.md"),
+    ),
+    (
+        "americasm-expert/references/section-index.md",
+        include_str!("../../builtin/americasm-expert/references/section-index.md"),
+    ),
+    (
         "bug-report-triage/SKILL.md",
         include_str!("../../builtin/bug-report-triage/SKILL.md"),
+    ),
+    (
+        "ci-failure-triage/SKILL.md",
+        include_str!("../../builtin/ci-failure-triage/SKILL.md"),
     ),
     (
         "code-review-checklist/SKILL.md",
@@ -49,8 +65,40 @@ const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../builtin/handover-note/references/template.md"),
     ),
     (
+        "issue-to-plan/SKILL.md",
+        include_str!("../../builtin/issue-to-plan/SKILL.md"),
+    ),
+    (
+        "large-workspace-navigation/SKILL.md",
+        include_str!("../../builtin/large-workspace-navigation/SKILL.md"),
+    ),
+    (
+        "lua-resource-review/SKILL.md",
+        include_str!("../../builtin/lua-resource-review/SKILL.md"),
+    ),
+    (
+        "pull-request-description/SKILL.md",
+        include_str!("../../builtin/pull-request-description/SKILL.md"),
+    ),
+    (
+        "rebase-conflict-resolution/SKILL.md",
+        include_str!("../../builtin/rebase-conflict-resolution/SKILL.md"),
+    ),
+    (
         "research-with-citations/SKILL.md",
         include_str!("../../builtin/research-with-citations/SKILL.md"),
+    ),
+    (
+        "reverse-engineering-report/SKILL.md",
+        include_str!("../../builtin/reverse-engineering-report/SKILL.md"),
+    ),
+    (
+        "rust-clippy-and-fmt/SKILL.md",
+        include_str!("../../builtin/rust-clippy-and-fmt/SKILL.md"),
+    ),
+    (
+        "token-frugal-working/SKILL.md",
+        include_str!("../../builtin/token-frugal-working/SKILL.md"),
     ),
 ];
 
@@ -174,6 +222,28 @@ impl SkillService {
                 staged.package_id, staged.version
             )));
         }
+        // Built-in content must scan clean. Say which finding stopped it, so a
+        // build that ships a flagged skill fails with something actionable.
+        let serious: Vec<String> = staged
+            .scan
+            .serious()
+            .map(|f| {
+                format!(
+                    "{}:{} {:?} {:?}: {}",
+                    f.file.as_deref().unwrap_or("-"),
+                    f.line.map_or_else(|| "-".to_string(), |l| l.to_string()),
+                    f.severity,
+                    f.kind,
+                    f.message
+                )
+            })
+            .collect();
+        if !serious.is_empty() {
+            return Err(SkillError::ReviewRequired(format!(
+                "built-in skills {BUILTIN_VERSION} were not installed: the scan reported {}",
+                serious.join("; ")
+            )));
+        }
         self.approve_inner(
             BUILTIN_PACKAGE_ID,
             BUILTIN_VERSION,
@@ -207,65 +277,5 @@ impl SkillService {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::manifest::PackageManifest;
-    use crate::scan::{Severity, scan_text_findings};
-    use crate::skill::{ParseMode, parse_skill_md};
-
-    #[test]
-    fn embedded_manifest_matches_the_constants_and_requests_nothing() {
-        let files = builtin_files();
-        let manifest = PackageManifest::parse(
-            &files
-                .iter()
-                .find(|(p, _)| *p == "aai-package.toml")
-                .unwrap()
-                .1,
-        )
-        .unwrap();
-        assert_eq!(manifest.id, BUILTIN_PACKAGE_ID);
-        assert_eq!(manifest.version, BUILTIN_VERSION);
-        assert!(manifest.permissions.is_empty());
-        let declared: Vec<String> = manifest
-            .contents
-            .skills
-            .iter()
-            .map(|s| format!("{s}/SKILL.md"))
-            .collect();
-        let embedded: Vec<&str> = files
-            .iter()
-            .map(|(p, _)| *p)
-            .filter(|p| p.ends_with("/SKILL.md"))
-            .collect();
-        assert_eq!(
-            declared, embedded,
-            "every embedded skill is declared and vice versa"
-        );
-    }
-
-    #[test]
-    fn every_builtin_skill_is_strictly_valid_and_scans_clean() {
-        for (path, text) in builtin_files() {
-            if let Some(dir) = path.strip_suffix("/SKILL.md") {
-                let parsed = parse_skill_md(&text, ParseMode::Strict, Some(dir))
-                    .unwrap_or_else(|e| panic!("{path}: {e:?}"));
-                assert!(parsed.warnings.is_empty(), "{path}: {:?}", parsed.warnings);
-                assert!(
-                    parsed.meta.allowed_tools.is_empty(),
-                    "{path} must not ask for tools"
-                );
-                assert!(
-                    parsed.meta.description.contains("Use when"),
-                    "{path}: the description should say when to use the skill"
-                );
-                assert!(text.lines().count() < 200, "{path} should stay compact");
-            }
-            let findings = scan_text_findings(path, &text);
-            assert!(
-                findings.iter().all(|f| f.severity < Severity::Medium),
-                "{path}: {findings:#?}"
-            );
-        }
-    }
-}
+#[path = "builtin_tests.rs"]
+mod tests;

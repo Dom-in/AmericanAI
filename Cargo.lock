@@ -21,21 +21,39 @@ dependencies = [
 name = "aai-app"
 version = "0.1.0"
 dependencies = [
+ "aai-analytics",
+ "aai-assistant",
+ "aai-automation",
+ "aai-backup",
  "aai-browser",
+ "aai-budget",
+ "aai-bundle",
+ "aai-checkup",
+ "aai-ciwatch",
  "aai-comms",
  "aai-core",
+ "aai-digest",
  "aai-gateway",
  "aai-git",
+ "aai-jobs",
+ "aai-mcp",
  "aai-memory",
+ "aai-models",
  "aai-org",
  "aai-planner",
+ "aai-reposync",
+ "aai-retools",
  "aai-router",
+ "aai-runreport",
  "aai-runtime",
  "aai-security",
+ "aai-skills",
+ "aai-staffing",
  "aai-storage",
  "aai-tasks",
  "aai-toolkit",
  "aai-tools",
+ "aai-undo",
  "aai-workforce",
  "async-trait",
  "chrono",
@@ -59,6 +77,7 @@ dependencies = [
  "aai-org",
  "aai-planner",
  "aai-router",
+ "aai-security",
  "aai-storage",
  "aai-tasks",
  "async-trait",
@@ -170,6 +189,105 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-budget"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-security",
+ "aai-storage",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "aai-bundle"
+version = "0.1.0"
+dependencies = [
+ "aai-automation",
+ "aai-core",
+ "aai-mcp",
+ "aai-org",
+ "aai-security",
+ "aai-skills",
+ "aai-storage",
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "aai-checkup"
+version = "0.1.0"
+dependencies = [
+ "aai-backup",
+ "aai-bridge",
+ "aai-core",
+ "aai-mcp",
+ "aai-org",
+ "aai-runtime",
+ "aai-security",
+ "aai-skills",
+ "aai-storage",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "aai-ciwatch"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-git",
+ "aai-security",
+ "aai-storage",
+ "aai-tasks",
+ "aai-tools",
+ "async-trait",
+ "axum",
+ "chrono",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "aai-codeindex"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "aai-comms"
 version = "0.1.0"
 dependencies = [
@@ -188,6 +306,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-context"
+version = "0.1.0"
+dependencies = [
+ "aai-gateway",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "aai-core"
 version = "0.1.0"
 dependencies = [
@@ -198,6 +326,68 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "aai-digest"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-storage",
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "aai-e2e"
+version = "0.1.0"
+dependencies = [
+ "aai-app",
+ "aai-core",
+ "aai-gateway",
+ "aai-org",
+ "aai-planner",
+ "aai-runtime",
+ "aai-security",
+ "aai-storage",
+ "aai-tasks",
+ "aai-tools",
+ "async-trait",
+ "futures",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "aai-extagent"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-gateway",
+ "aai-security",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "chrono",
+ "dunce",
+ "hex",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -243,6 +433,23 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "aai-jobs"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-org",
+ "aai-security",
+ "aai-storage",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
  "uuid",
 ]
 
@@ -293,16 +500,69 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-models"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-gateway",
+ "aai-storage",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "aai-notify"
+version = "0.1.0"
+dependencies = [
+ "aai-storage",
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "aai-org"
 version = "0.1.0"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "chrono",
  "serde",
  "serde_json",
  "sqlx",
  "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "aai-ownerlink"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-gateway",
+ "aai-security",
+ "aai-storage",
+ "async-trait",
+ "axum",
+ "chrono",
+ "data-encoding",
+ "getrandom 0.4.4",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "subtle",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -328,6 +588,118 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-presence"
+version = "0.1.0"
+dependencies = [
+ "aai-storage",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "aai-projectkit"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-git",
+ "aai-security",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "chrono",
+ "globset",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2",
+ "sqlx",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "aai-proptests"
+version = "0.1.0"
+dependencies = [
+ "aai-bridge",
+ "aai-gateway",
+ "aai-git",
+ "aai-mcp",
+ "aai-planner",
+ "aai-tools",
+ "proptest",
+ "serde_json",
+ "snow",
+ "tokio",
+]
+
+[[package]]
+name = "aai-reposync"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-git",
+ "aai-security",
+ "aai-storage",
+ "aai-tasks",
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "aai-researchkit"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "aai-retools"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "md-5",
+ "object",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "zip",
+]
+
+[[package]]
 name = "aai-router"
 version = "0.1.0"
 dependencies = [
@@ -346,12 +718,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-runreport"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-gateway",
+ "aai-runtime",
+ "aai-storage",
+ "aai-tasks",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "aai-runtime"
 version = "0.1.0"
 dependencies = [
  "aai-core",
  "aai-gateway",
  "aai-storage",
+ "aai-tools",
  "async-trait",
  "chrono",
  "parking_lot",
@@ -394,7 +784,9 @@ name = "aai-skills"
 version = "0.1.0"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
+ "aai-tools",
  "async-trait",
  "chrono",
  "ed25519-dalek",
@@ -412,6 +804,23 @@ dependencies = [
  "tracing",
  "uuid",
  "zip",
+]
+
+[[package]]
+name = "aai-staffing"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-security",
+ "aai-storage",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -495,6 +904,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-undo"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-security",
+ "aai-storage",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "aai-wintest"
 version = "0.1.0"
 dependencies = [
@@ -521,6 +949,7 @@ name = "aai-workforce"
 version = "0.1.0"
 dependencies = [
  "aai-automation",
+ "aai-bridge",
  "aai-comms",
  "aai-core",
  "aai-gateway",
@@ -535,6 +964,7 @@ dependencies = [
  "aai-tasks",
  "aai-toolkit",
  "aai-tools",
+ "aai-wintest",
  "async-trait",
  "axum",
  "chrono",
@@ -546,6 +976,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -1044,6 +1475,12 @@ name = "core-foundation-sys"
 version = "0.8.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
+
+[[package]]
+name = "core_detect"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "cpubits"
@@ -2510,6 +2947,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "object"
+version = "0.41.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "11dbdb66876026054e4ffc8d757d862bdf5df5aebd5c0b95a41f17832a94f7d2"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2842,6 +3288,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "proptest"
+version = "1.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8530004ccb15eae51c7e40009fbe317f341f804db54dc033eec1c50be28cfa0"
+dependencies = [
+ "bitflags",
+ "chacha20",
+ "core_detect",
+ "num-traits",
+ "rand",
+ "rand_xorshift",
+ "regex-syntax",
+ "unarray",
+]
+
+[[package]]
 name = "quinn"
 version = "0.11.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2935,6 +3397,15 @@ name = "rand_pcg"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df"
+dependencies = [
+ "rand_core",
+]
+
+[[package]]
+name = "rand_xorshift"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60aa6af80be32871323012e02e6e65f8a7cc7890931ae421d217ad8fe0df2ccf"
 dependencies = [
  "rand_core",
 ]
@@ -4185,6 +4656,12 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "unarray"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eaea85b334db583fe3274d12b4cd1880032beab409c0d774be044d4480ab9a94"
 
 [[package]]
 name = "unic-langid"

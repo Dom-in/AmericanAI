@@ -159,6 +159,16 @@ pub struct ActionSpec {
     /// to a step that was interrupted by a crash: idempotent actions are
     /// repeated, others stop the run for human verification.
     pub idempotent: bool,
+    /// Whether the action wakes a model (an agent run, a generated report).
+    /// A run whose definition has such an action counts against the daily
+    /// model-run caps. Defaults to true: an action nobody described is
+    /// assumed to cost model time.
+    #[serde(default = "uses_model_default")]
+    pub uses_model: bool,
+}
+
+fn uses_model_default() -> bool {
+    true
 }
 
 impl ActionSpec {
@@ -171,6 +181,7 @@ impl ActionSpec {
             params_schema: serde_json::json!({"type": "object"}),
             risk: RiskLevel::Low,
             idempotent: false,
+            uses_model: true,
         }
     }
 
@@ -191,6 +202,12 @@ impl ActionSpec {
 
     pub fn idempotent(mut self, idempotent: bool) -> Self {
         self.idempotent = idempotent;
+        self
+    }
+
+    /// Declare whether the action wakes a model (see [`Self::uses_model`]).
+    pub fn uses_model(mut self, uses_model: bool) -> Self {
+        self.uses_model = uses_model;
         self
     }
 }
@@ -236,6 +253,11 @@ impl ActionCatalog {
     /// Unknown actions count as non-idempotent: the safe assumption.
     pub fn is_idempotent(&self, kind: &str) -> bool {
         self.get(kind).is_some_and(|s| s.idempotent)
+    }
+
+    /// Unknown actions count as using a model: the safe assumption for caps.
+    pub fn uses_model(&self, kind: &str) -> bool {
+        self.get(kind).is_none_or(|s| s.uses_model)
     }
 
     /// Check parameters against an action's schema. Returns `(location, message)` pairs.

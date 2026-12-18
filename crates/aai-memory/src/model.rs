@@ -418,10 +418,22 @@ pub struct ListFilter {
     pub tags: Vec<String>,
     pub include_superseded: bool,
     pub include_expired: bool,
+    /// Rows to skip. Kept for compatibility: SQLite still reads every
+    /// skipped row, so deep pages get slower. Prefer `after`.
     pub offset: u32,
     /// 1 - 500.
     pub limit: u32,
+    /// Continue after the previous page ([`Page::next`]); keyset paging that
+    /// costs the same at any depth. Any `offset` is applied after it.
+    #[serde(default)]
+    pub after: Option<MemoryCursor>,
 }
+
+/// Where the next page of a listing starts. Opaque: take it from
+/// [`Page::next`] and hand it back in [`ListFilter::after`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct MemoryCursor(pub(crate) i64);
 
 impl Default for ListFilter {
     fn default() -> Self {
@@ -433,6 +445,7 @@ impl Default for ListFilter {
             include_expired: false,
             offset: 0,
             limit: 50,
+            after: None,
         }
     }
 }
@@ -445,6 +458,10 @@ pub struct Page {
     pub total: u64,
     pub offset: u32,
     pub limit: u32,
+    /// Pass as [`ListFilter::after`] for the next page; `None` when this
+    /// page is the last.
+    #[serde(default)]
+    pub next: Option<MemoryCursor>,
 }
 
 /// Lowercase, trim, drop empties, de-duplicate and sort tags.

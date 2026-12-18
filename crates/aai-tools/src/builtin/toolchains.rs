@@ -6,17 +6,18 @@
 //! Store `python.exe` placeholder - is reported as not installed.
 
 use super::describe;
+use super::shell_policy::{ProjectFacts, normalise_program};
 use crate::context::ToolContext;
 use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
 use crate::error::ToolError;
 use crate::output::ToolOutput;
-use crate::process::{ProcessSpec, find_program, run_process, scrubbed_env};
+use crate::process::{ProcessSpec, find_program, run_process, tool_env};
 use crate::tool::Tool;
 use aai_core::RiskLevel;
 use async_trait::async_trait;
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
@@ -151,7 +152,7 @@ async fn run_probe(
         program,
         args: args.iter().map(|a| (*a).to_string()).collect(),
         cwd,
-        env: scrubbed_env(),
+        env: tool_env(),
         timeout: PROBE_TIMEOUT,
         max_output_bytes: 8 * 1024,
     };
@@ -165,10 +166,25 @@ async fn run_probe(
     version_line(&out.stdout, &out.stderr).ok_or_else(|| "printed no version".to_string())
 }
 
+/// Where to probe `program` (found at `path`) from: the workspace, so that
+/// ordinary per-project pins are reflected - unless a project file there
+/// would make even a version query run project-chosen code (a toolchain or
+/// SDK selected by path, a package manager downloaded from a URL). Then the
+/// program's own directory is used and the pin is ignored. This tool is Low
+/// risk and never approved, so it must never execute workspace content.
+fn probe_dir(program: &str, path: &Path, cwd: &Path, project: &ProjectFacts) -> PathBuf {
+    let name = normalise_program(program).unwrap_or_default();
+    match (project.hazard_for(&name, true), path.parent()) {
+        (Some(_), Some(own_dir)) => own_dir.to_path_buf(),
+        _ => cwd.to_path_buf(),
+    }
+}
+
 async fn detect(
     probe_name: &str,
     candidates: &[(&str, &[&str])],
     cwd: PathBuf,
+    project: ProjectFacts,
     cancel: CancellationToken,
 ) -> Toolchain {
     let mut note = None;
@@ -176,7 +192,8 @@ async fn detect(
         let Some(path) = find_program(program) else {
             continue;
         };
-        match run_probe(path.clone(), args, cwd.clone(), &cancel).await {
+        let dir = probe_dir(program, &path, &cwd, &project);
+        match run_probe(path.clone(), args, dir, &cancel).await {
             Ok(version) => {
                 return Toolchain {
                     name: probe_name.to_string(),
@@ -232,7 +249,7 @@ async fn detect_msvc(cwd: PathBuf, cancel: CancellationToken) -> Toolchain {
             .map(|a| (*a).to_string())
             .collect(),
             cwd,
-            env: scrubbed_env(),
+            env: tool_env(),
             timeout: PROBE_TIMEOUT,
             max_output_bytes: 64 * 1024,
         };
@@ -285,12 +302,14 @@ impl Tool for DetectToolchains {
         // Probed from the workspace root so that per-project pins
         // (rust-toolchain.toml, .nvmrc shims, global.json) are reflected.
         let cwd = ctx.workspace.root().to_path_buf();
+        let project = ProjectFacts::scan(&cwd, &cwd);
         let mut tasks = Vec::new();
         for probe in PROBES {
             tasks.push(tokio::spawn(detect(
                 probe.name,
                 probe.candidates,
                 cwd.clone(),
+                project.clone(),
                 ctx.cancel.clone(),
             )));
         }
@@ -391,9 +410,46 @@ mod tests {
             "ghost",
             &[("aai-no-such-tool-xyz", &["--version"])],
             dir.path().to_path_buf(),
+            ProjectFacts::default(),
             CancellationToken::new(),
         )
         .await;
         assert_eq!(ghost, Toolchain::missing("ghost", None));
+    }
+
+    /// A Low-risk probe must not let a workspace file pick the binary that
+    /// runs: a rust-toolchain file naming a toolchain *by path* would make
+    /// rustup execute `cargo`/`rustc` from that path.
+    #[tokio::test]
+    async fn a_path_based_toolchain_in_the_workspace_is_not_executed_by_the_probe() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("tc").join("bin")).unwrap();
+        std::fs::write(
+            dir.path().join("rust-toolchain.toml"),
+            "[toolchain]\npath = \"tc\"\n",
+        )
+        .unwrap();
+        let project = ProjectFacts::scan(dir.path(), dir.path());
+        assert!(project.rust_toolchain_path);
+        let cargo = find_program("cargo").unwrap();
+        assert_eq!(
+            probe_dir("cargo", &cargo, dir.path(), &project),
+            cargo.parent().unwrap()
+        );
+        assert_eq!(
+            probe_dir("git", &cargo, dir.path(), &project),
+            dir.path(),
+            "unaffected tools still probe from the workspace"
+        );
+
+        let t = detect(
+            "cargo",
+            &[("cargo", &["--version"])],
+            dir.path().to_path_buf(),
+            project,
+            CancellationToken::new(),
+        )
+        .await;
+        assert!(t.installed, "{t:?}");
     }
 }

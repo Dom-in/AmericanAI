@@ -1,0 +1,21 @@
+[package]
+name = "aai-runreport"
+description = "AmericanAI run reports: a model-free, fact-based account of what a finished or stopped run actually did."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+aai-runtime.workspace = true
+aai-gateway.workspace = true
+aai-tasks.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

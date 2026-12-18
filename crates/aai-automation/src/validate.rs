@@ -77,8 +77,10 @@ impl Scope {
     fn roots(self) -> &'static [&'static str] {
         match self {
             Scope::EventFilter => &["event", "payload"],
-            Scope::Run => &["trigger", "payload", "steps", "run", "workflow"],
-            Scope::RunWithEvent => &["trigger", "payload", "steps", "run", "workflow", "event"],
+            Scope::Run => &["trigger", "payload", "steps", "run", "workflow", "check"],
+            Scope::RunWithEvent => &[
+                "trigger", "payload", "steps", "run", "workflow", "check", "event",
+            ],
         }
     }
 }
@@ -128,6 +130,25 @@ pub fn validate(spec: &WorkflowSpec, catalog: &ActionCatalog) -> Vec<ValidationP
         );
     }
     check_retry(&mut r, "retry", &spec.retry);
+    if spec.max_model_runs_per_day == Some(0) {
+        r.error(
+            "max_model_runs_per_day",
+            "invalid_limit",
+            "a limit of 0 model runs per day would never run; disable the workflow instead",
+        );
+    }
+    if let Some(model) = &spec.preferred_model
+        && (model.trim().is_empty() || model.chars().count() > 200)
+    {
+        r.error(
+            "preferred_model",
+            "invalid_model",
+            "the preferred model must be a model id of at most 200 characters",
+        );
+    }
+    if let Some(check) = &spec.pre_check {
+        r.0.extend(crate::precheck::validate(check, &spec.trigger));
+    }
 
     check_trigger(&mut r, &spec.trigger);
     check_steps(&mut r, spec, catalog);

@@ -6,19 +6,21 @@ import { CompanyGate, CompanyPicker } from "@/components/work";
 import { Button, EmptyState, ErrorState, Field, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { planningApi } from "@/lib/api-planning";
 import { queryKeys } from "@/lib/events";
-import { formatRelative, plural } from "@/lib/format";
+import { formatRelative } from "@/lib/format";
 import { SESSION_STATUS, latestRevision, sortSessions } from "@/lib/planning";
 import { usePlanningSessions } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { plural, useT } from "@/lib/i18n";
 
 export const PLAN_START_KEY = ["planning", "start"] as const;
 
 export function PlanningPage() {
+  const t = useT();
   return (
     <Page
       wide
-      title="Planning"
-      description="Give the CEO an objective. It drafts a plan from your company's real roster and open work; nothing is created until you approve it."
+      title={t("planning.title")}
+      description={t("planning.description")}
       actions={<CompanyPicker />}
     >
       <CompanyGate>{(companyId) => <PlanningBody companyId={companyId} />}</CompanyGate>
@@ -27,29 +29,30 @@ export function PlanningPage() {
 }
 
 function PlanningBody({ companyId }: { companyId: string }) {
+  const t = useT();
   const sessions = usePlanningSessions(companyId);
   const navigate = useNavigate();
   const rows = sortSessions(sessions.data ?? []);
   return (
     <>
       <ObjectiveForm companyId={companyId} />
-      {sessions.error && <ErrorState error={sessions.error} title="Planning sessions could not be loaded" onRetry={() => void sessions.refetch()} />}
-      <Panel title="Plans" flush>
+      {sessions.error && <ErrorState error={sessions.error} title={t("planning.sessionsLoadFailed")} onRetry={() => void sessions.refetch()} />}
+      <Panel title={t("planning.plans")} flush>
         {sessions.isPending ? (
           <Skeleton lines={3} />
         ) : rows.length === 0 ? (
-          <EmptyState icon={Compass} title="No plans yet" compact>
-            <p>Write an objective above. The CEO's draft appears here for your review.</p>
+          <EmptyState icon={Compass} title={t("planning.noPlans")} compact>
+            <p>{t("planning.noPlansHint")}</p>
           </EmptyState>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table aria-label={t("planning.plans")} className="table">
               <thead>
                 <tr>
-                  <th>Objective</th>
-                  <th>Status</th>
-                  <th>Draft</th>
-                  <th>Updated</th>
+                  <th scope="col">{t("planning.col.objective")}</th>
+                  <th scope="col">{t("planning.col.status")}</th>
+                  <th scope="col">{t("planning.col.draft")}</th>
+                  <th scope="col">{t("planning.col.updated")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -68,7 +71,7 @@ function PlanningBody({ companyId }: { companyId: string }) {
                       <td>
                         <Status tone={SESSION_STATUS[s.status].tone}>{SESSION_STATUS[s.status].label}</Status>
                       </td>
-                      <td>{rev ? `Revision ${rev.number} · ${plural(rev.plan.tasks.length, "task")}` : <span className="muted">No draft yet</span>}</td>
+                      <td>{rev ? plural("planning.revisionTasks", rev.plan.tasks.length, { number: rev.number }) : <span className="muted">{t("planning.noDraftYet")}</span>}</td>
                       <td className="faint">{formatRelative(s.updated_at)}</td>
                     </tr>
                   );
@@ -83,6 +86,7 @@ function PlanningBody({ companyId }: { companyId: string }) {
 }
 
 function ObjectiveForm({ companyId }: { companyId: string }) {
+  const t = useT();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [objective, setObjective] = useState("");
@@ -92,8 +96,8 @@ function ObjectiveForm({ companyId }: { companyId: string }) {
     mutationKey: PLAN_START_KEY,
     mutationFn: (text: string) => planningApi.start(companyId, text),
     onSuccess: (session) => {
-      if (session.status === "failed") toast("error", "The CEO could not draft a plan", session.failure_reason ?? "See the session for details.");
-      else toast("success", "The CEO's draft is ready", "Review it before anything is created.");
+      if (session.status === "failed") toast("error", t("planning.startFailedToast"), session.failure_reason ?? t("planning.seeSession"));
+      else toast("success", t("planning.draftReady"), t("planning.draftReadyBody"));
     },
     // Errors (no CEO, emergency stop, refused) show inline; a failed session above is a normal outcome.
     onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.tasks }),
@@ -114,21 +118,21 @@ function ObjectiveForm({ companyId }: { companyId: string }) {
   };
 
   return (
-    <Panel title="New objective">
+    <Panel title={t("planning.newObjective")}>
       <form className="form" onSubmit={submit}>
         <Field
-          label="What should the company achieve?"
-          hint="Be specific about the outcome. The CEO may come back with questions before the plan is ready."
-          error={submitted && !objective.trim() ? "Write the objective first." : null}
+          label={t("planning.objectiveLabel")}
+          hint={t("planning.objectiveHint")}
+          error={submitted && !objective.trim() ? t("planning.objectiveRequired") : null}
         >
           {(p) => <textarea className="textarea" rows={3} value={objective} onChange={(e) => setObjective(e.target.value)} disabled={drafting} {...p} />}
         </Field>
-        {start.error && <ErrorState error={start.error} title="The CEO could not start planning" compact />}
+        {start.error && <ErrorState error={start.error} title={t("planning.startFailed")} compact />}
         <div className="toolbar">
-          {drafting && <span className="muted">The CEO is drafting. This uses your AI accounts and can take a minute or more; you can leave this screen.</span>}
+          {drafting && <span className="muted">{t("planning.draftingNote")}</span>}
           <span className="toolbar-spacer" />
           <Button variant="primary" type="submit" icon={Send} busy={drafting} disabled={drafting}>
-            Ask the CEO for a plan
+            {t("planning.askForPlan")}
           </Button>
         </div>
       </form>

@@ -438,6 +438,12 @@ async fn relevance_ranking_shortlists_by_shared_terms() {
             .as_deref(),
         Some("research-with-citations")
     );
+    assert_eq!(
+        top("which AmericasM native plays an audio stream in a resource")
+            .await
+            .as_deref(),
+        Some("americasm-expert")
+    );
     // Stated limit: no shared words, no match.
     assert_eq!(top("zxqv").await, None);
 }
@@ -749,17 +755,28 @@ async fn builtin_starter_skills_install_preapproved_with_no_permissions() {
         names,
         [
             "acceptance-criteria",
+            "americasm-expert",
             "bug-report-triage",
+            "ci-failure-triage",
             "code-review-checklist",
             "handover-note",
-            "research-with-citations"
+            "issue-to-plan",
+            "large-workspace-navigation",
+            "lua-resource-review",
+            "pull-request-description",
+            "rebase-conflict-resolution",
+            "research-with-citations",
+            "reverse-engineering-report",
+            "rust-clippy-and-fmt",
+            "token-frugal-working"
         ]
     );
     assert!(catalog.entries.iter().all(|e| !e.truncated));
     assert!(
-        catalog.tokens < 800,
-        "five skills should cost well under 800 tokens, used {}",
-        catalog.tokens
+        catalog.tokens < 160 * catalog.entries.len(),
+        "each starter skill should cost well under 160 catalogue tokens, used {} for {}",
+        catalog.tokens,
+        catalog.entries.len()
     );
 
     for entry in &catalog.entries {
@@ -768,8 +785,14 @@ async fn builtin_starter_skills_install_preapproved_with_no_permissions() {
             .load_for(&scope, &entry.display_name, Some("any-employee"))
             .await
             .unwrap();
+        // Token-frugal working is deliberately tiny: it is loaded for everyone.
+        let floor = if entry.display_name == "token-frugal-working" {
+            400
+        } else {
+            800
+        };
         assert!(
-            loaded.instructions.len() > 800,
+            loaded.instructions.len() > floor,
             "{} should have real content",
             entry.display_name
         );
@@ -825,7 +848,8 @@ async fn builtin_starter_skills_install_preapproved_with_no_permissions() {
             .unwrap()
             .entries
             .len(),
-        4
+        catalog.entries.len() - 1,
+        "only the disabled skill leaves the catalogue"
     );
     // Built-in content can be disabled but not uninstalled.
     assert!(matches!(

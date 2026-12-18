@@ -11,6 +11,7 @@
 //! result, and the run is continued.
 
 use crate::AppCore;
+use crate::learning::ReviewOutcome;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, Event, EventKind};
 use aai_gateway::{
@@ -203,6 +204,7 @@ impl AppCore {
     pub async fn start_task_work(&self, task_id: TaskId) -> CoreResult<ActiveWork> {
         self.ensure_running()?;
         let task = self.tasks.get_task(task_id).await?;
+        self.ensure_company_running(task.company).await?;
         if task.status.is_terminal() {
             return Err(CoreError::Conflict(format!(
                 "task \"{}\" is already {}",
@@ -381,6 +383,10 @@ impl AppCore {
             TaskStatus::Failed => false,
             _ => return,
         };
+        if !verified {
+            self.learn_from_review(aai_tasks::Actor::System, task.id, ReviewOutcome::Failed)
+                .await;
+        }
         self.record_task_outcome(task, run, verified).await;
     }
 
@@ -417,6 +423,8 @@ impl AppCore {
             Some(work) => {
                 work.stop_requested = true;
                 inner.stops.insert(run_id);
+                // A tool call running now is cancelled, not waited for.
+                self.cancellation.cancel_run(run_id);
                 Ok(())
             }
             None => Err(CoreError::Conflict(format!(
@@ -442,6 +450,7 @@ impl AppCore {
                 if let Some(work) = inner.running.get_mut(&task_id) {
                     work.stop_requested = true;
                     inner.stops.insert(run.id);
+                    self.cancellation.cancel_run(run.id);
                 }
             }
             if tokio::time::Instant::now() >= deadline {
@@ -453,6 +462,14 @@ impl AppCore {
 
     pub fn is_task_running(&self, task_id: TaskId) -> bool {
         self.work.lock().running.contains_key(&task_id)
+    }
+
+    /// Mark a task's work as asked to stop before its run exists; the worker
+    /// stops at its first step.
+    pub(crate) fn request_stop_before_run(&self, task_id: TaskId) {
+        if let Some(w) = self.work.lock().running.get_mut(&task_id) {
+            w.stop_requested = true;
+        }
     }
 
     /// Tasks with a background worker right now.
@@ -859,7 +876,8 @@ impl AppCore {
         let mut ctx = ToolContext::new(request.run_id, request.employee_id, workspace)
             .with_permissions(permissions_for(&org_tools))
             .with_policy(policy)
-            .with_emergency_stop(self.emergency_stop.clone());
+            .with_emergency_stop(self.emergency_stop.clone())
+            .with_cancel(self.cancellation.app_token());
         if let Some(t) = request.task_id {
             ctx = ctx.with_task(t);
         }

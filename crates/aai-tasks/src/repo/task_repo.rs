@@ -136,6 +136,27 @@ impl TaskFilter {
     }
 }
 
+/// Where a page of the oldest-first task listing resumes: the
+/// `(created_at, id)` of the last task already shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskCursor {
+    pub created_at: DateTime<Utc>,
+    pub id: TaskId,
+}
+
+impl TaskCursor {
+    /// The cursor that continues after `task`.
+    pub fn after(task: &Task) -> Self {
+        Self {
+            created_at: task.created_at,
+            id: task.id,
+        }
+    }
+}
+
+/// Largest page [`TaskRepo::list_page_at`] returns.
+pub const MAX_PAGE: u32 = 1000;
+
 /// Escape a user string for use inside a `LIKE ... ESCAPE '\'` pattern.
 pub(crate) fn like_pattern(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
@@ -353,6 +374,16 @@ impl TaskRepo {
         f: &TaskFilter,
         now: DateTime<Utc>,
     ) -> Result<Vec<Task>, StorageError> {
+        self.list_where(f, now, None, None).await
+    }
+
+    async fn list_where(
+        &self,
+        f: &TaskFilter,
+        now: DateTime<Utc>,
+        after: Option<&TaskCursor>,
+        limit: Option<u32>,
+    ) -> Result<Vec<Task>, StorageError> {
         // The statement is assembled only from the constant fragments below;
         // every value travels as a bound parameter.
         let mut clauses: Vec<String> = Vec::new();
@@ -419,18 +450,141 @@ impl TaskRepo {
             Some(false) => clauses.push(format!("NOT {OPEN_BLOCKER_EXISTS}")),
             None => {}
         }
+        if let Some(c) = after {
+            clauses.push("(created_at > ? OR (created_at = ? AND id > ?))".to_string());
+            binds.push(ts(c.created_at));
+            binds.push(ts(c.created_at));
+            binds.push(c.id.to_string());
+        }
         let filter = if clauses.is_empty() {
             String::new()
         } else {
             format!(" WHERE {}", clauses.join(" AND "))
         };
-        let sql = format!("SELECT {COLS} FROM tasks{filter} ORDER BY created_at, id");
+        let page = if limit.is_some() { " LIMIT ?" } else { "" };
+        let sql = format!("SELECT {COLS} FROM tasks{filter} ORDER BY created_at, id{page}");
         let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
         for b in binds {
             q = q.bind(b);
         }
+        if let Some(n) = limit {
+            q = q.bind(i64::from(n));
+        }
         let rows = q.fetch_all(&self.pool).await?;
         rows.iter().map(from_row).collect()
+    }
+
+    /// One page of matching tasks, oldest first, starting after `after`
+    /// (the `(created_at, id)` of the previous page's last task). Same
+    /// filtering as [`Self::list_at`]; `limit` is clamped to 1..=1000.
+    pub async fn list_page_at(
+        &self,
+        f: &TaskFilter,
+        now: DateTime<Utc>,
+        after: Option<&TaskCursor>,
+        limit: u32,
+    ) -> Result<Vec<Task>, StorageError> {
+        self.list_where(f, now, after, Some(limit.clamp(1, MAX_PAGE)))
+            .await
+    }
+
+    /// Open-work count per assignee in a company: tasks whose status is
+    /// active (Assigned, InProgress, Reviewing, Testing), counted in SQL.
+    pub async fn active_workload(
+        &self,
+        company: CompanyId,
+    ) -> Result<Vec<(EmployeeId, u32)>, StorageError> {
+        let active: Vec<&'static str> = TaskStatus::ALL
+            .into_iter()
+            .filter(|s| s.is_active())
+            .map(TaskStatus::as_str)
+            .collect();
+        // Placeholders only; the statuses are bound.
+        let sql = format!(
+            "SELECT assignee_id, COUNT(*) AS n FROM tasks \
+             WHERE company_id = ? AND status IN ({}) AND assignee_id IS NOT NULL \
+             GROUP BY assignee_id",
+            vec!["?"; active.len()].join(",")
+        );
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(company.to_string());
+        for s in active {
+            q = q.bind(s);
+        }
+        q.fetch_all(&self.pool)
+            .await?
+            .iter()
+            .map(|r| {
+                let n: i64 = r.get("n");
+                Ok((
+                    parse_id(r.get("assignee_id"), "employee")?,
+                    u32::try_from(n).unwrap_or(u32::MAX),
+                ))
+            })
+            .collect()
+    }
+
+    /// Every task below `root` (children, grandchildren, ...) in `company`,
+    /// oldest first. Walks `parent_id` through its index instead of loading
+    /// the whole company.
+    pub async fn descendants(
+        &self,
+        root: TaskId,
+        company: CompanyId,
+    ) -> Result<Vec<Task>, StorageError> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            // `+company_id`: a filter, not an index choice; each step must
+            // follow idx_tasks_parent rather than walk the company.
+            "WITH RECURSIVE below(id) AS ( \
+                 SELECT id FROM tasks WHERE parent_id = ?1 AND +company_id = ?2 \
+                 UNION SELECT t.id FROM tasks t JOIN below b ON t.parent_id = b.id WHERE +t.company_id = ?2) \
+             SELECT {COLS} FROM tasks WHERE id IN (SELECT id FROM below) ORDER BY created_at, id"
+        )))
+        .bind(root.to_string())
+        .bind(company.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(from_row).collect()
+    }
+
+    /// The company's tasks attached to any milestone, oldest first.
+    pub async fn with_any_milestone(&self, company: CompanyId) -> Result<Vec<Task>, StorageError> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM tasks WHERE company_id = ? AND milestone_id IS NOT NULL \
+             ORDER BY created_at, id"
+        )))
+        .bind(company.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(from_row).collect()
+    }
+
+    /// `(started_at, active_micros)` of the company's tasks that have a
+    /// transition to Completed recorded in `[from, to)`.
+    pub async fn completion_timing(
+        &self,
+        company: CompanyId,
+        from: DateTime<Utc>,
+        to: DateTime<Utc>,
+    ) -> Result<Vec<(TaskId, Option<DateTime<Utc>>, i64)>, StorageError> {
+        let rows = sqlx::query(
+            "SELECT id, started_at, active_micros FROM tasks WHERE company_id = ?1 AND id IN ( \
+                 SELECT task_id FROM task_status_history \
+                 WHERE company_id = ?1 AND at >= ?2 AND at < ?3 AND to_status = 'completed')",
+        )
+        .bind(company.to_string())
+        .bind(ts(from))
+        .bind(ts(to))
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|r| {
+                Ok((
+                    parse_id(r.get("id"), "task")?,
+                    opt_ts(r, "started_at")?,
+                    r.get("active_micros"),
+                ))
+            })
+            .collect()
     }
 
     /// The highest rank in the company (0 when it has no tasks).
@@ -489,22 +643,22 @@ impl TaskRepo {
     }
 
     /// Respace the company's ranks to multiples of [`RANK_STEP`], keeping the order.
+    ///
+    /// One `UPDATE ... FROM` statement: it reads the order and writes every
+    /// rank under a single write lock, so there is no read-then-write
+    /// transaction to upgrade (and lose to another writer) and no
+    /// statement per task.
     pub async fn renumber_ranks(&self, company: CompanyId) -> Result<(), StorageError> {
-        let mut tx = self.pool.begin().await?;
-        let ids: Vec<(String,)> = sqlx::query_as(
-            "SELECT id FROM tasks WHERE company_id = ? ORDER BY rank, created_at, id",
+        sqlx::query(
+            "UPDATE tasks SET rank = ordered.n * ?2 \
+             FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY rank, created_at, id) AS n \
+                   FROM tasks WHERE company_id = ?1) AS ordered \
+             WHERE tasks.id = ordered.id",
         )
         .bind(company.to_string())
-        .fetch_all(&mut *tx)
+        .bind(RANK_STEP)
+        .execute(&self.pool)
         .await?;
-        for (i, (id,)) in ids.iter().enumerate() {
-            sqlx::query("UPDATE tasks SET rank = ? WHERE id = ?")
-                .bind((i as i64 + 1) * RANK_STEP)
-                .bind(id)
-                .execute(&mut *tx)
-                .await?;
-        }
-        tx.commit().await?;
         Ok(())
     }
 

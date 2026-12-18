@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-resolve"
+description = "Enables the automation_resolve command without any pre-configured scope."
+commands.allow = ["automation_resolve"]
+
+[[permission]]
+identifier = "deny-automation-resolve"
+description = "Denies the automation_resolve command without any pre-configured scope."
+commands.deny = ["automation_resolve"]

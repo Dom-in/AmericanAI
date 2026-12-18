@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-today"
+description = "Enables the assistant_today command without any pre-configured scope."
+commands.allow = ["assistant_today"]
+
+[[permission]]
+identifier = "deny-assistant-today"
+description = "Denies the assistant_today command without any pre-configured scope."
+commands.deny = ["assistant_today"]

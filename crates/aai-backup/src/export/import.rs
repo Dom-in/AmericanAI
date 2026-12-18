@@ -237,6 +237,7 @@ pub async fn import_company(
         .await?;
 
     let mut inserted: BTreeMap<String, u64> = BTreeMap::new();
+    let mut permissions_reset = false;
     for spec in COMPANY_TABLES {
         let (Some(rows), Some((columns, _))) =
             (bundle.tables.get(spec.name), schema.get(spec.name))
@@ -272,7 +273,16 @@ pub async fn import_company(
                 query = match value {
                     Value::Null => query.bind(None::<String>),
                     Value::String(_) if is_company_name => query.bind(company_name.clone()),
-                    Value::String(s) => query.bind(remap_uuids(s, &id_map).into_owned()),
+                    Value::String(s) => {
+                        let remapped = remap_uuids(s, &id_map).into_owned();
+                        match strip_permissions(spec.name, &column.name, &remapped) {
+                            Some(safe) => {
+                                permissions_reset = true;
+                                query.bind(safe)
+                            }
+                            None => query.bind(remapped),
+                        }
+                    }
                     Value::Number(n) => match n.as_i64() {
                         Some(i) => query.bind(i),
                         None => query.bind(n.as_f64()),
@@ -308,17 +318,94 @@ pub async fn import_company(
         .get(&bundle.company_id.to_ascii_lowercase())
         .cloned()
         .ok_or_else(|| BackupError::Internal("company id was not remapped".into()))?;
+    let mut warnings = Vec::new();
+    if permissions_reset {
+        warnings.push(PERMISSIONS_RESET_WARNING.into());
+    }
     Ok(ImportReport {
         company_id: new_company_id,
         company_name,
         source_company_id: bundle.company_id,
         rows: inserted,
         ids_remapped: id_map.len() as u64,
-        warnings: vec![
-            "references to provider accounts, agent runs and repositories are not part of a bundle and may point at nothing".into(),
-            "memory embeddings are not part of a bundle and must be recomputed".into(),
-        ],
+        warnings: {
+            warnings.push("references to provider accounts, agent runs and repositories are not part of a bundle and may point at nothing".into());
+            warnings
+                .push("memory embeddings are not part of a bundle and must be recomputed".into());
+            warnings
+        },
     })
+}
+
+pub(crate) const PERMISSIONS_RESET_WARNING: &str = "permissions were not imported: the company's approval policy, allowed tools and hiring approval, and each employee's tool permissions and decision authority, are back to the app's defaults; grant them again if you trust this bundle";
+
+/// Permission keys a bundle may not carry over (the bundle is untrusted).
+const COMPANY_POLICY_KEYS: &[&str] = &[
+    "allowed_tools",
+    "approval_policy",
+    "recruitment_requires_approval",
+];
+const EMPLOYEE_PROFILE_KEYS: &[&str] = &["tool_permissions", "decision_authority"];
+
+/// For `companies.policy` and `employees.profile`, returns the JSON with every
+/// permission key removed, so the application's defaults apply (both structs
+/// use `#[serde(default)]`). Returns `None` for other columns, and for values
+/// that carry no permission key. A value that is not a JSON object is replaced
+/// by `{}`: all defaults.
+fn strip_permissions(table: &str, column: &str, json: &str) -> Option<String> {
+    let keys = match (table, column) {
+        ("companies", "policy") => COMPANY_POLICY_KEYS,
+        ("employees", "profile") => EMPLOYEE_PROFILE_KEYS,
+        _ => return None,
+    };
+    let Ok(Value::Object(mut map)) = serde_json::from_str::<Value>(json) else {
+        return Some("{}".into());
+    };
+    let before = map.len();
+    for key in keys {
+        map.remove(*key);
+    }
+    (map.len() != before).then(|| Value::Object(map).to_string())
+}
+
+#[cfg(test)]
+mod permission_tests {
+    use super::strip_permissions;
+
+    #[test]
+    fn company_policy_loses_permission_keys_only() {
+        let out = strip_permissions(
+            "companies",
+            "policy",
+            r#"{"max_employees":7,"allowed_tools":["shell.run"],"approval_policy":"never","recruitment_requires_approval":false}"#,
+        )
+        .unwrap();
+        assert_eq!(out, r#"{"max_employees":7}"#);
+    }
+
+    #[test]
+    fn employee_profile_loses_tools_and_authority() {
+        let out = strip_permissions(
+            "employees",
+            "profile",
+            r#"{"avatar":"AL:1","tool_permissions":["shell.run"],"decision_authority":"high"}"#,
+        )
+        .unwrap();
+        assert_eq!(out, r#"{"avatar":"AL:1"}"#);
+    }
+
+    #[test]
+    fn other_columns_and_clean_values_are_untouched() {
+        assert_eq!(strip_permissions("projects", "description", "x"), None);
+        assert_eq!(
+            strip_permissions("employees", "profile", r#"{"avatar":"A"}"#),
+            None
+        );
+        assert_eq!(
+            strip_permissions("companies", "policy", "not json").as_deref(),
+            Some("{}")
+        );
+    }
 }
 
 #[derive(Default)]

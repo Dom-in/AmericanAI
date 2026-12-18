@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-set-boss-setup"
+description = "Enables the staffing_set_boss_setup command without any pre-configured scope."
+commands.allow = ["staffing_set_boss_setup"]
+
+[[permission]]
+identifier = "deny-staffing-set-boss-setup"
+description = "Denies the staffing_set_boss_setup command without any pre-configured scope."
+commands.deny = ["staffing_set_boss_setup"]

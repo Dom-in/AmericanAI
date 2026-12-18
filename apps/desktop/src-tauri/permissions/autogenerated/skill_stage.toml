@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-stage"
+description = "Enables the skill_stage command without any pre-configured scope."
+commands.allow = ["skill_stage"]
+
+[[permission]]
+identifier = "deny-skill-stage"
+description = "Denies the skill_stage command without any pre-configured scope."
+commands.deny = ["skill_stage"]

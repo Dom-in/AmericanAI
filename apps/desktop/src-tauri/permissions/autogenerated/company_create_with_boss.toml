@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-create-with-boss"
+description = "Enables the company_create_with_boss command without any pre-configured scope."
+commands.allow = ["company_create_with_boss"]
+
+[[permission]]
+identifier = "deny-company-create-with-boss"
+description = "Denies the company_create_with_boss command without any pre-configured scope."
+commands.deny = ["company_create_with_boss"]

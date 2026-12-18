@@ -44,17 +44,20 @@
 //! # Startup sequence the application must follow
 //!
 //! ```ignore
+//! // 0. The restore-marker key, from a secret in the app's key provider (OS
+//! //    credential store), never from the data folder:
+//! let marker_key = aai_backup::MarkerKey::derive(secret.as_bytes())?;
 //! // 1. Before the database is opened:
-//! match aai_backup::apply_staged_at_startup(&db_path).await {
+//! match aai_backup::apply_staged_at_startup(&db_path, &marker_key).await {
 //!     Ok(_) => {}
 //!     Err(BackupError::ApplyFailed { rolled_back: false, .. }) => { /* do not open the database; report and stop */ }
-//!     Err(BackupError::StagedRestoreUnusable(_)) => aai_backup::cancel_staged_restore(&db_path)?,
+//!     Err(BackupError::StagedRestoreUnusable(_)) => aai_backup::cancel_staged_restore(&db_path, &marker_key)?,
 //!     Err(e) => { /* previous state is in place; report `e` and continue */ }
 //! }
 //! // 2. Still before opening: keep a copy if migrations are about to run.
 //! aai_backup::pre_migration_backup(&db_path, &safety_dir, &Control::new()).await?;
 //! // 3. Open (and migrate) the database, then:
-//! let service = BackupService::new(db, BackupConfig::new(layout)?)?;
+//! let service = BackupService::new(db, BackupConfig::new(layout, marker_key)?)?;
 //! if let Some(applied) = service.acknowledge_restore_result().await? { /* tell the user; prompt for applied.secret_refs */ }
 //! ```
 
@@ -72,6 +75,7 @@ mod fsutil;
 mod history;
 mod layout;
 mod manifest;
+mod marker_key;
 mod paths;
 mod planner;
 mod restore;
@@ -102,6 +106,7 @@ pub use manifest::{
     ARCHIVE_EXTENSION, ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, BackupKind, FileEntry, Manifest,
     MigrationRecord, RootManifest, SkippedEntry,
 };
+pub use marker_key::{MIN_MARKER_SECRET_BYTES, MarkerKey};
 pub use paths::{DB_ENTRY, ExcludeSet, MANIFEST_DIGEST_ENTRY, MANIFEST_ENTRY, ROOTS_PREFIX};
 pub use planner::{BackupConfig, RestoreManager, RestorePlan, StageOptions};
 pub use restore::{

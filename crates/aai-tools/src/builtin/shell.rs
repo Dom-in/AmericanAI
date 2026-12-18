@@ -1,24 +1,29 @@
 //! `shell.run`: run a command in the workspace directory.
 //!
 //! id `shell.run`, permission `shell.run`, effect External. Risk is Medium
-//! for allowlisted developer commands and High (plus the `shell.unrestricted`
-//! permission) for anything else; see [`ShellPolicy`]. Every process gets no
-//! stdin, an environment scrubbed of secret-looking variables, capped output
-//! capture and a hard timeout that kills its whole process tree.
+//! only for routine commands that execute no project or downloaded code
+//! (version queries, read-only git, formatting, dependency listings); High
+//! for developer tools used to build, test, run or install (held for a
+//! person under the default approval policy); High plus the
+//! `shell.unrestricted` permission for anything else. See [`ShellPolicy`].
+//! Every process gets no stdin, an environment scrubbed of secret-looking
+//! variables, capped output capture, a hard timeout that kills its whole
+//! process tree, and the Job Object restrictions described in
+//! [`crate::process`].
 
-use super::shell_policy::{CommandClass, ShellPolicy, simple_command};
+use super::shell_policy::{CommandClass, ProjectFacts, ShellPolicy, simple_command};
 use super::{describe, opt_str, opt_u64, str_list};
 use crate::context::ToolContext;
 use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
 use crate::error::ToolError;
 use crate::output::ToolOutput;
-use crate::process::{ProcessOutput, ProcessSpec, find_program, run_process, scrubbed_env};
+use crate::process::{ProcessOutput, ProcessSpec, find_program, run_process, tool_env};
 use crate::tool::{CallAssessment, Tool};
 use crate::workspace::Access;
 use aai_core::RiskLevel;
 use async_trait::async_trait;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub struct ShellRun {
@@ -87,8 +92,10 @@ impl ShellRun {
             "Run command",
             "Run a command in the project workspace directory. Either give `command` (a command line; simple ones such as \
              `cargo test -p mycrate` run directly, anything with quotes, pipes or chaining runs in PowerShell) or `program` plus `args` \
-             (no shell involved). Common developer tools (cargo, rustc, read-only git, node, npm, pnpm, python, dotnet, go) are routine; \
-             other commands, scripts, installs and publishes are high risk and need extra permission and usually human approval. \
+             (no shell involved). Version queries, read-only git, cargo fmt/tree/metadata, rustfmt, npm ls/view/outdated and \
+             go build/vet/fmt/list are routine. Anything that builds, tests, runs or installs project or downloaded code \
+             (cargo build/test/run, npm install/run/test, python or node on a file, dotnet build, go test/run) is high risk and \
+             waits for a person's approval; other programs, scripts, installs and publishes also need extra permission. \
              There is no stdin, and secret-looking environment variables are removed.",
             json!({
                 "type": "object",
@@ -113,10 +120,15 @@ impl ShellRun {
         Self { descriptor, policy }
     }
 
-    fn classify(&self, invocation: &Invocation) -> CommandClass {
+    /// Classify the call as it would run in `cwd` (project files there and
+    /// in its ancestors up to the workspace root can redirect tools).
+    fn classify(&self, ctx: &ToolContext, invocation: &Invocation, cwd: &Path) -> CommandClass {
+        let project = ProjectFacts::scan(ctx.workspace.root(), cwd);
         match invocation {
-            Invocation::Script(script) => self.policy.classify_script(script),
-            Invocation::Direct { program, args } => self.policy.classify_direct(program, args),
+            Invocation::Script(script) => self.policy.classify_script(script, &project),
+            Invocation::Direct { program, args } => {
+                self.policy.classify_direct(program, args, &project)
+            }
         }
     }
 
@@ -226,13 +238,21 @@ impl Tool for ShellRun {
 
     fn assess(&self, ctx: &ToolContext, args: &Value) -> Result<CallAssessment, ToolError> {
         let invocation = Invocation::parse(args)?;
-        Self::working_dir(ctx, args)?;
-        match self.classify(&invocation) {
+        let cwd = Self::working_dir(ctx, args)?;
+        match self.classify(ctx, &invocation, &cwd) {
             CommandClass::Denied { reason } => Err(ToolError::PolicyDenied(reason)),
             CommandClass::Allowlisted => Ok(CallAssessment {
                 risk: RiskLevel::Medium,
                 extra_permissions: Vec::new(),
                 summary: format!("run: {}", invocation.preview()),
+            }),
+            CommandClass::NeedsApproval { reason } => Ok(CallAssessment {
+                risk: RiskLevel::High,
+                extra_permissions: Vec::new(),
+                summary: format!(
+                    "run command that can execute project or downloaded code as the user ({reason}): {}",
+                    invocation.preview()
+                ),
             }),
             CommandClass::Unrestricted { reason } => Ok(CallAssessment {
                 risk: RiskLevel::High,
@@ -247,8 +267,9 @@ impl Tool for ShellRun {
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let invocation = Invocation::parse(&args)?;
+        let cwd = Self::working_dir(ctx, &args)?;
         // Re-check here: execute must be safe even if reached without assess.
-        let class = self.classify(&invocation);
+        let class = self.classify(ctx, &invocation, &cwd);
         match &class {
             CommandClass::Denied { reason } => return Err(ToolError::PolicyDenied(reason.clone())),
             CommandClass::Unrestricted { .. } if !ctx.has_permission(perm::SHELL_UNRESTRICTED) => {
@@ -259,7 +280,6 @@ impl Tool for ShellRun {
             }
             _ => {}
         }
-        let cwd = Self::working_dir(ctx, &args)?;
         let limit = Duration::from_secs(
             opt_u64(&args, "timeout_secs")
                 .unwrap_or(self.policy.default_timeout_secs)
@@ -293,7 +313,7 @@ impl Tool for ShellRun {
             program: program.clone(),
             args: argv,
             cwd,
-            env: scrubbed_env(),
+            env: tool_env(),
             timeout: limit,
             max_output_bytes: self.policy.max_output_bytes,
         };
@@ -310,6 +330,7 @@ impl Tool for ShellRun {
                 "program": program.to_string_lossy(),
                 "via": via,
                 "unrestricted": matches!(class, CommandClass::Unrestricted { .. }),
+                "routine": matches!(class, CommandClass::Allowlisted),
                 "stdout_truncated": out.stdout_truncated,
                 "stderr_truncated": out.stderr_truncated,
             }))
@@ -349,16 +370,31 @@ mod tests {
     #[test]
     fn assessment_follows_the_command_policy() {
         let (_d, ctx, tool) = setup(ALL);
-        let a = tool
-            .assess(&ctx, &json!({"command": "cargo test -p x"}))
-            .unwrap();
-        assert_eq!(a.risk, RiskLevel::Medium);
-        assert!(a.extra_permissions.is_empty());
+        for args in [
+            json!({"command": "cargo fmt --check"}),
+            json!({"command": "cargo --version"}),
+            json!({"program": "git", "args": ["status"]}),
+            json!({"program": "npm", "args": ["ls", "--depth", "0"]}),
+            json!({"command": "go vet ./..."}),
+        ] {
+            let a = tool.assess(&ctx, &args).unwrap();
+            assert_eq!(a.risk, RiskLevel::Medium, "{args}");
+            assert!(a.extra_permissions.is_empty(), "{args}");
+        }
 
-        let a = tool
-            .assess(&ctx, &json!({"program": "git", "args": ["status"]}))
-            .unwrap();
-        assert_eq!(a.risk, RiskLevel::Medium);
+        // Code-executing developer commands: High, held for a person, but no
+        // extra permission (an owner can approve them).
+        for args in [
+            json!({"command": "cargo test -p x"}),
+            json!({"command": "python x.py"}),
+            json!({"program": "npm", "args": ["install"]}),
+            json!({"program": "node", "args": ["x.js"]}),
+        ] {
+            let a = tool.assess(&ctx, &args).unwrap();
+            assert_eq!(a.risk, RiskLevel::High, "{args}");
+            assert!(a.extra_permissions.is_empty(), "{args}");
+            assert!(a.summary.contains("can execute project or downloaded code"));
+        }
 
         for args in [
             json!({"command": "Get-ChildItem | Remove-Item"}),
@@ -424,6 +460,26 @@ mod tests {
         assert_eq!(out.data["via"], "direct");
         assert!(out.content.contains("cargo "), "{}", out.content);
         assert!(out.untrusted);
+    }
+
+    /// A bare repository written into the workspace (plain files: `HEAD`,
+    /// `config`, ...) would let its `config` run programs through
+    /// `core.fsmonitor`, `diff.external` and friends when a read-only git
+    /// command runs there. Tool processes refuse implicit bare repositories.
+    #[tokio::test]
+    async fn read_only_git_ignores_a_bare_repository_planted_in_the_workspace() {
+        let (dir, ctx, tool) = setup(&[perm::SHELL_RUN]);
+        let made = std::process::Command::new("git")
+            .args(["init", "--bare", "-q", "planted"])
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        let args = json!({"program": "git", "args": ["rev-parse", "--is-bare-repository"], "cwd": "planted"});
+        assert_eq!(tool.assess(&ctx, &args).unwrap().risk, RiskLevel::Medium);
+        let out = tool.execute(&ctx, args).await.unwrap();
+        assert_ne!(out.data["exit_code"], 0, "{}", out.content);
+        assert!(out.content.contains("bare repository"), "{}", out.content);
     }
 
     #[tokio::test]

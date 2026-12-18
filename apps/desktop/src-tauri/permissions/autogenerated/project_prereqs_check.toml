@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-prereqs-check"
+description = "Enables the project_prereqs_check command without any pre-configured scope."
+commands.allow = ["project_prereqs_check"]
+
+[[permission]]
+identifier = "deny-project-prereqs-check"
+description = "Denies the project_prereqs_check command without any pre-configured scope."
+commands.deny = ["project_prereqs_check"]

@@ -502,12 +502,15 @@ impl Store {
         rows.iter().map(skill_from_row).collect()
     }
 
-    /// Skills of approved, active versions of enabled packages: the only skills an agent can ever see.
+    /// Skills of approved, active versions of enabled packages that the
+    /// curator has not archived: the only skills an agent can ever see.
     pub async fn visible_skills(&self) -> Result<Vec<SkillInfo>> {
         let rows = sqlx::query(
             "SELECT s.* FROM skills s
              JOIN skill_packages p ON p.id = s.package_id AND p.active_version = s.version AND p.enabled = 1
              JOIN skill_package_versions v ON v.package_id = s.package_id AND v.version = s.version AND v.state = 'approved'
+             LEFT JOIN skill_lifecycle l ON l.package_id = s.package_id AND l.skill_name = s.name
+             WHERE l.state IS NULL OR l.state <> 'archived'
              ORDER BY s.name, s.package_id",
         )
         .fetch_all(&self.pool)

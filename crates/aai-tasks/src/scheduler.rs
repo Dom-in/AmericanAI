@@ -234,16 +234,22 @@ impl TaskService {
             .filter(|p| p.status == ProjectStatus::Active)
             .map(|p| p.id)
             .collect();
-        let all = self.tasks().list(&TaskFilter::company(company)).await?;
-        let mut workload: HashMap<EmployeeId, u32> = HashMap::new();
-        for t in all.iter().filter(|t| t.status.is_active()) {
-            if let Some(e) = t.assignee {
-                *workload.entry(e).or_default() += 1;
-            }
-        }
-        let ready: Vec<Task> = all
+        // Counted in SQL: only the per-assignee totals are needed here.
+        let workload: HashMap<EmployeeId, u32> = self
+            .tasks()
+            .active_workload(company)
+            .await?
             .into_iter()
-            .filter(|t| t.status == TaskStatus::Ready && t.assignee.is_none())
+            .collect();
+        let ready: Vec<Task> = self
+            .tasks()
+            .list(
+                &TaskFilter::company(company)
+                    .with_status(TaskStatus::Ready)
+                    .unassigned(),
+            )
+            .await?
+            .into_iter()
             .filter(|t| t.project.is_none_or(|p| schedulable_projects.contains(&p)))
             .collect();
         Ok(plan_assignments(&ready, &candidates, &workload, limit))

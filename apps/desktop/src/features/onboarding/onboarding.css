@@ -1,0 +1,194 @@
+/* Getting-started guide: one centred column, one open step at a time. */
+.onboard {
+  display: grid;
+  gap: var(--s4);
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+}
+.onboard-count {
+  margin: 0;
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+  font-variant-numeric: tabular-nums;
+}
+.onboard-steps {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.onboard-step {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.onboard-step.is-open {
+  border-color: var(--border-strong);
+}
+.onboard-step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s2) var(--s4);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .onboard-step-head:hover {
+    background: var(--bg-hover);
+  }
+}
+.onboard-step-head:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.onboard-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-full);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-variant-numeric: tabular-nums;
+}
+.onboard-step.is-current .onboard-mark {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.onboard-step.is-done .onboard-mark {
+  border-color: transparent;
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.onboard-step-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--w-medium);
+}
+.onboard-step.is-todo .onboard-step-label {
+  color: var(--text-muted);
+}
+.onboard-step-summary {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.onboard-step-summary .status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.onboard-chevron {
+  flex: none;
+  color: var(--text-faint);
+}
+.onboard-step.is-open .onboard-chevron {
+  transform: rotate(180deg);
+}
+.onboard-step-body {
+  padding: var(--s2) var(--s4) var(--s4) calc(var(--s4) + var(--h-xs) + var(--s3));
+}
+.onboard-step-body p {
+  margin: 0;
+}
+.onboard-note {
+  padding: var(--s2) var(--s3);
+  border-left: 2px solid var(--ok);
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  color: var(--text);
+}
+.onboard-note.tone-warn {
+  border-left-color: var(--warn);
+  color: var(--text);
+}
+.onboard-note .status {
+  margin-right: var(--s1);
+}
+.onboard-option {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+}
+.onboard-option > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  color: var(--text-muted);
+}
+.onboard-option > header svg {
+  align-self: center;
+}
+.onboard-option h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+}
+.onboard-option > header .faint {
+  font-size: var(--t-12);
+}
+.onboard-list {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.onboard-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: var(--h-lg);
+}
+.onboard-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.onboard-templates {
+  display: grid;
+  gap: var(--s2);
+}
+.onboard-finish {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-md);
+}
+.onboard-finish h2,
+.onboard-finish p {
+  margin: 0;
+}
+.onboard-finish h2 {
+  font-size: var(--t-16);
+}
+.onboard-card-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin: 0;
+}
+.onboard-card-line .faint {
+  font-variant-numeric: tabular-nums;
+}

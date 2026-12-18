@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-digest-today"
+description = "Enables the digest_today command without any pre-configured scope."
+commands.allow = ["digest_today"]
+
+[[permission]]
+identifier = "deny-digest-today"
+description = "Denies the digest_today command without any pre-configured scope."
+commands.deny = ["digest_today"]

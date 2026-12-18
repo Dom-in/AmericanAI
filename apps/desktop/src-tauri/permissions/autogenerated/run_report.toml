@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-report"
+description = "Enables the run_report command without any pre-configured scope."
+commands.allow = ["run_report"]
+
+[[permission]]
+identifier = "deny-run-report"
+description = "Denies the run_report command without any pre-configured scope."
+commands.deny = ["run_report"]

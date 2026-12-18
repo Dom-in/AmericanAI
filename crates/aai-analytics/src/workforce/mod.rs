@@ -213,16 +213,28 @@ struct TaskFact {
     started_at: Option<DateTime<Utc>>,
     completed_at: Option<DateTime<Utc>>,
     deadline: Option<DateTime<Utc>>,
+    /// Estimated effort; only read for unfinished tasks (the only ones whose
+    /// effort counts), so finished tasks skip the JSON parse.
     effort: Option<f64>,
+    /// Status-history rows recorded for the task before the range end.
+    history_rows: u64,
 }
 
-async fn load_tasks(pool: &SqlitePool, filter: &Filter) -> AnalyticsResult<Vec<TaskFact>> {
+async fn load_tasks(
+    pool: &SqlitePool,
+    filter: &Filter,
+    end: DateTime<Utc>,
+) -> AnalyticsResult<Vec<TaskFact>> {
     let mut sql = Sql::new(
         "SELECT t.id, t.assignee_id, COALESCE(e.department_id, t.department_id) AS department_id,
                 t.status, t.created_at, t.started_at, t.completed_at, t.deadline,
-                CAST(CASE WHEN json_valid(t.spec) THEN json_extract(t.spec, '$.estimated_effort') END AS REAL) AS effort
+                CASE WHEN t.status NOT IN ('completed', 'cancelled') THEN
+                    CAST(CASE WHEN json_valid(t.spec) THEN json_extract(t.spec, '$.estimated_effort') END AS REAL)
+                END AS effort,
+                (SELECT COUNT(*) FROM task_status_history h WHERE h.task_id = t.id AND h.at < ?) AS history_rows
          FROM tasks t LEFT JOIN employees e ON e.id = t.assignee_id WHERE 1 = 1",
     );
+    sql.bind(aai_storage::ts(end));
     if let Some(c) = filter.company {
         sql.push_bind("AND t.company_id = ?", c.to_string());
     }
@@ -257,23 +269,52 @@ async fn load_tasks(pool: &SqlitePool, filter: &Filter) -> AnalyticsResult<Vec<T
                 completed_at: get_opt_ts(r, "completed_at", "tasks")?,
                 deadline: get_opt_ts(r, "deadline", "tasks")?,
                 effort: get_opt_f64(r, "effort")?,
+                history_rows: get_u64(r, "history_rows")?,
             })
         })
         .collect()
 }
 
-/// Status history before `end`, per task, in `seq` order.
+/// Status history before the range end, per task, in `seq` order, for the
+/// tasks whose facts depend on it (see [`fold_history`]): tasks completed in
+/// the range (`completed`, for review and completeness), tasks with a status
+/// change inside the range (failures, reworks, blocks), and tasks whose latest
+/// change before the end is to `blocked` (blocked time running into the
+/// range). For every other task the history contributes nothing but its row
+/// count, which [`load_tasks`] counts in SQL, so its rows are not read.
 pub(crate) async fn load_history(
     pool: &SqlitePool,
     filter: &Filter,
-    end: DateTime<Utc>,
+    range: &TimeRange,
+    completed: &[&str],
 ) -> AnalyticsResult<HashMap<String, Vec<Transition>>> {
     let mut sql =
         Sql::new("SELECT h.task_id, h.from_status, h.to_status, h.at FROM task_status_history h");
-    sql.push_bind("WHERE h.at < ?", aai_storage::ts(end));
+    sql.push_bind("WHERE h.at < ?", range.end_text());
+    sql.push_bind(
+        "AND h.task_id IN (SELECT value FROM json_each(?)",
+        serde_json::to_string(completed)?,
+    );
+    sql.push_bind(
+        "UNION SELECT hr.task_id FROM task_status_history hr WHERE hr.at >= ?",
+        range.start_text(),
+    );
+    sql.push_bind("AND hr.at < ?", range.end_text());
     if let Some(c) = filter.company {
-        sql.push_bind("AND h.company_id = ?", c.to_string());
+        sql.push_bind("AND hr.company_id = ?", c.to_string());
     }
+    sql.push_bind(
+        "UNION SELECT hb.task_id FROM task_status_history hb WHERE hb.to_status = 'blocked' AND hb.at < ?",
+        range.end_text(),
+    );
+    if let Some(c) = filter.company {
+        sql.push_bind("AND hb.company_id = ?", c.to_string());
+    }
+    sql.push_bind(
+        "AND NOT EXISTS (SELECT 1 FROM task_status_history hn
+                         WHERE hn.task_id = hb.task_id AND hn.seq > hb.seq AND hn.at < ?))",
+        range.end_text(),
+    );
     sql.push("ORDER BY h.seq");
     let rows = sql.fetch_all(pool).await?;
     let mut out: HashMap<String, Vec<Transition>> = HashMap::new();
@@ -458,8 +499,13 @@ async fn fold_tasks(
     grouper: &Grouper<'_>,
     acc: &mut AccMap,
 ) -> AnalyticsResult<HashMap<String, Option<String>>> {
-    let tasks = load_tasks(pool, filter).await?;
-    let history = load_history(pool, filter, range.end).await?;
+    let tasks = load_tasks(pool, filter, range.end).await?;
+    let completed_in_range: Vec<&str> = tasks
+        .iter()
+        .filter(|t| t.completed_at.is_some_and(|d| range.contains(d)))
+        .map(|t| t.id.as_str())
+        .collect();
+    let history = load_history(pool, filter, range, &completed_in_range).await?;
     let mut completed_ids: HashMap<String, Option<String>> = HashMap::new();
     for t in &tasks {
         let key = grouper.for_task(t);
@@ -473,7 +519,7 @@ async fn fold_tasks(
         }
         let rows = history.get(&t.id).map_or(&[][..], Vec::as_slice);
         let facts: TaskHistoryFacts = fold_history(rows, range, now);
-        a.history_rows += rows.len() as u64;
+        a.history_rows += t.history_rows;
         a.failures += facts.failures_in_range;
         a.reworks += facts.reworks_in_range;
         a.blocks += facts.blocks_in_range;

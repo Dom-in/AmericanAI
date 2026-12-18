@@ -1,17 +1,30 @@
 //! Cargo convenience tools: `cargo.build`, `cargo.test`, `cargo.clippy`, `cargo.fmt`.
 //!
-//! All four: permission `build.cargo`, risk Medium, effect External. They run
-//! cargo through the same confined process runner as `shell.run`, with a
-//! fixed argument shape (no free-form flags), and add a parsed pass/fail
-//! summary in front of the raw output.
+//! All four: permission `build.cargo`, effect External. They run cargo
+//! through the same confined process runner as `shell.run`, with a fixed
+//! argument shape (no free-form flags), and add a parsed pass/fail summary in
+//! front of the raw output.
+//!
+//! Risk: `cargo.fmt` is Medium. `cargo.build`, `cargo.test` and
+//! `cargo.clippy` are High - held for a person under the default policy -
+//! because compiling runs `build.rs` scripts and proc macros (the
+//! employee's own and those of any dependency it adds to `Cargo.toml`) and
+//! testing runs the tests it wrote: arbitrary code as the user. Detecting a
+//! `build.rs` is not enough (dependencies, proc macros, test code), so the
+//! safe default is unconditional; an owner can lower it with
+//! [`ShellPolicy::trust_project_builds`](super::ShellPolicy::trust_project_builds).
+//! A `.cargo/config` or a path-based `rust-toolchain` file between the
+//! working directory and the workspace root (aliases, wrappers, runners, a
+//! substituted cargo) makes every kind High regardless.
 
 use super::shell::{render_process_output, timeout_error};
+use super::shell_policy::ProjectFacts;
 use super::{describe, opt_bool, opt_str, opt_u64};
 use crate::context::ToolContext;
 use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
 use crate::error::ToolError;
 use crate::output::ToolOutput;
-use crate::process::{ProcessSpec, find_program, run_process, scrubbed_env};
+use crate::process::{ProcessSpec, find_program, run_process, tool_env};
 use crate::tool::{CallAssessment, Tool};
 use crate::workspace::Access;
 use aai_core::RiskLevel;
@@ -52,10 +65,18 @@ impl CargoKind {
 pub struct CargoTool {
     kind: CargoKind,
     descriptor: ToolDescriptor,
+    /// Owner opt-in that makes build/test/clippy routine (see the module docs).
+    trust_project_builds: bool,
 }
 
 impl CargoTool {
+    /// The default: compiling and testing project code needs approval.
     pub fn new(kind: CargoKind) -> Self {
+        Self::with_trust(kind, false)
+    }
+
+    /// `trust_project_builds` = [`ShellPolicy::trust_project_builds`](super::ShellPolicy::trust_project_builds).
+    pub fn with_trust(kind: CargoKind, trust_project_builds: bool) -> Self {
         let mut props = Map::new();
         props.insert("package".into(), json!({"type": "string", "minLength": 1, "maxLength": 100, "description": "Only this package (-p)."}));
         props.insert(
@@ -116,7 +137,29 @@ impl CargoTool {
             Effect::External,
         );
         descriptor.limits.max_output_bytes = MAX_OUTPUT_BYTES * 2 + 4096;
-        Self { kind, descriptor }
+        Self {
+            kind,
+            descriptor,
+            trust_project_builds,
+        }
+    }
+
+    /// Why this call executes project or downloaded code, if it does.
+    fn runs_project_code(&self, project: &ProjectFacts) -> Option<String> {
+        if let Some(hazard) = project.hazard_for("cargo", false) {
+            return Some(hazard.to_string());
+        }
+        match self.kind {
+            CargoKind::Fmt => None,
+            _ if self.trust_project_builds => None,
+            CargoKind::Build | CargoKind::Clippy => Some(
+                "compiling runs build scripts and proc macros of the project and its dependencies"
+                    .to_string(),
+            ),
+            CargoKind::Test => {
+                Some("testing compiles the project and runs its test code".to_string())
+            }
+        }
     }
 
     /// Build the fixed cargo argument list from validated options.
@@ -263,15 +306,26 @@ impl Tool for CargoTool {
 
     fn assess(&self, ctx: &ToolContext, args: &Value) -> Result<CallAssessment, ToolError> {
         let argv = self.cargo_args(args)?;
-        ctx.workspace.resolve_checked(
+        let cwd = ctx.workspace.resolve_checked(
             opt_str(args, "cwd").unwrap_or("."),
             Access::Read,
             &ctx.permissions,
         )?;
-        Ok(CallAssessment {
-            risk: self.descriptor.risk,
-            extra_permissions: Vec::new(),
-            summary: format!("run: cargo {}", argv.join(" ")),
+        let project = ProjectFacts::scan(ctx.workspace.root(), cwd.abs());
+        Ok(match self.runs_project_code(&project) {
+            None => CallAssessment {
+                risk: self.descriptor.risk,
+                extra_permissions: Vec::new(),
+                summary: format!("run: cargo {}", argv.join(" ")),
+            },
+            Some(reason) => CallAssessment {
+                risk: RiskLevel::High,
+                extra_permissions: Vec::new(),
+                summary: format!(
+                    "run cargo {} - executes project or downloaded code as the user ({reason})",
+                    argv.join(" ")
+                ),
+            },
         })
     }
 
@@ -301,7 +355,7 @@ impl Tool for CargoTool {
             program: cargo,
             args: argv,
             cwd: cwd.abs().to_path_buf(),
-            env: scrubbed_env(),
+            env: tool_env(),
             timeout: limit,
             max_output_bytes: MAX_OUTPUT_BYTES,
         };
@@ -469,6 +523,48 @@ error: aborting due to 2 previous errors
                 .unwrap(),
             vec!["fmt", "--all", "--check"]
         );
+    }
+
+    #[test]
+    fn compiling_or_testing_project_code_is_high_risk_unless_the_owner_trusts_builds() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path()).unwrap();
+        let permissions: PermissionSet = [perm::BUILD_CARGO].into_iter().collect();
+        let ctx =
+            ToolContext::new(RunId::new(), EmployeeId::new(), ws).with_permissions(permissions);
+        let risk = |tool: &CargoTool| tool.assess(&ctx, &json!({})).unwrap().risk;
+
+        for kind in [CargoKind::Build, CargoKind::Test, CargoKind::Clippy] {
+            assert_eq!(risk(&CargoTool::new(kind)), RiskLevel::High, "{kind:?}");
+            assert_eq!(
+                risk(&CargoTool::with_trust(kind, true)),
+                RiskLevel::Medium,
+                "{kind:?}"
+            );
+        }
+        assert_eq!(risk(&CargoTool::new(CargoKind::Fmt)), RiskLevel::Medium);
+
+        // Project files that redirect cargo itself override even the owner's trust.
+        std::fs::create_dir(dir.path().join(".cargo")).unwrap();
+        std::fs::write(
+            dir.path().join(".cargo/config.toml"),
+            "[alias]\nfmt = \"run\"\n",
+        )
+        .unwrap();
+        for kind in CargoKind::ALL {
+            assert_eq!(
+                risk(&CargoTool::with_trust(kind, true)),
+                RiskLevel::High,
+                "{kind:?}"
+            );
+        }
+        std::fs::remove_dir_all(dir.path().join(".cargo")).unwrap();
+        std::fs::write(
+            dir.path().join("rust-toolchain.toml"),
+            "[toolchain]\npath = \"tc\"\n",
+        )
+        .unwrap();
+        assert_eq!(risk(&CargoTool::new(CargoKind::Fmt)), RiskLevel::High);
     }
 
     /// End to end against a real cargo project: slow (compiles a tiny crate) but

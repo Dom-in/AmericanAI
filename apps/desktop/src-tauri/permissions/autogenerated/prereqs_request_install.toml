@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prereqs-request-install"
+description = "Enables the prereqs_request_install command without any pre-configured scope."
+commands.allow = ["prereqs_request_install"]
+
+[[permission]]
+identifier = "deny-prereqs-request-install"
+description = "Denies the prereqs_request_install command without any pre-configured scope."
+commands.deny = ["prereqs_request_install"]

@@ -32,8 +32,29 @@ aai-tools = { path = "../../../crates/aai-tools" }
 aai-comms = { path = "../../../crates/aai-comms" }
 aai-security = { path = "../../../crates/aai-security" }
 aai-planner = { path = "../../../crates/aai-planner" }
+aai-assistant = { path = "../../../crates/aai-assistant" }
+aai-backup = { path = "../../../crates/aai-backup" }
+# Integration Batch A (docs/development/INTEGRATION_PLAN.md §8): crates whose
+# types appear in command signatures. Unconnected crates (aai-projectkit,
+# aai-extagent, aai-ownerlink, aai-notify) are added when they are wired.
+aai-router = { path = "../../../crates/aai-router" }
+aai-automation = { path = "../../../crates/aai-automation" }
+aai-skills = { path = "../../../crates/aai-skills" }
+aai-git = { path = "../../../crates/aai-git" }
+aai-budget = { path = "../../../crates/aai-budget" }
+aai-undo = { path = "../../../crates/aai-undo" }
+aai-bundle = { path = "../../../crates/aai-bundle" }
+aai-digest = { path = "../../../crates/aai-digest" }
+aai-runreport = { path = "../../../crates/aai-runreport" }
+aai-models = { path = "../../../crates/aai-models" }
+aai-checkup = { path = "../../../crates/aai-checkup" }
+aai-staffing = { path = "../../../crates/aai-staffing" }
+aai-jobs = { path = "../../../crates/aai-jobs" }
+aai-retools = { path = "../../../crates/aai-retools" }
 
 tauri = { version = "2", features = [] }
+# Signed self-update (see src/updater.rs and docs/development/RELEASE.md).
+tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
@@ -41,6 +62,9 @@ tokio = { version = "1", features = ["sync"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tracing-appender = "0.2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [profile.dev.package."*"]
 opt-level = 1

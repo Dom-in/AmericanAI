@@ -7,7 +7,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Serialize)]
 pub struct ApiError {
     /// `CoreError::code()`: not_found | invalid | conflict | permission_denied |
-    /// approval_required | storage | provider | internal.
+    /// approval_required | storage | provider | internal | not_connected.
     pub code: &'static str,
     pub message: String,
     /// For `provider` errors: the classified failure (`rate_limited`, `auth`, `quota_exhausted`, ...).
@@ -16,6 +16,14 @@ pub struct ApiError {
 }
 
 pub type ApiResult<T> = Result<T, ApiError>;
+
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} ({})", self.message, self.code)
+    }
+}
+
+impl std::error::Error for ApiError {}
 
 impl From<CoreError> for ApiError {
     fn from(e: CoreError) -> Self {
@@ -68,7 +76,121 @@ impl From<aai_comms::CommsError> for ApiError {
     }
 }
 
+// ---- integration crates (INTEGRATION_PLAN.md §0 "Error bridge") ----------
+// Crates whose errors already convert into `CoreError` go through it; the
+// others are mapped here onto the same stable codes.
+
+macro_rules! via_core {
+    ($($t:ty),* $(,)?) => {$(
+        impl From<$t> for ApiError {
+            fn from(e: $t) -> Self {
+                CoreError::from(e).into()
+            }
+        }
+    )*};
+}
+
+via_core!(
+    aai_budget::BudgetError,
+    aai_digest::DigestError,
+    aai_router::RouterError,
+    aai_security::SecurityError,
+    aai_automation::AutomationError,
+    aai_skills::SkillError,
+    aai_runreport::ReportError,
+    aai_git::GitError,
+);
+
+impl From<aai_undo::UndoError> for ApiError {
+    fn from(e: aai_undo::UndoError) -> Self {
+        use aai_undo::UndoError as E;
+        let message = e.to_string();
+        match e {
+            E::PathRefused { .. } | E::TooLarge { .. } | E::EmployeeMismatch { .. } => {
+                CoreError::Invalid(message)
+            }
+            E::NotFound(_) => CoreError::NotFound(message),
+            E::NotHuman(_) => CoreError::PermissionDenied(message),
+            _ => CoreError::Internal(message),
+        }
+        .into()
+    }
+}
+
+impl From<aai_models::CatalogError> for ApiError {
+    fn from(e: aai_models::CatalogError) -> Self {
+        use aai_models::CatalogError as E;
+        let message = e.to_string();
+        match e {
+            E::Storage(s) => CoreError::from(s),
+            E::NotFound { .. } => CoreError::NotFound(message),
+            E::Duplicate { .. } => CoreError::Conflict(message),
+            _ => CoreError::Invalid(message),
+        }
+        .into()
+    }
+}
+
+impl From<aai_staffing::StaffingError> for ApiError {
+    fn from(e: aai_staffing::StaffingError) -> Self {
+        use aai_staffing::StaffingError as E;
+        let message = e.to_string();
+        match e {
+            E::Storage(s) => CoreError::from(s),
+            E::PermissionDenied(_) => CoreError::PermissionDenied(message),
+            E::NotFound(_) => CoreError::NotFound(message),
+            E::Conflict(_) => CoreError::Conflict(message),
+            _ => CoreError::Invalid(message),
+        }
+        .into()
+    }
+}
+
+impl From<aai_jobs::JobsError> for ApiError {
+    fn from(e: aai_jobs::JobsError) -> Self {
+        use aai_jobs::JobsError as E;
+        let message = e.to_string();
+        match e {
+            E::Invalid(_) | E::ReadOnly(_) => CoreError::Invalid(message),
+            E::NotFound(_) => CoreError::NotFound(message),
+            E::Conflict(_) => CoreError::Conflict(message),
+            E::PermissionDenied(_) => CoreError::PermissionDenied(message),
+            _ => CoreError::Internal(message),
+        }
+        .into()
+    }
+}
+
+impl From<aai_bundle::BundleError> for ApiError {
+    fn from(e: aai_bundle::BundleError) -> Self {
+        use aai_bundle::BundleError as E;
+        let message = e.to_string();
+        match e {
+            E::Org(e) => CoreError::from(e),
+            E::Skills(e) => CoreError::from(e),
+            E::Automation(e) => CoreError::from(e),
+            E::Forbidden(_) => CoreError::PermissionDenied(message),
+            E::Rejected(_) | E::IntegrityMismatch(_) | E::NotApplicable(_) | E::Json(_) => {
+                CoreError::Invalid(message)
+            }
+            _ => CoreError::Internal(message),
+        }
+        .into()
+    }
+}
+
 impl ApiError {
+    /// The command exists with its final name, but the subsystem behind it is
+    /// not connected in this build. The UI must not present it as working.
+    pub fn not_connected(feature: &str) -> Self {
+        Self {
+            code: "not_connected",
+            message: format!("{feature} is not connected yet."),
+            provider_kind: None,
+            retry_after_secs: None,
+        }
+    }
+
     fn logged(self) -> Self {
         match self.code {
             "storage" | "internal" => {

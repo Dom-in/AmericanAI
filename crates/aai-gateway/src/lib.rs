@@ -14,6 +14,7 @@ pub mod catalog;
 pub mod error;
 pub mod gateway;
 mod http;
+pub mod profiles;
 pub mod provider;
 pub mod providers;
 pub mod registry;
@@ -23,10 +24,13 @@ pub mod types;
 pub mod usage;
 
 pub use accounts::{AccountHealth, AuthMethod, HealthStatus, ProviderAccount};
-pub use catalog::{Protocol, ProviderDescriptor, ProviderKind};
+pub use catalog::{
+    ChatFeatures, Discovery, Endpoint, KeyTest, Protocol, ProviderDescriptor, ProviderKind, Region,
+};
 pub use error::{FailureClass, ProviderError};
 pub use gateway::{
-    AccountPatch, DiscoveryReport, Gateway, GatewayError, KEY_NEEDED_FOR_NEW_SERVER, NewAccount,
+    AccountPatch, ConnectionTestOptions, ConnectionTestReport, DiscoveryReport, Gateway,
+    GatewayError, KEY_NEEDED_FOR_NEW_SERVER, NewAccount, PAID_TEST_NEEDS_CONSENT,
 };
 pub use provider::{EventStream, ModelProvider, ProviderResult};
 pub use providers::{MockProvider, MockStep};

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-profile-clone"
+description = "Enables the job_profile_clone command without any pre-configured scope."
+commands.allow = ["job_profile_clone"]
+
+[[permission]]
+identifier = "deny-job-profile-clone"
+description = "Denies the job_profile_clone command without any pre-configured scope."
+commands.deny = ["job_profile_clone"]

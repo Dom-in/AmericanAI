@@ -31,6 +31,7 @@
 //! formats, and the limits of the static scan.
 
 pub mod catalog;
+pub mod curator;
 mod error;
 mod fetch;
 pub mod ingest;
@@ -40,6 +41,8 @@ pub mod manifest;
 mod model;
 pub mod paths;
 mod prepare;
+pub mod proposal;
+pub mod requirements;
 pub mod scan;
 mod service;
 pub mod signature;
@@ -47,6 +50,10 @@ pub mod skill;
 mod store;
 
 pub use catalog::{Catalog, CatalogEntry, RankedSkill, estimate_tokens};
+pub use curator::{
+    CuratorChange, CuratorConfig, CuratorOutcome, CuratorPlan, HeldChange, LifecycleState,
+    SkillLifecycle, SkillUpkeep,
+};
 pub use error::{SkillError, SkillResult};
 pub use fetch::{
     AvailablePackage, Fetched, Fetcher, INDEX_FORMAT, IndexEntry, LocalFetcher, Locator,
@@ -63,8 +70,17 @@ pub use model::{
     SkillInfo, SkillRef, SkillUsage, SourceId, VersionState,
 };
 pub use paths::PathRejection;
+pub use proposal::{
+    LEARNED_PACKAGE_PREFIX, ProposalApproval, ProposalInstalled, ProposalOrigin, ProposalSource,
+    ProposalState, ProposalStep, ProposeResult, SkillProposal,
+};
+pub use requirements::{
+    EnvState, HostProbe, RequirementKind, RequirementReport, Requirements, SystemHost, Unmet,
+};
 pub use scan::{Finding, FindingKind, HEURISTIC_NOTICE, ScanReport, Severity};
-pub use service::{BUILTIN_PACKAGE_ID, BUILTIN_VERSION, SKILLS_EVENT_KIND, SkillService};
+pub use service::{
+    BUILTIN_PACKAGE_ID, BUILTIN_VERSION, INTERRUPTED_APPROVAL, SKILLS_EVENT_KIND, SkillService,
+};
 pub use signature::{
     Ed25519Verifier, PublisherVerification, SIGNATURE_FILE, SignatureRecord, SignatureState,
     SignatureVerifier, TrustedPublisher,

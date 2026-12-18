@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-health-summary"
+description = "Enables the automation_health_summary command without any pre-configured scope."
+commands.allow = ["automation_health_summary"]
+
+[[permission]]
+identifier = "deny-automation-health-summary"
+description = "Denies the automation_health_summary command without any pre-configured scope."
+commands.deny = ["automation_health_summary"]

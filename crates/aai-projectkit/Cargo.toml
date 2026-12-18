@@ -1,0 +1,44 @@
+[package]
+name = "aai-projectkit"
+description = "AmericanAI project kit: detects how a checked-out repository is built, tested and contributed to, mirrors its CI as an owner-approved check plan, and keeps huge workspaces buildable."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# RepositoryId, Untrusted, and `Repo::log` for recent commit subjects (read-only use).
+aai-git.workspace = true
+# Fences (`defuse_tags`) and the confined process runner used for the fixed
+# prerequisite probes (`--version` with a timeout, no shell, scrubbed env).
+aai-tools.workspace = true
+# The verified human `Actor` behind install requests (a session the UI cannot forge).
+aai-security.workspace = true
+sqlx.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+uuid.workspace = true
+# GitHub Actions workflow parsing. Already in the lockfile through aai-skills
+# (same version), so it adds no new crate to the build.
+serde_yaml_ng = "0.10"
+# Cargo.toml / rust-toolchain.toml parsing. Already in the lockfile through aai-skills.
+toml = "1"
+# CONTRIBUTING text patterns (target branch, licences); linear-time engine.
+regex = "1"
+# Path triggers (`resources/**`) matched against changed files. Already used by aai-git.
+globset = { version = "0.4", default-features = false }
+# Free disk space before builds. Already in the lockfile through aai-bridge.
+sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
+# Binding an install pre-approval to the exact command (already in the tree via sqlx).
+sha2 = "0.11"
+
+[dev-dependencies]
+tempfile.workspace = true
+aai-security = { workspace = true, features = ["test-support"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

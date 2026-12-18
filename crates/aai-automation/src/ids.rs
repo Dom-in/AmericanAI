@@ -45,4 +45,6 @@ typed_id!(
     WorkflowId,
     /// One execution of one version of a workflow.
     WorkflowRunId,
+    /// A group of repeated, identical failures of one workflow.
+    IncidentId,
 );

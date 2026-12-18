@@ -3,15 +3,21 @@
 //! Responsibilities are split across the sibling modules:
 //! `install` (fetch → scan → review → approve, integrity, rollback),
 //! `disclosure` (catalogue, load, read), `assign` (scopes and usage),
-//! `sources` (registries) and `builtin` (first-party starter skills).
+//! `sources` (registries), `builtin` (first-party starter skills),
+//! `proposals` and `proposal_approval` (skills learned from reviewed work)
+//! and `curator` (lifecycle upkeep and requirement checks).
 
 mod assign;
 mod builtin;
+mod curator;
 mod disclosure;
 mod install;
+mod proposal_approval;
+mod proposals;
 mod sources;
 
 pub use builtin::{BUILTIN_PACKAGE_ID, BUILTIN_VERSION};
+pub use proposal_approval::INTERRUPTED_APPROVAL;
 
 use crate::error::{SkillError, SkillResult};
 use crate::limits::Limits;
@@ -215,6 +221,17 @@ impl SkillService {
             created_at: row.created_at,
             updated_at: row.updated_at,
         })
+    }
+}
+
+/// How an actor is named in audit entries and proposal records.
+pub(crate) fn actor_label(actor: &aai_security::Actor) -> String {
+    use aai_security::Actor;
+    match actor {
+        Actor::Human(h) => format!("user {}", h.user_id()),
+        Actor::Employee(e) => format!("employee {e}"),
+        Actor::System => "system".into(),
+        Actor::Device(d) => format!("device {d}"),
     }
 }
 

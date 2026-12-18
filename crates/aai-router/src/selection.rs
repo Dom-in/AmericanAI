@@ -100,20 +100,56 @@ impl Candidate {
 pub enum ExclusionReason {
     AccountMissing,
     AccountExcluded,
-    ProviderExcluded { provider: ProviderKind },
+    ProviderExcluded {
+        provider: ProviderKind,
+    },
     ModelExcluded,
-    WrongAccountGroup { required: String },
+    WrongAccountGroup {
+        required: String,
+    },
     NotLocal,
     ModelDisabled,
     ModelUnavailable,
-    MissingCapability { capability: Capability },
-    TierAboveMax { tier: u8, max: u8 },
-    ContextTooSmall { window: u32, needed: u32 },
-    OverCostCap { estimated_usd: f64, cap_usd: f64 },
+    MissingCapability {
+        capability: Capability,
+    },
+    TierAboveMax {
+        tier: u8,
+        max: u8,
+    },
+    ContextTooSmall {
+        window: u32,
+        needed: u32,
+    },
+    OverCostCap {
+        estimated_usd: f64,
+        cap_usd: f64,
+    },
     UnknownPricing,
     AccountDisabled,
-    MonthlyLimitReached { limit_usd: f64, spent_usd: f64 },
-    AccountCoolingDown { until: DateTime<Utc> },
+    MonthlyLimitReached {
+        limit_usd: f64,
+        spent_usd: f64,
+    },
+    AccountCoolingDown {
+        until: DateTime<Utc>,
+    },
+    /// A circuit breaker on this model, its account or its provider is open
+    /// (see [`crate::fallback`]). `until` is `None` when the owner must act.
+    CircuitOpen {
+        scope: crate::fallback::BreakerScope,
+        until: Option<DateTime<Utc>>,
+        cause: crate::fallback::FailureKind,
+        needs_owner: bool,
+    },
+    /// The caller reported this model as already failed for the current work.
+    AlreadyFailed,
+    /// The owner allows only the models in the employee's fallback chain.
+    NotInFallbackChain,
+    /// The employee's candidate filter refused this model (e.g. too weak for the position).
+    NotEligible {
+        reasons: Vec<String>,
+    },
 }
 
 impl fmt::Display for ExclusionReason {
@@ -152,6 +188,29 @@ impl fmt::Display for ExclusionReason {
             }
             Self::AccountCoolingDown { until } => {
                 write!(f, "account in cooldown until {} UTC", until.format("%H:%M"))
+            }
+            Self::CircuitOpen {
+                scope,
+                until,
+                cause,
+                needs_owner,
+            } => match (needs_owner, until) {
+                (true, _) | (false, None) => write!(
+                    f,
+                    "{} paused after {cause}: needs the owner's attention",
+                    scope.as_str()
+                ),
+                (false, Some(until)) => write!(
+                    f,
+                    "{} paused after {cause} until {} UTC",
+                    scope.as_str(),
+                    until.format("%H:%M")
+                ),
+            },
+            Self::AlreadyFailed => write!(f, "already failed for this work"),
+            Self::NotInFallbackChain => write!(f, "not in the employee's fallback chain"),
+            Self::NotEligible { reasons } => {
+                write!(f, "not eligible for this employee: {}", reasons.join("; "))
             }
         }
     }

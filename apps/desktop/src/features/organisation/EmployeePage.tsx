@@ -12,6 +12,9 @@ import { formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useEmployeeProfile, useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { ROLE_LABEL, handoverReasonText } from "@/lib/work";
+import { LessonsPanel } from "./LessonsPanel";
+import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
+import { t as tt } from "@/lib/i18n";
 
 export function EmployeePage() {
   const { employeeId } = useParams();
@@ -20,16 +23,16 @@ export function EmployeePage() {
 
   return (
     <Page
-      title={p ? p.employee.name : "Employee"}
+      title={p ? p.employee.name : tt("org.employee")}
       description={p ? `${p.employee.title} · ${ROLE_LABEL[p.employee.role_kind]} at ${p.company_name}` : undefined}
       actions={
         <Link to="/employees" className="btn btn-ghost">
           <ArrowLeft size={14} aria-hidden />
-          <span>All employees</span>
+          <span>{tt("org.allEmployees")}</span>
         </Link>
       }
     >
-      {profile.error && <ErrorState error={profile.error} title="This employee could not be loaded" onRetry={() => void profile.refetch()} />}
+      {profile.error && <ErrorState error={profile.error} title={tt("org.employeeLoadFailed")} onRetry={() => void profile.refetch()} />}
       {profile.isPending && (
         <div className="panel">
           <Skeleton lines={6} />
@@ -66,10 +69,11 @@ function Profile({ view }: { view: EmployeeProfileView }) {
   });
   const stop = useMutation({
     mutationFn: (runId: string) => api.workStop(runId),
-    onError: (err) => toast("error", "The run could not be stopped", err.message),
+    onError: (err) => toast("error", tt("org.stopFailed"), err.message),
   });
 
   const others = (org.data?.employees ?? []).filter((r) => r.employee.id !== e.id);
+  const names = new Map((org.data?.employees ?? []).map((r) => [r.employee.id, r.employee.name] as const));
 
   return (
     <>
@@ -89,42 +93,42 @@ function Profile({ view }: { view: EmployeeProfileView }) {
             </div>
             <div className="profile-actions">
               <Button size="sm" icon={Pencil} onClick={() => setEditing(true)} disabled={retired}>
-                Edit
+                {tt("common.edit")}
               </Button>
               {e.status === "suspended" || retired ? (
-                <Button size="sm" onClick={() => act.mutate({ what: `${e.name} reinstated`, refused: "The reinstatement was refused", run: () => api.employeeReinstate(e.id) })} busy={act.isPending}>
-                  Reinstate
+                <Button size="sm" onClick={() => act.mutate({ what: tt("org.reinstated", { name: e.name }), refused: tt("org.reinstateRefused"), run: () => api.employeeReinstate(e.id) })} busy={act.isPending}>
+                  {tt("org.reinstate")}
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => act.mutate({ what: `${e.name} suspended`, refused: "The suspension was refused", run: () => api.employeeSetStatus(e.id, "suspended") })} busy={act.isPending}>
-                  Suspend
+                <Button size="sm" onClick={() => act.mutate({ what: tt("org.suspended", { name: e.name }), refused: tt("org.suspendRefused"), run: () => api.employeeSetStatus(e.id, "suspended") })} busy={act.isPending}>
+                  {tt("org.suspend")}
                 </Button>
               )}
               {!retired && (
                 <Button size="sm" variant="danger-quiet" onClick={() => setRetiring(true)}>
-                  Retire
+                  {tt("org.retire")}
                 </Button>
               )}
             </div>
           </div>
           <div className="panel-body">
             <dl className="dl">
-              <dt>Responsible for</dt>
-              <dd className="selectable">{e.description || <span className="muted">Not described</span>}</dd>
-              <dt>Department</dt>
+              <dt>{tt("org.responsibleForShort")}</dt>
+              <dd className="selectable">{e.description || <span className="muted">{tt("org.notDescribed")}</span>}</dd>
+              <dt>{tt("org.department")}</dt>
               <dd>
                 <select
                   className="select select-inline"
-                  aria-label="Department"
+                  aria-label={tt("org.department")}
                   value={e.department_id ?? ""}
                   disabled={retired || act.isPending}
                   onChange={(ev) => {
                     // Read now: by the time the request is sent the control shows the saved value again.
                     const department = ev.target.value || null;
-                    act.mutate({ what: "Department changed", refused: "The department change was refused", run: () => api.employeeMoveDepartment(e.id, department) });
+                    act.mutate({ what: tt("org.departmentChanged"), refused: tt("org.departmentChangeRefused"), run: () => api.employeeMoveDepartment(e.id, department) });
                   }}
                 >
-                  <option value="">None</option>
+                  <option value="">{tt("tasks.none")}</option>
                   {(org.data?.departments ?? []).map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
@@ -132,19 +136,19 @@ function Profile({ view }: { view: EmployeeProfileView }) {
                   ))}
                 </select>
               </dd>
-              <dt>Reports to</dt>
+              <dt>{tt("org.reportsTo")}</dt>
               <dd>
                 <select
                   className="select select-inline"
-                  aria-label="Manager"
+                  aria-label={tt("org.manager")}
                   value={e.manager_id ?? ""}
                   disabled={retired || act.isPending}
                   onChange={(ev) => {
                     const manager = ev.target.value || null;
-                    act.mutate({ what: "Manager changed", refused: "The manager change was refused", run: () => api.employeeChangeManager(e.id, manager) });
+                    act.mutate({ what: tt("org.managerChanged"), refused: tt("org.managerChangeRefused"), run: () => api.employeeChangeManager(e.id, manager) });
                   }}
                 >
-                  <option value="">Nobody</option>
+                  <option value="">{tt("tasks.nobody")}</option>
                   {others.map((r) => (
                     <option key={r.employee.id} value={r.employee.id}>
                       {r.employee.name} ({r.employee.title})
@@ -152,10 +156,10 @@ function Profile({ view }: { view: EmployeeProfileView }) {
                   ))}
                 </select>
               </dd>
-              <dt>Chain of command</dt>
+              <dt>{tt("org.chain")}</dt>
               <dd>
                 {view.chain_of_command.length === 0 ? (
-                  <span className="muted">Top of the company</span>
+                  <span className="muted">{tt("org.topOfCompany")}</span>
                 ) : (
                   view.chain_of_command.map((m, i) => (
                     <span key={m.id}>
@@ -167,10 +171,10 @@ function Profile({ view }: { view: EmployeeProfileView }) {
                   ))
                 )}
               </dd>
-              <dt>Direct reports</dt>
+              <dt>{tt("org.directReports")}</dt>
               <dd>
                 {view.direct_reports.length === 0 ? (
-                  <span className="muted">None</span>
+                  <span className="muted">{tt("tasks.none")}</span>
                 ) : (
                   view.direct_reports.map((m, i) => (
                     <span key={m.id}>
@@ -182,36 +186,36 @@ function Profile({ view }: { view: EmployeeProfileView }) {
                   ))
                 )}
               </dd>
-              <dt>Hired</dt>
+              <dt>{tt("org.hiredLabel")}</dt>
               <dd>{formatDateTime(e.created_at)}</dd>
-              <dt>Last active</dt>
-              <dd>{e.last_active_at ? formatRelative(e.last_active_at) : <span className="muted">Never</span>}</dd>
+              <dt>{tt("org.lastActive")}</dt>
+              <dd>{e.last_active_at ? formatRelative(e.last_active_at) : <span className="muted">{tt("org.never")}</span>}</dd>
             </dl>
           </div>
         </section>
 
         <section className="panel">
           <header className="panel-head">
-            <h2>Abilities</h2>
+            <h2>{tt("org.abilities")}</h2>
           </header>
           <div className="panel-body">
             <dl className="dl">
-              <dt>Skills</dt>
+              <dt>{tt("org.skills")}</dt>
               <dd className="chip-row">
                 {e.profile.skills.length === 0 ? (
-                  <span className="muted">None recorded</span>
+                  <span className="muted">{tt("org.noneRecorded")}</span>
                 ) : (
                   e.profile.skills.map((s) => (
-                    <span key={s.name} className="tag" title={`Level ${s.level} of 5`}>
+                    <span key={s.name} className="tag" title={tt("org.levelOf5", { level: s.level })}>
                       {s.name} <span className="faint num">{s.level}</span>
                     </span>
                   ))
                 )}
               </dd>
-              <dt>Responsibilities</dt>
+              <dt>{tt("org.responsibilities")}</dt>
               <dd>
                 {e.profile.responsibilities.length === 0 ? (
-                  <span className="muted">None recorded</span>
+                  <span className="muted">{tt("org.noneRecorded")}</span>
                 ) : (
                   <ul className="plain-list">
                     {e.profile.responsibilities.map((r) => (
@@ -220,14 +224,14 @@ function Profile({ view }: { view: EmployeeProfileView }) {
                   </ul>
                 )}
               </dd>
-              <dt>May decide alone</dt>
+              <dt>{tt("org.mayDecide")}</dt>
               <dd>
-                <RiskMark risk={e.profile.decision_authority} /> <span className="muted">and below; anything riskier asks you</span>
+                <RiskMark risk={e.profile.decision_authority} /> <span className="muted">{tt("org.andBelow")}</span>
               </dd>
-              <dt>Tools</dt>
+              <dt>{tt("org.tools")}</dt>
               <dd className="chip-row">
                 {view.effective_tools.length === 0 ? (
-                  <span className="muted">No tools granted</span>
+                  <span className="muted">{tt("org.noTools")}</span>
                 ) : (
                   view.effective_tools.map((t) => (
                     <span key={t} className="tag mono">
@@ -237,24 +241,24 @@ function Profile({ view }: { view: EmployeeProfileView }) {
                 )}
                 {view.unbacked_tools.length > 0 && (
                   <span className="muted">
-                    Not available in this version: <span className="mono">{view.unbacked_tools.join(", ")}</span>
+                    {tt("org.notInVersion")} <span className="mono">{view.unbacked_tools.join(", ")}</span>
                   </span>
                 )}
               </dd>
-              <dt>Model policy</dt>
+              <dt>{tt("org.modelPolicy")}</dt>
               <dd>
-                Tier {e.profile.model_policy.preferred_tier} preferred
-                {e.profile.model_policy.requires_tools ? " · needs tool use" : ""}
-                {e.profile.model_policy.requires_vision ? " · needs vision" : ""}
-                {e.profile.model_policy.allow_local_only ? " · local models only" : ""}
-                {e.profile.model_policy.preferred_models.length > 0 ? ` · prefers ${e.profile.model_policy.preferred_models.join(", ")}` : ""}
+                {tt("org.tierPreferred", { tier: e.profile.model_policy.preferred_tier })}
+                {e.profile.model_policy.requires_tools ? ` · ${tt("org.needsTools")}` : ""}
+                {e.profile.model_policy.requires_vision ? ` · ${tt("org.needsVision")}` : ""}
+                {e.profile.model_policy.allow_local_only ? ` · ${tt("org.localOnly")}` : ""}
+                {e.profile.model_policy.preferred_models.length > 0 ? ` · ${tt("org.prefers", { list: e.profile.model_policy.preferred_models.join(", ") })}` : ""}
               </dd>
               {view.workload && (
                 <>
-                  <dt>Workload</dt>
+                  <dt>{tt("org.workload")}</dt>
                   <dd className="num">
-                    {view.workload.active} active · {view.workload.completed} completed · {view.workload.failed} failed
-                    {view.workload.overdue > 0 ? ` · ${view.workload.overdue} overdue` : ""}
+                    {tt("org.workloadLine", { active: view.workload.active, completed: view.workload.completed, failed: view.workload.failed })}
+                    {view.workload.overdue > 0 ? ` · ${tt("org.overdue", { n: view.workload.overdue })}` : ""}
                   </dd>
                 </>
               )}
@@ -263,10 +267,10 @@ function Profile({ view }: { view: EmployeeProfileView }) {
         </section>
       </div>
 
-      <Panel title="Runs" flush>
+      <Panel title={tt("tasks.runs")} flush>
         {view.recent_runs.length === 0 && !view.current_run ? (
-          <EmptyState compact title="No runs yet">
-            <p>A run starts when you choose Start work on a task assigned to {e.name}.</p>
+          <EmptyState compact title={tt("org.noRuns")}>
+            <p>{tt("org.noRunsBody", { name: e.name })}</p>
           </EmptyState>
         ) : (
           <ul className="run-list">
@@ -277,9 +281,9 @@ function Profile({ view }: { view: EmployeeProfileView }) {
         )}
       </Panel>
 
-      <Panel title="Open tasks" flush>
+      <Panel title={tt("org.openTasks")} flush>
         {view.open_tasks.length === 0 ? (
-          <EmptyState compact title="No open tasks" />
+          <EmptyState compact title={tt("org.noOpenTasks")} />
         ) : (
           <ul className="link-list">
             {view.open_tasks.map((t) => (
@@ -289,8 +293,12 @@ function Profile({ view }: { view: EmployeeProfileView }) {
         )}
       </Panel>
 
+      <LessonsPanel employeeId={e.id} name={e.name} names={names} />
+
+      {!retired && <ExtensionGrantsPanel companyId={e.company_id} employeeId={e.id} name={e.name} />}
+
       {view.handovers.length > 0 && (
-        <Panel title="Handovers" flush>
+        <Panel title={tt("org.handovers")} flush>
           <ul className="fact-list">
             {view.handovers.map((h) => (
               <li key={`${h.run_id}-${h.at}`}>
@@ -299,12 +307,12 @@ function Profile({ view }: { view: EmployeeProfileView }) {
                   {h.from_model ? (
                     <>
                       {" "}
-                      from <span className="mono">{h.from_model.model_id}</span>
+                      {tt("org.from")} <span className="mono">{h.from_model.model_id}</span>
                     </>
                   ) : null}
                 </span>
                 <span className="faint num">
-                  step {h.steps_taken} · {formatRelative(h.at)}
+                  {tt("ui.step", { n: h.steps_taken })} · {formatRelative(h.at)}
                 </span>
               </li>
             ))}
@@ -313,7 +321,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
       )}
 
       {view.recent_tool_calls.length > 0 && (
-        <Panel title="Recent tool calls" flush>
+        <Panel title={tt("org.recentToolCalls")} flush>
           <ul className="fact-list">
             {view.recent_tool_calls.map((c) => (
               <li key={c.id}>
@@ -333,13 +341,13 @@ function Profile({ view }: { view: EmployeeProfileView }) {
       <ConfirmDialog
         open={retiring}
         onClose={() => setRetiring(false)}
-        onConfirm={() => act.mutate({ what: `${e.name} retired`, refused: "The retirement was refused", run: () => api.employeeRetire(e.id) })}
-        title={`Retire ${e.name}?`}
-        confirmLabel="Retire"
+        onConfirm={() => act.mutate({ what: tt("org.retired", { name: e.name }), refused: tt("org.retireRefused"), run: () => api.employeeRetire(e.id) })}
+        title={tt("org.retireTitle", { name: e.name })}
+        confirmLabel={tt("org.retire")}
         danger
         busy={act.isPending}
       >
-        <p>They stop taking work and leave the org chart. Their history stays, and you can reinstate them later.</p>
+        <p>{tt("org.retireBody")}</p>
       </ConfirmDialog>
     </>
   );
@@ -354,7 +362,7 @@ function EditEmployeeDialog({ employee, onClose }: { employee: Employee; onClose
     mutationFn: () => api.employeeUpdate(employee.id, { name: name.trim(), title: title.trim(), description: description.trim() }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: queryKeys.org });
-      toast("success", "Employee updated");
+      toast("success", tt("org.employeeUpdated"));
       onClose();
     },
   });
@@ -362,14 +370,14 @@ function EditEmployeeDialog({ employee, onClose }: { employee: Employee; onClose
     <Dialog
       open
       onClose={onClose}
-      title={`Edit ${employee.name}`}
+      title={tt("org.editEmployee", { name: employee.name })}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tt("common.cancel")}
           </Button>
           <Button variant="primary" type="submit" form="edit-employee" busy={save.isPending}>
-            Save
+            {tt("common.save")}
           </Button>
         </>
       }
@@ -383,13 +391,13 @@ function EditEmployeeDialog({ employee, onClose }: { employee: Employee; onClose
         }}
       >
         <div className="form-row">
-          <Field label="Name">{(p) => <input className="input" value={name} onChange={(e) => setName(e.target.value)} {...p} />}</Field>
-          <Field label="Job title">{(p) => <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} {...p} />}</Field>
+          <Field label={tt("org.name")}>{(p) => <input className="input" value={name} onChange={(e) => setName(e.target.value)} {...p} />}</Field>
+          <Field label={tt("org.jobTitle")}>{(p) => <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} {...p} />}</Field>
         </div>
-        <Field label="What they are responsible for" optional>
+        <Field label={tt("org.responsibleFor")} optional>
           {(p) => <textarea className="textarea" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} {...p} />}
         </Field>
-        {save.error && <ErrorState compact error={save.error} title="The change was refused" />}
+        {save.error && <ErrorState compact error={save.error} title={tt("org.changeRefused")} />}
       </form>
     </Dialog>
   );

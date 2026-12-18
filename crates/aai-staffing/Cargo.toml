@@ -1,0 +1,29 @@
+[package]
+name = "aai-staffing"
+description = "AmericanAI staffing: model tiers, position requirements, eligibility, fallback chain proposals and per-employee chain storage."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# Human actor type: tiers, requirements, overrides and chains are owner-only changes.
+aai-security.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+# Override record ids (UUIDv7, same scheme as aai-core ids).
+uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+# MemoryKeyProvider, to obtain a real human session in tests.
+aai-security = { workspace = true, features = ["test-support"] }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

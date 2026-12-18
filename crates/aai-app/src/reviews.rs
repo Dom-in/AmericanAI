@@ -7,6 +7,7 @@
 //! task changes. An AI employee or the system is refused.
 
 use crate::AppCore;
+use crate::learning::ReviewOutcome;
 use aai_core::id::TaskId;
 use aai_core::{CoreError, CoreResult};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
@@ -93,6 +94,12 @@ impl AppCore {
             });
         }
         let done = tasks.complete(task_id, result).await?.task;
+        self.learn_from_review(
+            aai_tasks::Actor::Owner,
+            task_id,
+            ReviewOutcome::Accepted { note: None },
+        )
+        .await;
         if let Some(run) = self.engine.store().list_for_task(task_id).await?.pop() {
             self.record_task_outcome(&done, &run, true).await;
         }
@@ -172,6 +179,15 @@ impl AppCore {
                 },
             )
             .await?;
+        // Learned before the work restarts, so the next attempt is given the lesson.
+        self.learn_from_review(
+            aai_tasks::Actor::Owner,
+            task_id,
+            ReviewOutcome::SentBack {
+                feedback: feedback.to_string(),
+            },
+        )
+        .await;
         if let Some(run) = self.engine.store().list_for_task(task_id).await?.pop() {
             self.record_task_outcome(&updated, &run, false).await;
         }

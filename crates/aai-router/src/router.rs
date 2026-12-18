@@ -17,12 +17,17 @@
 //!      context length, first retry once with a trimmed conversation.
 //!    * **Fatal** (the request itself is invalid): stop immediately. Another
 //!      model would reject it too.
-//! 4. A global attempt cap and an overall deadline bound the whole loop.
+//! 4. When a candidate is given up for availability reasons (transient
+//!    failures that outlasted their retries, credentials, quota), it is rested
+//!    in a router cooldown (see [`crate::fallback`]) and the remaining
+//!    candidates serving the *same model on another account of the same
+//!    provider* move to the front: accounts rotate before the model changes.
+//! 5. A global attempt cap and an overall deadline bound the whole loop.
 //!
 //! The same provider-neutral `ChatRequest` is sent to each candidate, so a
 //! fallback carries the entire conversation with it. The gateway persists
-//! account cooldowns, so an account that just failed is filtered out of later
-//! requests until its cooldown expires.
+//! account cooldowns and the router persists model cooldowns, so a candidate
+//! that just failed is filtered out of later requests until both expire.
 //!
 //! # Streaming
 //!
@@ -35,11 +40,13 @@
 use crate::clock::{Clock, Sleeper, SystemClock, TokioSleeper};
 use crate::context::{FittedRequest, fit_request};
 use crate::error::{ExhaustedReason, RouterError};
+use crate::fallback::{
+    AllowAll, BreakerConfig, BreakerStore, CandidateFilter, CostCatalog, FailureKind,
+    FailureReport, StateStore, prefer_same_model,
+};
 use crate::policy::PolicyStore;
 use crate::request::{ModelRef, Requirements, RoutingRequest};
-use crate::selection::{
-    Candidate, Exclusion, NoRoute, Selection, SelectionConfig, Snapshot, select_candidates,
-};
+use crate::selection::{Candidate, Exclusion, NoRoute, Selection, SelectionConfig, Snapshot};
 use crate::stats::{ModelStats, RequestOutcome, StatsRepo};
 use aai_core::id::AccountId;
 use aai_core::{Event, EventBus, EventKind};
@@ -82,6 +89,9 @@ pub struct RouterConfig {
     /// window, whichever is smaller) and retried once.
     pub context_shrink_factor: f64,
     pub selection: SelectionConfig,
+    /// Circuit breakers per model, account and provider (see [`crate::fallback`]).
+    #[serde(default)]
+    pub breaker: BreakerConfig,
 }
 
 impl Default for RouterConfig {
@@ -96,6 +106,7 @@ impl Default for RouterConfig {
             deadline: Duration::from_secs(120),
             context_shrink_factor: 0.75,
             selection: SelectionConfig::default(),
+            breaker: BreakerConfig::default(),
         }
     }
 }
@@ -182,6 +193,11 @@ pub struct Router {
     gateway: Gateway,
     stats: StatsRepo,
     policies: PolicyStore,
+    pub(crate) breakers: BreakerStore,
+    pub(crate) states: StateStore,
+    pub(crate) settings: aai_storage::Settings,
+    pub(crate) filter: Arc<dyn CandidateFilter>,
+    pub(crate) cost_catalog: Option<Arc<dyn CostCatalog>>,
     bus: EventBus,
     config: Arc<RouterConfig>,
     clock: Arc<dyn Clock>,
@@ -227,6 +243,11 @@ impl Router {
             gateway,
             stats: StatsRepo::new(db.pool().clone()),
             policies: PolicyStore::new(db.settings()),
+            breakers: BreakerStore::new(db.pool().clone()),
+            states: StateStore::new(db.pool().clone()),
+            settings: db.settings(),
+            filter: Arc::new(AllowAll),
+            cost_catalog: None,
             bus,
             config: Arc::new(RouterConfig::default()),
             clock: Arc::new(SystemClock),
@@ -257,6 +278,15 @@ impl Router {
 
     pub fn gateway(&self) -> &Gateway {
         &self.gateway
+    }
+
+    pub(crate) fn bus(&self) -> &EventBus {
+        &self.bus
+    }
+
+    /// The injected clock's current time.
+    pub(crate) fn now(&self) -> DateTime<Utc> {
+        self.clock.now()
     }
 
     /// Built-in and custom routing policies.
@@ -335,18 +365,13 @@ impl Router {
         })
     }
 
+    /// Selection with router cooldowns applied.
     async fn select(
         &self,
         request: &RoutingRequest,
         streaming: bool,
     ) -> Result<Selection, RouterError> {
-        let snapshot = self.snapshot(&request.normalized_task_kind()).await?;
-        Ok(select_candidates(
-            request,
-            streaming,
-            &snapshot,
-            &self.config.selection,
-        ))
+        Ok(self.routed_selection(request, streaming).await?.selection)
     }
 
     /// Which model would serve this request and why, without sending anything.
@@ -500,9 +525,10 @@ impl Router {
             ));
         }
         let cfg = &*self.config;
-        let selection = self.select(request, mode == Mode::Stream).await?;
-        let requirements = selection.requirements.clone();
-        let candidates = selection.into_candidates()?;
+        let routed = self.routed_selection(request, mode == Mode::Stream).await?;
+        let breakers = routed.breakers;
+        let requirements = routed.selection.requirements.clone();
+        let mut queue = routed.selection.into_candidates()?;
 
         // A deadline too large to represent means "no deadline".
         let deadline = chrono::Duration::from_std(cfg.deadline)
@@ -515,8 +541,19 @@ impl Router {
         let mut pending: Option<PendingFallback> = None;
         let mut last_error: Option<String> = None;
 
-        for candidate in &candidates {
+        let mut next = 0;
+        while next < queue.len() {
+            let candidate = &queue[next].clone();
+            next += 1;
             if skipped_accounts.contains(&candidate.account_id) {
+                continue;
+            }
+            // A half-open breaker lets a bounded number of real requests through.
+            if self
+                .claim_trials(candidate, &breakers, self.clock.now())
+                .await?
+                .is_some()
+            {
                 continue;
             }
             let model = candidate.model_ref();
@@ -613,6 +650,7 @@ impl Router {
                             omitted_messages: omitted,
                             retry_after_ms: None,
                         });
+                        self.note_success(candidate, &breakers).await;
                         return Ok(Routed {
                             sent,
                             candidate: candidate.clone(),
@@ -631,6 +669,7 @@ impl Router {
                         attempts.push(failed("gateway", message.clone(), None));
                         last_error = Some(message.clone());
                         skipped_accounts.insert(candidate.account_id);
+                        prefer_same_model(&mut queue[next..], candidate);
                         pending = Some(fail_over("gateway", message));
                         break;
                     }
@@ -677,6 +716,13 @@ impl Router {
                             }
                         }
                     }
+                }
+                // Count it against the breakers; on an account problem let
+                // another account serve the same model next.
+                let report = FailureReport::from(&error);
+                self.note_failure(candidate, &report).await;
+                if FailureKind::rotates_account(report.kind) {
+                    prefer_same_model(&mut queue[next..], candidate);
                 }
                 pending = Some(fail_over(error.kind(), error.to_string()));
                 break;
@@ -854,7 +900,7 @@ fn month_start(now: DateTime<Utc>) -> DateTime<Utc> {
 /// A pseudo-random number in `0.0..1.0` for backoff jitter. Jitter only needs
 /// to de-synchronise retries, so the standard library's randomly seeded hasher
 /// is enough and no RNG dependency is pulled in.
-fn random_unit() -> f64 {
+pub(crate) fn random_unit() -> f64 {
     let bits = std::collections::hash_map::RandomState::new()
         .build_hasher()
         .finish();

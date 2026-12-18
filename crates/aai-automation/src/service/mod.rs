@@ -8,9 +8,13 @@
 //!   with rate caps, concurrency policy, de-duplication and loop protection;
 //! * `engine.rs` — executing a run step by step, durably; approvals; recovery;
 //! * `scheduler.rs` — `tick`, the background loop and the schedule calendar;
-//! * `webhook.rs` — the pure webhook request handler.
+//! * `webhook.rs` — the pure webhook request handler;
+//! * `gate.rs` — holds, pre-checks, daily model-run caps, health bookkeeping;
+//! * `health.rs` — the health API (summary, incidents, acknowledgement).
 
 mod engine;
+mod gate;
+mod health;
 mod scheduler;
 mod trigger;
 mod webhook;
@@ -22,8 +26,11 @@ pub use trigger::{EventDispatch, Signal, SkipReason, TriggerOutcome};
 use crate::action::{ActionCatalog, ActionExecutor, EmergencyStop, NoSecrets, SecretLookup};
 use crate::clock::{Clock, SystemClock};
 use crate::error::{AutomationError, AutomationResult};
+use crate::gate_store::GateStore;
+use crate::health_store::HealthStore;
 use crate::ids::{WorkflowId, WorkflowRunId};
 use crate::model::{Trigger, Workflow, WorkflowRun, WorkflowSpec};
+use crate::precheck::{CheckProbe, NoProbes};
 use crate::store::{Page, RunFilter, Store, WorkflowFilter, WorkflowStats};
 use crate::validate::{self, Severity, ValidationProblem};
 use crate::webhook::generate_token;
@@ -65,6 +72,23 @@ pub struct EngineConfig {
     /// examines when it starts, to catch an event that arrived just before it
     /// began waiting. 0 disables the lookback.
     pub event_lookback: i64,
+    /// Model runs per calendar day for automations that set no
+    /// `max_model_runs_per_day`. Only unprompted runs are refused.
+    pub default_max_model_runs_per_day: Option<u32>,
+    /// Model runs per calendar day across one company's automations, for
+    /// companies without their own setting (`set_company_model_cap`).
+    pub default_company_max_model_runs_per_day: Option<u32>,
+    /// Time zone whose midnight starts a new counting day for the caps.
+    /// Set it to the owner's zone.
+    pub day_zone: chrono_tz::Tz,
+    /// Longest a pre-check may take before it counts as failed.
+    pub pre_check_timeout: std::time::Duration,
+    /// Wait after the first failed pre-check; doubled per further failure.
+    pub pre_check_backoff_initial: chrono::Duration,
+    /// Longest wait between failed pre-checks.
+    pub pre_check_backoff_max: chrono::Duration,
+    /// Failed runs in a row after which an automation needs attention.
+    pub attention_after_failures: u32,
 }
 
 impl Default for EngineConfig {
@@ -81,6 +105,13 @@ impl Default for EngineConfig {
             max_idle: std::time::Duration::from_secs(30),
             dedup_retention: chrono::Duration::days(30),
             event_lookback: 500,
+            default_max_model_runs_per_day: Some(48),
+            default_company_max_model_runs_per_day: None,
+            day_zone: chrono_tz::UTC,
+            pre_check_timeout: std::time::Duration::from_secs(30),
+            pre_check_backoff_initial: chrono::Duration::minutes(15),
+            pre_check_backoff_max: chrono::Duration::hours(4),
+            attention_after_failures: 3,
         }
     }
 }
@@ -88,6 +119,9 @@ impl Default for EngineConfig {
 pub(crate) struct Inner {
     pub db: Db,
     pub store: Store,
+    pub health: HealthStore,
+    pub gates: GateStore,
+    pub probe: Arc<dyn CheckProbe>,
     pub bus: EventBus,
     pub catalog: ActionCatalog,
     pub executor: Arc<dyn ActionExecutor>,
@@ -114,10 +148,18 @@ pub struct AutomationServiceBuilder {
     secrets: Arc<dyn SecretLookup>,
     clock: Arc<dyn Clock>,
     estop: Arc<dyn EmergencyStop>,
+    probe: Arc<dyn CheckProbe>,
     config: EngineConfig,
 }
 
 impl AutomationServiceBuilder {
+    /// The application's pre-check probes (feeds, APIs, repositories).
+    /// Without one, `probe` pre-checks fail visibly.
+    pub fn probe(mut self, probe: Arc<dyn CheckProbe>) -> Self {
+        self.probe = probe;
+        self
+    }
+
     /// The catalog of actions workflows may use. Shared: actions registered
     /// later through any clone are visible to the service.
     pub fn catalog(mut self, catalog: ActionCatalog) -> Self {
@@ -151,6 +193,9 @@ impl AutomationServiceBuilder {
         AutomationService {
             inner: Arc::new(Inner {
                 store: Store::new(self.db.pool().clone()),
+                health: HealthStore::new(self.db.pool().clone()),
+                gates: GateStore::new(self.db.pool().clone()),
+                probe: self.probe,
                 db: self.db,
                 bus: self.bus,
                 catalog: self.catalog,
@@ -189,6 +234,7 @@ impl AutomationService {
             secrets: Arc::new(NoSecrets),
             clock: Arc::new(SystemClock),
             estop: Arc::new(AtomicBool::new(false)),
+            probe: Arc::new(NoProbes),
             config: EngineConfig::default(),
         }
     }
@@ -440,6 +486,18 @@ impl AutomationService {
         let mut spec = template.spec;
         spec.company = company;
         spec.enabled = false;
+        self.create(spec).await
+    }
+
+    /// Save a definition that came from elsewhere (a shared or marketplace
+    /// template, an export of another installation). It always starts
+    /// paused, whatever it says, and a webhook trigger gets a fresh token:
+    /// the imported one is somebody else's secret URL.
+    pub async fn import(&self, mut spec: WorkflowSpec) -> AutomationResult<Workflow> {
+        spec.enabled = false;
+        if let Trigger::Webhook { token, .. } = &mut spec.trigger {
+            token.clear();
+        }
         self.create(spec).await
     }
 

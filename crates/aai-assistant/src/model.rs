@@ -36,6 +36,8 @@ macro_rules! local_id {
     )*};
 }
 
+pub(crate) use local_id;
+
 local_id!(
     /// A conversation between the owner and the main assistant.
     ConversationId,
@@ -75,6 +77,8 @@ macro_rules! str_enum {
         }
     };
 }
+
+pub(crate) use str_enum;
 
 str_enum!(
     /// Who wrote a message.

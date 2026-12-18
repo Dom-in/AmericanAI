@@ -6,6 +6,7 @@
  * is named beside it. Nothing else in the app calls `invoke` directly.
  */
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
+import type { ActivityNames } from "./activity";
 
 export type Uuid = string;
 /** RFC 3339 UTC timestamp, as chrono serialises `DateTime<Utc>`. */
@@ -23,7 +24,9 @@ export type ErrorCode =
   | "approval_required"
   | "storage"
   | "provider"
-  | "internal";
+  | "internal"
+  /** src-tauri ApiError::not_connected: the command exists but its subsystem is not wired yet. */
+  | "not_connected";
 
 /** aai-gateway `ProviderError::kind()`, plus kinds added by aai-app's chat service. */
 export type FailureKind =
@@ -104,29 +107,63 @@ export async function call<T>(command: string, args?: Record<string, unknown>): 
 
 // ---- provider catalogue (aai-gateway/src/catalog.rs) -----------------------
 
-export type ProviderKind =
-  | "anthropic"
-  | "open_ai"
-  | "gemini"
-  | "xai"
-  | "deep_seek"
-  | "mistral"
-  | "open_router"
-  | "together"
-  | "fireworks"
-  | "groq"
-  | "perplexity"
-  | "cohere"
-  | "hugging_face"
-  | "ollama"
-  | "lm_studio"
-  | "llama_cpp"
-  | "local_ai"
-  | "vllm"
-  | "custom"
-  | "mock";
+/**
+ * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (45 kinds).
+ * The type stays open: a newer backend may send a kind this build does not list.
+ */
+export const KNOWN_PROVIDER_KINDS = [
+  "anthropic",
+  "open_ai",
+  "gemini",
+  "xai",
+  "deep_seek",
+  "mistral",
+  "open_router",
+  "together",
+  "fireworks",
+  "groq",
+  "perplexity",
+  "cohere",
+  "hugging_face",
+  "ollama",
+  "lm_studio",
+  "llama_cpp",
+  "local_ai",
+  "vllm",
+  "custom",
+  "mock",
+  "azure_foundry",
+  "ai21",
+  "bedrock",
+  "watsonx",
+  "nvidia_nim",
+  "nvidia_nim_self_hosted",
+  "cerebras",
+  "deepinfra",
+  "novita",
+  "sambanova",
+  "hyperbolic",
+  "siliconflow",
+  "baidu_qianfan",
+  "alibaba_model_studio",
+  "tencent_hunyuan",
+  "zai",
+  "moonshot",
+  "minimax",
+  "aiml_api",
+  "vercel_ai_gateway",
+  "litellm",
+  "cloudflare_workers_ai",
+  "baseten",
+  "jan",
+  "gpt4all",
+] as const;
 
-export type Protocol = "open_ai_chat" | "anthropic_messages" | "ollama" | "mock";
+export type KnownProviderKind = (typeof KNOWN_PROVIDER_KINDS)[number];
+export type ProviderKind = KnownProviderKind | (string & {});
+
+/** aai-gateway `Protocol`; open for the same reason. */
+export type Protocol = "open_ai_chat" | "anthropic_messages" | "ollama" | "bedrock" | "watsonx" | "mock" | (string & {});
 
 export interface ProviderDescriptor {
   kind: ProviderKind;
@@ -454,6 +491,27 @@ export const EVENT_KINDS = [
   "workflow_completed",
   "workflow_failed",
   "notification_created",
+  "budget_warning",
+  "budget_blocked",
+  "budget_incident_resolved",
+  "work_paused",
+  "work_resumed",
+  "grant_created",
+  "grant_revoked",
+  "catalog_models_added",
+  "staffing_changed",
+  "boss_proposal_created",
+  "staff_proposal_created",
+  "files_restored",
+  "repo_synced",
+  "repo_sync_conflict",
+  "ci_status_changed",
+  "project_detected",
+  "prereq_missing_changed",
+  "prereq_install_status",
+  "external_agent_status_changed",
+  "owner_link_status_changed",
+  "checkup_completed",
 ] as const;
 
 /** Kinds this build knows. The backend enum grows; unknown kinds still display (see `AppEvent.kind`). */
@@ -478,11 +536,20 @@ export interface ActivityQuery {
   before?: ActivityCursor | null;
   /** Empty means every kind. */
   kinds?: EventKind[];
+  /** Events about this company, its employees or its tasks. */
+  company?: CompanyId | null;
+  /** Events naming this employee as subject or assignee. */
+  employee?: EmployeeId | null;
+  task?: TaskId | null;
+  /** Inclusive lower bound on the event time. */
+  since?: IsoDateTime | null;
 }
 
 export interface ActivityPage {
   events: AppEvent[];
   next: ActivityCursor | null;
+  /** aai-app `ActivityNames` (mirrored in `lib/activity.ts`). */
+  names: ActivityNames;
 }
 
 // ---- organisation (aai-org: model/*.rs, hierarchy.rs, templates/mod.rs) -----

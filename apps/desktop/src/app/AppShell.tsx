@@ -1,19 +1,33 @@
 import { OctagonX } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type MouseEvent } from "react";
 import { Outlet, useNavigate } from "react-router";
+import { Announcer } from "@/components/Announcer";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Toasts } from "@/components/Toasts";
 import { Button } from "@/components/ui";
+import { focusProgrammatically } from "@/lib/focusReturn";
 import { useEmergencyStop, usePreferenceState, useSetEmergencyStop } from "@/lib/queries";
 import { useAppActions } from "./actions";
 import { AuditBanner } from "./AuditBanner";
 import { CommandPalette } from "./CommandPalette";
+import { useIdleLock } from "./idle";
+import { useRouteFocus } from "./routeFocus";
 import { useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
+import { useT } from "@/lib/i18n";
+
+/** Moves focus to the page heading (or the main region) without changing the URL hash. */
+function skipToMain(e: MouseEvent<HTMLAnchorElement>) {
+  e.preventDefault();
+  const main = document.getElementById("main");
+  const target = main?.querySelector<HTMLElement>("h1") ?? main;
+  if (target) focusProgrammatically(target);
+}
 
 export function AppShell() {
+  const t = useT();
   const navigate = useNavigate();
   const { preferences, update } = usePreferenceState();
   const actions = useAppActions();
@@ -21,6 +35,8 @@ export function AppShell() {
   const setStop = useSetEmergencyStop();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [confirmResume, setConfirmResume] = useState(false);
+  useIdleLock();
+  useRouteFocus("main");
 
   const engaged = stop.data?.engaged ?? false;
   const toggleSidebar = useCallback(() => update({ nav_collapsed: !preferences.nav_collapsed }), [update, preferences.nav_collapsed]);
@@ -30,18 +46,21 @@ export function AppShell() {
 
   const shortcuts = useMemo(
     () => [
-      { combo: "Ctrl+K", description: "Command palette", run: () => setPaletteOpen((o) => !o) },
-      { combo: "Ctrl+N", description: "New conversation", run: () => void actions.newConversation() },
-      { combo: "Ctrl+B", description: "Show or hide the section list", run: toggleSidebar },
-      { combo: "Ctrl+,", description: "Settings", run: () => navigate("/settings") },
-      { combo: "Ctrl+Shift+E", description: "Emergency stop", run: engageStop },
+      { combo: "Ctrl+K", description: t("app.cmdPalette"), run: () => setPaletteOpen((o) => !o) },
+      { combo: "Ctrl+N", description: t("app.newConversation"), run: () => void actions.newConversation() },
+      { combo: "Ctrl+B", description: t("app.toggleSectionList"), run: toggleSidebar },
+      { combo: "Ctrl+,", description: t("app.settings"), run: () => navigate("/settings") },
+      { combo: "Ctrl+Shift+E", description: t("app.emergencyStop"), run: engageStop, inDialogs: true },
     ],
-    [actions, toggleSidebar, navigate, engageStop],
+    [actions, toggleSidebar, navigate, engageStop, t],
   );
   useShortcuts(shortcuts);
 
   return (
     <div className="app" data-stopped={engaged || undefined}>
+      <a href="#main" className="skip-link" onClick={skipToMain}>
+        {t("app.skipToContent")}
+      </a>
       <TitleBar
         onOpenPalette={() => setPaletteOpen(true)}
         stopState={stop.data}
@@ -51,15 +70,15 @@ export function AppShell() {
       />
       <div className="app-body">
         <Sidebar collapsed={preferences.nav_collapsed} onToggle={toggleSidebar} pinned={preferences.pinned} onPinnedChange={(pinned) => update({ pinned })} />
-        <main className="app-main">
+        <main className="app-main" id="main">
           {engaged && (
-            <div className="stop-banner" role="alert">
+            <div className="stop-banner">
               <OctagonX size={16} aria-hidden />
               <div>
-                <strong>Emergency stop is engaged.</strong> No model requests are being sent and no tools run. Replies that were generating have been halted; employees that were working are paused.
+                <strong>{t("app.stopEngaged")}</strong> {t("app.stopEngagedDetail")}
               </div>
               <Button size="sm" onClick={requestResume}>
-                Release stop
+                {t("app.releaseStop")}
               </Button>
             </div>
           )}
@@ -82,13 +101,14 @@ export function AppShell() {
         open={confirmResume}
         onClose={() => setConfirmResume(false)}
         onConfirm={() => setStop.mutate(false, { onSettled: () => setConfirmResume(false) })}
-        title="Release the emergency stop?"
-        confirmLabel="Release stop"
+        title={t("app.releaseStopTitle")}
+        confirmLabel={t("app.releaseStop")}
         busy={setStop.isPending}
       >
-        <p>Model requests and tools will be allowed again. Replies that were halted are not restarted; you can regenerate them from the conversation. Paused employees continue when you resume them from Agents.</p>
+        <p>{t("app.releaseStopBody")}</p>
       </ConfirmDialog>
       <Toasts />
+      <Announcer />
     </div>
   );
 }

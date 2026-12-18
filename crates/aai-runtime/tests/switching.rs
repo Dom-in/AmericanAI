@@ -235,6 +235,7 @@ impl ToolExecutor for Tools {
                 is_error: false,
                 files_modified: vec![arguments["path"].as_str().unwrap_or("?").to_string()],
                 held_for_approval: None,
+                cancelled: false,
             },
             "publish" => ToolOutput::ok("published v1.0.0"),
             _ => ToolOutput::error("unknown tool"),

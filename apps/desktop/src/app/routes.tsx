@@ -1,53 +1,70 @@
 /**
  * Routes for areas that are live. Planned areas get their route from the
  * navigation registry (`nav.ts`) and render `PlannedPage`.
+ *
+ * Only the home screen is in the startup bundle. Every other page is its own
+ * chunk, loaded the first time it is opened (from disk, so it is quick).
  */
-import type { ReactElement } from "react";
-import { AgentsPage, RunPage } from "@/features/agents/AgentsPage";
-import { CompaniesPage } from "@/features/companies/CompaniesPage";
-import { EmployeePage } from "@/features/organisation/EmployeePage";
-import { DepartmentsPage, OrgPage } from "@/features/organisation/OrgPage";
-import { PlanningPage } from "@/features/planning/PlanningPage";
-import { PlanSessionPage } from "@/features/planning/PlanSessionPage";
-import { ProjectPage } from "@/features/projects/ProjectPage";
-import { ProjectsPage } from "@/features/projects/ProjectsPage";
-import { ReviewsPage } from "@/features/reviews/ReviewsPage";
-import { BoardPage } from "@/features/tasks/BoardPage";
-import { TaskPage } from "@/features/tasks/TaskPage";
-import { TasksPage } from "@/features/tasks/TasksPage";
-import { AccountsPage } from "@/features/accounts/AccountsPage";
-import { ActivityPage } from "@/features/activity/ActivityPage";
-import { AuditPage } from "@/features/audit/AuditPage";
-import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
+import { lazy, Suspense, type ComponentType, type ReactElement } from "react";
+import { Navigate } from "react-router";
+import { Skeleton } from "@/components/ui";
 import { HomePage } from "@/features/home/HomePage";
-import { LocalPage } from "@/features/local/LocalPage";
-import { ModelsPage } from "@/features/models/ModelsPage";
-import { SettingsPage } from "@/features/settings/SettingsPage";
-import { WorkspacePage } from "@/features/workspace/WorkspacePage";
+
+/** A page loaded on first visit. `pick` selects the named export from its module. */
+function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): ReactElement {
+  const Page = lazy(() => load().then((m) => ({ default: pick(m) })));
+  return (
+    <Suspense
+      fallback={
+        <div className="page-scroll">
+          <div className="page">
+            <Skeleton lines={4} />
+          </div>
+        </div>
+      }
+    >
+      <Page />
+    </Suspense>
+  );
+}
+
+const agents = () => import("@/features/agents/AgentsPage");
+const org = () => import("@/features/organisation/OrgPage");
+const workspace = () => import("@/features/workspace/WorkspacePage");
 
 export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/", element: <HomePage /> },
-  { path: "/workspace", element: <WorkspacePage /> },
-  { path: "/workspace/:conversationId", element: <WorkspacePage /> },
-  { path: "/companies", element: <CompaniesPage /> },
-  { path: "/departments", element: <DepartmentsPage /> },
-  { path: "/employees", element: <OrgPage /> },
-  { path: "/employees/:employeeId", element: <EmployeePage /> },
-  { path: "/tasks", element: <TasksPage /> },
-  { path: "/tasks/:taskId", element: <TaskPage /> },
-  { path: "/board", element: <BoardPage /> },
-  { path: "/agents", element: <AgentsPage /> },
-  { path: "/agents/:runId", element: <RunPage /> },
-  { path: "/reviews", element: <ReviewsPage /> },
-  { path: "/projects", element: <ProjectsPage /> },
-  { path: "/projects/:projectId", element: <ProjectPage /> },
-  { path: "/planning", element: <PlanningPage /> },
-  { path: "/planning/:sessionId", element: <PlanSessionPage /> },
-  { path: "/models", element: <ModelsPage /> },
-  { path: "/accounts", element: <AccountsPage /> },
-  { path: "/local", element: <LocalPage /> },
-  { path: "/analytics", element: <AnalyticsPage /> },
-  { path: "/activity", element: <ActivityPage /> },
-  { path: "/audit", element: <AuditPage /> },
-  { path: "/settings", element: <SettingsPage /> },
+  { path: "/welcome", element: lazyPage(() => import("@/features/onboarding/OnboardingPage"), (m) => m.OnboardingPage) },
+  { path: "/workspace", element: lazyPage(workspace, (m) => m.WorkspacePage) },
+  { path: "/workspace/:conversationId", element: lazyPage(workspace, (m) => m.WorkspacePage) },
+  { path: "/assistant", element: lazyPage(() => import("@/features/assistant/AssistantPage"), (m) => m.AssistantPage) },
+  { path: "/companies", element: lazyPage(() => import("@/features/companies/CompaniesPage"), (m) => m.CompaniesPage) },
+  { path: "/departments", element: lazyPage(org, (m) => m.DepartmentsPage) },
+  { path: "/employees", element: lazyPage(org, (m) => m.OrgPage) },
+  { path: "/employees/:employeeId", element: lazyPage(() => import("@/features/organisation/EmployeePage"), (m) => m.EmployeePage) },
+  { path: "/tasks", element: lazyPage(() => import("@/features/tasks/TasksPage"), (m) => m.TasksPage) },
+  { path: "/tasks/:taskId", element: lazyPage(() => import("@/features/tasks/TaskPage"), (m) => m.TaskPage) },
+  { path: "/board", element: lazyPage(() => import("@/features/tasks/BoardPage"), (m) => m.BoardPage) },
+  { path: "/agents", element: lazyPage(agents, (m) => m.AgentsPage) },
+  { path: "/agents/:runId", element: lazyPage(agents, (m) => m.RunPage) },
+  { path: "/reviews", element: lazyPage(() => import("@/features/reviews/ReviewsPage"), (m) => m.ReviewsPage) },
+  { path: "/projects", element: lazyPage(() => import("@/features/projects/ProjectsPage"), (m) => m.ProjectsPage) },
+  { path: "/projects/:projectId", element: lazyPage(() => import("@/features/projects/ProjectPage"), (m) => m.ProjectPage) },
+  { path: "/planning", element: lazyPage(() => import("@/features/planning/PlanningPage"), (m) => m.PlanningPage) },
+  { path: "/planning/:sessionId", element: lazyPage(() => import("@/features/planning/PlanSessionPage"), (m) => m.PlanSessionPage) },
+  { path: "/workflows", element: lazyPage(() => import("@/features/automations/AutomationsPage"), (m) => m.AutomationsPage) },
+  { path: "/models", element: lazyPage(() => import("@/features/models/ModelsPage"), (m) => m.ModelsPage) },
+  // The Agents tab. Until the provider dashboard is wired (Batch B) it shows the accounts page.
+  { path: "/connections", element: lazyPage(() => import("@/features/accounts/AccountsPage"), (m) => m.AccountsPage) },
+  { path: "/accounts", element: <Navigate to="/connections" replace /> },
+  { path: "/local", element: lazyPage(() => import("@/features/local/LocalPage"), (m) => m.LocalPage) },
+  { path: "/mcp", element: lazyPage(() => import("@/features/extensions/McpPage"), (m) => m.McpPage) },
+  { path: "/skills", element: lazyPage(() => import("@/features/extensions/SkillsPage"), (m) => m.SkillsPage) },
+  { path: "/analytics", element: lazyPage(() => import("@/features/analytics/AnalyticsPage"), (m) => m.AnalyticsPage) },
+  { path: "/reports", element: lazyPage(() => import("@/features/reports/ReportsPage"), (m) => m.ReportsPage) },
+  { path: "/activity", element: lazyPage(() => import("@/features/activity/ActivityPage"), (m) => m.ActivityPage) },
+  { path: "/resources", element: lazyPage(() => import("@/features/resources/ResourcesPage"), (m) => m.ResourcesPage) },
+  { path: "/audit", element: lazyPage(() => import("@/features/audit/AuditPage"), (m) => m.AuditPage) },
+  { path: "/settings", element: lazyPage(() => import("@/features/settings/SettingsPage"), (m) => m.SettingsPage) },
+  { path: "/backups", element: lazyPage(() => import("@/features/backups/BackupsPage"), (m) => m.BackupsPage) },
 ];

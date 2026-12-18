@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-review-stats"
+description = "Enables the employee_review_stats command without any pre-configured scope."
+commands.allow = ["employee_review_stats"]
+
+[[permission]]
+identifier = "deny-employee-review-stats"
+description = "Denies the employee_review_stats command without any pre-configured scope."
+commands.deny = ["employee_review_stats"]

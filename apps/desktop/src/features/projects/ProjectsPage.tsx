@@ -7,19 +7,20 @@ import { formatRelative, plural } from "@/lib/format";
 import { PROJECT_STATUS, describeCompletion } from "@/lib/projects";
 import { useProjects } from "@/lib/queries";
 import { ProjectDialog } from "./ProjectDialogs";
+import { t as tt } from "@/lib/i18n";
 
 export function ProjectsPage() {
   const [creating, setCreating] = useState(false);
   return (
     <Page
       wide
-      title="Projects"
-      description="Bodies of work with objectives, milestones and tasks. Progress is counted from the tasks themselves."
+      title={tt("projects.title")}
+      description={tt("projects.description")}
       actions={
         <>
           <CompanyPicker />
           <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
-            New project
+            {tt("projects.newProject")}
           </Button>
         </>
       }
@@ -35,7 +36,7 @@ function ProjectsBody({ companyId, creating, onCreatingChange }: { companyId: st
   const rows = projects.data ?? [];
   return (
     <>
-      {projects.error && <ErrorState error={projects.error} title="Projects could not be loaded" onRetry={() => void projects.refetch()} />}
+      {projects.error && <ErrorState error={projects.error} title={tt("projects.listFailed")} onRetry={() => void projects.refetch()} />}
       <section className="panel">
         <div className="panel-body panel-body-flush">
           {projects.isPending ? (
@@ -43,26 +44,26 @@ function ProjectsBody({ companyId, creating, onCreatingChange }: { companyId: st
           ) : rows.length === 0 ? (
             <EmptyState
               icon={FolderKanban}
-              title="No projects yet"
+              title={tt("projects.noneYet")}
               actions={
                 <Button variant="primary" icon={Plus} onClick={() => onCreatingChange(true)}>
-                  Create a project
+                  {tt("projects.createProject")}
                 </Button>
               }
             >
-              <p>A project groups tasks under stated objectives, with milestones to mark the way. You can also have the CEO draft one from an objective in Planning.</p>
+              <p>{tt("projects.noneYetBody")}</p>
             </EmptyState>
           ) : (
             <div className="table-wrap">
-              <table className="table">
+              <table aria-label={tt("projects.title")} className="table">
                 <thead>
                   <tr>
-                    <th>Project</th>
-                    <th>Status</th>
-                    <th>Progress</th>
-                    <th>Open work</th>
-                    <th>Risks</th>
-                    <th>Updated</th>
+                    <th scope="col">{tt("projects.project")}</th>
+                    <th scope="col">{tt("projects.col.status")}</th>
+                    <th scope="col">{tt("projects.progress")}</th>
+                    <th scope="col">{tt("projects.col.openWork")}</th>
+                    <th scope="col">{tt("projects.col.risks")}</th>
+                    <th scope="col">{tt("projects.col.updated")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -80,8 +81,8 @@ function ProjectsBody({ companyId, creating, onCreatingChange }: { companyId: st
                         <Status tone={PROJECT_STATUS[project.status].tone}>{PROJECT_STATUS[project.status].label}</Status>
                       </td>
                       <td>{describeCompletion(progress.completion)}</td>
-                      <td>{progress.counts.total === 0 ? <span className="muted">No tasks</span> : plural(progress.counts.remaining, "task")}</td>
-                      <td>{progress.risks.length === 0 ? <span className="muted">None</span> : <Badge tone="warn">{plural(progress.risks.length, "risk")}</Badge>}</td>
+                      <td>{progress.counts.total === 0 ? <span className="muted">{tt("projects.noTasks")}</span> : tt("projects.nTasks", { count: progress.counts.remaining })}</td>
+                      <td>{progress.risks.length === 0 ? <span className="muted">{tt("tasks.none")}</span> : <Badge tone="warn">{tt("projects.nRisks", { count: progress.risks.length })}</Badge>}</td>
                       <td className="faint">{formatRelative(project.updated_at)}</td>
                     </tr>
                   ))}

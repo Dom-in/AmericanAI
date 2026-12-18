@@ -24,6 +24,7 @@ pub use workforce::{WorkforceApproval, WorkforceServer, WorkforceState, Workforc
 use crate::config::{McpServer, McpServerId, McpServerPatch, McpTransport, NewMcpServer, validate};
 use crate::error::{McpError, McpResult};
 use crate::import::{ImportOptions, ImportedSecret, RequiredSecret, parse_mcp_config};
+use crate::model_view::TokenSettings;
 use crate::namespace::{slugify, unique_slug};
 use crate::protocol::types::ToolLimits;
 use crate::result::ResultLimits;
@@ -47,8 +48,12 @@ pub struct McpConfig {
     pub client_name: String,
     pub client_version: String,
     pub transport_limits: TransportLimits,
+    /// Hard caps on every result. The text a caller gets is further capped by
+    /// [`crate::TokenCaps::result_text_bytes`] from `token_settings`.
     pub result_limits: ResultLimits,
     pub tool_limits: ToolLimits,
+    /// What models are shown of tools and results, with per-server overrides.
+    pub token_settings: TokenSettings,
     /// Wait for `server/discover` before treating a server as legacy.
     pub probe_timeout: Duration,
     /// Timeout of handshake and listing requests.
@@ -80,6 +85,7 @@ impl Default for McpConfig {
             transport_limits: TransportLimits::default(),
             result_limits: ResultLimits::default(),
             tool_limits: ToolLimits::default(),
+            token_settings: TokenSettings::default(),
             probe_timeout: Duration::from_secs(5),
             request_timeout: Duration::from_secs(30),
             connect_timeout: Duration::from_secs(10),

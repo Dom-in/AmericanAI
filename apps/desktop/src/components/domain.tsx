@@ -5,20 +5,21 @@ import { failureCopy } from "@/lib/failures";
 import { formatClock, formatRelative, formatUntil, humanize } from "@/lib/format";
 import { CAPABILITIES, SUPPORT_LABEL } from "@/lib/models";
 import { Badge, Status, cx, type Tone } from "./ui";
+import { t, localizeFields } from "@/lib/i18n";
 
 // ---- account health ---------------------------------------------------------
 
 export function healthTone(account: Pick<ProviderAccount, "enabled" | "health">): { tone: Tone; label: string } {
-  if (!account.enabled) return { tone: "neutral", label: "Disabled" };
+  if (!account.enabled) return { tone: "neutral", label: t("ui.health.disabled") };
   switch (account.health.status) {
     case "healthy":
-      return { tone: "ok", label: "Healthy" };
+      return { tone: "ok", label: t("ui.health.healthy") };
     case "degraded":
-      return { tone: "warn", label: "Degraded" };
+      return { tone: "warn", label: t("ui.health.degraded") };
     case "unavailable":
-      return { tone: "danger", label: "Unavailable" };
+      return { tone: "danger", label: t("ui.health.unavailable") };
     case "unknown":
-      return { tone: "neutral", label: "Not tested" };
+      return { tone: "neutral", label: t("ui.health.unknown") };
   }
 }
 
@@ -35,22 +36,22 @@ export function cooldownActive(health: AccountHealth, now: Date = new Date()): b
 /** One line explaining the account's last failure and cooldown, or its last success. */
 export function HealthDetail({ health }: { health: AccountHealth }) {
   if (health.status === "healthy" || (health.status === "unknown" && !health.last_error)) {
-    return <span className="muted">{health.last_success_at ? `Last successful contact ${formatRelative(health.last_success_at)}` : "No request has been made yet"}</span>;
+    return <span className="muted">{health.last_success_at ? t("ui.lastSuccess", { when: formatRelative(health.last_success_at) }) : t("ui.noRequestYet")}</span>;
   }
   const copy = failureCopy(health.last_error_kind);
   return (
     <span className="health-detail">
       <strong>{copy.title}</strong>
       {health.last_error_at && <span className="muted"> · {formatRelative(health.last_error_at)}</span>}
-      {cooldownActive(health) && health.unavailable_until && <span className="muted"> · cooling down, usable {formatUntil(health.unavailable_until)}</span>}
-      {health.consecutive_failures > 1 && <span className="muted"> · {health.consecutive_failures} failures in a row</span>}
+      {cooldownActive(health) && health.unavailable_until && <span className="muted"> · {t("ui.coolingDown", { when: formatUntil(health.unavailable_until) })}</span>}
+      {health.consecutive_failures > 1 && <span className="muted"> · {t("ui.failuresInRow", { count: health.consecutive_failures })}</span>}
     </span>
   );
 }
 
 export function ProviderMark({ descriptor }: { descriptor: Pick<ProviderDescriptor, "kind" | "local"> }) {
-  if (descriptor.kind === "mock") return <Badge tone="warn">Mock</Badge>;
-  return descriptor.local ? <Badge tone="accent">Local</Badge> : <Badge>Cloud API</Badge>;
+  if (descriptor.kind === "mock") return <Badge tone="warn">{t("ui.mock")}</Badge>;
+  return descriptor.local ? <Badge tone="accent">{t("ui.local")}</Badge> : <Badge>{t("ui.cloudApi")}</Badge>;
 }
 
 // ---- capabilities -----------------------------------------------------------
@@ -81,10 +82,10 @@ export function CapabilityRow({ capabilities, only }: { capabilities: Capabiliti
 
 export function CapabilityLegend() {
   return (
-    <span className="cap-legend" aria-label="Capability legend">
-      <CapabilityMark label="Yes" support="yes" long="Supported" />
-      <CapabilityMark label="No" support="no" long="Not supported" />
-      <CapabilityMark label="Unknown" support="unknown" long="Not reported by the provider" />
+    <span className="cap-legend" aria-label={t("ui.capLegend")}>
+      <CapabilityMark label={t("ui.yes")} support="yes" long={t("ui.supported")} />
+      <CapabilityMark label={t("ui.no")} support="no" long={t("ui.notSupported")} />
+      <CapabilityMark label={t("ui.unknownCap")} support="unknown" long={t("ui.notReported")} />
     </span>
   );
 }
@@ -109,6 +110,7 @@ export const EVENT_GROUPS: readonly EventGroup[] = [
   { id: "work", label: "Work", icon: ListChecks, prefixes: ["project_", "task_"] },
   { id: "agents", label: "Agents", icon: Users, prefixes: ["agent_"] },
 ];
+for (const g of EVENT_GROUPS) localizeFields(g, `ui.eventGroup.${g.id}`, ["label"]);
 
 export function eventGroupOf(kind: string): EventGroup | undefined {
   return EVENT_GROUPS.find((g) => g.prefixes.some((p) => kind.startsWith(p)));

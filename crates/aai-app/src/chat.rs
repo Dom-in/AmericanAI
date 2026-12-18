@@ -460,6 +460,8 @@ impl AppCore {
                     .find_map(|a| a.error_kind.clone())
                     .unwrap_or_else(|| "internal".into());
                 let now = aai_core::now();
+                // Only a hint for the reply: if the account cannot be read the
+                // hint is left out; the turn's own error is what gets reported.
                 let retry_after_secs = self
                     .gateway
                     .account(chosen)

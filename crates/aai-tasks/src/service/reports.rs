@@ -263,12 +263,13 @@ impl TaskService {
             .history()
             .for_company_between(company, range.from, range.to)
             .await?;
-        let tasks: HashMap<TaskId, Task> = self
+        // Only the timing of the tasks completed in the range is needed.
+        let timing: HashMap<TaskId, (Option<DateTime<Utc>>, i64)> = self
             .tasks()
-            .list(&TaskFilter::company(company))
+            .completion_timing(company, range.from, range.to)
             .await?
             .into_iter()
-            .map(|t| (t.id, t))
+            .map(|(id, started, active)| (id, (started, active)))
             .collect();
 
         let mut per_day: BTreeMap<NaiveDate, usize> = BTreeMap::new();
@@ -291,13 +292,11 @@ impl TaskService {
             match (e.from, e.to) {
                 (_, TaskStatus::Completed) => {
                     *per_day.entry(e.at.date_naive()).or_default() += 1;
-                    if let Some(task) = tasks.get(&e.task)
-                        && let Some(started) = task.started_at
-                    {
+                    if let Some(&(Some(started), task_active)) = timing.get(&e.task) {
                         cycle_micros = cycle_micros.saturating_add(
                             (e.at - started).num_microseconds().unwrap_or(0).max(0),
                         );
-                        active_micros = active_micros.saturating_add(task.active_micros);
+                        active_micros = active_micros.saturating_add(task_active);
                         samples += 1;
                     }
                 }

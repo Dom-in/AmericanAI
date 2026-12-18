@@ -83,6 +83,25 @@ pub struct WorkforceTool {
     pub definition_hash: String,
 }
 
+impl WorkforceTool {
+    /// The compact view to offer a model (capped description with a short
+    /// provenance prefix, squeezed schema). `caps` from
+    /// [`McpManager::token_caps_for`]. The full definition stays in `self`.
+    pub fn model_view(
+        &self,
+        server: &WorkforceServer,
+        caps: &crate::model_view::TokenCaps,
+    ) -> crate::model_view::ModelToolView {
+        crate::model_view::model_tool_view(
+            &server.name,
+            &self.description,
+            server.trust.description_limit(),
+            &self.input_schema,
+            caps,
+        )
+    }
+}
+
 /// A server and everything that decides whether employees may use its tools.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorkforceServer {

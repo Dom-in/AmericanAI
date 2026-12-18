@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ownerlink-pair"
+description = "Enables the ownerlink_pair command without any pre-configured scope."
+commands.allow = ["ownerlink_pair"]
+
+[[permission]]
+identifier = "deny-ownerlink-pair"
+description = "Denies the ownerlink_pair command without any pre-configured scope."
+commands.deny = ["ownerlink_pair"]

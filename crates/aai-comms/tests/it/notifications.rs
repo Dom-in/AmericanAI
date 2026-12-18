@@ -216,6 +216,34 @@ async fn list_is_unread_first_then_newest_with_filters_and_paging() {
         vec![ids[3]]
     );
 
+    // Keyset paging walks the same order, across the unread/read boundary.
+    for limit in [1, 2, 3] {
+        let mut walked = Vec::new();
+        let mut after = None;
+        loop {
+            let page = f
+                .svc
+                .list(&NotificationFilter {
+                    limit,
+                    after,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            after = page.last().map(aai_comms::NotificationCursor::after);
+            let n = page.len();
+            walked.extend(order(page));
+            if n < limit as usize {
+                break;
+            }
+        }
+        assert_eq!(
+            walked,
+            vec![ids[2], ids[1], ids[0], ids[4], ids[3]],
+            "limit {limit}"
+        );
+    }
+
     // Filters.
     assert_eq!(
         order(

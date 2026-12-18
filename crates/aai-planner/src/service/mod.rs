@@ -28,13 +28,25 @@ pub struct PlannerConfig {
     /// Model calls allowed per structured output: the first attempt plus
     /// repairs. At least 1.
     pub max_attempts: u32,
-    /// Run the critique pass on every accepted plan.
+    /// Run the critique (review) pass at all.
     pub critique: bool,
+    /// Owner setting: review every accepted draft. When false (the default)
+    /// the review runs only on a final draft (one without blocking open
+    /// questions) whose plan changed materially since the last reviewed
+    /// revision; an unchanged plan keeps that revision's review.
+    pub review_every_draft: bool,
     pub limits: PlanLimits,
-    /// Budget for the context part of a prompt, in estimated tokens.
+    /// Owner setting: budget for the context part of a prompt, in estimated
+    /// tokens. Pinned sections (objective, owner feedback, answers, reviewer
+    /// findings) are kept whatever the budget; reference material, the roster
+    /// and existing projects share what is left.
     pub context_budget_tokens: u32,
-    /// Passed through as `ChatRequest::max_tokens`.
+    /// Owner override for `ChatRequest::max_tokens` on every call. `None`
+    /// uses the per-call caps in `output_caps`.
     pub max_output_tokens: Option<u32>,
+    /// Output token cap of each kind of call, used when `max_output_tokens`
+    /// is not set.
+    pub output_caps: OutputCaps,
     /// Passed through as `ChatRequest::temperature`.
     pub temperature: Option<f32>,
     /// How the output schema is passed to the model.
@@ -50,13 +62,51 @@ impl Default for PlannerConfig {
             model: None,
             max_attempts: 3,
             critique: true,
+            review_every_draft: false,
             limits: PlanLimits::default(),
-            context_budget_tokens: 24_000,
+            context_budget_tokens: DEFAULT_CONTEXT_BUDGET_TOKENS,
             max_output_tokens: None,
+            output_caps: OutputCaps::default(),
             temperature: None,
             structured_output: StructuredOutput::default(),
             max_replans_per_task: 3,
         }
+    }
+}
+
+/// Default context budget. Was 24,000; a company roster, the objective and a
+/// few reference documents fit well inside 12,000, and pinned sections are
+/// never squeezed by it.
+pub const DEFAULT_CONTEXT_BUDGET_TOKENS: u32 = 12_000;
+
+/// Output token caps per kind of call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OutputCaps {
+    /// Drafting, revising and repairing a plan. A full plan at the size
+    /// limits is the largest output the planner asks for.
+    pub plan: u32,
+    /// The review pass: a list of findings.
+    pub critique: u32,
+    /// One re-planning proposal.
+    pub replan: u32,
+}
+
+impl Default for OutputCaps {
+    fn default() -> Self {
+        Self {
+            plan: 8_192,
+            critique: 2_000,
+            replan: 3_000,
+        }
+    }
+}
+
+impl PlannerConfig {
+    /// `max_tokens` for one call: the owner override, else the call's cap
+    /// (0 means no cap).
+    pub(crate) fn max_tokens(&self, cap: u32) -> Option<u32> {
+        self.max_output_tokens.or((cap > 0).then_some(cap))
     }
 }
 

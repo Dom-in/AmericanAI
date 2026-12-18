@@ -8,10 +8,11 @@ import { HealthDetail, HealthStatusMark, ProviderMark } from "@/components/domai
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Skeleton, Switch } from "@/components/ui";
 import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
 import { failureCopy } from "@/lib/failures";
-import { formatUsd, plural } from "@/lib/format";
+import { formatUsd } from "@/lib/format";
 import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { AccountDialog } from "./AccountDialog";
+import { t as tt } from "@/lib/i18n";
 
 export function AccountsPage() {
   const catalog = useCatalog();
@@ -36,7 +37,7 @@ export function AccountsPage() {
     setTesting((s) => new Set(s).add(account.id));
     try {
       const report = await api.modelsDiscover(account.id);
-      toast("success", `"${account.display_name}" is reachable`, `${plural(report.models_found, "model")} listed.`);
+      toast("success", tt("accounts.reachable", { name: account.display_name }), tt("local.modelsListed", { count: report.models_found }));
     } catch (e) {
       const err = toAppError(e);
       const copy = failureCopy(err.providerKind);
@@ -52,20 +53,20 @@ export function AccountsPage() {
 
   const update = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: AccountPatch }) => api.accountUpdate(id, patch),
-    onError: (e) => toast("error", "Account could not be updated", e.message),
+    onError: (e) => toast("error", tt("accounts.updateFailed"), e.message),
   });
   const resetHealth = useMutation({
     mutationFn: (id: string) => api.accountResetHealth(id),
-    onSuccess: () => toast("info", "Health reset", "The cooldown was cleared. Test the connection to confirm it works."),
-    onError: (e) => toast("error", "Health could not be reset", e.message),
+    onSuccess: () => toast("info", tt("accounts.healthReset"), tt("accounts.healthResetBody")),
+    onError: (e) => toast("error", tt("accounts.healthResetFailed"), e.message),
   });
   const remove = useMutation({
     mutationFn: (id: string) => api.accountRemove(id),
     onSuccess: () => {
-      toast("success", "Account removed", "Its stored key and model listing were deleted.");
+      toast("success", tt("accounts.removed"), tt("accounts.removedBody"));
       setRemoving(null);
     },
-    onError: (e) => toast("error", "Account could not be removed", e.message),
+    onError: (e) => toast("error", tt("accounts.removeFailed"), e.message),
   });
 
   const modelCounts = useMemo(() => {
@@ -84,15 +85,15 @@ export function AccountsPage() {
 
   return (
     <Page
-      title="AI Accounts"
-      description="Each account is one way to reach models: a provider API key, a local server, or a custom endpoint. Add several per provider to spread load or keep a fallback."
+      title={tt("accounts.title")}
+      description={tt("accounts.description")}
       actions={
         <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
-          Add account
+          {tt("accounts.addAccount")}
         </Button>
       }
     >
-      {error && <ErrorState error={error} title="Accounts could not be loaded" onRetry={() => void accounts.refetch()} />}
+      {error && <ErrorState error={error} title={tt("accounts.loadFailed")} onRetry={() => void accounts.refetch()} />}
       {loading && !error && (
         <div className="panel">
           <Skeleton lines={4} />
@@ -103,20 +104,18 @@ export function AccountsPage() {
         <div className="panel">
           <EmptyState
             icon={KeyRound}
-            title="No accounts connected"
+            title={tt("accounts.noneTitle")}
             actions={
               <>
                 <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
-                  Add account
+                  {tt("accounts.addAccount")}
                 </Button>
-                <Button onClick={() => void actions.addMockAccount()}>Use the offline mock provider</Button>
+                <Button onClick={() => void actions.addMockAccount()}>{tt("accounts.useMock")}</Button>
               </>
             }
           >
-            <p>
-              Connect a provider with an API key, or a model server on this machine. API keys are stored in the operating system's credential store and are never shown again after you save them.
-            </p>
-            <p>A consumer chat subscription (Claude.ai, ChatGPT) is not API access. Providers issue API keys separately; each provider's note in the add dialog says where.</p>
+            <p>{tt("accounts.noneBody")}</p>
+            <p>{tt("accounts.subscriptionNote")}</p>
           </EmptyState>
         </div>
       )}
@@ -127,7 +126,7 @@ export function AccountsPage() {
             <div className="provider-title">
               <h2>{descriptor.name}</h2>
               <ProviderMark descriptor={descriptor} />
-              <span className="faint">{plural(list.length, "account")}</span>
+              <span className="faint">{tt("accounts.nAccounts", { count: list.length })}</span>
             </div>
             <p className="provider-notes">
               <Info size={13} aria-hidden />
@@ -135,20 +134,20 @@ export function AccountsPage() {
             </p>
           </header>
           <div className="table-wrap">
-            <table className="table accounts-table">
+            <table aria-label={tt("accounts.tableLabel", { name: descriptor.name })} className="table accounts-table">
               <thead>
                 <tr>
-                  <th>Account</th>
-                  <th>Connection</th>
-                  <th>Health</th>
-                  <th className="col-num">Models</th>
-                  <th className="col-num" title="Lower numbers are preferred">
-                    Priority
+                  <th scope="col">{tt("accounts.col.account")}</th>
+                  <th scope="col">{tt("accounts.col.connection")}</th>
+                  <th scope="col">{tt("accounts.col.health")}</th>
+                  <th scope="col" className="col-num">{tt("accounts.col.models")}</th>
+                  <th scope="col" className="col-num" title={tt("accounts.lowerPreferred")}>
+                    {tt("accounts.priority")}
                   </th>
-                  <th className="col-num">Monthly limit</th>
-                  <th>Enabled</th>
-                  <th>
-                    <span className="sr-only">Actions</span>
+                  <th scope="col" className="col-num">{tt("accounts.col.monthlyLimit")}</th>
+                  <th scope="col">{tt("accounts.col.enabled")}</th>
+                  <th scope="col">
+                    <span className="sr-only">{tt("backups.col.actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -190,15 +189,15 @@ export function AccountsPage() {
         open={removing !== null}
         onClose={() => setRemoving(null)}
         onConfirm={() => removing && remove.mutate(removing.id)}
-        title="Remove this account?"
-        confirmLabel="Remove account"
+        title={tt("accounts.removeTitle")}
+        confirmLabel={tt("accounts.removeAccount")}
         danger
         busy={remove.isPending}
       >
         <p>
-          <strong>{removing?.display_name}</strong> will be disconnected. Its stored API key and its model listing are deleted.
+          <strong>{removing?.display_name}</strong> {tt("accounts.removeBody")}
         </p>
-        <p>Usage history and conversations that used it are kept.</p>
+        <p>{tt("accounts.removeKept")}</p>
       </ConfirmDialog>
     </Page>
   );
@@ -225,15 +224,15 @@ function AccountRow({ account: a, descriptor, modelCount, testing, onTest, onEdi
         <div className="cell-stack">
           <span className="account-name">
             <span className="truncate">{a.display_name}</span>
-            {a.account_group && <Badge title="Account group">{a.account_group}</Badge>}
+            {a.account_group && <Badge title={tt("accounts.accountGroup")}>{a.account_group}</Badge>}
           </span>
-          {a.default_model && <small className="truncate">Prefers {a.default_model}</small>}
+          {a.default_model && <small className="truncate">{tt("accounts.prefers", { model: a.default_model })}</small>}
         </div>
       </td>
       <td>
         <div className="cell-stack">
           <span className="mono truncate selectable" title={endpoint ?? undefined}>
-            {endpoint ?? (descriptor.protocol === "mock" ? "in-process, no network" : "no endpoint set")}
+            {endpoint ?? (descriptor.protocol === "mock" ? tt("accounts.inProcess") : tt("accounts.noEndpoint"))}
           </span>
           <small>{keyStatus(a, descriptor)}</small>
         </div>
@@ -248,18 +247,18 @@ function AccountRow({ account: a, descriptor, modelCount, testing, onTest, onEdi
       </td>
       <td className="col-num">{modelCount}</td>
       <td className="col-num">{a.priority}</td>
-      <td className="col-num">{a.monthly_limit_usd == null ? <span className="faint">none</span> : formatUsd(a.monthly_limit_usd)}</td>
+      <td className="col-num">{a.monthly_limit_usd == null ? <span className="faint">{tt("reviews.noneLower")}</span> : formatUsd(a.monthly_limit_usd)}</td>
       <td>
-        <Switch compact checked={a.enabled} onChange={onToggle} label={a.enabled ? `Disable ${a.display_name}` : `Enable ${a.display_name}`} />
+        <Switch compact checked={a.enabled} onChange={onToggle} label={a.enabled ? tt("accounts.disableName", { name: a.display_name }) : tt("accounts.enableName", { name: a.display_name })} />
       </td>
       <td>
         <div className="row-actions">
-          <Button size="sm" icon={PlugZap} onClick={onTest} busy={testing} title="Lists the account's models: tests the connection and refreshes the registry">
-            Test
+          <Button size="sm" icon={PlugZap} onClick={onTest} busy={testing} title={tt("accounts.testHint")}>
+            {tt("accounts.test")}
           </Button>
-          {needsReset && <IconButton icon={RotateCcw} label="Clear error and cooldown" onClick={onReset} />}
-          <IconButton icon={Pencil} label={`Edit ${a.display_name}`} onClick={onEdit} />
-          <IconButton icon={Trash2} label={`Remove ${a.display_name}`} onClick={onRemove} />
+          {needsReset && <IconButton icon={RotateCcw} label={tt("accounts.clearError")} onClick={onReset} />}
+          <IconButton icon={Pencil} label={tt("org.editEmployee", { name: a.display_name })} onClick={onEdit} />
+          <IconButton icon={Trash2} label={tt("accounts.removeName", { name: a.display_name })} onClick={onRemove} />
         </div>
       </td>
     </tr>
@@ -267,7 +266,7 @@ function AccountRow({ account: a, descriptor, modelCount, testing, onTest, onEdi
 }
 
 function keyStatus(a: ProviderAccount, d: ProviderDescriptor): string {
-  if (a.has_secret) return "API key stored";
-  if (d.requires_api_key) return "API key missing";
-  return "No key required";
+  if (a.has_secret) return tt("accounts.keyStored");
+  if (d.requires_api_key) return tt("accounts.keyMissing");
+  return tt("accounts.noKeyRequired");
 }

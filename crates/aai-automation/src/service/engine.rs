@@ -127,7 +127,7 @@ fn after_secs(now: DateTime<Utc>, secs: u64) -> DateTime<Utc> {
         .unwrap_or_else(|| far_future(now))
 }
 
-fn new_step(run: &mut WorkflowRun, step_id: &str, now: DateTime<Utc>) -> StepRun {
+pub(super) fn new_step(run: &mut WorkflowRun, step_id: &str, now: DateTime<Utc>) -> StepRun {
     let seq = run.steps_started;
     run.steps_started += 1;
     StepRun {
@@ -210,20 +210,26 @@ impl AutomationService {
             .into_iter()
             .map(|s| (s.step_id, json!({"status": s.status, "output": s.output, "error": s.error, "attempts": s.attempts})))
             .collect();
+        let check = steps
+            .get(crate::precheck::PRE_CHECK_STEP)
+            .and_then(|s| s.get("output"))
+            .cloned()
+            .unwrap_or(Value::Null);
         Ok(json!({
             "trigger": {"kind": run.trigger.kind, "payload": run.trigger.payload, "event": run.trigger.event, "actor": run.trigger.actor},
             "payload": run.trigger.payload,
             "steps": steps,
+            "check": check,
             "run": {"id": run.id, "created_at": run.created_at, "started_at": run.started_at},
-            "workflow": {"id": wf.id, "name": wf.spec.name, "version": wf.version, "company": wf.spec.company},
+            "workflow": {"id": wf.id, "name": wf.spec.name, "version": wf.version, "company": wf.spec.company, "preferred_model": wf.spec.preferred_model},
         }))
     }
 
     // -- finishing ---------------------------------------------------------------
 
     /// Move a run to a terminal status, persist (with the step record, when
-    /// given) and announce it.
-    async fn finish(
+    /// given), update the automation's health and announce it.
+    pub(super) async fn finish(
         &self,
         wf: &Workflow,
         run: &mut WorkflowRun,
@@ -245,12 +251,21 @@ impl AutomationService {
             None => self.store().save_run(run).await?,
         };
         if saved {
-            self.announce_finished(&wf.spec.name, run);
+            // Health is recorded before the announcement so the failure event
+            // can say whether it opened an incident. A bookkeeping error does
+            // not suppress the announcement; it is returned afterwards.
+            let health = self.record_outcome(wf, run).await;
+            if let Err(e) = &health {
+                tracing::error!(run = %run.id, error = %e, "automation: could not record the run's health");
+            }
+            let extra = health.as_ref().ok().and_then(Option::as_ref);
+            self.announce_finished(&wf.spec.name, run, extra);
+            health?;
         }
         Ok(())
     }
 
-    fn announce_finished(&self, workflow_name: &str, run: &WorkflowRun) {
+    fn announce_finished(&self, workflow_name: &str, run: &WorkflowRun, health: Option<&Value>) {
         let duration_ms = match (run.started_at, run.finished_at) {
             (Some(a), Some(b)) => Some((b - a).num_milliseconds()),
             _ => None,
@@ -275,6 +290,11 @@ impl AutomationService {
             RunStatus::Failed => {
                 payload["error"] = json!(run.error);
                 payload["step_id"] = json!(run.failed_step);
+                if let Some(Value::Object(fields)) = health {
+                    for (k, v) in fields {
+                        payload[k.as_str()] = v.clone();
+                    }
+                }
                 (
                     EventKind::WorkflowFailed,
                     format!(
@@ -396,7 +416,7 @@ impl AutomationService {
             .await?
             .map(|w| w.spec.name)
             .unwrap_or_default();
-        self.announce_finished(&name, &run);
+        self.announce_finished(&name, &run, None);
         self.inner.wake.notify_one();
         Ok(run)
     }
@@ -703,6 +723,7 @@ impl AutomationService {
                 .await?;
         }
         let wf = self.definition_of(&run).await?;
+        let mut gated = false;
 
         loop {
             if run.status.is_terminal() || run.status == RunStatus::NeedsVerification {
@@ -747,6 +768,13 @@ impl AutomationService {
                 run.status = RunStatus::Running;
                 run.started_at.get_or_insert(now);
                 if !self.store().save_run(&run).await? {
+                    return Ok(());
+                }
+            }
+            if !gated {
+                // Pre-check and model-run caps, before the first step only.
+                gated = true;
+                if let super::gate::Gate::Stopped = self.gate(&wf, &mut run, claim).await? {
                     return Ok(());
                 }
             }

@@ -19,6 +19,13 @@ use tokio::sync::broadcast;
 /// Settings key under which [`NotificationPreferences`] are persisted.
 pub const PREFERENCES_KEY: &str = "notifications.preferences";
 
+/// Keyset condition after a read cursor: `created_at`, `created_at`, `id`.
+const KEYSET_IN_READ: &str = " AND (read_at IS NOT NULL) = 1 \
+     AND created_at <= ? AND (created_at < ? OR id < ?)";
+/// Keyset condition after an unread cursor: `created_at`, `created_at`, `id`.
+const KEYSET_IN_UNREAD: &str = " AND (((read_at IS NOT NULL) = 0 \
+     AND created_at <= ? AND (created_at < ? OR id < ?)) OR (read_at IS NOT NULL) = 1)";
+
 const COLS: &str = "id, kind, severity, title, body, task_id, project_id, employee_id, company_id, account_id, created_at, read_at, dismissed_at";
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_BODY_CHARS: usize = 4000;
@@ -330,7 +337,23 @@ impl NotificationService {
         if filter.min_severity.is_some() {
             sql.push_str(" AND severity >= ?");
         }
-        sql.push_str(" ORDER BY (read_at IS NOT NULL), created_at DESC, id DESC LIMIT ? OFFSET ?");
+        // Strictly after the cursor in the ORDER BY below. Written so the
+        // listing index can seek: within the cursor's read/unread group the
+        // range starts at its `created_at`; after an unread cursor every read
+        // notification follows too.
+        match filter.after.map(|c| c.read) {
+            None => {}
+            Some(true) => sql.push_str(KEYSET_IN_READ),
+            Some(false) => sql.push_str(KEYSET_IN_UNREAD),
+        }
+        // After a read cursor every row is read, so the first key is
+        // constant; leaving it out lets SQLite see that the listing index
+        // already delivers the order (it does not match the expression).
+        sql.push_str(if filter.after.is_some_and(|c| c.read) {
+            " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+        } else {
+            " ORDER BY (read_at IS NOT NULL), created_at DESC, id DESC LIMIT ? OFFSET ?"
+        });
 
         let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
         for value in binds {
@@ -338,6 +361,10 @@ impl NotificationService {
         }
         if let Some(min) = filter.min_severity {
             q = q.bind(min.rank());
+        }
+        if let Some(c) = &filter.after {
+            let at = ts(c.created_at);
+            q = q.bind(at.clone()).bind(at).bind(c.id.to_string());
         }
         let limit = if filter.limit == 0 {
             50

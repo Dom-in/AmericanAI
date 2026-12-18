@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mcp-server-add"
+description = "Enables the mcp_server_add command without any pre-configured scope."
+commands.allow = ["mcp_server_add"]
+
+[[permission]]
+identifier = "deny-mcp-server-add"
+description = "Denies the mcp_server_add command without any pre-configured scope."
+commands.deny = ["mcp_server_add"]

@@ -1,0 +1,134 @@
+//! Exporting and importing a company setup (aai-bundle). Import is two
+//! steps: a preview (kept here, in the command layer, until applied or the
+//! app closes) and an apply by the signed-in person. Both directions are
+//! recorded in the audit trail.
+
+use crate::error::ApiResult;
+use crate::state::AppState;
+use aai_app::change_audit::ChangeRecord;
+use aai_bundle::{ImportPlan, ImportReport};
+use aai_core::CoreError;
+use aai_core::id::CompanyId;
+use serde::Serialize;
+use serde_json::json;
+use tauri::State;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ExportedSetup {
+    pub json: String,
+    pub notes: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn bundle_export(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<ExportedSetup> {
+    let actor = state.owner.current().await?.actor();
+    let outcome = state.core.bundle.export_company(company_id).await?;
+    let json = aai_bundle::to_json(&outcome.bundle)?;
+    state
+        .core
+        .record_change(
+            &actor,
+            ChangeRecord::new("bundle_exported", "company")
+                .id(company_id)
+                .company(company_id),
+        )
+        .await;
+    Ok(ExportedSetup {
+        json,
+        notes: outcome.notes,
+    })
+}
+
+/// A previewed import, waiting to be adjusted and applied.
+#[derive(Debug, Clone, Serialize)]
+pub struct PlanView {
+    pub plan_id: u64,
+    pub plan: ImportPlan,
+}
+
+fn not_found(id: u64) -> CoreError {
+    CoreError::not_found("import preview", id)
+}
+
+#[tauri::command]
+pub async fn bundle_preview(state: State<'_, AppState>, json: String) -> ApiResult<PlanView> {
+    state.owner.current().await?;
+    let plan = state.core.bundle.preview_text(&json).await?;
+    let plan_id = state.bundle_plans.lock().await.insert(plan.clone());
+    Ok(PlanView { plan_id, plan })
+}
+
+async fn edit(
+    state: &AppState,
+    plan_id: u64,
+    f: impl FnOnce(&mut ImportPlan) -> aai_bundle::BundleResult<()>,
+) -> ApiResult<PlanView> {
+    state.owner.current().await?;
+    let mut plans = state.bundle_plans.lock().await;
+    let plan = plans.get_mut(plan_id).ok_or_else(|| not_found(plan_id))?;
+    f(plan)?;
+    Ok(PlanView {
+        plan_id,
+        plan: plan.clone(),
+    })
+}
+
+#[tauri::command]
+pub async fn bundle_set_value(
+    state: State<'_, AppState>,
+    plan_id: u64,
+    key: String,
+    value: String,
+) -> ApiResult<PlanView> {
+    edit(&state, plan_id, |p| p.set_value(&key, value)).await
+}
+
+#[tauri::command]
+pub async fn bundle_exclude(
+    state: State<'_, AppState>,
+    plan_id: u64,
+    key: String,
+) -> ApiResult<PlanView> {
+    edit(&state, plan_id, |p| p.exclude(&key)).await
+}
+
+#[tauri::command]
+pub async fn bundle_rename(
+    state: State<'_, AppState>,
+    plan_id: u64,
+    name: String,
+) -> ApiResult<PlanView> {
+    edit(&state, plan_id, |p| p.set_company_name(name)).await
+}
+
+/// Create the company from the preview. Everything imported starts paused,
+/// disabled or offline.
+#[tauri::command]
+pub async fn bundle_apply(state: State<'_, AppState>, plan_id: u64) -> ApiResult<ImportReport> {
+    let actor = state.owner.current().await?.actor();
+    let aai_security::Actor::Human(human) = &actor else {
+        return Err(CoreError::PermissionDenied(
+            "an import is applied by a signed-in person".into(),
+        )
+        .into());
+    };
+    let plan = state
+        .bundle_plans
+        .lock()
+        .await
+        .take(plan_id)
+        .ok_or_else(|| not_found(plan_id))?;
+    let report = state.core.bundle.apply(&plan, human).await?;
+    state
+        .core
+        .record_change(
+            &actor,
+            ChangeRecord::new("bundle_imported", "company")
+                .details(json!({ "company_name": plan.company_name })),
+        )
+        .await;
+    Ok(report)
+}

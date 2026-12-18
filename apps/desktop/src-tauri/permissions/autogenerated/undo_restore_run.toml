@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-undo-restore-run"
+description = "Enables the undo_restore_run command without any pre-configured scope."
+commands.allow = ["undo_restore_run"]
+
+[[permission]]
+identifier = "deny-undo-restore-run"
+description = "Denies the undo_restore_run command without any pre-configured scope."
+commands.deny = ["undo_restore_run"]

@@ -7,6 +7,10 @@
 
 mod automation;
 mod blocks;
+mod bridge_backend;
+mod bridge_models;
+mod bridge_stop;
+mod bridge_work;
 mod company_git;
 mod dispatch;
 mod learning;
@@ -16,11 +20,22 @@ mod org;
 mod skill_tools;
 mod tools;
 mod toolset;
+mod wintest_tools;
 mod worker;
 
 pub use automation::{
     AUTOMATION_ORIGIN_PREFIX, AutomationHandle, AutomationLimits, AutomationOrigin, WorkStarter,
     WorkforceActions, automation_service, start_automation,
+};
+pub use bridge_backend::GatewayInferenceBackend;
+pub use bridge_models::{
+    BridgeModels, MODEL_ERROR_PREFIX, REMOTE_CHAT_KIND, REMOTE_MODELS_POLICY_KEY, RemoteModel,
+    RemoteModelError, RemoteModelUse, device_account_id, is_device_account,
+};
+pub use bridge_stop::{EMERGENCY_STOP_REASON, follow_emergency_stop, sync_bridge_halt};
+pub use bridge_work::{
+    Offload, OffloadState, REMOTE_TASK_KIND, REMOTE_WORK_EMPLOYEE, RemoteEmployee,
+    RemoteTaskExecutor, RemoteTaskPayload, RemoteWork, RemoteWorkConfig,
 };
 pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
@@ -43,8 +58,12 @@ pub use skill_tools::{
     SkillPreparer, skill_grants, strip_skills, with_skills,
 };
 pub use tools::{
-    BASELINE_PERMISSIONS, RegistryTools, ToolOffer, company_workspace, extension_permission,
+    BASELINE_PERMISSIONS, RegistryTools, RunCancellation, ToolOffer, company_workspace, extension_permission,
     permissions_for, tool_output, unbacked_tools, unbacked_tools_in,
 };
 pub use toolset::{WorkforceToolServices, register_workforce_tools};
+pub use wintest_tools::{
+    APP_CONTROL, APP_TEST_GRANT, APP_TEST_PERMISSIONS, APPROVED_APPS_KEY, ApprovedApp, OpenApp,
+    TEST_EVIDENCE, WintestLimits, WintestRunGuard, WintestToolset,
+};
 pub use worker::{PassReport, Worker, WorkerConfig};

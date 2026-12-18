@@ -56,3 +56,28 @@ pub fn forward_notifications(app: AppHandle, notifications: &aai_comms::Notifica
         }
     });
 }
+
+/// Each message the main assistant or the owner writes in an assistant
+/// conversation (confirmations, reports...), as it is written.
+pub const ASSISTANT_MESSAGE: &str = "aai://assistant-message";
+
+pub fn forward_assistant(app: AppHandle, assistant: &aai_assistant::Assistant) {
+    let mut rx = assistant.subscribe();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(message) => {
+                    if let Err(e) = app.emit(ASSISTANT_MESSAGE, &message) {
+                        tracing::warn!(error = %e, "could not forward an assistant message to the webview");
+                    }
+                }
+                // The thread is re-read after every send and on every work
+                // event; a missed message shows up there.
+                Err(RecvError::Lagged(missed)) => {
+                    tracing::warn!(missed, "assistant message forwarder lagged");
+                }
+                Err(RecvError::Closed) => break,
+            }
+        }
+    });
+}

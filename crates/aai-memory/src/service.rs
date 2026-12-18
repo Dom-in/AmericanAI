@@ -8,8 +8,8 @@ use crate::embed::{Embedder, HashingEmbedder, cosine, embed_checked};
 use crate::error::{MemoryError, MemoryResult};
 use crate::maintain::{DeterministicSummariser, Summariser, merge_texts_at};
 use crate::model::{
-    ListFilter, Memory, MemoryId, MemoryPatch, MemoryVersion, NewMemory, Page, Scope, Source,
-    normalise_tags,
+    ListFilter, Memory, MemoryCursor, MemoryId, MemoryPatch, MemoryVersion, NewMemory, Page, Scope,
+    Source, normalise_tags,
 };
 use crate::policy::{Candidate, StoreDecision, find_secret, should_store_with};
 use crate::store::{Filter, Store};
@@ -368,12 +368,22 @@ impl MemoryService {
             now: now(),
         };
         let total = self.store.count(&f).await?;
-        let items = self.store.list(&f, filter.offset, filter.limit).await?;
+        let (items, last_seq) = self
+            .store
+            .list(&f, filter.after.map(|c| c.0), filter.offset, filter.limit)
+            .await?;
+        // A full page may have more after it; a short one is the last.
+        let next = if items.len() as u32 == filter.limit {
+            last_seq.map(MemoryCursor)
+        } else {
+            None
+        };
         Ok(Page {
             items,
             total,
             offset: filter.offset,
             limit: filter.limit,
+            next,
         })
     }
 

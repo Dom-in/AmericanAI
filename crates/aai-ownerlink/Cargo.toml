@@ -1,0 +1,34 @@
+[package]
+name = "aai-ownerlink"
+description = "AmericanAI owner link: an optional, off-by-default owner channel (Telegram first, the phone app later) for approvals, notices and the emergency stop, with one paired sender."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# `Clock` / `ManualClock` and `redact` (no secrets in outbound text).
+aai-security.workspace = true
+# `SecretStore` (OS keyring): the bot token is stored only there.
+aai-gateway.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+# The workspace HTTP stack (rustls); no other HTTP client.
+reqwest.workspace = true
+# Same versions as aai-security: token / code / sender digests, CSPRNG, encodings, constant-time compare.
+sha2 = "0.11"
+getrandom = "0.4"
+data-encoding = "2.11"
+subtle = "2.6"
+
+[dev-dependencies]
+aai-security = { workspace = true, features = ["test-support"] }
+axum = "0.8"
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net"] }

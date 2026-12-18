@@ -1,6 +1,9 @@
 import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { captureFocus } from "@/lib/focusReturn";
+import { Announcer } from "./Announcer";
 import { Button, IconButton, cx } from "./ui";
+import { t } from "@/lib/i18n";
 
 interface DialogProps {
   open: boolean;
@@ -12,18 +15,30 @@ interface DialogProps {
   size?: "sm" | "md" | "lg";
 }
 
+/** Where focus starts in a dialog: an element marked data-autofocus, else the first field. */
+export const DIALOG_INITIAL_FOCUS = "[data-autofocus], .dialog-body :is(input, select, textarea):not([disabled]):not([type=hidden])";
+
 /**
  * Modal dialog on the native <dialog> element: the browser provides the focus
- * trap, Escape handling, inertness of the page behind and focus restoration.
+ * trap, Escape handling and inertness of the page behind. Focus return is ours:
+ * callers unmount the dialog when it closes, before the browser could restore it,
+ * so the opener is captured on open and refocused on close or unmount.
  */
 export function Dialog({ open, onClose, title, description, children, footer, size = "md" }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descId = useId();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
+    if (!open || !el) return;
+    const restoreFocus = captureFocus();
+    if (!el.open) el.showModal();
+    el.querySelector<HTMLElement>(DIALOG_INITIAL_FOCUS)?.focus();
+    return () => {
+      if (el.open) el.close();
+      restoreFocus();
+    };
   }, [open]);
 
   if (!open) return null;
@@ -31,7 +46,8 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     <dialog
       ref={ref}
       className={cx("dialog", `dialog-${size}`)}
-      aria-label={title}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descId : undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -44,14 +60,21 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       <div className="dialog-surface">
         <header className="dialog-head">
           <div>
-            <h2 className="dialog-title">{title}</h2>
-            {description && <p className="dialog-desc">{description}</p>}
+            <h2 className="dialog-title" id={titleId}>
+              {title}
+            </h2>
+            {description && (
+              <p className="dialog-desc" id={descId}>
+                {description}
+              </p>
+            )}
           </div>
-          <IconButton icon={X} label="Close" onClick={onClose} />
+          <IconButton icon={X} label={t("common.close")} onClick={onClose} />
         </header>
         <div className="dialog-body">{children}</div>
         {footer && <footer className="dialog-foot">{footer}</footer>}
       </div>
+      <Announcer />
     </dialog>
   );
 }
@@ -76,8 +99,8 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, children, confi
       size="sm"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} autoFocus>
-            Cancel
+          <Button variant="ghost" onClick={onClose} data-autofocus>
+            {t("common.cancel")}
           </Button>
           <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} busy={busy}>
             {confirmLabel}

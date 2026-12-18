@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lesson-delete"
+description = "Enables the lesson_delete command without any pre-configured scope."
+commands.allow = ["lesson_delete"]
+
+[[permission]]
+identifier = "deny-lesson-delete"
+description = "Denies the lesson_delete command without any pre-configured scope."
+commands.deny = ["lesson_delete"]

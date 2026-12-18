@@ -1,0 +1,234 @@
+//! Automations. Reading is open to the webview; every change and every
+//! decision is made as the signed-in session and authorised and audited by
+//! `AppCore` (see `aai_app::automations`).
+
+use crate::error::ApiResult;
+use crate::state::AppState;
+use aai_app::automations::{
+    AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
+    AutomationView, RunNowOutcome, Workflow, WorkflowId, WorkflowRun, WorkflowRunId,
+};
+use aai_core::id::CompanyId;
+use tauri::State;
+
+#[tauri::command]
+pub async fn automation_templates(
+    state: State<'_, AppState>,
+) -> ApiResult<Vec<AutomationTemplateView>> {
+    Ok(state.core.automation_templates())
+}
+
+#[tauri::command]
+pub async fn automations_list(
+    state: State<'_, AppState>,
+    company_id: Option<CompanyId>,
+) -> ApiResult<Vec<AutomationView>> {
+    Ok(state.core.automations_list(company_id).await?)
+}
+
+/// Create from a starter; it starts switched off. `timezone` is the owner's IANA zone.
+#[tauri::command]
+pub async fn automation_create(
+    state: State<'_, AppState>,
+    template: String,
+    company_id: Option<CompanyId>,
+    timezone: Option<String>,
+) -> ApiResult<Workflow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_create(&actor, &template, company_id, timezone.as_deref())
+        .await?)
+}
+
+#[tauri::command]
+pub async fn automation_set_enabled(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+    enabled: bool,
+) -> ApiResult<Workflow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_set_enabled(&actor, id, enabled)
+        .await?)
+}
+
+#[tauri::command]
+pub async fn automation_delete(state: State<'_, AppState>, id: WorkflowId) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.automation_delete(&actor, id).await?)
+}
+
+#[tauri::command]
+pub async fn automation_run_now(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+) -> ApiResult<RunNowOutcome> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.automation_run_now(&actor, id).await?)
+}
+
+#[tauri::command]
+pub async fn automation_runs(
+    state: State<'_, AppState>,
+    workflow_id: Option<WorkflowId>,
+    limit: u32,
+) -> ApiResult<Vec<AutomationRunView>> {
+    Ok(state.core.automation_runs(workflow_id, limit).await?)
+}
+
+#[tauri::command]
+pub async fn automation_run_get(
+    state: State<'_, AppState>,
+    id: WorkflowRunId,
+) -> ApiResult<AutomationRunDetail> {
+    Ok(state.core.automation_run(id).await?)
+}
+
+#[tauri::command]
+pub async fn automation_approvals(
+    state: State<'_, AppState>,
+) -> ApiResult<Vec<AutomationApproval>> {
+    Ok(state.core.automation_approvals().await?)
+}
+
+/// Approve or reject the step a run is held at.
+#[tauri::command]
+pub async fn automation_decide(
+    state: State<'_, AppState>,
+    id: WorkflowRunId,
+    approve: bool,
+    note: Option<String>,
+) -> ApiResult<WorkflowRun> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_decide(&actor, id, approve, note)
+        .await?)
+}
+
+#[tauri::command]
+pub async fn automation_cancel_run(
+    state: State<'_, AppState>,
+    id: WorkflowRunId,
+) -> ApiResult<WorkflowRun> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.automation_cancel_run(&actor, id).await?)
+}
+
+/// Settle a run interrupted mid-action: run the step again, or fail the run.
+#[tauri::command]
+pub async fn automation_resolve(
+    state: State<'_, AppState>,
+    id: WorkflowRunId,
+    retry: bool,
+) -> ApiResult<WorkflowRun> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.automation_resolve(&actor, id, retry).await?)
+}
+
+// ---- automation health (INTEGRATION_PLAN.md §2.7, §3.7) ---------------------
+
+#[tauri::command]
+pub async fn automation_health_summary(
+    state: State<'_, AppState>,
+    company_id: Option<CompanyId>,
+) -> ApiResult<aai_automation::HealthSummary> {
+    Ok(state.core.automation.health_summary(company_id).await?)
+}
+
+#[tauri::command]
+pub async fn automation_health(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+) -> ApiResult<aai_automation::AutomationHealth> {
+    Ok(state.core.automation.health(id).await?)
+}
+
+#[tauri::command]
+pub async fn automation_incidents(
+    state: State<'_, AppState>,
+    id: Option<WorkflowId>,
+    open_only: bool,
+    limit: u32,
+) -> ApiResult<Vec<aai_automation::Incident>> {
+    Ok(state
+        .core
+        .automation
+        .incidents(id, open_only, limit.clamp(1, 500))
+        .await?)
+}
+
+/// Acknowledge an automation incident as the signed-in person; audited.
+#[tauri::command]
+pub async fn automation_acknowledge_incident(
+    state: State<'_, AppState>,
+    incident_id: aai_automation::IncidentId,
+) -> ApiResult<aai_automation::Incident> {
+    let session = state.owner.current().await?;
+    let actor = session.actor();
+    let by = aai_automation::HumanActor::new(format!("user:{}", session.user_id()))
+        .map_err(aai_core::CoreError::Invalid)?;
+    let incident = state
+        .core
+        .automation
+        .acknowledge_incident(incident_id, &by)
+        .await?;
+    state
+        .core
+        .record_change(
+            &actor,
+            aai_app::change_audit::ChangeRecord::new(
+                "automation.incident.acknowledge",
+                "automation_incident",
+            )
+            .id(incident_id),
+        )
+        .await;
+    Ok(incident)
+}
+
+#[tauri::command]
+pub async fn automation_company_model_cap(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<aai_automation::ModelRunUsage> {
+    Ok(state.core.automation.company_model_runs(company_id).await?)
+}
+
+/// Set (or clear, with `null`) how many model-using automation runs a
+/// company may start per day; audited.
+#[tauri::command]
+pub async fn automation_company_model_cap_set(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    cap: Option<u32>,
+) -> ApiResult<aai_automation::ModelRunUsage> {
+    let actor = state.owner.current().await?.actor();
+    state
+        .core
+        .security
+        .require(
+            &actor,
+            aai_security::Action::CompanyUpdate,
+            &aai_security::Resource::Company(company_id),
+        )
+        .await?;
+    let usage = state
+        .core
+        .automation
+        .set_company_model_cap(company_id, Some(cap))
+        .await?;
+    state
+        .core
+        .record_change(
+            &actor,
+            aai_app::change_audit::ChangeRecord::new("automation.model_cap.set", "company")
+                .id(company_id)
+                .company(company_id)
+                .details(serde_json::json!({ "cap": cap })),
+        )
+        .await;
+    Ok(usage)
+}

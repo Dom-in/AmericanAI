@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-catalog-set-settings"
+description = "Enables the catalog_set_settings command without any pre-configured scope."
+commands.allow = ["catalog_set_settings"]
+
+[[permission]]
+identifier = "deny-catalog-set-settings"
+description = "Denies the catalog_set_settings command without any pre-configured scope."
+commands.deny = ["catalog_set_settings"]

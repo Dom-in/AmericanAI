@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-catalog-edit"
+description = "Enables the catalog_edit command without any pre-configured scope."
+commands.allow = ["catalog_edit"]
+
+[[permission]]
+identifier = "deny-catalog-edit"
+description = "Denies the catalog_edit command without any pre-configured scope."
+commands.deny = ["catalog_edit"]

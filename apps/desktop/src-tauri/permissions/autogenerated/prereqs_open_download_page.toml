@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prereqs-open-download-page"
+description = "Enables the prereqs_open_download_page command without any pre-configured scope."
+commands.allow = ["prereqs_open_download_page"]
+
+[[permission]]
+identifier = "deny-prereqs-open-download-page"
+description = "Denies the prereqs_open_download_page command without any pre-configured scope."
+commands.deny = ["prereqs_open_download_page"]

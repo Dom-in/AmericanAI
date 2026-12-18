@@ -58,7 +58,7 @@ pub use replan::{
 };
 pub use resolve::{resolve_owner, resolve_plan};
 pub use schema::{StructuredOutput, critique_schema, plan_schema, replan_schema};
-pub use service::{PlannerConfig, PlannerService};
+pub use service::{DEFAULT_CONTEXT_BUDGET_TOKENS, OutputCaps, PlannerConfig, PlannerService};
 pub use session::{
     Answer, ApplyReport, ApprovalRecord, Decision, NewSession, OwnerApproval, PlannerActor,
     PlanningSession, Producer, Revision, RevisionInput, SessionStatus, requires_owner_approval,

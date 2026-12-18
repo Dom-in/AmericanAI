@@ -1,0 +1,27 @@
+[package]
+name = "aai-e2e"
+description = "AmericanAI end-to-end tests: whole scenarios through AppCore's public API, as the desktop app drives it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+
+[dev-dependencies]
+aai-app.workspace = true
+aai-core.workspace = true
+aai-gateway.workspace = true
+aai-org.workspace = true
+aai-tasks.workspace = true
+aai-runtime.workspace = true
+aai-tools.workspace = true
+aai-security.workspace = true
+aai-planner.workspace = true
+aai-storage.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+sqlx.workspace = true

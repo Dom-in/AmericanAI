@@ -33,7 +33,7 @@ fn enum_parse<T: DeserializeOwned>(s: String) -> Result<T, StorageError> {
     Ok(serde_json::from_value(serde_json::Value::String(s))?)
 }
 
-fn parse_id<T: FromStr>(entity: &str, s: &str) -> Result<T, StorageError> {
+pub(crate) fn parse_id<T: FromStr>(entity: &str, s: &str) -> Result<T, StorageError> {
     s.parse()
         .map_err(|_| StorageError::Corrupt(format!("{entity} id {s:?}")))
 }

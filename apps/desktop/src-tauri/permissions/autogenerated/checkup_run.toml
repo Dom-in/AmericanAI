@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-checkup-run"
+description = "Enables the checkup_run command without any pre-configured scope."
+commands.allow = ["checkup_run"]
+
+[[permission]]
+identifier = "deny-checkup-run"
+description = "Denies the checkup_run command without any pre-configured scope."
+commands.deny = ["checkup_run"]

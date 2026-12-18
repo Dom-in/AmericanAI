@@ -54,6 +54,9 @@ impl WorkflowTemplate {
 fn template(key: &str, category: &str, description: &str, spec: WorkflowSpec) -> WorkflowTemplate {
     let mut spec = spec;
     spec.description = description.to_string();
+    // A template is never live on arrival: whoever adds it switches it on
+    // after looking at it.
+    spec.enabled = false;
     WorkflowTemplate {
         key: key.to_string(),
         name: spec.name.clone(),
@@ -271,9 +274,11 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
             .risk(RiskLevel::Medium),
         ActionSpec::new("notify.owner", "Send a notification to the company owner.")
             .title("Notify the owner")
+            .uses_model(false)
             .schema(json!({"type": "object", "required": ["title"], "properties": {"title": text(), "body": {"type": ["string", "null"]}, "report_id": {"type": ["string", "null"]}}})),
         ActionSpec::new("notify.role", "Send a notification to whoever holds a role (e.g. development_manager).")
             .title("Notify a role")
+            .uses_model(false)
             .schema(json!({
                 "type": "object",
                 "required": ["role", "title"],
@@ -285,6 +290,7 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
             .idempotent(true),
         ActionSpec::new("task.create", "Create a task. Returns {task_id}.")
             .title("Create a task")
+            .uses_model(false)
             .schema(json!({
                 "type": "object",
                 "required": ["title"],
@@ -293,6 +299,7 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
             .risk(RiskLevel::Medium),
         ActionSpec::new("employee.assign", "Assign an employee to a task.")
             .title("Assign an employee")
+            .uses_model(false)
             .schema(json!({"type": "object", "required": ["task_id"], "properties": {"task_id": text(), "employee_id": text(), "strategy": text()}}))
             .risk(RiskLevel::Medium)
             .idempotent(true),
@@ -306,11 +313,13 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
             .risk(RiskLevel::Medium),
         ActionSpec::new("tasks.resume_eligible", "Resume tasks that were waiting for a device. Returns {resumed}.")
             .title("Resume eligible tasks")
+            .uses_model(false)
             .schema(json!({"type": "object", "required": ["device_id"], "properties": {"device_id": text()}}))
             .risk(RiskLevel::Medium)
             .idempotent(true),
         ActionSpec::new("tasks.retry_queued", "Retry work queued for lack of an available model. Returns {retried}.")
             .title("Retry queued work")
+            .uses_model(false)
             .schema(json!({"type": "object", "properties": {"account_id": {"type": ["string", "null"]}}}))
             .risk(RiskLevel::Medium)
             .idempotent(true),

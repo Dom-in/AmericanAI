@@ -98,7 +98,8 @@ and drops the device's leases.
 ### Sessions
 
 `Hello` carries the supported protocol range and both sides settle on the
-highest common version (currently only 1). The node heartbeats; the hub
+highest common version. Version 2 adds `Halt`; everything else is as in
+version 1, and a version-1 peer is still accepted. The node heartbeats; the hub
 closes a session that has been silent for longer than the heartbeat timeout,
 and the node does the same for a silent hub. `BridgeNode::run` reconnects with
 exponential backoff and jitter, and stops only for errors a retry cannot fix
@@ -140,6 +141,26 @@ and a node that lost its lease must not be able to write a result.
 
 The hub writes the database first and sends the message second. A crash
 between the two leaves a lease that expires normally.
+
+### Emergency stop
+
+`BridgeHub::halt` is the owner's emergency stop for the Bridge. It revokes
+every live lease (the node is told `LeaseRevoke { reason: cancelled }`, a
+late result is rejected by the fencing token, the task is pending again),
+cancels every inference request in flight on every session in both
+directions, and sends `Halt` to each connected node on version 2. A node
+receiving `Halt` stops every executor it runs for that hub, gives the leases
+back with any undelivered result, stops inference on the session and emits
+`NodeEvent::Halted`. Only a hub sends `Halt`; from a node it is a protocol
+violation. A version-1 node is stopped by the revocations and cancellations
+alone (`HaltReport::devices_without_halt` counts them).
+
+Until `BridgeHub::resume`: nothing is dispatched or offered
+(`assign_task` and `infer` fail with `BridgeError::Halted`), inference
+requests from nodes are refused, and a node that connects is sent `Halt`
+right after its `HelloAck`. The flag is in memory; the application re-applies
+its persisted stop at startup. Both transitions are audited
+(`emergency_stop`, `emergency_stop_released`, `halt_received` on the node).
 
 ### Inference
 

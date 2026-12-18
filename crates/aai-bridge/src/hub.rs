@@ -16,8 +16,9 @@ use crate::link::{CommonOutcome, InferenceStream, Link, LinkHandler, LinkParams,
 use crate::pairing::{PairingConfig, PairingManager, PairingTicket};
 use crate::peers::{PeerRecord, PeerRepo, PeerRole, PeerStatus};
 use crate::protocol::{
-    CloseReason, HeldLeaseInfo, Hello, HelloAck, LeaseId, LeaseOffer, Message, PROTOCOL_MAX,
-    PROTOCOL_MIN, RejectReason, Requirements, RevokeReason, TaskOutcome, TaskUpdate, negotiate,
+    CloseReason, HALT_VERSION, HeldLeaseInfo, Hello, HelloAck, LeaseId, LeaseOffer, Message,
+    PROTOCOL_MAX, PROTOCOL_MIN, RejectReason, Requirements, RevokeReason, TaskOutcome, TaskUpdate,
+    negotiate,
 };
 use crate::resources::{ResourceSnapshot, check_requirements};
 use crate::transport::{Connection, FrameSink, Listener};
@@ -31,6 +32,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::broadcast;
 use uuid::Uuid;
@@ -158,6 +160,27 @@ pub enum HubEvent {
         usage: Option<Value>,
         error: Option<String>,
     },
+    /// The emergency stop was engaged: see [`BridgeHub::halt`].
+    Halted {
+        reason: String,
+        report: HaltReport,
+    },
+    /// The emergency stop was released: see [`BridgeHub::resume`].
+    Resumed,
+}
+
+/// What engaging the emergency stop did on the Bridge.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HaltReport {
+    /// Live leases taken back from devices (their tasks are pending again).
+    pub leases_revoked: usize,
+    /// Connected devices sent a [`Message::Halt`] (protocol version 2 and later).
+    pub devices_told: usize,
+    /// Connected devices on protocol version 1. They are stopped through the
+    /// lease revocations and inference cancellations alone.
+    pub devices_without_halt: usize,
+    /// Inference requests stopped, in either direction.
+    pub inference_stopped: usize,
 }
 
 pub struct BridgeHubBuilder {
@@ -221,6 +244,8 @@ impl BridgeHubBuilder {
             },
             config: self.config,
             sessions: Mutex::new(HashMap::new()),
+            halted: AtomicBool::new(false),
+            halt_reason: Mutex::new(None),
             events,
             bus: self.bus,
             event_log: self.db.events(),
@@ -237,6 +262,10 @@ struct HubInner {
     pairing: PairingManager,
     services: Services,
     sessions: Mutex<HashMap<DeviceId, Arc<Link>>>,
+    /// The owner's emergency stop. While set nothing is dispatched or offered
+    /// to devices, no remote model is called, and nodes are not served inference.
+    halted: AtomicBool,
+    halt_reason: Mutex<Option<String>>,
     events: broadcast::Sender<HubEvent>,
     bus: Option<EventBus>,
     event_log: EventLog,
@@ -461,6 +490,125 @@ impl BridgeHub {
         })
     }
 
+    // ----- emergency stop -----
+
+    /// Engage the emergency stop on the Bridge. Until [`Self::resume`]:
+    ///
+    /// * no task is offered or dispatched to any device, and
+    ///   [`Self::assign_task`] fails with [`BridgeError::Halted`];
+    /// * no remote model is called ([`Self::infer`] fails with `Halted`) and
+    ///   inference requests from nodes are refused;
+    /// * a device that connects is told to halt straight away.
+    ///
+    /// Right now: every live lease is revoked (the device is told to stop and
+    /// its result, should one still arrive, is rejected by the fencing token;
+    /// the task is pending again), every inference request in flight on every
+    /// session is cancelled, and each connected device on protocol version 2
+    /// or later is sent [`Message::Halt`], which stops everything it runs for
+    /// this hub. Idempotent; calling it again repeats the sweep.
+    ///
+    /// The flag lives in memory. An application that persists its emergency
+    /// stop calls this again after a restart, before devices reconnect.
+    pub async fn halt(&self, reason: &str) -> BridgeResult<HaltReport> {
+        let reason: String = reason
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(200)
+            .collect();
+        let reason = if reason.trim().is_empty() {
+            "emergency stop".to_string()
+        } else {
+            reason
+        };
+        self.inner.halted.store(true, Ordering::SeqCst);
+        *self.inner.halt_reason.lock() = Some(reason.clone());
+        let mut report = HaltReport::default();
+        for peer in self.devices().await? {
+            for lease in self
+                .inner
+                .leases
+                .live_leases_for_device(peer.device_id)
+                .await?
+            {
+                if self
+                    .inner
+                    .end_lease(
+                        &lease,
+                        LeaseState::Revoked,
+                        "emergency stop",
+                        Some(RevokeReason::Cancelled),
+                    )
+                    .await?
+                {
+                    report.leases_revoked += 1;
+                }
+            }
+        }
+        let links: Vec<Arc<Link>> = self.inner.sessions.lock().values().cloned().collect();
+        for link in links {
+            report.inference_stopped += link.stop_inference("stopped: emergency stop");
+            if link.version < HALT_VERSION {
+                report.devices_without_halt += 1;
+                continue;
+            }
+            match link
+                .send(Message::Halt {
+                    reason: reason.clone(),
+                })
+                .await
+            {
+                Ok(()) => report.devices_told += 1,
+                Err(e) => {
+                    tracing::debug!(device = %link.peer, error = %e, "halt not delivered; the device's leases are revoked regardless")
+                }
+            }
+        }
+        self.audit()
+            .record(
+                None,
+                "emergency_stop",
+                AuditOutcome::Info,
+                json!({
+                    "reason": reason,
+                    "leases_revoked": report.leases_revoked,
+                    "devices_told": report.devices_told,
+                    "devices_without_halt": report.devices_without_halt,
+                    "inference_stopped": report.inference_stopped,
+                }),
+            )
+            .await?;
+        self.inner.emit(HubEvent::Halted {
+            reason,
+            report: report.clone(),
+        });
+        Ok(report)
+    }
+
+    /// Release the emergency stop: dispatch and remote models work again.
+    /// Tasks whose leases the stop took back are offered again only if they
+    /// were submitted with `auto_assign`.
+    pub async fn resume(&self) -> BridgeResult<()> {
+        if !self.inner.halted.swap(false, Ordering::SeqCst) {
+            return Ok(());
+        }
+        *self.inner.halt_reason.lock() = None;
+        self.audit()
+            .record(
+                None,
+                "emergency_stop_released",
+                AuditOutcome::Info,
+                json!({}),
+            )
+            .await?;
+        self.inner.emit(HubEvent::Resumed);
+        self.inner.dispatch_pending().await
+    }
+
+    /// Whether the emergency stop is engaged on this hub.
+    pub fn is_halted(&self) -> bool {
+        self.inner.is_halted()
+    }
+
     /// Close every session (nodes will reconnect to the next hub process).
     pub async fn shutdown(&self) {
         let links: Vec<Arc<Link>> = self.inner.sessions.lock().values().cloned().collect();
@@ -579,6 +727,9 @@ impl BridgeHub {
         model: &str,
         payload: Value,
     ) -> BridgeResult<InferenceStream> {
+        if self.inner.is_halted() {
+            return Err(BridgeError::Halted);
+        }
         let link = self
             .inner
             .usable(device, Capability::ServeInference)
@@ -693,6 +844,10 @@ async fn reject(sink: &mut Box<dyn FrameSink>, reason: RejectReason, detail: &st
 }
 
 impl HubInner {
+    fn is_halted(&self) -> bool {
+        self.halted.load(Ordering::SeqCst)
+    }
+
     fn emit(&self, event: HubEvent) {
         // No subscriber is normal; the database remains the source of truth.
         if self.events.send(event).is_err() {
@@ -947,6 +1102,7 @@ impl HubInner {
                 peer: device,
                 peer_name: record.name,
                 session_id,
+                version,
                 clock: self.clock.clone(),
                 send_timeout: self.config.request_timeout,
             },
@@ -978,6 +1134,19 @@ impl HubInner {
         )
         .await?;
         self.emit(HubEvent::DeviceOnline { device });
+        // A device that was away when the stop was engaged is stopped on arrival.
+        let halt_reason = self.halt_reason.lock().clone();
+        if self.is_halted()
+            && let Some(link) = self.session(device)
+            && link.version >= HALT_VERSION
+            && let Err(e) = link
+                .send(Message::Halt {
+                    reason: halt_reason.unwrap_or_else(|| "emergency stop".into()),
+                })
+                .await
+        {
+            tracing::debug!(%device, error = %e, "halt not delivered to a device that just connected");
+        }
         Ok(device)
     }
 
@@ -1081,8 +1250,23 @@ impl HubInner {
     }
 
     async fn offer(&self, task: TaskId, device: DeviceId) -> BridgeResult<Lease> {
+        if self.is_halted() {
+            return Err(BridgeError::Halted);
+        }
         let link = self.usable(device, Capability::RunTasks).await?;
         let (lease, spec) = self.leases.grant(task, device, self.clock.now()).await?;
+        if self.is_halted() {
+            // The stop was engaged while this grant was being written, after its
+            // sweep had read the live leases: take this one back too.
+            self.end_lease(
+                &lease,
+                LeaseState::Revoked,
+                "emergency stop",
+                Some(RevokeReason::Cancelled),
+            )
+            .await?;
+            return Err(BridgeError::Halted);
+        }
         self.services
             .audit
             .record(
@@ -1128,6 +1312,9 @@ impl HubInner {
 
     /// Offer pending auto-assign tasks to the least loaded eligible node.
     async fn dispatch_pending(&self) -> BridgeResult<()> {
+        if self.is_halted() {
+            return Ok(());
+        }
         let pending = self.leases.pending_auto_tasks(DISPATCH_BATCH).await?;
         if pending.is_empty() {
             return Ok(());
@@ -1182,6 +1369,7 @@ impl HubInner {
                 Ok(_) => *load += 1,
                 // Raced with another assignment or the node just dropped: next round.
                 Err(BridgeError::Conflict(_) | BridgeError::Offline(_)) => {}
+                Err(BridgeError::Halted) => return Ok(()),
                 Err(e) => return Err(e),
             }
         }
@@ -1437,6 +1625,19 @@ impl HubInner {
 impl LinkHandler for HubInner {
     async fn on_message(&self, link: &Arc<Link>, message: Message) -> BridgeResult<()> {
         let device = link.peer;
+        // While stopped the hub's models do no work for nodes either.
+        if let Message::InferenceRequest { request_id, .. } = &message
+            && self.is_halted()
+        {
+            return link
+                .send(Message::InferenceEnd {
+                    request_id: *request_id,
+                    response: None,
+                    usage: None,
+                    error: Some("stopped: the emergency stop is engaged on the hub".into()),
+                })
+                .await;
+        }
         let message = match self.services.handle_common(link, message).await? {
             CommonOutcome::NotCommon(message) => message,
             CommonOutcome::Handled | CommonOutcome::Goodbye(_) => return Ok(()),

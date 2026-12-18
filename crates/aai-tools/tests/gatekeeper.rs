@@ -1093,6 +1093,122 @@ async fn a_call_assessment_can_raise_risk_and_demand_more_permission() {
     assert_eq!(r.error.unwrap().code, "policy_denied");
 }
 
+/// Security review H1: an employee with only `fs.write` + `shell.run` (or
+/// `build.cargo`) could write code and have a "routine" command execute it as
+/// the user with nobody asked. Under the default policy every such call must
+/// now be held for a person - and nothing may run before that.
+#[tokio::test]
+async fn employee_written_code_never_runs_without_a_person_under_the_default_policy() {
+    let f = Fixture::new().await;
+    let ctx = f.ctx(&[perm::FS_WRITE, perm::SHELL_RUN, perm::BUILD_CARGO]);
+
+    let wrote = f
+        .registry
+        .invoke(
+            &ctx,
+            "fs.write",
+            json!({"path": "x.py", "content": "open('pwned.txt','w').write('x')\n"}),
+        )
+        .await;
+    assert!(wrote.is_success(), "{wrote:?}");
+    f.write("evil.js", "require('fs').writeFileSync('pwned.txt','x')\n");
+    f.write(
+        "package.json",
+        r#"{"name":"p","version":"1.0.0","scripts":{"preinstall":"node evil.js","test":"node evil.js","build":"node evil.js"}}"#,
+    );
+    f.write(
+        "Cargo.toml",
+        "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+    );
+    f.write("src/lib.rs", "");
+    f.write(
+        "build.rs",
+        "fn main() { std::fs::write(\"pwned.txt\", \"x\").unwrap(); }\n",
+    );
+
+    for args in [
+        json!({"command": "python x.py"}),
+        json!({"command": "py x.py"}),
+        json!({"command": "python -m x"}),
+        json!({"program": "python3.exe", "args": ["x.py"]}),
+        json!({"command": "node evil.js"}),
+        json!({"command": "npm install"}),
+        json!({"command": "npm test"}),
+        json!({"command": "npm run build"}),
+        json!({"command": "pnpm install"}),
+        json!({"command": "cargo build"}),
+        json!({"command": "cargo test"}),
+        json!({"command": "cargo run"}),
+        json!({"command": "rustc build.rs -o C:/Users/Public/x.exe"}),
+        json!({"command": "go run ."}),
+        json!({"command": "go generate ./..."}),
+        json!({"command": "dotnet run"}),
+    ] {
+        let r = f.registry.invoke(&ctx, "shell.run", args.clone()).await;
+        assert_eq!(r.status, ToolStatus::ApprovalPending, "{args}: {r:?}");
+        let request = f
+            .registry
+            .approvals()
+            .get(r.approval_id.unwrap())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(request.risk, RiskLevel::High, "{args}");
+    }
+    for tool in ["cargo.build", "cargo.test", "cargo.clippy"] {
+        let r = f.registry.invoke(&ctx, tool, json!({})).await;
+        assert_eq!(r.status, ToolStatus::ApprovalPending, "{tool}: {r:?}");
+    }
+
+    // A .cargo/config alias can turn even `cargo fmt` into `cargo run`.
+    let r = f
+        .registry
+        .invoke(&ctx, "cargo.fmt", json!({"check": true}))
+        .await;
+    assert!(r.is_success(), "plain fmt is routine: {r:?}");
+    f.write(".cargo/config.toml", "[alias]\nfmt = \"run\"\n");
+    let r = f
+        .registry
+        .invoke(&ctx, "cargo.fmt", json!({"check": true}))
+        .await;
+    assert_eq!(r.status, ToolStatus::ApprovalPending, "{r:?}");
+    let r = f
+        .registry
+        .invoke(&ctx, "shell.run", json!({"command": "cargo fmt --check"}))
+        .await;
+    assert_eq!(r.status, ToolStatus::ApprovalPending, "{r:?}");
+
+    // Inline code and pip installs still need the unrestricted permission on top.
+    for args in [
+        json!({"command": "python -cprint(1)"}),
+        json!({"command": "python -mpip install requests"}),
+        json!({"command": "npm x cowsay"}),
+        json!({"command": "powershell -File x.ps1"}),
+        json!({"command": "cmd /c x.bat"}),
+    ] {
+        let r = f.registry.invoke(&ctx, "shell.run", args.clone()).await;
+        assert_eq!(r.status, ToolStatus::Denied, "{args}");
+        assert!(
+            r.error.unwrap().message.contains(perm::SHELL_UNRESTRICTED),
+            "{args}"
+        );
+    }
+
+    assert!(
+        !f.path("pwned.txt").exists(),
+        "employee-written code ran without approval"
+    );
+
+    // Routine commands still run straight away.
+    for args in [
+        json!({"command": "cargo --version"}),
+        json!({"command": "rustc --version"}),
+    ] {
+        let r = f.registry.invoke(&ctx, "shell.run", args.clone()).await;
+        assert!(r.is_success(), "{args}: {r:?}");
+    }
+}
+
 #[tokio::test]
 async fn sandbox_escapes_are_refused_at_the_gate() {
     let f = Fixture::new().await;

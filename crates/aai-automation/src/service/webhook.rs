@@ -115,6 +115,16 @@ impl AutomationService {
             event: None,
             actor: None,
         };
+        if !self.stopped()
+            && let Some(reason) = self.check_hold(&wf, TriggerKind::Webhook).await?
+        {
+            // Not recorded for replay protection: the sender may deliver it
+            // again once the hold is over.
+            return Ok(WebhookResult::Held {
+                workflow_id: wf.id,
+                reason,
+            });
+        }
         let guard = match replay_key {
             Some(replay_key) => Guard::Webhook { replay_key },
             None => Guard::None,

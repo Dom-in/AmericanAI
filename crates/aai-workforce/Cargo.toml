@@ -32,6 +32,14 @@ aai-memory.workspace = true
 # Tools from owner-approved MCP servers (mcp_tools.rs) and installed skills (skill_tools.rs).
 aai-mcp.workspace = true
 aai-skills.workspace = true
+# Real Windows application testing for employees (wintest_tools.rs).
+aai-wintest.workspace = true
+
+# Paired devices: their models as candidates, tasks handed to them, the
+# emergency stop reaching them (bridge_*.rs).
+aai-bridge.workspace = true
+uuid.workspace = true
+sqlx.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

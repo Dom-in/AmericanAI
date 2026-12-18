@@ -3,6 +3,7 @@
  * tones, the org-chart layout and table sorting. Pure functions, unit tested.
  */
 import type { AgentStatus, ColumnKey, EmploymentStatus, HandoverReason, OrgNode, Priority, RiskLevel, RunSummary, Task, TaskStatus } from "./api";
+import { t, localizeFields, localizeTable } from "@/lib/i18n";
 
 /** The status vocabulary of the design brief. "info" is work in motion; green is reserved for done. */
 export type WorkTone = "neutral" | "accent" | "warn" | "ok" | "danger";
@@ -94,6 +95,14 @@ export const EMPLOYMENT: Record<EmploymentStatus, { label: string; tone: WorkTon
 
 export const ROLE_LABEL = { ceo: "Chief executive", director: "Director", manager: "Manager", specialist: "Specialist" } as const;
 
+// Labels follow the app language; the English above is the fallback.
+localizeTable(AGENT_STATUS, "lib.agentStatus", ["label", "meaning"]);
+localizeTable(TASK_STATUS, "lib.taskStatus", ["label"]);
+localizeTable(PRIORITY, "lib.priority", ["label"]);
+localizeTable(RISK, "lib.risk", ["label"]);
+localizeTable(EMPLOYMENT, "lib.employment", ["label"]);
+localizeFields(ROLE_LABEL, "lib.role", ["ceo", "director", "manager", "specialist"]);
+
 /** Up to two initials for a monogram tile. */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -113,17 +122,17 @@ export function hueSlot(seed: string): number {
 export function handoverReasonText(reason: HandoverReason): string {
   switch (reason.type) {
     case "usage_limit":
-      return `Usage limit reached: ${reason.detail}`;
+      return t("lib.handover.usageLimit", { detail: reason.detail });
     case "provider_unavailable":
-      return `Provider unavailable: ${reason.detail}`;
+      return t("lib.handover.providerUnavailable", { detail: reason.detail });
     case "model_incompatible":
-      return `Model could not do the step: ${reason.detail}`;
+      return t("lib.handover.modelIncompatible", { detail: reason.detail });
     case "interrupted":
-      return "The app closed while the run was in flight";
+      return t("lib.handover.interrupted");
     case "paused":
-      return "Paused";
+      return t("lib.handover.paused");
     case "reassigned":
-      return `Reassigned: ${reason.detail}`;
+      return t("lib.handover.reassigned", { detail: reason.detail });
   }
 }
 

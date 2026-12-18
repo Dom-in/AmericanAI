@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repo-sync-assign-branch"
+description = "Enables the repo_sync_assign_branch command without any pre-configured scope."
+commands.allow = ["repo_sync_assign_branch"]
+
+[[permission]]
+identifier = "deny-repo-sync-assign-branch"
+description = "Denies the repo_sync_assign_branch command without any pre-configured scope."
+commands.deny = ["repo_sync_assign_branch"]

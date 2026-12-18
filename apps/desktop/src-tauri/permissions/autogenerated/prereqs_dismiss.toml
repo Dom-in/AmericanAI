@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prereqs-dismiss"
+description = "Enables the prereqs_dismiss command without any pre-configured scope."
+commands.allow = ["prereqs_dismiss"]
+
+[[permission]]
+identifier = "deny-prereqs-dismiss"
+description = "Denies the prereqs_dismiss command without any pre-configured scope."
+commands.deny = ["prereqs_dismiss"]

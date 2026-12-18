@@ -23,6 +23,10 @@ pub enum ExecutionStatus {
     /// the tool layer's hold notice, whose `held_for_approval` names the
     /// approval. Becomes `Succeeded` or `Failed` once decided.
     AwaitingApproval,
+    /// Started, then cancelled by a person (emergency stop or stopping the
+    /// run) before it finished. It may have partly taken effect; it is not
+    /// run again by the engine.
+    Cancelled,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

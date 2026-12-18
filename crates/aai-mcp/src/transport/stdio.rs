@@ -259,6 +259,7 @@ impl Shared {
                             error.code
                         ),
                     };
+                    // No subscribers is normal.
                     let _ = self.events.send(ServerEvent::SubscriptionEnded { reason });
                 }
                 // Otherwise: a late answer to a request we stopped waiting for.
@@ -276,14 +277,17 @@ impl Shared {
                         .get(&token)
                         .and_then(|p| p.progress.clone())
                     {
+                        // The caller may have stopped listening; progress is advisory.
                         let _ = sink.send(progress);
                     }
                 }
                 Routed::Event(event) => {
+                    // No subscribers is normal.
                     let _ = self.events.send(event);
                 }
                 Routed::SubscriptionCancelled(id) => {
                     if self.subscriptions.lock().remove(&id) {
+                        // No subscribers is normal.
                         let _ = self.events.send(ServerEvent::SubscriptionEnded {
                             reason: "the server cancelled the subscription".into(),
                         });
@@ -325,6 +329,7 @@ impl Shared {
         if let Some(id) = jsonrpc::find_id_in_fragments(head, tail)
             && let Some(pending) = self.pending.lock().remove(&id)
         {
+            // The caller may have gone away (timeout, cancellation); that is fine.
             let _ = pending.reply.send(Err(McpError::MessageTooLarge {
                 limit: self.limits.max_message_bytes,
             }));
@@ -376,11 +381,13 @@ impl Shared {
         }
         let waiting: Vec<Pending> = self.pending.lock().drain().map(|(_, p)| p).collect();
         for pending in waiting {
+            // A caller that already gave up has nothing to be told.
             let _ = pending
                 .reply
                 .send(Err(McpError::ConnectionClosed(reason.to_string())));
         }
         self.subscriptions.lock().clear();
+        // No subscribers is normal.
         let _ = self.events.send(ServerEvent::Closed {
             reason: reason.to_string(),
         });

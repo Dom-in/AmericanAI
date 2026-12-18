@@ -1,11 +1,13 @@
 import { AlertTriangle, Flag, HelpCircle, ShieldAlert, Users } from "lucide-react";
 import { Badge, Panel } from "@/components/ui";
 import type { Plan, PlanTask, Revision } from "@/lib/api-planning";
-import { plural } from "@/lib/format";
 import { SEVERITY_TONE, describeEstimate } from "@/lib/planning";
+import { rich } from "@/features/workspace/rich";
+import { plural, useT } from "@/lib/i18n";
 
 /** The CEO's plan, read-only: what approving it would create. */
 export function PlanView({ revision, names }: { revision: Revision; names: Map<string, string> }) {
+  const t = useT();
   const { plan } = revision;
   const titles = new Map(plan.tasks.map((t) => [t.key, t.title]));
   return (
@@ -15,7 +17,7 @@ export function PlanView({ revision, names }: { revision: Revision; names: Map<s
           <p className="prose selectable">{plan.summary}</p>
           {plan.assumptions.length > 0 && (
             <>
-              <p className="list-label">Assumptions</p>
+              <p className="list-label">{t("planning.assumptions")}</p>
               <ul className="plain-list selectable">
                 {plan.assumptions.map((a) => (
                   <li key={a}>{a}</li>
@@ -27,12 +29,12 @@ export function PlanView({ revision, names }: { revision: Revision; names: Map<s
       </Panel>
 
       {plan.milestones.map((m) => {
-        const tasks = plan.tasks.filter((t) => t.milestone === m.key);
+        const tasks = plan.tasks.filter((task) => task.milestone === m.key);
         return (
           <Panel key={m.key} title={<span className="integrity-line"><Flag size={14} aria-hidden /> {m.title}</span>} flush>
             <div className="panel-body stack">
               {m.description && <p className="prose selectable">{m.description}</p>}
-              <p className="list-label list-label-flush">Reached when</p>
+              <p className="list-label list-label-flush">{t("planning.reachedWhen")}</p>
               <ul className="plain-list selectable">
                 {m.exit_criteria.map((c) => (
                   <li key={c}>{c}</li>
@@ -44,9 +46,9 @@ export function PlanView({ revision, names }: { revision: Revision; names: Map<s
         );
       })}
       {(() => {
-        const loose = plan.tasks.filter((t) => !plan.milestones.some((m) => m.key === t.milestone));
+        const loose = plan.tasks.filter((task) => !plan.milestones.some((m) => m.key === task.milestone));
         return loose.length > 0 ? (
-          <Panel title="Tasks outside a milestone" flush>
+          <Panel title={t("planning.looseTasks")} flush>
             <TaskTable tasks={loose} titles={titles} names={names} />
           </Panel>
         ) : null;
@@ -58,64 +60,65 @@ export function PlanView({ revision, names }: { revision: Revision; names: Map<s
 }
 
 function TaskTable({ tasks, titles, names }: { tasks: PlanTask[]; titles: Map<string, string>; names: Map<string, string> }) {
-  if (tasks.length === 0) return <p className="panel-note muted">No tasks in this milestone.</p>;
+  const t = useT();
+  if (tasks.length === 0) return <p className="panel-note muted">{t("planning.noTasksInMilestone")}</p>;
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table aria-label={t("planning.tasks")} className="table">
         <thead>
           <tr>
-            <th>Task</th>
-            <th>Kind</th>
-            <th>Priority</th>
-            <th>Estimate</th>
-            <th>After</th>
-            <th>Suggested owner</th>
+            <th scope="col">{t("planning.col.task")}</th>
+            <th scope="col">{t("planning.col.kind")}</th>
+            <th scope="col">{t("planning.col.priority")}</th>
+            <th scope="col">{t("planning.col.estimate")}</th>
+            <th scope="col">{t("planning.col.after")}</th>
+            <th scope="col">{t("planning.col.owner")}</th>
           </tr>
         </thead>
         <tbody>
-          {tasks.map((t) => (
-            <tr key={t.key}>
+          {tasks.map((task) => (
+            <tr key={task.key}>
               <td>
                 <details>
-                  <summary className="strong-link">{t.title}</summary>
+                  <summary className="strong-link">{task.title}</summary>
                   <div className="stack selectable">
-                    <p className="prose">{t.description}</p>
-                    <p className="list-label list-label-flush">Done when</p>
+                    <p className="prose">{task.description}</p>
+                    <p className="list-label list-label-flush">{t("planning.doneWhen")}</p>
                     <ul className="plain-list">
-                      {t.acceptance_criteria.map((c) => (
+                      {task.acceptance_criteria.map((c) => (
                         <li key={c}>{c}</li>
                       ))}
                     </ul>
-                    {(t.required_skills.length > 0 || t.required_tools.length > 0) && (
+                    {(task.required_skills.length > 0 || task.required_tools.length > 0) && (
                       <div className="chip-row">
-                        {t.required_skills.map((s) => (
+                        {task.required_skills.map((s) => (
                           <span key={`s-${s}`} className="tag">{s}</span>
                         ))}
-                        {t.required_tools.map((s) => (
-                          <span key={`t-${s}`} className="tag">tool: {s}</span>
+                        {task.required_tools.map((s) => (
+                          <span key={`t-${s}`} className="tag">{t("planning.toolTag", { name: s })}</span>
                         ))}
                       </div>
                     )}
-                    {t.estimate && <small className="muted">Estimate basis: {t.estimate.basis}</small>}
+                    {task.estimate && <small className="muted">{t("planning.estimateBasis", { basis: task.estimate.basis })}</small>}
                   </div>
                 </details>
-                {t.needs_human_approval && (
-                  <Badge tone="warn" title={t.approval_reason ?? undefined}>
-                    Needs your approval to run
+                {task.needs_human_approval && (
+                  <Badge tone="warn" title={task.approval_reason ?? undefined}>
+                    {t("planning.needsApproval")}
                   </Badge>
                 )}
               </td>
-              <td>{t.kind.replace("_", " ")}</td>
-              <td>{t.priority}</td>
-              <td>{describeEstimate(t.estimate)}</td>
-              <td>{t.depends_on.length === 0 ? <span className="muted">Nothing</span> : t.depends_on.map((k) => titles.get(k) ?? k).join(", ")}</td>
+              <td>{t(`tasks.category.${task.kind}`)}</td>
+              <td>{t(`lib.priority.${task.priority}.label`)}</td>
+              <td>{describeEstimate(task.estimate)}</td>
+              <td>{task.depends_on.length === 0 ? <span className="muted">{t("planning.nothing")}</span> : task.depends_on.map((k) => titles.get(k) ?? k).join(", ")}</td>
               <td>
-                {t.suggested_owner?.employee_id ? (
-                  names.get(t.suggested_owner.employee_id) ?? <span className="muted">Unknown employee</span>
-                ) : t.suggested_owner?.role ? (
-                  <span className="muted">A {t.suggested_owner.role}</span>
+                {task.suggested_owner?.employee_id ? (
+                  names.get(task.suggested_owner.employee_id) ?? <span className="muted">{t("planning.unknownEmployee")}</span>
+                ) : task.suggested_owner?.role ? (
+                  <span className="muted">{t("planning.roleOwner", { role: task.suggested_owner.role })}</span>
                 ) : (
-                  <span className="muted">Unassigned</span>
+                  <span className="muted">{t("planning.unassigned")}</span>
                 )}
               </td>
             </tr>
@@ -127,21 +130,22 @@ function TaskTable({ tasks, titles, names }: { tasks: PlanTask[]; titles: Map<st
 }
 
 function PlanConcerns({ plan, revision }: { plan: Plan; revision: Revision }) {
+  const t = useT();
   const critique = revision.critique;
   const findings = critique.outcome === "completed" ? critique.critique.findings : [];
-  const hasAny = plan.risks.length + plan.staffing_gaps.length + findings.length + revision.warnings.length > 0 || critique.outcome === "unavailable";
+  const hasAny = plan.risks.length + plan.staffing_gaps.length + findings.length + revision.warnings.length > 0 || critique.outcome === "unavailable" || critique.outcome === "skipped";
   if (!hasAny) return null;
   return (
-    <Panel title="Things to weigh before approving">
+    <Panel title={t("planning.concerns")}>
       <div className="stack selectable">
         {plan.risks.length > 0 && (
           <>
-            <p className="list-label list-label-flush integrity-line"><AlertTriangle size={14} aria-hidden /> Risks</p>
+            <p className="list-label list-label-flush integrity-line"><AlertTriangle size={14} aria-hidden /> {t("planning.risks")}</p>
             <ul className="plain-list">
               {plan.risks.map((r) => (
                 <li key={r.description}>
-                  <Badge tone={SEVERITY_TONE[r.severity]}>{r.severity}</Badge> {r.description}
-                  {r.mitigation && <span className="muted"> Mitigation: {r.mitigation}</span>}
+                  <Badge tone={SEVERITY_TONE[r.severity]}>{t(`planning.severity.${r.severity}`)}</Badge> {r.description}
+                  {r.mitigation && <span className="muted"> {t("planning.mitigation", { text: r.mitigation })}</span>}
                 </li>
               ))}
             </ul>
@@ -149,11 +153,11 @@ function PlanConcerns({ plan, revision }: { plan: Plan; revision: Revision }) {
         )}
         {plan.staffing_gaps.length > 0 && (
           <>
-            <p className="list-label list-label-flush integrity-line"><Users size={14} aria-hidden /> Staffing gaps</p>
+            <p className="list-label list-label-flush integrity-line"><Users size={14} aria-hidden /> {t("planning.staffingGaps")}</p>
             <ul className="plain-list">
               {plan.staffing_gaps.map((g) => (
                 <li key={g.skill}>
-                  Nobody has <strong>{g.skill}</strong>{g.needed_by.length > 0 && ` (needed by ${plural(g.needed_by.length, "task")})`}. {g.suggestion}
+                  {rich(g.needed_by.length > 0 ? plural("planning.nobodyHasNeeded", g.needed_by.length) : t("planning.nobodyHas"), { skill: <strong>{g.skill}</strong> })} {g.suggestion}
                 </li>
               ))}
             </ul>
@@ -161,20 +165,21 @@ function PlanConcerns({ plan, revision }: { plan: Plan; revision: Revision }) {
         )}
         {critique.outcome === "completed" && findings.length > 0 && (
           <>
-            <p className="list-label list-label-flush integrity-line"><HelpCircle size={14} aria-hidden /> The CEO's own review of this draft</p>
+            <p className="list-label list-label-flush integrity-line"><HelpCircle size={14} aria-hidden /> {t("planning.ceoReview")}</p>
             <ul className="plain-list">
               {findings.map((f, i) => (
                 <li key={`${f.check}-${i}`}>
-                  <Badge tone={SEVERITY_TONE[f.severity]}>{f.severity}</Badge> {f.message}
+                  <Badge tone={SEVERITY_TONE[f.severity]}>{t(`planning.severity.${f.severity}`)}</Badge> {f.message}
                 </li>
               ))}
             </ul>
           </>
         )}
-        {critique.outcome === "unavailable" && <p className="muted">The self-review pass did not produce a usable result: {critique.reason}</p>}
+        {critique.outcome === "unavailable" && <p className="muted">{t("planning.critiqueUnavailable", { reason: critique.reason })}</p>}
+        {critique.outcome === "skipped" && <p className="muted">{t("planning.critiqueSkipped", { reason: critique.reason })}</p>}
         {revision.warnings.length > 0 && (
           <>
-            <p className="list-label list-label-flush integrity-line"><ShieldAlert size={14} aria-hidden /> Checks the plan did not fully pass</p>
+            <p className="list-label list-label-flush integrity-line"><ShieldAlert size={14} aria-hidden /> {t("planning.warnings")}</p>
             <ul className="plain-list">
               {revision.warnings.map((w, i) => (
                 <li key={`${w.code}-${i}`}>

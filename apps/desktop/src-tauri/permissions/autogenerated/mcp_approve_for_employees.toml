@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mcp-approve-for-employees"
+description = "Enables the mcp_approve_for_employees command without any pre-configured scope."
+commands.allow = ["mcp_approve_for_employees"]
+
+[[permission]]
+identifier = "deny-mcp-approve-for-employees"
+description = "Denies the mcp_approve_for_employees command without any pre-configured scope."
+commands.deny = ["mcp_approve_for_employees"]

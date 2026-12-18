@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mcp-revoke-for-employees"
+description = "Enables the mcp_revoke_for_employees command without any pre-configured scope."
+commands.allow = ["mcp_revoke_for_employees"]
+
+[[permission]]
+identifier = "deny-mcp-revoke-for-employees"
+description = "Denies the mcp_revoke_for_employees command without any pre-configured scope."
+commands.deny = ["mcp_revoke_for_employees"]

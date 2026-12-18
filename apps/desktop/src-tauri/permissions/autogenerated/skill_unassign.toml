@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-unassign"
+description = "Enables the skill_unassign command without any pre-configured scope."
+commands.allow = ["skill_unassign"]
+
+[[permission]]
+identifier = "deny-skill-unassign"
+description = "Denies the skill_unassign command without any pre-configured scope."
+commands.deny = ["skill_unassign"]

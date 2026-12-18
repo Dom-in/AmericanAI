@@ -280,10 +280,12 @@ impl Inner {
                 match route_notification(&method, &params) {
                     Routed::Progress { token, progress } if token == id => {
                         if let Some(sink) = &options.progress {
+                            // The caller may have stopped listening; progress is advisory.
                             let _ = sink.send(progress);
                         }
                     }
                     Routed::Event(event) => {
+                        // No subscribers is normal.
                         let _ = self.events.send(event);
                     }
                     Routed::Log(line) => self.log.lock().push(&line),
@@ -582,6 +584,7 @@ impl Transport for HttpTransport {
                 }
                 Err(error) => format!("could not open the notification stream: {error}"),
             };
+            // No subscribers is normal.
             let _ = inner.events.send(ServerEvent::SubscriptionEnded { reason });
         });
         Ok(())
@@ -649,6 +652,7 @@ impl Transport for HttpTransport {
                 Err(_) => tracing::debug!("terminating the MCP session timed out"),
             }
         }
+        // No subscribers is normal.
         let _ = self.inner.events.send(ServerEvent::Closed {
             reason: "closed by the client".into(),
         });

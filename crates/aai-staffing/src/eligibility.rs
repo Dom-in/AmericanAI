@@ -1,0 +1,285 @@
+//! Eligibility: may this employee use this model? A pure, deterministic check
+//! in ordinary code, outside any model.
+//!
+//! The router calls it through [`EligibilityPolicy`] for every candidate
+//! (chain steps and its own ranking alike), so a boss never silently falls
+//! back to a weak model. When nothing eligible is left the answer is
+//! [`RouteDecision::WaitForOwner`], never a downgrade.
+
+use crate::facts::{ModelFacts, ModelKey, Support};
+use crate::position::{Position, Requirements};
+use crate::tier::{Tier, TierBook};
+use aai_core::id::{CompanyId, EmployeeId};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// What staffing needs to know about an employee.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StaffingSubject {
+    pub employee_id: EmployeeId,
+    pub company_id: CompanyId,
+    pub name: String,
+    pub position: Position,
+    /// The employee has tool permissions or its model policy requires tools.
+    pub uses_tools: bool,
+    /// Its model policy requires image input.
+    pub needs_vision: bool,
+}
+
+/// The owner let an unrated model fill one employee's boss position.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnratedOverride {
+    pub id: String,
+    pub employee_id: EmployeeId,
+    pub model: ModelKey,
+    pub reason: String,
+    /// User id and session of the person who granted it.
+    pub granted_by: String,
+    pub session_id: String,
+    pub granted_at: DateTime<Utc>,
+    pub revoked_at: Option<DateTime<Utc>>,
+    pub revoked_by: Option<String>,
+    pub revoke_reason: Option<String>,
+}
+
+impl UnratedOverride {
+    pub fn is_active(&self) -> bool {
+        self.revoked_at.is_none()
+    }
+}
+
+/// Why a model may not be used.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IneligibleReason {
+    /// Stable code for the UI: `unknown_model`, `unknown_employee`,
+    /// `unrated_boss`, `tier_too_low`, `no_tools`, `no_structured_output`,
+    /// `no_vision`, `context_too_small`.
+    pub code: String,
+    pub message: String,
+}
+
+impl IneligibleReason {
+    fn new(code: &str, message: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            message: message.into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum Eligibility {
+    Eligible {
+        tier: Tier,
+        /// Allowed only because of the owner's override for this employee.
+        via_override: bool,
+    },
+    NotEligible {
+        reasons: Vec<IneligibleReason>,
+    },
+}
+
+impl Eligibility {
+    pub fn is_eligible(&self) -> bool {
+        matches!(self, Eligibility::Eligible { .. })
+    }
+
+    pub fn reasons(&self) -> &[IneligibleReason] {
+        match self {
+            Eligibility::Eligible { .. } => &[],
+            Eligibility::NotEligible { reasons } => reasons,
+        }
+    }
+}
+
+fn reported(s: Support) -> &'static str {
+    match s {
+        Support::No => "reports no",
+        Support::Yes | Support::Unknown => "does not report",
+    }
+}
+
+/// May `subject` use `key`? `facts` is `None` when no connected account
+/// offers the model. Pure: same inputs, same answer.
+pub fn eligible(
+    subject: &StaffingSubject,
+    key: &ModelKey,
+    facts: Option<&ModelFacts>,
+    tiers: &TierBook,
+    reqs: &Requirements,
+    overrides: &[UnratedOverride],
+) -> Eligibility {
+    let p = subject.position;
+    let rule = reqs.rule(p);
+    let tier = tiers.tier_of(key);
+    let min = reqs.min_tier(p);
+    let mut reasons = Vec::new();
+    let mut via_override = false;
+    if tier == Tier::Unrated && p.is_boss() {
+        let overridden = overrides
+            .iter()
+            .any(|o| o.is_active() && o.employee_id == subject.employee_id && o.model == *key);
+        if overridden {
+            via_override = true;
+        } else {
+            reasons.push(IneligibleReason::new(
+                "unrated_boss",
+                format!(
+                    "{key} has no tier yet; a {p} needs a rated model of at least {} (or your explicit override)",
+                    min.label()
+                ),
+            ));
+        }
+    } else if !tier.at_least(min) {
+        reasons.push(IneligibleReason::new(
+            "tier_too_low",
+            format!(
+                "{key} is {}; a {p} needs {} or better",
+                tier.label(),
+                min.label()
+            ),
+        ));
+    }
+    let Some(f) = facts else {
+        reasons.push(IneligibleReason::new(
+            "unknown_model",
+            format!("{key} is not offered by any connected account"),
+        ));
+        return Eligibility::NotEligible { reasons };
+    };
+    let c = f.capabilities;
+    if subject.uses_tools && rule.require_tools_when_used && c.tools != Support::Yes {
+        reasons.push(IneligibleReason::new(
+            "no_tools",
+            format!(
+                "{} uses tools, and the catalogue {} tool use for {key}",
+                subject.name,
+                reported(c.tools)
+            ),
+        ));
+    }
+    if rule.require_structured_output && c.structured_output != Support::Yes {
+        reasons.push(IneligibleReason::new(
+            "no_structured_output",
+            format!(
+                "a {p} plans work, and the catalogue {} structured output for {key}",
+                reported(c.structured_output)
+            ),
+        ));
+    }
+    if subject.needs_vision && c.vision != Support::Yes {
+        reasons.push(IneligibleReason::new(
+            "no_vision",
+            format!(
+                "{} needs image input, and the catalogue {} it for {key}",
+                subject.name,
+                reported(c.vision)
+            ),
+        ));
+    }
+    if let Some(need) = rule.min_context_window {
+        match f.context_window {
+            Some(have) if have >= need => {}
+            Some(have) => reasons.push(IneligibleReason::new(
+                "context_too_small",
+                format!("{key} has a {have}-token context window; a {p} needs {need}"),
+            )),
+            None => reasons.push(IneligibleReason::new(
+                "context_too_small",
+                format!("no context window is reported for {key}; a {p} needs {need} tokens"),
+            )),
+        }
+    }
+    if reasons.is_empty() {
+        Eligibility::Eligible { tier, via_override }
+    } else {
+        Eligibility::NotEligible { reasons }
+    }
+}
+
+/// What the router asks before using a candidate. Implementations must be
+/// deterministic and must fail closed (unknown employee or model: not eligible).
+pub trait EligibilityPolicy: Send + Sync {
+    fn check(&self, employee: EmployeeId, model: &ModelKey) -> Eligibility;
+}
+
+/// Everything [`eligible`] needs, loaded once (see
+/// [`crate::StaffingService::snapshot`]).
+#[derive(Debug, Clone, Default)]
+pub struct PolicySnapshot {
+    pub requirements: Requirements,
+    pub tiers: TierBook,
+    pub overrides: Vec<UnratedOverride>,
+    pub subjects: HashMap<EmployeeId, StaffingSubject>,
+    pub facts: HashMap<ModelKey, ModelFacts>,
+}
+
+impl PolicySnapshot {
+    pub fn eligible_for(&self, subject: &StaffingSubject, key: &ModelKey) -> Eligibility {
+        eligible(
+            subject,
+            key,
+            self.facts.get(key),
+            &self.tiers,
+            &self.requirements,
+            &self.overrides,
+        )
+    }
+}
+
+impl EligibilityPolicy for PolicySnapshot {
+    fn check(&self, employee: EmployeeId, model: &ModelKey) -> Eligibility {
+        match self.subjects.get(&employee) {
+            Some(subject) => self.eligible_for(subject, model),
+            None => Eligibility::NotEligible {
+                reasons: vec![IneligibleReason::new(
+                    "unknown_employee",
+                    format!("employee {employee} is not known to staffing"),
+                )],
+            },
+        }
+    }
+}
+
+/// The router's next move after filtering.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RouteDecision<T> {
+    /// Eligible candidates, in the order given.
+    Use(Vec<T>),
+    /// Nothing eligible is left: hold the work and ask the owner.
+    WaitForOwner {
+        employee: EmployeeId,
+        /// One line per rejected candidate.
+        reasons: Vec<String>,
+    },
+}
+
+/// Keep only the candidates `policy` allows, in order. Never widens the set.
+pub fn filter_candidates<T>(
+    policy: &dyn EligibilityPolicy,
+    employee: EmployeeId,
+    candidates: Vec<T>,
+    key_of: impl Fn(&T) -> ModelKey,
+) -> RouteDecision<T> {
+    let mut kept = Vec::new();
+    let mut reasons = Vec::new();
+    for c in candidates {
+        let key = key_of(&c);
+        match policy.check(employee, &key) {
+            Eligibility::Eligible { .. } => kept.push(c),
+            Eligibility::NotEligible { reasons: r } => {
+                reasons.extend(r.into_iter().map(|r| format!("{key}: {}", r.message)))
+            }
+        }
+    }
+    if kept.is_empty() {
+        if reasons.is_empty() {
+            reasons.push("no candidate model is connected".into());
+        }
+        RouteDecision::WaitForOwner { employee, reasons }
+    } else {
+        RouteDecision::Use(kept)
+    }
+}

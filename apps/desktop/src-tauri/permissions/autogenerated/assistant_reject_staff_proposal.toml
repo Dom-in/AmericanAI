@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-reject-staff-proposal"
+description = "Enables the assistant_reject_staff_proposal command without any pre-configured scope."
+commands.allow = ["assistant_reject_staff_proposal"]
+
+[[permission]]
+identifier = "deny-assistant-reject-staff-proposal"
+description = "Denies the assistant_reject_staff_proposal command without any pre-configured scope."
+commands.deny = ["assistant_reject_staff_proposal"]

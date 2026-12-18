@@ -2,7 +2,8 @@
 //!
 //! Decision: drive the CLI rather than link libgit2. The CLI needs no native
 //! build step on Windows, behaves exactly like the git the user already has
-//! (hooks, attributes, line-ending and worktree handling, credential setup),
+//! (attributes, line-ending and worktree handling, credential setup; hooks are
+//! deliberately disabled),
 //! and supports every operation used here; libgit2 lags on worktrees and
 //! porcelain behaviour and would add a C toolchain dependency.
 //!
@@ -12,12 +13,18 @@
 //! - commands are non-interactive (`GIT_TERMINAL_PROMPT=0`, no askpass, no
 //!   editor) and time out;
 //! - failures are structured ([`crate::GitError::Command`] with exit code and stderr);
-//! - credentials travel only in the child environment, scoped to one host, and
-//!   are redacted from anything captured.
+//! - repository-controlled code never runs: hooks (directory, `core.hooksPath`
+//!   and config-defined), fsmonitor, `ext::`/`fd::` transports and submodule
+//!   recursion are disabled on every command;
+//! - credentials reach git through a one-shot helper scoped to one host, never
+//!   through an argument or an inherited environment variable, are withheld
+//!   from repositories whose own config could run code or redirect the
+//!   connection, and are redacted from anything captured.
 
 mod cli;
 mod diff;
 mod repo;
+mod repo_config;
 mod status;
 
 pub use cli::{GitAuth, GitCli};

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-suggest-tiers"
+description = "Enables the staffing_suggest_tiers command without any pre-configured scope."
+commands.allow = ["staffing_suggest_tiers"]
+
+[[permission]]
+identifier = "deny-staffing-suggest-tiers"
+description = "Denies the staffing_suggest_tiers command without any pre-configured scope."
+commands.deny = ["staffing_suggest_tiers"]

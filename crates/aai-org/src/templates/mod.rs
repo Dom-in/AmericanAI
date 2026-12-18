@@ -5,6 +5,7 @@
 //! generically, so adding a template means adding data, not code. The types are
 //! serialisable so the UI can list them and users can later supply their own.
 
+pub mod americasm_dev;
 mod game_studio;
 mod names;
 mod research_lab;
@@ -25,6 +26,7 @@ pub const SOFTWARE_STUDIO: &str = "software_studio";
 pub const GAME_STUDIO: &str = "game_studio";
 pub const RESEARCH_LAB: &str = "research_lab";
 pub const SOLO_FOUNDER: &str = "solo_founder";
+pub const AMERICASM_DEV: &str = "americasm_dev";
 
 /// One position in a template.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -233,6 +235,7 @@ pub fn all() -> Vec<CompanyTemplate> {
         &game_studio::ORG,
         &research_lab::ORG,
         &solo_founder::ORG,
+        &americasm_dev::ORG,
     ]
     .into_iter()
     .map(|org| org.build())
@@ -242,6 +245,12 @@ pub fn all() -> Vec<CompanyTemplate> {
 /// Look up a built-in template by id.
 pub fn find(id: &str) -> Option<CompanyTemplate> {
     all().into_iter().find(|t| t.id == id)
+}
+
+/// Repository defaults (work branch, branch pattern, PR base, check plan) a
+/// built-in template ships with, if any. Applying them is up to the caller.
+pub fn repo_defaults(id: &str) -> Option<&'static americasm_dev::RepoDefaults> {
+    (id == AMERICASM_DEV).then_some(&americasm_dev::REPO_DEFAULTS)
 }
 
 /// Summaries of all built-in templates, for a picker.
@@ -257,7 +266,7 @@ mod tests {
     fn builtin_templates_are_valid_under_the_default_policy() {
         let policy = CompanyPolicy::default();
         let templates = all();
-        assert_eq!(templates.len(), 4);
+        assert_eq!(templates.len(), 5);
         let mut ids = HashSet::new();
         for t in &templates {
             assert!(ids.insert(t.id.clone()), "duplicate template id {}", t.id);
@@ -413,6 +422,6 @@ mod tests {
             let json = serde_json::to_string(&t).unwrap();
             assert_eq!(serde_json::from_str::<CompanyTemplate>(&json).unwrap(), t);
         }
-        assert_eq!(catalog().len(), 4);
+        assert_eq!(catalog().len(), 5);
     }
 }

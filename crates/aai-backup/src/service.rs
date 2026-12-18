@@ -546,6 +546,7 @@ impl BackupService {
             payload: entry.payload,
         };
         tracing::info!(restore_id = %applied.restore_id, "restore acknowledged");
+        // No subscribers is normal.
         let _ = self.events.send(event);
         Ok(Some(applied))
     }

@@ -1,5 +1,6 @@
 /** How classified provider failures are explained to the user. */
 import type { FailureClass, FailureKind } from "./api";
+import { t, localizeFields, localizeTable } from "@/lib/i18n";
 
 export interface FailureCopy {
   title: string;
@@ -26,7 +27,7 @@ const COPY: Record<FailureKind, FailureCopy> = {
 };
 
 export function failureCopy(kind: string | null | undefined): FailureCopy {
-  return (kind && COPY[kind as FailureKind]) || { title: "Request failed", advice: "The request did not complete." };
+  return (kind && COPY[kind as FailureKind]) || { title: t("lib.failure.fallback.title"), advice: t("lib.failure.fallback.advice") };
 }
 
 /**
@@ -49,6 +50,8 @@ export const FAILURE_CLASS_LABEL: Record<FailureClass, string> = {
   model_incompatible: "Model problem",
   fatal: "Request problem",
 };
+localizeTable(COPY, "lib.failure", ["title", "advice"]);
+localizeFields(FAILURE_CLASS_LABEL, "lib.failureClass", ["transient", "account_unavailable", "model_incompatible", "fatal"]);
 
 /** Whether sending the same request again, unchanged, can reasonably succeed. */
 export function isRetryable(cls: FailureClass): boolean {

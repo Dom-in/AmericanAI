@@ -6,6 +6,7 @@ import { projectsApi, type Milestone, type Project } from "@/lib/api-projects";
 import { queryKeys } from "@/lib/events";
 import { parseObjectives } from "@/lib/projects";
 import { toast } from "@/lib/toast";
+import { t as tt } from "@/lib/i18n";
 
 /** Create a project, or edit the name, description and objectives of one. */
 export function ProjectDialog({ companyId, project, onClose, onSaved }: { companyId: string; project: Project | null; onClose: () => void; onSaved?: (p: Project) => void }) {
@@ -23,7 +24,7 @@ export function ProjectDialog({ companyId, project, onClose, onSaved }: { compan
     },
     onSuccess: (saved) => {
       void client.invalidateQueries({ queryKey: queryKeys.tasks });
-      toast("success", project ? "Project updated" : "Project created", saved.name);
+      toast("success", project ? tt("projects.updated") : tt("projects.created"), saved.name);
       onSaved?.(saved);
       onClose();
     },
@@ -39,35 +40,35 @@ export function ProjectDialog({ companyId, project, onClose, onSaved }: { compan
     <Dialog
       open
       onClose={onClose}
-      title={project ? "Edit project" : "New project"}
+      title={project ? tt("projects.editProject") : tt("projects.newProject")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tt("common.cancel")}
           </Button>
           <Button variant="primary" type="submit" form="project-form" busy={save.isPending}>
-            {project ? "Save" : "Create project"}
+            {project ? tt("common.save") : tt("projects.createProjectBtn")}
           </Button>
         </>
       }
     >
       <form id="project-form" className="form" onSubmit={submit}>
-        <Field label="Name" error={submitted && !name.trim() ? "Give the project a name." : null}>
+        <Field label={tt("companies.name")} error={submitted && !name.trim() ? tt("projects.nameRequired") : null}>
           {(p) => <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus {...p} />}
         </Field>
-        <Field label="Description" optional>
+        <Field label={tt("companies.descriptionLabel")} optional>
           {(p) => <textarea className="textarea" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} {...p} />}
         </Field>
-        <Field label="Objectives" optional hint="One per line: what the project is for.">
+        <Field label={tt("projects.objectives")} optional hint={tt("projects.objectivesHint")}>
           {(p) => <textarea className="textarea" rows={3} value={objectives} onChange={(e) => setObjectives(e.target.value)} {...p} />}
         </Field>
         {!project && (
           <label className="check-row">
             <input type="checkbox" checked={startActive} onChange={(e) => setStartActive(e.target.checked)} />
-            <span>Start it as active (otherwise it starts in planning, and its tasks are not handed out yet)</span>
+            <span>{tt("projects.startActive")}</span>
           </label>
         )}
-        {save.error && <ErrorState compact error={save.error} title={project ? "The project could not be saved" : "The project could not be created"} />}
+        {save.error && <ErrorState compact error={save.error} title={project ? tt("projects.saveFailed") : tt("projects.createFailed")} />}
       </form>
     </Dialog>
   );
@@ -90,7 +91,7 @@ export function MilestoneDialog({ projectId, onClose }: { projectId: string; onC
     mutationFn: (): Promise<Milestone> => projectsApi.projectMilestoneCreate(projectId, { name: name.trim(), description: description.trim(), due_date: endOfDay(due) }),
     onSuccess: (m) => {
       void client.invalidateQueries({ queryKey: queryKeys.tasks });
-      toast("success", "Milestone added", m.name);
+      toast("success", tt("projects.milestoneAdded"), m.name);
       onClose();
     },
   });
@@ -103,30 +104,30 @@ export function MilestoneDialog({ projectId, onClose }: { projectId: string; onC
     <Dialog
       open
       onClose={onClose}
-      title="New milestone"
+      title={tt("projects.newMilestone")}
       description="A milestone is reached when every task attached to it is completed."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tt("common.cancel")}
           </Button>
           <Button variant="primary" type="submit" form="milestone-form" busy={save.isPending}>
-            Add milestone
+            {tt("projects.addMilestone")}
           </Button>
         </>
       }
     >
       <form id="milestone-form" className="form" onSubmit={submit}>
-        <Field label="Name" error={submitted && !name.trim() ? "Give the milestone a name." : null}>
+        <Field label={tt("companies.name")} error={submitted && !name.trim() ? tt("projects.milestoneNameRequired") : null}>
           {(p) => <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus {...p} />}
         </Field>
-        <Field label="Description" optional>
+        <Field label={tt("companies.descriptionLabel")} optional>
           {(p) => <textarea className="textarea" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} {...p} />}
         </Field>
-        <Field label="Due" optional>
+        <Field label={tt("projects.due")} optional>
           {(p) => <input className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} {...p} />}
         </Field>
-        {save.error && <ErrorState compact error={save.error} title="The milestone could not be added" />}
+        {save.error && <ErrorState compact error={save.error} title={tt("projects.milestoneAddFailed")} />}
       </form>
     </Dialog>
   );

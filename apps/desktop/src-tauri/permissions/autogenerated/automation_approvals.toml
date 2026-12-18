@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-approvals"
+description = "Enables the automation_approvals command without any pre-configured scope."
+commands.allow = ["automation_approvals"]
+
+[[permission]]
+identifier = "deny-automation-approvals"
+description = "Denies the automation_approvals command without any pre-configured scope."
+commands.deny = ["automation_approvals"]

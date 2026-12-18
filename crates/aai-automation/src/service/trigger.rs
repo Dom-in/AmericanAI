@@ -108,6 +108,10 @@ pub struct EventDispatch {
     pub started: Vec<(WorkflowId, WorkflowRunId)>,
     /// Workflows whose trigger matched but which did not start a run.
     pub skipped: Vec<(WorkflowId, SkipReason)>,
+    /// Workflows whose trigger matched but was held: a daily model-run cap
+    /// is reached or the pre-check is backing off. The reason is also the
+    /// workflow's `last_skip_reason` in its health.
+    pub held: Vec<(WorkflowId, String)>,
     /// Runs that were waiting for this event and can now continue.
     pub resumed: Vec<WorkflowRunId>,
     /// Workflows or runs that could not be processed; the others were unaffected.
@@ -336,9 +340,14 @@ impl AutomationService {
                 .start_from_event(&wf, filter, &incoming, &payload_ids)
                 .await
             {
-                Ok(Some(TriggerOutcome::Started(run))) => report.started.push((wf.id, run.id)),
-                Ok(Some(TriggerOutcome::Skipped(reason))) => report.skipped.push((wf.id, reason)),
-                Ok(None) => {}
+                Ok(EventStart::Outcome(TriggerOutcome::Started(run))) => {
+                    report.started.push((wf.id, run.id))
+                }
+                Ok(EventStart::Outcome(TriggerOutcome::Skipped(reason))) => {
+                    report.skipped.push((wf.id, reason))
+                }
+                Ok(EventStart::Held(reason)) => report.held.push((wf.id, reason)),
+                Ok(EventStart::NotForUs) => {}
                 Err(e) => {
                     tracing::error!(workflow = %wf.id, error = %e, "automation: event trigger failed");
                     report.errors.push(format!("workflow {}: {e}", wf.id));
@@ -352,14 +361,14 @@ impl AutomationService {
         Ok(report)
     }
 
-    /// `Ok(None)` when the filter does not hold: the event is simply not for this workflow.
+    /// `NotForUs` when the filter does not hold: the event is simply not for this workflow.
     async fn start_from_event(
         &self,
         wf: &Workflow,
         filter: &Condition,
         incoming: &Incoming,
         payload_ids: &[String],
-    ) -> AutomationResult<Option<TriggerOutcome>> {
+    ) -> AutomationResult<EventStart> {
         let own_engine_event = matches!(
             incoming.kind,
             Some(
@@ -370,14 +379,21 @@ impl AutomationService {
         ) && incoming.payload.get("workflow_id").and_then(Value::as_str)
             == Some(wf.id.to_string().as_str());
         if own_engine_event || self.store().any_run_of(wf.id, payload_ids).await? {
-            return Ok(Some(TriggerOutcome::Skipped(SkipReason::OwnEvent)));
+            return Ok(EventStart::Outcome(TriggerOutcome::Skipped(
+                SkipReason::OwnEvent,
+            )));
         }
         let doc = json!({"event": incoming.document(), "payload": incoming.payload});
         let holds = filter.eval(&doc).map_err(|e| {
             AutomationError::Corrupt(format!("trigger filter of workflow {}: {e}", wf.id))
         })?;
         if !holds {
-            return Ok(None);
+            return Ok(EventStart::NotForUs);
+        }
+        if !self.stopped()
+            && let Some(reason) = self.check_hold(wf, TriggerKind::Event).await?
+        {
+            return Ok(EventStart::Held(reason));
         }
         let trigger = TriggerInfo {
             kind: TriggerKind::Event,
@@ -393,8 +409,15 @@ impl AutomationService {
             },
         )
         .await
-        .map(Some)
+        .map(EventStart::Outcome)
     }
+}
+
+/// What one event did for one event-triggered workflow.
+enum EventStart {
+    NotForUs,
+    Held(String),
+    Outcome(TriggerOutcome),
 }
 
 fn trigger_label(kind: TriggerKind) -> &'static str {

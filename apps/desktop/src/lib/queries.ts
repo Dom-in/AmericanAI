@@ -5,14 +5,23 @@
  */
 import { QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { api, BACKEND_EVENT, BACKEND_EVENTS_LAGGED, BACKEND_NOTIFICATION, hasBackend, type AccountId, type AppEvent, type AppNotification, type Bucket, type EventKind, type Preferences, type TaskFilter, type UsageGroup } from "./api";
 import { auditApi } from "./api-audit";
+import { automationsApi } from "./api-automations";
+import { backupsApi } from "./api-backups";
+import { extensionsApi } from "./api-extensions";
+import { learningApi } from "./api-learning";
+import { SESSION_LOCKED_EVENT, sessionApi } from "./api-session";
 import { planningApi } from "./api-planning";
 import { projectsApi } from "./api-projects";
+import { teamApi } from "./api-team";
 import { AUDIT_PAGE_SIZE, auditQuery, type AuditFilters } from "./audit";
 import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "./events";
+import { resourcesApi, type FallbackEntry, type SampleTask } from "./api-resources";
+import { searchApi } from "./api-search";
 import { toast } from "./toast";
+import { t } from "@/lib/i18n";
 
 export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "cobalt", pinned: [], nav_collapsed: false };
 
@@ -38,13 +47,14 @@ export function useBackendEvents(): void {
     let disposed = false;
     const unlisten: (() => void)[] = [];
     const track = (p: Promise<() => void>) =>
-      void p.then((off) => (disposed ? off() : unlisten.push(off))).catch((e: unknown) => toast("error", "Live updates unavailable", String(e)));
+      void p.then((off) => (disposed ? off() : unlisten.push(off))).catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
 
     track(
       listen<AppEvent>(BACKEND_EVENT, ({ payload }) => {
         for (const queryKey of invalidationsFor(payload)) void client.invalidateQueries({ queryKey });
       }),
     );
+    track(listen(SESSION_LOCKED_EVENT, () => void client.invalidateQueries({ queryKey: queryKeys.session })));
     track(
       listen<number>(BACKEND_EVENTS_LAGGED, () => {
         for (const queryKey of invalidateAllPrefixes()) void client.invalidateQueries({ queryKey });
@@ -54,7 +64,7 @@ export function useBackendEvents(): void {
       listen<AppNotification>(BACKEND_NOTIFICATION, ({ payload }) => {
         void client.invalidateQueries({ queryKey: queryKeys.notifications });
         // Only what needs the owner interrupts; everything else waits in the bell.
-        if (payload.kind === "approval_needed") toast("info", payload.title, "An employee is waiting for your decision. Open Reviews to allow or deny it.");
+        if (payload.kind === "approval_needed") toast("info", payload.title, t("lib.approvalNeeded"));
         else if (payload.severity === "critical") toast("error", payload.title, payload.body);
       }),
     );
@@ -84,11 +94,19 @@ export const useUsageBreakdown = (since: string, by: UsageGroup) =>
 export const useUsageTimeseries = (since: string, bucket: Bucket, offsetMinutes: number) =>
   useQuery({ queryKey: queryKeys.usageTimeseries(since, bucket), queryFn: () => api.usageTimeseries(since, bucket, offsetMinutes) });
 
+/** Activity filters besides kinds: company, employee, task and a lower time bound. */
+export interface ActivityFilters {
+  company?: string | null;
+  employee?: string | null;
+  task?: string | null;
+  since?: string | null;
+}
+
 /** The event log, newest first, paged. Invalidated by every backend event, so it is live. */
-export const useActivity = (kinds: readonly EventKind[], pageSize: number) =>
+export const useActivity = (kinds: readonly EventKind[], pageSize: number, filters: ActivityFilters = {}) =>
   useInfiniteQuery({
-    queryKey: queryKeys.activityFeed(kinds, pageSize),
-    queryFn: ({ pageParam }) => api.activityList({ limit: pageSize, before: pageParam, kinds: [...kinds] }),
+    queryKey: queryKeys.activityFeed(kinds, pageSize, filters),
+    queryFn: ({ pageParam }) => api.activityList({ limit: pageSize, before: pageParam, kinds: [...kinds], ...filters }),
     initialPageParam: null as Awaited<ReturnType<typeof api.activityList>>["next"],
     getNextPageParam: (last) => last.next,
   });
@@ -103,6 +121,23 @@ export const useAuditLog = (filters: AuditFilters) =>
   });
 /** The last verification of the audit trail; changes only when it is verified again. */
 export const useAuditIntegrity = () => useQuery({ queryKey: queryKeys.auditIntegrity, queryFn: auditApi.auditIntegrity, enabled: hasBackend() });
+
+/** Who is signed in and whether the app is locked. Refreshed by the lock event and by sign-in actions. */
+export const useSessionState = () => useQuery({ queryKey: queryKeys.session, queryFn: sessionApi.state, enabled: hasBackend() });
+
+export const useBackupStatus = () => useQuery({ queryKey: queryKeys.backupStatus, queryFn: backupsApi.status, enabled: hasBackend() });
+export const useBackupList = () => useQuery({ queryKey: queryKeys.backupList, queryFn: backupsApi.list, enabled: hasBackend() });
+export const useBackupHistory = () => useQuery({ queryKey: queryKeys.backupHistory, queryFn: () => backupsApi.history(20), enabled: hasBackend() });
+
+/** AI Resources: accounts with health, usage, limits and who is using them; refreshed by account, model, agent and settings events. */
+export const useResourcesOverview = (offsetMinutes: number) =>
+  useQuery({ queryKey: queryKeys.resourcesOverview(offsetMinutes), queryFn: () => resourcesApi.overview(offsetMinutes), enabled: hasBackend() });
+/** What the router would pick under a (draft) fallback order. Refreshed with the resources it depends on. */
+export const useRoutingPreview = (order: FallbackEntry[], sample: SampleTask, enabled = true) =>
+  useQuery({ queryKey: queryKeys.routingPreview(order, sample), queryFn: () => resourcesApi.preview(order, sample), enabled: enabled && hasBackend(), placeholderData: (previous) => previous });
+/** Global search; results are short-lived, so they are fetched again whenever the palette asks. */
+export const useGlobalSearch = (text: string, company: string | null, enabled: boolean) =>
+  useQuery({ queryKey: ["search", text, company], queryFn: () => searchApi.search({ text, company, limit_per_kind: 6 }), enabled: enabled && hasBackend(), staleTime: 0, gcTime: 30_000, placeholderData: (previous) => previous });
 
 export const useLocalProbes = () => useQuery({ queryKey: queryKeys.localProbes, queryFn: api.localProbeAll });
 
@@ -123,7 +158,7 @@ export function useSavePreferences() {
     },
     onError: (error, _next, context) => {
       if (context?.previous) client.setQueryData(queryKeys.settings, context.previous);
-      toast("error", "Could not save preferences", error.message);
+      toast("error", t("lib.savePreferencesFailed"), error.message);
     },
     onSuccess: (saved) => client.setQueryData(queryKeys.settings, saved),
   });
@@ -134,7 +169,9 @@ export function usePreferenceState() {
   const { data } = usePreferences();
   const save = useSavePreferences();
   const preferences = data ?? DEFAULT_PREFERENCES;
-  const update = (patch: Partial<Preferences>) => save.mutate({ ...preferences, ...patch });
+  const { mutate } = save;
+  // Stable until the stored preferences change, so callers' callbacks and memos are not rebuilt every render.
+  const update = useCallback((patch: Partial<Preferences>) => mutate({ ...preferences, ...patch }), [mutate, preferences]);
   return { preferences, update, loaded: data !== undefined };
 }
 
@@ -143,7 +180,7 @@ export function useSetEmergencyStop() {
   return useMutation({
     mutationFn: (engaged: boolean) => api.emergencyStopSet(engaged),
     onSuccess: (state) => client.setQueryData(queryKeys.emergencyStop, state),
-    onError: (error) => toast("error", "Emergency stop could not be changed", error.message),
+    onError: (error) => toast("error", t("lib.stopChangeFailed"), error.message),
   });
 }
 
@@ -159,6 +196,17 @@ export const useOrgView = (companyId: string | null, includeRetired = false) =>
   useQuery({ queryKey: queryKeys.orgView(companyId ?? "", includeRetired), queryFn: () => api.orgView(companyId as string, includeRetired), enabled: !!companyId });
 export const useEmployeeProfile = (id: string | null) =>
   useQuery({ queryKey: queryKeys.employeeProfile(id ?? ""), queryFn: () => api.employeeProfile(id as string), enabled: !!id });
+export const useMcpServers = () => useQuery({ queryKey: queryKeys.mcpServers, queryFn: extensionsApi.mcpServers });
+export const useSkillPackages = () => useQuery({ queryKey: queryKeys.skillPackages, queryFn: extensionsApi.skillPackages });
+export const useExtensionGrants = (companyId: string, employeeId: string | null) =>
+  useQuery({ queryKey: queryKeys.extensionGrants(companyId, employeeId), queryFn: () => extensionsApi.grants(companyId, employeeId) });
+export const useAutomations = () => useQuery({ queryKey: queryKeys.automationList, queryFn: () => automationsApi.list(null) });
+export const useAutomationTemplates = () => useQuery({ queryKey: queryKeys.automationTemplates, queryFn: automationsApi.templates });
+export const useAutomationRuns = (workflowId: string | null) => useQuery({ queryKey: queryKeys.automationRuns(workflowId), queryFn: () => automationsApi.runs(workflowId, 50) });
+export const useAutomationRun = (runId: string | null) => useQuery({ queryKey: queryKeys.automationRun(runId ?? ""), queryFn: () => automationsApi.run(runId as string), enabled: !!runId });
+export const useAutomationApprovals = () => useQuery({ queryKey: queryKeys.automationApprovals, queryFn: automationsApi.approvals });
+export const useEmployeeLessons = (id: string) => useQuery({ queryKey: queryKeys.employeeLessons(id), queryFn: () => learningApi.lessons(id) });
+export const useEmployeeReviewStats = (id: string) => useQuery({ queryKey: queryKeys.employeeReviewStats(id), queryFn: () => learningApi.reviewStats(id) });
 
 export const useTasks = (filter: TaskFilter, enabled = true) => useQuery({ queryKey: queryKeys.taskList(filter), queryFn: () => api.tasksList(filter), enabled });
 export const useBoard = (companyId: string | null) =>
@@ -174,6 +222,8 @@ export const useProject = (id: string | null) =>
 
 export const useWorkCounts = () => useQuery({ queryKey: queryKeys.workCounts, queryFn: api.workCounts });
 export const useBriefing = () => useQuery({ queryKey: queryKeys.briefing, queryFn: api.briefing });
+export const useCompanyWorkState = (companyId: string) => useQuery({ queryKey: queryKeys.companyWork(companyId), queryFn: () => teamApi.companyWorkState(companyId) });
+export const useTasksDoneSince = (since: string) => useQuery({ queryKey: queryKeys.tasksDoneSince(since), queryFn: () => teamApi.tasksCompletedSince(since) });
 export const useAgentRuns = (companyId: string | null) => useQuery({ queryKey: queryKeys.agentRuns(companyId), queryFn: () => api.agentRuns(companyId, 20) });
 export const useRun = (id: string | null) => useQuery({ queryKey: queryKeys.run(id ?? ""), queryFn: () => api.runGet(id as string), enabled: !!id });
 

@@ -1,6 +1,8 @@
 //! Shared fixtures for the integration tests.
 #![allow(dead_code)]
 
+pub mod learned;
+
 use aai_core::EventBus;
 use aai_skills::{Approval, PackageVersion, Permissions, Scope, SkillRef, SkillService};
 use aai_storage::Db;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-save-run"
+description = "Enables the skill_save_run command without any pre-configured scope."
+commands.allow = ["skill_save_run"]
+
+[[permission]]
+identifier = "deny-skill-save-run"
+description = "Denies the skill_save_run command without any pre-configured scope."
+commands.deny = ["skill_save_run"]

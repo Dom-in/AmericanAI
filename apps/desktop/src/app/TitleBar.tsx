@@ -6,6 +6,7 @@ import { Kbd, cx } from "@/components/ui";
 import type { EmergencyStopState } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { NotificationBell } from "./NotificationBell";
+import { t, useT } from "@/lib/i18n";
 
 interface Props {
   onOpenPalette: () => void;
@@ -17,6 +18,7 @@ interface Props {
 
 /** Custom Windows 11 title bar: brand, command search, the STOP control and window controls. */
 export function TitleBar({ onOpenPalette, stopState, stopPending, onEngageStop, onRequestResume }: Props) {
+  useT();
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="titlebar-brand" data-tauri-drag-region>
@@ -24,9 +26,9 @@ export function TitleBar({ onOpenPalette, stopState, stopPending, onEngageStop, 
         <Wordmark />
       </div>
       <div className="titlebar-center" data-tauri-drag-region>
-        <button type="button" className="palette-trigger" onClick={onOpenPalette} aria-label="Search and run commands">
+        <button type="button" className="palette-trigger" onClick={onOpenPalette} aria-keyshortcuts="Control+K">
           <Search size={13} aria-hidden />
-          <span>Search or run a command</span>
+          <span>{t("app.searchOrRun")}</span>
           <Kbd>Ctrl+K</Kbd>
         </button>
       </div>
@@ -45,14 +47,16 @@ function StopControl({ state, pending, onEngage, onRequestResume }: { state: Eme
     <button
       type="button"
       className={cx("stop-control", engaged && "is-engaged")}
-      aria-pressed={engaged}
+      // An action label, not a toggle: "Stop" engages; while engaged the button releases.
+      aria-label={engaged ? t("app.stopAriaEngaged") : t("app.stopAria")}
+      aria-keyshortcuts={engaged ? undefined : "Control+Shift+E"}
       disabled={pending || state === undefined}
       onClick={engaged ? onRequestResume : onEngage}
-      title={engaged ? "Emergency stop is engaged. Click to release." : "Halt all model activity immediately (Ctrl+Shift+E)"}
+      title={engaged ? t("app.stopTitleEngaged") : `${t("app.stopTitle")} (Ctrl+Shift+E)`}
     >
       <OctagonX size={14} aria-hidden />
-      <span>{engaged ? "Stopped" : "Stop"}</span>
-      {engaged && <span className="stop-control-sub">Release</span>}
+      <span>{engaged ? t("app.stopped") : t("app.stop")}</span>
+      {engaged && <span className="stop-control-sub">{t("app.release")}</span>}
     </button>
   );
 }
@@ -73,17 +77,17 @@ function WindowControls() {
     };
   }, []);
 
-  const run = (action: () => Promise<void>) => () => void action().catch((e: unknown) => toast("error", "Window action failed", String(e)));
+  const run = (action: () => Promise<void>) => () => void action().catch((e: unknown) => toast("error", t("app.windowActionFailed"), String(e)));
   const win = getCurrentWindow();
   return (
     <div className="window-controls">
-      <button type="button" className="window-btn" aria-label="Minimize" onClick={run(() => win.minimize())}>
+      <button type="button" className="window-btn" aria-label={t("app.minimize")} onClick={run(() => win.minimize())}>
         <Minus size={15} aria-hidden />
       </button>
-      <button type="button" className="window-btn" aria-label={maximized ? "Restore" : "Maximize"} onClick={run(() => win.toggleMaximize())}>
+      <button type="button" className="window-btn" aria-label={maximized ? t("app.restore") : t("app.maximize")} onClick={run(() => win.toggleMaximize())}>
         {maximized ? <Copy size={12} aria-hidden className="flip-x" /> : <Square size={12} aria-hidden />}
       </button>
-      <button type="button" className="window-btn window-btn-close" aria-label="Close" onClick={run(() => win.close())}>
+      <button type="button" className="window-btn window-btn-close" aria-label={t("common.close")} onClick={run(() => win.close())}>
         <X size={16} aria-hidden />
       </button>
     </div>

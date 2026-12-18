@@ -7,9 +7,10 @@ import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@
 import { api, toAppError, type LocalProbe, type ModelEntry, type ProviderDescriptor } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
-import { formatBytes, formatContext, formatLatency, formatRelative, plural } from "@/lib/format";
+import { formatBytes, formatContext, formatLatency, formatRelative } from "@/lib/format";
 import { useAccounts, useCatalog, useLocalProbes, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { t as tt } from "@/lib/i18n";
 
 /** Read an optional string field from a provider's free-form model details. */
 function detail(details: unknown, key: string): string | null {
@@ -41,13 +42,13 @@ export function LocalPage() {
       const account = await api.accountAdd({ provider: d.kind, display_name: d.name });
       try {
         const report = await api.modelsDiscover(account.id);
-        toast("success", `${d.name} connected`, `${plural(report.models_found, "model")} listed.`);
+        toast("success", tt("local.connected", { name: d.name }), tt("local.modelsListed", { count: report.models_found }));
       } catch (e) {
         const err = toAppError(e);
-        toast("error", `${d.name} was added, but listing its models failed`, `${failureCopy(err.providerKind).title}: ${err.message}`);
+        toast("error", tt("local.addedListFailed", { name: d.name }), `${failureCopy(err.providerKind).title}: ${err.message}`);
       }
     } catch (e) {
-      toast("error", `Could not add ${d.name}`, toAppError(e).message);
+      toast("error", tt("local.addFailed", { name: d.name }), toAppError(e).message);
     } finally {
       setAdding(null);
     }
@@ -55,29 +56,29 @@ export function LocalPage() {
 
   return (
     <Page
-      title="Local AI"
-      description="Model servers running on this machine. Requests to them never leave it and carry no per-token charge."
+      title={tt("local.title")}
+      description={tt("local.description")}
       actions={
         <Button variant="primary" icon={Radar} onClick={detect} busy={probes.isFetching}>
-          Detect on default ports
+          {tt("local.detect")}
         </Button>
       }
     >
-      {probes.error && <ErrorState error={probes.error} title="Detection failed" onRetry={detect} />}
+      {probes.error && <ErrorState error={probes.error} title={tt("local.detectFailed")} onRetry={detect} />}
 
-      <Panel title="Servers" flush>
+      <Panel title={tt("local.servers")} flush>
         {catalog.isPending ? (
           <Skeleton lines={5} />
         ) : (
-          <table className="table local-table">
+          <table aria-label={tt("local.localServers")} className="table local-table">
             <thead>
               <tr>
-                <th>Server</th>
-                <th>Default address</th>
-                <th>Detection</th>
-                <th>Account</th>
-                <th>
-                  <span className="sr-only">Actions</span>
+                <th scope="col">{tt("local.server")}</th>
+                <th scope="col">{tt("local.defaultAddress")}</th>
+                <th scope="col">{tt("local.detection")}</th>
+                <th scope="col">{tt("accounts.col.account")}</th>
+                <th scope="col">
+                  <span className="sr-only">{tt("backups.col.actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -100,31 +101,31 @@ export function LocalPage() {
                     <td>
                       <div className="cell-stack">
                         {probes.isFetching ? (
-                          <Status tone="neutral">Probing…</Status>
+                          <Status tone="neutral">{tt("local.probing")}</Status>
                         ) : !probe ? (
-                          <Status tone="neutral">Not probed</Status>
+                          <Status tone="neutral">{tt("local.notProbed")}</Status>
                         ) : probe.reachable ? (
                           <Status tone="ok">
-                            Answering, {plural(probe.models.length, "model")} · {formatLatency(probe.latency_ms)}
+                            {tt("local.answering", { count: probe.models.length })} · {formatLatency(probe.latency_ms)}
                           </Status>
                         ) : (
-                          <Status tone="neutral">Not detected</Status>
+                          <Status tone="neutral">{tt("local.notDetected")}</Status>
                         )}
                         {!probes.isFetching && probe && !probe.reachable && probe.error && <small className="selectable">{probe.error}</small>}
                         {!probes.isFetching && probe?.reachable && probe.models.length > 0 && (
                           <small className="truncate selectable" title={probe.models.join(", ")}>
                             {probe.models.slice(0, 3).join(", ")}
-                            {probe.models.length > 3 ? ` and ${probe.models.length - 3} more` : ""}
+                            {probe.models.length > 3 ? ` ${tt("local.andMore", { count: probe.models.length - 3 })}` : ""}
                           </small>
                         )}
                         {!probes.isFetching && probe?.reachable && shared.length > 0 && (
-                          <small className="tone-warn">Same port as {shared.map(nameOf).join(", ")}: the answer cannot tell which one is running.</small>
+                          <small className="tone-warn">{tt("local.samePort", { names: shared.map(nameOf).join(", ") })}</small>
                         )}
                       </div>
                     </td>
                     <td>
                       {own.length === 0 ? (
-                        <span className="faint">not added</span>
+                        <span className="faint">{tt("local.notAdded")}</span>
                       ) : (
                         <div className="cell-stack">
                           {own.map((a) => (
@@ -140,7 +141,7 @@ export function LocalPage() {
                       <div className="row-actions">
                         {probe?.reachable && probe.existing_account_ids.length === 0 && (
                           <Button size="sm" variant="primary" icon={Plus} onClick={() => void addDetected(d)} busy={adding === d.kind}>
-                            Add
+                            {tt("local.add")}
                           </Button>
                         )}
                       </div>
@@ -155,32 +156,32 @@ export function LocalPage() {
       <p className="note">
         <Info size={13} aria-hidden />
         <span>
-          Detection sends one request to each server's model listing at its default address and changes nothing. A server on another port or machine can be added by hand in <Link to="/accounts?add=1">AI Accounts</Link>.
+          {tt("local.detectionNote")} <Link to="/accounts?add=1">{tt("accounts.title")}</Link>.
         </span>
       </p>
 
-      <Panel title={`Local models${localModels.length > 0 ? ` (${localModels.length})` : ""}`} flush>
+      <Panel title={localModels.length > 0 ? tt("local.localModelsCount", { count: localModels.length }) : tt("local.localModels")} flush>
         {models.isPending ? (
           <Skeleton />
         ) : models.error ? (
           <ErrorState compact error={models.error} onRetry={() => void models.refetch()} />
         ) : localModels.length === 0 ? (
-          <EmptyState compact icon={Cpu} title="No local models registered">
-            <p>{localAccounts.length === 0 ? "Add a detected server above and its models are listed here with their size on disk." : "The local accounts list no models. Pull or load a model in the server, then test the account's connection in AI Accounts."}</p>
+          <EmptyState compact icon={Cpu} title={tt("local.noModels")}>
+            <p>{localAccounts.length === 0 ? tt("local.noModelsAdd") : tt("local.noModelsPull")}</p>
           </EmptyState>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table aria-label={tt("local.localModels")} className="table">
               <thead>
                 <tr>
-                  <th>Model</th>
-                  <th>Server</th>
-                  <th className="col-num">Size on disk</th>
-                  <th>Parameters</th>
-                  <th>Quantisation</th>
-                  <th className="col-num">Context</th>
-                  <th>Capabilities</th>
-                  <th>Last verified</th>
+                  <th scope="col">{tt("local.model")}</th>
+                  <th scope="col">{tt("local.server")}</th>
+                  <th scope="col" className="col-num">{tt("local.sizeOnDisk")}</th>
+                  <th scope="col">{tt("local.parameters")}</th>
+                  <th scope="col">{tt("local.quantisation")}</th>
+                  <th scope="col" className="col-num">{tt("local.context")}</th>
+                  <th scope="col">{tt("local.capabilities")}</th>
+                  <th scope="col">{tt("local.lastVerified")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -189,7 +190,7 @@ export function LocalPage() {
                     <td>
                       <div className="cell-stack">
                         <span className="mono truncate selectable">{m.info.model_id}</span>
-                        {!m.available && <small>no longer listed by the server</small>}
+                        {!m.available && <small>{tt("local.noLongerListed")}</small>}
                       </div>
                     </td>
                     <td>
@@ -198,14 +199,14 @@ export function LocalPage() {
                         <small>{m.provider_name}</small>
                       </div>
                     </td>
-                    <td className="col-num">{m.info.size_bytes == null ? <span className="faint">not reported</span> : formatBytes(m.info.size_bytes)}</td>
-                    <td>{detail(m.info.details, "parameter_size") ?? <span className="faint">not reported</span>}</td>
-                    <td>{detail(m.info.details, "quantization_level") ?? <span className="faint">not reported</span>}</td>
-                    <td className="col-num">{m.info.context_window == null ? <span className="faint">unknown</span> : formatContext(m.info.context_window)}</td>
+                    <td className="col-num">{m.info.size_bytes == null ? <span className="faint">{tt("local.notReported")}</span> : formatBytes(m.info.size_bytes)}</td>
+                    <td>{detail(m.info.details, "parameter_size") ?? <span className="faint">{tt("local.notReported")}</span>}</td>
+                    <td>{detail(m.info.details, "quantization_level") ?? <span className="faint">{tt("local.notReported")}</span>}</td>
+                    <td className="col-num">{m.info.context_window == null ? <span className="faint">{tt("common.unknown")}</span> : formatContext(m.info.context_window)}</td>
                     <td>
                       <CapabilityRow capabilities={m.info.capabilities} only={["tools", "vision", "embeddings"]} />
                     </td>
-                    <td>{m.last_verified_at ? formatRelative(m.last_verified_at) : <span className="faint">never used</span>}</td>
+                    <td>{m.last_verified_at ? formatRelative(m.last_verified_at) : <span className="faint">{tt("local.neverUsed")}</span>}</td>
                   </tr>
                 ))}
               </tbody>

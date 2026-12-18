@@ -6,6 +6,18 @@
 //! the entire tree: there is no window in which a grandchild can escape, and
 //! no orphan survives a timeout, a cancellation or the end of the call.
 //!
+//! The job is also a (limited) sandbox: breakaway is forbidden, the tree is
+//! capped at 512 live processes, crashes do not hang on
+//! error dialogs, and UI restrictions cut the tree off from the user's
+//! desktop session (clipboard, other processes' windows and USER handles,
+//! global atoms, system/display settings, desktops, logoff). What it does
+//! *not* do: the processes still run under the user's own token, so they can
+//! read and write anything the user can, use the network, and reach the
+//! user's credential stores. Confining the file system would need an
+//! AppContainer or a low-integrity token plus relabelled toolchain
+//! directories; that is why commands that execute project code are held for
+//! approval instead of being treated as contained.
+//!
 //! On other platforms only the direct child is killed (documented limitation;
 //! the product targets Windows first).
 
@@ -228,6 +240,47 @@ pub(crate) fn scrub_env(
         .collect()
 }
 
+/// Git settings forced on every tool process, as command-line-level config
+/// (`GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n`, git 2.31+), which outranks every
+/// config file. `safe.bareRepository=explicit` stops git from treating a
+/// directory of plain workspace files (`HEAD`, `config`, `objects/`) as a
+/// bare repository, whose `config` could otherwise run programs through
+/// `core.fsmonitor`, `diff.external` or textconv drivers during a read-only
+/// command. (The real `.git` directory is write-protected by the workspace.)
+const FORCED_GIT_CONFIG: &[(&str, &str)] = &[("safe.bareRepository", "explicit")];
+
+/// The environment for tool processes: [`scrubbed_env`] plus
+/// [`FORCED_GIT_CONFIG`], appended after any `GIT_CONFIG_*` entries the
+/// user already has.
+pub fn tool_env() -> Vec<(OsString, OsString)> {
+    with_forced_git_config(scrubbed_env())
+}
+
+pub(crate) fn with_forced_git_config(
+    mut env: Vec<(OsString, OsString)>,
+) -> Vec<(OsString, OsString)> {
+    let is = |name: &OsString, wanted: &str| name.to_string_lossy().eq_ignore_ascii_case(wanted);
+    let existing: usize = env
+        .iter()
+        .find(|(k, _)| is(k, "GIT_CONFIG_COUNT"))
+        .and_then(|(_, v)| v.to_string_lossy().trim().parse().ok())
+        .unwrap_or(0);
+    env.retain(|(k, _)| !is(k, "GIT_CONFIG_COUNT"));
+    for (offset, (key, value)) in FORCED_GIT_CONFIG.iter().enumerate() {
+        let n = existing + offset;
+        env.retain(|(k, _)| {
+            !is(k, &format!("GIT_CONFIG_KEY_{n}")) && !is(k, &format!("GIT_CONFIG_VALUE_{n}"))
+        });
+        env.push((format!("GIT_CONFIG_KEY_{n}").into(), (*key).into()));
+        env.push((format!("GIT_CONFIG_VALUE_{n}").into(), (*value).into()));
+    }
+    env.push((
+        "GIT_CONFIG_COUNT".into(),
+        (existing + FORCED_GIT_CONFIG.len()).to_string().into(),
+    ));
+    env
+}
+
 /// Locate a bare program name on `PATH`.
 ///
 /// Only absolute `PATH` entries are searched and never the working directory,
@@ -273,9 +326,14 @@ mod tree {
         CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
     };
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-        SetInformationJobObject, TerminateJobObject,
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
+        JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOB_OBJECT_UILIMIT_DESKTOP, JOB_OBJECT_UILIMIT_DISPLAYSETTINGS,
+        JOB_OBJECT_UILIMIT_EXITWINDOWS, JOB_OBJECT_UILIMIT_GLOBALATOMS, JOB_OBJECT_UILIMIT_HANDLES,
+        JOB_OBJECT_UILIMIT_READCLIPBOARD, JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS,
+        JOB_OBJECT_UILIMIT_WRITECLIPBOARD, JOBOBJECT_BASIC_UI_RESTRICTIONS,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicUIRestrictions,
+        JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
     };
     use windows_sys::Win32::System::Threading::{
         CREATE_NO_WINDOW, CREATE_SUSPENDED, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
@@ -283,6 +341,31 @@ mod tree {
 
     /// Start suspended (so the job is attached before any code runs) and without a console window.
     pub const CREATION_FLAGS: u32 = CREATE_SUSPENDED | CREATE_NO_WINDOW;
+
+    /// Job limits. Breakaway is *not* allowed (neither `BREAKAWAY_OK` nor
+    /// `SILENT_BREAKAWAY_OK` is set), so nothing in the tree can start a
+    /// process outside the job. A crash ends the process instead of waiting
+    /// on an error-report dialog, and the tree is capped in size (fork bombs).
+    pub const LIMIT_FLAGS: u32 = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
+        | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+
+    /// Generous enough for parallel builds (cargo runs a rustc per core plus build scripts and linkers).
+    pub const MAX_ACTIVE_PROCESSES: u32 = 512;
+
+    /// The tree may not touch the user's desktop session: no clipboard
+    /// (which often holds passwords), no window messages or USER handles of
+    /// processes outside the job (no driving or keylogging the user's
+    /// apps), no global atoms, desktop switching, system or display
+    /// settings, and no logoff/shutdown.
+    pub const UI_RESTRICTIONS: u32 = JOB_OBJECT_UILIMIT_HANDLES
+        | JOB_OBJECT_UILIMIT_READCLIPBOARD
+        | JOB_OBJECT_UILIMIT_WRITECLIPBOARD
+        | JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS
+        | JOB_OBJECT_UILIMIT_DISPLAYSETTINGS
+        | JOB_OBJECT_UILIMIT_GLOBALATOMS
+        | JOB_OBJECT_UILIMIT_DESKTOP
+        | JOB_OBJECT_UILIMIT_EXITWINDOWS;
 
     /// Owns the Job Object. Dropping it closes the handle, and the
     /// kill-on-close limit then terminates every process still in the job.
@@ -318,7 +401,8 @@ mod tree {
 
             // SAFETY: the struct is plain data for which all-zero is a valid value.
             let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
-            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            info.BasicLimitInformation.LimitFlags = LIMIT_FLAGS;
+            info.BasicLimitInformation.ActiveProcessLimit = MAX_ACTIVE_PROCESSES;
             // SAFETY: `info` is a live, correctly sized structure of the class being set.
             let ok = unsafe {
                 SetInformationJobObject(
@@ -331,12 +415,63 @@ mod tree {
             if ok == 0 {
                 return Err(last_error("SetInformationJobObject failed"));
             }
+            let ui = JOBOBJECT_BASIC_UI_RESTRICTIONS {
+                UIRestrictionsClass: UI_RESTRICTIONS,
+            };
+            // SAFETY: `ui` is a live, correctly sized structure of the class being set.
+            let ok = unsafe {
+                SetInformationJobObject(
+                    guard.job,
+                    JobObjectBasicUIRestrictions,
+                    (&raw const ui).cast::<c_void>(),
+                    std::mem::size_of::<JOBOBJECT_BASIC_UI_RESTRICTIONS>() as u32,
+                )
+            };
+            if ok == 0 {
+                return Err(last_error(
+                    "SetInformationJobObject (UI restrictions) failed",
+                ));
+            }
             // SAFETY: both handles are valid for the duration of the call.
             if unsafe { AssignProcessToJobObject(guard.job, process as HANDLE) } == 0 {
                 return Err(last_error("AssignProcessToJobObject failed"));
             }
             resume_process(pid)?;
             Ok(guard)
+        }
+
+        /// (limit flags, active process limit, UI restrictions) as the OS reports them.
+        #[cfg(test)]
+        pub fn limits(&self) -> (u32, u32, u32) {
+            use windows_sys::Win32::System::JobObjects::QueryInformationJobObject;
+            // SAFETY: plain data; all-zero is valid.
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
+            let mut ui = JOBOBJECT_BASIC_UI_RESTRICTIONS {
+                UIRestrictionsClass: 0,
+            };
+            // SAFETY: valid job handle and correctly sized output buffers.
+            let ok = unsafe {
+                QueryInformationJobObject(
+                    self.job,
+                    JobObjectExtendedLimitInformation,
+                    (&raw mut info).cast::<c_void>(),
+                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                    std::ptr::null_mut(),
+                ) != 0
+                    && QueryInformationJobObject(
+                        self.job,
+                        JobObjectBasicUIRestrictions,
+                        (&raw mut ui).cast::<c_void>(),
+                        std::mem::size_of::<JOBOBJECT_BASIC_UI_RESTRICTIONS>() as u32,
+                        std::ptr::null_mut(),
+                    ) != 0
+            };
+            assert!(ok, "{}", std::io::Error::last_os_error());
+            (
+                info.BasicLimitInformation.LimitFlags,
+                info.BasicLimitInformation.ActiveProcessLimit,
+                ui.UIRestrictionsClass,
+            )
         }
 
         /// Kill every process in the job now.
@@ -483,6 +618,105 @@ mod tests {
         assert_eq!(find_program_in("..\\mytool", &path_var), None);
         let only_relative = std::env::join_paths([PathBuf::from(".")]).unwrap();
         assert_eq!(find_program_in("mytool", &only_relative), None);
+    }
+
+    #[test]
+    fn forced_git_config_is_appended_after_the_users_own() {
+        let keys = |env: &[(OsString, OsString)]| -> Vec<(String, String)> {
+            env.iter()
+                .filter(|(k, _)| k.to_string_lossy().starts_with("GIT_CONFIG"))
+                .map(|(k, v)| {
+                    (
+                        k.to_string_lossy().into_owned(),
+                        v.to_string_lossy().into_owned(),
+                    )
+                })
+                .collect()
+        };
+        let fresh = with_forced_git_config(vec![(OsString::from("PATH"), OsString::from("x"))]);
+        assert_eq!(
+            keys(&fresh),
+            vec![
+                ("GIT_CONFIG_KEY_0".into(), "safe.bareRepository".into()),
+                ("GIT_CONFIG_VALUE_0".into(), "explicit".into()),
+                ("GIT_CONFIG_COUNT".into(), "1".into()),
+            ]
+        );
+        let user = with_forced_git_config(vec![
+            ("git_config_count".into(), "1".into()),
+            ("GIT_CONFIG_KEY_0".into(), "core.autocrlf".into()),
+            ("GIT_CONFIG_VALUE_0".into(), "true".into()),
+        ]);
+        assert_eq!(
+            keys(&user),
+            vec![
+                ("GIT_CONFIG_KEY_0".into(), "core.autocrlf".into()),
+                ("GIT_CONFIG_VALUE_0".into(), "true".into()),
+                ("GIT_CONFIG_KEY_1".into(), "safe.bareRepository".into()),
+                ("GIT_CONFIG_VALUE_1".into(), "explicit".into()),
+                ("GIT_CONFIG_COUNT".into(), "2".into()),
+            ]
+        );
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn tool_processes_run_in_a_restricted_job() {
+        let mut cmd = Command::new("cmd");
+        cmd.args(["/d", "/c", "exit 0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .creation_flags(tree::CREATION_FLAGS);
+        let mut child = cmd.spawn().unwrap();
+        let guard = tree::TreeGuard::attach(&child).unwrap();
+        let (flags, active, ui) = guard.limits();
+        assert_eq!(flags, tree::LIMIT_FLAGS);
+        assert_eq!(active, tree::MAX_ACTIVE_PROCESSES);
+        assert_eq!(ui, tree::UI_RESTRICTIONS);
+        // No breakaway of any kind.
+        assert_eq!(flags & (0x800 | 0x1000), 0);
+        guard.terminate();
+        child.wait().await.unwrap();
+    }
+
+    #[cfg(windows)]
+    const CLIPBOARD_PROBE: &str = "Add-Type -Namespace W -Name C -MemberDefinition '[DllImport(\"user32.dll\", SetLastError=true)] public static extern bool OpenClipboard(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern bool CloseClipboard(); [DllImport(\"user32.dll\", SetLastError=true)] public static extern System.IntPtr GetClipboardData(uint f); [DllImport(\"user32.dll\", SetLastError=true)] public static extern uint EnumClipboardFormats(uint f); [DllImport(\"user32.dll\", SetLastError=true)] public static extern int CountClipboardFormats();'; \
+        $o = [W.C]::OpenClipboard([System.IntPtr]::Zero); $oe = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); \
+        $n = [W.C]::CountClipboardFormats(); $ne = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); \
+        $f = [W.C]::EnumClipboardFormats(0); $fe = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); \
+        $d = [W.C]::GetClipboardData(13); $de = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); \
+        [void][W.C]::CloseClipboard(); \"open=$o/$oe count=$n/$ne enum=$f/$fe data=$d/$de\"";
+
+    /// End to end: a tool process cannot reach the user's clipboard.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn tool_processes_cannot_read_the_clipboard() {
+        let dir = tempfile::tempdir().unwrap();
+        let Some(ps) = find_program("powershell") else {
+            return;
+        };
+        let spec = ProcessSpec {
+            program: ps,
+            args: ["-NoProfile", "-NonInteractive", "-Command", CLIPBOARD_PROBE]
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+            cwd: dir.path().to_path_buf(),
+            env: tool_env(),
+            timeout: Duration::from_secs(60),
+            max_output_bytes: 8 * 1024,
+        };
+        let out = run_process(spec, &CancellationToken::new()).await.unwrap();
+        // Outside the job this reports the text handle (or 1168, not found,
+        // when the clipboard is empty); inside, the read is refused with 5.
+        assert!(
+            out.stdout.contains("data=0/5"),
+            "stdout: {} stderr: {}",
+            out.stdout,
+            out.stderr
+        );
     }
 
     #[tokio::test]

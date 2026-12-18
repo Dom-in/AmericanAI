@@ -34,6 +34,8 @@ pub const MAX_TEXT: usize = 8_000;
 pub const MAX_CRITERIA: usize = 12;
 pub const MAX_CRITERION: usize = 500;
 pub const MAX_QUESTION: usize = 1_000;
+/// The longest routing reason the model may give, in characters.
+pub const MAX_ROUTE_REASON: usize = 300;
 
 /// A question about the current state, answered from the records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -131,6 +133,16 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         "type": "string",
         "description": "The exact name of one of the owner's companies, from the list."
     });
+    let reason = json!({
+        "type": "string",
+        "maxLength": MAX_ROUTE_REASON,
+        "description": "One short sentence: why this company should take it. Shown to the owner."
+    });
+    let confidence = json!({
+        "type": "string",
+        "enum": ["high", "low"],
+        "description": "low when you are not sure this is the right company; the owner is then asked instead."
+    });
     vec![
         ToolSpec {
             name: DELEGATE_TASK.into(),
@@ -143,7 +155,9 @@ pub fn tool_specs() -> Vec<ToolSpec> {
                     "company": company,
                     "title": {"type": "string", "maxLength": MAX_TITLE, "description": "Short imperative title."},
                     "description": {"type": "string", "maxLength": MAX_TEXT, "description": "Everything the company needs to know, in the owner's terms."},
-                    "acceptance_criteria": {"type": "array", "maxItems": MAX_CRITERIA, "items": {"type": "string", "maxLength": MAX_CRITERION}, "description": "Only criteria the owner actually stated."}
+                    "acceptance_criteria": {"type": "array", "maxItems": MAX_CRITERIA, "items": {"type": "string", "maxLength": MAX_CRITERION}, "description": "Only criteria the owner actually stated."},
+                    "reason": reason,
+                    "confidence": confidence
                 }
             }),
         },
@@ -156,7 +170,9 @@ pub fn tool_specs() -> Vec<ToolSpec> {
                 "required": ["company", "objective"],
                 "properties": {
                     "company": company,
-                    "objective": {"type": "string", "maxLength": MAX_TEXT}
+                    "objective": {"type": "string", "maxLength": MAX_TEXT},
+                    "reason": reason,
+                    "confidence": confidence
                 }
             }),
         },
@@ -169,7 +185,9 @@ pub fn tool_specs() -> Vec<ToolSpec> {
                 "required": ["company", "question"],
                 "properties": {
                     "company": company,
-                    "question": {"type": "string", "maxLength": MAX_TEXT}
+                    "question": {"type": "string", "maxLength": MAX_TEXT},
+                    "reason": reason,
+                    "confidence": confidence
                 }
             }),
         },
@@ -193,7 +211,9 @@ pub fn tool_specs() -> Vec<ToolSpec> {
                 "additionalProperties": false,
                 "required": ["question"],
                 "properties": {
-                    "question": {"type": "string", "maxLength": MAX_QUESTION}
+                    "question": {"type": "string", "maxLength": MAX_QUESTION},
+                    "topic": {"type": "string", "enum": ["which_company", "what_is_wanted"], "description": "which_company when the open point is which company should take it."},
+                    "companies": {"type": "array", "maxItems": 10, "items": {"type": "string"}, "description": "The companies that could take it, by exact name."}
                 }
             }),
         },
@@ -209,6 +229,13 @@ struct DelegateTaskArgs {
     description: String,
     #[serde(default)]
     acceptance_criteria: Vec<String>,
+    /// Routing receipt; read by `routing::hint`, untrusted.
+    #[serde(default)]
+    #[allow(dead_code)]
+    reason: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    confidence: Option<Confidence>,
 }
 
 #[derive(Deserialize)]
@@ -216,6 +243,13 @@ struct DelegateTaskArgs {
 struct StartPlanningArgs {
     company: String,
     objective: String,
+    /// Routing receipt; read by `routing::hint`, untrusted.
+    #[serde(default)]
+    #[allow(dead_code)]
+    reason: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    confidence: Option<Confidence>,
 }
 
 #[derive(Deserialize)]
@@ -223,6 +257,28 @@ struct StartPlanningArgs {
 struct AskCompanyArgs {
     company: String,
     question: String,
+    /// Routing receipt; read by `routing::hint`, untrusted.
+    #[serde(default)]
+    #[allow(dead_code)]
+    reason: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    confidence: Option<Confidence>,
+}
+
+/// The model's own confidence in a routing; only these two words are accepted.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Confidence {
+    High,
+    Low,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ClarifyTopic {
+    WhichCompany,
+    WhatIsWanted,
 }
 
 #[derive(Deserialize)]
@@ -235,6 +291,13 @@ struct AnswerArgs {
 #[serde(deny_unknown_fields)]
 struct ClarifyArgs {
     question: String,
+    /// Read by `routing::hint`.
+    #[serde(default)]
+    #[allow(dead_code)]
+    topic: Option<ClarifyTopic>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    companies: Vec<String>,
 }
 
 /// The message shown when the model reaches for something it was not offered.

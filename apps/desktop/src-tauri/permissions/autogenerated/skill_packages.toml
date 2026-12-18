@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-packages"
+description = "Enables the skill_packages command without any pre-configured scope."
+commands.allow = ["skill_packages"]
+
+[[permission]]
+identifier = "deny-skill-packages"
+description = "Denies the skill_packages command without any pre-configured scope."
+commands.deny = ["skill_packages"]

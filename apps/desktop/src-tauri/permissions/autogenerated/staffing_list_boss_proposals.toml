@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-list-boss-proposals"
+description = "Enables the staffing_list_boss_proposals command without any pre-configured scope."
+commands.allow = ["staffing_list_boss_proposals"]
+
+[[permission]]
+identifier = "deny-staffing-list-boss-proposals"
+description = "Denies the staffing_list_boss_proposals command without any pre-configured scope."
+commands.deny = ["staffing_list_boss_proposals"]

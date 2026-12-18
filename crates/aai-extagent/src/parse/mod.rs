@@ -1,0 +1,208 @@
+//! CLI output into neutral events.
+//!
+//! All of it is untrusted: a vendor CLI relays model text, file contents and
+//! tool results it saw in the repository. Nothing here is ever executed, and
+//! [`fence_for_model`] is the only way the text should reach another model.
+
+mod claude;
+mod gemini;
+mod generic;
+
+use crate::spec::OutputFormat;
+use serde::{Deserialize, Serialize};
+
+/// Longest string kept in one event; longer ones are cut with a marker.
+pub const MAX_EVENT_TEXT: usize = 16 * 1024;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Usage {
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cost_usd: Option<f64>,
+}
+
+/// The CLI hit a usage limit, a billing problem or lost its login. The run
+/// is stopped and handed over with the reset time; never retried, and the
+/// account is never switched to get around it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LimitNotice {
+    /// Vendor category (`rate_limit`, `billing_error`, `authentication_failed`).
+    pub category: String,
+    /// When the limit resets, as the vendor reported it.
+    pub resets_at: Option<String>,
+}
+
+impl LimitNotice {
+    /// Owner-facing text ("subscription limit reached until ...").
+    pub fn describe(&self, agent: &str) -> String {
+        match (self.category.as_str(), &self.resets_at) {
+            ("rate_limit", Some(t)) => format!("{agent} subscription limit reached until {t}"),
+            ("authentication_failed", _) => {
+                format!("{agent} is no longer signed in; open the login window")
+            }
+            ("billing_error", _) => format!("{agent} reported a billing problem"),
+            (c, Some(t)) => format!("{agent} stopped on {c} until {t}"),
+            (c, None) => format!("{agent} stopped on {c}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AgentEvent {
+    AssistantText {
+        text: String,
+    },
+    /// The CLI reports that its own internal tool ran. Informational only:
+    /// these tools run outside AmericanAI's gatekeeper.
+    ToolCall {
+        name: String,
+        detail: String,
+    },
+    /// The CLI reports a file write. The authoritative list is the git
+    /// change set taken after the run.
+    FileChanged {
+        path: String,
+    },
+    FinalResult {
+        text: String,
+        is_error: bool,
+    },
+    Usage(Usage),
+    Limit(LimitNotice),
+    /// A line that did not match the format (kept, cut, never interpreted).
+    Unparsed {
+        line: String,
+    },
+}
+
+/// Parse a whole captured stdout.
+pub fn parse_output(format: OutputFormat, stdout: &str) -> Vec<AgentEvent> {
+    match format {
+        OutputFormat::PlainText => {
+            let text = stdout.trim();
+            if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![AgentEvent::FinalResult {
+                    text: cut(text),
+                    is_error: false,
+                }]
+            }
+        }
+        OutputFormat::JsonLines => each_line(stdout, generic::parse_line),
+        OutputFormat::ClaudeStreamJson => each_line(stdout, claude::parse_line),
+        OutputFormat::GeminiStreamJson => {
+            let mut events = each_line(stdout, gemini::parse_line);
+            gemini::synthesise_final(&mut events);
+            events
+        }
+    }
+}
+
+/// Check one stdout line while the CLI runs: a limit stops the run.
+pub fn limit_in_line(format: OutputFormat, line: &str) -> Option<LimitNotice> {
+    if format != OutputFormat::ClaudeStreamJson {
+        return None;
+    }
+    let value: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    if str_field(&value, "type") != Some("system") {
+        return None;
+    }
+    claude::limit_in(&value)
+}
+
+/// The first limit among the events.
+pub fn first_limit(events: &[AgentEvent]) -> Option<LimitNotice> {
+    events.iter().find_map(|e| match e {
+        AgentEvent::Limit(n) => Some(n.clone()),
+        _ => None,
+    })
+}
+
+fn each_line(stdout: &str, parse: fn(&serde_json::Value) -> Vec<AgentEvent>) -> Vec<AgentEvent> {
+    let mut events = Vec::new();
+    for line in stdout.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<serde_json::Value>(line) {
+            Ok(value) => events.extend(parse(&value)),
+            Err(_) => events.push(AgentEvent::Unparsed { line: cut(line) }),
+        }
+    }
+    events
+}
+
+/// The last final result, else all assistant text joined.
+pub fn final_text(events: &[AgentEvent]) -> Option<(String, bool)> {
+    let last = events.iter().rev().find_map(|e| match e {
+        AgentEvent::FinalResult { text, is_error } => Some((text.clone(), *is_error)),
+        _ => None,
+    });
+    last.or_else(|| {
+        let joined: Vec<&str> = events
+            .iter()
+            .filter_map(|e| match e {
+                AgentEvent::AssistantText { text } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        (!joined.is_empty()).then(|| (cut(&joined.join("\n")), false))
+    })
+}
+
+/// Summed usage over every usage event.
+pub fn total_usage(events: &[AgentEvent]) -> Option<Usage> {
+    let mut total: Option<Usage> = None;
+    for e in events {
+        if let AgentEvent::Usage(u) = e {
+            let t = total.get_or_insert_with(Usage::default);
+            add(&mut t.input_tokens, u.input_tokens);
+            add(&mut t.output_tokens, u.output_tokens);
+            if let Some(c) = u.cost_usd {
+                t.cost_usd = Some(t.cost_usd.unwrap_or(0.0) + c);
+            }
+        }
+    }
+    total
+}
+
+fn add(slot: &mut Option<u64>, v: Option<u64>) {
+    if let Some(v) = v {
+        *slot = Some(slot.unwrap_or(0).saturating_add(v));
+    }
+}
+
+/// `text` as data for a model, inside the standard untrusted-content fence.
+pub fn fence_for_model(agent_id: &str, text: &str) -> String {
+    aai_tools::fence_untrusted(&format!("external_agent.{agent_id}"), text)
+}
+
+/// At most [`MAX_EVENT_TEXT`] bytes, cut on a character boundary.
+pub(crate) fn cut(s: &str) -> String {
+    if s.len() <= MAX_EVENT_TEXT {
+        return s.to_string();
+    }
+    let mut end = MAX_EVENT_TEXT;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}\n[... cut: {} more bytes ...]", &s[..end], s.len() - end)
+}
+
+pub(crate) fn str_field<'a>(v: &'a serde_json::Value, key: &str) -> Option<&'a str> {
+    v.get(key).and_then(serde_json::Value::as_str)
+}
+
+/// A short, single-line description of a tool's input for display.
+pub(crate) fn brief(v: Option<&serde_json::Value>) -> String {
+    let Some(v) = v else { return String::new() };
+    let s = v.to_string();
+    let mut end = s.len().min(300);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s[..end].to_string()
+}

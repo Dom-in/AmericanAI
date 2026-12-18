@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-undo-set-kept"
+description = "Enables the undo_set_kept command without any pre-configured scope."
+commands.allow = ["undo_set_kept"]
+
+[[permission]]
+identifier = "deny-undo-set-kept"
+description = "Denies the undo_set_kept command without any pre-configured scope."
+commands.deny = ["undo_set_kept"]

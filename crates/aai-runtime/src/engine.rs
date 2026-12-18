@@ -52,8 +52,10 @@ impl Default for EngineConfig {
 }
 
 /// Lets the application pause work: emergency stop, paused company,
-/// department, project or individual agent. Checked between steps, so an
-/// operation in flight is never cut off half-way.
+/// department, project or individual agent. Checked between steps. A tool
+/// call in flight is cut off only by the tool layer cancelling it (emergency
+/// stop, or Stop on the run): it returns [`ToolOutput::cancelled`], is
+/// recorded as [`ExecutionStatus::Cancelled`], and the run pauses.
 pub trait RunControl: Send + Sync {
     /// `Some(reason)` if this run must pause now.
     fn should_pause(&self, run: &Run) -> Option<String>;
@@ -124,8 +126,22 @@ fn shortest(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
     }
 }
 
+/// How settling one tool call left the run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Settled {
+    /// Carry on with the next call or step.
+    Continue,
+    /// The run has stopped (blocker reported, or held for approval).
+    Stop,
+    /// The call was cancelled while it ran (emergency stop or Stop). The run
+    /// must not carry on with the model's plan: it pauses.
+    Cancelled,
+}
+
 fn exec_status(out: &ToolOutput) -> ExecutionStatus {
-    if out.is_error {
+    if out.cancelled {
+        ExecutionStatus::Cancelled
+    } else if out.is_error {
         ExecutionStatus::Failed
     } else {
         ExecutionStatus::Succeeded
@@ -239,16 +255,7 @@ impl Engine {
 
         loop {
             if let Some(reason) = self.control.should_pause(&run) {
-                self.write_handover(&mut run, HandoverReason::Paused, &mut act)
-                    .await?;
-                self.set_status(&mut run, AgentStatus::Paused, Some(reason.clone()))
-                    .await?;
-                self.publish(
-                    EventKind::AgentPaused,
-                    format!("{} paused: {reason}", run.state.identity.name),
-                    &run,
-                    json!({"reason": reason}),
-                );
+                self.pause(&mut run, reason, &mut act).await?;
                 break;
             }
 
@@ -256,17 +263,27 @@ impl Engine {
             let transcript = self.store.messages(run.id).await?;
             let pending = pending_calls(&transcript);
             if !pending.is_empty() {
-                let mut stop = false;
+                let mut settled = Settled::Continue;
                 for (call_id, name, args) in pending {
-                    if self.settle_call(&mut run, &call_id, &name, &args).await? {
-                        stop = true;
+                    settled = self.settle_call(&mut run, &call_id, &name, &args).await?;
+                    if settled != Settled::Continue {
                         break;
                     }
                 }
-                if stop {
-                    break;
+                match settled {
+                    Settled::Continue => continue,
+                    Settled::Stop => break,
+                    // A person cancelled the call: stop here, whatever the
+                    // control says now, rather than let the model carry on.
+                    Settled::Cancelled => {
+                        let reason = self
+                            .control
+                            .should_pause(&run)
+                            .unwrap_or_else(|| "a running tool call was cancelled".to_string());
+                        self.pause(&mut run, reason, &mut act).await?;
+                        break;
+                    }
                 }
-                continue;
             }
 
             if run.state.steps >= self.cfg.max_steps {
@@ -537,6 +554,26 @@ impl Engine {
         specs
     }
 
+    /// Pause the run: handover report first, then the status and the event.
+    async fn pause(
+        &self,
+        run: &mut Run,
+        reason: String,
+        act: &mut Activation,
+    ) -> Result<(), RuntimeError> {
+        self.write_handover(run, HandoverReason::Paused, act)
+            .await?;
+        self.set_status(run, AgentStatus::Paused, Some(reason.clone()))
+            .await?;
+        self.publish(
+            EventKind::AgentPaused,
+            format!("{} paused: {reason}", run.state.identity.name),
+            run,
+            json!({"reason": reason}),
+        );
+        Ok(())
+    }
+
     async fn write_handover(
         &self,
         run: &mut Run,
@@ -729,16 +766,17 @@ impl Engine {
         self.bus.publish(Event::new(kind, summary, extra));
     }
 
-    /// Resolve one tool call and append its result to the transcript.
-    /// Returns `true` if the run must stop (the agent reported a blocker, or
-    /// the call is held for approval).
+    /// Resolve one tool call and append its result to the transcript, and
+    /// say whether the run carries on, has stopped (the agent reported a
+    /// blocker, or the call is held for approval), or must pause because the
+    /// call was cancelled while it ran.
     async fn settle_call(
         &self,
         run: &mut Run,
         call_id: &str,
         name: &str,
         args: &serde_json::Value,
-    ) -> Result<bool, RuntimeError> {
+    ) -> Result<Settled, RuntimeError> {
         if name == PROGRESS_TOOL {
             let activity = apply_progress(run, args);
             self.store
@@ -751,7 +789,7 @@ impl Engine {
                 Some(status) if status != run.status => self.set_status(run, status, None).await?,
                 _ => self.store.save(run).await?,
             }
-            return Ok(false);
+            return Ok(Settled::Continue);
         }
         if name == BLOCKER_TOOL {
             let reason = args["reason"]
@@ -786,7 +824,7 @@ impl Engine {
                 run,
                 json!({"reason": reason, "needs": needs}),
             );
-            return Ok(true);
+            return Ok(Settled::Stop);
         }
 
         let effect = self.tools.effect(name);
@@ -805,23 +843,28 @@ impl Engine {
             // First time this call is seen: run it.
             None => match self.execute(run, call_id, name, args).await? {
                 Some(out) => out,
-                None => return Ok(true),
+                None => return Ok(Settled::Stop),
             },
             Some(prev) => match (prev.status, prev.result) {
                 // Held for approval: decided by now, or the run waits again. Never re-run.
                 (ExecutionStatus::AwaitingApproval, held) => {
                     match self.decided_output(run, call_id, name, held).await? {
                         Some(out) => out,
-                        None => return Ok(true),
+                        None => return Ok(Settled::Stop),
                     }
                 }
-                // Already finished (or decided) before: reuse the recorded result.
-                (ExecutionStatus::Succeeded | ExecutionStatus::Failed, Some(out)) => out,
+                // Already finished, decided or cancelled before: reuse the recorded result.
+                (
+                    ExecutionStatus::Succeeded
+                    | ExecutionStatus::Failed
+                    | ExecutionStatus::Cancelled,
+                    Some(out),
+                ) => out,
                 // Read-only calls are safe to repeat.
                 _ if prev.effect == ToolEffect::Read => {
                     match self.execute(run, call_id, name, args).await? {
                         Some(out) => out,
-                        None => return Ok(true),
+                        None => return Ok(Settled::Stop),
                     }
                 }
                 // Started but never confirmed, with side effects: do not repeat.
@@ -857,7 +900,11 @@ impl Engine {
             run.state.last_completed_action = Some(format!("{name}({})", short(&args.to_string())));
         }
         self.store.save(run).await?;
-        Ok(false)
+        Ok(if output.cancelled {
+            Settled::Cancelled
+        } else {
+            Settled::Continue
+        })
     }
 
     /// Run the call. `None`: it was held for approval and the run now waits.

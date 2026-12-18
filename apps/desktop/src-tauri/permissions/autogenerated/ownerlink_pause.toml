@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ownerlink-pause"
+description = "Enables the ownerlink_pause command without any pre-configured scope."
+commands.allow = ["ownerlink_pause"]
+
+[[permission]]
+identifier = "deny-ownerlink-pause"
+description = "Denies the ownerlink_pause command without any pre-configured scope."
+commands.deny = ["ownerlink_pause"]

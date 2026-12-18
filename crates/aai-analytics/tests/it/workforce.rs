@@ -409,3 +409,32 @@ async fn department_and_company_rollups_and_filters() {
             .unwrap();
     assert_eq!((page.items.len(), page.total), (1, 3));
 }
+
+/// A range after most of the history: rows before it still count as
+/// coverage, and a block that began before it still runs into it, although
+/// only the history of tasks with something in the range is read.
+#[tokio::test]
+async fn history_before_the_range_still_counts() {
+    let t = team().await;
+    let rows =
+        t.w.svc
+            .workforce(
+                &Filter::company(t.w.company),
+                &crate::seed::range("2026-03-20T00:00:00Z", "2026-03-21T00:00:00Z"),
+                WorkforceGroup::Employee,
+                Page::default(),
+            )
+            .await
+            .unwrap();
+    let bob = find(&rows.items, "Bob");
+    // Stuck: blocked since 03-19 12:00, still blocked at "now" (03-20 12:00).
+    assert_eq!(bob.blockers.blocked_task_seconds.value, Some(12.0 * 3600.0));
+    assert_eq!(bob.blockers.tasks_blocked.value, Some(0));
+    assert_eq!(bob.blockers.blocked_task_seconds.coverage.known, 2);
+    let ada = find(&rows.items, "Ada");
+    assert_eq!(ada.tasks.completed.value, Some(0));
+    assert_eq!(ada.tasks.failures.value, Some(0));
+    assert_eq!(ada.review.rework_transitions.value, Some(0));
+    // t1 (4 rows) and t2 (11 rows), all before the range.
+    assert_eq!(ada.review.rework_transitions.coverage.known, 15);
+}

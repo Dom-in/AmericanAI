@@ -1,0 +1,28 @@
+[package]
+name = "aai-checkup"
+description = "AmericanAI \"Check my setup\": model-free, read-only safety and health checks that return findings with stable ids, severities, plain-language explanations and optional fix descriptors."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# Types and status strings of the subsystems whose state is checked. Only
+# read: nothing here calls a mutating API.
+aai-org.workspace = true
+aai-security.workspace = true
+aai-skills.workspace = true
+aai-bridge.workspace = true
+aai-runtime.workspace = true
+aai-backup.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+# Only to prove the MCP strings this crate matches on are the ones aai-mcp writes.
+aai-mcp.workspace = true

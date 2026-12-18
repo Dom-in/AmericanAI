@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-org-pause-history"
+description = "Enables the org_pause_history command without any pre-configured scope."
+commands.allow = ["org_pause_history"]
+
+[[permission]]
+identifier = "deny-org-pause-history"
+description = "Denies the org_pause_history command without any pre-configured scope."
+commands.deny = ["org_pause_history"]

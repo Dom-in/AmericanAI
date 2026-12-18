@@ -113,3 +113,24 @@ pub fn profile(skills: &[(&str, u8)], tools: &[&str]) -> EmployeeProfile {
 pub fn ids(list: &[Employee]) -> Vec<EmployeeId> {
     list.iter().map(|e| e.id).collect()
 }
+
+/// A real human actor: the owner of a fresh, unlocked installation. Built on a
+/// separate database so it never competes for the org harness's connection.
+pub async fn human_owner() -> aai_security::Actor {
+    let db = Db::open_in_memory().await.expect("security database");
+    let svc = aai_security::SecurityService::new(
+        db,
+        EventBus::new(16),
+        std::sync::Arc::new(aai_security::MemoryKeyProvider::new()),
+    );
+    let authority = svc.take_session_authority().expect("session authority");
+    authority
+        .bootstrap_owner("Owner", None)
+        .await
+        .expect("bootstrap owner");
+    let (session, _token) = authority
+        .start_unlocked_session()
+        .await
+        .expect("unlocked session");
+    session.actor()
+}

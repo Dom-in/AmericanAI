@@ -23,6 +23,9 @@ const BM25: &str = "bm25(memories_fts, 4.0, 1.0, 2.0)";
 
 type Result<T> = std::result::Result<T, StorageError>;
 
+/// A memory that may decay: id, importance, created, last decayed.
+pub(crate) type DecayCandidate = (MemoryId, f32, DateTime<Utc>, Option<DateTime<Utc>>);
+
 /// Row selection shared by listing, keyword search and vector search.
 #[derive(Debug, Clone)]
 pub(crate) struct Filter<'a> {
@@ -271,22 +274,43 @@ impl Store {
         Ok(q.fetch_one(&self.pool).await?.max(0) as u64)
     }
 
-    /// Newest first.
-    pub async fn list(&self, filter: &Filter<'_>, offset: u32, limit: u32) -> Result<Vec<Memory>> {
+    /// Newest first, strictly older than `before_seq` when given (keyset
+    /// paging), then skipping `offset`. Returns the page and the `seq` of its
+    /// last row.
+    pub async fn list(
+        &self,
+        filter: &Filter<'_>,
+        before_seq: Option<i64>,
+        offset: u32,
+        limit: u32,
+    ) -> Result<(Vec<Memory>, Option<i64>)> {
         let (cond, binds) = filter.sql();
+        let keyset = if before_seq.is_some() {
+            " AND m.seq < ?"
+        } else {
+            ""
+        };
         let sql = format!(
-            "SELECT {COLS} FROM memories m WHERE {cond} ORDER BY m.seq DESC LIMIT ? OFFSET ?"
+            "SELECT {COLS}, m.seq FROM memories m WHERE {cond}{keyset} ORDER BY m.seq DESC LIMIT ? OFFSET ?"
         );
         let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
         for b in binds {
             q = q.bind(b);
+        }
+        if let Some(seq) = before_seq {
+            q = q.bind(seq);
         }
         let rows = q
             .bind(i64::from(limit))
             .bind(i64::from(offset))
             .fetch_all(&self.pool)
             .await?;
-        rows.iter().map(memory_from_row).collect()
+        let last = rows
+            .last()
+            .map(|r| r.try_get::<i64, _>("seq"))
+            .transpose()?;
+        let items = rows.iter().map(memory_from_row).collect::<Result<_>>()?;
+        Ok((items, last))
     }
 
     /// Oldest first, unpaged: every memory matching the filter (export, consolidation).
@@ -505,18 +529,31 @@ impl Store {
     /// Never-accessed, live memories created before `created_before`, with the
     /// time decay was last applied to each. Instructions are exempt: a standing
     /// user instruction does not become less important by not being searched.
+    ///
+    /// One batch of at most `limit`, in `seq` order after `after_seq`; the
+    /// batch's last `seq` is returned for the next call (`None` when empty).
     pub async fn decay_candidates(
         &self,
         created_before: DateTime<Utc>,
-    ) -> Result<Vec<(MemoryId, f32, DateTime<Utc>, Option<DateTime<Utc>>)>> {
+        after_seq: i64,
+        limit: u32,
+    ) -> Result<(Vec<DecayCandidate>, Option<i64>)> {
         let rows = sqlx::query(
-            "SELECT id, importance, created_at, decayed_at FROM memories \
-             WHERE access_count = 0 AND superseded_by IS NULL AND kind <> 'instruction' AND created_at < ? ORDER BY seq",
+            "SELECT seq, id, importance, created_at, decayed_at FROM memories \
+             WHERE access_count = 0 AND superseded_by IS NULL AND kind <> 'instruction' AND created_at < ? \
+             AND seq > ? ORDER BY seq LIMIT ?",
         )
         .bind(ts(created_before))
+        .bind(after_seq)
+        .bind(i64::from(limit))
         .fetch_all(&self.pool)
         .await?;
-        rows.iter()
+        let last = rows
+            .last()
+            .map(|r| r.try_get::<i64, _>("seq"))
+            .transpose()?;
+        let batch = rows
+            .iter()
             .map(|r| {
                 let decayed: Option<String> = r.try_get("decayed_at")?;
                 Ok((
@@ -526,7 +563,8 @@ impl Store {
                     decayed.as_deref().map(parse_ts).transpose()?,
                 ))
             })
-            .collect()
+            .collect::<Result<_>>()?;
+        Ok((batch, last))
     }
 
     pub async fn set_decayed(

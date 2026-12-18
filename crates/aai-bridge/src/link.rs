@@ -77,6 +77,8 @@ pub(crate) struct Link {
     pub(crate) peer: DeviceId,
     pub(crate) peer_name: String,
     pub(crate) session_id: Uuid,
+    /// Protocol version negotiated for this session.
+    pub(crate) version: u16,
     clock: Arc<dyn Clock>,
     out: mpsc::Sender<Outbound>,
     closed: watch::Sender<bool>,
@@ -98,6 +100,7 @@ pub(crate) struct LinkParams {
     pub(crate) peer: DeviceId,
     pub(crate) peer_name: String,
     pub(crate) session_id: Uuid,
+    pub(crate) version: u16,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) send_timeout: Duration,
 }
@@ -117,6 +120,7 @@ impl Link {
             peer: params.peer,
             peer_name: params.peer_name,
             session_id: params.session_id,
+            version: params.version,
             clock: params.clock,
             out,
             closed,
@@ -276,6 +280,38 @@ impl Link {
         }
         self.closed_locally.store(true, Ordering::SeqCst);
         self.mark_closed();
+    }
+
+    /// Stop all inference on this session, in both directions: calls this
+    /// side made are cancelled at the peer and end with `Failed(reason)` for
+    /// their consumer; requests this side was serving are cancelled locally.
+    /// Returns how many were stopped. Used by the emergency stop.
+    pub(crate) fn stop_inference(&self, reason: &str) -> usize {
+        let calls: Vec<(Uuid, InferenceCall)> = self.inference_calls.lock().drain().collect();
+        let serving: Vec<CancelHandle> = self
+            .inference_serving
+            .lock()
+            .drain()
+            .map(|(_, c)| c)
+            .collect();
+        let stopped = calls.len() + serving.len();
+        for (request_id, call) in calls {
+            let cancel = Outbound::Message(Box::new(Message::InferenceCancel { request_id }));
+            if self.out.try_send(cancel).is_err() {
+                tracing::debug!(%request_id, "could not queue inference cancel");
+            }
+            if call
+                .events
+                .try_send(InferenceEvent::Failed(reason.to_string()))
+                .is_err()
+            {
+                tracing::trace!(%request_id, "inference consumer gone");
+            }
+        }
+        for cancel in serving {
+            cancel.cancel();
+        }
+        stopped
     }
 
     /// Fail everything that was waiting for the peer.

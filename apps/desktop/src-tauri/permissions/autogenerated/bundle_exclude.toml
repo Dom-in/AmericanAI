@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bundle-exclude"
+description = "Enables the bundle_exclude command without any pre-configured scope."
+commands.allow = ["bundle_exclude"]
+
+[[permission]]
+identifier = "deny-bundle-exclude"
+description = "Denies the bundle_exclude command without any pre-configured scope."
+commands.deny = ["bundle_exclude"]

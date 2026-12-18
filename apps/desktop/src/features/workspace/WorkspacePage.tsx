@@ -3,20 +3,25 @@ import { ArrowDown, CircleStop, MessageSquarePlus, Pencil, Send, Sparkles, Trash
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
 import { useAppActions } from "@/app/actions";
+import { useAnnounce } from "@/components/Announcer";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Skeleton, Spinner, cx } from "@/components/ui";
 import { api, type Conversation, type ConversationThread, type ModelEntry, type ReplyMeta } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { findModel, isSelectable } from "@/lib/models";
 import { useConversationThread, useConversations, useEmergencyStop, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { clearTurnStartFailure, startTurn, stopTurn, useActiveTurn, useTurnStartFailure } from "@/lib/turns";
+import { TodayPanel } from "@/features/home/TodayPanel";
 import { Markdown } from "./Markdown";
 import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
+import { rich } from "./rich";
 
 export function WorkspacePage() {
+  const t = useT();
   const { conversationId } = useParams();
   const navigate = useNavigate();
   const conversations = useConversations();
@@ -29,29 +34,32 @@ export function WorkspacePage() {
   }, [conversationId, first, navigate]);
 
   return (
-    <div className="workspace">
-      <ConversationList conversations={conversations.data} loading={conversations.isPending} error={conversations.error} activeId={conversationId} onNew={() => void actions.newConversation()} />
-      <section className="thread-pane" aria-label="Conversation">
-        {conversationId ? (
-          <ThreadView key={conversationId} conversationId={conversationId} />
-        ) : conversations.isPending ? (
-          <Skeleton />
-        ) : (
-          <div className="thread-empty">
-            <EmptyState
-              icon={Sparkles}
-              title="Start a conversation"
-              actions={
-                <Button variant="primary" icon={MessageSquarePlus} onClick={() => void actions.newConversation()}>
-                  New conversation
-                </Button>
-              }
-            >
-              <p>Chat with any model your accounts offer. The model and account can be changed between any two messages: the thread is stored in a provider-neutral form and simply continues.</p>
-            </EmptyState>
-          </div>
-        )}
-      </section>
+    <div className="with-today">
+      <div className="workspace">
+        <ConversationList conversations={conversations.data} loading={conversations.isPending} error={conversations.error} activeId={conversationId} onNew={() => void actions.newConversation()} />
+        <section className="thread-pane" aria-label={t("workspace.conversation")}>
+          {conversationId ? (
+            <ThreadView key={conversationId} conversationId={conversationId} />
+          ) : conversations.isPending ? (
+            <Skeleton />
+          ) : (
+            <div className="thread-empty">
+              <EmptyState
+                icon={Sparkles}
+                title={t("workspace.startTitle")}
+                actions={
+                  <Button variant="primary" icon={MessageSquarePlus} onClick={() => void actions.newConversation()}>
+                    {t("workspace.newConversation")}
+                  </Button>
+                }
+              >
+                <p>{t("workspace.startBody")}</p>
+              </EmptyState>
+            </div>
+          )}
+        </section>
+      </div>
+      <TodayPanel />
     </div>
   );
 }
@@ -67,6 +75,7 @@ interface ListProps {
 }
 
 function ConversationList({ conversations, loading, error, activeId, onNew }: ListProps) {
+  const t = useT();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState<Conversation | null>(null);
@@ -80,49 +89,48 @@ function ConversationList({ conversations, loading, error, activeId, onNew }: Li
       await client.invalidateQueries({ queryKey: queryKeys.conversationList });
       if (c.id === activeId) navigate("/workspace", { replace: true });
     },
-    onError: (e) => toast("error", "Conversation could not be deleted", e.message),
+    onError: (e) => toast("error", t("workspace.deleteFailed"), e.message),
   });
 
   return (
-    <aside className="conv-list" aria-label="Conversations">
+    <aside className="conv-list" aria-label={t("workspace.conversations")} data-route-focus="keep">
       <div className="conv-list-head">
-        <h2>Conversations</h2>
-        <IconButton icon={MessageSquarePlus} label="New conversation (Ctrl+N)" onClick={onNew} />
+        <h2>{t("workspace.conversations")}</h2>
+        <IconButton icon={MessageSquarePlus} label={t("workspace.newConversationShortcut")} onClick={onNew} />
       </div>
       <div className="conv-list-scroll">
         {loading && <Skeleton lines={4} />}
         {error && <ErrorState compact error={error} />}
-        {conversations && conversations.length === 0 && <p className="conv-list-empty faint">No conversations yet.</p>}
+        {conversations && conversations.length === 0 && <p className="conv-list-empty faint">{t("workspace.noConversations")}</p>}
         <ul>
           {conversations?.map((c) => (
             <li key={c.id} className="conv-row">
               <NavLink to={`/workspace/${c.id}`} className={({ isActive }) => cx("conv-item", isActive && "is-active")}>
                 <span className="truncate conv-title">{c.title}</span>
                 <span className="faint truncate conv-meta">
-                  {c.message_count === 0 ? "empty" : formatRelative(c.updated_at)}
+                  {c.message_count === 0 ? t("workspace.empty") : formatRelative(c.updated_at)}
                   {c.model_id ? ` · ${c.model_id}` : ""}
                 </span>
               </NavLink>
               <span className="conv-actions">
-                <IconButton icon={Pencil} label={`Rename ${c.title}`} size={13} onClick={() => setRenaming(c)} />
-                <IconButton icon={Trash2} label={`Delete ${c.title}`} size={13} onClick={() => setDeleting(c)} />
+                <IconButton icon={Pencil} label={t("workspace.renameNamed", { title: c.title })} size={13} onClick={() => setRenaming(c)} />
+                <IconButton icon={Trash2} label={t("workspace.deleteNamed", { title: c.title })} size={13} onClick={() => setDeleting(c)} />
               </span>
             </li>
           ))}
         </ul>
       </div>
       {renaming && <RenameDialog conversation={renaming} onClose={() => setRenaming(null)} />}
-      <ConfirmDialog open={deleting !== null} onClose={() => setDeleting(null)} onConfirm={() => deleting && remove.mutate(deleting)} title="Delete this conversation?" confirmLabel="Delete" danger busy={remove.isPending}>
-        <p>
-          <strong>{deleting?.title}</strong> and all of its messages will be deleted. This cannot be undone.
-        </p>
-        <p>Usage already recorded for its requests stays in Analytics.</p>
+      <ConfirmDialog open={deleting !== null} onClose={() => setDeleting(null)} onConfirm={() => deleting && remove.mutate(deleting)} title={t("workspace.deleteTitle")} confirmLabel={t("common.delete")} danger busy={remove.isPending}>
+        <p>{rich(t("workspace.deleteBody"), { title: <strong>{deleting?.title}</strong> })}</p>
+        <p>{t("workspace.deleteUsageKept")}</p>
       </ConfirmDialog>
     </aside>
   );
 }
 
 function RenameDialog({ conversation, onClose }: { conversation: Conversation; onClose: () => void }) {
+  const t = useT();
   const client = useQueryClient();
   const [title, setTitle] = useState(conversation.title);
   const rename = useMutation({
@@ -142,20 +150,20 @@ function RenameDialog({ conversation, onClose }: { conversation: Conversation; o
       open
       onClose={onClose}
       size="sm"
-      title="Rename conversation"
+      title={t("workspace.renameTitle")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" type="submit" form="rename-form" busy={rename.isPending} disabled={!title.trim()}>
-            Rename
+            {t("workspace.rename")}
           </Button>
         </>
       }
     >
       <form id="rename-form" className="form" onSubmit={submit}>
-        <Field label="Title" error={rename.error?.message}>
+        <Field label={t("workspace.titleLabel")} error={rename.error?.message}>
           {(p) => <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus maxLength={120} {...p} />}
         </Field>
       </form>
@@ -166,6 +174,7 @@ function RenameDialog({ conversation, onClose }: { conversation: Conversation; o
 // ---- thread -------------------------------------------------------------------
 
 function ThreadView({ conversationId }: { conversationId: string }) {
+  const t = useT();
   const client = useQueryClient();
   const thread = useConversationThread(conversationId);
   const models = useModels();
@@ -193,6 +202,28 @@ function ThreadView({ conversationId }: { conversationId: string }) {
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [messages.length, turn?.text, turn?.pendingUserText, startFailure]);
 
+  // Screen-reader users hear when a reply arrives; the stream itself is not live.
+  // A failed reply is announced by its own alert, so only success and stops are spoken here.
+  const announce = useAnnounce();
+  const awaitingAfter = useRef<string | null | undefined>(undefined);
+  const lastMessage = messages[messages.length - 1];
+  useEffect(() => {
+    if (generating) {
+      if (awaitingAfter.current === undefined) awaitingAfter.current = lastMessage?.id ?? null;
+      return;
+    }
+    if (awaitingAfter.current === undefined) return;
+    if (startFailure) {
+      awaitingAfter.current = undefined;
+      return;
+    }
+    if (!lastMessage || lastMessage.id === awaitingAfter.current || lastMessage.role !== "assistant") return;
+    awaitingAfter.current = undefined;
+    if (lastMessage.error) return;
+    const model = lastMessage.reply?.model_id ?? t("workspace.theModel");
+    announce(t(lastMessage.reply?.cancelled ? "workspace.replyStopped" : "workspace.replyFinished", { model }));
+  }, [generating, lastMessage, startFailure, announce, t]);
+
   useEffect(() => {
     if (!generating) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -208,7 +239,7 @@ function ThreadView({ conversationId }: { conversationId: string }) {
       client.setQueryData<ConversationThread>(queryKeys.conversationThread(conversationId), (t) => (t ? { ...t, conversation: updated } : t));
       await client.invalidateQueries({ queryKey: queryKeys.conversationList });
     },
-    onError: (e) => toast("error", "The model could not be changed", e.message),
+    onError: (e) => toast("error", t("workspace.modelChangeFailed"), e.message),
   });
 
   const begin = (text: string | null) => {
@@ -229,7 +260,7 @@ function ThreadView({ conversationId }: { conversationId: string }) {
   if (thread.error || !conversation) {
     return (
       <div className="thread-empty">
-        <ErrorState error={thread.error ?? new Error("Conversation not found")} title="This conversation could not be opened" onRetry={() => void thread.refetch()} />
+        <ErrorState error={thread.error ?? new Error(t("workspace.notFound"))} title={t("workspace.openFailed")} onRetry={() => void thread.refetch()} />
       </div>
     );
   }
@@ -257,36 +288,32 @@ function ThreadView({ conversationId }: { conversationId: string }) {
           setAway(!stickRef.current);
         }}
       >
-        <div className="thread-column">
+        <div className="thread-column" role="log" aria-label={t("workspace.messages")} aria-live="off">
           {messages.length === 0 && !turn && (
             <div className="thread-start">
               {noModels ? (
                 <EmptyState
                   icon={Sparkles}
-                  title="No model to talk to yet"
+                  title={t("workspace.noModelTitle")}
                   actions={
                     <>
                       <Button variant="primary" onClick={actions.openAddAccount}>
-                        Add an account
+                        {t("workspace.addAccount")}
                       </Button>
-                      <Button onClick={() => void actions.addMockAccount()}>Use the offline mock provider</Button>
+                      <Button onClick={() => void actions.addMockAccount()}>{t("workspace.useMock")}</Button>
                     </>
                   }
                 >
-                  <p>Connect an account and its models appear in the picker above. The mock provider works without a key or a network connection; its replies are scripted echoes, labelled as mock output.</p>
+                  <p>{t("workspace.noModelBody")}</p>
                 </EmptyState>
               ) : (
-                <EmptyState icon={Sparkles} title="Ask something">
+                <EmptyState icon={Sparkles} title={t("workspace.askTitle")}>
                   <p>
-                    {selected ? (
-                      <>
-                        The first reply will come from <strong>{selected.info.display_name}</strong> via {selected.account_name}. You can switch model before any later message.
-                      </>
-                    ) : (
-                      "Choose a model above to begin."
-                    )}
+                    {selected
+                      ? rich(t("workspace.firstReply", { account: selected.account_name }), { model: <strong>{selected.info.display_name}</strong> })
+                      : t("workspace.chooseToBegin")}
                   </p>
-                  {selected?.provider === "mock" && <p>This is the mock provider: it echoes your message back and is not an AI model.</p>}
+                  {selected?.provider === "mock" && <p>{t("workspace.mockNote")}</p>}
                 </EmptyState>
               )}
             </div>
@@ -301,22 +328,22 @@ function ThreadView({ conversationId }: { conversationId: string }) {
           })}
 
           {turn?.pendingUserText && (
-            <article className="msg msg-user is-pending" aria-label="You">
+            <article className="msg msg-user is-pending" aria-label={t("workspace.you")}>
               <header className="msg-head">
-                <span className="msg-author">You</span>
-                <span className="faint">sending</span>
+                <span className="msg-author">{t("workspace.you")}</span>
+                <span className="faint">{t("workspace.sending")}</span>
               </header>
               <div className="msg-body msg-plain selectable">{turn.pendingUserText}</div>
             </article>
           )}
 
           {turn && (
-            <article className="msg msg-assistant is-streaming" aria-label={`Reply from ${turn.modelId}`} aria-busy>
+            <article className="msg msg-assistant is-streaming" aria-label={t("workspace.replyFrom", { model: turn.modelId })} aria-busy>
               <header className="msg-head">
                 <span className="msg-author">{turn.modelId}</span>
                 <span className="faint">{turn.accountName}</span>
-                {selected?.provider === "mock" && <Badge tone="warn">Mock output</Badge>}
-                <Spinner label={turn.stopping ? "Stopping" : turn.text ? "Generating" : "Waiting for the first token"} />
+                {selected?.provider === "mock" && <Badge tone="warn">{t("workspace.mockOutput")}</Badge>}
+                <Spinner label={t(turn.stopping ? "workspace.stopping" : turn.text ? "workspace.generating" : "workspace.waitingFirst")} />
                 <Elapsed since={turn.startedAt} />
               </header>
               {turn.text && (
@@ -329,7 +356,7 @@ function ThreadView({ conversationId }: { conversationId: string }) {
 
           {startFailure && (
             <div className="thread-start-failure">
-              <ErrorState error={startFailure.error} title={startFailure.error.code === "permission_denied" ? "Not sent: the emergency stop is engaged" : "The message was not sent"} />
+              <ErrorState error={startFailure.error} title={t(startFailure.error.code === "permission_denied" ? "workspace.notSentStop" : "workspace.notSent")} />
               <div className="thread-start-failure-actions">
                 {startFailure.text && (
                   <Button
@@ -339,11 +366,11 @@ function ThreadView({ conversationId }: { conversationId: string }) {
                       clearTurnStartFailure(conversationId);
                     }}
                   >
-                    Put my message back in the box
+                    {t("workspace.putBack")}
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" onClick={() => clearTurnStartFailure(conversationId)}>
-                  Dismiss
+                  {t("ui.dismiss")}
                 </Button>
               </div>
             </div>
@@ -363,7 +390,7 @@ function ThreadView({ conversationId }: { conversationId: string }) {
             }}
           >
             <ArrowDown size={13} aria-hidden />
-            {generating ? "Jump to the reply being written" : "Jump to latest"}
+            {t(generating ? "workspace.jumpReply" : "workspace.jumpLatest")}
           </button>
         )}
       </div>
@@ -375,7 +402,7 @@ function ThreadView({ conversationId }: { conversationId: string }) {
         onStop={() => void stopTurn(conversationId)}
         generating={generating}
         stopping={turn?.stopping ?? false}
-        blocked={stopped ? "The emergency stop is engaged. Release it to send messages." : !selected ? (noModels ? "Connect an account to send messages." : "Choose a model to send messages.") : null}
+        blocked={stopped ? t("workspace.blockedStop") : !selected ? t(noModels ? "workspace.blockedConnect" : "workspace.blockedChoose") : null}
         modelLabel={selected ? `${selected.info.display_name} · ${selected.account_name}` : null}
       />
     </>
@@ -384,6 +411,7 @@ function ThreadView({ conversationId }: { conversationId: string }) {
 
 /** Seconds since a reply was requested. Appears only once the wait is noticeable. */
 function Elapsed({ since }: { since: number }) {
+  const t = useT();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -391,7 +419,7 @@ function Elapsed({ since }: { since: number }) {
   }, []);
   const seconds = Math.floor((now - since) / 1000);
   if (seconds < 3) return null;
-  return <span className="faint num">{seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`}</span>;
+  return <span className="faint num">{seconds < 60 ? t("workspace.elapsedS", { s: seconds }) : t("workspace.elapsedMin", { m: Math.floor(seconds / 60), s: seconds % 60 })}</span>;
 }
 
 // ---- composer -------------------------------------------------------------------
@@ -409,6 +437,7 @@ interface ComposerProps {
 }
 
 function Composer({ draft, onDraft, onSend, onStop, generating, stopping, blocked, modelLabel }: ComposerProps) {
+  const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -439,23 +468,23 @@ function Composer({ draft, onDraft, onSend, onStop, generating, stopping, blocke
           value={draft}
           onChange={(e) => onDraft(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={blocked ?? "Message. Enter to send, Shift+Enter for a new line."}
-          aria-label="Message"
+          placeholder={blocked ?? t("workspace.composerPlaceholder")}
+          aria-label={t("workspace.message")}
           disabled={blocked !== null && !generating}
         />
         {generating ? (
-          <Button variant="danger-quiet" icon={CircleStop} onClick={onStop} busy={stopping} title="Stop generating (Esc)">
-            Stop
+          <Button variant="danger-quiet" icon={CircleStop} onClick={onStop} busy={stopping} title={t("workspace.stopTitle")}>
+            {t("workspace.stop")}
           </Button>
         ) : (
           <Button variant="primary" icon={Send} onClick={onSend} disabled={blocked !== null || draft.trim() === ""}>
-            Send
+            {t("workspace.send")}
           </Button>
         )}
       </div>
       <div className="composer-foot faint">
-        {blocked ? <span className="tone-warn">{blocked}</span> : <span className="truncate">Next reply from {modelLabel}</span>}
-        <span>Stored in provider-neutral form; switch model at any time.</span>
+        {blocked ? <span className="tone-warn">{blocked}</span> : <span className="truncate">{t("workspace.nextReplyFrom", { model: modelLabel ?? "" })}</span>}
+        <span>{t("workspace.storedNeutral")}</span>
       </div>
     </div>
   );

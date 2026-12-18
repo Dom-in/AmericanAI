@@ -11,4 +11,5 @@ mod persistence;
 mod repair;
 mod replan;
 mod revisions;
+mod tokens;
 mod validation;

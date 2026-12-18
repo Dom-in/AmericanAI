@@ -1,5 +1,6 @@
 /** Pure helpers over the model registry: filtering, capability labels, picker grouping. */
 import type { Capabilities, CapabilityKey, ModelEntry, ProviderKind, Support } from "./api";
+import { localizeFields } from "@/lib/i18n";
 
 export const CAPABILITIES: readonly { key: CapabilityKey; label: string; short: string }[] = [
   { key: "tools", label: "Tool use", short: "Tools" },
@@ -12,6 +13,8 @@ export const CAPABILITIES: readonly { key: CapabilityKey; label: string; short: 
 ];
 
 export const SUPPORT_LABEL: Record<Support, string> = { yes: "Yes", no: "No", unknown: "Unknown" };
+for (const c of CAPABILITIES) localizeFields(c, `lib.capability.${c.key}`, ["label", "short"]);
+localizeFields(SUPPORT_LABEL, "lib.support", ["yes", "no", "unknown"]);
 
 export const UNKNOWN_CAPABILITIES: Capabilities = {
   streaming: "unknown",

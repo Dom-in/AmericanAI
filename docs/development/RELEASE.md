@@ -1,114 +1,313 @@
-# Building a release
+# Building and releasing
 
-How to build the Windows installer for the desktop app, and what is not set up
-yet. Written 2026-12-18 from `apps/desktop/README.md`,
-`apps/desktop/src-tauri/tauri.conf.json` and `apps/desktop/package.json`.
+How the Windows installer and the in-app updater work, and the exact steps
+for the owner. Rewritten 2026-12-18 together with `tauri.conf.json`,
+`src-tauri/src/updater.rs`, `scripts/release-*.ps1` and
+`.github/workflows/release.yml`.
 
-**Not verified:** no installer had been built in this checkout when this was
-written (`apps/desktop/src-tauri/target/release/bundle/` did not exist), and
-none was built for this document. The steps below are what the configuration
-says will happen.
+Nothing here publishes anything by itself. The release workflow stops at a
+**draft** release; publishing is always a manual click by the owner.
 
 ## What gets built
 
-| Setting | Value | Source |
-|---------|-------|--------|
+| Setting | Value | Where |
+|---------|-------|-------|
 | Product name | AmericanAI | `tauri.conf.json` `productName` |
-| Version | 0.1.0 (set in three places: `tauri.conf.json`, `apps/desktop/package.json`, root `Cargo.toml` `workspace.package`) | |
-| Identifier | `com.americanai.desktop` (also the default data folder under `%APPDATA%`) | `tauri.conf.json` |
+| Identifier | `com.americanai.desktop` | `tauri.conf.json` `identifier`; also the data folder name |
+| Version | One source: `apps/desktop/package.json`. `tauri.conf.json` reads it (`"version": "../package.json"`). The two Cargo manifests carry a copy that `scripts/release-version.ps1` keeps in step and checks | see [Versions](#versions) |
 | Bundle | NSIS installer only (`bundle.targets = ["nsis"]`) | `tauri.conf.json` |
-| Install mode | Per user (`installMode: currentUser`), no administrator rights | `bundle.windows.nsis` |
-| WebView2 | Installer downloads the bootstrapper if WebView2 is missing (`downloadBootstrapper`); needs internet on such machines | `bundle.windows.webviewInstallMode` |
+| Install mode | Per user (`installMode: currentUser`): installs to `%LOCALAPPDATA%\AmericanAI`, writes `HKCU` only, **no administrator prompt** | `bundle.windows.nsis` |
+| Start menu | Shortcut `AmericanAI` in the user's Start menu (Tauri NSIS default); the installer's finish page offers a desktop shortcut and "Run AmericanAI" | Tauri NSIS template |
+| Installer language | English only, no language picker | `nsis.languages`, `displayLanguageSelector` |
+| Icons | `src-tauri/icons/` (32, 128, 256 px PNG, `.ico`, `.icns`); `icon.ico` is also the installer icon | `bundle.icon`, `nsis.installerIcon` |
+| WebView2 | `offlineInstaller` (see below) | `bundle.windows.webviewInstallMode` |
+| Code signing | Only when a signing method is configured in the environment; otherwise unsigned (see [Code signing](#code-signing)) | `scripts/release-sign.ps1` |
+| Auto-update | Built in, **off** until a public key and endpoint are set (see [Auto-update](#auto-update)) | `plugins.updater` |
 
-Outputs (from `apps/desktop/README.md`):
+### WebView2: why `offlineInstaller`
 
-- `apps/desktop/src-tauri/target/release/americanai.exe`
-- `apps/desktop/src-tauri/target/release/bundle/nsis/AmericanAI_<version>_x64-setup.exe`
+The app's UI runs in Microsoft Edge WebView2. Windows 11 and current Windows
+10 already have it; older or locked-down machines may not.
 
-## Steps
+| Mode | Installer size | Machine without WebView2 and without internet |
+|------|----------------|------|
+| `downloadBootstrapper` (previous setting, Tauri default) | smallest | fails: the installer must download WebView2 |
+| `embedBootstrapper` | about +1.8 MB | fails: the bootstrapper still downloads the runtime |
+| `offlineInstaller` (chosen) | about +130 MB | works: the full runtime installer is inside |
+| `fixedRuntime` | about +180 MB installed per app | works, but the app then ships and must patch its own browser engine |
+
+`offlineInstaller` is the only mode that installs on an offline machine
+while still using the system-wide, Microsoft-patched Evergreen runtime. The
+price is installer size. It is paid once: **update packages are built with
+`webviewInstallMode: skip`**, because an update only ever runs where the app,
+and therefore WebView2, already runs. So users download the large installer
+once and small update packages afterwards.
+
+When WebView2 is already present the bundled runtime installer is not run.
+**Not verified:** installing on a machine without WebView2 (per-user WebView2
+install without administrator rights). Test on such a VM before relying on it.
+
+### Uninstall and user data
+
+Tauri's NSIS uninstaller (Settings → Apps → AmericanAI → Uninstall, or the
+Start menu) removes the program files, shortcuts and registry entries. It
+shows one checkbox, **"Delete the application data"**, which is **unticked by
+default**:
+
+- unticked (default): the data folder is kept. Reinstalling picks it up
+  again: conversations, companies, employees, audit trail, settings.
+- ticked: the uninstaller also deletes `%APPDATA%\com.americanai.desktop`
+  (the database, logs, backups kept there) and
+  `%LOCALAPPDATA%\com.americanai.desktop` (the WebView2 profile).
+
+Details that follow from the Tauri NSIS template (to be confirmed in the
+generated `<target>\release\nsis\x64\installer.nsi` after the first build, see
+[Verification](#verification)):
+
+- A silent uninstall (`/S`) never deletes the data.
+- When the updater runs the installer for an upgrade, the old version is
+  removed with the data kept.
+- API keys live in Windows Credential Manager, not in the data folder. The
+  uninstaller does not remove them, ticked or not. Remove them from inside
+  the app (Accounts) before uninstalling, or from Credential Manager.
+- A data folder set with `AMERICANAI_DATA_DIR` is never touched.
+
+## Building locally
 
 Prerequisites: Windows, the Rust toolchain in `rust-toolchain.toml` (MSVC),
-Visual Studio C++ build tools, Node and pnpm. Tauri downloads NSIS on first
-bundle if it is not installed.
+Visual Studio C++ build tools, Node and pnpm. The Tauri CLI downloads NSIS
+and the WebView2 offline installer on the first build (into
+`%LOCALAPPDATA%\tauri`).
 
-1. Make sure the working tree builds and passes:
-   `powershell -ExecutionPolicy Bypass -File scripts\check.ps1`.
-   The desktop crate depends only on `aai-app`, `aai-core`, `aai-gateway` and
-   `aai-storage`, but those are path dependencies into the workspace, so
-   whatever `aai-app` depends on must compile.
-2. Run the command-layer tests: `cd apps/desktop/src-tauri; cargo test`.
-3. Bump the version in the three places listed above, together.
-4. Build:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\check.ps1
+cd apps\desktop\src-tauri; cargo test; cd ..\..\..
+cd apps\desktop; pnpm install --frozen-lockfile; cd ..\..
+powershell -ExecutionPolicy Bypass -File scripts\release-build.ps1 -TargetDir E:\AmericanAI-build\release
+```
 
-   ```
-   cd apps/desktop
-   pnpm install --frozen-lockfile
-   pnpm tauri build
-   ```
+`release-build.ps1` checks the versions agree, runs `pnpm tauri build` with a
+temporary `--config` overlay for whatever the environment enables (signing,
+updater artifacts, updater key and endpoint), and prints the artifacts:
 
-   `pnpm tauri build` runs `pnpm build` first (`beforeBuildCommand`: type
-   check and Vite bundle into `dist/`), then compiles the Rust side in release
-   mode and writes the installer.
-5. Install the result on a clean Windows user account and check: the app
-   starts, the data folder is created, an account can be added (the mock
-   provider needs no key), and uninstall works. Record what was checked.
+- `<target>\release\americanai.exe`
+- `<target>\release\bundle\nsis\AmericanAI_<version>_x64-setup.exe`
+- with `-UpdaterArtifacts`: the matching `.exe.sig`
 
-`src-tauri` is excluded from the root workspace and has its own `Cargo.lock`
-and `target/`. A release build there needs several GB; check free space on the
-drive first.
+Plain `pnpm tauri build` (from `apps/desktop`) also works: it produces the
+same unsigned installer without updater artifacts.
 
-## Not set up
+A release build needs several GB; `src-tauri` is excluded from the root
+workspace and has its own `Cargo.lock`. Pass `-TargetDir` on a drive with
+space.
+
+Then install the result on a clean Windows user account (a VM) and check: the
+app starts, the data folder is created, an account can be added (the mock
+provider needs no key), Settings → Updates shows the expected state, and
+uninstall with and without the checkbox behaves as described above.
+
+## Versions
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\release-version.ps1 -Version 0.2.0   # set
+powershell -ExecutionPolicy Bypass -File scripts\release-version.ps1 -Check            # verify
+```
+
+It writes `apps/desktop/package.json` (the source), `apps/desktop/src-tauri/Cargo.toml`
+and the root `Cargo.toml` `[workspace.package]`. Run a cargo build afterwards
+so both `Cargo.lock` files pick it up, and commit all of them together. The
+release workflow refuses a tag that does not match.
+
+## Code signing
+
+Without Authenticode signing, Windows SmartScreen shows "Windows protected
+your PC" on download and first run, and some antivirus products are more
+suspicious. Nothing in this repository fakes a signature: if no signing method
+is configured, the build is unsigned and the build script and draft release
+say so.
+
+**What the owner needs:** a code-signing certificate for the publisher name
+users should see. Since June 2023 certificate authorities issue OV and EV
+code-signing keys only on hardware (USB token or cloud HSM), so a downloadable
+`.pfx` is no longer the normal case. Realistic options:
+
+1. **Azure Trusted Signing** (Microsoft, monthly fee, identity validation of
+   the business or, where offered, the individual). Works in CI without
+   hardware. Configure:
+   - secrets `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`
+     (an app registration with the *Trusted Signing Certificate Profile
+     Signer* role on the signing account);
+   - variables `AMERICANAI_TRUSTED_SIGNING_ENDPOINT` (e.g.
+     `https://eus.codesigning.azure.net`), `AMERICANAI_TRUSTED_SIGNING_ACCOUNT`,
+     `AMERICANAI_TRUSTED_SIGNING_PROFILE`.
+   The workflow installs `trusted-signing-cli` on the runner when these exist.
+2. **OV/EV certificate on a USB token**: sign locally. Plug in the token, find
+   the certificate's SHA-1 thumbprint (`certmgr.msc`, or
+   `Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert`), then
+   `$env:AMERICANAI_SIGN_THUMBPRINT = '<thumbprint>'` and run
+   `release-build.ps1`. Needs `signtool.exe` (Windows SDK).
+3. **An older certificate that exists as a `.pfx` file**: secrets
+   `AMERICANAI_SIGN_PFX_BASE64` (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))`),
+   `AMERICANAI_SIGN_PFX_PASSWORD`, `AMERICANAI_SIGN_THUMBPRINT`. The workflow
+   imports it into the runner's certificate store for the job only.
+
+The bundler signs `americanai.exe`, the uninstaller and the installer.
+Signing is independent of the update signature below; both are needed for a
+smooth release.
+
+## Auto-update
+
+Implementation: the official `tauri-plugin-updater` (2.14, crate dependency
+of `src-tauri`). The webview cannot call the plugin directly (the capability
+file grants no `updater:` permission); Settings → Updates goes through four
+app commands (`update_status`, `update_check`, `update_download`,
+`update_install`, see `src-tauri/src/updater.rs`).
+
+Behaviour:
+
+1. **Off by default.** `plugins.updater.pubkey` and `endpoints` are empty in
+   `tauri.conf.json`. The app then shows "Updates are not configured" and
+   makes no network request. A malformed key or a non-HTTPS endpoint also
+   leaves updates off, with the reason shown.
+2. **Check** fetches `latest.json` from the endpoint. Only a newer version
+   counts (no downgrades).
+3. **Download and install** downloads the package and verifies its minisign
+   signature against the public key built into the running app, and that the
+   signature was made for the announced version (`requireSignedVersion`). A
+   package that fails is discarded and Settings shows "Signature check
+   failed"; it cannot be installed.
+4. The app then asks **"Restart to install the update?"**. On confirmation it
+   stops automations and MCP servers, verifies the package once more, starts
+   the NSIS installer in passive mode (progress bar, no questions) and exits;
+   the installer restarts the app. Work that was running is recovered at
+   start-up as after any restart. Data is kept.
+5. Development builds can check and download but never install.
+
+### Where updates are served from
+
+The app needs an HTTPS URL it can read **without credentials**. The owner's
+repository `Dom-in/AmericanAI` is private: its release assets return 404
+without a token (checked 2026-12-18), and putting a token in the app would hand
+it to every user. Options:
+
+| Option | Endpoint | Notes |
+|--------|----------|-------|
+| **A. Public release repository** (recommended) | `https://github.com/<owner>/<releases-repo>/releases/latest/download/latest.json` | Create an empty public repo (one README commit) used only for release files; source stays private. `releases/latest` only resolves to **published** non-prerelease releases, so a draft is invisible to users until you publish it: publishing is the rollout switch. |
+| B. Self-hosted static files | e.g. `https://downloads.example.com/americanai/latest.json` | Any HTTPS static host (own server, Cloudflare R2, S3). Upload the installer, update package and `latest.json` yourself; replacing `latest.json` is the rollout switch. |
+| C. Make the source repo public | as A, on the main repo | Only if the source may be public. |
+
+The endpoint is fixed at build time: either commit it into
+`tauri.conf.json` → `plugins.updater.endpoints`, or set the repository
+variable `AMERICANAI_UPDATER_ENDPOINT` and the build injects it. Changing the
+endpoint later only reaches users after they install a build that has the new
+one.
+
+### Update signing key (owner, once)
+
+Run `powershell -ExecutionPolicy Bypass -File scripts\release-keygen.ps1`. It
+generates nothing; it prints the exact steps:
+
+1. `cd apps\desktop; pnpm tauri signer generate -w "$env:USERPROFILE\.tauri\americanai-updater.key"`
+   (choose a strong password). The private key stays **outside** the
+   repository.
+2. Back up the key file and password offline. **Losing either means
+   installed copies can never update again**; users would have to reinstall
+   by hand.
+3. Put the one-line public key (`.key.pub`) into `tauri.conf.json` →
+   `plugins.updater.pubkey`, or into the repository variable
+   `AMERICANAI_UPDATER_PUBKEY`. It is not secret.
+4. Add repository **secrets** `TAURI_SIGNING_PRIVATE_KEY` (file contents) and
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+`.gitignore` also ignores `*.key`, `*.pfx` and `*.p12`, as a backstop.
+
+## Release workflow
+
+`.github/workflows/release.yml` runs only when a tag `v*` is pushed, or by
+hand (Actions → release → Run workflow, giving an existing tag). It never runs
+on ordinary pushes or pull requests. It uses Windows runner minutes.
+
+Steps: check the tag equals the files' version → type check, front-end tests,
+`cargo test` for `src-tauri` → set up code signing if its secrets exist →
+build the offline installer → if `TAURI_SIGNING_PRIVATE_KEY` exists, build
+the update package (`-WebView2 skip -UpdaterArtifacts`) and write
+`latest.json` with `scripts/release-manifest.ps1` (which refuses a signature
+not made for this version) → `SHA256SUMS.txt` → **create a draft release**.
+
+Release files:
+
+| File | For |
+|------|-----|
+| `AmericanAI_<v>_x64-setup.exe` | new installs (contains the WebView2 offline installer) |
+| `AmericanAI_<v>_x64-update.exe` + `.sig` | the in-app updater only |
+| `latest.json` | the in-app updater endpoint |
+| `SHA256SUMS.txt` | checksums of the above |
+
+The draft goes to `AMERICANAI_RELEASE_REPO` (option A; needs secret
+`RELEASE_REPO_TOKEN`, a fine-grained token with *Contents: read and write* on
+that one repository) or, if unset, to the source repository. URLs inside
+`latest.json` point at `https://github.com/<release repo>/releases/download/<tag>/`
+unless `AMERICANAI_DOWNLOAD_BASE_URL` is set (option B). The release notes in
+`latest.json` come from the tag message (`git tag -a v0.2.0 -m "notes"`).
+
+The workflow has not been run (it needs the owner's GitHub settings).
+
+## Release checklist (owner)
+
+One-time setup:
+
+1. Create the update key ([above](#update-signing-key-owner-once)); set the
+   public key and the two secrets.
+2. Choose where updates are served (option A or B); set
+   `AMERICANAI_UPDATER_ENDPOINT` (and for A: `AMERICANAI_RELEASE_REPO`,
+   `RELEASE_REPO_TOKEN`; for B: `AMERICANAI_DOWNLOAD_BASE_URL`).
+3. Optional but recommended: code signing ([above](#code-signing)).
+
+Each release:
+
+1. `scripts\release-version.ps1 -Version X.Y.Z`; build once so the lock
+   files update; update `CHANGELOG.md`; commit.
+2. `git tag -a vX.Y.Z -m "<release notes users will see>"`; `git push origin vX.Y.Z`.
+3. Wait for the workflow; open the draft release. Check the summary line
+   (signed or not, update package or not), download the setup `.exe`, compare
+   with `SHA256SUMS.txt`, install on a test VM, and test an update from the
+   previous version (Settings → Updates).
+4. Publish the draft. For option A users see the update on their next check;
+   for option B upload the files and `latest.json` to your host.
+
+To stop a bad rollout: for A, mark the release as a pre-release or delete it
+(`releases/latest` falls back to the previous one, but users who already
+updated stay updated; ship a higher version to fix); for B, restore the
+previous `latest.json`.
+
+## Verification
+
+State on 2026-12-18, when this was written:
+
+- Checked: `pnpm typecheck`, `pnpm test` (including `src/features/updates/updates.test.ts`),
+  `pnpm lint:tokens` and `pnpm build` passed with the Updates panel in place.
+  `scripts/release-version.ps1` was run in `-Check` mode against the repository
+  and in set mode against a scratch copy. `scripts/release-keygen.ps1` was run.
+  The updater plugin's source (2.14.1) was read to confirm its config fields,
+  error variants, signature and signed-version checks, and the Windows install
+  path (passive NSIS, the app exits, the installer restarts it).
+- A compile of `src-tauri` reached `updater.rs` and `commands/updates.rs`
+  once. It showed only two warnings there, both since fixed. Other crates
+  being edited at the same time stopped the build before it finished.
+- **Not yet run:** `cargo test` / `cargo clippy` for `src-tauri` with these
+  changes, `pnpm tauri build` (so the installer size, the generated
+  `installer.nsi` uninstall checkbox wording and the `.sig` trusted comment
+  carrying `version:` are taken from Tauri's documented behaviour and the
+  plugin source, not observed), the release workflow, and any install,
+  update or uninstall on a real machine.
+
+## Still not set up
 
 | Item | State |
 |------|-------|
-| Code signing | Not set up. No certificate and no `signCommand` or `certificateThumbprint` in `tauri.conf.json`. The installer and exe are unsigned; Windows SmartScreen will warn on download and first run. |
-| Auto-update | Not set up. The Tauri updater plugin is not installed, there is no update endpoint and no update signing key. Users must install new versions by hand. |
-| CI | Not set up. There is no `.github/` directory and no other CI configuration. Nothing builds or tests on push. |
-| Release notes | `CHANGELOG.md` has only an Unreleased section. No tags exist. |
+| Code signing | Wired, but no certificate exists yet. Builds are unsigned. |
+| Update key and endpoint | Wired, but empty: installed builds say "Updates are not configured". |
+| CI for pull requests | Not added (only the tag-triggered release workflow exists). |
 | Dependency audit | No `cargo audit` or `cargo deny` configuration. |
-| Data migration on upgrade | Migrations run at start-up against the existing database. Migrations committed out of numeric order (see `CONTRIBUTING.md`) have not been tested as an upgrade path from an older installed version. |
-| Backup before upgrade | Not done by the installer. `aai-backup` is in progress and not wired. |
-
-## Proposed CI workflow (not added)
-
-Kept here instead of in `.github/workflows/` so it does not run, and use the
-owner's GitHub Actions minutes, until the owner decides to add it. Windows
-runners are billed at a higher rate than Linux ones.
-
-```yaml
-# .github/workflows/check.yml (proposal)
-name: check
-on:
-  pull_request:
-  workflow_dispatch:
-jobs:
-  check:
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup show            # installs the toolchain in rust-toolchain.toml
-      - uses: Swatinem/rust-cache@v2
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: pnpm
-          cache-dependency-path: apps/desktop/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-        working-directory: apps/desktop
-      - run: powershell -ExecutionPolicy Bypass -File scripts/check.ps1
-      - run: cargo test
-        working-directory: apps/desktop/src-tauri
-```
-
-Notes on the proposal:
-
-- Triggered on pull requests and by hand only, not on every push, to limit
-  minutes.
-- It will fail until every workspace member's source is committed: at
-  `4a1bffd` nine members have only a `Cargo.toml`.
-- Some `aai-wintest` tests drive a real window through UI Automation; they may
-  need a desktop session that hosted runners do not provide. Untested.
-- A release job (build, sign, upload the installer) needs a signing
-  certificate stored as a secret; not proposed until signing exists.
+| Data migration on upgrade | Migrations run at start-up against the existing database; an upgrade from an older installed version has not been tested end to end. |
+| Backup before upgrade | The installer and updater do not take a backup first. |

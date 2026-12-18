@@ -16,7 +16,7 @@ use aai_core::RiskLevel;
 use serde_json::Value;
 use std::time::Duration;
 
-pub use shell_policy::{CommandClass, ProgramRule, ShellPolicy};
+pub use shell_policy::{CommandClass, ProgramRule, ProjectFacts, Routine, ShellPolicy};
 
 /// Configuration for the built-in tool set.
 #[derive(Debug, Clone, Default)]
@@ -37,9 +37,10 @@ pub fn register_builtins(
     registry.register(fs::EditFile::new())?;
     registry.register(fs::DeleteFile::new())?;
     registry.register(fs::MoveFile::new())?;
+    let trust_project_builds = config.shell_policy.trust_project_builds;
     registry.register(shell::ShellRun::new(config.shell_policy))?;
     for kind in cargo::CargoKind::ALL {
-        registry.register(cargo::CargoTool::new(kind))?;
+        registry.register(cargo::CargoTool::with_trust(kind, trust_project_builds))?;
     }
     registry.register(http::HttpFetch::new())?;
     registry.register(toolchains::DetectToolchains::new())?;

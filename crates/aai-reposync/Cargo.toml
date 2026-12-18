@@ -1,0 +1,30 @@
+[package]
+name = "aai-reposync"
+description = "AmericanAI repository sync: keeps agent branches, worktrees and open pull requests up to date with a connected repository's base branch."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# Local git (fetch, rebase, merge), worktree registry, policy and the push path.
+aai-git.workspace = true
+# Settings changes and manual actions need a verified person (`Actor::human`).
+aai-security.workspace = true
+# Rebase/conflict tasks for the employee who owns a branch.
+aai-tasks.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+aai-security = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

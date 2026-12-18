@@ -1060,6 +1060,8 @@ impl AutomationHandle {
     /// Stop the loop and wait for it. Runs in flight are persisted step by step
     /// and settled by recovery at the next start.
     pub async fn shutdown(self) -> AutomationResult<()> {
+        // Fails only when the loop has already exited; the join below reports
+        // how it ended either way.
         let _ = self.shutdown.send(true);
         match self.join.await {
             Ok(result) => result,

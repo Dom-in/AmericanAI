@@ -17,6 +17,8 @@
 //! * [`stats`]    - measured performance per (account, model, task kind).
 //! * [`policy`]   - named, serialisable routing presets and user-defined policies.
 //! * [`router`]   - the service: snapshot, select, execute with retry/fallback.
+//! * [`fallback`] - same-model account rotation, per-employee fallback chains,
+//!   cooldowns and automatic switch-back to the preferred model.
 //! * [`clock`]    - injectable time and sleeping so behaviour is testable.
 //!
 //! Nothing in this crate ranks real model names or assumes prices: quality
@@ -26,6 +28,7 @@
 pub mod clock;
 pub mod context;
 pub mod error;
+pub mod fallback;
 pub mod policy;
 pub mod request;
 pub mod router;
@@ -36,6 +39,11 @@ pub mod stats;
 pub use clock::{Clock, ManualClock, Sleeper, SystemClock, TokioSleeper};
 pub use context::{FitError, FitOptions, FittedRequest, fit_request};
 pub use error::{ExhaustedReason, RouterError};
+pub use fallback::{
+    Breaker, BreakerConfig, CandidateFilter, ChainEntry, Choice, CostCatalog, Eligibility,
+    FailureKind, FailureReport, FallbackChain, FallbackDecision, FallbackState, NoEligibleOption,
+    OptionsExhausted,
+};
 pub use policy::{PolicyStore, RoutingPolicy};
 pub use request::{
     Capability, Complexity, ModelPreferences, ModelRef, Objective, Requirements, RoutingRequest,

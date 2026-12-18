@@ -463,3 +463,48 @@ async fn works_on_a_file_database_with_a_connection_pool() {
     assert!(svc.forget(m.id).await.unwrap());
     db.close().await;
 }
+
+#[tokio::test]
+async fn keyset_pages_walk_the_whole_listing() {
+    let (_db, svc) = service().await;
+    for text in [
+        "The billing service retries webhooks three times.",
+        "Grafana dashboards live in the ops repository.",
+        "Our staging cluster runs on two spare laptops.",
+        "Invoices are numbered per calendar year.",
+        "The founder prefers short weekly summaries.",
+        "Backups rotate every Sunday at midnight.",
+        "Customer emails go through a shared inbox.",
+    ] {
+        create(&svc, note(employee(), Kind::Fact, text)).await;
+    }
+    let all = svc
+        .list(ListFilter {
+            limit: 100,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(all.items.len(), 7);
+    assert_eq!(all.next, None, "a short page is the last");
+
+    let mut walked = Vec::new();
+    let mut after = None;
+    loop {
+        let page = svc
+            .list(ListFilter {
+                limit: 3,
+                after,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(page.total, 7);
+        walked.extend(page.items.iter().map(|m| m.id));
+        match page.next {
+            Some(next) => after = Some(next),
+            None => break,
+        }
+    }
+    assert_eq!(walked, all.items.iter().map(|m| m.id).collect::<Vec<_>>());
+}

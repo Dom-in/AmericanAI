@@ -149,7 +149,7 @@ impl Permissions {
         }
     }
 
-    fn validate(&self) -> Result<(), String> {
+    pub(crate) fn validate(&self) -> Result<(), String> {
         let total = self.tools.len() + self.network_hosts.len() + self.filesystem.len();
         if total > MAX_PERMISSION_ENTRIES {
             return Err(format!(

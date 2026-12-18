@@ -22,6 +22,9 @@ pub use sqlx;
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
+/// `PRAGMA cache_size` for file databases: -32000 means 32 000 KiB per connection.
+const CACHE_SIZE_KIB: i64 = -32_000;
+
 #[derive(Clone)]
 pub struct Db {
     pool: SqlitePool,
@@ -38,7 +41,16 @@ impl Db {
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Normal)
             .foreign_keys(true)
-            .busy_timeout(Duration::from_secs(5));
+            .busy_timeout(Duration::from_secs(5))
+            // Page cache per connection, in KiB (negative = size, not pages).
+            // SQLite's default is 2 MiB, smaller than the hot indexes of a
+            // busy workforce (tasks, history, events, notifications run to
+            // tens of MiB), so every worker pass and dashboard re-read the
+            // same pages from the OS. 32 MiB holds them. The cache only
+            // grows as pages are read, so a small database costs no more,
+            // and the ceiling (8 connections x 32 MiB) stays well within a
+            // desktop's memory.
+            .pragma("cache_size", CACHE_SIZE_KIB.to_string());
         let pool = SqlitePoolOptions::new()
             .max_connections(8)
             .connect_with(opts)
@@ -129,6 +141,18 @@ mod tests {
         db.close().await;
         // Re-opening an already migrated database must be a no-op.
         let db = Db::open(&path).await.unwrap();
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn file_connections_get_the_larger_page_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("cache.db")).await.unwrap();
+        let (size,): (i64,) = sqlx::query_as("PRAGMA cache_size")
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+        assert_eq!(size, CACHE_SIZE_KIB);
         db.close().await;
     }
 

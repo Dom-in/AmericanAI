@@ -35,6 +35,16 @@ impl PlanDiff {
     pub fn is_empty(&self) -> bool {
         self == &PlanDiff::default()
     }
+
+    /// Whether the plan changed in a way a reviewer would need to look at
+    /// again: anything except questions gaining an answer (answers come from
+    /// the owner, not the plan's author).
+    pub fn is_material(&self) -> bool {
+        PlanDiff {
+            questions_answered: Vec::new(),
+            ..self.clone()
+        } != PlanDiff::default()
+    }
 }
 
 fn task_changes(a: &PlanTask, b: &PlanTask) -> Vec<String> {

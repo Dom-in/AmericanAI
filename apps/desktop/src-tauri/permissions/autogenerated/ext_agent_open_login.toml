@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ext-agent-open-login"
+description = "Enables the ext_agent_open_login command without any pre-configured scope."
+commands.allow = ["ext_agent_open_login"]
+
+[[permission]]
+identifier = "deny-ext-agent-open-login"
+description = "Denies the ext_agent_open_login command without any pre-configured scope."
+commands.deny = ["ext_agent_open_login"]

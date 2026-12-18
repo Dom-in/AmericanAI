@@ -1,19 +1,138 @@
 //! Process runner for the `git` executable.
 //!
 //! Every invocation is non-interactive, has an explicit working directory, a
-//! timeout and an optional cap on captured output. Credentials are passed only
-//! through the child's environment (`GIT_CONFIG_*` → a host-scoped
-//! `http.extraheader`), so they never appear on a command line, in a remote
-//! URL or in any config file, and they are redacted from captured stderr.
+//! timeout and an optional cap on captured output.
+//!
+//! **Repository-controlled code never runs.** The working trees git operates on
+//! are written by employees, so every command is hardened against execution
+//! points the repository can plant ([`hardening_args`]): hooks are disabled
+//! (`core.hooksPath` points at a path that cannot exist, and every hook event,
+//! including config-defined `hook.<name>.command` hooks, is switched off),
+//! `core.fsmonitor` is off, only the `file`, `git`, `http`, `https` and `ssh`
+//! transports are allowed (never `ext::` / `fd::`), submodules are not
+//! recursed, and commit/push/merge/rebase pass `--no-verify`.
+//!
+//! **Credentials never enter an environment.** A token is handed to git by a
+//! one-shot credential helper scoped to the credential's URL prefix: the helper
+//! prints the credential from a private temp file and deletes it on first read,
+//! so the token lives only in the memory of the git HTTP transport. It never
+//! appears on a command line, in an environment variable inherited by child
+//! processes, in a remote URL or in any config file, and it is redacted from
+//! captured stderr. Before an authenticated command runs, the repository's own
+//! config is checked against an allow-list ([`GitCli::check_repo_config`]): a
+//! local config that could run code or redirect the connection (filters,
+//! drivers, `url.*.insteadOf`, `http.*`, `core.sshCommand`, ...) gets no
+//! credential. An unauthenticated command is refused when the repository
+//! config names a program that command would run
+//! ([`GitCli::check_unauthenticated`]).
+//!
+//! **Nothing is signed.** Commits, merges, rebases and tags the app makes are
+//! never GPG/SSH-signed (`gpg.program` is repository-configurable), and
+//! signatures are never verified while reading history.
 
 use crate::error::{GitError, GitResult};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::OnceLock;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 const STDERR_CAP: usize = 64 * 1024;
+
+/// Transports any unauthenticated command may use. `ext::` (runs a command)
+/// and `fd::` are never allowed, whatever the repository config says:
+/// `GIT_ALLOW_PROTOCOL` overrides every `protocol.*.allow` setting.
+const ALLOWED_PROTOCOLS: &str = "file:git:http:https:ssh";
+
+/// Every hook event git knows (githooks(5)). `hook.<event>.enabled=false`
+/// switches off both the hooks directory script and config-defined hooks
+/// (`hook.<name>.command`) for that event; `core.hooksPath` alone does not
+/// cover the latter.
+const HOOK_EVENTS: &[&str] = &[
+    "applypatch-msg",
+    "pre-applypatch",
+    "post-applypatch",
+    "pre-commit",
+    "pre-merge-commit",
+    "prepare-commit-msg",
+    "commit-msg",
+    "post-commit",
+    "pre-rebase",
+    "post-checkout",
+    "post-merge",
+    "pre-push",
+    "pre-receive",
+    "update",
+    "proc-receive",
+    "post-receive",
+    "post-update",
+    "reference-transaction",
+    "push-to-checkout",
+    "pre-auto-gc",
+    "post-rewrite",
+    "sendemail-validate",
+    "fsmonitor-watchman",
+    "p4-changelist",
+    "p4-prepare-changelist",
+    "p4-post-changelist",
+    "p4-pre-submit",
+    "post-index-change",
+];
+
+/// A hooks directory that cannot exist: a child of a regular file (this
+/// executable), so nothing can ever be created there.
+fn no_hooks_dir() -> &'static OsStr {
+    static DIR: OnceLock<OsString> = OnceLock::new();
+    DIR.get_or_init(|| {
+        match std::env::current_exe() {
+            Ok(exe) if exe.is_file() => exe.join("no-hooks"),
+            _ => std::env::temp_dir()
+                .join(format!(
+                    "aai-git-no-hooks-{}",
+                    uuid::Uuid::new_v4().simple()
+                ))
+                .join("none"),
+        }
+        .into_os_string()
+    })
+}
+
+/// The `-c` overrides every command runs with. Command-line configuration
+/// takes precedence over the system, global, repository and worktree config.
+pub(crate) fn hardening_args() -> Vec<OsString> {
+    let mut hooks_path = OsString::from("core.hooksPath=");
+    hooks_path.push(no_hooks_dir());
+    let mut args: Vec<OsString> = vec!["-c".into(), hooks_path];
+    for event in HOOK_EVENTS {
+        args.push("-c".into());
+        args.push(format!("hook.{event}.enabled=false").into());
+    }
+    for kv in [
+        "core.fsmonitor=false",
+        // Stable, unquoted paths in output; never open a password prompt.
+        "core.quotepath=off",
+        "core.askPass=",
+        // `.gitmodules` is repository content: never follow it.
+        "submodule.recurse=false",
+        "fetch.recurseSubmodules=false",
+        "push.recurseSubmodules=no",
+        // Belt and braces for git versions that ignore GIT_ALLOW_PROTOCOL.
+        "protocol.ext.allow=never",
+        "protocol.fd.allow=never",
+        // `gpg.program` / `gpg.<format>.program` run when signing or verifying.
+        "commit.gpgSign=false",
+        "tag.gpgSign=false",
+        "tag.forceSignAnnotated=false",
+        "push.gpgSign=false",
+        "log.showSignature=false",
+        "merge.verifySignatures=false",
+    ] {
+        args.push("-c".into());
+        args.push(kv.into());
+    }
+    args
+}
 
 /// HTTP credential for one fetch/push/clone, scoped to a URL prefix so it is
 /// never sent to another host (submodules, redirects).
@@ -47,6 +166,76 @@ impl GitAuth {
 
     fn secrets(&self) -> Vec<String> {
         vec![self.token.clone(), self.basic()]
+    }
+
+    /// The URL scheme the credential is for (`https` in production). An
+    /// authenticated command may only use that transport.
+    fn scheme(&self) -> GitResult<&str> {
+        let (scheme, _) = self
+            .url_prefix
+            .split_once("://")
+            .ok_or_else(|| GitError::invalid("credential URL prefix must be an absolute URL"))?;
+        if scheme.is_empty() || !scheme.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(GitError::invalid("credential URL prefix has a bad scheme"));
+        }
+        Ok(scheme)
+    }
+
+    fn validate(&self) -> GitResult<()> {
+        self.scheme()?;
+        let bad = |s: &str| s.is_empty() || s.contains(['\n', '\r', '\0']);
+        if bad(&self.username) || bad(&self.token) || self.url_prefix.contains(['\n', '\r', '\0']) {
+            return Err(GitError::invalid(
+                "credential is empty or contains a line break",
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// The credential for one git invocation, in a private temp file that the
+/// credential helper deletes on first read. Removed on drop in any case.
+struct CredentialFile {
+    path: PathBuf,
+}
+
+impl CredentialFile {
+    fn create(auth: &GitAuth) -> GitResult<Self> {
+        use std::io::Write;
+        let path =
+            std::env::temp_dir().join(format!("aai-git-cred-{}", uuid::Uuid::new_v4().simple()));
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut f = opts.open(&path)?;
+        let file = Self { path };
+        f.write_all(format!("username={}\npassword={}\n", auth.username, auth.token).as_bytes())?;
+        f.sync_all()?;
+        Ok(file)
+    }
+
+    /// `credential.<prefix>.helper` value: a shell one-liner that answers
+    /// `get` from the file and deletes it. Other actions (store/erase) are ignored.
+    fn helper(&self) -> GitResult<String> {
+        let p = self.path.to_string_lossy().replace('\\', "/");
+        if p.contains(['\'', '\n', '\r', '\0']) {
+            return Err(GitError::invalid(
+                "temp directory path cannot be quoted for the credential helper",
+            ));
+        }
+        Ok(format!(
+            "!f() {{ test \"$1\" = get || exit 0; cat '{p}'; rm -f '{p}'; }}; f"
+        ))
+    }
+}
+
+impl Drop for CredentialFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
     }
 }
 
@@ -161,6 +350,11 @@ impl Output {
 
 impl GitCli {
     /// Use `git` from `PATH`: the same executable, version and configuration the user has.
+    ///
+    /// Every command is hardened against repository-controlled code (see the
+    /// module docs) whatever the constructor; the
+    /// owner's system and user config is still honoured (line endings, TLS
+    /// backend, signing identity), except that hooks never run.
     pub fn new() -> Self {
         Self {
             program: "git".into(),
@@ -199,22 +393,35 @@ impl GitCli {
         Ok(self.run(Cmd::new(["--version"])).await?.trimmed())
     }
 
-    pub(crate) async fn run(&self, cmd: Cmd<'_>) -> GitResult<Output> {
-        let secrets = cmd.auth.map(GitAuth::secrets).unwrap_or_default();
-        let description = redact(&describe(&cmd.args), &secrets);
-
+    /// The process for `cmd`, hardened. `credential` is the helper value that
+    /// hands `cmd.auth` to git (see [`CredentialFile`]).
+    fn command(
+        &self,
+        cmd: &Cmd<'_>,
+        credential: Option<&str>,
+    ) -> GitResult<tokio::process::Command> {
         let mut c = tokio::process::Command::new(&self.program);
         if let Some(dir) = cmd.dir {
             c.arg("-C").arg(dir);
         }
-        // Stable, unquoted paths in output; never open an editor or a pager.
-        c.args([
-            "-c",
-            "core.quotepath=off",
-            "-c",
-            "core.askPass=",
-            "--no-pager",
-        ]);
+        c.args(hardening_args());
+        let mut allowed = ALLOWED_PROTOCOLS.to_string();
+        if let Some(auth) = cmd.auth {
+            // Reset the helper chain (system credential managers and anything
+            // the repository config adds), then offer the token only to URLs
+            // under the prefix. Nothing secret is in the argument list.
+            let helper = credential
+                .ok_or_else(|| GitError::invalid("authenticated command without a credential"))?;
+            c.args(["-c", "credential.helper="]);
+            c.arg("-c")
+                .arg(format!("credential.{}.helper={helper}", auth.url_prefix));
+            // Only the credential's own transport, plus local repositories
+            // (which never see a credential): no ssh (`core.sshCommand`), no
+            // `ext::`, whatever URL the remote resolves to.
+            allowed = format!("{}:file", auth.scheme()?);
+        }
+        // Never open a pager.
+        c.arg("--no-pager");
         c.args(&cmd.args);
         c.stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -231,23 +438,35 @@ impl GitCli {
         for (k, v) in self.env.iter().chain(cmd.env.iter()) {
             c.env(k, v);
         }
-        if let Some(auth) = cmd.auth {
-            // Environment-scoped configuration: nothing is written to disk and
-            // nothing appears in the argument list. An empty credential.helper
-            // resets the helper chain so the token is not offered to or stored
-            // by a system credential manager.
-            c.env("GIT_CONFIG_COUNT", "2")
-                .env(
-                    "GIT_CONFIG_KEY_0",
-                    format!("http.{}.extraheader", auth.url_prefix),
-                )
-                .env(
-                    "GIT_CONFIG_VALUE_0",
-                    format!("Authorization: Basic {}", auth.basic()),
-                )
-                .env("GIT_CONFIG_KEY_1", "credential.helper")
-                .env("GIT_CONFIG_VALUE_1", "");
-        }
+        // Set last so neither the inherited nor a caller-supplied environment widens it.
+        c.env("GIT_ALLOW_PROTOCOL", &allowed);
+        Ok(c)
+    }
+
+    pub(crate) async fn run(&self, cmd: Cmd<'_>) -> GitResult<Output> {
+        let secrets = cmd.auth.map(GitAuth::secrets).unwrap_or_default();
+        let description = redact(&describe(&cmd.args), &secrets);
+
+        let credential = match cmd.auth {
+            Some(auth) => {
+                auth.validate()?;
+                if let Some(dir) = cmd.dir {
+                    self.check_repo_config(dir).await?;
+                }
+                Some(CredentialFile::create(auth)?)
+            }
+            None => {
+                if let Some(dir) = cmd.dir {
+                    self.check_unauthenticated(dir, &cmd.args).await?;
+                }
+                None
+            }
+        };
+        let helper = credential
+            .as_ref()
+            .map(CredentialFile::helper)
+            .transpose()?;
+        let mut c = self.command(&cmd, helper.as_deref())?;
 
         let mut child = c.spawn().map_err(|e| {
             GitError::GitUnavailable(format!("{}: {e}", self.program.to_string_lossy()))
@@ -283,6 +502,7 @@ impl GitCli {
                     });
                 }
             };
+        drop(credential);
         let stderr = redact(String::from_utf8_lossy(&stderr).trim(), &secrets);
         let out = Output {
             stdout,
@@ -386,6 +606,17 @@ pub(crate) fn validate_remote_url(url: &str) -> GitResult<()> {
             "remote URL is empty or looks like an option",
         ));
     }
+    // `<transport>::<address>` selects a remote helper; `ext::` runs a command.
+    if let Some((transport, _)) = url.split_once("::")
+        && !transport.is_empty()
+        && transport
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    {
+        return Err(GitError::invalid(format!(
+            "remote URL uses the '{transport}::' transport syntax, which is not allowed"
+        )));
+    }
     if let Some(i) = url.find("://") {
         let authority = url[i + 3..].split('/').next().unwrap_or_default();
         if let Some((userinfo, _)) = authority.rsplit_once('@')
@@ -468,6 +699,105 @@ mod tests {
         assert!(validate_remote_url("ssh://git@github.com/a/b.git").is_ok());
         assert!(validate_remote_url("git@github.com:a/b.git").is_ok());
         assert!(validate_remote_url("C:/repos/x").is_ok());
+    }
+
+    #[test]
+    fn transport_helper_urls_are_rejected() {
+        for url in [
+            "ext::sh -c touch% x",
+            "fd::3",
+            "EXT::x",
+            "persistent-https::x",
+        ] {
+            assert!(validate_remote_url(url).is_err(), "{url}");
+        }
+        assert!(validate_remote_url("ssh://git@[::1]/a/b.git").is_ok());
+        assert!(validate_remote_url("C:\\repos\\x").is_ok());
+    }
+
+    #[test]
+    fn hardening_disables_hooks_fsmonitor_and_submodules() {
+        let args: Vec<String> = hardening_args()
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        let hooks = args
+            .iter()
+            .find_map(|a| a.strip_prefix("core.hooksPath="))
+            .expect("hooks path overridden");
+        let hooks = Path::new(hooks);
+        assert!(
+            !hooks.exists(),
+            "hooks dir must not exist: {}",
+            hooks.display()
+        );
+        assert!(
+            hooks.parent().is_some_and(Path::is_file),
+            "hooks dir must be uncreatable: {}",
+            hooks.display()
+        );
+        for event in [
+            "pre-commit",
+            "pre-push",
+            "post-checkout",
+            "reference-transaction",
+        ] {
+            assert!(
+                args.contains(&format!("hook.{event}.enabled=false")),
+                "{event}"
+            );
+        }
+        for kv in [
+            "core.fsmonitor=false",
+            "submodule.recurse=false",
+            "protocol.ext.allow=never",
+        ] {
+            assert!(args.iter().any(|a| a == kv), "{kv}");
+        }
+    }
+
+    /// Neither the arguments nor the environment of the git process (which
+    /// every child, hook or filter inherits) contains the token.
+    #[tokio::test]
+    async fn the_token_is_in_no_argument_or_environment_variable() {
+        let auth = GitAuth::token("https://github.com/", "ghp_EnvironmentLeakCheck0123456789");
+        let cred = CredentialFile::create(&auth).unwrap();
+        let helper = cred.helper().unwrap();
+        let cli = GitCli::new().with_env("EXTRA", "1");
+        let cmd = Cmd::new(["push", "origin"]).auth(Some(&auth));
+        let c = cli.command(&cmd, Some(&helper)).unwrap();
+        let std = c.as_std();
+        let mut everything: Vec<String> = std
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        for (k, v) in std.get_envs() {
+            everything.push(k.to_string_lossy().into_owned());
+            everything.push(
+                v.map(|v| v.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            );
+        }
+        for secret in auth.secrets() {
+            assert!(
+                !everything.iter().any(|s| s.contains(&secret)),
+                "secret reaches the process: {everything:?}"
+            );
+        }
+        assert!(
+            std.get_envs()
+                .any(|(k, v)| k == "GIT_ALLOW_PROTOCOL" && v == Some(OsStr::new("https:file"))),
+            "authenticated commands are limited to the credential's scheme"
+        );
+        // The file exists only until git reads it (or the command ends).
+        assert!(
+            std::fs::read_to_string(&cred.path)
+                .unwrap()
+                .contains("ghp_EnvironmentLeakCheck")
+        );
+        let path = cred.path.clone();
+        drop(cred);
+        assert!(!path.exists());
     }
 
     #[test]

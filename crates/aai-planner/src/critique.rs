@@ -92,6 +92,10 @@ pub enum CritiqueOutcome {
     /// The pass ran and produced nothing usable. The plan itself is
     /// unaffected: it had already passed validation.
     Unavailable { reason: String },
+    /// The pass was not run for this revision to save a model call: the plan
+    /// still has blocking open questions, so it is not the final draft yet.
+    /// It runs on the revision that answers them.
+    Skipped { reason: String },
 }
 
 impl CritiqueOutcome {

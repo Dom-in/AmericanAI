@@ -6,23 +6,46 @@
 
 pub mod activity;
 mod adapters;
+pub mod admin;
 pub mod analytics;
+pub mod assistant;
 pub mod audit;
+pub mod automations;
+pub mod backups;
 pub mod chat;
 pub mod conversations;
+pub mod extensions;
+pub mod learning;
 pub mod local;
 pub mod models;
 mod planner_adapters;
 pub mod planning;
 pub mod preferences;
 pub mod projects;
+pub mod reports;
+pub mod resources;
 pub mod reviews;
+pub mod search;
+pub mod team;
 pub mod views;
 pub mod work;
+// Integration modules (docs/development/INTEGRATION_PLAN.md §8). `background`
+// is Batch A's; the others are declared here so Batches B, C and D fill them
+// without editing this file's module list.
+pub mod background;
+pub mod catalog;
+pub mod change_audit;
+pub mod ext_agents;
+pub mod jobs;
+pub mod project_setup;
+pub mod repos;
+pub mod safety;
+pub mod staffing;
 
 pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
 pub use analytics::{Bucket, UsagePoint};
 pub use audit::AuditIntegrity;
+pub use backups::{BackupEntry, BackupFolder, BackupStatus, ExportedBackup, StartupReport};
 pub use chat::{CancelReason, TurnEvent, TurnRequest};
 pub use conversations::{
     Conversation, ConversationId, ConversationMessage, ConversationStore, ConversationThread,
@@ -33,6 +56,7 @@ pub use models::ModelEntry;
 pub use planning::PlanApproval;
 pub use preferences::{Accent, Preferences, Theme};
 pub use projects::{NewProjectMilestone, ProjectRow, ProjectView};
+pub use reports::{BuiltReport, ReportKind, ReportRequest};
 pub use reviews::CriterionVerdict;
 pub use views::{
     ApprovalView, Briefing, CompanyBrief, CompanyOverview, EmployeeProfileView, EmployeeRow,
@@ -43,24 +67,28 @@ pub use work::{
     mock_script_from_json,
 };
 
+use aai_automation::AutomationService;
 use aai_browser::{BrowserConfig, BrowserService};
 use aai_comms::{CommsService, NotificationService};
 use aai_core::{CoreError, CoreResult, Event, EventBus, EventKind};
 use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
 use aai_git::{DefaultProviderFactory, GitCli, GitService};
+use aai_mcp::{McpConfig, McpManager};
 use aai_memory::MemoryService;
 use aai_org::OrgService;
 use aai_planner::{PlannerConfig, PlannerService};
 use aai_router::Router;
 use aai_runtime::{Engine, EngineConfig};
 use aai_security::SecurityService;
+use aai_skills::SkillService;
 use aai_storage::Db;
 use aai_tasks::{Actor, TaskService};
 use aai_toolkit::ToolkitServices;
 use aai_tools::{BuiltinConfig, ToolRegistry};
 use aai_workforce::{
-    CompanyGit, Dispatcher, OrgStaff, RegistryTools, RoutedModels, WorkforceToolServices,
-    register_workforce_tools,
+    CompanyGit, Dispatcher, LearningPreparer, LessonRecorder, McpRegistration, McpToolset,
+    OrgStaff, RegistryTools, RoutedModels, SkillPreparer, WorkforceActions, WorkforceToolServices,
+    automation_service, register_workforce_tools,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -113,20 +141,93 @@ pub struct AppCore {
     /// The one emergency-stop flag: chat turns, new task work, runs in flight
     /// and tool execution all read this same value.
     emergency_stop: Arc<AtomicBool>,
+    /// Cancels employees' tool calls that are already running: all of them on
+    /// the emergency stop, one run's on Stop.
+    cancellation: aai_workforce::RunCancellation,
     turns: chat::TurnRegistry,
     work: work::WorkState,
+    /// Backups of the data folder; `None` for in-memory instances.
+    backups: backups::SharedBackups,
+    /// Lessons learned from reviews (see `learning`).
+    learning: LessonRecorder,
+    /// The automation engine (see `automations`). Started by the host with
+    /// [`AppCore::start_automation`].
+    pub automation: AutomationService,
+    /// Configured MCP servers (see `extensions`).
+    pub mcp: McpManager,
+    /// The MCP tools registered for employees at start, and their gates.
+    mcp_tools: McpToolset,
+    /// What was registered at start; servers approved later need a restart.
+    mcp_registration: Arc<McpRegistration>,
+    /// Installed skill packages.
+    pub skills: SkillService,
+    /// The main assistant: the owner's one conversation that delegates to
+    /// companies and reports back (see `assistant`).
+    pub assistant: aai_assistant::Assistant,
+    /// The owner behind the assistant's latest authorised request; plans it
+    /// starts are requested by them.
+    assistant_owner: Arc<std::sync::RwLock<Option<String>>>,
+
+    // ---- integration (INTEGRATION_PLAN.md §2) ----------------------------
+    /// The credential store the gateway, MCP and git tokens use.
+    pub secrets: Arc<dyn SecretStore>,
+    /// Git accounts and connected repositories (the same service the
+    /// employees' git tools use).
+    pub git: GitService,
+    /// Git provider tokens, read from `secrets`.
+    pub git_tokens: Arc<dyn aai_git::TokenStore>,
+    /// The data folder (the parent of the workspaces folder; the temp folder
+    /// for in-memory instances). Holds `undo/`.
+    pub data_dir: PathBuf,
+    /// The owner's UTC offset at start, shared by budgets and the digest.
+    pub owner_offset: chrono::FixedOffset,
+    /// The model catalogue (aai-models).
+    pub catalog: aai_models::CatalogStore,
+    /// Tiers, eligibility, chains and boss setup (aai-staffing).
+    pub staffing: aai_staffing::StaffingService,
+    /// Job profiles (aai-jobs).
+    pub jobs: aai_jobs::JobLibrary,
+    /// Spending caps and incidents (aai-budget).
+    pub budget: aai_budget::BudgetGate,
+    /// Scoped approval grants (aai-security).
+    pub grants: aai_security::GrantPolicy,
+    /// File snapshots and restores (aai-undo).
+    pub undo: aai_undo::Undo,
+    /// What needs the owner's attention (aai-digest).
+    pub digest: aai_digest::DigestReader,
+    /// Company setup export and import (aai-bundle).
+    pub bundle: aai_bundle::BundleServices,
 }
 
 impl AppCore {
     /// Open the application against a data directory, using the OS credential store.
+    ///
+    /// Before the database is opened, a restore staged in an earlier session
+    /// is applied and, if this build will migrate the database, a copy of it
+    /// is kept (see [`backups::startup`]). An error here means the database
+    /// was deliberately not opened; its message says why.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
-        let db = Db::open(&data_dir.join("americanai.db")).await?;
-        Self::assemble(
-            db,
-            Arc::new(KeyringStore::new("AmericanAI")),
-            data_dir.join("workspaces"),
+        Self::open_with_secrets(data_dir, Arc::new(KeyringStore::new("AmericanAI"))).await
+    }
+
+    /// [`AppCore::open`] with a given credential store (tests use an in-memory one).
+    pub async fn open_with_secrets(
+        data_dir: &Path,
+        secrets: Arc<dyn SecretStore>,
+    ) -> CoreResult<Self> {
+        let layout = backups::data_layout(data_dir);
+        let startup = backups::startup::prepare_data_folder(
+            &layout.db_path,
+            &data_dir.join(backups::BACKUPS_DIR_NAME),
         )
-        .await
+        .await?;
+        let db = Db::open(&layout.db_path).await?;
+        let mut core =
+            Self::assemble(db, secrets, data_dir.join(backups::WORKSPACES_DIR_NAME)).await?;
+        core.backups = Some(Arc::new(
+            backups::Backups::open(core.db.clone(), data_dir, startup).await?,
+        ));
+        Ok(core)
     }
 
     /// Fully in-memory instance for tests: no database file, no OS credential
@@ -170,6 +271,10 @@ impl AppCore {
             .await?
             .unwrap_or(false);
         let emergency_stop = Arc::new(AtomicBool::new(stopped));
+        let cancellation = aai_workforce::RunCancellation::new();
+        if stopped {
+            cancellation.stop_all();
+        }
 
         let org = OrgService::new(db.clone(), bus.clone());
         let tasks = TaskService::new(db.clone(), bus.clone());
@@ -187,17 +292,25 @@ impl AppCore {
         .build();
         let git_cli = GitCli::new();
         let git_tokens: Arc<dyn aai_git::TokenStore> =
-            Arc::new(adapters::SecretTokenStore(secrets));
+            Arc::new(adapters::SecretTokenStore(secrets.clone()));
         let git_providers = Arc::new(DefaultProviderFactory::new(git_tokens.clone())?);
-        let git_service = GitService::new(&db, git_tokens, git_providers, git_cli.clone());
+        let git_service = GitService::new(&db, git_tokens.clone(), git_providers, git_cli.clone());
+        // Kept on AppCore for repository sync, CI watching and connecting
+        // repositories (GitService is Clone and shares its state).
+        let git = git_service.clone();
         let mut toolkit = ToolkitServices::new(db.clone());
         toolkit.browser = Some(BrowserService::new(
             db.clone(),
             bus.clone(),
             BrowserConfig::default(),
         )?);
-        toolkit.memory = Some(MemoryService::new(&db).with_events(bus.clone()));
+        // One memory service: the employees' memory tools and the lessons
+        // learned from reviews read and write the same store.
+        let memory = MemoryService::new(&db).with_events(bus.clone());
+        let learning = LessonRecorder::new(memory.clone(), tasks.clone());
+        toolkit.memory = Some(memory);
         toolkit.tasks = Some(tasks.clone());
+        let automation_comms = comms.clone();
         toolkit.comms = Some(comms);
         register_workforce_tools(
             &mut registry,
@@ -214,14 +327,40 @@ impl AppCore {
                 )),
             },
         )?;
+        // Tools of MCP servers the owner approved for employees (read from the
+        // database; no server is started here).
+        let mcp = McpManager::new(
+            &db,
+            bus.clone(),
+            Arc::new(extensions::McpSecrets(secrets.clone())),
+            McpConfig::default(),
+        );
+        let mcp_tools = McpToolset::new(mcp.clone());
+        let mcp_registration = mcp_tools.register(&mut registry).await?;
+        extensions::log_registration(&mcp_registration);
+        let skills =
+            SkillService::new(db.clone(), bus.clone(), extensions::skills_dir(&workspaces))?;
+        skills.install_builtin_skills().await?;
+        // Read-only reverse-engineering tools (`re.*`, permission `re.analyze`),
+        // confined to the company workspaces. aai-codeindex and aai-researchkit
+        // register here once they are connected (INTEGRATION_PLAN.md §2.16).
+        std::fs::create_dir_all(&workspaces).map_err(|e| {
+            CoreError::Internal(format!("could not create the workspaces folder: {e}"))
+        })?;
+        aai_retools::register_re_tools(&mut registry, std::slice::from_ref(&workspaces))?;
         let tools = Arc::new(registry);
         // The tool layer and the run loop share the emergency-stop flag with chat.
-        let run_tools = Arc::new(RegistryTools::new(
-            tools.clone(),
-            org.clone(),
-            workspaces.clone(),
-            emergency_stop.clone(),
-        ));
+        // Tools of MCP servers that are no longer open are not offered to models.
+        let run_tools = Arc::new(
+            RegistryTools::new(
+                tools.clone(),
+                org.clone(),
+                workspaces.clone(),
+                emergency_stop.clone(),
+            )
+            .with_cancellation(cancellation.clone())
+            .with_offer_filter(Arc::new(mcp_tools.clone())),
+        );
         let work = work::WorkState::default();
         let engine = Engine::new(
             &db,
@@ -235,8 +374,39 @@ impl AppCore {
         );
         let staff = OrgStaff::new(org.clone());
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), Arc::new(staff.clone()))
-            .with_preparer(run_tools);
+            // Each activation gets the employee's granted skills, its current
+            // lessons, then its tool grants.
+            .with_preparer(Arc::new(
+                SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
+                    .with_registry(tools.clone())
+                    .wrapping(Arc::new(
+                        LearningPreparer::new(learning.clone(), engine.store().clone())
+                            .wrapping(run_tools),
+                    )),
+            ));
         let notifications = NotificationService::new(db.clone(), bus.clone());
+        // Automations do real work through the same services, as the system.
+        let automation_starter = automations::LateWorkStarter::default();
+        let actions = WorkforceActions::new(
+            tasks.clone(),
+            org.clone(),
+            notifications.clone(),
+            emergency_stop.clone(),
+        )
+        .with_comms(automation_comms)
+        .with_work_starter(Arc::new(automation_starter.clone()));
+        let automation = automation_service(
+            db.clone(),
+            bus.clone(),
+            actions,
+            aai_automation::EngineConfig {
+                // Companies' own policies are applied by the executor on top.
+                approval_policy: aai_core::ApprovalPolicy::AskForHighRisk,
+                ..Default::default()
+            },
+        )
+        .secrets(Arc::new(automations::AutomationSecrets(secrets.clone())))
+        .build();
         let planner = PlannerService::new(db.clone(), bus.clone(), PlannerConfig::default())
             .with_company_view(Arc::new(planner_adapters::OrgCompanyView {
                 org: org.clone(),
@@ -247,6 +417,46 @@ impl AppCore {
                 tasks: tasks.acting_as(Actor::Owner),
                 notifications: notifications.clone(),
             }));
+        let assistant_owner = Arc::new(std::sync::RwLock::new(None));
+        let assistant = aai_assistant::Assistant::builder(
+            db.clone(),
+            bus.clone(),
+            router.clone(),
+            tasks.clone(),
+            org.clone(),
+        )
+        .planning(Arc::new(planner_adapters::AssistantPlanningDesk {
+            planner: planner.clone(),
+            org: org.clone(),
+            router: router.clone(),
+            emergency_stop: emergency_stop.clone(),
+            owner: assistant_owner.clone(),
+        }))
+        .build();
+
+        // Integration services (INTEGRATION_PLAN.md §2). Each is built over the
+        // same database; none starts work by itself.
+        let data_dir = workspaces
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(std::env::temp_dir);
+        let owner_offset = background::owner_utc_offset();
+        let catalog = aai_models::CatalogStore::new(db.pool().clone());
+        let staffing = aai_staffing::StaffingService::new(&db);
+        let jobs = aai_jobs::JobLibrary::new(&db);
+        let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
+        let grants = aai_security::GrantPolicy::new(security.clone())
+            .with_app_data_dir(data_dir.to_string_lossy().into_owned());
+        let undo = aai_undo::Undo::new(
+            &db,
+            aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
+        )
+        .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
+        let digest = aai_digest::DigestReader::new(&db);
+        let bundle = aai_bundle::BundleServices::new(org.clone())
+            .with_skills(skills.clone())
+            .with_automation(automation.clone())
+            .with_mcp(mcp.clone());
 
         let core = Self {
             db,
@@ -265,12 +475,40 @@ impl AppCore {
             staff,
             workspaces,
             emergency_stop,
+            cancellation,
             turns: chat::TurnRegistry::default(),
             work,
+            backups: None,
+            learning,
+            automation,
+            mcp,
+            mcp_tools,
+            mcp_registration: Arc::new(mcp_registration),
+            skills,
+            assistant,
+            assistant_owner,
+            secrets,
+            git,
+            git_tokens,
+            data_dir,
+            owner_offset,
+            catalog,
+            staffing,
+            jobs,
+            budget,
+            grants,
+            undo,
+            digest,
+            bundle,
         };
+        automation_starter.bind(core.clone());
         core.spawn_event_persister();
+        core.spawn_mcp_gate_refresh();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
+        // Delegated work is followed for the life of the process; reports
+        // appear in the assistant's conversation as the work moves.
+        core.assistant.spawn_follower();
         tokio::spawn(core.notifications.clone().forward_bus_events());
         Ok(core)
     }
@@ -329,7 +567,16 @@ impl AppCore {
             .settings()
             .set(SETTING_EMERGENCY_STOP, &stop)
             .await?;
+        // Tool calls already running are cancelled too (their process trees
+        // are killed), not left to run to their time limit. On release the
+        // fresh token is in place before work can start again.
+        if !stop {
+            self.cancellation.release();
+        }
         self.emergency_stop.store(stop, Ordering::SeqCst);
+        if stop {
+            self.cancellation.stop_all();
+        }
         if stop {
             let halted = self.turns.cancel_all(CancelReason::EmergencyStop);
             if halted > 0 {
@@ -453,5 +700,20 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         panic!("emergency stop event was not persisted");
+    }
+
+    #[tokio::test]
+    async fn emergency_stop_cancels_running_tool_calls_until_released() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        let run = aai_core::id::RunId::new();
+        let running = core.cancellation.begin_run(run);
+        let approved_call = core.cancellation.app_token();
+        core.set_emergency_stop(true).await.unwrap();
+        assert!(running.is_cancelled() && approved_call.is_cancelled());
+        // Anything started while engaged is cancelled from the outset.
+        assert!(core.cancellation.begin_run(run).is_cancelled());
+        core.set_emergency_stop(false).await.unwrap();
+        assert!(!core.cancellation.app_token().is_cancelled());
+        assert!(!core.cancellation.begin_run(run).is_cancelled());
     }
 }
