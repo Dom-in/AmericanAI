@@ -6,6 +6,7 @@
 //! over the registry assembled by [`register_workforce_tools`].
 
 mod automation;
+mod blocks;
 mod company_git;
 mod dispatch;
 mod learning;
@@ -30,7 +31,7 @@ pub use learning::{
 };
 pub use mcp_tools::{
     MCP_PREFIX, McpRegistration, McpToolset, SkippedMcpTool, mcp_permission, mcp_tool_id,
-    mcp_tool_risk, registry_schema,
+    mcp_tool_requires_approval, mcp_tool_risk, registry_schema,
 };
 pub use models::{
     AgentModelPolicy, DEFAULT_FALLBACK_ORDER_KEY, FallbackEntry, RetryConfig, RoutedModels,

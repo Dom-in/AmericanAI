@@ -25,6 +25,7 @@ pub mod builtin;
 pub mod context;
 pub mod descriptor;
 pub mod error;
+pub mod fence;
 pub mod output;
 pub mod process;
 pub mod registry;
@@ -40,6 +41,7 @@ pub use descriptor::{
     Effect, ExecEnvironment, PermissionSet, ResourceLimits, ToolDescriptor, perm,
 };
 pub use error::ToolError;
+pub use fence::{UNTRUSTED_TAG, defuse_tags, fence_untrusted};
 pub use output::{InvocationId, ToolFailure, ToolOutput, ToolResult, ToolStatus};
 pub use registry::ToolRegistry;
 pub use tokio_util::sync::CancellationToken;

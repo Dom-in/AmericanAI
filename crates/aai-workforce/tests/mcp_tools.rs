@@ -222,6 +222,23 @@ impl World {
             .unwrap();
     }
 
+    /// The owner's MCP policy for every tool: `requires_approval` as given.
+    async fn per_call_approval(&self, required: bool) {
+        for tool in self.mcp.list_tools(Some(self.server.id)).await.unwrap() {
+            self.mcp
+                .set_tool_policy(
+                    self.server.id,
+                    &tool.exposed_name,
+                    ToolPolicyPatch {
+                        requires_approval: Some(required),
+                        ..ToolPolicyPatch::default()
+                    },
+                )
+                .await
+                .unwrap();
+        }
+    }
+
     async fn registry(&self) -> (Arc<ToolRegistry>, McpToolset, McpRegistration) {
         let mut registry = ToolRegistry::new(self.db.pool().clone()).with_events(self.bus.clone());
         let toolset = McpToolset::new(self.mcp.clone());
@@ -561,6 +578,7 @@ async fn an_employee_without_the_grant_is_not_offered_the_tool_and_is_refused() 
 async fn a_changed_tool_list_disables_the_tools_until_approved_again() {
     let w = world().await;
     w.set_policy(ApprovalPolicy::AllowWithinLimits).await;
+    w.per_call_approval(false).await;
     let mut overrides = BTreeMap::new();
     overrides.insert("mcp.mock.echo".to_string(), RiskLevel::Low);
     w.approve_for_employees(overrides).await;
@@ -652,6 +670,7 @@ async fn a_change_found_during_a_call_refuses_that_call() {
     })
     .await;
     w.set_policy(ApprovalPolicy::AllowWithinLimits).await;
+    w.per_call_approval(false).await;
     w.approve_for_employees(BTreeMap::new()).await;
     let (registry, toolset, _) = w.registry().await;
     let ada = w.employee(&["mcp.mock"]).await;
@@ -685,6 +704,7 @@ async fn a_change_found_during_a_call_refuses_that_call() {
 async fn the_emergency_stop_blocks_mcp_calls_and_cancels_running_ones() {
     let w = world().await;
     w.set_policy(ApprovalPolicy::AllowWithinLimits).await;
+    w.per_call_approval(false).await;
     w.approve_for_employees(BTreeMap::new()).await;
     let (registry, _toolset, _) = w.registry().await;
     let ada = w.employee(&["mcp.mock"]).await;
@@ -731,6 +751,103 @@ async fn the_emergency_stop_blocks_mcp_calls_and_cancels_running_ones() {
     );
     let calls = w.mcp.calls(Some(w.server.id), 10).await.unwrap();
     assert_eq!(calls[0].outcome, CallOutcome::Cancelled);
+}
+
+#[tokio::test]
+async fn the_owners_per_call_approval_binds_under_every_company_policy() {
+    for policy in [
+        ApprovalPolicy::AllowWithinLimits,
+        ApprovalPolicy::AskForHighRisk,
+    ] {
+        let w = world().await;
+        w.set_policy(policy).await;
+        // The owner even set Low risk for employees; the per-call approval still holds.
+        w.approve_for_employees(BTreeMap::from([(
+            "mcp.mock.echo".to_string(),
+            RiskLevel::Low,
+        )]))
+        .await;
+        let (registry, toolset, _) = w.registry().await;
+        let ada = w.employee(&["mcp.mock"]).await;
+        let ctx = w.ctx(ada).await;
+
+        let held = registry
+            .invoke(&ctx, "mcp.mock.echo", json!({"text": "one"}))
+            .await;
+        assert_eq!(
+            held.status,
+            ToolStatus::ApprovalPending,
+            "{policy:?}: {}",
+            held.render_for_model()
+        );
+        assert!(w.fake.calls.lock().unwrap().is_empty(), "{policy:?}");
+        let audit = registry.audit().for_run(ctx.run_id).await.unwrap();
+        assert_eq!(audit[0].decision, AuditDecision::ApprovalRequired);
+
+        // A person approves: it runs, once.
+        registry
+            .approvals()
+            .approve(held.approval_id.unwrap(), "owner", None)
+            .await
+            .unwrap();
+        let done = registry
+            .invoke_approved(&ctx, held.approval_id.unwrap())
+            .await;
+        assert_eq!(
+            done.status,
+            ToolStatus::Success,
+            "{}",
+            done.render_for_model()
+        );
+        assert_eq!(*w.fake.calls.lock().unwrap(), ["echo"]);
+
+        // The owner drops the per-call approval. Until the standing is
+        // refreshed the registration-time requirement still holds the call.
+        w.per_call_approval(false).await;
+        let still = registry
+            .invoke(&ctx, "mcp.mock.echo", json!({"text": "two"}))
+            .await;
+        assert_eq!(still.status, ToolStatus::ApprovalPending, "{policy:?}");
+
+        // Registered without the requirement, the company policy decides: Low runs.
+        let (fresh, fresh_set, _) = w.registry().await;
+        let ran = fresh
+            .invoke(&ctx, "mcp.mock.echo", json!({"text": "three"}))
+            .await;
+        assert_eq!(ran.status, ToolStatus::Success, "{policy:?}");
+
+        // The owner turns it back on: once the standing is refreshed, it binds again.
+        w.per_call_approval(true).await;
+        fresh_set.refresh().await.unwrap();
+        let again = fresh
+            .invoke(&ctx, "mcp.mock.echo", json!({"text": "four"}))
+            .await;
+        assert_eq!(again.status, ToolStatus::ApprovalPending, "{policy:?}");
+        assert_eq!(*w.fake.calls.lock().unwrap(), ["echo", "echo"]);
+        drop(toolset);
+    }
+}
+
+#[test]
+fn per_call_approval_follows_the_owners_mcp_policy() {
+    let mut tool = aai_mcp::WorkforceTool {
+        name: "t".into(),
+        exposed_name: "mcp.s.t".into(),
+        title: None,
+        description: String::new(),
+        input_schema: json!({"type": "object"}),
+        hints: aai_mcp::ServerHints::default(),
+        policy: aai_mcp::ToolPolicy::for_new_tool(aai_mcp::ToolPolicyDefaults::default()),
+        usable: true,
+        risk_override: Some(RiskLevel::Low),
+        definition_hash: "h".into(),
+    };
+    assert!(mcp_tool_requires_approval(TrustLevel::Trusted, &tool));
+    tool.policy.requires_approval = false;
+    assert!(!mcp_tool_requires_approval(TrustLevel::Trusted, &tool));
+    assert!(mcp_tool_requires_approval(TrustLevel::Untrusted, &tool));
+    tool.policy.risk = RiskLevel::Critical;
+    assert!(mcp_tool_requires_approval(TrustLevel::Trusted, &tool));
 }
 
 #[test]

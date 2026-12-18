@@ -18,6 +18,14 @@
 //!   to Medium, never further, and only when the owner's MCP policy for the
 //!   tool already says Medium or lower without per-call approval, on a server
 //!   not marked untrusted. Critical in the owner's MCP policy stays Critical.
+//! * **Per-call approval.** When the owner's MCP policy for a tool requires
+//!   an approval for every call (the default for new tools; also always for
+//!   Critical tools and untrusted servers, see [`mcp_tool_requires_approval`]),
+//!   each call is held for a person whatever the company's approval policy
+//!   says, even under `AllowWithinLimits` and whatever risk the owner set at
+//!   workforce approval ([`aai_tools::Tool::requires_approval`]). The
+//!   requirement is read when the tool is registered and again whenever the
+//!   server's standing is refreshed; either one demanding approval holds the call.
 //! * **Changes.** When the server's tool list changes after approval, the
 //!   approval is invalidated by `aai-mcp`; the tools are refused (and, with
 //!   [`McpToolset`] installed as an offer filter on [`crate::RegistryTools`],
@@ -48,7 +56,7 @@ use aai_tools::{
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
@@ -104,6 +112,16 @@ pub fn mcp_tool_risk(trust: TrustLevel, tool: &WorkforceTool) -> RiskLevel {
             RiskLevel::High
         };
     derived.max(tool.policy.risk).max(RiskLevel::Medium)
+}
+
+/// Whether every call of `tool` must be approved by a person, whatever the
+/// company's approval policy: the owner's MCP policy for the tool says so,
+/// the tool is Critical in it, or the server is marked untrusted (mirrors
+/// the rule `aai-mcp` applies to the owner's own calls).
+pub fn mcp_tool_requires_approval(trust: TrustLevel, tool: &WorkforceTool) -> bool {
+    tool.policy.requires_approval
+        || tool.policy.risk == RiskLevel::Critical
+        || trust == TrustLevel::Untrusted
 }
 
 /// The registry's copy of an MCP input schema: only the keywords the
@@ -186,6 +204,8 @@ struct Gate {
     open: bool,
     name: String,
     scope: AccessScope,
+    /// Exposed names of the tools whose every call needs a person's approval.
+    approval_required: HashSet<String>,
 }
 
 struct Shared {
@@ -326,6 +346,12 @@ impl McpToolset {
                     open: server.exposable(),
                     name: server.name.clone(),
                     scope: server.scope.clone(),
+                    approval_required: server
+                        .tools
+                        .iter()
+                        .filter(|t| mcp_tool_requires_approval(server.trust, t))
+                        .map(|t| t.exposed_name.clone())
+                        .collect(),
                 },
             );
         }
@@ -377,6 +403,8 @@ struct McpRegistryTool {
     exposed_name: String,
     definition_hash: String,
     descriptor: ToolDescriptor,
+    /// The owner's MCP policy demanded per-call approval when registered.
+    requires_approval: bool,
 }
 
 impl McpRegistryTool {
@@ -422,6 +450,7 @@ impl McpRegistryTool {
             exposed_name: tool.exposed_name.clone(),
             definition_hash: tool.definition_hash.clone(),
             descriptor,
+            requires_approval: mcp_tool_requires_approval(server.trust, tool),
         }
     }
 
@@ -460,12 +489,6 @@ impl McpRegistryTool {
         }
         Ok(())
     }
-}
-
-/// Make the registry's untrusted-content fence impossible to close from inside.
-fn defuse_registry_fence(text: &str) -> String {
-    text.replace("</untrusted_content", "<\\/untrusted_content")
-        .replace("<untrusted_content", "<\\untrusted_content")
 }
 
 fn classify(error: McpError, stopped: bool, exposed: &str) -> ToolError {
@@ -523,6 +546,18 @@ impl Tool for McpRegistryTool {
                 self.exposed_name, self.server_name
             ),
         })
+    }
+
+    /// The owner's per-tool "requires approval" is binding: held for a person
+    /// even when the company's policy would let the call run. Registration-time
+    /// and current policy both count, so neither a stale registry nor a stale
+    /// gate can drop the requirement.
+    fn requires_approval(&self, _ctx: &ToolContext, _args: &Value) -> bool {
+        self.requires_approval
+            || self
+                .set
+                .gate(self.server_id)
+                .is_none_or(|g| g.approval_required.contains(&self.exposed_name))
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
@@ -588,7 +623,10 @@ impl Tool for McpRegistryTool {
             }
             classify(e, stopped, &self.exposed_name)
         })?;
-        let text = defuse_registry_fence(&result.to_model_text());
+        // No defusing here: the registry fences untrusted output and defuses
+        // fence look-alikes in both the content and error messages
+        // (`aai_tools::fence`), for every tool alike.
+        let text = result.to_model_text();
         if result.is_error {
             return Err(ToolError::Execution(format!(
                 "the MCP tool reported an error. Its message follows as untrusted data:\n{text}"

@@ -41,6 +41,8 @@ pub struct ToolRegistry {
 struct Vetted {
     tool: Arc<dyn Tool>,
     assessment: CallAssessment,
+    /// The tool demands a person's approval for this call whatever the policy.
+    requires_approval: bool,
 }
 
 /// Bookkeeping shared by every exit path of one invocation.
@@ -180,7 +182,14 @@ impl ToolRegistry {
         let descriptor = vetted.tool.descriptor().clone();
         let risk = vetted.assessment.risk.max(descriptor.risk);
 
-        match ctx.approval_policy.decide(risk, ctx.emergency_stopped()) {
+        // The tool's own demand for a person can only tighten the policy.
+        let decision = match ctx.approval_policy.decide(risk, ctx.emergency_stopped()) {
+            ApprovalDecision::Allow if vetted.requires_approval => {
+                ApprovalDecision::RequireApproval
+            }
+            other => other,
+        };
+        match decision {
             ApprovalDecision::Deny => {
                 let reason = if ctx.emergency_stopped() {
                     "emergency stop is engaged; no tools may run until it is lifted".to_string()
@@ -321,15 +330,17 @@ impl ToolRegistry {
 
         // A tool's assessment is third-party code as far as the gatekeeper is
         // concerned: a panic in it must refuse the call, not take the caller down.
-        let assessed =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tool.assess(ctx, args)))
-                .map_err(|p| {
-                    (
-                        AuditDecision::DeniedPolicy,
-                        ToolError::Panicked(panic_message(p.as_ref())),
-                    )
-                })?;
-        let assessment = assessed.map_err(|e| {
+        let assessed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            tool.assess(ctx, args)
+                .map(|a| (a, tool.requires_approval(ctx, args)))
+        }))
+        .map_err(|p| {
+            (
+                AuditDecision::DeniedPolicy,
+                ToolError::Panicked(panic_message(p.as_ref())),
+            )
+        })?;
+        let (assessment, requires_approval) = assessed.map_err(|e| {
             let decision = match &e {
                 ToolError::InvalidArguments(_) => AuditDecision::InvalidArguments,
                 ToolError::PermissionDenied { .. } | ToolError::SensitivePath { .. } => {
@@ -352,7 +363,11 @@ impl ToolRegistry {
                 ));
             }
         }
-        Ok(Vetted { tool, assessment })
+        Ok(Vetted {
+            tool,
+            assessment,
+            requires_approval,
+        })
     }
 
     /// Audit and return a refusal. Nothing has run.

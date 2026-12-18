@@ -19,19 +19,27 @@
 //!
 //! ## Safety
 //!
-//! * Automations act as [`Actor::System`]. Every task they create carries its
-//!   origin, `automation:<workflow id>`, as a task link (recorded in the
-//!   task's event trail) and in the description, so the timeline shows which
-//!   automation made it and nobody mistakes it for the owner's request.
+//! * Automations act as [`Actor::System`] with the [`Origin`]
+//!   `automation:<workflow id>` of the automation whose run it is: every
+//!   status-history entry and every task event payload (`"origin"`) they
+//!   cause names that automation, so the timeline shows which automation did
+//!   what and nobody mistakes it for the owner's request. A task they create
+//!   also carries a link `automation:<workflow id>?run=..&depth=..` (the
+//!   chain depth lives only there) and a sentence in its description for
+//!   the people and employees reading it.
 //! * The emergency stop is checked before every action (the engine also checks
 //!   it before every step and on every scheduler pass).
 //! * Every action has a risk level. The engine holds actions its approval
 //!   policy does not allow; the executor additionally applies the policy of
 //!   the company the action touches and returns `NeedsApproval` until a
 //!   person approves. An automation can never approve anything itself.
-//! * Loop guard: a run started by an event about a task that this same
-//!   automation created is refused, as is a chain of automation-created tasks
-//!   deeper than [`AutomationLimits::max_chain_depth`]. On top of the engine's
+//! * Loop guard: a run started by an event that this same automation caused
+//!   (the event's `"origin"`), or by an event about a task this automation
+//!   created (the origin of the task's first status-history entry), is
+//!   refused, as is a chain of automation-created tasks deeper than
+//!   [`AutomationLimits::max_chain_depth`]. Origins are written by the task
+//!   service itself; text a person or a model can edit (the description) is
+//!   not consulted. On top of the engine's
 //!   per-workflow run caps, each automation may perform at most
 //!   [`AutomationLimits::max_actions_per_minute`] actions.
 
@@ -51,7 +59,7 @@ use aai_core::{ApprovalDecision, EventBus, RiskLevel};
 use aai_org::OrgService;
 use aai_storage::Db;
 use aai_tasks::{
-    Actor, LinkKind, NewLink, NewTask, Priority, Task, TaskError, TaskService, TaskStatus,
+    Actor, LinkKind, NewLink, NewTask, Origin, Priority, Task, TaskError, TaskService, TaskStatus,
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -251,7 +259,8 @@ impl From<aai_org::OrgError> for Refusal {
 type Step = Result<Value, Refusal>;
 
 impl WorkforceActions {
-    /// `tasks` may be any handle: the executor always acts as [`Actor::System`].
+    /// `tasks` may be any handle: the executor always acts as [`Actor::System`],
+    /// with the running automation as the [`Origin`].
     /// `emergency_stop` must be the application's one stop flag.
     pub fn new(
         tasks: TaskService,
@@ -420,6 +429,12 @@ impl WorkforceActions {
         self.emergency_stop.load(Ordering::SeqCst)
     }
 
+    /// The task service as this run's automation: the system, for automation X.
+    fn tasks_for(&self, ctx: &RunContext) -> TaskService {
+        self.tasks
+            .acting_with_origin(Actor::System, Origin::automation(ctx.workflow_id))
+    }
+
     /// Count this action against its automation's per-minute budget.
     fn within_rate(&self, workflow: WorkflowId) -> bool {
         let mut recent = self.recent.lock().unwrap_or_else(PoisonError::into_inner);
@@ -438,21 +453,46 @@ impl WorkforceActions {
         true
     }
 
-    /// Origins recorded on a task: its links and its description.
-    async fn origins_of(&self, task: &Task) -> Result<Vec<AutomationOrigin>, Refusal> {
-        let mut out = AutomationOrigin::find_all(&task.description);
-        for link in self.tasks.list_links(task.id).await? {
-            out.extend(AutomationOrigin::find_all(&link.reference));
-        }
-        Ok(out)
+    /// The automation that created `task`, from the origin the task service
+    /// recorded on its first status-history entry (`None` for tasks made by
+    /// anything else, or before origins were recorded).
+    async fn creator_of(&self, task: &Task) -> Result<Option<WorkflowId>, Refusal> {
+        let history = self.tasks.status_history_with_origin(task.id).await?;
+        Ok(history
+            .iter()
+            .find(|e| e.entry.from.is_none())
+            .and_then(|e| e.origin.as_ref())
+            .filter(|o| o.kind() == "automation")
+            .and_then(|o| o.id())
+            .and_then(|id| WorkflowId::from_str(id).ok()))
     }
 
-    /// For a run started by an event about a task: refuse when the task came
-    /// from this automation, and return the depth of the automation chain
-    /// the task belongs to (0 when no automation made it).
+    /// How deep in an automation chain `task` is: the depth on its origin
+    /// links, 1 for a task an automation created without one, 0 otherwise.
+    /// A forged link can only make the chain look deeper (stricter).
+    async fn depth_of(&self, task: &Task, created_by_automation: bool) -> Result<u32, Refusal> {
+        let mut depth = u32::from(created_by_automation);
+        for link in self.tasks.list_links(task.id).await? {
+            for origin in AutomationOrigin::find_all(&link.reference) {
+                depth = depth.max(origin.depth);
+            }
+        }
+        Ok(depth)
+    }
+
+    /// For a run started by an event: refuse when this automation caused the
+    /// event, or when the event is about a task this automation created, and
+    /// return the depth of the automation chain the task belongs to (0 when
+    /// no automation made it).
     async fn loop_guard(&self, ctx: &RunContext) -> Result<u32, Refusal> {
         if ctx.trigger.kind != TriggerKind::Event {
             return Ok(0);
+        }
+        let own = Origin::automation(ctx.workflow_id);
+        if ctx.trigger.payload.get("origin").and_then(Value::as_str) == Some(own.as_str()) {
+            return Err(Refusal::permanent(
+                "loop guard: this run was started by an event this automation caused itself; stopped so the automation cannot trigger itself endlessly",
+            ));
         }
         let Some(task) = ctx
             .trigger
@@ -469,14 +509,14 @@ impl WorkforceActions {
             Err(TaskError::NotFound { .. }) => return Ok(0),
             Err(e) => return Err(e.into()),
         };
-        let origins = self.origins_of(&task).await?;
-        if origins.iter().any(|o| o.workflow == ctx.workflow_id) {
+        let creator = self.creator_of(&task).await?;
+        if creator == Some(ctx.workflow_id) {
             return Err(Refusal::permanent(format!(
                 "loop guard: this run was started by an event about task \"{}\", which this automation created itself; stopped so the automation cannot trigger itself endlessly",
                 task.title
             )));
         }
-        Ok(origins.iter().map(|o| o.depth).max().unwrap_or(0))
+        self.depth_of(&task, creator.is_some()).await
     }
 
     /// The company an action works in: the automation's own, or (for an
@@ -666,18 +706,18 @@ impl WorkforceActions {
             }
         });
 
-        let task = self.tasks.create_task(new).await?;
-        // The origin as a link: it shows on the task and is part of its event trail.
+        let tasks = self.tasks_for(ctx);
+        let task = tasks.create_task(new).await?;
+        // The chain depth as a link: it shows on the task and is part of its event trail.
         let mut warnings = Vec::new();
         let link = NewLink::new(LinkKind::Url, reference.clone())
             .titled(format!("Created by automation \"{}\"", ctx.workflow_name));
-        if let Err(e) = self.tasks.add_link(task.id, link).await {
+        if let Err(e) = tasks.add_link(task.id, link).await {
             tracing::warn!(task = %task.id, error = %e, "automation: could not link the task to its automation");
             warnings.push(format!("origin link not recorded: {e}"));
         }
         if let Some(url) = opt_str(params, "source_url")
-            && let Err(e) = self
-                .tasks
+            && let Err(e) = tasks
                 .add_link(task.id, NewLink::new(LinkKind::Url, url).titled("Source"))
                 .await
         {
@@ -718,7 +758,7 @@ impl WorkforceActions {
             )));
         }
         let employee = required_id::<EmployeeId>(params, "employee_id")?;
-        let task = self.tasks.assign(task.id, employee).await?;
+        let task = self.tasks_for(ctx).assign(task.id, employee).await?;
         Ok(json!({"task_id": task.id, "employee_id": employee, "status": task.status}))
     }
 

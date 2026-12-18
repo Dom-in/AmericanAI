@@ -45,6 +45,17 @@ pub trait Tool: Send + Sync + 'static {
         })
     }
 
+    /// Whether this particular call must be held for a person even when the
+    /// company's [`aai_core::ApprovalPolicy`] would let it run (for example
+    /// `AllowWithinLimits`). Used for tools whose own configuration demands a
+    /// per-call approval, such as an MCP tool the owner marked "requires
+    /// approval". It can only make a call stricter: a policy denial or the
+    /// emergency stop still refuses the call. Called after [`Tool::assess`]
+    /// succeeded; must be cheap and free of side effects.
+    fn requires_approval(&self, _ctx: &ToolContext, _args: &serde_json::Value) -> bool {
+        false
+    }
+
     /// Do the work. Arguments have been validated against the descriptor's schema.
     async fn execute(
         &self,

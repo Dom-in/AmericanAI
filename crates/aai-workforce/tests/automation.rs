@@ -15,7 +15,9 @@ use aai_org::{CompanyPolicy, NewCompany, NewEmployee, OrgService, RoleKind};
 use aai_router::Router;
 use aai_runtime::{Engine, EngineConfig as RuntimeConfig, NoTools, Run};
 use aai_storage::Db;
-use aai_tasks::{Actor, NewTask, TaskFilter, TaskResult, TaskService, TaskStatus, Transition};
+use aai_tasks::{
+    Actor, NewTask, Origin, TaskFilter, TaskResult, TaskService, TaskStatus, Transition,
+};
 use aai_workforce::*;
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -246,8 +248,15 @@ async fn a_schedule_creates_a_task_that_the_worker_then_picks_up() {
     );
 
     // Recorded as the system, with the automation as origin.
-    let history = w.tasks.status_history(task.id).await.unwrap();
-    assert!(history.iter().all(|h| h.actor == Actor::System));
+    let history = w.tasks.status_history_with_origin(task.id).await.unwrap();
+    assert!(!history.is_empty());
+    assert!(history.iter().all(|h| h.entry.actor == Actor::System));
+    assert!(
+        history
+            .iter()
+            .all(|h| h.origin == Some(Origin::automation(wf.id))),
+        "{history:#?}"
+    );
     let links = w.tasks.list_links(task.id).await.unwrap();
     assert!(
         links.iter().any(|l| l
@@ -275,6 +284,13 @@ async fn a_schedule_creates_a_task_that_the_worker_then_picks_up() {
         w.tasks.get_task(task.id).await.unwrap().status,
         TaskStatus::Completed
     );
+    // The work loop's own changes carry its origin, not the automation's.
+    let history = w.tasks.status_history_with_origin(task.id).await.unwrap();
+    let completed = history
+        .iter()
+        .find(|h| h.entry.to == TaskStatus::Completed)
+        .unwrap();
+    assert_eq!(completed.origin, Some(Origin::worker()), "{history:#?}");
     handle.shutdown().await.unwrap();
 }
 
@@ -452,6 +468,76 @@ async fn a_self_triggering_automation_is_stopped_by_the_loop_guard() {
     assert!(runs.iter().any(|r| r.status == RunStatus::Succeeded));
     assert_eq!(w.all_tasks().await.len(), 2, "the seed and one follow-up");
     handle.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn the_loop_guard_trusts_recorded_origins_not_editable_text() {
+    let w = world().await;
+    let wf = WorkflowId::new();
+    let other = WorkflowId::new();
+    let create = ActionCall {
+        kind: "task.create".into(),
+        params: json!({"title": "Follow up"}),
+    };
+    let owner = w.tasks.acting_as(Actor::Owner);
+    // The owner's task merely mentions this automation's marker in its text.
+    let mut new = NewTask::new(w.company, "Mentions a marker");
+    new.description = format!("see {AUTOMATION_ORIGIN_PREFIX}{wf}?depth=1");
+    let owners = owner.create_task(new).await.unwrap();
+
+    // An event about it, caused by the owner: not a loop.
+    let by_owner = context(
+        wf,
+        Some(w.company),
+        TriggerKind::Event,
+        json!({"task_id": owners.id, "actor": "owner"}),
+    );
+    let out = w.actions().execute(&create, &by_owner).await;
+    assert!(matches!(out, ActionOutcome::Success { .. }), "{out:?}");
+
+    // The same task, but the event was caused by this automation itself
+    // (say it assigned the task): refused.
+    let by_self = context(
+        wf,
+        Some(w.company),
+        TriggerKind::Event,
+        json!({"task_id": owners.id, "origin": format!("automation:{wf}")}),
+    );
+    let out = w.actions().execute(&create, &by_self).await;
+    assert!(
+        matches!(&out, ActionOutcome::Failed { message, .. } if message.contains("loop guard")),
+        "{out:?}"
+    );
+
+    // Caused by another automation: allowed.
+    let by_other = context(
+        wf,
+        Some(w.company),
+        TriggerKind::Event,
+        json!({"task_id": owners.id, "origin": format!("automation:{other}")}),
+    );
+    let out = w.actions().execute(&create, &by_other).await;
+    assert!(matches!(out, ActionOutcome::Success { .. }), "{out:?}");
+
+    // A task this automation created is recognised from its history, even
+    // when the event names no origin.
+    let made = w
+        .all_tasks()
+        .await
+        .into_iter()
+        .find(|t| t.id != owners.id)
+        .unwrap();
+    let about_own = context(
+        wf,
+        Some(w.company),
+        TriggerKind::Event,
+        json!({"task_id": made.id}),
+    );
+    let out = w.actions().execute(&create, &about_own).await;
+    assert!(
+        matches!(&out, ActionOutcome::Failed { message, .. } if message.contains("created itself")),
+        "{out:?}"
+    );
 }
 
 #[tokio::test]

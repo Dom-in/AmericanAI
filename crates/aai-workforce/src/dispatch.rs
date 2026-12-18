@@ -18,7 +18,8 @@ use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_runtime::{AgentIdentity, AgentStatus, Engine, ModelNeeds, Run, StartRun};
 use aai_tasks::{
-    FailureCategory, FailureInfo, Task, TaskResult, TaskService, TaskStatus, Transition,
+    Actor, FailureCategory, FailureInfo, Origin, Task, TaskResult, TaskService, TaskStatus,
+    Transition,
 };
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -72,7 +73,16 @@ pub struct Dispatcher {
 }
 
 impl Dispatcher {
+    /// `tasks` acting as [`Actor::System`] without an origin is given the
+    /// origin [`Origin::worker`], so the status changes the dispatcher makes
+    /// read "the system, for the work loop" in history and events. A handle
+    /// acting as someone else, or with an origin, is used as given.
     pub fn new(tasks: TaskService, engine: Engine, directory: Arc<dyn EmployeeDirectory>) -> Self {
+        let tasks = if tasks.actor() == Actor::System && tasks.origin().is_none() {
+            tasks.acting_with_origin(Actor::System, Origin::worker())
+        } else {
+            tasks
+        };
         Self {
             tasks,
             engine,

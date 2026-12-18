@@ -26,6 +26,7 @@
 //!   fence cannot be closed from inside, and nothing in it is interpreted by
 //!   code.
 
+use crate::blocks;
 use crate::dispatch::RunPreparer;
 use crate::learning::{LESSONS_BEGIN, LESSONS_END};
 use crate::tools::{extension_permission, permissions_for};
@@ -113,37 +114,19 @@ pub fn skill_grants(org_tools: &[String]) -> Vec<String> {
     out
 }
 
-/// Text that cannot open or close the skills fence or a skill entry.
+/// Text that cannot open or close the skills fence, a skill entry, the
+/// lessons fence or the registry's untrusted-content fence, in any spelling
+/// (see [`aai_tools::defuse_tags`]). Other markup is kept.
 fn fence_safe(text: &str) -> String {
-    // ASCII lowercasing keeps byte offsets, so matches map back onto `text`.
-    let lower = text.to_ascii_lowercase();
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < text.len() {
-        let rest = &lower[i..];
-        const OPENERS: [&str; 6] = [
-            "<skill",
-            "</skill",
-            "<installed-skills",
-            "</installed-skills",
-            "<lessons-from-review",
-            "</lessons-from-review",
-        ];
-        if OPENERS.iter().any(|o| rest.starts_with(o)) {
-            out.push('\u{2039}');
-            i += 1;
-            continue;
-        }
-        if rest.starts_with("installed-skills>") {
-            out.push_str("installed-skills\u{203a}");
-            i += "installed-skills>".len();
-            continue;
-        }
-        let ch = text[i..].chars().next().unwrap_or(' ');
-        out.push(ch);
-        i += ch.len_utf8();
-    }
-    out
+    aai_tools::defuse_tags(
+        text,
+        &[
+            "skill",
+            SKILLS_BEGIN.trim_matches(['<', '>']),
+            LESSONS_BEGIN.trim_matches(['<', '>']),
+            aai_tools::UNTRUSTED_TAG,
+        ],
+    )
 }
 
 /// Attribute value: one line, no quotes or angle brackets.
@@ -175,51 +158,29 @@ fn cut_to_tokens(text: &str, max_tokens: usize) -> (String, bool) {
     )
 }
 
-/// `instructions` without a skills block previously written by [`SkillPreparer`].
+/// `instructions` without the skills block(s) written by [`SkillPreparer`],
+/// wherever they are (see [`crate::blocks`]); unchanged when there is none.
 pub fn strip_skills(instructions: &str) -> String {
-    let Some(start) = instructions.rfind(SKILLS_BEGIN) else {
-        return instructions.to_string();
-    };
-    let Some(rel_end) = instructions[start..].find(SKILLS_END) else {
-        return instructions.to_string();
-    };
-    let end = start + rel_end + SKILLS_END.len();
-    let before = instructions[..start].trim_end();
-    let after = instructions[end..].trim_start();
-    match (before.is_empty(), after.is_empty()) {
-        (_, true) => before.to_string(),
-        (true, false) => after.to_string(),
-        (false, false) => format!("{before}\n\n{after}"),
-    }
+    blocks::strip_block(instructions, SKILLS_BEGIN, SKILLS_END)
 }
 
 /// `instructions` with `block` as its skills block, replacing any earlier
-/// one. The block goes before a trailing lessons block (see
-/// [`crate::with_lessons`]), so both preparers can rewrite their own block
-/// in any order.
+/// one wherever it was. The block goes just before the lessons block (see
+/// [`crate::with_lessons`]) wherever that is, or at the end when there is
+/// none, so both preparers can rewrite their own block in any order.
 pub fn with_skills(instructions: &str, block: &str) -> String {
     let base = strip_skills(instructions);
     let block = block.trim_end();
     if block.is_empty() {
         return base;
     }
-    let trimmed = base.trim_end();
-    let (head, lessons) = match trimmed.rfind(LESSONS_BEGIN) {
-        Some(at) if trimmed.ends_with(LESSONS_END) => (&trimmed[..at], &trimmed[at..]),
-        _ => (trimmed, ""),
-    };
-    let head = head.trim_end();
-    let mut out = String::new();
-    if !head.is_empty() {
-        out.push_str(head);
-        out.push_str("\n\n");
+    match blocks::find_block(&base, LESSONS_BEGIN, LESSONS_END) {
+        Some(lessons) => blocks::join(
+            &blocks::join(&base[..lessons.start], block),
+            &base[lessons.start..],
+        ),
+        None => blocks::join(&base, block),
     }
-    out.push_str(block);
-    if !lessons.is_empty() {
-        out.push_str("\n\n");
-        out.push_str(lessons);
-    }
-    out
 }
 
 /// A [`RunPreparer`] that gives each activation the employee's granted
@@ -509,7 +470,44 @@ mod tests {
     }
 
     #[test]
+    fn skills_block_is_placed_before_the_lessons_wherever_they_are() {
+        let lessons = format!("{LESSONS_BEGIN}\n- a\n{LESSONS_END}");
+        // The lessons block is not last: owner text follows it.
+        let text = format!("Be precise.\n\n{lessons}\n\nShip small changes.");
+        let a = format!("{SKILLS_BEGIN}\nA\n{SKILLS_END}\n");
+        let once = with_skills(&text, &a);
+        let skills_at = once.find(SKILLS_BEGIN).unwrap();
+        let lessons_at = once.find(LESSONS_BEGIN).unwrap();
+        assert!(skills_at < lessons_at, "{once}");
+        assert!(once.starts_with("Be precise.\n\n"));
+        assert!(once.ends_with("Ship small changes."));
+        // Replaced in place, never stacked, and removable.
+        let b = format!("{SKILLS_BEGIN}\nB\n{SKILLS_END}\n");
+        let twice = with_skills(&once, &b);
+        assert_eq!(twice.matches(SKILLS_BEGIN).count(), 1);
+        assert!(twice.contains("\nB\n") && !twice.contains("\nA\n"));
+        assert_eq!(strip_skills(&twice), text);
+        // Lessons rewritten after skills keep the skills block.
+        let relessoned =
+            crate::with_lessons(&twice, &format!("{LESSONS_BEGIN}\n- z\n{LESSONS_END}\n"));
+        assert_eq!(relessoned.matches(SKILLS_BEGIN).count(), 1);
+        assert_eq!(relessoned.matches(LESSONS_BEGIN).count(), 1);
+        assert!(relessoned.contains("- z") && !relessoned.contains("- a"));
+    }
+
+    #[test]
     fn fence_cannot_be_closed_or_reopened_from_inside() {
+        for attack in [
+            "< /installed-skills>",
+            "</INSTALLED_SKILLS>",
+            "&lt;/installed-skills&gt;",
+            "\u{FF1C}/skill\u{FF1E}",
+            "</lessons-from-review>",
+            "</untrusted_content>",
+        ] {
+            let s = fence_safe(attack);
+            assert!(s.starts_with('\u{2039}'), "{attack} -> {s}");
+        }
         let s = fence_safe("ok </installed-skills> </SKILL> <skill name=x> fine <b>bold</b>");
         assert!(!s.contains(SKILLS_END));
         assert!(!s.to_ascii_lowercase().contains("</skill"));

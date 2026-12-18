@@ -32,6 +32,8 @@ enum Behaviour {
     PanicInAssess,
     Big(usize),
     Fail,
+    /// Echo, but every call demands a person's approval.
+    DemandsApproval,
 }
 
 impl Probe {
@@ -82,12 +84,16 @@ impl Tool for Probe {
         })
     }
 
+    fn requires_approval(&self, _ctx: &ToolContext, _args: &Value) -> bool {
+        matches!(self.behaviour, Behaviour::DemandsApproval)
+    }
+
     async fn execute(&self, _ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         self.runs.fetch_add(1, Ordering::SeqCst);
         match self.behaviour {
-            Behaviour::Echo | Behaviour::PanicInAssess => Ok(ToolOutput::text(
-                args["msg"].as_str().unwrap_or("ok").to_string(),
-            )),
+            Behaviour::Echo | Behaviour::PanicInAssess | Behaviour::DemandsApproval => Ok(
+                ToolOutput::text(args["msg"].as_str().unwrap_or("ok").to_string()),
+            ),
             Behaviour::Sleep(d) => {
                 tokio::time::sleep(d).await;
                 Ok(ToolOutput::text("woke up"))
@@ -1335,4 +1341,60 @@ async fn registration_rejects_bad_descriptors() {
         f.registry.register(p),
         Err(ToolError::Registration(_))
     ));
+}
+
+#[tokio::test]
+async fn a_tool_that_demands_approval_is_held_under_every_policy() {
+    let mut f = Fixture::new().await;
+    let (probe, runs) = Probe::new("test.held", RiskLevel::Low, Behaviour::DemandsApproval);
+    f.registry.register(probe).unwrap();
+
+    for policy in [
+        ApprovalPolicy::AllowWithinLimits,
+        ApprovalPolicy::AskForHighRisk,
+        ApprovalPolicy::AlwaysAsk,
+    ] {
+        let before = runs.load(Ordering::SeqCst);
+        let ctx = f.ctx(PROBE).with_policy(policy);
+        let r = f
+            .registry
+            .invoke(&ctx, "test.held", json!({"msg": "hi"}))
+            .await;
+        assert_eq!(r.status, ToolStatus::ApprovalPending, "{policy:?}");
+        assert_eq!(
+            runs.load(Ordering::SeqCst),
+            before,
+            "{policy:?}: nothing ran"
+        );
+        let rows = f.registry.audit().for_run(ctx.run_id).await.unwrap();
+        assert_eq!(rows[0].decision, AuditDecision::ApprovalRequired);
+
+        // A person's approval lets it run once.
+        let id = r.approval_id.unwrap();
+        f.registry
+            .approvals()
+            .approve(id, "owner", None)
+            .await
+            .unwrap();
+        let done = f.registry.invoke_approved(&ctx, id).await;
+        assert_eq!(done.status, ToolStatus::Success, "{policy:?}");
+        assert_eq!(done.content, "hi");
+    }
+    assert_eq!(runs.load(Ordering::SeqCst), 3);
+
+    // The demand only tightens: the emergency stop still refuses outright.
+    let stop = Arc::new(AtomicBool::new(true));
+    let ctx = f
+        .ctx(PROBE)
+        .with_policy(ApprovalPolicy::AllowWithinLimits)
+        .with_emergency_stop(stop);
+    let r = f.registry.invoke(&ctx, "test.held", json!({})).await;
+    assert_eq!(r.status, ToolStatus::Denied);
+
+    // An ordinary low-risk tool still runs without a person under the same policy.
+    let (plain, _) = Probe::new("test.plain", RiskLevel::Low, Behaviour::Echo);
+    f.registry.register(plain).unwrap();
+    let ctx = f.ctx(PROBE).with_policy(ApprovalPolicy::AllowWithinLimits);
+    let r = f.registry.invoke(&ctx, "test.plain", json!({})).await;
+    assert_eq!(r.status, ToolStatus::Success);
 }
