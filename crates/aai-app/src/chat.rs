@@ -12,6 +12,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_gateway::{
     CallContext, ChatRequest, ContentPart, FailureClass, GatewayError, Message, ProviderAccount, ProviderError, Role, StreamEvent,
 };
+use aai_router::{ModelPreferences, RouterError, RoutingRequest};
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -52,10 +53,13 @@ pub enum TurnEvent {
     Cancelled { message: ConversationMessage, reason: CancelReason },
 }
 
+/// In-flight turns by request id: their conversation and cancel signal.
+type TurnMap = HashMap<String, (ConversationId, watch::Sender<Option<CancelReason>>)>;
+
 /// Turns currently in flight, so they can be cancelled from elsewhere.
 #[derive(Clone, Default)]
 pub(crate) struct TurnRegistry {
-    inner: Arc<Mutex<HashMap<String, (ConversationId, watch::Sender<Option<CancelReason>>)>>>,
+    inner: Arc<Mutex<TurnMap>>,
 }
 
 pub(crate) struct TurnGuard {
@@ -70,7 +74,7 @@ impl Drop for TurnGuard {
 }
 
 impl TurnRegistry {
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, (ConversationId, watch::Sender<Option<CancelReason>>)>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, TurnMap> {
         // The map holds no invariants a panicking holder could break.
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
@@ -211,32 +215,49 @@ impl AppCore {
         let chat_req = build_request(&conversation, &history, &model_id);
         sink(TurnEvent::Started { conversation, user_message });
 
+        // The conversation's account and model are tried first; if they cannot
+        // serve, the router falls back by account priority, each account's
+        // preferred model, health and monthly limit.
         let ctx = CallContext { purpose: Some("chat".into()), ..Default::default() };
+        let routing = RoutingRequest::new(chat_req, "chat")
+            .with_preferences(ModelPreferences { pinned_account: Some(account.id), pinned_model: Some(model_id.clone()), ..Default::default() })
+            .with_context(ctx);
         let started = Instant::now();
         let mut text = String::new();
+        // The account and model that actually answer; the chosen ones until the router says otherwise.
+        let mut served = (account.clone(), model_id.clone());
 
         let outcome = tokio::select! {
             biased;
             reason = cancelled(&mut cancel_rx) => Outcome::Cancelled(reason),
-            stream = self.gateway.chat_stream(account.id, &chat_req, &ctx) => match stream {
-                Err(e) => Outcome::Failed(e),
-                Ok(mut stream) => loop {
-                    tokio::select! {
-                        biased;
-                        reason = cancelled(&mut cancel_rx) => break Outcome::Cancelled(reason),
-                        next = stream.next() => match next {
-                            Some(Ok(StreamEvent::TextDelta { text: delta })) => {
-                                text.push_str(&delta);
-                                sink(TurnEvent::Delta { text: delta });
-                            }
-                            Some(Ok(StreamEvent::Completed { response })) => break Outcome::Completed(Box::new(response)),
-                            Some(Err(e)) => break Outcome::Failed(e.into()),
-                            None => break Outcome::Failed(ProviderError::Decode("the stream ended before the reply was complete".into()).into()),
-                        },
+            routed = self.router.chat_stream(&routing) => match routed {
+                Err(e) => Outcome::Failed(Box::new(e)),
+                Ok(routed) => {
+                    if routed.account_id != account.id || routed.model_id != model_id {
+                        served = (self.gateway.account(routed.account_id).await?, routed.model_id.clone());
                     }
-                },
+                    let mut stream = routed.stream;
+                    loop {
+                        tokio::select! {
+                            biased;
+                            reason = cancelled(&mut cancel_rx) => break Outcome::Cancelled(reason),
+                            next = stream.next() => match next {
+                                Some(Ok(StreamEvent::TextDelta { text: delta })) => {
+                                    text.push_str(&delta);
+                                    sink(TurnEvent::Delta { text: delta });
+                                }
+                                Some(Ok(StreamEvent::Completed { response })) => break Outcome::Completed(Box::new(response)),
+                                Some(Err(e)) => break Outcome::Failed(Box::new(RouterError::Gateway(e.into()))),
+                                None => break Outcome::Failed(Box::new(RouterError::Gateway(ProviderError::Decode("the stream ended before the reply was complete".into()).into()))),
+                            },
+                        }
+                    }
+                }
             },
         };
+        let fell_back = served.0.id != account.id || served.1 != model_id;
+        let chosen_label = format!("{} / {}", account.display_name, model_id);
+        let (account, model_id) = served;
         let latency_ms = started.elapsed().as_millis() as u64;
         let meta = |cancelled: bool| ReplyMeta {
             account_id: account.id,
@@ -250,6 +271,7 @@ impl AppCore {
             latency_ms,
             stop_reason: None,
             cancelled,
+            fallback_from: fell_back.then(|| chosen_label.clone()),
         };
 
         match outcome {
@@ -268,12 +290,14 @@ impl AppCore {
                 Ok(message)
             }
             Outcome::Failed(e) => {
-                if let GatewayError::Storage(_) | GatewayError::AccountNotFound(_) = e {
-                    return Err(e.into());
-                }
+                let error = match *e {
+                    RouterError::Storage(s) => return Err(s.into()),
+                    RouterError::Gateway(g @ (GatewayError::Storage(_) | GatewayError::AccountNotFound(_))) => return Err(g.into()),
+                    other => self.classify_routing(&other, account.id).await,
+                };
                 // Keep any text that arrived before the failure visible, but the
                 // error marks the row as never-to-be-sent.
-                let message = store.append(conv_id, Role::Assistant, text_parts(&text), Some(meta(false)), Some(classify(&e))).await?;
+                let message = store.append(conv_id, Role::Assistant, text_parts(&text), Some(meta(false)), Some(error)).await?;
                 sink(TurnEvent::Failed { message: message.clone() });
                 Ok(message)
             }
@@ -297,6 +321,31 @@ impl AppCore {
         self.turns.active()
     }
 
+    /// Classify a routed turn's failure for display.
+    async fn classify_routing(&self, e: &RouterError, chosen: AccountId) -> TurnError {
+        match e {
+            RouterError::Gateway(g) => classify(g),
+            RouterError::Fatal { error, .. } => classify(&GatewayError::Provider(error.clone())),
+            RouterError::Exhausted { attempts, .. } => {
+                // Every candidate failed. Report the last provider failure, and
+                // how long the chosen account is resting, if it is.
+                let kind = attempts.iter().rev().find_map(|a| a.error_kind.clone()).unwrap_or_else(|| "internal".into());
+                let now = aai_core::now();
+                let retry_after_secs = self
+                    .gateway
+                    .account(chosen)
+                    .await
+                    .ok()
+                    .and_then(|a| a.health.unavailable_until)
+                    .filter(|until| *until > now)
+                    .map(|until| (until - now).num_seconds().max(1) as u64);
+                TurnError { kind, class: "transient".into(), message: e.to_string(), retry_after_secs }
+            }
+            RouterError::NoRoute(_) => TurnError { kind: "no_route".into(), class: "account_unavailable".into(), message: e.to_string(), retry_after_secs: None },
+            other => TurnError { kind: "invalid_request".into(), class: "fatal".into(), message: other.to_string(), retry_after_secs: None },
+        }
+    }
+
     async fn model_pricing(&self, account: &ProviderAccount, model_id: &str) -> CoreResult<Option<aai_gateway::Pricing>> {
         let models = self.gateway.models(Some(account.id)).await?;
         Ok(models.into_iter().find(|m| m.info.model_id == model_id).and_then(|m| m.info.pricing))
@@ -305,7 +354,7 @@ impl AppCore {
 
 enum Outcome {
     Completed(Box<aai_gateway::ChatResponse>),
-    Failed(GatewayError),
+    Failed(Box<RouterError>),
     Cancelled(CancelReason),
 }
 
@@ -402,8 +451,15 @@ mod tests {
         let mut events = vec![];
         let failed = core.run_turn(turn(c.id, a.id, "mock-fast", Some("first")), |e| events.push(e)).await.unwrap();
         let err = failed.error.clone().unwrap();
-        assert_eq!((err.kind.as_str(), err.class.as_str(), err.retry_after_secs), ("rate_limited", "transient", Some(30)));
+        assert_eq!((err.kind.as_str(), err.class.as_str()), ("rate_limited", "transient"));
+        assert!(err.retry_after_secs.is_some_and(|s| (1..=30).contains(&s)), "the account's cooldown is reported: {err:?}");
         assert!(matches!(events.last(), Some(TurnEvent::Failed { .. })));
+
+        // While the account is cooling down the router will not send to it.
+        let cooling = core.run_turn(turn(c.id, a.id, "mock-fast", None), |_| {}).await.unwrap();
+        assert_eq!(cooling.error.unwrap().kind, "no_route");
+        assert_eq!(mock.requests().len(), 1, "nothing was sent during the cooldown");
+        core.gateway.reset_health(a.id).await.unwrap();
 
         // Regenerating replaces the failed row instead of stacking another one.
         let retried = core.run_turn(turn(c.id, a.id, "mock-fast", None), |_| {}).await.unwrap();
@@ -411,6 +467,35 @@ mod tests {
         let thread = core.conversation_thread(c.id).await.unwrap();
         assert_eq!(thread.messages.len(), 2);
         assert_eq!(mock.requests().last().unwrap().messages.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_turn_falls_back_to_another_account_when_the_chosen_one_is_out_of_quota() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        let first = mock_account(&core, "First").await;
+        let second = mock_account(&core, "Second").await;
+        let failing = MockProvider::new(&["mock-fast", "mock-smart"]);
+        failing.push(MockStep::Fail(ProviderError::QuotaExhausted("monthly quota used up".into())));
+        core.gateway.install_provider(first.id, Arc::new(failing));
+        let c = core.conversations().create(NewConversation::default()).await.unwrap();
+
+        let reply = core.run_turn(turn(c.id, first.id, "mock-fast", Some("hello")), |_| {}).await.unwrap();
+        assert!(reply.error.is_none(), "{:?}", reply.error);
+        let meta = reply.reply.unwrap();
+        assert_eq!(meta.account_name, "Second", "the reply names the account that really answered");
+        assert_eq!(meta.fallback_from.as_deref(), Some("First / mock-fast"));
+        let _ = second;
+    }
+
+    #[tokio::test]
+    async fn an_account_over_its_monthly_limit_is_not_used() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        let a = mock_account(&core, "Capped").await;
+        // Mock pricing is zero, so a zero limit is reached at once.
+        core.gateway.update_account(a.id, aai_gateway::AccountPatch { monthly_limit_usd: Some(Some(0.0)), ..Default::default() }).await.unwrap();
+        let c = core.conversations().create(NewConversation::default()).await.unwrap();
+        let reply = core.run_turn(turn(c.id, a.id, "mock-fast", Some("hello")), |_| {}).await.unwrap();
+        assert_eq!(reply.error.map(|e| e.kind), Some("no_route".to_string()));
     }
 
     /// A provider whose stream emits one delta and then never finishes.

@@ -21,6 +21,7 @@ const COPY: Record<FailureKind, FailureCopy> = {
   network: { title: "Network error", advice: "The provider could not be reached. Check the connection, or for a local server check that it is running." },
   timeout: { title: "Timed out", advice: "The provider did not answer in time. Retry, or switch to another account or model." },
   decode: { title: "Unexpected response", advice: "The provider's answer could not be understood. Retry; if it persists, the endpoint may not be compatible." },
+  no_route: { title: "No usable account for this model", advice: "Every account that offers this model is cooling down, disabled or over its monthly limit. Wait for the cooldown, reset the account's health in AI Accounts, or pick another model." },
   internal: { title: "Internal error", advice: "Something failed inside AmericanAI. The log file in the data folder has the details." },
 };
 

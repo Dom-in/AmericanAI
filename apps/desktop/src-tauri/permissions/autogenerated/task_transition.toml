@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-transition"
+description = "Enables the task_transition command without any pre-configured scope."
+commands.allow = ["task_transition"]
+
+[[permission]]
+identifier = "deny-task-transition"
+description = "Denies the task_transition command without any pre-configured scope."
+commands.deny = ["task_transition"]

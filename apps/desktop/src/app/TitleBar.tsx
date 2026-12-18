@@ -5,6 +5,7 @@ import { Monogram, Wordmark } from "@/components/Logo";
 import { Kbd, cx } from "@/components/ui";
 import type { EmergencyStopState } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { NotificationBell } from "./NotificationBell";
 
 interface Props {
   onOpenPalette: () => void;
@@ -30,6 +31,7 @@ export function TitleBar({ onOpenPalette, stopState, stopPending, onEngageStop, 
         </button>
       </div>
       <div className="titlebar-end" data-tauri-drag-region>
+        <NotificationBell />
         <StopControl state={stopState} pending={stopPending} onEngage={onEngageStop} onRequestResume={onRequestResume} />
         <WindowControls />
       </div>

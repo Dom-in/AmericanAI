@@ -4,6 +4,7 @@
 //! service and integration tests all construct one of these; none of them
 //! reach into subsystems' internals.
 
+mod adapters;
 pub mod activity;
 pub mod analytics;
 pub mod chat;
@@ -11,6 +12,8 @@ pub mod conversations;
 pub mod local;
 pub mod models;
 pub mod preferences;
+pub mod views;
+pub mod work;
 
 pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
 pub use analytics::{Bucket, UsagePoint};
@@ -21,45 +24,192 @@ pub use conversations::{
 pub use local::LocalProbe;
 pub use models::ModelEntry;
 pub use preferences::{Accent, Preferences, Theme};
+pub use views::{
+    ApprovalView, Briefing, CompanyBrief, CompanyOverview, EmployeeProfileView, EmployeeRow, OrgView, RunDetail, RunSummary, TaskBrief, TaskView,
+    WorkCounts,
+};
+pub use work::{ActiveWork, ApprovalOutcome, CriterionVerdict, RecoveredRun, RecoveryReport, ResumeAttempt, WorkError, mock_script_from_json};
 
 use aai_core::{CoreError, CoreResult, Event, EventBus, EventKind};
 use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
+use aai_browser::{BrowserConfig, BrowserService};
+use aai_comms::{CommsService, NotificationService};
+use aai_git::{DefaultProviderFactory, GitCli, GitService};
+use aai_memory::MemoryService;
+use aai_toolkit::ToolkitServices;
+use aai_org::OrgService;
+use aai_router::Router;
+use aai_runtime::{Engine, EngineConfig};
 use aai_storage::Db;
-use std::path::Path;
+use aai_tasks::{Actor, TaskService};
+use aai_security::SecurityService;
+use aai_tools::{BuiltinConfig, ToolRegistry};
+use aai_workforce::{CompanyGit, Dispatcher, OrgStaff, RegistryTools, RoutedModels, WorkforceToolServices, register_workforce_tools};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 const SETTING_EMERGENCY_STOP: &str = "emergency_stop";
+const SETTING_INSTALLATION_ID: &str = "installation_id";
 
+/// A random id created with the database and kept in it. It scopes this
+/// database's entries in the credential store (see `adapters::security_keys`).
+async fn installation_id(db: &Db) -> CoreResult<String> {
+    if let Some(id) = db.settings().get::<String>(SETTING_INSTALLATION_ID).await? {
+        return Ok(id);
+    }
+    let id = uuid::Uuid::now_v7().simple().to_string();
+    db.settings().set(SETTING_INSTALLATION_ID, &id).await?;
+    Ok(id)
+}
+
+/// The application, assembled. This is the only place subsystems are wired
+/// together; construction order is: storage, bus, gateway, organisation and
+/// tasks, router, tool registry, agent engine, dispatcher.
 #[derive(Clone)]
 pub struct AppCore {
     pub db: Db,
     pub bus: EventBus,
     pub gateway: Gateway,
+    pub org: OrgService,
+    /// The task engine, acting as the system. Owner actions go through [`AppCore::owner_tasks`].
+    pub tasks: TaskService,
+    pub router: Router,
+    pub engine: Engine,
+    pub dispatcher: Dispatcher,
+    /// The tool registry: gatekeeper, approvals and audit log.
+    pub tools: Arc<ToolRegistry>,
+    pub notifications: NotificationService,
+    /// Who may do what, and the audit trail. Human decisions (approvals) are
+    /// checked here before they are applied. Its session authority is taken
+    /// once by the desktop command layer; nothing that runs for an AI
+    /// employee holds a session.
+    pub security: SecurityService,
+    staff: OrgStaff,
+    /// Each company works in its own folder under this directory.
+    workspaces: PathBuf,
+    /// The one emergency-stop flag: chat turns, new task work, runs in flight
+    /// and tool execution all read this same value.
     emergency_stop: Arc<AtomicBool>,
     turns: chat::TurnRegistry,
+    work: work::WorkState,
 }
 
 impl AppCore {
     /// Open the application against a data directory, using the OS credential store.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
         let db = Db::open(&data_dir.join("americanai.db")).await?;
-        Self::assemble(db, Arc::new(KeyringStore::new("AmericanAI"))).await
+        Self::assemble(db, Arc::new(KeyringStore::new("AmericanAI")), data_dir.join("workspaces")).await
     }
 
-    /// Fully in-memory instance for tests: no files, no OS credential store.
+    /// Fully in-memory instance for tests: no database file, no OS credential
+    /// store. Company workspaces (only created when an employee uses a tool)
+    /// go under a unique folder in the system temp directory.
     pub async fn open_in_memory() -> CoreResult<Self> {
-        let db = Db::open_in_memory().await?;
-        Self::assemble(db, Arc::new(MemorySecretStore::default())).await
+        let workspaces = std::env::temp_dir().join(format!("americanai-workspaces-{}", uuid::Uuid::now_v7()));
+        Self::open_in_memory_at(&workspaces).await
     }
 
-    async fn assemble(db: Db, secrets: Arc<dyn SecretStore>) -> CoreResult<Self> {
+    /// In-memory instance with company workspaces under `workspaces`.
+    pub async fn open_in_memory_at(workspaces: &Path) -> CoreResult<Self> {
+        let db = Db::open_in_memory().await?;
+        Self::assemble(db, Arc::new(MemorySecretStore::default()), workspaces.to_path_buf()).await
+    }
+
+    /// Assemble the application over an already open database. A second
+    /// instance over the same database behaves like a restart of the first.
+    pub async fn assemble(db: Db, secrets: Arc<dyn SecretStore>, workspaces: PathBuf) -> CoreResult<Self> {
         let bus = EventBus::default();
-        let gateway = Gateway::new(&db, secrets, bus.clone());
+        let installation = installation_id(&db).await?;
+        let security = SecurityService::new(db.clone(), bus.clone(), adapters::security_keys(secrets.clone(), &installation));
+        let gateway = Gateway::new(&db, secrets.clone(), bus.clone());
         let stopped = db.settings().get::<bool>(SETTING_EMERGENCY_STOP).await?.unwrap_or(false);
-        let core = Self { db, bus, gateway, emergency_stop: Arc::new(AtomicBool::new(stopped)), turns: chat::TurnRegistry::default() };
+        let emergency_stop = Arc::new(AtomicBool::new(stopped));
+
+        let org = OrgService::new(db.clone(), bus.clone());
+        let tasks = TaskService::new(db.clone(), bus.clone());
+        let router = Router::new(&db, gateway.clone(), bus.clone());
+
+        let mut registry = ToolRegistry::new(db.pool().clone()).with_events(bus.clone());
+        // Employees get the file and shell builtins plus web, memory, task,
+        // messaging and git tools. Each call is still gated by the employee's
+        // permissions and the company's approval policy.
+        let comms = CommsService::builder(db.clone(), bus.clone(), Arc::new(adapters::OrgDirectory::new(org.clone()))).build();
+        let git_cli = GitCli::new();
+        let git_tokens: Arc<dyn aai_git::TokenStore> = Arc::new(adapters::SecretTokenStore(secrets));
+        let git_providers = Arc::new(DefaultProviderFactory::new(git_tokens.clone())?);
+        let git_service = GitService::new(&db, git_tokens, git_providers, git_cli.clone());
+        let mut toolkit = ToolkitServices::new(db.clone());
+        toolkit.browser = Some(BrowserService::new(db.clone(), bus.clone(), BrowserConfig::default())?);
+        toolkit.memory = Some(MemoryService::new(&db).with_events(bus.clone()));
+        toolkit.tasks = Some(tasks.clone());
+        toolkit.comms = Some(comms);
+        register_workforce_tools(
+            &mut registry,
+            WorkforceToolServices {
+                builtins: BuiltinConfig::default(),
+                toolkit,
+                // Worktrees live inside each company's workspace: the same
+                // directory the run's workspace is derived from below.
+                git: Some(CompanyGit::new(db.clone(), git_service, git_cli, workspaces.clone())),
+            },
+        )?;
+        let tools = Arc::new(registry);
+        // The tool layer and the run loop share the emergency-stop flag with chat.
+        let run_tools = Arc::new(RegistryTools::new(tools.clone(), org.clone(), workspaces.clone(), emergency_stop.clone()));
+        let work = work::WorkState::default();
+        let engine = Engine::new(
+            &db,
+            bus.clone(),
+            Arc::new(RoutedModels::new(&db, router.clone())),
+            // Held tool calls pause their run until the owner decides.
+            Arc::new(work::ApprovalGate::new(run_tools.clone(), tools.clone(), work.clone())),
+            work.control(emergency_stop.clone()),
+            EngineConfig::default(),
+        );
+        let staff = OrgStaff::new(org.clone());
+        let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), Arc::new(staff.clone())).with_preparer(run_tools);
+        let notifications = NotificationService::new(db.clone(), bus.clone());
+
+        let core = Self {
+            db,
+            bus,
+            gateway,
+            org,
+            tasks,
+            router,
+            engine,
+            dispatcher,
+            tools,
+            notifications,
+            security,
+            staff,
+            workspaces,
+            emergency_stop,
+            turns: chat::TurnRegistry::default(),
+            work,
+        };
         core.spawn_event_persister();
+        // Security-relevant events go to the tamper-evident audit trail.
+        core.security.spawn_event_recorder();
+        tokio::spawn(core.notifications.clone().forward_bus_events());
         Ok(core)
+    }
+
+    /// The task engine acting as the owner: changes are attributed to the
+    /// human in the status history and in event payloads.
+    pub fn owner_tasks(&self) -> TaskService {
+        self.tasks.acting_as(Actor::Owner)
+    }
+
+    /// The emergency-stop flag itself, for building a tool context outside a run.
+    pub fn emergency_stop_flag(&self) -> Arc<AtomicBool> {
+        self.emergency_stop.clone()
+    }
+
+    /// Where company workspaces live.
+    pub fn workspaces_dir(&self) -> &Path {
+        &self.workspaces
     }
 
     /// Single writer of the durable event log: everything published on the bus is persisted.
@@ -88,6 +238,10 @@ impl AppCore {
     }
 
     /// Engage or release the global emergency stop. Persisted, so it survives restarts.
+    ///
+    /// While engaged: chat turns in flight are cancelled and new ones refused;
+    /// task work cannot start; employee runs in flight pause after the step
+    /// they are on; and the tool gatekeeper denies every call.
     pub async fn set_emergency_stop(&self, stop: bool) -> CoreResult<()> {
         self.db.settings().set(SETTING_EMERGENCY_STOP, &stop).await?;
         self.emergency_stop.store(stop, Ordering::SeqCst);

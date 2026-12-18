@@ -9,6 +9,18 @@ license.workspace = true
 aai-core.workspace = true
 aai-storage.workspace = true
 aai-gateway.workspace = true
+aai-router.workspace = true
+aai-org.workspace = true
+aai-tasks.workspace = true
+aai-runtime.workspace = true
+aai-tools.workspace = true
+aai-workforce.workspace = true
+aai-comms.workspace = true
+aai-security.workspace = true
+aai-toolkit.workspace = true
+aai-git.workspace = true
+aai-browser.workspace = true
+aai-memory.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -18,8 +30,9 @@ chrono.workspace = true
 futures.workspace = true
 uuid.workspace = true
 reqwest.workspace = true
+async-trait.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-async-trait.workspace = true
+futures.workspace = true
 tokio = { workspace = true, features = ["net", "io-util"] }

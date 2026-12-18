@@ -6,7 +6,7 @@
 import { QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
-import { api, BACKEND_EVENT, BACKEND_EVENTS_LAGGED, hasBackend, type AccountId, type AppEvent, type Bucket, type EventKind, type Preferences, type UsageGroup } from "./api";
+import { api, BACKEND_EVENT, BACKEND_EVENTS_LAGGED, BACKEND_NOTIFICATION, hasBackend, type AccountId, type AppEvent, type AppNotification, type Bucket, type EventKind, type Preferences, type TaskFilter, type UsageGroup } from "./api";
 import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "./events";
 import { toast } from "./toast";
 
@@ -44,6 +44,14 @@ export function useBackendEvents(): void {
     track(
       listen<number>(BACKEND_EVENTS_LAGGED, () => {
         for (const queryKey of invalidateAllPrefixes()) void client.invalidateQueries({ queryKey });
+      }),
+    );
+    track(
+      listen<AppNotification>(BACKEND_NOTIFICATION, ({ payload }) => {
+        void client.invalidateQueries({ queryKey: queryKeys.notifications });
+        // Only what needs the owner interrupts; everything else waits in the bell.
+        if (payload.kind === "approval_needed") toast("info", payload.title, "An employee is waiting for your decision. Open Reviews to allow or deny it.");
+        else if (payload.severity === "critical") toast("error", payload.title, payload.body);
       }),
     );
     return () => {
@@ -123,3 +131,38 @@ export function useSetEmergencyStop() {
     onError: (error) => toast("error", "Emergency stop could not be changed", error.message),
   });
 }
+
+// ---- companies, organisation, tasks, work -----------------------------------
+
+export const useCompanies = () => useQuery({ queryKey: queryKeys.companyList, queryFn: api.companiesList });
+export const useCompanyTemplates = () => useQuery({ queryKey: queryKeys.companyTemplates, queryFn: api.companyTemplates });
+export const useCompanyTemplate = (id: string | null) =>
+  useQuery({ queryKey: queryKeys.companyTemplate(id ?? ""), queryFn: () => api.companyTemplate(id as string), enabled: !!id });
+export const useCompanyOverview = (id: string | null) =>
+  useQuery({ queryKey: queryKeys.companyOverview(id ?? ""), queryFn: () => api.companyOverview(id as string), enabled: !!id });
+export const useOrgView = (companyId: string | null, includeRetired = false) =>
+  useQuery({ queryKey: queryKeys.orgView(companyId ?? "", includeRetired), queryFn: () => api.orgView(companyId as string, includeRetired), enabled: !!companyId });
+export const useEmployeeProfile = (id: string | null) =>
+  useQuery({ queryKey: queryKeys.employeeProfile(id ?? ""), queryFn: () => api.employeeProfile(id as string), enabled: !!id });
+
+export const useTasks = (filter: TaskFilter, enabled = true) => useQuery({ queryKey: queryKeys.taskList(filter), queryFn: () => api.tasksList(filter), enabled });
+export const useBoard = (companyId: string | null) =>
+  useQuery({ queryKey: queryKeys.taskBoard(companyId ?? ""), queryFn: () => api.taskBoard(companyId as string), enabled: !!companyId });
+export const useTask = (id: string | null) => useQuery({ queryKey: queryKeys.taskDetail(id ?? ""), queryFn: () => api.taskGet(id as string), enabled: !!id });
+export const useAssignmentProposals = (companyId: string | null) =>
+  useQuery({ queryKey: queryKeys.taskProposals(companyId ?? ""), queryFn: () => api.assignmentProposals(companyId as string, 10), enabled: !!companyId });
+
+export const useWorkCounts = () => useQuery({ queryKey: queryKeys.workCounts, queryFn: api.workCounts });
+export const useBriefing = () => useQuery({ queryKey: queryKeys.briefing, queryFn: api.briefing });
+export const useAgentRuns = (companyId: string | null) => useQuery({ queryKey: queryKeys.agentRuns(companyId), queryFn: () => api.agentRuns(companyId, 20) });
+export const useRun = (id: string | null) => useQuery({ queryKey: queryKeys.run(id ?? ""), queryFn: () => api.runGet(id as string), enabled: !!id });
+
+export const useApprovalsPending = (companyId: string | null = null) =>
+  useQuery({ queryKey: queryKeys.approvalsPending(companyId), queryFn: () => api.approvalsPending(companyId) });
+export const useApprovalsDecided = (companyId: string | null = null) =>
+  useQuery({ queryKey: queryKeys.approvalsDecided(companyId), queryFn: () => api.approvalsDecided(companyId, 20) });
+export const useReviewsPending = (companyId: string | null = null) =>
+  useQuery({ queryKey: queryKeys.reviewsPending(companyId), queryFn: () => api.reviewsPending(companyId) });
+
+export const useNotifications = (enabled: boolean) => useQuery({ queryKey: queryKeys.notificationList, queryFn: () => api.notificationsList(false, 40), enabled });
+export const useUnreadNotifications = () => useQuery({ queryKey: queryKeys.notificationCount, queryFn: api.notificationsUnreadCount });

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-work-assign-and-start"
+description = "Enables the work_assign_and_start command without any pre-configured scope."
+commands.allow = ["work_assign_and_start"]
+
+[[permission]]
+identifier = "deny-work-assign-and-start"
+description = "Denies the work_assign_and_start command without any pre-configured scope."
+commands.deny = ["work_assign_and_start"]

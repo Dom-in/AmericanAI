@@ -25,8 +25,20 @@ describe("invalidationsFor", () => {
     expect(prefixes("settings_changed")).not.toContain("accounts");
     expect(prefixes("emergency_stop")).toContain("emergency-stop");
     expect(prefixes("emergency_stop")).not.toContain("usage");
-    // Organisation events have no screens in this build: only the feed changes.
-    expect(prefixes("employee_hired")).toEqual(["activity", "system"]);
+    expect(prefixes("emergency_stop")).toContain("work");
+    expect(prefixes("employee_hired")).not.toContain("accounts");
+    // Workflow events have no screens in this build: only the feed changes.
+    expect(prefixes("workflow_completed")).toEqual(["activity", "system"]);
+  });
+
+  it("refreshes the organisation, tasks and work screens from their events", () => {
+    expect(prefixes("employee_hired")).toEqual(expect.arrayContaining(["org", "companies"]));
+    expect(prefixes("task_status_changed")).toEqual(expect.arrayContaining(["tasks", "reviews", "work"]));
+    expect(prefixes("agent_status_changed")).toEqual(expect.arrayContaining(["work", "tasks"]));
+    // A new approval request arrives as a blocked agent; a decision as a task update.
+    expect(prefixes("agent_blocked")).toContain("approvals");
+    expect(prefixes("task_updated")).toContain("approvals");
+    expect(prefixes("agent_status_changed")).not.toContain("approvals");
   });
 
   it("never touches conversations: those are updated by the turn stream itself", () => {
@@ -56,6 +68,6 @@ describe("query keys", () => {
 
   it("resynchronise everything event-driven after dropped events", () => {
     const all = invalidateAllPrefixes().map((p) => p.join("/"));
-    expect(all).toEqual(expect.arrayContaining(["accounts", "models", "usage", "activity", "settings", "emergency-stop"]));
+    expect(all).toEqual(expect.arrayContaining(["accounts", "models", "usage", "activity", "settings", "emergency-stop", "companies", "org", "tasks", "work", "approvals", "reviews", "notifications"]));
   });
 });

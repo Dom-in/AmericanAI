@@ -69,6 +69,20 @@
   --delay-loading: 300ms;
   --delay-tooltip: 400ms;
 
+  /* Monogram tiles: one fixed hue per person or company, the same in both themes. */
+  --tile-0: #3466e8;
+  --tile-1: #0e7c84;
+  --tile-2: #1d7a48;
+  --tile-3: #9a6a12;
+  --tile-4: #6a53d4;
+  --tile-5: #c5376b;
+  --on-tile: #ffffff;
+
+  /* Work screens */
+  --org-node-w: 200px;
+  --board-lane-w: 288px;
+  --approval-w: 560px;
+
   /* Layers */
   --z-sticky: 10;
   --z-dropdown: 40;

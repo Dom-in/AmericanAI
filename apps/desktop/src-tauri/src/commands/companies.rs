@@ -1,0 +1,103 @@
+//! Companies, their organisation and employees.
+
+use crate::error::ApiResult;
+use crate::state::AppState;
+use aai_app::{CompanyOverview, EmployeeProfileView, OrgView};
+use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
+use aai_org::{
+    Company, CompanyPatch, CompanyTemplate, Department, Employee, EmployeePatch, EmploymentStatus, InstantiatedCompany, NewCompany, NewDepartment,
+    NewEmployee, TemplateOptions, TemplateSummary, templates,
+};
+use tauri::State;
+
+/// The built-in company templates, for the picker.
+#[tauri::command]
+pub fn company_templates() -> Vec<TemplateSummary> {
+    templates::catalog()
+}
+
+/// One template in full: every department and role it would create.
+#[tauri::command]
+pub fn company_template(id: String) -> ApiResult<CompanyTemplate> {
+    Ok(templates::find(&id).ok_or(aai_org::OrgError::TemplateNotFound(id))?)
+}
+
+#[tauri::command]
+pub async fn companies_list(state: State<'_, AppState>) -> ApiResult<Vec<Company>> {
+    Ok(state.core.org.list_companies().await?)
+}
+
+#[tauri::command]
+pub async fn company_create(state: State<'_, AppState>, company: NewCompany) -> ApiResult<Company> {
+    Ok(state.core.org.create_company(company).await?)
+}
+
+#[tauri::command]
+pub async fn company_create_from_template(state: State<'_, AppState>, template_id: String, options: TemplateOptions) -> ApiResult<InstantiatedCompany> {
+    Ok(state.core.org.create_company_from_template(&template_id, options).await?)
+}
+
+#[tauri::command]
+pub async fn company_update(state: State<'_, AppState>, id: CompanyId, patch: CompanyPatch) -> ApiResult<Company> {
+    Ok(state.core.org.update_company(id, patch).await?)
+}
+
+#[tauri::command]
+pub async fn company_overview(state: State<'_, AppState>, id: CompanyId) -> ApiResult<CompanyOverview> {
+    Ok(state.core.company_overview(id).await?)
+}
+
+/// Org chart, departments and every employee with their current activity.
+#[tauri::command]
+pub async fn org_view(state: State<'_, AppState>, company_id: CompanyId, include_retired: bool) -> ApiResult<OrgView> {
+    Ok(state.core.org_view(company_id, include_retired).await?)
+}
+
+#[tauri::command]
+pub async fn department_create(state: State<'_, AppState>, department: NewDepartment) -> ApiResult<Department> {
+    Ok(state.core.org.create_department(department).await?)
+}
+
+#[tauri::command]
+pub async fn employee_profile(state: State<'_, AppState>, id: EmployeeId) -> ApiResult<EmployeeProfileView> {
+    Ok(state.core.employee_profile(id).await?)
+}
+
+#[tauri::command]
+pub async fn employee_hire(state: State<'_, AppState>, employee: NewEmployee) -> ApiResult<Employee> {
+    Ok(state.core.org.hire_employee(employee).await?)
+}
+
+#[tauri::command]
+pub async fn employee_update(state: State<'_, AppState>, id: EmployeeId, patch: EmployeePatch) -> ApiResult<Employee> {
+    Ok(state.core.org.update_employee(id, patch).await?)
+}
+
+/// Change an employee's status (for example suspend). The organisation's
+/// transition table decides whether the change is allowed.
+#[tauri::command]
+pub async fn employee_set_status(state: State<'_, AppState>, id: EmployeeId, status: EmploymentStatus) -> ApiResult<Employee> {
+    Ok(state.core.org.change_status(id, status).await?)
+}
+
+#[tauri::command]
+pub async fn employee_reinstate(state: State<'_, AppState>, id: EmployeeId) -> ApiResult<Employee> {
+    Ok(state.core.org.reinstate_employee(id).await?)
+}
+
+#[tauri::command]
+pub async fn employee_retire(state: State<'_, AppState>, id: EmployeeId) -> ApiResult<Employee> {
+    Ok(state.core.org.retire_employee(id).await?)
+}
+
+/// `manager_id: null` detaches the employee from any manager.
+#[tauri::command]
+pub async fn employee_change_manager(state: State<'_, AppState>, id: EmployeeId, manager_id: Option<EmployeeId>) -> ApiResult<Employee> {
+    Ok(state.core.org.change_manager(id, manager_id).await?)
+}
+
+/// `department_id: null` unassigns the employee from their department.
+#[tauri::command]
+pub async fn employee_move_department(state: State<'_, AppState>, id: EmployeeId, department_id: Option<DepartmentId>) -> ApiResult<Employee> {
+    Ok(state.core.org.move_department(id, department_id).await?)
+}

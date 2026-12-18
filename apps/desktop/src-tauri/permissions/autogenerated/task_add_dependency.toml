@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-add-dependency"
+description = "Enables the task_add_dependency command without any pre-configured scope."
+commands.allow = ["task_add_dependency"]
+
+[[permission]]
+identifier = "deny-task-add-dependency"
+description = "Denies the task_add_dependency command without any pre-configured scope."
+commands.deny = ["task_add_dependency"]

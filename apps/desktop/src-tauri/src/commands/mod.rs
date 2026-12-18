@@ -9,7 +9,12 @@
 pub mod accounts;
 pub mod activity;
 pub mod chat;
+pub mod companies;
 pub mod models;
+pub mod notifications;
+pub mod reviews;
 pub mod settings;
 pub mod system;
+pub mod tasks;
 pub mod usage;
+pub mod work;

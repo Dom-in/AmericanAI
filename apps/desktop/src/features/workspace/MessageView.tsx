@@ -69,6 +69,11 @@ export function MessageView({ message, switchedFrom, onRegenerate }: Props) {
         <header className="msg-head">
           <span className="msg-author">{reply?.model_id ?? "Assistant"}</span>
           {reply && <span className="faint">{reply.account_name}</span>}
+          {reply?.fallback_from && (
+            <span className="faint" title="The account or model you chose could not answer, so the router used the next one that could.">
+              fell back from {reply.fallback_from}
+            </span>
+          )}
           {isMock && (
             <Badge tone="warn" title="Produced by the built-in mock provider: a scripted echo, not AI output">
               Mock output

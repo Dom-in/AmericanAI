@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-profile"
+description = "Enables the employee_profile command without any pre-configured scope."
+commands.allow = ["employee_profile"]
+
+[[permission]]
+identifier = "deny-employee-profile"
+description = "Denies the employee_profile command without any pre-configured scope."
+commands.deny = ["employee_profile"]

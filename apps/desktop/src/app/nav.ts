@@ -1,5 +1,5 @@
 /**
- * The navigation registry: all 22 product areas, in one place.
+ * The navigation registry: all 25 product areas, in one place.
  *
  * Adding a screen for a planned area means: build the page under
  * `src/features/<id>/`, register its route in `routes.tsx`, and flip the area's
@@ -25,8 +25,11 @@ import {
   MessagesSquare,
   Network,
   Settings,
+  ShieldCheck,
   Sparkles,
+  SquareKanban,
   Store,
+  UserCog,
   Users,
   Waypoints,
   Workflow,
@@ -41,9 +44,9 @@ export interface RoadmapPhase {
 }
 
 /**
- * Delivery phases. Phase 1 is what this build contains. The later phases follow
- * the backend crates in `crates/` (aai-org, aai-tasks, aai-router are in
- * development); keep this table in step with the product roadmap.
+ * Delivery phases. This build contains phase 1 and the first slice of phases 2
+ * and 3 (companies, employees, tasks, runs and approvals). Areas still marked
+ * "planned" have no screen yet; keep this table in step with the product roadmap.
  */
 export const ROADMAP: Record<number, RoadmapPhase> = {
   1: { number: 1, name: "Foundation", summary: "Model gateway, accounts, live model registry, chat workspace, usage and activity." },
@@ -96,17 +99,23 @@ export const NAV_AREAS: readonly NavArea[] = [
   { id: "workspace", path: "/workspace", label: "AI Workspace", icon: Sparkles, hub: "chat", status: "live", phase: 1,
     description: "Chat with any connected model and switch model or account in the middle of a conversation.", keywords: "chat conversation prompt" },
 
-  { id: "companies", path: "/companies", label: "Companies", icon: Building2, hub: "company", status: "planned", phase: 2,
-    description: "Create and run the companies you own: mission, budget and approval policy for each. Every other organisational area hangs off a company." },
-  { id: "departments", path: "/departments", label: "Departments", icon: Network, hub: "company", status: "planned", phase: 2,
-    description: "Structure each company into departments with a head and a reporting line, so work can be delegated down an organisation chart." },
-  { id: "employees", path: "/employees", label: "Employees", icon: Users, hub: "company", status: "planned", phase: 2,
-    description: "Hire persistent AI employees with a role, skills, a manager and a model policy, and see what each one is doing.", keywords: "agents staff hire" },
+  { id: "companies", path: "/companies", label: "Companies", icon: Building2, hub: "company", status: "live", phase: 2,
+    description: "The companies you own: create one from a template or blank, and see who is working and what is waiting for you.", keywords: "organisation template" },
+  { id: "departments", path: "/departments", label: "Departments", icon: Network, hub: "company", status: "live", phase: 2,
+    description: "How each company is divided, who heads each department and how many people work in it." },
+  { id: "employees", path: "/employees", label: "Employees", icon: Users, hub: "company", status: "live", phase: 2,
+    description: "The org chart and employee list: hire, suspend, retire and move people, and see what each one is doing.", keywords: "staff hire org chart organisation" },
 
+  { id: "tasks", path: "/tasks", label: "Tasks", icon: ListChecks, hub: "work", status: "live", phase: 3,
+    description: "Every task as a sortable list: create, assign, start work and follow what happened.", keywords: "tasklist todo assign" },
+  { id: "board", path: "/board", label: "Task Board", icon: SquareKanban, hub: "work", status: "live", phase: 3,
+    description: "Tasks as cards in status columns. Drag a card to change its status.", keywords: "kanban columns" },
+  { id: "agents", path: "/agents", label: "Agents", icon: UserCog, hub: "work", status: "live", phase: 3,
+    description: "Every run: who is working on which model, and who is held up and why.", keywords: "runs working status model" },
+  { id: "reviews", path: "/reviews", label: "Reviews", icon: ShieldCheck, hub: "work", status: "live", phase: 3,
+    description: "Approve or deny risky actions, and check finished work against its acceptance criteria.", keywords: "approvals approve deny verify" },
   { id: "projects", path: "/projects", label: "Projects", icon: FolderKanban, hub: "work", status: "planned", phase: 3,
     description: "Group work into projects with objectives and a status, owned by a company." },
-  { id: "tasks", path: "/tasks", label: "Tasks", icon: ListChecks, hub: "work", status: "planned", phase: 3,
-    description: "Assign tasks with acceptance criteria, dependencies and deadlines to employees, and review the evidence they return." },
   { id: "workflows", path: "/workflows", label: "Workflows", icon: Workflow, hub: "work", status: "planned", phase: 3,
     description: "Define repeatable multi-step processes that hand work between employees, with approval gates for risky steps.", keywords: "automation" },
   { id: "communication", path: "/communication", label: "Communication", icon: MessagesSquare, hub: "chat", status: "planned", phase: 3,

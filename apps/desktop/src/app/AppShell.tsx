@@ -55,7 +55,7 @@ export function AppShell() {
             <div className="stop-banner" role="alert">
               <OctagonX size={16} aria-hidden />
               <div>
-                <strong>Emergency stop is engaged.</strong> No model requests are being sent. Replies that were generating have been halted.
+                <strong>Emergency stop is engaged.</strong> No model requests are being sent and no tools run. Replies that were generating have been halted; employees that were working are paused.
               </div>
               <Button size="sm" onClick={requestResume}>
                 Release stop
@@ -84,7 +84,7 @@ export function AppShell() {
         confirmLabel="Release stop"
         busy={setStop.isPending}
       >
-        <p>Model requests will be allowed again. Replies that were halted are not restarted; you can regenerate them from the conversation.</p>
+        <p>Model requests and tools will be allowed again. Replies that were halted are not restarted; you can regenerate them from the conversation. Paused employees continue when you resume them from Agents.</p>
       </ConfirmDialog>
       <Toasts />
     </div>

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-assign"
+description = "Enables the task_assign command without any pre-configured scope."
+commands.allow = ["task_assign"]
+
+[[permission]]
+identifier = "deny-task-assign"
+description = "Denies the task_assign command without any pre-configured scope."
+commands.deny = ["task_assign"]

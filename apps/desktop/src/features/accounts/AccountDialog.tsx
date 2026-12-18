@@ -213,13 +213,13 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
             )}
 
             <div className="form-row form-row-3">
-              <Field label="Group" optional hint="A label for related accounts, e.g. a team or billing owner.">
+              <Field label="Group" optional hint="A label for related accounts, e.g. a team or billing owner. Routing does not use it yet.">
                 {(p) => <input className="input" value={form.group} onChange={set("group")} {...p} />}
               </Field>
-              <Field label="Priority" error={shown.priority} hint="Lower is preferred. Default 100.">
+              <Field label="Priority" error={shown.priority} hint="Lower is tried first when the router chooses an account or falls back. Default 100.">
                 {(p) => <input className="input num" inputMode="numeric" value={form.priority} onChange={set("priority")} {...p} />}
               </Field>
-              <Field label="Monthly limit (USD)" optional error={shown.monthlyLimit} hint="A spending ceiling for this account.">
+              <Field label="Monthly limit (USD)" optional error={shown.monthlyLimit} hint="Once this month's recorded cost reaches it, the router stops using this account.">
                 {(p) => <input className="input num" inputMode="decimal" placeholder="none" value={form.monthlyLimit} onChange={set("monthlyLimit")} {...p} />}
               </Field>
             </div>

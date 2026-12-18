@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-department-create"
+description = "Enables the department_create command without any pre-configured scope."
+commands.allow = ["department_create"]
+
+[[permission]]
+identifier = "deny-department-create"
+description = "Denies the department_create command without any pre-configured scope."
+commands.deny = ["department_create"]

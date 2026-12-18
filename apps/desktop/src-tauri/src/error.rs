@@ -45,6 +45,24 @@ impl From<aai_storage::StorageError> for ApiError {
     }
 }
 
+impl From<aai_org::OrgError> for ApiError {
+    fn from(e: aai_org::OrgError) -> Self {
+        CoreError::from(e).into()
+    }
+}
+
+impl From<aai_tasks::TaskError> for ApiError {
+    fn from(e: aai_tasks::TaskError) -> Self {
+        CoreError::from(e).into()
+    }
+}
+
+impl From<aai_comms::CommsError> for ApiError {
+    fn from(e: aai_comms::CommsError) -> Self {
+        CoreError::from(e).into()
+    }
+}
+
 impl ApiError {
     fn logged(self) -> Self {
         match self.code {

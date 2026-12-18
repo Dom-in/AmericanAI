@@ -3,6 +3,8 @@
 .app {
   display: grid;
   grid-template-rows: var(--titlebar-h) minmax(0, 1fr) var(--statusbar-h);
+  /* One column that never grows past the window, however wide a screen's content is. */
+  grid-template-columns: minmax(0, 1fr);
   height: 100vh;
   background: var(--bg-chrome);
 }

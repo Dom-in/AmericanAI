@@ -18,11 +18,11 @@ pnpm tauri build      # release exe + NSIS installer
 | Command | What it checks |
 |---|---|
 | `pnpm typecheck` | `tsc --noEmit`, strict |
-| `pnpm test` | vitest: formatters, event→invalidation mapping, palette, chart maths, turn cache |
+| `pnpm test` | vitest: formatters, event→invalidation mapping, palette, chart maths, turn cache, status vocabularies, org-chart layout, task sorting |
 | `pnpm lint:tokens` | no colour, px font size or duration literal outside `styles/tokens.css` |
 | `pnpm build` | typecheck + production bundle into `dist/` |
-| `cargo test` (in `src-tauri/`) | command-layer tests, incl. command list ⇄ capability ⇄ handler agreement |
-| `cargo test -p aai-app` (repo root) | conversations, chat turns, activity paging, usage buckets, local probe, preferences |
+| `cargo test` (in `src-tauri/`) | command-layer tests, incl. command list ⇄ capability ⇄ handler agreement and `EVENT_KINDS` ⇄ `aai_core::EventKind` |
+| `cargo test -p aai-app` (repo root) | conversations, routed chat turns, activity paging, usage buckets, local probe, preferences; `tests/work.rs`: task work end to end (start, approvals, emergency stop, recovery, reviews) |
 
 Build output: `src-tauri/target/release/americanai.exe` and
 `src-tauri/target/release/bundle/nsis/AmericanAI_<version>_x64-setup.exe`.
@@ -35,9 +35,18 @@ Environment variables:
 - `AMERICANAI_DATA_DIR`: use this folder instead of `%APPDATA%\com.americanai.desktop`
   (development and automated checks; keeps experiments away from real data).
 - `AAI_LOG`: log filter, e.g. `debug` or `aai_gateway=trace`.
+- `AMERICANAI_MOCK_SCRIPT` (debug builds only): path to a JSON array of scripted answers
+  for Mock accounts, e.g. `[{"tool": "fs_delete", "arguments": {"path": "a.txt"}}, {"text": "Done."}]`.
+  Steps are consumed in order by any request to a Mock account, then the mock echoes as
+  usual. It exists to exercise tool calls and approvals without a real model.
 
 Data lives in the data folder: `americanai.db` (SQLite) and `logs/americanai.<date>.log`
-(daily, 14 kept). API keys are in Windows Credential Manager, never in the database.
+(daily, 14 kept), plus `workspaces/<company id>/`, the folder a company's employees
+may read and write with their file tools. API keys are in Windows Credential Manager,
+never in the database.
+
+If the data folder or the database cannot be opened, the app shows a native error
+dialog with the reason and the folder path (`src/startup.rs`) and exits.
 
 ## Backend layout (`src-tauri/`)
 
@@ -46,11 +55,15 @@ commands.list            the command set: one name per line (single source for p
 build.rs                 turns commands.list into `allow-<command>` permissions
 capabilities/default.json  what the main window may do: window chrome, event listen, our commands
 tauri.conf.json          window (undecorated, custom title bar), CSP, NSIS bundle
-src/lib.rs               setup: data dir → logging → AppCore::open → event forwarder → handlers
+src/lib.rs               setup: data dir → logging → AppCore::open → event forwarders →
+                         recover interrupted runs → resource watch (30 s) → handlers
+src/startup.rs           the error dialog for a start that cannot proceed
 src/error.rs             ApiError { code, message, provider_kind, retry_after_secs }
-src/events.rs            EventBus → webview ("aai://event", "aai://events-lagged")
+src/events.rs            EventBus → webview ("aai://event", "aai://events-lagged"); notifications → "aai://notification"
 src/logging.rs           tracing to a rolling file (+ stderr in dev)
-src/commands/            accounts, models, chat, usage, activity, settings, system
+src/commands/            accounts, models, chat, usage, activity, settings, system,
+                         companies (+ departments, employees), tasks, work (runs), reviews
+                         (approvals, task reviews), notifications
 ```
 
 Rules for the command layer:
@@ -64,7 +77,18 @@ Rules for the command layer:
    the function + `generate_handler!` entry in `src/lib.rs`, a line in `commands.list`,
    and `allow-<command-with-dashes>` in `capabilities/default.json`. Then add the typed
    wrapper to `src/lib/api.ts`.
-5. No shell, filesystem, HTTP or dialog plugins are installed. Add one only when a
+5. **Approving is a human action.** `approval_approve` and `approval_reject` take no
+   actor from the webview. `AppState.owner` (`src-tauri/src/state.rs`) holds the session
+   authority of `aai-security`, taken once at startup; each command authenticates the
+   session and passes its `Actor` to `AppCore`, which calls
+   `SecurityService::decide_approval` (authorise, audit) before the approval store is
+   touched. An `Actor::Employee` or `Actor::System` is refused. This build has one local
+   owner without an app lock: the owner account is created on first run and an unlocked
+   session is opened at startup (there is no sign-in screen yet). Engaging the emergency
+   stop is recorded in the audit trail; releasing it is authorised and recorded.
+   `review_complete` and `review_send_back` are also only called from this layer; they do
+   not go through the security check yet.
+6. No shell, filesystem, HTTP or dialog plugins are installed. Add one only when a
    feature needs it, and scope its permission.
 
 Top-level command arguments are camelCase on the JS side (`accountId`) and snake_case in
@@ -75,10 +99,11 @@ Rust (`account_id`); fields inside structs keep their Rust names.
 ```
 main.tsx                 providers (React Query, HashRouter), style imports
 app/                     the shell
-  nav.ts                 ALL 22 areas (id, path, label, icon, hub, status, phase, description) and the hubs
+  nav.ts                 ALL 25 areas (id, path, label, icon, hub, status, phase, description) and the hubs
   routes.tsx             routes of live areas
   AppShell.tsx           frame: title bar, sidebar, content, status bar, palette, toasts
-  TitleBar.tsx           brand, command search, STOP control, window controls
+  TitleBar.tsx           brand, command search, notifications bell, STOP control, window controls
+  NotificationBell.tsx   unread count + popover over aai-comms notifications
   Sidebar.tsx            rail of hubs + the current hub's section list; pinning; Ctrl+B hides the list
   CommandPalette.tsx     Ctrl+K: navigation + actions; Ctrl+1..9 runs the nth result
   actions.ts             cross-screen actions (new conversation, discover all, add mock...)
@@ -90,12 +115,16 @@ lib/                     no JSX; pure or data-layer code, unit tested
   queries.ts             one React Query hook per backend read; event subscription
   turns.ts               in-flight chat turns (streaming state outside React Query; deltas commit once per frame)
   stream.ts              Markdown block splitting and hold-back of half-typed syntax for live replies
+  work.ts                status vocabularies (16 run statuses, task, employment), org-chart
+                         layout, task sorting
+  company.ts             which company the company-scoped screens show (a view preference)
   format.ts, ranges.ts, chart.ts, models.ts, palette.ts, failures.ts, toast.ts, clipboard.ts
 components/              shared UI
   ui.tsx                 Button, IconButton, Badge, Status, Field, Switch, Segmented, Page,
                          Panel, Metric, EmptyState, ErrorState, Skeleton, Spinner, Kbd
   Dialog.tsx             Dialog, ConfirmDialog (native <dialog>)
   domain.tsx             account health, capability marks, event presentation
+  work.tsx               Avatar, status marks, CompanyPicker, CompanyGate, RunRow
   Toasts.tsx, Logo.tsx
 features/<area>/         one folder per area; `<Area>Page.tsx` is the route component
 styles/
@@ -103,8 +132,24 @@ styles/
   base.css               element defaults, focus ring, scrollbars, reduced motion
   components.css         classes used by components/
   shell.css              title bar, sidebar, status bar, palette, planned state
-  features.css           per-area layout
+  features.css           per-area layout (phase 1 areas)
+  work.css               companies, organisation, tasks, board, runs, approvals, bell
 ```
+
+Live areas beyond phase 1, each on real records only:
+
+| Area | Route | What it does |
+|---|---|---|
+| Companies | `/companies` | list, create from a template (shows the roster that will be hired) or blank, overview |
+| Departments | `/departments` | departments with head and headcount; create |
+| Employees | `/employees`, `/employees/:id` | org chart (own tree layout, `lib/work.ts`), filterable list, profile; hire, suspend, reinstate, retire, change manager or department |
+| Tasks | `/tasks`, `/tasks/:id` | sortable, filterable list; scheduler suggestions the owner accepts or ignores; create and edit with criteria and dependencies; detail with Start work / Stop, runs, tool calls, timeline |
+| Task Board | `/board` | Kanban; pointer drag or the card's Move menu; refused moves stay put and show the reason; moving a task an employee is working on asks first |
+| Agents | `/agents`, `/agents/:id` | runs working, held up (with reason and retry) and finished; one run's notes, handovers, tool calls and transcript |
+| Reviews | `/reviews` | approval cards (Deny / Allow once, keys J K A D); finished work checked against its criteria, completed or sent back |
+
+Home shows the briefing (needs you, then in progress); the status bar shows employees
+working and items waiting for you.
 
 ### Conventions
 
@@ -118,14 +163,18 @@ styles/
   `invalidationsFor` in `lib/events.ts` maps each event kind to the query-key prefixes it
   makes stale. A new screen adds its keys to `queryKeys` and its event kinds to `BY_KIND`.
 - An operation that emits **no** backend event must invalidate its own queries on success
-  (today: conversations, model overrides, manual model registration).
+  (today: conversations, model overrides, manual model registration). Work screens also
+  invalidate on success so the result shows without waiting for the event.
+- A handler that starts a request from a controlled `<select>` reads `event.target.value`
+  **before** calling `mutate`: by the time the request is built, React has put the saved
+  value back in the control.
 - Mutations live in the screen that uses them and report failure with `toast("error", ...)`
   or inline; nothing is swallowed.
 - **No invented data.** A screen shows what the backend returned or an honest empty,
   loading, error or planned state. Unknown values say "unknown"; unknown cost is never
   shown as `$0.00`. No sample rows, placeholder numbers or inert buttons.
 
-**Adding the screen for a planned area** (Companies, Employees, Tasks, ...)
+**Adding the screen for a planned area** (Projects, Workflows, ...)
 
 1. Backend: commands in `src-tauri/src/commands/<area>.rs` (see "Adding a command").
 2. `lib/api.ts`: types + wrappers. `lib/events.ts`: query keys and the event kinds that
@@ -162,9 +211,8 @@ styles/
 - Failures show a copyable reference (`ErrorReference`: stable code + classification).
 - Both themes must keep WCAG AA contrast; check new colours in light and dark.
 
-**Roadmap phases** shown on planned pages come from `ROADMAP` in `app/nav.ts`. They were
-written from the crates that exist today; align that table with the product roadmap when
-it is finalised.
+**Roadmap phases** shown on planned pages come from `ROADMAP` in `app/nav.ts`; align that
+table with the product roadmap when it is finalised.
 
 ## Design brief status
 
@@ -172,11 +220,15 @@ Against the 27 changes in `docs/design/UI_DIRECTION.md` section 5:
 
 - Done: 1 instant hover, 2 retire 11px, 3 new tokens, 4 delayed loaders, 5 tabular numerals,
   6 palette (Enter mark, Ctrl+1..9, counts), 7 chat body 14/22, 8 error reference,
-  11 jump to latest, 12 rail + section list, 17 token check.
+  9 status bar working / waiting counts, 11 jump to latest, 12 rail + section list,
+  16 notifications bell, 17 token check, 24 org chart + table + profile, 25 Home briefing.
 - Partly: 10 streaming (frame-batched deltas, memoised blocks, held-back syntax, per-block
-  fade; not the per-word fade).
-- Not started: 9, 13 to 16, 18 to 27. Most need backend that the desktop app does not call
-  yet (employees, tasks, approvals, limits); 13 to 16 and 18 are front-end only.
+  fade; not the per-word fade). 21 Reviews queue with approval cards (no diff viewer for
+  evidence). 22 per-account default model, priority and monthly limit take effect through
+  the router (no limit bars, no drag-sorted fallback order; "Group" is a label only).
+  23 Task Board and Tasklist (pointer drag plus a Move menu for the keyboard; moves are
+  confirmed by the backend, not optimistic).
+- Not started: 13 to 15, 18 to 20, 26, 27.
 
 ## Security posture
 
@@ -185,5 +237,9 @@ Against the 27 changes in `docs/design/UI_DIRECTION.md` section 5:
   remote images are not loaded.
 - The capability file grants window controls, event listen/unlisten and the listed
   commands. Nothing else: no shell, fs, http, dialog or process access.
-- Emergency stop: `AppCore::ensure_running()` gates every chat turn; engaging it also
-  cancels turns in flight. The state is persisted and shown in the title bar at all times.
+- Emergency stop: one persisted switch, one shared flag. `AppCore::ensure_running()` gates
+  chat turns and starting or resuming task work; engaging it cancels turns in flight,
+  pauses runs before their next step and makes the tool layer refuse to execute. The state
+  is shown in the title bar at all times.
+- Tool calls above an employee's authority are held as approval requests. The run pauses
+  until the owner decides; an approved call runs once with the recorded arguments.

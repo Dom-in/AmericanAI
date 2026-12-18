@@ -3,6 +3,14 @@
  * navigation registry (`nav.ts`) and render `PlannedPage`.
  */
 import type { ReactElement } from "react";
+import { AgentsPage, RunPage } from "@/features/agents/AgentsPage";
+import { CompaniesPage } from "@/features/companies/CompaniesPage";
+import { EmployeePage } from "@/features/organisation/EmployeePage";
+import { DepartmentsPage, OrgPage } from "@/features/organisation/OrgPage";
+import { ReviewsPage } from "@/features/reviews/ReviewsPage";
+import { BoardPage } from "@/features/tasks/BoardPage";
+import { TaskPage } from "@/features/tasks/TaskPage";
+import { TasksPage } from "@/features/tasks/TasksPage";
 import { AccountsPage } from "@/features/accounts/AccountsPage";
 import { ActivityPage } from "@/features/activity/ActivityPage";
 import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
@@ -16,6 +24,16 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/", element: <HomePage /> },
   { path: "/workspace", element: <WorkspacePage /> },
   { path: "/workspace/:conversationId", element: <WorkspacePage /> },
+  { path: "/companies", element: <CompaniesPage /> },
+  { path: "/departments", element: <DepartmentsPage /> },
+  { path: "/employees", element: <OrgPage /> },
+  { path: "/employees/:employeeId", element: <EmployeePage /> },
+  { path: "/tasks", element: <TasksPage /> },
+  { path: "/tasks/:taskId", element: <TaskPage /> },
+  { path: "/board", element: <BoardPage /> },
+  { path: "/agents", element: <AgentsPage /> },
+  { path: "/agents/:runId", element: <RunPage /> },
+  { path: "/reviews", element: <ReviewsPage /> },
   { path: "/models", element: <ModelsPage /> },
   { path: "/accounts", element: <AccountsPage /> },
   { path: "/local", element: <LocalPage /> },

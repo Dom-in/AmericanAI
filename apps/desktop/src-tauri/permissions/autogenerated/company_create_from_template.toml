@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-create-from-template"
+description = "Enables the company_create_from_template command without any pre-configured scope."
+commands.allow = ["company_create_from_template"]
+
+[[permission]]
+identifier = "deny-company-create-from-template"
+description = "Denies the company_create_from_template command without any pre-configured scope."
+commands.deny = ["company_create_from_template"]

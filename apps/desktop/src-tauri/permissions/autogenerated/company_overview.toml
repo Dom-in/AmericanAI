@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-overview"
+description = "Enables the company_overview command without any pre-configured scope."
+commands.allow = ["company_overview"]
+
+[[permission]]
+identifier = "deny-company-overview"
+description = "Denies the company_overview command without any pre-configured scope."
+commands.deny = ["company_overview"]

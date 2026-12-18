@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-update"
+description = "Enables the employee_update command without any pre-configured scope."
+commands.allow = ["employee_update"]
+
+[[permission]]
+identifier = "deny-employee-update"
+description = "Denies the employee_update command without any pre-configured scope."
+commands.deny = ["employee_update"]

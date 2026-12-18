@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-board"
+description = "Enables the task_board command without any pre-configured scope."
+commands.allow = ["task_board"]
+
+[[permission]]
+identifier = "deny-task-board"
+description = "Denies the task_board command without any pre-configured scope."
+commands.deny = ["task_board"]

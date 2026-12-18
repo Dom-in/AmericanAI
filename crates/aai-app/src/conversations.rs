@@ -86,6 +86,10 @@ pub struct ReplyMeta {
     pub stop_reason: Option<StopReason>,
     /// Generation was stopped before the provider finished; content is partial and usage is unreported.
     pub cancelled: bool,
+    /// Set when the router answered with a different account or model than the
+    /// one chosen for the conversation: the choice that could not serve, as "account / model".
+    #[serde(default)]
+    pub fallback_from: Option<String>,
 }
 
 /// A classified failure of one turn.

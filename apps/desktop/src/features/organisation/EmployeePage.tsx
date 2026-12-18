@@ -1,0 +1,396 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Pencil } from "lucide-react";
+import { useState } from "react";
+import { Link, useParams } from "react-router";
+import { ConfirmDialog, Dialog } from "@/components/Dialog";
+import { TaskBriefRow } from "@/features/companies/CompaniesPage";
+import { AgentStatusMark, Avatar, EmploymentMark, RiskMark, RunRow } from "@/components/work";
+import { Badge, Button, EmptyState, ErrorState, Field, Page, Panel, Skeleton } from "@/components/ui";
+import { api, type Employee, type EmployeeProfileView } from "@/lib/api";
+import { queryKeys } from "@/lib/events";
+import { formatDateTime, formatRelative, humanize } from "@/lib/format";
+import { useEmployeeProfile, useOrgView } from "@/lib/queries";
+import { toast } from "@/lib/toast";
+import { ROLE_LABEL, handoverReasonText } from "@/lib/work";
+
+export function EmployeePage() {
+  const { employeeId } = useParams();
+  const profile = useEmployeeProfile(employeeId ?? null);
+  const p = profile.data;
+
+  return (
+    <Page
+      title={p ? p.employee.name : "Employee"}
+      description={p ? `${p.employee.title} · ${ROLE_LABEL[p.employee.role_kind]} at ${p.company_name}` : undefined}
+      actions={
+        <Link to="/employees" className="btn btn-ghost">
+          <ArrowLeft size={14} aria-hidden />
+          <span>All employees</span>
+        </Link>
+      }
+    >
+      {profile.error && <ErrorState error={profile.error} title="This employee could not be loaded" onRetry={() => void profile.refetch()} />}
+      {profile.isPending && (
+        <div className="panel">
+          <Skeleton lines={6} />
+        </div>
+      )}
+      {p && <Profile view={p} />}
+    </Page>
+  );
+}
+
+function Profile({ view }: { view: EmployeeProfileView }) {
+  const e = view.employee;
+  const client = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [retiring, setRetiring] = useState(false);
+  const [failure, setFailure] = useState<{ what: string; error: Error } | null>(null);
+  const org = useOrgView(e.company_id, false);
+  const retired = e.status === "retired";
+
+  const act = useMutation({
+    mutationFn: ({ run }: { what: string; refused: string; run: () => Promise<Employee> }) => run(),
+    onMutate: () => setFailure(null),
+    onSuccess: (_employee, { what }) => {
+      void client.invalidateQueries({ queryKey: queryKeys.org });
+      void client.invalidateQueries({ queryKey: queryKeys.companies });
+      toast("success", what);
+      setRetiring(false);
+    },
+    // The organisation crate's own explanation (span of control, cycles, open work...) is shown as it is.
+    onError: (error, { refused }) => {
+      setFailure({ what: refused, error });
+      setRetiring(false);
+    },
+  });
+  const stop = useMutation({
+    mutationFn: (runId: string) => api.workStop(runId),
+    onError: (err) => toast("error", "The run could not be stopped", err.message),
+  });
+
+  const others = (org.data?.employees ?? []).filter((r) => r.employee.id !== e.id);
+
+  return (
+    <>
+      {failure && <ErrorState error={failure.error} title={failure.what} />}
+      <div className="profile-grid">
+        <section className="panel">
+          <div className="panel-body profile-head">
+            <Avatar name={e.name} size="lg" />
+            <div className="profile-head-text">
+              <h2>{e.name}</h2>
+              <p className="muted">{e.title}</p>
+              <div className="profile-marks">
+                <EmploymentMark status={e.status} />
+                {view.current_run && <AgentStatusMark status={view.current_run.status} />}
+                <Badge>{ROLE_LABEL[e.role_kind]}</Badge>
+              </div>
+            </div>
+            <div className="profile-actions">
+              <Button size="sm" icon={Pencil} onClick={() => setEditing(true)} disabled={retired}>
+                Edit
+              </Button>
+              {e.status === "suspended" || retired ? (
+                <Button size="sm" onClick={() => act.mutate({ what: `${e.name} reinstated`, refused: "The reinstatement was refused", run: () => api.employeeReinstate(e.id) })} busy={act.isPending}>
+                  Reinstate
+                </Button>
+              ) : (
+                <Button size="sm" onClick={() => act.mutate({ what: `${e.name} suspended`, refused: "The suspension was refused", run: () => api.employeeSetStatus(e.id, "suspended") })} busy={act.isPending}>
+                  Suspend
+                </Button>
+              )}
+              {!retired && (
+                <Button size="sm" variant="danger-quiet" onClick={() => setRetiring(true)}>
+                  Retire
+                </Button>
+              )}
+            </div>
+          </div>
+          <div className="panel-body">
+            <dl className="dl">
+              <dt>Responsible for</dt>
+              <dd className="selectable">{e.description || <span className="muted">Not described</span>}</dd>
+              <dt>Department</dt>
+              <dd>
+                <select
+                  className="select select-inline"
+                  aria-label="Department"
+                  value={e.department_id ?? ""}
+                  disabled={retired || act.isPending}
+                  onChange={(ev) => {
+                    // Read now: by the time the request is sent the control shows the saved value again.
+                    const department = ev.target.value || null;
+                    act.mutate({ what: "Department changed", refused: "The department change was refused", run: () => api.employeeMoveDepartment(e.id, department) });
+                  }}
+                >
+                  <option value="">None</option>
+                  {(org.data?.departments ?? []).map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </dd>
+              <dt>Reports to</dt>
+              <dd>
+                <select
+                  className="select select-inline"
+                  aria-label="Manager"
+                  value={e.manager_id ?? ""}
+                  disabled={retired || act.isPending}
+                  onChange={(ev) => {
+                    const manager = ev.target.value || null;
+                    act.mutate({ what: "Manager changed", refused: "The manager change was refused", run: () => api.employeeChangeManager(e.id, manager) });
+                  }}
+                >
+                  <option value="">Nobody</option>
+                  {others.map((r) => (
+                    <option key={r.employee.id} value={r.employee.id}>
+                      {r.employee.name} ({r.employee.title})
+                    </option>
+                  ))}
+                </select>
+              </dd>
+              <dt>Chain of command</dt>
+              <dd>
+                {view.chain_of_command.length === 0 ? (
+                  <span className="muted">Top of the company</span>
+                ) : (
+                  view.chain_of_command.map((m, i) => (
+                    <span key={m.id}>
+                      {i > 0 && " → "}
+                      <Link to={`/employees/${m.id}`} className="link-btn">
+                        {m.name}
+                      </Link>
+                    </span>
+                  ))
+                )}
+              </dd>
+              <dt>Direct reports</dt>
+              <dd>
+                {view.direct_reports.length === 0 ? (
+                  <span className="muted">None</span>
+                ) : (
+                  view.direct_reports.map((m, i) => (
+                    <span key={m.id}>
+                      {i > 0 && ", "}
+                      <Link to={`/employees/${m.id}`} className="link-btn">
+                        {m.name}
+                      </Link>
+                    </span>
+                  ))
+                )}
+              </dd>
+              <dt>Hired</dt>
+              <dd>{formatDateTime(e.created_at)}</dd>
+              <dt>Last active</dt>
+              <dd>{e.last_active_at ? formatRelative(e.last_active_at) : <span className="muted">Never</span>}</dd>
+            </dl>
+          </div>
+        </section>
+
+        <section className="panel">
+          <header className="panel-head">
+            <h2>Abilities</h2>
+          </header>
+          <div className="panel-body">
+            <dl className="dl">
+              <dt>Skills</dt>
+              <dd className="chip-row">
+                {e.profile.skills.length === 0 ? (
+                  <span className="muted">None recorded</span>
+                ) : (
+                  e.profile.skills.map((s) => (
+                    <span key={s.name} className="tag" title={`Level ${s.level} of 5`}>
+                      {s.name} <span className="faint num">{s.level}</span>
+                    </span>
+                  ))
+                )}
+              </dd>
+              <dt>Responsibilities</dt>
+              <dd>
+                {e.profile.responsibilities.length === 0 ? (
+                  <span className="muted">None recorded</span>
+                ) : (
+                  <ul className="plain-list">
+                    {e.profile.responsibilities.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
+              <dt>May decide alone</dt>
+              <dd>
+                <RiskMark risk={e.profile.decision_authority} /> <span className="muted">and below; anything riskier asks you</span>
+              </dd>
+              <dt>Tools</dt>
+              <dd className="chip-row">
+                {view.effective_tools.length === 0 ? (
+                  <span className="muted">No tools granted</span>
+                ) : (
+                  view.effective_tools.map((t) => (
+                    <span key={t} className="tag mono">
+                      {t}
+                    </span>
+                  ))
+                )}
+                {view.unbacked_tools.length > 0 && (
+                  <span className="muted">
+                    Not available in this version: <span className="mono">{view.unbacked_tools.join(", ")}</span>
+                  </span>
+                )}
+              </dd>
+              <dt>Model policy</dt>
+              <dd>
+                Tier {e.profile.model_policy.preferred_tier} preferred
+                {e.profile.model_policy.requires_tools ? " · needs tool use" : ""}
+                {e.profile.model_policy.requires_vision ? " · needs vision" : ""}
+                {e.profile.model_policy.allow_local_only ? " · local models only" : ""}
+                {e.profile.model_policy.preferred_models.length > 0 ? ` · prefers ${e.profile.model_policy.preferred_models.join(", ")}` : ""}
+              </dd>
+              {view.workload && (
+                <>
+                  <dt>Workload</dt>
+                  <dd className="num">
+                    {view.workload.active} active · {view.workload.completed} completed · {view.workload.failed} failed
+                    {view.workload.overdue > 0 ? ` · ${view.workload.overdue} overdue` : ""}
+                  </dd>
+                </>
+              )}
+            </dl>
+          </div>
+        </section>
+      </div>
+
+      <Panel title="Runs" flush>
+        {view.recent_runs.length === 0 && !view.current_run ? (
+          <EmptyState compact title="No runs yet">
+            <p>A run starts when you choose Start work on a task assigned to {e.name}.</p>
+          </EmptyState>
+        ) : (
+          <ul className="run-list">
+            {(view.current_run ? [view.current_run, ...view.recent_runs.filter((r) => r.id !== view.current_run?.id)] : view.recent_runs).map((r) => (
+              <RunRow key={r.id} run={r} onStop={(run) => stop.mutate(run.id)} stopping={stop.isPending && stop.variables === r.id} />
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title="Open tasks" flush>
+        {view.open_tasks.length === 0 ? (
+          <EmptyState compact title="No open tasks" />
+        ) : (
+          <ul className="link-list">
+            {view.open_tasks.map((t) => (
+              <TaskBriefRow key={t.id} task={t} />
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      {view.handovers.length > 0 && (
+        <Panel title="Handovers" flush>
+          <ul className="fact-list">
+            {view.handovers.map((h) => (
+              <li key={`${h.run_id}-${h.at}`}>
+                <span>
+                  {handoverReasonText(h.reason)}
+                  {h.from_model ? (
+                    <>
+                      {" "}
+                      from <span className="mono">{h.from_model.model_id}</span>
+                    </>
+                  ) : null}
+                </span>
+                <span className="faint num">
+                  step {h.steps_taken} · {formatRelative(h.at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      {view.recent_tool_calls.length > 0 && (
+        <Panel title="Recent tool calls" flush>
+          <ul className="fact-list">
+            {view.recent_tool_calls.map((c) => (
+              <li key={c.id}>
+                <span className="truncate">
+                  <span className="mono">{c.tool}</span> <span className="muted selectable">{c.summary}</span>
+                </span>
+                <span className="faint">
+                  {humanize(c.decision)} · {humanize(c.outcome)} · {formatRelative(c.at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      {editing && <EditEmployeeDialog employee={e} onClose={() => setEditing(false)} />}
+      <ConfirmDialog
+        open={retiring}
+        onClose={() => setRetiring(false)}
+        onConfirm={() => act.mutate({ what: `${e.name} retired`, refused: "The retirement was refused", run: () => api.employeeRetire(e.id) })}
+        title={`Retire ${e.name}?`}
+        confirmLabel="Retire"
+        danger
+        busy={act.isPending}
+      >
+        <p>They stop taking work and leave the org chart. Their history stays, and you can reinstate them later.</p>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+function EditEmployeeDialog({ employee, onClose }: { employee: Employee; onClose: () => void }) {
+  const client = useQueryClient();
+  const [name, setName] = useState(employee.name);
+  const [title, setTitle] = useState(employee.title);
+  const [description, setDescription] = useState(employee.description);
+  const save = useMutation({
+    mutationFn: () => api.employeeUpdate(employee.id, { name: name.trim(), title: title.trim(), description: description.trim() }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.org });
+      toast("success", "Employee updated");
+      onClose();
+    },
+  });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Edit ${employee.name}`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" form="edit-employee" busy={save.isPending}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="edit-employee"
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <div className="form-row">
+          <Field label="Name">{(p) => <input className="input" value={name} onChange={(e) => setName(e.target.value)} {...p} />}</Field>
+          <Field label="Job title">{(p) => <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} {...p} />}</Field>
+        </div>
+        <Field label="What they are responsible for" optional>
+          {(p) => <textarea className="textarea" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} {...p} />}
+        </Field>
+        {save.error && <ErrorState compact error={save.error} title="The change was refused" />}
+      </form>
+    </Dialog>
+  );
+}

@@ -30,3 +30,26 @@ pub fn forward(app: AppHandle, bus: &EventBus) {
         }
     });
 }
+
+/// A notification was delivered to the owner; the UI refreshes its notification centre.
+pub const NOTIFICATION: &str = "aai://notification";
+
+pub fn forward_notifications(app: AppHandle, notifications: &aai_comms::NotificationService) {
+    let mut rx = notifications.subscribe();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(delivery) => {
+                    if let Err(e) = app.emit(NOTIFICATION, &delivery.notification) {
+                        tracing::warn!(error = %e, "could not forward a notification to the webview");
+                    }
+                }
+                // The centre re-reads the list on any signal, so a gap needs no more than one.
+                Err(RecvError::Lagged(_)) => {
+                    let _ = app.emit(EVENTS_LAGGED, 0u64);
+                }
+                Err(RecvError::Closed) => break,
+            }
+        }
+    });
+}

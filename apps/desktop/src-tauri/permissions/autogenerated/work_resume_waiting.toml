@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-work-resume-waiting"
+description = "Enables the work_resume_waiting command without any pre-configured scope."
+commands.allow = ["work_resume_waiting"]
+
+[[permission]]
+identifier = "deny-work-resume-waiting"
+description = "Denies the work_resume_waiting command without any pre-configured scope."
+commands.deny = ["work_resume_waiting"]

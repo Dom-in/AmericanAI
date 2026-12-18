@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-template"
+description = "Enables the company_template command without any pre-configured scope."
+commands.allow = ["company_template"]
+
+[[permission]]
+identifier = "deny-company-template"
+description = "Denies the company_template command without any pre-configured scope."
+commands.deny = ["company_template"]

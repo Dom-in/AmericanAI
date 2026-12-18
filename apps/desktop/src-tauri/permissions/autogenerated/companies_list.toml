@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-companies-list"
+description = "Enables the companies_list command without any pre-configured scope."
+commands.allow = ["companies_list"]
+
+[[permission]]
+identifier = "deny-companies-list"
+description = "Denies the companies_list command without any pre-configured scope."
+commands.deny = ["companies_list"]

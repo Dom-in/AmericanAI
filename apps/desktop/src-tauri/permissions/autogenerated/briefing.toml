@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-briefing"
+description = "Enables the briefing command without any pre-configured scope."
+commands.allow = ["briefing"]
+
+[[permission]]
+identifier = "deny-briefing"
+description = "Denies the briefing command without any pre-configured scope."
+commands.deny = ["briefing"]

@@ -9,6 +9,7 @@ import { formatCompact, formatInt, formatRelative, formatUsd, plural } from "@/l
 import { isSelectable } from "@/lib/models";
 import { useAccounts, useActivity, useCatalog, useConversations, useModels, useUsageSummary } from "@/lib/queries";
 import { rangeStart } from "@/lib/ranges";
+import { Briefing } from "./Briefing";
 
 export function HomePage() {
   const client = useQueryClient();
@@ -84,6 +85,8 @@ export function HomePage() {
           </EmptyState>
         </Panel>
       )}
+
+      {!noAccounts && <Briefing />}
 
       <div className="metric-strip" aria-label="Today at a glance">
         <Metric

@@ -21,14 +21,19 @@ dependencies = [
 name = "aai-app"
 version = "0.1.0"
 dependencies = [
+ "aai-browser",
  "aai-comms",
  "aai-core",
  "aai-gateway",
+ "aai-git",
+ "aai-memory",
  "aai-org",
  "aai-router",
  "aai-runtime",
+ "aai-security",
  "aai-storage",
  "aai-tasks",
+ "aai-toolkit",
  "aai-tools",
  "aai-workforce",
  "async-trait",

@@ -1,0 +1,281 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ClipboardCheck, Plus, X } from "lucide-react";
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Link } from "react-router";
+import { ConfirmDialog } from "@/components/Dialog";
+import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/work";
+import { Button, EmptyState, ErrorState, IconButton, Skeleton, cx } from "@/components/ui";
+import { api, type BoardLane, type ColumnKey, type MoveOutcome, type Task } from "@/lib/api";
+import { queryKeys } from "@/lib/events";
+import { useAgentRuns, useBoard, useOrgView } from "@/lib/queries";
+import { toast } from "@/lib/toast";
+import { TASK_STATUS, columnKeyId } from "@/lib/work";
+import { TaskDialog } from "./TaskDialog";
+
+export function BoardPage() {
+  const [creating, setCreating] = useState(false);
+  return (
+    <div className="board-page">
+      <header className="page-head board-head">
+        <div className="page-head-text">
+          <h1>Task Board</h1>
+          <p className="page-desc">Drag a card to change its status, or use the Move menu on the card. Moves the task rules do not allow are refused with the reason.</p>
+        </div>
+        <div className="page-actions">
+          <CompanyPicker />
+          <Link to="/tasks" className="btn btn-secondary">
+            <span>List view</span>
+          </Link>
+          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
+            New task
+          </Button>
+        </div>
+      </header>
+      <CompanyGate>{(companyId) => <Board companyId={companyId} creating={creating} onCreatingChange={setCreating} />}</CompanyGate>
+    </div>
+  );
+}
+
+interface Refusal {
+  title: string;
+  message: string;
+  details: string[];
+}
+
+interface DragState {
+  task: Task;
+  x: number;
+  y: number;
+  width: number;
+  over: string | null;
+}
+
+function refusalOf(task: Task, outcome: Extract<MoveOutcome, { outcome: "refused" }>): Refusal {
+  const details: string[] = [];
+  if (outcome.blocking_tasks.length > 0) details.push(`Waiting on: ${outcome.blocking_tasks.map((t) => t.title).join(", ")}`);
+  if (outcome.unverified_criteria.length > 0) details.push(`Without passing evidence: ${outcome.unverified_criteria.map((c) => c.criterion).join("; ")}`);
+  if (outcome.open_subtasks.length > 0) details.push(`Open subtasks: ${outcome.open_subtasks.map((t) => t.title).join(", ")}`);
+  // The message already names the allowed moves when the transition itself is the problem.
+  if (outcome.kind !== "invalid_transition" && outcome.allowed.length > 0) details.push(`From ${TASK_STATUS[outcome.from].label} it can go to: ${outcome.allowed.map((s) => TASK_STATUS[s].label).join(", ")}`);
+  return { title: `"${task.title}" was not moved`, message: outcome.message, details };
+}
+
+function Board({ companyId, creating, onCreatingChange }: { companyId: string; creating: boolean; onCreatingChange: (open: boolean) => void }) {
+  const client = useQueryClient();
+  const board = useBoard(companyId);
+  const org = useOrgView(companyId, true);
+  const runs = useAgentRuns(companyId);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [interrupt, setInterrupt] = useState<{ task: Task; column: ColumnKey; columnName: string } | null>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const pointer = useRef<{ id: string; startX: number; startY: number; offsetX: number; offsetY: number; dragging: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  const names = useMemo(() => new Map((org.data?.employees ?? []).map((r) => [r.employee.id, r.employee.name])), [org.data]);
+  const executing = useMemo(() => new Set((runs.data ?? []).filter((r) => r.executing && r.task_id).map((r) => r.task_id as string)), [runs.data]);
+  const lanes = board.data?.lanes ?? [];
+  const laneById = useMemo(() => new Map(lanes.map((l) => [columnKeyId(l.column.key), l])), [lanes]);
+
+  const move = useMutation({
+    mutationFn: ({ task, column, confirmed }: { task: Task; column: ColumnKey; columnName: string; confirmed: boolean }) => api.taskMove(task.id, column, confirmed),
+    onSuccess: (outcome, { task, column, columnName }) => {
+      setInterrupt(null);
+      if (outcome.outcome === "refused") {
+        // Nothing was changed, so the card is still in its column.
+        setRefusal(refusalOf(task, outcome));
+      } else if (outcome.outcome === "requires_interrupt") {
+        setInterrupt({ task, column, columnName });
+      } else {
+        setRefusal(null);
+        if (outcome.outcome === "moved" && outcome.side_effects.length > 0) toast("info", `Moved to ${columnName}`, `${outcome.side_effects.length} related task${outcome.side_effects.length === 1 ? "" : "s"} changed status as a result.`);
+      }
+      void client.invalidateQueries({ queryKey: queryKeys.tasks });
+    },
+    onError: (e, { task }) => {
+      setInterrupt(null);
+      setRefusal({ title: `"${task.title}" was not moved`, message: e.message, details: [] });
+    },
+  });
+
+  const requestMove = (task: Task, lane: BoardLane) => {
+    const from = lanes.find((l) => l.tasks.some((t) => t.id === task.id));
+    if (from && columnKeyId(from.column.key) === columnKeyId(lane.column.key)) return;
+    move.mutate({ task, column: lane.column.key, columnName: lane.column.name, confirmed: false });
+  };
+
+  // Pointer events rather than HTML5 drag and drop: they behave the same in every webview.
+  const onPointerDown = (e: ReactPointerEvent<HTMLElement>, task: Task) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("select, button")) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    pointer.current = { id: task.id, startX: e.clientX, startY: e.clientY, offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top, dragging: false };
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLElement>, task: Task) => {
+    const p = pointer.current;
+    if (!p || p.id !== task.id) return;
+    if (!p.dragging) {
+      if (Math.hypot(e.clientX - p.startX, e.clientY - p.startY) < 6) return;
+      p.dragging = true;
+      // Captured only once a drag has really begun, so a plain click still reaches the link.
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-lane]");
+    setDrag({ task, x: e.clientX - p.offsetX, y: e.clientY - p.offsetY, width: e.currentTarget.getBoundingClientRect().width, over: under?.dataset.lane ?? null });
+  };
+  const onPointerEnd = (e: ReactPointerEvent<HTMLElement>, task: Task, cancelled: boolean) => {
+    const p = pointer.current;
+    pointer.current = null;
+    if (!p || p.id !== task.id) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (!p.dragging) return;
+    // The click that follows a drag must not open the task.
+    suppressClick.current = true;
+    window.setTimeout(() => (suppressClick.current = false), 0);
+    const target = drag?.over ? laneById.get(drag.over) : undefined;
+    setDrag(null);
+    if (!cancelled && target) requestMove(task, target);
+  };
+
+  return (
+    <>
+      {board.error && <ErrorState error={board.error} title="The board could not be loaded" onRetry={() => void board.refetch()} />}
+      {refusal && (
+        <div className="board-refusal" role="alert">
+          <AlertTriangle size={16} aria-hidden />
+          <div className="board-refusal-body">
+            <strong>{refusal.title}</strong>
+            <p className="selectable">{refusal.message}</p>
+            {refusal.details.map((d) => (
+              <p key={d} className="muted selectable">
+                {d}
+              </p>
+            ))}
+          </div>
+          <IconButton icon={X} label="Dismiss" onClick={() => setRefusal(null)} />
+        </div>
+      )}
+      {board.isPending && (
+        <div className="panel">
+          <Skeleton lines={5} />
+        </div>
+      )}
+      {board.data && lanes.every((l) => l.tasks.length === 0) && (
+        <div className="panel">
+          <EmptyState
+            icon={ClipboardCheck}
+            title="The board is empty"
+            actions={
+              <Button variant="primary" icon={Plus} onClick={() => onCreatingChange(true)}>
+                Create a task
+              </Button>
+            }
+          >
+            <p>Tasks appear here as cards, one column per status.</p>
+          </EmptyState>
+        </div>
+      )}
+      {board.data && lanes.some((l) => l.tasks.length > 0) && (
+        <div className={cx("board", drag && "is-dragging")}>
+          {lanes.map((lane) => {
+            const laneId = columnKeyId(lane.column.key);
+            return (
+              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${lane.column.name}, ${lane.tasks.length} tasks`}>
+                <header className="board-lane-head">
+                  <h2>{lane.column.name}</h2>
+                  <span className="faint num">{lane.tasks.length}</span>
+                </header>
+                <ul className="board-cards">
+                  {lane.tasks.map((task) => {
+                    const criteria = task.spec.acceptance_criteria.length;
+                    const evidenced = new Set((task.result?.evidence ?? []).filter((ev) => ev.passed && ev.criterion_index != null).map((ev) => ev.criterion_index)).size;
+                    const working = executing.has(task.id);
+                    return (
+                      <li key={task.id}>
+                        <article
+                          className={cx("board-card", drag?.task.id === task.id && "is-lifted", working && "is-working")}
+                          onPointerDown={(e) => onPointerDown(e, task)}
+                          onPointerMove={(e) => onPointerMove(e, task)}
+                          onPointerUp={(e) => onPointerEnd(e, task, false)}
+                          onPointerCancel={(e) => onPointerEnd(e, task, true)}
+                          onClickCapture={(e) => {
+                            if (suppressClick.current) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                            }
+                          }}
+                        >
+                          <Link to={`/tasks/${task.id}`} className="board-card-title" draggable={false}>
+                            {task.title}
+                          </Link>
+                          <div className="board-card-meta">
+                            <PriorityMark priority={task.priority} />
+                            {working && <span className="agent-status agent-status-accent">Being worked on</span>}
+                            {criteria > 0 && (
+                              <span className={cx("evidence-mark", evidenced === criteria && "is-complete")} title={`${evidenced} of ${criteria} acceptance criteria have passing evidence`}>
+                                <ClipboardCheck size={12} aria-hidden />
+                                <span className="num">
+                                  {evidenced}/{criteria}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="board-card-foot">
+                            {task.assignee ? (
+                              <span className="board-card-person">
+                                <Avatar name={names.get(task.assignee) ?? "?"} size="sm" />
+                                <span className="truncate">{names.get(task.assignee) ?? "Unknown"}</span>
+                              </span>
+                            ) : (
+                              <span className="muted">Unassigned</span>
+                            )}
+                            <select
+                              className="board-move"
+                              aria-label={`Move "${task.title}" to another column`}
+                              value=""
+                              disabled={move.isPending}
+                              onChange={(e) => {
+                                const target = laneById.get(e.target.value);
+                                if (target) requestMove(task, target);
+                              }}
+                            >
+                              <option value="">Move…</option>
+                              {lanes
+                                .filter((l) => columnKeyId(l.column.key) !== laneId)
+                                .map((l) => (
+                                  <option key={columnKeyId(l.column.key)} value={columnKeyId(l.column.key)}>
+                                    {l.column.name}
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        </article>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+      {drag && (
+        <div className="board-card board-ghost" style={{ left: drag.x, top: drag.y, width: drag.width }} aria-hidden>
+          <span className="board-card-title">{drag.task.title}</span>
+        </div>
+      )}
+      <ConfirmDialog
+        open={interrupt !== null}
+        onClose={() => setInterrupt(null)}
+        onConfirm={() => interrupt && move.mutate({ ...interrupt, confirmed: true })}
+        title="Stop the work in progress?"
+        confirmLabel={`Stop and move to ${interrupt?.columnName ?? ""}`}
+        danger
+        busy={move.isPending}
+      >
+        <p>
+          {interrupt?.task.assignee ? (names.get(interrupt.task.assignee) ?? "An employee") : "An employee"} is working on "{interrupt?.task.title}" right now. Moving it to {interrupt?.columnName} stops that run at its next step. What has been done so far is kept.
+        </p>
+      </ConfirmDialog>
+      {creating && <TaskDialog companyId={companyId} task={null} onClose={() => onCreatingChange(false)} />}
+    </>
+  );
+}

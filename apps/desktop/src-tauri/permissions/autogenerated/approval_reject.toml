@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-approval-reject"
+description = "Enables the approval_reject command without any pre-configured scope."
+commands.allow = ["approval_reject"]
+
+[[permission]]
+identifier = "deny-approval-reject"
+description = "Denies the approval_reject command without any pre-configured scope."
+commands.deny = ["approval_reject"]

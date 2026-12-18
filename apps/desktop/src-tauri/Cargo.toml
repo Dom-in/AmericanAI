@@ -26,6 +26,11 @@ aai-app = { path = "../../../crates/aai-app" }
 aai-core = { path = "../../../crates/aai-core" }
 aai-gateway = { path = "../../../crates/aai-gateway" }
 aai-storage = { path = "../../../crates/aai-storage" }
+aai-org = { path = "../../../crates/aai-org" }
+aai-tasks = { path = "../../../crates/aai-tasks" }
+aai-tools = { path = "../../../crates/aai-tools" }
+aai-comms = { path = "../../../crates/aai-comms" }
+aai-security = { path = "../../../crates/aai-security" }
 
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }

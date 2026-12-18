@@ -40,6 +40,8 @@ export type FailureKind =
   | "missing_credential"
   | "decode"
   | "credential_store"
+  /** aai-app chat: the router found no usable account and model (cooldown, limit, disabled). */
+  | "no_route"
   | "internal";
 
 interface ApiErrorPayload {
@@ -328,6 +330,8 @@ export interface ReplyMeta {
   stop_reason: StopReason | null;
   /** Stopped before the provider finished: content is partial, usage unreported. */
   cancelled: boolean;
+  /** "account / model" the turn was first routed to, when the router fell back to another. */
+  fallback_from?: string | null;
 }
 
 export type FailureClass = "transient" | "account_unavailable" | "model_incompatible" | "fatal";
@@ -441,6 +445,13 @@ export const EVENT_KINDS = [
   "agent_model_switched",
   "agent_recovered",
   "manager_reassigned",
+  "task_updated",
+  "task_commented",
+  "milestone_created",
+  "milestone_reached",
+  "workflow_triggered",
+  "workflow_completed",
+  "workflow_failed",
 ] as const;
 
 /** Kinds this build knows. The backend enum grows; unknown kinds still display (see `AppEvent.kind`). */
@@ -470,6 +481,892 @@ export interface ActivityQuery {
 export interface ActivityPage {
   events: AppEvent[];
   next: ActivityCursor | null;
+}
+
+// ---- organisation (aai-org: model/*.rs, hierarchy.rs, templates/mod.rs) -----
+
+export type CompanyId = Uuid;
+export type DepartmentId = Uuid;
+export type EmployeeId = Uuid;
+export type TaskId = Uuid;
+export type ProjectId = Uuid;
+export type RunId = Uuid;
+export type ApprovalId = Uuid;
+
+/** aai-core `RiskLevel`. */
+export type RiskLevel = "low" | "medium" | "high" | "critical";
+/** aai-core `ApprovalPolicy`. */
+export type ApprovalPolicy = "always_ask" | "ask_for_high_risk" | "allow_within_limits";
+export type RoleKind = "ceo" | "director" | "manager" | "specialist";
+
+export const EMPLOYMENT_STATUSES = ["available", "working", "planning", "waiting", "blocked", "reviewing", "on_break", "suspended", "offline", "retired"] as const;
+export type EmploymentStatus = (typeof EMPLOYMENT_STATUSES)[number];
+
+export interface CompanyPolicy {
+  max_employees: number;
+  max_employees_per_department: number;
+  recruitment_requires_approval: boolean;
+  max_concurrent_working: number;
+  allowed_tools: string[];
+  approval_policy: ApprovalPolicy;
+}
+
+export interface Company {
+  id: CompanyId;
+  name: string;
+  description: string;
+  mission: string;
+  monthly_budget_usd: number | null;
+  policy: CompanyPolicy;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+}
+
+/** `NewCompany` (`#[serde(default)]`: every field optional except what the crate validates). */
+export interface NewCompany {
+  name: string;
+  description?: string;
+  mission?: string;
+  monthly_budget_usd?: number | null;
+}
+
+export interface CompanyPatch {
+  name?: string;
+  description?: string;
+  mission?: string;
+  monthly_budget_usd?: number | null;
+}
+
+export interface TemplateOptions {
+  name?: string | null;
+  description?: string | null;
+  mission?: string | null;
+  monthly_budget_usd?: number | null;
+}
+
+export interface Department {
+  id: DepartmentId;
+  company_id: CompanyId;
+  parent_id: DepartmentId | null;
+  name: string;
+  description: string;
+  head_id: EmployeeId | null;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+}
+
+export interface NewDepartment {
+  company_id: CompanyId;
+  parent_id?: DepartmentId | null;
+  name: string;
+  description?: string;
+}
+
+export interface Skill {
+  name: string;
+  /** 1 to 5. */
+  level: number;
+}
+
+export interface Personality {
+  communication_style: string;
+  traits: string[];
+}
+
+export interface ModelPolicy {
+  preferred_tier: number;
+  requires_tools: boolean;
+  requires_vision: boolean;
+  requires_long_context: boolean;
+  preferred_models: string[];
+  max_cost_per_task_usd: number | null;
+  allow_local_only: boolean;
+}
+
+export interface EmployeeProfile {
+  personality: Personality;
+  skills: Skill[];
+  responsibilities: string[];
+  tool_permissions: string[];
+  model_policy: ModelPolicy;
+  decision_authority: RiskLevel;
+  dotted_line_departments: DepartmentId[];
+  avatar: string;
+}
+
+export interface Employee {
+  id: EmployeeId;
+  company_id: CompanyId;
+  department_id: DepartmentId | null;
+  manager_id: EmployeeId | null;
+  name: string;
+  title: string;
+  role_kind: RoleKind;
+  description: string;
+  status: EmploymentStatus;
+  profile: EmployeeProfile;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+  last_active_at: IsoDateTime | null;
+}
+
+export interface NewEmployee {
+  company_id: CompanyId;
+  department_id?: DepartmentId | null;
+  manager_id?: EmployeeId | null;
+  name: string;
+  title: string;
+  role_kind?: RoleKind;
+  description?: string;
+  profile?: Partial<EmployeeProfile>;
+}
+
+export interface EmployeePatch {
+  name?: string;
+  title?: string;
+  description?: string;
+}
+
+export interface EmployeeSummary {
+  id: EmployeeId;
+  name: string;
+  title: string;
+  role_kind: RoleKind;
+  status: EmploymentStatus;
+  department_id: DepartmentId | null;
+  department_name: string | null;
+  manager_id: EmployeeId | null;
+  avatar: string;
+}
+
+export interface OrgNode {
+  employee: EmployeeSummary;
+  /** Everyone below this person, at any depth. */
+  span: number;
+  reports: OrgNode[];
+}
+
+export interface DepartmentSummary {
+  id: DepartmentId;
+  name: string;
+  parent_id: DepartmentId | null;
+  head_id: EmployeeId | null;
+  headcount: number;
+}
+
+export interface OrgChart {
+  company_id: CompanyId;
+  company_name: string;
+  headcount: number;
+  roots: OrgNode[];
+  departments: DepartmentSummary[];
+}
+
+export interface CompanyStats {
+  company_id: CompanyId;
+  headcount: number;
+  retired: number;
+  departments: number;
+  by_status: Partial<Record<EmploymentStatus, number>>;
+  by_role: Partial<Record<RoleKind, number>>;
+  by_department: { department_id: DepartmentId | null; name: string; headcount: number }[];
+  open_positions: number;
+}
+
+export interface RoleTemplate {
+  name?: string | null;
+  title: string;
+  role_kind: RoleKind;
+  description: string;
+  skills: Skill[];
+  responsibilities: string[];
+  personality: Personality;
+  tool_permissions: string[];
+  model_policy: ModelPolicy;
+  decision_authority: RiskLevel;
+}
+
+export interface DepartmentTemplate {
+  name: string;
+  description: string;
+  head: RoleTemplate;
+  members: RoleTemplate[];
+  sub_departments?: DepartmentTemplate[];
+}
+
+export interface CompanyTemplate {
+  id: string;
+  name: string;
+  description: string;
+  mission: string;
+  ceo: RoleTemplate;
+  departments: DepartmentTemplate[];
+}
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  headcount: number;
+  departments: string[];
+}
+
+export interface InstantiatedCompany {
+  company: Company;
+  departments: Department[];
+  employees: Employee[];
+}
+
+// ---- tasks (aai-tasks: model.rs, status.rs, board.rs, service/*.rs) ---------
+
+export const TASK_STATUSES = ["backlog", "planned", "ready", "assigned", "in_progress", "waiting", "blocked", "reviewing", "testing", "completed", "failed", "cancelled", "paused"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export const PRIORITIES = ["low", "normal", "high", "critical"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+export const TASK_CATEGORIES = ["feature", "bug", "improvement", "research", "tech_debt", "infrastructure", "documentation", "testing", "release", "other"] as const;
+export type TaskCategory = (typeof TASK_CATEGORIES)[number];
+
+/** `Actor` (tagged `kind`, content `id`). */
+export type Actor = { kind: "owner" } | { kind: "system" } | { kind: "employee"; id: EmployeeId };
+
+export interface StatusReason {
+  source: "manual" | "dependency" | "parent";
+  message: string;
+}
+
+export interface TaskSpec {
+  kind: string | null;
+  acceptance_criteria: string[];
+  required_skills: string[];
+  required_tools: string[];
+  required_capabilities: string[];
+  estimated_effort: number | null;
+  budget_usd: number | null;
+  model_policy: unknown;
+  attachments: { name: string; location: string; media_type?: string | null }[];
+}
+
+export type EvidenceKind = "test" | "review" | "artifact" | "measurement" | "manual";
+
+export interface Evidence {
+  criterion_index?: number | null;
+  kind: EvidenceKind;
+  description: string;
+  passed: boolean;
+  verified_by?: EmployeeId | null;
+  reference?: string | null;
+}
+
+export interface TaskResult {
+  summary: string;
+  deliverables: { name: string; kind: string; location: string }[];
+  evidence: Evidence[];
+  test_results: { passed: number; failed: number; skipped: number; details: string | null } | null;
+  failure: { category: string; message: string } | null;
+  completion_report: { summary: string; what_changed: string[]; how_verified: string[]; follow_ups: string[] } | null;
+}
+
+export interface ProgressNote {
+  text: string;
+  by: Actor;
+  at: IsoDateTime;
+  /** Written by the employee itself: a claim, not verified evidence. */
+  self_reported: boolean;
+}
+
+export interface Task {
+  id: TaskId;
+  company: CompanyId;
+  project: ProjectId | null;
+  parent: TaskId | null;
+  department: DepartmentId | null;
+  assignee: EmployeeId | null;
+  title: string;
+  description: string;
+  priority: Priority;
+  status: TaskStatus;
+  status_reason: StatusReason | null;
+  spec: TaskSpec;
+  result: TaskResult | null;
+  deadline: IsoDateTime | null;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+  completed_at: IsoDateTime | null;
+  category: TaskCategory;
+  phase: string | null;
+  responsible_manager: EmployeeId | null;
+  progress_note: ProgressNote | null;
+  started_at: IsoDateTime | null;
+  status_changed_at: IsoDateTime | null;
+  rank: number;
+}
+
+export interface NewTask {
+  company: CompanyId;
+  assignee?: EmployeeId | null;
+  department?: DepartmentId | null;
+  title: string;
+  description?: string;
+  priority?: Priority;
+  status?: TaskStatus | null;
+  spec?: Partial<TaskSpec>;
+  deadline?: IsoDateTime | null;
+  dependencies?: TaskId[];
+  category?: TaskCategory;
+}
+
+/** `TaskPatchInput` (src-tauri/src/commands/tasks.rs). Omit to leave unchanged; `null` clears a clearable field. */
+export interface TaskPatch {
+  title?: string;
+  description?: string;
+  priority?: Priority;
+  spec?: TaskSpec;
+  deadline?: IsoDateTime | null;
+  department?: DepartmentId | null;
+  category?: TaskCategory;
+}
+
+/** `TaskFilter` (`#[serde(default)]`). */
+export interface TaskFilter {
+  company?: CompanyId | null;
+  statuses?: TaskStatus[];
+  assignee?: EmployeeId | null;
+  unassigned_only?: boolean;
+  priorities?: Priority[];
+  text?: string | null;
+}
+
+export interface TaskSummary {
+  id: TaskId;
+  title: string;
+  status: TaskStatus;
+  priority: Priority;
+  assignee: EmployeeId | null;
+}
+
+/** `ColumnKey` (tagged `kind`, content `value`). */
+export type ColumnKey = { kind: "core"; value: TaskStatus } | { kind: "phase"; value: string } | { kind: "custom"; value: string };
+
+export interface BoardColumn {
+  key: ColumnKey;
+  name: string;
+  colour: string | null;
+  maps_to: TaskStatus;
+  phase: string | null;
+  order: number;
+  builtin: boolean;
+}
+
+export interface BoardLane {
+  column: BoardColumn;
+  tasks: Task[];
+}
+
+export interface Board {
+  company: CompanyId;
+  project: ProjectId | null;
+  lanes: BoardLane[];
+}
+
+export interface StatusChange {
+  task: TaskId;
+  from: TaskStatus;
+  to: TaskStatus;
+  reason: string | null;
+}
+
+export interface UnverifiedCriterion {
+  index: number;
+  criterion: string;
+  problem: "no_evidence" | "failing_evidence";
+}
+
+export interface MoveRefusal {
+  kind: string;
+  message: string;
+  task: TaskId;
+  from: TaskStatus;
+  to: TaskStatus | null;
+  allowed: TaskStatus[];
+  blocking_tasks: TaskSummary[];
+  unverified_criteria: UnverifiedCriterion[];
+  open_subtasks: TaskSummary[];
+  required_role: string | null;
+}
+
+/** `MoveOutcome` (tagged `outcome`; `Refused` flattens its `MoveRefusal`). */
+export type MoveOutcome =
+  | { outcome: "moved"; task: Task; side_effects: StatusChange[] }
+  | { outcome: "unchanged"; task: Task }
+  | { outcome: "requires_interrupt"; task: TaskId; assignee: EmployeeId | null; from: TaskStatus; requested: ColumnKey }
+  | ({ outcome: "refused" } & MoveRefusal);
+
+export interface Transition {
+  to: TaskStatus;
+  reason?: string | null;
+  result?: TaskResult | null;
+}
+
+export interface TransitionOutcome {
+  task: Task;
+  side_effects: StatusChange[];
+}
+
+export interface TaskProgress {
+  task: TaskId;
+  /** Derived by aai-tasks from subtasks or verified criteria; `null` when there is nothing to derive it from. */
+  percent: number | null;
+  basis: "status" | "subtasks" | "criteria";
+  done: number;
+  total: number;
+  self_reported_note: ProgressNote | null;
+}
+
+export interface TaskDetail {
+  task: Task;
+  dependencies: TaskSummary[];
+  dependents: TaskSummary[];
+  subtasks: TaskSummary[];
+  blocking: TaskId[];
+  unverified_criteria: UnverifiedCriterion[];
+  verified: boolean;
+  progress: TaskProgress;
+  column: ColumnKey;
+  actual_seconds: number;
+}
+
+export interface TimelineEntry {
+  at: IsoDateTime;
+  kind: string;
+  summary: string;
+  actor: Actor | null;
+  payload: unknown;
+  source: "status_history" | "event_log";
+}
+
+export interface TaskCounts {
+  total: number;
+  by_status: Partial<Record<TaskStatus, number>>;
+  completed: number;
+  remaining: number;
+  failed: number;
+  blocked: number;
+  cancelled: number;
+  in_flight: number;
+  overdue: number;
+  verified_completions: number;
+  unverified_completions: number;
+  paused: number;
+}
+
+export interface CompanyTaskStats {
+  company: CompanyId;
+  counts: TaskCounts;
+  completion: { percent: number; basis: "effort" | "task_count"; done: number; total: number } | null;
+  ready_unassigned: number;
+  computed_at: IsoDateTime;
+}
+
+export interface EmployeeWorkload {
+  employee: EmployeeId;
+  active: number;
+  assigned: number;
+  in_progress: number;
+  reviewing: number;
+  testing: number;
+  waiting: number;
+  blocked: number;
+  completed: number;
+  failed: number;
+  overdue: number;
+}
+
+export interface ProposedAssignment {
+  task: TaskId;
+  employee: EmployeeId;
+  /** Share of the task's required skills the employee has, 0 to 1. */
+  skill_coverage: number;
+  missing_skills: string[];
+  load_after: number;
+  max_concurrent_tasks: number;
+}
+
+// ---- agent runs (aai-runtime: status.rs, handover.rs, state.rs, store.rs) ---
+
+export const AGENT_STATUSES = [
+  "idle",
+  "available",
+  "planning",
+  "researching",
+  "working",
+  "coding",
+  "testing",
+  "reviewing",
+  "waiting_for_agent",
+  "waiting_for_resources",
+  "paused",
+  "switching_model",
+  "recovering",
+  "blocked",
+  "completed",
+  "failed",
+] as const;
+export type AgentStatus = (typeof AGENT_STATUSES)[number];
+
+export interface ModelRef {
+  account_id: AccountId;
+  model_id: string;
+  provider: string;
+  context_window: number | null;
+}
+
+export type HandoverReason =
+  | { type: "usage_limit"; detail: string }
+  | { type: "provider_unavailable"; detail: string }
+  | { type: "model_incompatible"; detail: string }
+  | { type: "interrupted" }
+  | { type: "paused" }
+  | { type: "reassigned"; detail: string };
+
+export interface HandoverReport {
+  run_id: RunId;
+  agent_id: EmployeeId;
+  agent_name: string;
+  agent_role: string;
+  from_model: ModelRef | null;
+  task_id: TaskId | null;
+  objective: string;
+  status: AgentStatus;
+  reason: HandoverReason;
+  last_completed_action: string | null;
+  work_completed: string[];
+  files_modified: string[];
+  discoveries: string[];
+  decisions: string[];
+  blockers: string[];
+  pending_operations: string[];
+  uncertain_operations: string[];
+  next_recommended_action: string | null;
+  steps_taken: number;
+  at: IsoDateTime;
+}
+
+export interface ProgressNotes {
+  completed: string[];
+  decisions: string[];
+  findings: string[];
+  files_modified: string[];
+  blockers: string[];
+  pending: string[];
+  next_action: string | null;
+}
+
+export type ToolEffect = "read" | "write" | "external";
+
+export interface ToolExecution {
+  run_id: RunId;
+  call_id: string;
+  tool: string;
+  arguments: unknown;
+  effect: ToolEffect;
+  status: "started" | "succeeded" | "failed" | "uncertain";
+  result: { content: string; is_error: boolean; files_modified?: string[] } | null;
+  started_at: IsoDateTime;
+  finished_at: IsoDateTime | null;
+}
+
+// ---- tools and approvals (aai-tools: approval.rs, audit.rs, output.rs) ------
+
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "executed";
+
+export interface ApprovalRequest {
+  id: ApprovalId;
+  tool: string;
+  tool_version: string;
+  /** The exact arguments the tool will run with if approved. */
+  arguments: unknown;
+  args_digest: string;
+  summary: string;
+  risk: RiskLevel;
+  effect: ToolEffect;
+  run_id: RunId;
+  employee_id: EmployeeId;
+  task_id: TaskId | null;
+  company_id: CompanyId | null;
+  workspace_root: string;
+  status: ApprovalStatus;
+  decided_by: string | null;
+  decision_note: string | null;
+  outcome: string | null;
+  created_at: IsoDateTime;
+  decided_at: IsoDateTime | null;
+  executed_at: IsoDateTime | null;
+}
+
+export interface ToolResult {
+  invocation_id: Uuid;
+  tool: string;
+  status: "success" | "error" | "denied" | "approval_pending";
+  content: string;
+  data: unknown;
+  files_modified: string[];
+  untrusted: boolean;
+  truncated: boolean;
+  error: { code: string; message: string } | null;
+  approval_id: ApprovalId | null;
+  duration_ms: number;
+}
+
+export type AuditDecision = "allowed" | "approved" | "approval_required" | "denied_permission" | "denied_policy" | "denied_approval" | "invalid_arguments" | "unknown_tool";
+export type AuditOutcome = "started" | "success" | "error" | "timeout" | "cancelled" | "pending_approval" | "not_run";
+
+export interface AuditRecord {
+  id: Uuid;
+  at: IsoDateTime;
+  run_id: RunId;
+  employee_id: EmployeeId;
+  task_id: TaskId | null;
+  company_id: CompanyId | null;
+  tool: string;
+  tool_version: string | null;
+  args_digest: string;
+  summary: string;
+  risk: RiskLevel | null;
+  effect: ToolEffect | null;
+  decision: AuditDecision;
+  outcome: AuditOutcome;
+  error_code: string | null;
+  error: string | null;
+  approval_id: ApprovalId | null;
+  files_modified: string[];
+  output_bytes: number;
+  truncated: boolean;
+  duration_ms: number;
+}
+
+// ---- work and read models (aai-app/src/work.rs, views.rs) -------------------
+
+export interface ActiveWork {
+  task_id: TaskId;
+  task_title: string;
+  company_id: CompanyId;
+  employee_id: EmployeeId | null;
+  started_at: IsoDateTime;
+  stop_requested: boolean;
+}
+
+export interface WorkError {
+  task_id: TaskId;
+  at: IsoDateTime;
+  code: string;
+  message: string;
+}
+
+export interface RecoveredRun {
+  run_id: RunId;
+  task_id: TaskId | null;
+  employee_id: EmployeeId;
+  employee_name: string;
+  objective: string;
+  resumed: boolean;
+  not_resumed_reason: string | null;
+}
+
+export interface RecoveryReport {
+  interrupted: RecoveredRun[];
+  readiness_changes: number;
+}
+
+export interface ResumeAttempt {
+  run_id: RunId;
+  task_id: TaskId | null;
+  started: boolean;
+  error: string | null;
+}
+
+export interface ApprovalOutcome {
+  request: ApprovalRequest;
+  /** What the tool returned, when the call was approved and ran. */
+  result: ToolResult | null;
+  /** Whether the employee's run was continued with the decision. */
+  resumed: boolean;
+  not_resumed_reason: string | null;
+}
+
+export interface CriterionVerdict {
+  index: number;
+  note?: string | null;
+}
+
+export interface RunSummary {
+  id: RunId;
+  employee_id: EmployeeId;
+  employee_name: string;
+  employee_title: string;
+  company_id: CompanyId | null;
+  task_id: TaskId | null;
+  task_title: string | null;
+  status: AgentStatus;
+  status_reason: string | null;
+  current_model: ModelRef | null;
+  steps: number;
+  model_switches: number;
+  input_tokens: number;
+  output_tokens: number;
+  last_completed_action: string | null;
+  next_action: string | null;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+  finished_at: IsoDateTime | null;
+  /** A worker in this process is driving the run right now. */
+  executing: boolean;
+  stop_requested: boolean;
+}
+
+export interface TaskBrief {
+  id: TaskId;
+  title: string;
+  status: TaskStatus;
+  priority: Priority;
+  status_reason: StatusReason | null;
+  company_id: CompanyId;
+  company_name: string;
+  assignee_id: EmployeeId | null;
+  assignee_name: string | null;
+  updated_at: IsoDateTime;
+  criteria: number;
+  executing: boolean;
+}
+
+export interface ApprovalView {
+  request: ApprovalRequest;
+  employee_name: string | null;
+  employee_title: string | null;
+  task_title: string | null;
+  company_name: string | null;
+  policy: ApprovalPolicy | null;
+}
+
+export interface CompanyOverview {
+  company: Company;
+  stats: CompanyStats;
+  task_stats: CompanyTaskStats;
+  working: RunSummary[];
+  waiting_runs: RunSummary[];
+  pending_approvals: number;
+  blocked_tasks: TaskBrief[];
+  reviewing_tasks: TaskBrief[];
+}
+
+export interface CompanyBrief {
+  id: CompanyId;
+  name: string;
+  headcount: number;
+  open_tasks: number;
+}
+
+export interface Briefing {
+  companies: CompanyBrief[];
+  pending_approvals: ApprovalView[];
+  reviewing_tasks: TaskBrief[];
+  blocked_tasks: TaskBrief[];
+  failed_tasks: TaskBrief[];
+  waiting_runs: RunSummary[];
+  working: RunSummary[];
+  work_errors: WorkError[];
+  /** What startup recovery found, or `null` if it has not run. */
+  recovery: RecoveryReport | null;
+}
+
+export interface WorkCounts {
+  working: number;
+  pending_approvals: number;
+  reviewing_tasks: number;
+  blocked_tasks: number;
+  waiting_runs: number;
+}
+
+export interface EmployeeRow {
+  employee: Employee;
+  department_name: string | null;
+  manager_name: string | null;
+  /** The employee's unfinished run, if any. */
+  run: RunSummary | null;
+  open_tasks: number;
+}
+
+export interface OrgView {
+  chart: OrgChart;
+  departments: Department[];
+  employees: EmployeeRow[];
+}
+
+export interface EmployeeProfileView {
+  employee: Employee;
+  company_name: string;
+  department: Department | null;
+  chain_of_command: EmployeeSummary[];
+  direct_reports: EmployeeSummary[];
+  effective_tools: string[];
+  permissions: string[];
+  /** Grants with no tool behind them in this build. */
+  unbacked_tools: string[];
+  workload: EmployeeWorkload | null;
+  current_run: RunSummary | null;
+  open_tasks: TaskBrief[];
+  recent_runs: RunSummary[];
+  handovers: HandoverReport[];
+  recent_tool_calls: AuditRecord[];
+}
+
+export interface TaskView {
+  detail: TaskDetail;
+  company_name: string;
+  assignee: EmployeeSummary | null;
+  timeline: TimelineEntry[];
+  runs: RunSummary[];
+  tool_calls: AuditRecord[];
+  approvals: ApprovalRequest[];
+  executing: boolean;
+  last_error: WorkError | null;
+}
+
+export interface RunDetail {
+  run: RunSummary;
+  objective: string;
+  notes: ProgressNotes;
+  result: string | null;
+  transcript: { role: Role; content: ContentPart[] }[];
+  executions: ToolExecution[];
+  handovers: HandoverReport[];
+  tool_calls: AuditRecord[];
+}
+
+// ---- notifications (aai-comms/src/notification/model.rs) -------------------
+
+export type NotificationKind =
+  | "task_completed"
+  | "milestone_reached"
+  | "agent_blocked"
+  | "agent_failed"
+  | "approval_needed"
+  | "usage_limit_reached"
+  | "agent_switched_provider"
+  | "agent_resumed"
+  | "department_behind"
+  | "critical_issue"
+  | "system_notice";
+
+export interface AppNotification {
+  id: Uuid;
+  kind: NotificationKind | (string & {});
+  severity: "info" | "success" | "warning" | "critical";
+  title: string;
+  body: string;
+  entities: { task?: TaskId | null; project?: ProjectId | null; employee?: EmployeeId | null; company?: CompanyId | null; account?: AccountId | null };
+  created_at: IsoDateTime;
+  read_at: IsoDateTime | null;
+  dismissed_at: IsoDateTime | null;
 }
 
 // ---- preferences and system (aai-app/src/preferences.rs; commands/system.rs)
@@ -510,6 +1407,7 @@ export interface SystemInfo {
 /** Names of the Tauri events the backend emits (src-tauri/src/events.rs). */
 export const BACKEND_EVENT = "aai://event";
 export const BACKEND_EVENTS_LAGGED = "aai://events-lagged";
+export const BACKEND_NOTIFICATION = "aai://notification";
 
 export const api = {
   providerCatalog: () => call<ProviderDescriptor[]>("provider_catalog"),
@@ -565,4 +1463,62 @@ export const api = {
   emergencyStopSet: (engaged: boolean) => call<EmergencyStopState>("emergency_stop_set", { engaged }),
 
   systemInfo: () => call<SystemInfo>("system_info"),
+
+  companyTemplates: () => call<TemplateSummary[]>("company_templates"),
+  companyTemplate: (id: string) => call<CompanyTemplate>("company_template", { id }),
+  companiesList: () => call<Company[]>("companies_list"),
+  companyCreate: (company: NewCompany) => call<Company>("company_create", { company }),
+  companyCreateFromTemplate: (templateId: string, options: TemplateOptions) =>
+    call<InstantiatedCompany>("company_create_from_template", { templateId, options }),
+  companyUpdate: (id: CompanyId, patch: CompanyPatch) => call<Company>("company_update", { id, patch }),
+  companyOverview: (id: CompanyId) => call<CompanyOverview>("company_overview", { id }),
+  orgView: (companyId: CompanyId, includeRetired: boolean) => call<OrgView>("org_view", { companyId, includeRetired }),
+  departmentCreate: (department: NewDepartment) => call<Department>("department_create", { department }),
+  employeeProfile: (id: EmployeeId) => call<EmployeeProfileView>("employee_profile", { id }),
+  employeeHire: (employee: NewEmployee) => call<Employee>("employee_hire", { employee }),
+  employeeUpdate: (id: EmployeeId, patch: EmployeePatch) => call<Employee>("employee_update", { id, patch }),
+  employeeSetStatus: (id: EmployeeId, status: EmploymentStatus) => call<Employee>("employee_set_status", { id, status }),
+  employeeReinstate: (id: EmployeeId) => call<Employee>("employee_reinstate", { id }),
+  employeeRetire: (id: EmployeeId) => call<Employee>("employee_retire", { id }),
+  employeeChangeManager: (id: EmployeeId, managerId: EmployeeId | null) => call<Employee>("employee_change_manager", { id, managerId }),
+  employeeMoveDepartment: (id: EmployeeId, departmentId: DepartmentId | null) =>
+    call<Employee>("employee_move_department", { id, departmentId }),
+
+  tasksList: (filter: TaskFilter) => call<Task[]>("tasks_list", { filter }),
+  taskBoard: (companyId: CompanyId) => call<Board>("task_board", { companyId, projectId: null }),
+  taskGet: (id: TaskId) => call<TaskView>("task_get", { id }),
+  taskCreate: (task: NewTask) => call<Task>("task_create", { task }),
+  taskUpdate: (id: TaskId, patch: TaskPatch) => call<Task>("task_update", { id, patch }),
+  taskTransition: (id: TaskId, transition: Transition) => call<TransitionOutcome>("task_transition", { id, transition }),
+  taskAssign: (id: TaskId, employeeId: EmployeeId | null) => call<Task>("task_assign", { id, employeeId }),
+  taskAddDependency: (id: TaskId, dependsOn: TaskId) => call<Task>("task_add_dependency", { id, dependsOn }),
+  taskRemoveDependency: (id: TaskId, dependsOn: TaskId) => call<Task>("task_remove_dependency", { id, dependsOn }),
+  /** Move a card to a board column. `interrupt` confirms stopping an employee who is working on it. */
+  taskMove: (id: TaskId, column: ColumnKey, interrupt: boolean) => call<MoveOutcome>("task_move", { id, column, interrupt }),
+  assignmentProposals: (companyId: CompanyId, limit: number) => call<ProposedAssignment[]>("assignment_proposals", { companyId, limit }),
+
+  workStart: (taskId: TaskId) => call<ActiveWork>("work_start", { taskId }),
+  workAssignAndStart: (taskId: TaskId, employeeId: EmployeeId) => call<ActiveWork>("work_assign_and_start", { taskId, employeeId }),
+  workStop: (runId: RunId) => call<null>("work_stop", { runId }),
+  workRunning: () => call<ActiveWork[]>("work_running"),
+  workCounts: () => call<WorkCounts>("work_counts"),
+  workResumeWaiting: () => call<ResumeAttempt[]>("work_resume_waiting"),
+  workDismissError: (taskId: TaskId) => call<null>("work_dismiss_error", { taskId }),
+  agentRuns: (companyId: CompanyId | null, recentFinished: number) => call<RunSummary[]>("agent_runs", { companyId, recentFinished }),
+  runGet: (id: RunId) => call<RunDetail>("run_get", { id }),
+  briefing: () => call<Briefing>("briefing"),
+
+  approvalsPending: (companyId: CompanyId | null) => call<ApprovalView[]>("approvals_pending", { companyId }),
+  approvalsDecided: (companyId: CompanyId | null, limit: number) => call<ApprovalView[]>("approvals_decided", { companyId, limit }),
+  /** Owner decisions. Only this UI calls these; employees have no route to them. */
+  approvalApprove: (id: ApprovalId, note: string | null) => call<ApprovalOutcome>("approval_approve", { id, note }),
+  approvalReject: (id: ApprovalId, reason: string | null) => call<ApprovalOutcome>("approval_reject", { id, reason }),
+  reviewsPending: (companyId: CompanyId | null) => call<TaskView[]>("reviews_pending", { companyId }),
+  reviewComplete: (taskId: TaskId, verified: CriterionVerdict[]) => call<Task>("review_complete", { taskId, verified }),
+  reviewSendBack: (taskId: TaskId, feedback: string, restart: boolean) => call<Task>("review_send_back", { taskId, feedback, restart }),
+
+  notificationsList: (unreadOnly: boolean, limit: number) => call<AppNotification[]>("notifications_list", { unreadOnly, limit }),
+  notificationsUnreadCount: () => call<number>("notifications_unread_count"),
+  notificationMarkRead: (id: Uuid) => call<AppNotification>("notification_mark_read", { id }),
+  notificationsMarkAllRead: () => call<number>("notifications_mark_all_read"),
 } as const;

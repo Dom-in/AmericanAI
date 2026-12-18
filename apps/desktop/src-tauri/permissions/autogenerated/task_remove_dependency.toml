@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-remove-dependency"
+description = "Enables the task_remove_dependency command without any pre-configured scope."
+commands.allow = ["task_remove_dependency"]
+
+[[permission]]
+identifier = "deny-task-remove-dependency"
+description = "Denies the task_remove_dependency command without any pre-configured scope."
+commands.deny = ["task_remove_dependency"]

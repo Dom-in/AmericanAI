@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-hire"
+description = "Enables the employee_hire command without any pre-configured scope."
+commands.allow = ["employee_hire"]
+
+[[permission]]
+identifier = "deny-employee-hire"
+description = "Denies the employee_hire command without any pre-configured scope."
+commands.deny = ["employee_hire"]
