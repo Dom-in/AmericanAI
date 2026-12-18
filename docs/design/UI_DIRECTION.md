@@ -489,3 +489,36 @@ Version and licence are the `latest` entry on the npm registry on 2026-12-17. Th
 - The right tool for generating TypeScript types from our Rust commands: the npm package named `tauri-specta` is at 0.0.2 and the Rust-side crate was not checked.
 - None of the recommended libraries was installed or tested against React 19.3 in this repository.
 - Contrast of the proposed new colour roles (monogram hues, `--bg-selected`) has not been measured; check each against WCAG AA when the values are chosen.
+
+## 8. Ideas from a comparable app (owner's screenshots, 2026-12-18)
+
+The owner shared two screenshots of a friend's comparable desktop app. They are
+used as ideas only: no code, assets or wording are copied.
+
+**Team map.** A company or team page has a "Map" view next to Chat, Tasks,
+Agents and Log:
+- The owner ("You") sits at the top, the lead or CEO in the centre, and every
+  employee is placed radially around the lead, joined by lines.
+- Each node shows initials, name, status word and the model it currently runs on.
+- A coloured ring or dot shows the status, and a small badge counts the
+  employee's open tasks.
+- A legend maps the colours: working, waiting for your OK, ready, error, off.
+- Zoom controls and a hint line, e.g. "The team is off. Press Start at the top right."
+- A single Start / Stop button for the whole team in the page header.
+
+For us this is a view over the existing org data (`org_view`, `agent_runs`,
+task counts) with the 17 agent statuses grouped into those five colours.
+Larger companies need the hierarchy (lead → department heads → staff), not
+one flat ring.
+
+**Today panel and main assistant.** The main chat is with one top-level
+assistant that delegates to teams and reports back in plain language:
+"Sent to team X … queued, I'll tell you when the answer comes", then the summary.
+A right-hand "Today" panel shows:
+- Needs you: questions, errors and approvals, with an empty state that says nothing is waiting.
+- In progress: what is running now.
+- Done today: a count and the list of finished tasks.
+
+The left sidebar lists the main assistant and each team as conversations,
+with their status (off, ready, waiting for a task). "Pause automation" sits
+in the chat header.
