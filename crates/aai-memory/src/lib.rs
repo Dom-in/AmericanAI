@@ -32,16 +32,19 @@
 //! | `context`   | budgeted context assembly with citations |
 //! | `maintain`  | expiry, importance decay, consolidation, `Summariser` |
 //! | `transfer`  | versioned JSON export / import |
+//! | `lessons`   | lessons from reviewed work: provenance, counts, cap, per-employee switch |
 //! | `embed`     | `Embedder`, `HashingEmbedder`, cosine, BLOB codec |
 //! | `store`     | all SQL (private) |
 //!
 //! Schema: `aai-storage/migrations/0008_memory.sql` (tables `memories`,
-//! `memory_versions`, `memory_vectors` and the FTS5 table `memories_fts`).
+//! `memory_versions`, `memory_vectors` and the FTS5 table `memories_fts`);
+//! lessons add `0025_learning.sql`.
 
 mod config;
 mod context;
 pub mod embed;
 mod error;
+mod lessons;
 mod maintain;
 mod model;
 pub mod policy;
@@ -55,6 +58,10 @@ pub use config::{MemoryConfig, RankWeights};
 pub use context::{ContextItem, ContextPack, ContextReason, ContextRequest};
 pub use embed::{Embedder, HashingEmbedder};
 pub use error::{MemoryError, MemoryResult};
+pub use lessons::{
+    Lesson, LessonOccurrence, LessonOutcome, LessonRecord, LessonReviewer, LessonSignal, NewLesson,
+    RankedLesson,
+};
 pub use maintain::{
     ConsolidatedCluster, ConsolidationReport, DecayPolicy, DeterministicSummariser, Summariser,
     merge_texts,

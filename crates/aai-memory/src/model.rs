@@ -122,10 +122,16 @@ pub enum Kind {
     Architecture,
     Documentation,
     Fact,
+    /// A lesson learned from the review of an employee's work (sent back,
+    /// accepted, failed repeatedly). Reserved: written only through
+    /// [`crate::MemoryService::record_lesson`] on behalf of a reviewer or the
+    /// system, never through [`crate::MemoryService::remember`], so an
+    /// employee cannot author its own lessons.
+    Lesson,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 13] = [
+    pub const ALL: [Kind; 14] = [
         Kind::Decision,
         Kind::Research,
         Kind::Discovery,
@@ -139,6 +145,7 @@ impl Kind {
         Kind::Architecture,
         Kind::Documentation,
         Kind::Fact,
+        Kind::Lesson,
     ];
 
     /// Stable storage / display name (identical to the serde name).
@@ -157,7 +164,14 @@ impl Kind {
             Self::Architecture => "architecture",
             Self::Documentation => "documentation",
             Self::Fact => "fact",
+            Self::Lesson => "lesson",
         }
+    }
+
+    /// Kinds that the generic write paths ([`crate::MemoryService::remember`]
+    /// and kind changes through [`crate::MemoryService::update`]) refuse.
+    pub fn is_reserved(&self) -> bool {
+        matches!(self, Self::Lesson)
     }
 
     pub fn parse(s: &str) -> Option<Self> {

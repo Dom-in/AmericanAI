@@ -194,7 +194,9 @@ impl MemoryService {
         };
 
         let mut by_kind: BTreeMap<&'static str, Vec<Memory>> = BTreeMap::new();
-        for m in memories {
+        // Lessons are de-duplicated when recorded and carry a per-memory
+        // review count; consolidating them would orphan those counts.
+        for m in memories.into_iter().filter(|m| !m.kind.is_reserved()) {
             by_kind.entry(kind_key(m.kind)).or_default().push(m);
         }
         for group in by_kind.into_values() {

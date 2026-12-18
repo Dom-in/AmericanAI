@@ -136,7 +136,23 @@ impl MemoryService {
     ///    (token-set Jaccard, plus embedding cosine when vectors exist).
     /// 3. A duplicate strengthens the existing memory instead of being stored;
     ///    a near-duplicate carrying new information is merged into it.
+    ///
+    /// Reserved kinds ([`crate::Kind::is_reserved`], i.e. lessons) are refused
+    /// with [`MemoryError::Invalid`]: they have their own write path
+    /// ([`MemoryService::record_lesson`]) that the application calls on behalf
+    /// of a reviewer, so content an employee stores can never become a lesson.
     pub async fn remember(&self, new: NewMemory) -> MemoryResult<RememberOutcome> {
+        if new.kind.is_reserved() {
+            return Err(MemoryError::Invalid(format!(
+                "{} memories cannot be stored directly: they are recorded from reviews of an employee's work",
+                new.kind
+            )));
+        }
+        self.remember_unchecked(new).await
+    }
+
+    /// [`MemoryService::remember`] without the reserved-kind check.
+    pub(crate) async fn remember_unchecked(&self, new: NewMemory) -> MemoryResult<RememberOutcome> {
         let now = now();
         let NewMemory {
             scope,
@@ -216,6 +232,12 @@ impl MemoryService {
         let mut m = self.require(id).await?;
         let before = m.clone();
         if let Some(kind) = patch.kind {
+            if kind != m.kind && (kind.is_reserved() || m.kind.is_reserved()) {
+                return Err(MemoryError::Invalid(format!(
+                    "a memory cannot be changed to or from the reserved kind {}",
+                    if kind.is_reserved() { kind } else { m.kind }
+                )));
+            }
             m.kind = kind;
         }
         if let Some(content) = patch.content {

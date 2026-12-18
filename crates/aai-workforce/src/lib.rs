@@ -5,16 +5,27 @@
 //! connects tasks to agent runs, under the tool grants built in [`permissions_for`]
 //! over the registry assembled by [`register_workforce_tools`].
 
+mod automation;
 mod company_git;
 mod dispatch;
+mod learning;
 mod models;
 mod org;
 mod tools;
 mod toolset;
 mod worker;
 
+pub use automation::{
+    AUTOMATION_ORIGIN_PREFIX, AutomationHandle, AutomationLimits, AutomationOrigin, WorkStarter,
+    WorkforceActions, automation_service, start_automation,
+};
 pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
+pub use learning::{
+    LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,
+    LessonRecorder, ReviewOutcome, ReviewPeriodStats, ReviewStats, SkipReason, StatsPeriod,
+    render_lessons, review_stats_from, strip_lessons, with_lessons,
+};
 pub use models::{
     AgentModelPolicy, DEFAULT_FALLBACK_ORDER_KEY, FallbackEntry, RetryConfig, RoutedModels,
     default_fallback_order, set_default_fallback_order,

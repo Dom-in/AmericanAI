@@ -498,6 +498,8 @@ dependencies = [
 name = "aai-workforce"
 version = "0.1.0"
 dependencies = [
+ "aai-automation",
+ "aai-comms",
  "aai-core",
  "aai-gateway",
  "aai-git",

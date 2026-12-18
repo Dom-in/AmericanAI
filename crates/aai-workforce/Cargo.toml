@@ -17,6 +17,9 @@ aai-tools.workspace = true
 # Git, web/research, memory, task and messaging tools for employees.
 aai-toolkit.workspace = true
 aai-git.workspace = true
+# Automations: the engine, and notifications/messages its actions send.
+aai-automation.workspace = true
+aai-comms.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -24,6 +27,8 @@ thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
 async-trait.workspace = true
+# Lessons from reviewed work (learning.rs).
+aai-memory.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
