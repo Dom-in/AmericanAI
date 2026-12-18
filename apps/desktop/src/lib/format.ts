@@ -6,9 +6,18 @@ export const UNKNOWN = "—";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export { plural };
 
+// Intl formatters are costly to build and `toLocale*String` builds one per call.
+// Long lists format thousands of values per render, so each one is built once.
+const INT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const USD_2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DAY_THIS_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const DAY_WITH_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+const DATE_TIME = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+const CLOCK = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
 /** 1234 -> "1,234". */
 export function formatInt(n: number): string {
-  return Math.round(n).toLocaleString("en-US");
+  return INT.format(Math.round(n));
 }
 
 /** Compact token counts: 950 -> "950", 12_340 -> "12.3K", 2_500_000 -> "2.5M". */
@@ -47,7 +56,7 @@ export function formatUsd(amount: number): string {
   if (amount === 0) return "$0.00";
   const abs = Math.abs(amount);
   const sign = amount < 0 ? "-" : "";
-  if (abs >= 1) return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (abs >= 1) return `${sign}$${USD_2.format(abs)}`;
   if (abs >= 0.01) return `${sign}$${abs.toFixed(4).replace(/0{1,2}$/, "")}`;
   // Below a cent: two significant digits.
   const digits = Math.min(8, Math.max(2, 1 - Math.floor(Math.log10(abs))));
@@ -115,7 +124,7 @@ export function formatRelative(iso: IsoDateTime | null | undefined, now: Date = 
   if (seconds < 86_400) return `${Math.round(seconds / 3600)} h ago`;
   if (seconds < 172_800) return "yesterday";
   if (seconds < 7 * 86_400) return `${Math.floor(seconds / 86_400)} days ago`;
-  return then.toLocaleDateString("en-US", { month: "short", day: "numeric", year: then.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  return (then.getFullYear() === now.getFullYear() ? DAY_THIS_YEAR : DAY_WITH_YEAR).format(then);
 }
 
 /** Time remaining until a future instant: "in 40 s", "in 12 min", "in 5 h". Past instants return "now". */
@@ -131,13 +140,13 @@ export function formatUntil(iso: IsoDateTime, now: Date = new Date()): string {
 export function formatDateTime(iso: IsoDateTime): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return UNKNOWN;
-  return d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+  return DATE_TIME.format(d);
 }
 
 export function formatClock(iso: IsoDateTime): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return UNKNOWN;
-  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return CLOCK.format(d);
 }
 
 /** "account_health_changed" -> "Account health changed". */

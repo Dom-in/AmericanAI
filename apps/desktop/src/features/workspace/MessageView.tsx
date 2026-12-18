@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowRightLeft, Copy, RotateCcw } from "lucide-react";
+import { memo } from "react";
 import { Link } from "react-router";
 import { Badge, Button, ErrorReference, IconButton } from "@/components/ui";
 import type { ConversationMessage, ReplyMeta } from "@/lib/api";
@@ -35,7 +36,12 @@ interface Props {
   onRegenerate?: () => void;
 }
 
-export function MessageView({ message, switchedFrom, onRegenerate }: Props) {
+/**
+ * One message of a thread. Memoised: while a reply streams the workspace renders
+ * every frame, and messages already in the thread (stable objects from the query
+ * cache) are not rendered again.
+ */
+export const MessageView = memo(function MessageView({ message, switchedFrom, onRegenerate }: Props) {
   const text = messageText(message);
 
   if (message.role === "user") {
@@ -110,7 +116,7 @@ export function MessageView({ message, switchedFrom, onRegenerate }: Props) {
       </article>
     </>
   );
-}
+});
 
 function FailureBlock({ message, onRetry }: { message: ConversationMessage; onRetry?: () => void }) {
   const error = message.error;
