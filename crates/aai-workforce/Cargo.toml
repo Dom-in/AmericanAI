@@ -29,8 +29,14 @@ chrono.workspace = true
 async-trait.workspace = true
 # Lessons from reviewed work (learning.rs).
 aai-memory.workspace = true
+# Tools from owner-approved MCP servers (mcp_tools.rs) and installed skills (skill_tools.rs).
+aai-mcp.workspace = true
+aai-skills.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
 sqlx.workspace = true
 aai-memory.workspace = true
+# In-process MCP server (loopback HTTP) for tests/mcp_tools.rs.
+axum = "0.8"
+futures.workspace = true

@@ -14,10 +14,12 @@
 mod calls;
 mod connections;
 mod tools;
+mod workforce;
 
 pub use calls::{CallApproval, CallPreview, CallRequest};
 pub use connections::{ConnectionState, LaunchStatus, ServerStatus};
 pub use tools::{McpToolInfo, ToolSyncReport};
+pub use workforce::{WorkforceApproval, WorkforceServer, WorkforceState, WorkforceTool};
 
 use crate::config::{McpServer, McpServerId, McpServerPatch, McpTransport, NewMcpServer, validate};
 use crate::error::{McpError, McpResult};

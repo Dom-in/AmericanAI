@@ -58,6 +58,12 @@ pub struct CallRequest {
     pub cancel: CancellationToken,
     /// Receives the server's progress reports for this call.
     pub progress: Option<mpsc::UnboundedSender<Progress>>,
+    /// The call is made on behalf of an AI employee: it is refused with
+    /// [`McpError::WorkforceNotApproved`] unless the owner approved the
+    /// server's current tool list for employees
+    /// ([`McpManager::approve_for_workforce`]). Checked before connecting and
+    /// again after the tool list was refreshed, just before the call is sent.
+    pub for_workforce: bool,
 }
 
 impl CallRequest {
@@ -70,6 +76,7 @@ impl CallRequest {
             timeout: None,
             cancel: CancellationToken::new(),
             progress: None,
+            for_workforce: false,
         }
     }
 }
@@ -242,6 +249,7 @@ impl McpManager {
                     McpError::ServerDisabled(_)
                     | McpError::ScopeDenied(_)
                     | McpError::ToolUnavailable(_)
+                    | McpError::WorkforceNotApproved(_)
                     | McpError::ToolNotApproved(_)
                     | McpError::ToolDefinitionChanged(_)
                     | McpError::ToolDisabled(_)
@@ -296,6 +304,9 @@ impl McpManager {
     ) -> McpResult<McpToolResult> {
         self.authorize(resolved, &request.scope, request.approval.as_ref())?;
         let server = &resolved.server;
+        if request.for_workforce {
+            self.check_workforce(server).await?;
+        }
         let conn = self.ensure_connected(server).await?;
         let slot = self.inner.slot(server.id);
 
@@ -315,6 +326,9 @@ impl McpManager {
             args_digest: resolved.args_digest.clone(),
         };
         self.authorize(&current, &request.scope, request.approval.as_ref())?;
+        if request.for_workforce {
+            self.check_workforce(server).await?;
+        }
 
         let options = CallOptions {
             timeout: request.timeout.unwrap_or(self.inner.config.call_timeout),

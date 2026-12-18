@@ -668,4 +668,58 @@ impl McpStore {
             .collect::<Result<_, StorageError>>()
             .map_err(McpError::from)
     }
+
+    // --- workforce approvals ---------------------------------------------------
+
+    /// The owner's approval to let employees use the server's tools, if any.
+    pub async fn workforce_approval(
+        &self,
+        id: McpServerId,
+    ) -> McpResult<Option<crate::manager::WorkforceApproval>> {
+        let row = sqlx::query("SELECT tool_list_hash, risk_overrides, approved_by, approved_at FROM mcp_workforce_approvals WHERE server_id=?")
+            .bind(id.to_string())
+            .fetch_optional(&self.pool)
+            .await?;
+        match row {
+            Some(r) => Ok(Some(crate::manager::WorkforceApproval {
+                tool_list_hash: r.get("tool_list_hash"),
+                risk_overrides: serde_json::from_str(r.get("risk_overrides"))
+                    .map_err(StorageError::from)?,
+                approved_by: r.get("approved_by"),
+                approved_at: parse_ts(r.get("approved_at"))?,
+            })),
+            None => Ok(None),
+        }
+    }
+
+    pub async fn set_workforce_approval(
+        &self,
+        id: McpServerId,
+        approval: &crate::manager::WorkforceApproval,
+    ) -> McpResult<()> {
+        let overrides =
+            serde_json::to_string(&approval.risk_overrides).map_err(StorageError::from)?;
+        sqlx::query(
+            "INSERT INTO mcp_workforce_approvals (server_id, tool_list_hash, risk_overrides, approved_by, approved_at) VALUES (?,?,?,?,?)
+             ON CONFLICT(server_id) DO UPDATE SET tool_list_hash=excluded.tool_list_hash, risk_overrides=excluded.risk_overrides,
+             approved_by=excluded.approved_by, approved_at=excluded.approved_at",
+        )
+        .bind(id.to_string())
+        .bind(&approval.tool_list_hash)
+        .bind(overrides)
+        .bind(&approval.approved_by)
+        .bind(ts(approval.approved_at))
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Remove the approval. Returns whether there was one.
+    pub async fn clear_workforce_approval(&self, id: McpServerId) -> McpResult<bool> {
+        let done = sqlx::query("DELETE FROM mcp_workforce_approvals WHERE server_id=?")
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await?;
+        Ok(done.rows_affected() > 0)
+    }
 }

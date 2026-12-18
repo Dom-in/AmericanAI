@@ -170,6 +170,23 @@ replace the two here without touching the manager or the security model.
   `mcp_calls` with caller, argument digest (never the arguments), outcome,
   duration, size and approver.
 
+## Employee use (workforce approval)
+
+Enabling a tool makes it callable from the application. Giving a server's
+tools to AI employees is a second decision, `approve_for_workforce(server,
+tool_list_hash, risk_overrides, approved_by)`, bound to a hash over every
+present tool's name and definition hash (`workforce_server(id)` shows it).
+Servers marked `Untrusted` cannot be approved. A refresh that finds a
+different list deletes the approval (`workforce_approval_invalidated` log
+entry and event); changing the list back does not restore it. Calls with
+`CallRequest::for_workforce` are refused with `McpError::WorkforceNotApproved`
+unless the approval matches, checked before connecting and again after the
+pre-call tool-list refresh. `aai-workforce` (`McpToolset`) turns approved
+servers' enabled tools into registry tools; risk overrides set there are the
+only way an employee-facing risk goes below Medium. `McpError::class()`
+classifies failures (refused, invalid request, timeout, cancelled,
+unavailable, server fault, internal).
+
 ## Limits
 
 | Limit | Default |
@@ -223,6 +240,7 @@ durably in `mcp_log` (`McpManager::security_log`).
 
 Migration `crates/aai-storage/migrations/0016_mcp.sql`: `mcp_servers`,
 `mcp_launch_approvals`, `mcp_tools`, `mcp_calls`, `mcp_log`.
+Migration `0026_mcp_workforce.sql`: `mcp_workforce_approvals`.
 
 ## Layout
 

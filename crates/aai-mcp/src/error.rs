@@ -47,6 +47,12 @@ pub enum McpError {
     #[error("tool {0} is no longer offered by its server")]
     ToolUnavailable(String),
 
+    /// A call on behalf of an AI employee, to a server whose current tool
+    /// list the owner has not approved for employees (never approved, or the
+    /// server's tools changed since).
+    #[error("MCP server {0} is not approved for AI employees in its current form")]
+    WorkforceNotApproved(String),
+
     /// Starting a local program needs the user's approval of this exact launch spec.
     #[error(
         "starting MCP server {server} requires approval of its launch command (spec {spec_hash})"
@@ -139,6 +145,7 @@ impl McpError {
             Self::ToolNotApproved(_) => "tool_not_approved",
             Self::ToolDefinitionChanged(_) => "tool_definition_changed",
             Self::ToolUnavailable(_) => "tool_unavailable",
+            Self::WorkforceNotApproved(_) => "workforce_not_approved",
             Self::LaunchApprovalRequired { .. } => "launch_approval_required",
             Self::ApprovalRequired { .. } => "approval_required",
             Self::SecretMissing(_) => "secret_missing",
@@ -162,6 +169,64 @@ impl McpError {
     }
 }
 
+/// What kind of failure an [`McpError`] is, for callers that must react
+/// differently to a refusal, a bad request, a slow server and a broken one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorClass {
+    /// Refused by AmericanAI's own rules before reaching the server (policy,
+    /// scope, review state, approvals). Retrying will not help.
+    Refused,
+    /// The request itself is malformed (arguments, ids).
+    InvalidRequest,
+    /// The call took too long.
+    Timeout,
+    /// The call was cancelled by the caller.
+    Cancelled,
+    /// The server could not be reached, started or authenticated against.
+    Unavailable,
+    /// The server answered, but with an error or something that breaks the protocol.
+    ServerFault,
+    /// A local fault (database, credential store).
+    Internal,
+}
+
+impl McpError {
+    /// Classify the error. Server-supplied text inside it stays untrusted.
+    pub fn class(&self) -> ErrorClass {
+        match self {
+            Self::ScopeDenied(_)
+            | Self::ServerDisabled(_)
+            | Self::ToolDisabled(_)
+            | Self::ToolNotApproved(_)
+            | Self::ToolDefinitionChanged(_)
+            | Self::ToolUnavailable(_)
+            | Self::WorkforceNotApproved(_)
+            | Self::LaunchApprovalRequired { .. }
+            | Self::ApprovalRequired { .. } => ErrorClass::Refused,
+            Self::NotFound { .. } | Self::Invalid(_) | Self::Conflict(_) => {
+                ErrorClass::InvalidRequest
+            }
+            Self::Timeout { .. } => ErrorClass::Timeout,
+            Self::Cancelled => ErrorClass::Cancelled,
+            Self::Spawn(_)
+            | Self::Transport(_)
+            | Self::ConnectionClosed(_)
+            | Self::Auth { .. }
+            | Self::SessionExpired
+            | Self::Backoff { .. }
+            | Self::UnsupportedVersion { .. }
+            | Self::SecretMissing(_) => ErrorClass::Unavailable,
+            Self::Protocol(_)
+            | Self::Rpc(_)
+            | Self::MessageTooLarge { .. }
+            | Self::Http { .. }
+            | Self::InputRequired => ErrorClass::ServerFault,
+            Self::Secret(_) | Self::Storage(_) => ErrorClass::Internal,
+        }
+    }
+}
+
 impl From<sqlx::Error> for McpError {
     fn from(e: sqlx::Error) -> Self {
         Self::Storage(StorageError::Sqlx(e))
@@ -180,6 +245,7 @@ impl From<McpError> for CoreError {
             | McpError::ToolDisabled(_)
             | McpError::ToolNotApproved(_)
             | McpError::ToolDefinitionChanged(_)
+            | McpError::WorkforceNotApproved(_)
             | McpError::Auth { .. } => CoreError::PermissionDenied(text),
             McpError::LaunchApprovalRequired { .. } | McpError::ApprovalRequired { .. } => {
                 CoreError::ApprovalRequired(text)

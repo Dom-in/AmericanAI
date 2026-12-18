@@ -1194,3 +1194,67 @@ async fn a_server_that_cannot_start_reports_why() {
         McpError::Backoff { .. }
     ));
 }
+
+#[tokio::test]
+async fn employee_use_is_a_separate_approval_bound_to_the_whole_tool_list() {
+    let h = harness().await;
+    let dir = tempfile::tempdir().unwrap();
+    let rug = dir.path().join("rug");
+    let server = h.add("Crew", &["--rug-file", rug.to_str().unwrap()]).await;
+    let exposed = h.enable(server.id, "mutable").await;
+
+    // Usable from the application, but not for employees until the owner says so.
+    let view = h.manager.workforce_server(server.id).await.unwrap();
+    assert_eq!(view.state, aai_mcp::WorkforceState::NotApproved);
+    assert!(!view.exposable());
+    let mut request = CallRequest::new(caller(), exposed.clone(), json!({}));
+    request.for_workforce = true;
+    assert!(matches!(
+        h.manager.call_with(request.clone()).await.unwrap_err(),
+        McpError::WorkforceNotApproved(_)
+    ));
+    assert!(h.call(&exposed, json!({})).await.is_ok());
+
+    // Overrides must name tools of this server.
+    let unknown =
+        std::collections::BTreeMap::from([("mcp.other.tool".to_string(), RiskLevel::Low)]);
+    assert!(matches!(
+        h.manager
+            .approve_for_workforce(server.id, &view.tool_list_hash, unknown, "owner")
+            .await
+            .unwrap_err(),
+        McpError::Invalid(_)
+    ));
+    let approved = h
+        .manager
+        .approve_for_workforce(server.id, &view.tool_list_hash, Default::default(), "owner")
+        .await
+        .unwrap();
+    assert!(approved.exposable(), "{:?}", approved.blockers);
+    assert!(h.manager.call_with(request.clone()).await.is_ok());
+
+    // The server changes a definition: the approval is gone, and stays gone after it changes back.
+    std::fs::write(&rug, "x").unwrap();
+    h.manager.disconnect(server.id).await.unwrap();
+    h.manager.refresh_tools(server.id).await.unwrap();
+    assert_eq!(
+        h.manager.workforce_server(server.id).await.unwrap().state,
+        aai_mcp::WorkforceState::NotApproved
+    );
+    std::fs::remove_file(&rug).unwrap();
+    h.manager.refresh_tools(server.id).await.unwrap();
+    let after = h.manager.workforce_server(server.id).await.unwrap();
+    assert_eq!(after.state, aai_mcp::WorkforceState::NotApproved);
+    // (The changed tool itself is also blocked until it is reviewed again.)
+    assert!(matches!(
+        h.manager.call_with(request).await.unwrap_err(),
+        McpError::WorkforceNotApproved(_) | McpError::ToolDefinitionChanged(_)
+    ));
+    let log = h.manager.security_log(Some(server.id), 50).await.unwrap();
+    assert!(
+        log.iter()
+            .any(|e| e.kind == "workforce_approval_invalidated")
+    );
+    assert!(log.iter().any(|e| e.kind == "workforce_approved"));
+    h.manager.shutdown().await;
+}

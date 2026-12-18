@@ -71,6 +71,42 @@ fn role_permissions(org_tool: &str) -> &'static [&'static str] {
     }
 }
 
+/// The registry permission an extension grant carries: `mcp.<server slug>`
+/// (the tools of one MCP server, see [`crate::McpToolset`]) or
+/// `skill.<name>` / `skill.<package>/<name>` (one installed skill, see
+/// [`crate::SkillPreparer`]). The grant maps to exactly itself. Anything
+/// that is not a single, well-formed name - empty, a wildcard, whitespace,
+/// another dot-separated level - carries nothing, so no grant can cover
+/// several servers or skills, and none can name a built-in permission.
+pub fn extension_permission(org_tool: &str) -> Option<&str> {
+    let slug_ok = |s: &str| {
+        !s.is_empty()
+            && s.len() <= 64
+            && s.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+            && !s.starts_with('-')
+    };
+    if let Some(server) = org_tool.strip_prefix("mcp.") {
+        return slug_ok(server).then_some(org_tool);
+    }
+    if let Some(skill) = org_tool.strip_prefix("skill.") {
+        let ok = match skill.split_once('/') {
+            Some((package, name)) => {
+                !package.is_empty()
+                    && package.len() <= 128
+                    && package.chars().all(|c| {
+                        c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_')
+                    })
+                    && !package.starts_with('.')
+                    && slug_ok(name)
+            }
+            None => slug_ok(skill),
+        };
+        return ok.then_some(org_tool);
+    }
+    None
+}
+
 /// Translate the organisation's role-level tool grants into the registry's
 /// exact permissions, plus [`BASELINE_PERMISSIONS`] when there is any grant.
 /// No grants (for example a suspended employee, whose effective tools are
@@ -89,6 +125,9 @@ pub fn permissions_for(org_tools: &[String]) -> PermissionSet {
         for p in role_permissions(t) {
             set.grant(*p);
         }
+        if let Some(p) = extension_permission(t) {
+            set.grant(p);
+        }
     }
     set
 }
@@ -100,7 +139,7 @@ pub fn permissions_for(org_tools: &[String]) -> PermissionSet {
 pub fn unbacked_tools(org_tools: &[String]) -> Vec<String> {
     org_tools
         .iter()
-        .filter(|t| role_permissions(t).is_empty())
+        .filter(|t| role_permissions(t).is_empty() && extension_permission(t).is_none())
         .cloned()
         .collect()
 }
@@ -118,8 +157,24 @@ pub fn unbacked_tools_in(registry: &ToolRegistry, org_tools: &[String]) -> Vec<S
     org_tools
         .iter()
         .filter(|t| !role_permissions(t).iter().any(|p| required.contains(p)))
+        // An MCP grant is backed when the registry holds a tool of that
+        // server; skill grants are not backed by registry tools (they add
+        // instructions, not tools), so the registry cannot judge them.
+        .filter(|t| match extension_permission(t) {
+            Some(p) if p.starts_with("mcp.") => !required.contains(p),
+            Some(_) => false,
+            None => true,
+        })
         .cloned()
         .collect()
+}
+
+/// Narrows which granted tools a run's model is offered (for example, tools
+/// of an MCP server whose approval was invalidated). A filter can only
+/// withhold tools; calls are still decided by the registry's gatekeeper,
+/// and a tool that refuses at call time should also be withheld here.
+pub trait ToolOffer: Send + Sync {
+    fn offered(&self, run: &Run, tool: &aai_tools::ToolDescriptor) -> bool;
 }
 
 /// The folder a company's employees work in: `<workspaces>/<company id>`.
@@ -140,6 +195,7 @@ pub struct RegistryTools {
     workspaces: PathBuf,
     emergency_stop: Arc<AtomicBool>,
     grants: RwLock<HashMap<RunId, Grant>>,
+    offers: Vec<Arc<dyn ToolOffer>>,
 }
 
 impl RegistryTools {
@@ -155,7 +211,14 @@ impl RegistryTools {
             workspaces: workspaces.into(),
             emergency_stop,
             grants: RwLock::new(HashMap::new()),
+            offers: Vec::new(),
         }
+    }
+
+    /// Offer a run's model only the granted tools every filter accepts.
+    pub fn with_offer_filter(mut self, filter: Arc<dyn ToolOffer>) -> Self {
+        self.offers.push(filter);
+        self
     }
 
     fn grant(&self, run: RunId) -> Option<Grant> {
@@ -210,9 +273,18 @@ impl RunPreparer for RegistryTools {
 #[async_trait]
 impl ToolExecutor for RegistryTools {
     fn specs(&self, run: &Run) -> Vec<ToolSpec> {
-        self.grant(run.id)
-            .map(|g| self.registry.specs_for(&g.permissions))
-            .unwrap_or_default()
+        let Some(grant) = self.grant(run.id) else {
+            return Vec::new();
+        };
+        if self.offers.is_empty() {
+            return self.registry.specs_for(&grant.permissions);
+        }
+        self.registry
+            .descriptors_for(&grant.permissions)
+            .into_iter()
+            .filter(|d| self.offers.iter().all(|o| o.offered(run, d)))
+            .map(aai_tools::ToolDescriptor::to_spec)
+            .collect()
     }
 
     fn effect(&self, tool: &str) -> ToolEffect {

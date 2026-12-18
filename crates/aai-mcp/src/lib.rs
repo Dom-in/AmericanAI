@@ -39,11 +39,12 @@ pub use config::{
     AccessScope, CallScope, EnvInherit, HttpAuth, HttpConfig, McpServer, McpServerId,
     McpServerPatch, McpTransport, NewMcpServer, StdioConfig, TrustLevel,
 };
-pub use error::{McpError, McpResult, RpcError};
+pub use error::{ErrorClass, McpError, McpResult, RpcError};
 pub use import::{ImportOptions, ImportedSecret, RequiredSecret, SecretValue};
 pub use manager::{
     CallApproval, CallPreview, CallRequest, ConnectionState, ImportReport, LaunchStatus, McpConfig,
-    McpManager, McpToolInfo, ServerStatus, ToolSyncReport,
+    McpManager, McpToolInfo, ServerStatus, ToolSyncReport, WorkforceApproval, WorkforceServer,
+    WorkforceState, WorkforceTool,
 };
 pub use policy::{
     ApprovalState, ServerHints, SideEffectClass, ToolPolicy, ToolPolicyDefaults, ToolPolicyPatch,

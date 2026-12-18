@@ -235,6 +235,9 @@ impl McpManager {
                 )
                 .await;
         }
+        if !(report.added.is_empty() && report.changed.is_empty() && report.removed.is_empty()) {
+            self.invalidate_stale_workforce(server).await?;
+        }
         for rejected in &report.rejected {
             tracing::warn!(server = %server.name, tool = %rejected.name, reason = %rejected.reason, "ignored an MCP tool definition");
         }
