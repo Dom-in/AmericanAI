@@ -114,6 +114,20 @@ Design consequence: error classification and price units cannot be shared rules.
 Some providers sell "coding" or personal plans whose terms limit them to named tools or forbid app backends. The app does not offer them as accounts:
 GLM Coding Plan (Z.ai), Qianfan Token Plan 个人版 (Baidu). MiniMax's subscription key is unconfirmed, so it is not offered until its terms are checked.
 
+## Signing in with a subscription (from `MUST_SUPPORT.md`)
+
+AmericanAI never offers its own login for a vendor and never reads, copies or stores a vendor's tokens. Where the vendor allows it, the owner signs in to the vendor's own app, and AmericanAI hands that app whole tasks.
+
+| Product | Subscription sign-in | How the app uses it |
+|---|---|---|
+| Claude | Allowed through the unmodified Claude Code CLI | `claude -p` per task. One run at a time per subscription unless the owner raises it. |
+| Antigravity | Allowed through the unmodified `agy` CLI | `agy -p` or ACP per task, never as a per-turn model proxy |
+| Gemini | Not available: Gemini CLI's Google sign-in ended on 2026-06-18 | API key only (AI Studio keys have a free tier, and Google may use free-tier content) |
+| Freebuff | Not allowed: a person must start and stay present in each session | "Open in Freebuff" opens a visible terminal the owner drives |
+| DeepSeek | None: the chat-app login is not an API key | API key |
+| Mistral | Pro and Team plans include a monthly API allowance | API key from the plan. Signing in to the Vibe CLI is unclear (ask vendor) |
+| Muse Spark | Unclear (ask vendor) | Meta Model API key only |
+
 ### Local runtimes (from `providers/LOCAL_DETECTION.md` and the runtime pages)
 
 | # | Runtime | Problem | Fix |
