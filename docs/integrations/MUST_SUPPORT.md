@@ -693,3 +693,391 @@ terms note per vendor).
   codebuff.com redirect.
 - Whether many concurrent AI employees on one Claude subscription count as
   "ordinary, individual usage".
+
+## More account sign-in apps
+
+The owner asked for more ways to work **with an account instead of an API
+key**. This section checks other vendors whose own CLI or agent app takes a
+normal account sign-in and can run whole tasks headless. Same rules as above:
+only official, documented, terms-permitted routes; AmericanAI never extracts
+cookies, tokens or credential files and never impersonates a client. Research
+date 2026-12-18; every source **checked 2026-12-18**; anything not confirmed on
+an official page is marked "unconfirmed".
+
+Note: AmericanAI is **proprietary** (`license = "Proprietary"` in
+[Cargo.toml](../../Cargo.toml)). That matters for OpenAI's programme below,
+which is open to open-source apps by default and to private apps only by
+selection.
+
+### Summary
+
+| App (vendor) | Sign-in | Plans that work (free or paid) | Headless | Verdict |
+|---|---|---|---|---|
+| **Sign in with ChatGPT + Codex app-server** (OpenAI) | OpenAI's own OAuth flow, started by AmericanAI | Plus and Pro per the developer docs; Go, Plus, Pro, Business per the Help Center (all paid) | `codex app-server --listen stdio://` | **Allowed, after OpenAI accepts AmericanAI** (open to "all open-source partners and selected private clients") |
+| **Codex CLI** with the owner's own ChatGPT login (OpenAI) | `codex login` in the owner's terminal | Codex CLI on Free and Go too; usage limits per plan | `codex exec --json` | **Unclear (ask vendor)**: documented for the owner's own automation, but OpenAI steers automation to API keys |
+| **GitHub Copilot CLI** (GitHub) | `copilot login` (OAuth device or browser) | All plans incl. **Copilot Free** (free) and Student (free); Pro $10, Pro+ $39, Max $100 | `copilot -p`, `--allow-tool`, `--deny-tool` | **Allowed**: GitHub's own Copilot SDK drives the signed-in CLI from apps |
+| **Qwen Code** (Alibaba/Qwen) | Qwen OAuth ("Qwen Account with Subscription") | Qwen **Plus or Pro** subscription (paid). The free OAuth tier ended 2026-04-15 | `qwen -p --output-format stream-json` | **Unclear (ask vendor)**. Alibaba Coding Plan: **Not allowed** for automated runs |
+| **Kimi Code CLI** (Moonshot) | `kimi login` (device code) | Kimi membership **Plus and above** (paid) | `kimi -p --output-format stream-json`, `kimi acp` | **Unclear (ask vendor)** |
+| **Grok Build CLI**, formerly Cursor CLI (xAI) | `grok login` (browser or `--device-auth`) | X Subscription; Free plan has "Limited" usage, Grok Build use on Free unconfirmed; paid from $8 | `grok -p --output-format streaming-json`, ACP | **Allowed per vendor docs** ("build your own bots and agent orchestration apps"); terms page unconfirmed |
+| **Kiro CLI**, formerly Amazon Q Developer CLI (AWS) | GitHub/Google social login or AWS Builder ID | **Free** (50 credits/month) and paid Pro $20, Pro+ $40, Power $200 | `kiro-cli chat --no-interactive` | **Unclear (ask vendor)**: headless with a stored login is documented; no wording on other apps launching it |
+| **OpenCode** (open-source agent) | Per provider: ChatGPT, Copilot, Claude Code, Google AI Ultra pilot, OpenCode Go | Depends on the provider | `opencode run` | **Unclear**: each provider's terms decide; OpenCode itself is an eligible app for ChatGPT and Google AI Ultra |
+| **GLM Coding Plan / ZCode** (Z.ai) | Browser login or plan key | Paid plan; ZCode lists a 5-day free "Start Plan" | ZCode: none documented | **Not allowed** (re-checked) |
+| **Google AI Ultra in third-party coding agents** (Google pilot) | OAuth in a listed app | Personal Google AI Ultra only (paid) | n/a | **Not allowed** for AmericanAI: only listed apps |
+| **Jules** (Google, cloud agent) | Google account; API key from Jules settings | Base Jules plan, Jules in Pro, Jules in Ultra (whether base is free: unconfirmed) | REST API `v1alpha` | **Allowed** (official API), but runs on Google VMs, not locally |
+
+### OpenAI: Sign in with ChatGPT (SIWC) and Codex
+
+**What it is.** OpenAI now runs **Sign in with ChatGPT**, which lets a user sign
+in to another app with their ChatGPT account and, separately, "use their
+ChatGPT plan for AI requests" ([SIWC quickstart](https://developers.openai.com/siwc/quickstart), checked 2026-12-18).
+This is the first vendor programme found that is **built for exactly what the
+owner asked**: an app that uses the user's subscription with no API key, through
+the vendor's own sign-in.
+
+**Who may use it.** "Sign in with ChatGPT is currently available to selected
+commercial partners through a limited trial." "ChatGPT plan usage is available
+to all open-source partners and selected private clients" ([quickstart](https://developers.openai.com/siwc/quickstart)).
+The plan-usage docs cover "open-source and locally hosted apps"; for paid or
+remotely hosted apps, "complete the interest form"
+([token sharing overview](https://developers.openai.com/siwc/token-sharing-open-source); form: <https://openai.com/form/sign-in-with-chatgpt-interest/>).
+AmericanAI is proprietary and locally hosted, so it is **not automatically
+eligible**: the owner must apply as a private client and wait for OpenAI's
+answer.
+
+**Plans.** The sources disagree: the developer quickstart says "Eligible ChatGPT
+Plus and Pro users"; the Help Center says Go, Plus, Pro and Business, and that
+"Open-source tools remain available to all ChatGPT users"
+([Help Center: using your ChatGPT plan in other apps](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites), checked 2026-12-18).
+Go, Plus, Pro and Business are paid. Use counts against the plan's own
+allowance; "Connecting an app does not add a new allowance"
+([learn.chatgpt.com](https://learn.chatgpt.com/docs/sign-in-with-chatgpt), checked 2026-12-18).
+Users can set a weekly cap per app and disconnect it in ChatGPT settings (Help Center).
+
+**How it works.** The app opens OpenAI's own authorize page
+(`https://auth.openai.com/api/accounts/authorize`) with PKCE and an HTTP
+loopback callback on `127.0.0.1`; plan-usage scopes are
+`offline_access resource.invoke chatgpt.tokens.use.direct`; resource
+`https://api.openai.com/v1`; "This direct flow needs neither a client secret nor
+a partner API key"; token files must be written "with owner-only permissions
+... and never commit or log them"
+([sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), checked 2026-12-18).
+The app then starts `codex app-server --listen stdio://` with a custom
+Responses provider whose `env_key` is `ACCESS_TOKEN`, and drives it over
+JSON-RPC (`initialize`, `thread/start`, `turn/start`, `thread/resume`). "No
+separate Codex sign-in is required." Only `turn.status == completed` means
+success. The host app must refresh the token itself and restart app-server
+([Codex app-server](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server), checked 2026-12-18).
+Limits: `store: false`, `stream: true`; no hosted tools (file search, Code
+Interpreter, image generation, hosted MCP); no audio
+([preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations), checked 2026-12-18).
+
+**Terms** ([SIWC terms](https://openai.com/policies/sign-in-with-chatgpt-terms/), effective 2026-11-04, checked 2026-12-18):
+
+> "Requests must originate from the user's local runtime or a remote runtime only that user controls."
+
+> Tokens only "through OpenAI's supported sign-in flow and as authorized by the user."
+
+> "Any persistent storage of Authentication Tokens must be local and under the user's control"
+
+> Requests must "arise from their activity or expressly authorized automations or background processes." "Obtain express consent before background use."
+
+> "Do not provide general-purpose API access for other tools or unrelated requests."
+
+Forbidden: "Pooling, transferring, reselling, gifting, or sharing ChatGPT plan
+usage or Authentication Tokens", and bypassing usage limits by "Creating
+multiple accounts, splitting usage, rotating accounts".
+
+**Reading for AmericanAI.** If OpenAI accepts AmericanAI, this is the cleanest
+"no key" route found: the owner clicks "Continue with ChatGPT", signs in on
+OpenAI's page, and AmericanAI's own employees run on the owner's plan. It
+**changes rule 1** of the external runtime design: here AmericanAI itself holds
+OAuth tokens. That is what OpenAI's flow is built for (not extraction), but the
+tokens must go in AmericanAI's Windows Credential Manager store, never in logs,
+backups or diagnostics, and the owner must give express consent for background
+runs. Verdict: **Allowed, once OpenAI approves AmericanAI as a private client.**
+
+**Codex CLI with the owner's own login (the other route).** `codex login`
+signs in with ChatGPT; `codex login status` shows the method; `codex logout`
+clears it. Credentials are cached "in a plaintext file at `~/.codex/auth.json`
+or in your OS-specific credential store" ([auth](https://learn.chatgpt.com/docs/auth), checked 2026-12-18).
+`codex exec` "reuses saved CLI authentication by default"; flags: `--json`
+(JSONL events), `--sandbox` (default read-only; `workspace-write`),
+`--output-schema`, `-o`, `--ephemeral`, `resume`, `-C`
+([non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), checked 2026-12-18).
+But OpenAI says "API keys are the right default for automation" and to use
+ChatGPT-managed auth "only if you specifically need to run as your Codex
+account"; the general Terms of Use forbid "Automatically or programmatically
+extracting data or Output" ([Terms of Use](https://openai.com/policies/terms-of-use/), updated 2026-01-16, checked 2026-12-18).
+No page says whether another app may launch the signed-in CLI. Verdict:
+**Unclear (ask vendor)**; prefer SIWC.
+
+- Plans: Codex is on Free and Go; Codex Cloud is not. Plus and Business
+  Standard have five-hour and weekly limits; Pro and Business Premium weekly
+  only. Data: Plus/Pro "Conversations may be used to improve models unless you
+  turn off training"; Business, Enterprise and Edu are not used by default
+  ([Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan), checked 2026-12-18).
+  Training use for Free and Go is not stated (unconfirmed).
+- **Never:** `--sandbox danger-full-access` ("only in a controlled
+  environment"); `--approve-for-me` (an automatic model review of approvals);
+  copying `auth.json` (OpenAI's CI guide does this for CI runners; AmericanAI
+  must not); setting `OPENAI_API_KEY`/`CODEX_API_KEY` in subscription mode.
+  Whether `--dangerously-bypass-approvals-and-sandbox` still exists is
+  unconfirmed; never pass it.
+- Approval hooks: app-server approval requests are not described on the pages
+  read (unconfirmed).
+
+### GitHub Copilot CLI
+
+- **Sign-in:** OAuth browser or device flow via `copilot login` or `/login`.
+  Precedence: `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, saved OAuth
+  token, then `gh auth token`; "An environment variable silently overrides a
+  stored OAuth token." The token is kept in Windows Credential Manager under
+  `copilot-cli` ([authenticate](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli), checked 2026-12-18).
+- **Plans:** "All plans include Copilot CLI and the Copilot app." Copilot Free
+  (free, AI-credit allowance not stated, Auto model only), Student (free), Pro
+  $10/month (1,500 AI credits), Pro+ $39 (7,000), Max $100 (20,000), Business
+  $19/seat, Enterprise $39/seat ([plans](https://docs.github.com/en/copilot/get-started/plans), checked 2026-12-18).
+  "AI credits are consumed based on the number of tokens processed"
+  ([about Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/copilot-cli/about-copilot-cli), checked 2026-12-18).
+- **Headless:** `copilot -p "<task>"`, `-s` for clean output, `--allow-tool`,
+  `--allow-url`, `--no-ask-user`, `--assisted-approval`
+  ([run programmatically](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically), checked 2026-12-18).
+  `--deny-tool` blocks a tool; "Deny rules always take precedence over allow
+  rules, even when `--allow-all` is set"
+  ([allowing tools](https://docs.github.com/en/copilot/how-tos/copilot-cli/allowing-tools), checked 2026-12-18).
+  A JSON output flag is not on those pages (unconfirmed); the SDK speaks
+  JSON-RPC to the CLI.
+- **Launching from another app:** GitHub's **Copilot SDK** manages the CLI
+  process for you. Its default auth "is the default authentication method when
+  running the Copilot CLI interactively" and uses the stored credentials; the
+  OAuth App method lists "SaaS applications building on top of Copilot" and
+  "Any multi-user application where you need to make requests on behalf of
+  different users". A Copilot subscription is required
+  ([SDK authentication](https://docs.github.com/en/copilot/how-tos/copilot-sdk/auth/authenticate), checked 2026-12-18).
+- **Terms:** Free and Pro users are governed by "Section J (AI Features) of the
+  GitHub Terms of Service" ([additional products terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features), effective 2026-08-27, checked 2026-12-18).
+  No clause forbids app use; the API terms say "You may not share API tokens to
+  exceed GitHub's rate limitations" ([GitHub ToS](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service), effective 2026-04-27, checked 2026-12-18).
+- **Data:** Inputs and outputs may be used for training "unless (a) you opt out
+  through your account settings" (ToS J.3).
+- **Never:** `--allow-all`, `--yolo`, `--allow-all-tools`, `--allow-all-paths`,
+  `--allow-all-urls` ("only use these options in an isolated environment");
+  `--assisted-approval` (model approves requests; use the owner queue instead).
+- **Hooks:** the CLI has hooks that "execute custom shell commands at key
+  points during agent execution"; whether a hook can deny a tool call is
+  unconfirmed.
+- **Login status:** `/user` in a session; no non-interactive status command
+  confirmed (unconfirmed).
+- **Verdict: Allowed.** Launch the owner's signed-in `copilot` (or use the SDK)
+  in the worktree with `--deny-tool` and narrow `--allow-tool` rules.
+
+### Qwen Code
+
+- **Free tier ended:** "The Qwen OAuth free tier was discontinued on
+  2026-04-15" ([auth docs shipped in @qwen-code/qwen-code 0.17.0](https://cdn.jsdelivr.net/npm/@qwen-code/qwen-code@0.17.0/bundled/qc-helper/docs/configuration/auth.md), checked 2026-12-18).
+- **Sign-in now:** "Qwen Account with Subscription" (Qwen OAuth) needs "an
+  active **Plus or Pro subscription**" (paid; prices not on the page,
+  unconfirmed). "OAuth cannot be configured with env vars alone"; for
+  non-interactive environments "where you cannot complete the browser sign-in
+  flow" use an API key ([authentication](https://qwenlm.github.io/qwen-code-docs/en/users/configuration/auth/), checked 2026-12-18).
+  Whether a cached OAuth login works in `-p` is unconfirmed.
+- **Headless:** `-p`, `--output-format json|stream-json`,
+  `--approval-mode plan|default|auto-edit|auto|yolo`, `--continue`, `--resume`
+  ([headless](https://qwenlm.github.io/qwen-code-docs/en/users/features/headless/), checked 2026-12-18).
+- **Never:** `--yolo`/`-y`, `--approval-mode yolo` or `auto`, and
+  `QWEN_CODE_SUPPRESS_YOLO_WARNING`. `--yolo` "does not enable a sandbox".
+- **Alibaba Coding Plan** (Pro $50/month; 6,000 requests per 5 hours): "can only
+  be used in coding tools"; API calls for "automated scripts or custom
+  application backends" and non-interactive batch calls are prohibited, and
+  breaches may mean "suspension of the subscription or blocking of the API Key"
+  ([Coding Plan](https://www.alibabacloud.com/help/en/model-studio/coding-plan), checked 2026-12-18). **Not allowed** for unattended employees.
+- Terms for the Qwen account subscription, data use, login-status command:
+  unconfirmed.
+- **Verdict: Unclear (ask vendor).**
+
+### Kimi Code CLI (Moonshot)
+
+- **Sign-in:** `kimi login` uses "the RFC 8628 device-code flow, without entering
+  the TUI"; `/login` in the TUI. No logout or status command documented;
+  `/usage` shows "quota and membership status"
+  ([kimi command](https://www.kimi.com/code/docs/en/kimi-code-cli/reference/kimi-command.html), [FAQ](https://www.kimi.com/en/help/kimi-code/faq), checked 2026-12-18).
+- **Plans:** Kimi Code is a Kimi membership benefit, "Plus and above" on new
+  plans; billed monthly or yearly (paid); prices not on the pages
+  ([membership guide](https://www.kimi.com/help/kimi-code/membership-guide), [benefits](https://www.kimi.com/en-cn/help/kimi-code/benefits), checked 2026-12-18).
+  Limits: rolling 5-hour window plus a monthly cap; "All logged-in devices and
+  API Keys share the same quota."
+- **Headless:** `kimi -p`, `--output-format text|stream-json`,
+  `--session`/`--continue`, and `kimi acp` (JSON-RPC over stdio).
+- **Never:** `--yolo`/`-y` and its hidden aliases `--yes`/`--auto-approve`, and
+  `--auto` ("everything runs and is decided automatically").
+- **Terms:** Kimi says the membership is "fully compatible" with Kimi Code CLI,
+  Claude Code, VS Code and other agent tools, and members may create up to 5
+  keys for third-party coding agents. "Tampering with the client identifier
+  (User-Agent) will be considered a violation and may result in suspension of
+  membership benefits." No rule on automation found; the full Terms of Service
+  and data use were not read (unconfirmed).
+- **Verdict: Unclear (ask vendor)** for AmericanAI launching the signed-in CLI;
+  AmericanAI must never change the CLI's User-Agent.
+
+### Grok Build CLI (formerly Cursor CLI)
+
+- **Cursor became Grok Build.** `cursor.com/docs/cli/headless` now redirects
+  (308) to `docs.grok.com`; `cursor.com/cli` shows "Cursor is now Grok Build"
+  and installs from `x.ai` ([cursor.com/cli](https://cursor.com/cli), checked 2026-12-18).
+  `cursor-agent` compatibility after the move is unconfirmed.
+- **Sign-in:** `grok login` (browser OIDC) or `grok login --device-auth`; API key
+  `XAI_API_KEY` for scripts; precedence `model.api_key`, `model.env_key`, session
+  token, `XAI_API_KEY` ([authentication](https://docs.grok.com/build/enterprise#authentication), checked 2026-12-18).
+  No status or logout command documented (`grok inspect` shows the login
+  policy).
+- **Plans:** "The X Subscription brings together Grok, Grok Build, and X": Free
+  $0 ("Limited"), Plus $8, Premium $30, Super $100, Ultra $200 per month
+  ([pricing](https://docs.grok.com/x-subscription/pricing), checked 2026-12-18).
+  Whether the Free plan covers Grok Build CLI is unconfirmed (the May 2026
+  launch said "all SuperGrok and X Premium Plus subscribers").
+- **Headless:** `grok -p`/`--single`, `--output-format plain|json|streaming-json`,
+  ACP; use `--no-auto-update` in automation
+  ([headless scripting](https://docs.grok.com/build/cli/headless-scripting), checked 2026-12-18).
+- **Launching from another app:** "Headless mode (`-p`) allows easily running
+  agents inside scripts and automations." "Grok Build also provides full ACP
+  support to build your own bots and agent orchestration apps"
+  ([Introducing Grok Build](https://grok.com/news/grok-build-cli), 2026-05-25, checked 2026-12-18).
+- **Never:** `--always-approve`.
+- **Terms and data use:** xAI's terms page refused automated fetching (403):
+  unconfirmed.
+- **Verdict: Allowed per vendor docs** (orchestration apps named); read xAI's
+  terms before shipping.
+
+### Kiro CLI (formerly Amazon Q Developer CLI)
+
+- The Q CLI "has become the Kiro CLI" (2025-11-17); Amazon Q Developer IDE
+  plugins and paid subscriptions end 2027-04-30
+  ([Kiro migration guide](https://kiro.dev/docs/upgrade-guides/migrating-from-q/), [AWS announcement](https://aws.amazon.com/blogs/devops/amazon-q-developer-end-of-support-announcement/), checked 2026-12-18 via search summary).
+- **Plans:** Free $0 (50 credits/month), Pro $20 (1,000), Pro+ $40 (2,000), Power
+  $200 (10,000); individuals sign in "with social login or AWS Builder ID"
+  ([pricing](https://kiro.dev/pricing/), checked 2026-12-18).
+- **Headless:** `kiro-cli chat --no-interactive "<task>"`,
+  `--trust-tools=<ids>`, `--output-format stream-json`. Auth: "a stored login or
+  an API key set as the `KIRO_API_KEY` environment variable"; "When a stored
+  login is active, it takes precedence over `KIRO_API_KEY`". "API key
+  authentication is only available for Kiro Pro, Pro+, Pro Max, and Power
+  subscribers" ([headless](https://kiro.dev/docs/cli/headless/), checked 2026-12-18).
+  So a Free user can run headless only with a stored login.
+- **Never:** `--trust-all-tools`.
+- **Data:** Free and individual subscribers (social login or Builder ID): content
+  may be used for service improvement unless the user opts out; in the CLI the
+  setting is `codeWhisperer.shareCodeWhispererContentWithAWS`
+  ([data protection](https://kiro.dev/docs/privacy-and-security/data-protection/), checked 2026-12-18 via search summary).
+- Login-status command and terms for third-party launching: unconfirmed.
+- **Verdict: Unclear (ask vendor).** Headless with a stored login is documented
+  for the user's own programmatic use; ask AWS before AmericanAI launches it.
+
+### OpenCode
+
+- Open-source agent. Account logins via `/connect`: **OpenAI** ("Sign in with
+  ChatGPT ... Use a ChatGPT Plus or Pro plan instead of an OpenAI API key"),
+  **Claude Agent** (runs local Claude Code; "Use your Claude plan or another
+  Claude Code login"), **GitHub Copilot** (device OAuth), **OpenCode Go** (paid
+  subscription), **Google AI Ultra** (pilot; requests follow Google's Unpaid
+  Services Terms, and Google "may use prompts, code, tool calls, and responses
+  to improve its models") ([providers](https://opencode.ai/docs/providers/), checked 2026-12-18).
+- OpenAI lists OpenCode among SIWC open-source integrations
+  ([learn.chatgpt.com](https://learn.chatgpt.com/docs/sign-in-with-chatgpt)); Google lists it as an
+  eligible Ultra app ([Google blog](https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-ultra-eligible-coding-agents/)).
+- **Headless:** `opencode run` "to submit a prompt without opening the
+  interactive interface" ([CLI](https://opencode.ai/docs/cli/), checked 2026-12-18);
+  `--format json` and `--auto` per a search summary of the CLI reference
+  (unconfirmed).
+- **Permissions:** rules with effect `allow|deny|ask`; "If no rule matches,
+  OpenCode uses `ask`", but every agent's base policy allows `*` on `*`, so
+  AmericanAI must pass explicit deny-by-default rules (for example via
+  `OPENCODE_PERMISSION`); "Non-interactive clients must decide how to handle
+  approval requests" ([permissions](https://opencode.ai/docs/permissions/), checked 2026-12-18).
+- **Never:** `--auto`; OpenCode's default permissive policy.
+- **Verdict: Unclear.** Each provider's terms decide. SIWC forbids
+  "general-purpose API access for other tools", so OpenCode must get whole
+  tasks, never act as AmericanAI's model proxy.
+
+### Z.ai GLM Coding Plan (re-checked) and ZCode
+
+- Terms: the quota "is only used within" officially supported tools; "You shall
+  not use the GLM Coding Plan quota for general-purpose API access"; not for
+  "directly invoking model APIs from your own applications, bots, websites,
+  SaaS products" without a written agreement; action on suspected "bulk or
+  automated usage on behalf of others"; usage via "SDK-based access or other
+  third-party integrations" may restrict benefits; "licensed only to the
+  individual natural person" ([subscription terms](https://docs.z.ai/legal-agreement/subscription-terms), no date shown, checked 2026-12-18).
+- **ZCode** is Z.ai's desktop app ("Login with Browser" or API key); no headless
+  mode documented; a 5-day free Start Plan exists
+  ([ZCode configuration](https://zcode.z.ai/en/docs/configuration), checked 2026-12-18).
+- **Verdict: Not allowed** (unchanged).
+
+### Google AI Ultra in eligible coding agents (pilot)
+
+- From 2026-12-09 "through January 9, 2027", personal Google AI Ultra
+  subscribers get "a separate monthly allowance" in Amp, fx from Vercel, Hermes
+  Agent, omp, OpenClaw, OpenCode and Pi. "Only connect your Google AI Ultra plan
+  to officially listed eligible apps"; reusing an Antigravity login in a
+  third-party app "remains against Antigravity's Terms of Service"
+  ([Google blog](https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-ultra-eligible-coding-agents/), checked 2026-12-18).
+- How a developer applies for a later cohort is not on Google's pages (a forum
+  thread mentions `ai.dev/connect`; unconfirmed).
+- **Verdict: Not allowed** for AmericanAI today. Recheck after 2027-01-09.
+
+### Jules (Google)
+
+- Cloud coding agent on Google VMs working on GitHub repos. REST API at
+  `https://jules.googleapis.com/v1alpha`; "Get your API key from
+  jules.google.com/settings" ([API overview](https://jules.google/docs/api/reference/overview/), checked 2026-12-18).
+- Limits: Jules 15 tasks/day, 3 concurrent; Jules in Pro 100/15 (Google AI Pro);
+  Jules in Ultra 300/60 ([usage limits](https://jules.google/docs/usage-limits/), checked 2026-12-18).
+  Whether the base plan is free, whether API use counts, and data use:
+  unconfirmed.
+- **Verdict: Allowed** (official API with an account key). Low priority: work
+  runs in Google's cloud, not in AmericanAI's worktrees.
+
+### What changes for AmericanAI
+
+- **Build now:** Copilot CLI as an external runtime (subscription mode,
+  `--deny-tool` defaults, approvals from the owner queue). Apply to OpenAI as a
+  SIWC private client.
+- **After OpenAI approves:** a "Continue with ChatGPT" provider using OpenAI's
+  flow and `codex app-server`, with tokens in Credential Manager and express
+  consent for background runs.
+- **Ask vendors in writing:** OpenAI (launching a signed-in `codex exec`), Qwen,
+  Moonshot (Kimi), AWS (Kiro), xAI (confirm terms).
+- **Never:** Z.ai Coding Plan or Alibaba Coding Plan in AmericanAI's own
+  employees; Google AI Ultra until AmericanAI is listed; any `--yolo`-style flag
+  listed above.
+
+## Free keys
+
+For a guided "Get a free key" flow. "Free" here means: creating the key costs
+nothing and some usage is free with no purchase. Trials that expire are marked
+as trials. Checked 2026-12-18.
+
+| Vendor | Free? | Free limits | Data use on the free tier | Create-key page |
+|---|---|---|---|---|
+| **Google AI Studio (Gemini API)** | Yes, on listed models (e.g. Gemini 4 Hydrogen, Gemini 3.8 Flash, 3.5 Flash-Lite); not on Gemini 4 Carbon/Neon or image models ([pricing](https://aistudio.google.com/docs/pricing)) | Per model and **per project**, reset at midnight Pacific ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)); exact free RPD per text model unconfirmed | "Used to improve our products": **Yes** for every free-tier model ([pricing](https://aistudio.google.com/docs/pricing)) | <https://aistudio.google.com/apikey> ([API key docs](https://aistudio.google.com/docs/api-key)); imported projects may need verification for the free tier |
+| **OpenRouter** (`:free` models) | Yes | 20 requests/min; **50/day** with under 10 credits ever bought, 1,000/day with 10+ ([limits](https://openrouter.ai/docs/api/reference/limits)) | Separate account switch for free models that may train; providers that log are used only if it is on; some free models say prompts "may be logged ... and used to improve the model" ([privacy, via search summary](https://openrouter.ai/docs/guides/privacy/data-collection)) | `https://openrouter.ai/settings/keys` (unconfirmed; the quickstart does not show it) |
+| **Groq** | Yes, a Free plan ("Upgrade to Developer plan to access higher limits") ([rate limits](https://console.groq.com/docs/rate-limits)) | Shown per organisation in console settings; free numbers unconfirmed | Inference not retained by default; inputs/outputs may be logged up to 30 days for troubleshooting or abuse ([your data, via search summary](https://console.groq.com/docs/your-data)); training: not stated (unconfirmed) | <https://console.groq.com/keys> ([quickstart](https://console.groq.com/docs/quickstart)) |
+| **Cerebras** | **Trial only**: $5 credits that "expire 30 days" after grant ([rate limits](https://inference-docs.cerebras.ai/support/rate-limits)) | e.g. `gpt-oss-120b` 5 RPM, 1M tokens/day | Unconfirmed | <https://cloud.cerebras.ai> → API Keys ([quickstart](https://inference-docs.cerebras.ai/quickstart)) |
+| **Cloudflare Workers AI** | Yes | "10,000 Neurons per day" on Workers Free ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)) | Cloudflare does not train on Customer Content; standard inference not retained ([data usage, via search summary](https://developers.cloudflare.com/workers-ai/platform/data-usage/)) | Dashboard → Workers AI → "Use REST API" → "Create a Workers AI API Token"; needs the account ID too ([REST API get started](https://developers.cloudflare.com/workers-ai/get-started/rest-api/), via search summary) |
+| **Cohere** | **Trial key** (free) | Chat 20 RPM; 1,000 calls/month per older docs (current figure unconfirmed) | Unconfirmed. Trial keys "are not permitted to be used for production or commercial purposes" ([pricing, via search summary](https://cohere.com/pricing)) | `https://dashboard.cohere.com/api-keys` (unconfirmed) |
+| **NVIDIA build.nvidia.com** | Trial credits (unconfirmed on official docs) | Forum reports: 1,000 credits at sign-up, 40 RPM (community, unconfirmed) | Unconfirmed | <https://build.nvidia.com> (unconfirmed) |
+| **Mistral** | **No.** Free mode has "no API usage"; requests "fail with HTTP status 402 (code 2314)" ([usage limits](https://docs.mistral.ai/admin/billing-usage/usage-limits)) | n/a | n/a | Do not offer in the free flow; Pro/Team include API usage (paid) |
+| **Hugging Face Inference Providers** | **No.** Free users get no monthly credits; PRO ($2/month credits) is paid ([pricing](https://huggingface.co/docs/inference-providers/pricing)) | n/a | n/a | Do not offer as free |
+| **GitHub Models** | **Gone.** "As of July 30, 2026, GitHub Models has been fully retired" ([docs](https://docs.github.com/en/github-models/use-github-models/prototyping-with-ai-models)) | n/a | n/a | Remove from any list |
+
+Recommendations for the guided flow:
+
+- Offer **Google AI Studio**, **OpenRouter free models**, **Groq** and
+  **Cloudflare Workers AI** as free keys; show **Cerebras** and **Cohere** as
+  trials. Never show Mistral, Hugging Face or GitHub Models as free.
+- Show the data notice next to each: Google free tier and OpenRouter free models
+  may train on prompts; Cloudflare says it does not.
+- Open the vendor's own create-key page in the owner's browser; the owner pastes
+  the key into AmericanAI (stored in Credential Manager). AmericanAI never
+  signs up or creates keys for the owner.
+- Free tiers change without notice; treat every free limit as "subject to
+  change" and handle 429s as limits, not errors to retry around.
