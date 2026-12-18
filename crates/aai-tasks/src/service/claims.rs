@@ -44,12 +44,19 @@ impl TaskService {
     /// A lost claim changes nothing and returns
     /// [`TaskError::ClaimRejected`] naming the current holder and status.
     /// The history entry is attributed to the employee unless this handle
-    /// acts as someone else.
+    /// acts as someone else. A handle acting as an employee may only claim
+    /// for that same employee.
     pub async fn claim(&self, task: TaskId, employee: EmployeeId) -> Result<Claim, TaskError> {
-        let svc = if self.actor() == Actor::System {
-            self.acting_as(Actor::Employee(employee))
-        } else {
-            self.clone()
+        let svc = match self.actor() {
+            Actor::System => self.acting_as(Actor::Employee(employee)),
+            // An employee claims for themselves only: taking work on someone
+            // else's behalf is an assignment, which is a manager's decision.
+            Actor::Employee(e) if e != employee => {
+                return Err(TaskError::NotAuthorised(format!(
+                    "employee {e} may not claim task {task} for employee {employee}: a claim is made by the worker themselves"
+                )));
+            }
+            Actor::Employee(_) | Actor::Owner => self.clone(),
         };
         let _guard = svc.lock().await;
         let before = svc.require_task(task).await?;

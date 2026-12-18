@@ -591,8 +591,10 @@ impl TaskRecordResult {
             "Hand in the outcome of one of your tasks for review: a summary, the deliverables, what changed, how you checked \
              it (one entry per acceptance criterion where you can), and follow-up work you noticed. This documents your \
              work; it does NOT verify acceptance criteria or complete the task - criteria are verified only by evidence \
-             recorded by reviewers or tests. Recording again replaces your previous summary, deliverables and report \
-             (evidence already recorded by reviewers is kept).",
+             recorded by reviewers or tests. Recording again merges into your previous result: the summary and every \
+             field you fill in replace the previous value, and deliverables, evidence, what_changed or follow_ups you \
+             leave out or send empty keep their previous values. You cannot add verification evidence: your evidence \
+             entries are stored as unverified claims in the report, and evidence recorded by reviewers or tests is always kept.",
             json!({
                 "type": "object",
                 "required": ["summary"],
@@ -694,8 +696,12 @@ impl Tool for TaskRecordResult {
             .collect::<Result<_, ToolError>>()?;
 
         // Keep what the employee cannot author: evidence (the verification
-        // input), test results and failure details recorded by others.
+        // input), test results and failure details recorded by others. The
+        // engine merges deliverables (empty keeps the stored ones); the report
+        // is merged here the same way, list by list.
         let previous = task.result.clone().unwrap_or_default();
+        let report = previous.completion_report.unwrap_or_default();
+        let or_previous = |new: Vec<String>, old: Vec<String>| if new.is_empty() { old } else { new };
         let summary = str_arg(&args, "summary")?.trim().to_string();
         let result = TaskResult {
             summary: summary.clone(),
@@ -705,9 +711,9 @@ impl Tool for TaskRecordResult {
             failure: previous.failure,
             completion_report: Some(CompletionReport {
                 summary,
-                what_changed: str_list(&args, "what_changed"),
-                how_verified,
-                follow_ups: str_list(&args, "follow_ups"),
+                what_changed: or_previous(str_list(&args, "what_changed"), report.what_changed),
+                how_verified: or_previous(how_verified, report.how_verified),
+                follow_ups: or_previous(str_list(&args, "follow_ups"), report.follow_ups),
             }),
         };
         let updated = self
@@ -882,7 +888,7 @@ impl Tool for TaskPropose {
         let mut notice = String::new();
         if let Some(comms) = &self.s.comms {
             let posted = async {
-                let channel = comms.task_channel_in(created.id, Some(run.company)).await?;
+                let channel = comms.task_channel_for(created.id, run.company).await?;
                 let mut msg = NewMessage::chat(
                     channel.id,
                     Participant::Employee(run.employee.id),
@@ -1012,7 +1018,7 @@ impl Tool for TaskComment {
         // Create the discussion with its company recorded (comment_on_task alone would not).
         let channel = self
             .comms
-            .task_channel_in(task.id, Some(run.company))
+            .task_channel_for(task.id, run.company)
             .await
             .map_err(comms_error)?;
         let mut msg = NewMessage::structured(

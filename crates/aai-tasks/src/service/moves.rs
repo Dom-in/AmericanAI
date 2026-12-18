@@ -203,6 +203,11 @@ impl TaskService {
             )));
         };
         let to = target.status;
+        if to == from {
+            self.contributor(&task, "move")?;
+        } else {
+            self.check_status_change(&task, to)?;
+        }
 
         if to == from {
             let same_place = task.custom_status == target.custom

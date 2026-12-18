@@ -121,6 +121,10 @@ impl TaskService {
     ///
     /// Every status change, cascades included, is written to the status
     /// history together with this handle's actor.
+    ///
+    /// An employee may only move a task assigned to them or one they are the
+    /// responsible manager of, and only in that capacity (see
+    /// `results::may_change_status`); anything else is `NotAuthorised`.
     pub async fn transition(
         &self,
         id: TaskId,
@@ -143,6 +147,7 @@ impl TaskService {
         if !from.can_transition_to(to) {
             return Err(TaskError::InvalidTransition { from, to });
         }
+        self.check_status_change(&task, to)?;
         let reason = request
             .reason
             .map(|r| r.trim().to_string())

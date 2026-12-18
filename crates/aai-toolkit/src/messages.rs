@@ -576,13 +576,8 @@ impl Tool for MessageEscalate {
                 None => run.task.as_ref().map(|t| t.id),
             }
         };
-        if let Some(t) = task {
-            // Make sure the discussion records its company before the service creates it.
-            self.comms
-                .task_channel_in(t, Some(run.company))
-                .await
-                .map_err(comms_error)?;
-        }
+        // `escalate` creates the task's discussion under the escalating
+        // employee's company and refuses a task of another company.
         let posted = self
             .comms
             .escalate(run.employee.id, str_arg(&args, "reason")?, task)

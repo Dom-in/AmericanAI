@@ -78,6 +78,11 @@ impl TaskService {
     /// remembers its status, reason, phase and custom column; time tracking
     /// stops for it. A pause is never lifted automatically and it only covers
     /// tasks that exist now: tasks created later are not paused.
+    ///
+    /// An employee may only pause a single task (with its subtasks), and
+    /// only as the responsible manager, not the assignee, of every task the
+    /// pause would hold; otherwise nothing is paused and `NotAuthorised` is
+    /// returned. The same applies to [`Self::resume_tasks`].
     pub async fn pause_tasks(
         &self,
         scope: PauseScope,
@@ -87,6 +92,14 @@ impl TaskService {
         let svc = self.acting_as(actor);
         let reason = Some(reason.into().trim().to_string()).filter(|r| !r.is_empty());
         let _guard = svc.lock().await;
+        if svc.actor().employee().is_some() {
+            let tasks = svc.employee_scope(scope).await?;
+            for task in tasks.iter().filter(|t| {
+                !t.status.is_terminal() && !matches!(t.status, TaskStatus::Paused | TaskStatus::Failed)
+            }) {
+                svc.check_status_change(task, TaskStatus::Paused)?;
+            }
+        }
         let mut outcome = PauseOutcome {
             scope,
             paused: Vec::new(),
@@ -127,6 +140,16 @@ impl TaskService {
     ) -> Result<ResumeOutcome, TaskError> {
         let svc = self.acting_as(actor);
         let _guard = svc.lock().await;
+        if svc.actor().employee().is_some() {
+            let tasks = svc.employee_scope(scope).await?;
+            for task in tasks.iter().filter(|t| {
+                t.status == TaskStatus::Paused
+                    && t.pause.as_ref().is_none_or(|p| scope.lifts(p.scope))
+            }) {
+                let to = task.pause.as_ref().map_or(TaskStatus::Planned, |p| p.from);
+                svc.check_status_change(task, to)?;
+            }
+        }
         let mut outcome = ResumeOutcome {
             scope,
             resumed: Vec::new(),
@@ -227,6 +250,21 @@ impl TaskService {
     }
 
     /// The tasks a scope covers, oldest first. Fails if the scope's subject does not exist.
+    /// The tasks of a scope an employee asks to pause or resume. Employees
+    /// act on single tasks (and their subtasks) only; wider holds are the
+    /// owner's. Each task that would change is then checked separately, so a
+    /// refusal changes nothing.
+    async fn employee_scope(&self, scope: PauseScope) -> Result<Vec<Task>, TaskError> {
+        match scope {
+            PauseScope::Task(_) => self.tasks_in_scope(scope).await,
+            _ => Err(TaskError::NotAuthorised(format!(
+                "{} may only pause or resume single tasks, not a whole {}",
+                self.actor(),
+                scope_kind(scope)
+            ))),
+        }
+    }
+
     async fn tasks_in_scope(&self, scope: PauseScope) -> Result<Vec<Task>, TaskError> {
         match scope {
             PauseScope::Task(id) => {
@@ -262,5 +300,14 @@ impl TaskService {
                 Ok(self.tasks().list(&TaskFilter::company(id)).await?)
             }
         }
+    }
+}
+
+fn scope_kind(scope: PauseScope) -> &'static str {
+    match scope {
+        PauseScope::Task(_) => "task",
+        PauseScope::Project(_) => "project",
+        PauseScope::Department(_) => "department",
+        PauseScope::Company(_) => "company",
     }
 }

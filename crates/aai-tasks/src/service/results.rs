@@ -11,12 +11,20 @@
 //!   alter it: only its responsible manager (acting as reviewer, and only when
 //!   not also the assignee), the owner or the system can;
 //! * recording a result merges: evidence already stored is never dropped by a
-//!   later recording, except that an author may revise their own verdict.
+//!   later recording, except that an author may revise their own verdict;
+//! * status changes follow the same split ([`may_change_status`]): the
+//!   assignee moves their own work along (start, submit for review or
+//!   testing, block, report failure, hand it back), the responsible manager
+//!   who is not also the assignee makes the manager decisions (accept or
+//!   reject a review, cancel, triage, pause, reassign), and nobody else in
+//!   the company may change the task's status at all. Claiming a Ready task
+//!   from the pool is not a status change of this kind (see `claim`).
 
 use super::TaskService;
 use crate::actor::Actor;
 use crate::error::TaskError;
 use crate::model::{Evidence, Task, TaskResult};
+use crate::status::TaskStatus;
 use aai_core::id::EmployeeId;
 
 /// The capacity in which the acting handle contributes to a task.
@@ -51,6 +59,87 @@ impl TaskService {
                         task.title
                     )))
                 }
+            }
+        }
+    }
+}
+
+impl TaskService {
+    /// Whether this handle's actor may move `task` from its current status
+    /// to `to` (see [`may_change_status`]). The owner and the system always
+    /// may; the engine's own knock-on changes are not checked.
+    pub(crate) fn check_status_change(&self, task: &Task, to: TaskStatus) -> Result<(), TaskError> {
+        let who = self.contributor(task, "change the status of")?;
+        if may_change_status(who, task.status, to) {
+            return Ok(());
+        }
+        let (e, why) = match who {
+            Contributor::Worker(e) => (
+                e,
+                "it is assigned to them, and that decision belongs to its responsible manager or the owner",
+            ),
+            Contributor::Reviewer(e) => (
+                e,
+                "they are its responsible manager, and starting the work belongs to its assignee",
+            ),
+            Contributor::Authority => unreachable!("authority may make every status change"),
+        };
+        Err(TaskError::NotAuthorised(format!(
+            "employee {e} may not move task \"{}\" from {} to {to}: {why}",
+            task.title, task.status
+        )))
+    }
+
+    /// Whether this handle's actor may reassign `task` (assign, unassign).
+    /// Only the owner, the system and the task's responsible manager when
+    /// not also its assignee may.
+    pub(crate) fn check_reassign(&self, task: &Task) -> Result<(), TaskError> {
+        match self.contributor(task, "reassign")? {
+            Contributor::Authority | Contributor::Reviewer(_) => Ok(()),
+            Contributor::Worker(e) => Err(TaskError::NotAuthorised(format!(
+                "employee {e} may not reassign task \"{}\": it is assigned to them; reassigning is for its responsible manager or the owner",
+                task.title
+            ))),
+        }
+    }
+}
+
+/// The status changes each capacity may make, on top of the transition
+/// table (which is checked separately).
+///
+/// * [`Contributor::Authority`]: all of them.
+/// * [`Contributor::Worker`] (the assignee): start or resume their own work
+///   (to InProgress from Assigned, Ready, Waiting, Blocked or Testing), submit
+///   it for testing or review, complete it from InProgress or Testing (the
+///   evidence gate still decides, and a worker cannot add evidence), put it
+///   on Waiting/Blocked, report it Failed, and hand it back or lift their own
+///   hold (to Ready/Assigned from Assigned, InProgress, Waiting or Blocked).
+///   Never: anything out of Reviewing other than Waiting/Blocked/Failed (the
+///   review is the manager's), cancelling, pausing or resuming, triage back
+///   to Backlog/Planned, or retrying a failed task.
+/// * [`Contributor::Reviewer`] (the responsible manager who is not the
+///   assignee): every change except starting the work, i.e. moving to
+///   InProgress from anywhere but Reviewing or Testing (rejecting a review or
+///   a test run back to work) or Paused (resuming a hold).
+pub(crate) fn may_change_status(who: Contributor, from: TaskStatus, to: TaskStatus) -> bool {
+    use TaskStatus::*;
+    match who {
+        Contributor::Authority => true,
+        Contributor::Reviewer(_) => {
+            to != InProgress || matches!(from, Reviewing | Testing | Paused)
+        }
+        Contributor::Worker(_) => {
+            if from == Paused {
+                return false;
+            }
+            match to {
+                InProgress => matches!(from, Ready | Assigned | Waiting | Blocked | Testing),
+                Testing => from == InProgress,
+                Reviewing => matches!(from, InProgress | Testing),
+                Completed => matches!(from, InProgress | Testing),
+                Waiting | Blocked | Failed => true,
+                Ready | Assigned => matches!(from, Assigned | InProgress | Waiting | Blocked),
+                Backlog | Planned | Cancelled | Paused => false,
             }
         }
     }
@@ -166,6 +255,50 @@ mod tests {
             passed,
             verified_by: by,
             reference: None,
+        }
+    }
+
+    #[test]
+    fn status_rules_split_work_from_decisions() {
+        use TaskStatus::*;
+        let worker = Contributor::Worker(EmployeeId::new());
+        let reviewer = Contributor::Reviewer(EmployeeId::new());
+        for (from, to) in [
+            (Assigned, InProgress),
+            (InProgress, Reviewing),
+            (InProgress, Testing),
+            (Testing, Reviewing),
+            (Testing, InProgress),
+            (InProgress, Blocked),
+            (Blocked, InProgress),
+            (InProgress, Waiting),
+            (InProgress, Failed),
+            (InProgress, Ready),
+            (InProgress, Completed),
+        ] {
+            assert!(may_change_status(worker, from, to), "worker {from} -> {to}");
+        }
+        for (from, to) in [
+            (Reviewing, Completed),
+            (Reviewing, InProgress),
+            (Reviewing, Testing),
+            (InProgress, Cancelled),
+            (InProgress, Paused),
+            (Paused, InProgress),
+            (Failed, Ready),
+            (Ready, Backlog),
+            (Backlog, Planned),
+        ] {
+            assert!(!may_change_status(worker, from, to), "worker {from} -> {to}");
+            assert!(may_change_status(reviewer, from, to), "reviewer {from} -> {to}");
+        }
+        for from in [Ready, Assigned, Waiting, Blocked] {
+            assert!(!may_change_status(reviewer, from, InProgress), "reviewer {from} -> in_progress");
+        }
+        for from in TaskStatus::ALL {
+            for to in TaskStatus::ALL {
+                assert!(may_change_status(Contributor::Authority, from, to));
+            }
         }
     }
 

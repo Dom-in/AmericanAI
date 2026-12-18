@@ -235,6 +235,33 @@ async fn recording_a_result_never_verifies_criteria() {
     );
     assert_ne!(task.status, TaskStatus::Completed);
 
+    // Recording again merges: what is left out keeps its previous value.
+    let r = fx
+        .call(
+            &ctx,
+            "task.record_result",
+            json!({"summary": "Importer implemented, docs too", "follow_ups": ["support XLSX"]}),
+        )
+        .await;
+    ok(&r);
+    let result = fx.tasks.get_task(fx.task).await.unwrap().result.unwrap();
+    assert_eq!(result.summary, "Importer implemented, docs too");
+    assert_eq!(result.deliverables.len(), 1, "deliverables kept");
+    assert_eq!(result.evidence.len(), 1, "reviewer evidence kept");
+    let report = result.completion_report.unwrap();
+    assert_eq!(report.summary, "Importer implemented, docs too");
+    assert_eq!(report.what_changed, vec!["new importer module"]);
+    assert_eq!(report.how_verified.len(), 2);
+    assert_eq!(report.follow_ups, vec!["support XLSX"]);
+    let descriptor = fx
+        .registry
+        .descriptors()
+        .into_iter()
+        .find(|d| d.id == "task.record_result")
+        .unwrap();
+    assert!(descriptor.description.contains("merges"), "{}", descriptor.description);
+    assert!(descriptor.description.contains("cannot add verification evidence"));
+
     // Out-of-range criteria are rejected before anything is written.
     let r = fx
         .call(

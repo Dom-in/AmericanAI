@@ -579,7 +579,16 @@ async fn a_pause_is_never_lifted_automatically_and_scopes_nest() {
     let who = fx.add_employee("Ada").await;
     let dept = fx.add_department("Eng").await;
     let dep = fx.task("dep").await;
-    let held = fx.task_depending_on("held", &[dep.id]).await;
+    let held = fx
+        .svc
+        .create_task(NewTask {
+            dependencies: vec![dep.id],
+            // An employee may only pause a task they manage.
+            responsible_manager: Some(who),
+            ..fx.new_task("held")
+        })
+        .await
+        .unwrap();
     let in_dept = fx
         .svc
         .create_task(NewTask {

@@ -1,6 +1,7 @@
-use super::results::merge_result;
+use super::results::{Contributor, merge_result};
 use super::transitions::dependency_views;
 use super::{TaskService, required_text};
+use crate::actor::Actor;
 use crate::board::{ColumnKey, column_of};
 use crate::error::TaskError;
 use crate::graph::DependencyGraph;
@@ -214,6 +215,13 @@ impl TaskService {
             )));
         }
         self.require_company(new.company).await?;
+        if let Actor::Employee(e) = self.actor()
+            && new.responsible_manager == Some(e)
+        {
+            return Err(TaskError::NotAuthorised(format!(
+                "employee {e} may not name themselves responsible manager of a task they create: the manager reviews the work"
+            )));
+        }
 
         let mut project = new.project;
         let mut ancestors = Vec::new();
@@ -376,9 +384,34 @@ impl TaskService {
     /// frozen: changing their criteria afterwards would falsify what was
     /// verified. Only their filing (milestone, category, responsible manager)
     /// can still be changed, since that alters nothing about the work itself.
+    ///
+    /// An employee may only edit a task assigned to them or that they manage;
+    /// only the owner or the system may change who the responsible manager
+    /// is (it decides who reviews), and the assignee may not change the
+    /// spec (it holds the acceptance criteria their work is checked against).
     pub async fn update_task(&self, id: TaskId, patch: TaskPatch) -> Result<Task, TaskError> {
         let _guard = self.lock().await;
         let mut task = self.require_task(id).await?;
+        match self.contributor(&task, "edit")? {
+            Contributor::Authority => {}
+            Contributor::Reviewer(e) | Contributor::Worker(e)
+                if patch
+                    .responsible_manager
+                    .is_some_and(|m| m != task.responsible_manager) =>
+            {
+                return Err(TaskError::NotAuthorised(format!(
+                    "employee {e} may not change who manages task \"{}\": that is for the owner",
+                    task.title
+                )));
+            }
+            Contributor::Worker(e) if patch.spec.as_ref().is_some_and(|s| *s != task.spec) => {
+                return Err(TaskError::NotAuthorised(format!(
+                    "employee {e} works on task \"{}\" and may not change its spec or acceptance criteria",
+                    task.title
+                )));
+            }
+            Contributor::Reviewer(_) | Contributor::Worker(_) => {}
+        }
         let edits_content = patch.title.is_some()
             || patch.description.is_some()
             || patch.priority.is_some()
@@ -631,7 +664,8 @@ impl TaskService {
         self.require_task(task).await
     }
 
-    /// Give a task an owner.
+    /// Give a task an owner. An employee may only do this as the task's
+    /// responsible manager when not also its assignee.
     ///
     /// A Ready task becomes Assigned. A task that cannot start yet keeps its
     /// status and is merely earmarked: it becomes Assigned (not Ready) once its
@@ -645,6 +679,7 @@ impl TaskService {
                 t.title, t.status
             )));
         }
+        self.check_reassign(&t)?;
         if t.assignee == Some(employee) {
             return Ok(t);
         }
@@ -672,7 +707,8 @@ impl TaskService {
     }
 
     /// Remove a task's owner. Assigned or in-progress work returns to Ready
-    /// for the scheduler; other statuses are kept.
+    /// for the scheduler; other statuses are kept. Same authorization as
+    /// [`Self::assign`].
     pub async fn unassign(&self, task: TaskId) -> Result<Task, TaskError> {
         let _guard = self.lock().await;
         let mut t = self.require_task(task).await?;
@@ -682,6 +718,7 @@ impl TaskService {
                 t.title, t.status
             )));
         }
+        self.check_reassign(&t)?;
         let Some(previous) = t.assignee.take() else {
             return Ok(t);
         };
