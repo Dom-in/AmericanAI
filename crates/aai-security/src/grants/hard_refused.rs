@@ -46,8 +46,8 @@ use std::sync::LazyLock;
 mod text;
 
 use text::{
-    collect_strings, concatenates, glob_regex, joined, normalize, resolved_paths, short_name_of,
-    touches_app_data,
+    collect_strings, concatenates, glob_regex, joined, normalize, real_path, resolved_paths,
+    short_name_of, touches_app_data,
 };
 
 /// One entry of the hard-refused list.
@@ -202,17 +202,25 @@ pub fn hard_refusal(call: &CallScope, app_data_dir: Option<&str>) -> Option<Hard
 
     let mut markers: Vec<String> = APP_DATA_MARKERS.iter().map(|m| m.to_string()).collect();
     let mut data_dirs: Vec<String> = Vec::new();
-    if let Some(dir) = app_data_dir.map(normalize).filter(|d| d.len() > 3) {
-        let dir = dir.trim_end_matches('/').to_string();
-        markers.push(dir.clone());
-        data_dirs.push(dir);
+    // Each folder is matched both as given and in its real form, so a short
+    // name (`RUNNER~1`) on either side cannot hide the data folder.
+    if let Some(raw) = app_data_dir.filter(|d| normalize(d).len() > 3) {
+        for dir in std::iter::once(normalize(raw)).chain(real_path(raw)) {
+            let dir = dir.trim_end_matches('/').to_string();
+            if !markers.contains(&dir) {
+                markers.push(dir.clone());
+                data_dirs.push(dir);
+            }
+        }
     }
     if let Some(appdata) = std::env::var_os("APPDATA") {
-        data_dirs.push(format!(
-            "{}/{}",
-            normalize(&appdata.to_string_lossy()).trim_end_matches('/'),
-            APP_DATA_MARKERS[0]
-        ));
+        let appdata = appdata.to_string_lossy();
+        for base in std::iter::once(normalize(&appdata)).chain(real_path(&appdata)) {
+            let dir = format!("{}/{}", base.trim_end_matches('/'), APP_DATA_MARKERS[0]);
+            if !data_dirs.contains(&dir) {
+                data_dirs.push(dir);
+            }
+        }
     }
     let mentions_app_data = |t: &str| markers.iter().any(|m| touches_app_data(t, m));
     // A path naming the data folder in a form the literal markers miss: a

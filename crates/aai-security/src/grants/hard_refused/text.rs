@@ -75,10 +75,19 @@ pub(super) fn resolved_paths(token: &str, working_folder: &str) -> Vec<String> {
         format!("{}/{expanded}", working_folder.trim_end_matches('/'))
     };
     let mut out = vec![lexical(&full)];
-    if let Ok(real) = std::fs::canonicalize(&full) {
-        out.push(normalize(&real.to_string_lossy()));
+    if let Some(real) = real_path(&full) {
+        out.push(real);
     }
     out
+}
+
+/// The file system's own spelling of an existing path: 8.3 short names
+/// expanded, links followed, normalized and without the `//?/` prefix.
+/// `None` when the path does not exist.
+pub(super) fn real_path(path: &str) -> Option<String> {
+    let real = std::fs::canonicalize(path).ok()?;
+    let n = normalize(&real.to_string_lossy());
+    Some(n.strip_prefix("//?/").map(str::to_string).unwrap_or(n))
 }
 
 /// A glob segment (`com.american*`, `americ?n*.db`) as an anchored regex.

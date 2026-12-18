@@ -289,6 +289,37 @@ fn existing_short_names_are_resolved_before_matching() {
     );
 }
 
+/// The data folder given by its short name is still protected from a
+/// command that spells it out in full (and the other way round).
+#[cfg(windows)]
+#[test]
+fn a_short_data_folder_name_protects_the_long_form_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("Protected Data Folder");
+    std::fs::create_dir(&data).unwrap();
+    let out = std::process::Command::new("cmd")
+        .args(["/d", "/c", "for %I in (.) do @echo %~sI"])
+        .current_dir(&data)
+        .output()
+        .unwrap();
+    let short = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !short.contains('~') {
+        return; // 8.3 names are disabled on this volume.
+    }
+    let long = std::fs::canonicalize(&data).unwrap();
+    let long = long.to_string_lossy();
+    let long = long.trim_start_matches(r"\\?\");
+    for (given, named) in [(short.as_str(), long), (long, short.as_str())] {
+        let cmd = format!("rmdir /s /q \"{named}\"");
+        let c = call(ActionKind::Execute, json!({ "command": cmd }));
+        assert_eq!(
+            hard_refusal(&c, Some(given)).map(|h| h.id),
+            Some("delete_app_data"),
+            "data folder {given}, command {cmd}"
+        );
+    }
+}
+
 #[test]
 fn delegation_inherits_the_stricter_policy() {
     use ApprovalPolicy::*;
