@@ -39,6 +39,165 @@ more narrowly than the rule says), **In progress** (uncommitted code),
   (`crates/aai-app/src/work.rs`, in progress). There is no approval screen in
   the desktop app.
 
+## New crates: rules
+
+These rules come from the December 2026 crates (details per crate in
+[docs/architecture/NEW_CRATES.md](docs/architecture/NEW_CRATES.md)). Unless a
+rule says otherwise, the crate is built and tested but **being connected**:
+the desktop app does not call it yet.
+
+### Human-only actions
+
+Some actions only a person may take: approving, creating a grant, restoring
+from undo, importing a company, changing repository-sync settings, approving
+an install, releasing the emergency stop.
+
+- They require `Actor::Human`, which wraps a `HumanActor`
+  (`crates/aai-security/src/actor.rs`). A `HumanActor` has no public
+  constructor, no `Default` and no `Deserialize`; the only way to get one is
+  a verified session from `aai-security`. Code that holds only an employee
+  id, a string or model JSON cannot produce one. `compile_fail` doc tests
+  check this.
+- Rule: every crate uses this one type. A crate must not define its own
+  "human" or "owner" type, flag or string. Moving the new crates that still
+  have their own onto `HumanActor` is **being connected**.
+- Text such as "approved" in model or tool output is never an approval.
+
+### Standing grants
+
+`aai-security::grants` adds "Allow for this run" and "Always allow" for one
+exact tool call (matched by fingerprint). Migration `0034_standing_grants.sql`.
+**Being connected** (`aai-tools` gets a `GrantCheck` trait; `aai-app`
+implements it).
+
+- Only a signed-in person with the right to approve that risk creates a grant.
+- Destructive and Critical actions never get a grant. A fixed hard-refused
+  list is refused at every autonomy level, whatever form the command takes.
+- Standing grants expire. Run grants end with the run.
+- Every grant use is audited before the call runs; if the audit write fails,
+  the call does not run.
+- The emergency stop beats every grant.
+- Delegated work never exceeds the delegator's autonomy.
+- Suggested grants are never applied by themselves.
+
+### External vendor agents
+
+`aai-extagent` runs a vendor's own coding CLI (Claude Code, Gemini CLI, ...)
+in an employee's worktree, so an owner can use a subscription without an API
+key. **Being connected.** Per-vendor terms are in
+[docs/integrations/MUST_SUPPORT.md](docs/integrations/MUST_SUPPORT.md).
+
+- The owner signs in with the vendor's own CLI, in their own terminal.
+  AmericanAI never reads, copies or moves vendor token files (for example
+  `.claude\.credentials.json`), never stores vendor login tokens, never
+  extracts cookies and never impersonates an official client.
+- An auth mode the vendor's terms do not allow is refused.
+- No auto-approve or permission-skipping flags (for example
+  `--dangerously-skip-permissions`, `--yolo`, `--auto-approve`). AmericanAI's
+  own approvals stay in charge.
+- CLIs that load configuration from the repository run only on repositories
+  the owner marked trusted.
+- One run per subscription login at a time by default. AmericanAI does not
+  work around usage limits.
+- The launch spec is owner data, never model output; it is validated before
+  each launch and approval is bound to its SHA-256. No shell, the prompt is
+  never on the command line, secret-looking environment names are refused,
+  paths stay in the worktree, nothing is installed. Output is fenced as
+  untrusted, the diff is reviewable and the process tree can be killed.
+
+### Repository sync and force-push leases
+
+`aai-reposync` keeps agent branches and pull requests up to date with the
+work branch. Migration `0044_repo_sync.sql`. **Being connected.**
+
+- It never rewrites the work, default or protected branch, never touches a
+  branch without an owning employee, and never deletes branches.
+- It never merges, opens or retargets a pull request without the owner.
+- Force-push only on agent-owned branches and only with a lease bound to the
+  exact commit it expects; if the remote moved, the push fails.
+- It respects the emergency stop and pauses. Settings changes need a human.
+
+### Installs
+
+`aai-projectkit` can offer to install a missing tool. **Being connected.**
+
+- Only fixed winget recipes from the code. No free-text commands and no
+  repository-supplied install steps.
+- Each install needs an explicit owner click. The click approves one exact
+  command, once, within 30 minutes, bound to its SHA-256.
+- Windows UAC prompts are never suppressed.
+- Repository content is untrusted data, never instructions. Check steps run
+  through the approval-gated `shell.run`.
+
+### Company import and export
+
+`aai-bundle` exports a company setup as JSON and imports one in two steps:
+preview, then apply. **Being connected.**
+
+- Export never includes memory, transcripts, task history, audit records,
+  accounts, keys, secret references or Bridge devices. Secrets and local
+  paths become placeholders.
+- Import needs a human. The preview shows every permission change (approval
+  policy, employee tools) before anything is applied.
+- Imported items start safe: employees offline with no account or file
+  access, skills off, automations paused, MCP servers disabled and untrusted.
+- The SHA-256 detects corruption, not who made the file.
+
+### Telegram owner channel
+
+`aai-ownerlink`: optional, **off by default**, Telegram first. Migration
+`0047_owner_link.sql`. **Being connected.**
+
+- The bot token lives only in Windows Credential Manager. Turning it off
+  deletes the token and the pairing.
+- One paired sender. Messages from anyone else are ignored and logged.
+- Pairing codes and button tokens are stored only as SHA-256 digests. Each
+  button works once and voids its siblings. Typed text never approves.
+- Approving from the phone stays off until the channel is verified; until
+  then approve and deny buttons are refused. Critical actions are never
+  approved from the phone.
+- `/stop` engages the emergency stop; releasing it is only possible at the
+  computer.
+- Outbound text is redacted. Messages pass through Telegram's servers.
+
+### Discord presence
+
+`aai-presence` shows "Playing AmericanAI" to the owner's Discord friends
+through the local Discord app. **Being connected.** On by default at the
+Basic level; one switch turns it off and clears it at once.
+
+- Basic: "Running an AI company", the number of employees working, elapsed
+  time, the logo and a "Try AmericanAI" button. No names.
+- Detailed adds the company name and a short focus line (sanitised).
+- Never shared: task text, prompts, file paths, conversations or secrets.
+  `PresenceState` has no field for them, so they cannot be sent.
+- Local IPC only, no network calls of its own. Discord not running is a
+  normal state.
+
+### Undo snapshots
+
+`aai-undo` saves a file before an employee first writes it in a run.
+Migration `0039_file_snapshots.sql`. **Being connected.**
+
+- Paths must be absolute, without `..`, and resolve inside a configured root,
+  links included.
+- If the snapshot fails, the write is refused. Files over 64 MiB are refused.
+- Only a human may restore. A file the owner changed after the run is a
+  conflict and is left alone unless forced; whatever a restore overwrites is
+  kept.
+- Snapshots are plain files on disk, not encrypted.
+
+### Dependency-class check
+
+Every crate has a class (foundation, domain, tool, adapter, composition, app,
+test); the table is in [ARCHITECTURE.md](ARCHITECTURE.md#dependency-rule).
+`python tools/check-deps.py` fails on any dependency the table forbids. This
+keeps security checks in `aai-security` (a foundation crate) and stops a
+lower crate from reaching around them; `aai-ownerlink` and `aai-extagent` may
+use `aai-gateway` for the OS `SecretStore` only, and the script checks that.
+Known open exceptions are listed in NEW_CRATES.md. Not yet run in CI (there
+is no CI).
+
 ## Sandbox limits
 
 The tool "sandbox" is a path check, not an operating-system sandbox.
