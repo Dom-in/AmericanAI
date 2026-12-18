@@ -67,7 +67,7 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri -> ../../../target-release
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 12  # matches the pnpm used locally (12.16.x)
       - uses: actions/setup-node@v4
