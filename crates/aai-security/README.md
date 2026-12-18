@@ -44,9 +44,13 @@ let actor = session.actor();
 security.require(&actor, Action::CompanyDelete, &Resource::Company(id)).await?;
 ```
 
-`KeyProvider` is two methods (`get`, `set`) with the shape of
-`aai_gateway::secrets::SecretStore`; the adapter over Windows Credential
-Manager is a few lines in the command layer.
+`KeyProvider` is two methods (`get`, `set`). Production uses
+`SecretStoreKeyProvider` over the app's `aai_gateway::secrets::SecretStore`
+(Windows Credential Manager); it only accepts `security.*` entry names, so it
+cannot be used to read provider credentials. `MemoryKeyProvider` is tests only
+(`cfg(test)` or the `test-support` feature). Held-action approvals and
+permission grants go through `SecurityService::decide_approval` and
+`authorize_permission_grant`. Wiring: see `INTEGRATION.md`.
 
 ## Principals: why an agent cannot be a human
 

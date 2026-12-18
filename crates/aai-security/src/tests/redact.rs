@@ -379,7 +379,6 @@ fn name_classification() {
         "APIKey",
         "API_KEY",
         "x-api-key",
-        "key",
         "private_key",
         "authorization",
         "Authorization",
@@ -390,7 +389,11 @@ fn name_classification() {
         "auth",
         "bearer",
         "tokens",
-        "keys",
+        "api_keys",
+        "license_key",
+        "encryptionKey",
+        "SSH_KEY",
+        "hmac_key",
     ] {
         assert_eq!(sensitivity_of_name(name), Sensitivity::Text, "{name}");
     }
@@ -416,6 +419,16 @@ fn name_classification() {
         "session_id",
         "idempotency_key",
         "sort_key",
+        // A bare `key` names a lookup, not a credential.
+        "key",
+        "keys",
+        "Key",
+        "hotkey",
+        "object_key",
+        "dedupe_key",
+        "group_key",
+        "primary_key",
+        "partition_key",
         "",
         "pinned",
         "spin",
@@ -453,7 +466,7 @@ fn json_documents_are_redacted_by_field_name_and_by_value() {
             "api_key": "[redacted]",
             "apiKey": null,
             "token": "[redacted]",
-            "keys": "[redacted]",
+            "keys": ["k1", "k2"],
             "max_tokens": 4096,
             "token_count": 17,
             "public_key": "MFkwEwYHKoZIzj0CAQY",
@@ -747,4 +760,113 @@ fn entropy_heuristic_error_rates_are_as_documented() {
     // Lower-case hex secrets are invisible to the heuristic (stated limit).
     let hex_secrets = (0..200).filter(|_| flagged(&rng.string(HEX, 64))).count();
     assert_eq!(hex_secrets, 0);
+}
+
+/// `key` is the most common field name in ordinary documents (sort keys,
+/// lookups, map entries, idempotency keys). Redacting it by name destroys the
+/// audit trail's usefulness without protecting anything.
+#[test]
+fn bare_key_fields_are_not_redacted_by_name() {
+    let input = json!({
+        "key": "task_id",
+        "sort": [{ "key": "created_at", "dir": "asc" }, { "key": "priority", "dir": "desc" }],
+        "idempotency_key": "run-42-step-3",
+        "keys": ["company_id", "employee_id"],
+        "hotkey": "ctrl+shift+k",
+        "object_key": "reports/q3.pdf",
+        "dedupe_key": "invoice-2026-0017",
+        "primary_key": "id",
+        "partition_key": "company",
+        "group_key": "department",
+        "Key": "Escape",
+    });
+    assert_eq!(redact_json(&input), input);
+    for text in [
+        "key=task_id",
+        "sort by key: created_at",
+        "{\"key\": \"priority\"}",
+        "idempotency_key=run-42-step-3",
+    ] {
+        assert_eq!(redact(text), text, "must not be touched");
+    }
+}
+
+/// Credential-shaped names hide the value whatever it looks like, and
+/// credential-shaped values are hidden whatever the field is called.
+#[test]
+fn credential_names_and_values_are_redacted() {
+    let sk_short = format!("sk-{}", "a1B2c3D4e5F6g7H8i9J0k1L2"); // 24 unbroken alnum
+    let bearer = format!("Bearer {}", "abcDEF123.ghiJKL456-mno");
+    let pem = format!(
+        "-----BEGIN RSA {} KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA {} KEY-----",
+        "PRIVATE", "PRIVATE"
+    );
+    let input = json!({
+        "api_key": "abc123",
+        "x-api-key": "abc123",
+        "client_secret": "s",
+        "password": 1234,
+        "token": "t",
+        "Authorization": "Basic Zm9vOmJhcg",
+        "cookie": "sid=abc",
+        "set-cookie": "sid=abc; HttpOnly",
+        "private_key": "-",
+        "license_key": "ABCD-EFGH",
+        "encryption_key": "k",
+        "key": sk_short.clone(),
+        "keys": [bearer.clone(), "plain"],
+        "note": format!("pasted {pem} by mistake"),
+        "headers": [
+            { "name": "Authorization", "value": "short" },
+            { "name": "Accept", "value": "application/json" },
+        ],
+        "env": [
+            { "key": "OPENAI_API_KEY", "value": "abc" },
+            { "key": "RUST_LOG", "value": "info" },
+        ],
+    });
+    let out = redact_json(&input);
+    let r = REDACTED;
+    assert_eq!(
+        out,
+        json!({
+            "api_key": r,
+            "x-api-key": r,
+            "client_secret": r,
+            "password": r,
+            "token": r,
+            "Authorization": r,
+            "cookie": r,
+            "set-cookie": r,
+            "private_key": r,
+            "license_key": r,
+            "encryption_key": r,
+            "key": r,
+            "keys": [format!("Bearer {r}"), "plain"],
+            "note": format!("pasted {r} by mistake"),
+            "headers": [
+                { "name": "Authorization", "value": r },
+                { "name": "Accept", "value": "application/json" },
+            ],
+            "env": [
+                { "key": "OPENAI_API_KEY", "value": r },
+                { "key": "RUST_LOG", "value": "info" },
+            ],
+        })
+    );
+    let text = out.to_string();
+    for leaked in [
+        sk_short.as_str(),
+        "abcDEF123",
+        "MIIEowIBAAKCAQEA",
+        "Zm9vOmJhcg",
+    ] {
+        assert!(!text.contains(leaked), "{leaked} survived: {text}");
+    }
+    // A short unbroken sk- key in free text, and hyphenated prose that is not one.
+    assert_eq!(
+        redact(&format!("use {sk_short} here")),
+        format!("use {r} here")
+    );
+    assert_eq!(redact("sk-learn-is-a-library"), "sk-learn-is-a-library");
 }

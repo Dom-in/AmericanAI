@@ -16,6 +16,7 @@
 //! The README states the threat model and, just as important, its limits.
 
 pub mod actor;
+pub mod approvals;
 pub mod audit;
 pub mod authority;
 pub mod authz;
@@ -38,6 +39,7 @@ mod users_api;
 mod tests;
 
 pub use actor::{Actor, ActorKind, ActorRef, AuthStrength, HumanActor};
+pub use approvals::{ApprovalDecision, ApproverRequirement, HeldAction, PermissionGrant, Verdict};
 pub use audit::{
     AnchorStatus, AuditEntry, AuditLog, AuditOutcome, AuditPage, AuditQuery, AuditRecord,
     BreakKind, ChainBreak, ChainReport, SealedSegment, SegmentInfo, verify_segment_export,
@@ -47,7 +49,11 @@ pub use authz::{Action, Cell, Decision, MATRIX, Resource, Row, authorize};
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use error::{SecurityError, SecurityResult};
 pub use ids::{AuditId, SegmentId, SessionId, UserId};
-pub use keys::{AUDIT_ANCHOR_NAME, AUDIT_KEY_NAME, KeyError, KeyProvider, MemoryKeyProvider};
+#[cfg(any(test, feature = "test-support"))]
+pub use keys::MemoryKeyProvider;
+pub use keys::{
+    AUDIT_ANCHOR_NAME, AUDIT_KEY_NAME, KEY_NAMESPACE, KeyError, KeyProvider, SecretStoreKeyProvider,
+};
 pub use password::{CredentialKind, NewCredential, PasswordParams};
 pub use policy::{
     AgentAutonomy, EgressDefault, EgressPolicy, LockoutPolicy, PackageInstallPolicy, PolicyChange,

@@ -89,8 +89,8 @@ pub const PATTERNS: &[Pattern] = &[
     },
     Pattern {
         kind: "sk_prefixed_key",
-        regex: r"\bsk-[A-Za-z0-9_-]{32,}",
-        source: "convention shared by several AI providers (generic catch-all)",
+        regex: r"\bsk-(?:[A-Za-z0-9_-]{32,}|[A-Za-z0-9]{20,})",
+        source: "convention shared by several AI providers (generic catch-all; 20+ when unbroken by - or _)",
     },
     Pattern {
         kind: "github_token",
@@ -265,9 +265,14 @@ const STRONG_WORDS: &[&str] = &[
 ];
 /// Words that mark a name as sensitive when the value is text (numbers under
 /// these names are counts and limits: `max_tokens`, `key_count`).
+///
+/// `key` on its own is deliberately NOT here: `"key": "task_id"`, sort keys,
+/// cache keys, map keys and hotkeys are everywhere in ordinary documents.
+/// A name is credential-shaped through `key` only together with one of
+/// [`KEY_QUALIFIERS`] (`api_key`, `private_key`, `license_key`, ...). Values
+/// under a bare `key` are still checked by format and entropy.
 const SOFT_WORDS: &[&str] = &[
     "token",
-    "key",
     "apikey",
     "authorization",
     "auth",
@@ -277,6 +282,42 @@ const SOFT_WORDS: &[&str] = &[
     "session",
     "privatekey",
 ];
+/// Words that make `key` / `keys` in the same name credential-shaped.
+const KEY_QUALIFIERS: &[&str] = &[
+    "api",
+    "private",
+    "secret",
+    "access",
+    "auth",
+    "client",
+    "signing",
+    "sign",
+    "encryption",
+    "decryption",
+    "crypto",
+    "master",
+    "root",
+    "ssh",
+    "gpg",
+    "pgp",
+    "rsa",
+    "aes",
+    "hmac",
+    "license",
+    "licence",
+    "account",
+    "service",
+    "app",
+    "admin",
+    "consumer",
+    "subscription",
+    "storage",
+    "shared",
+    "deploy",
+    "session",
+    "webhook",
+];
+
 /// A last word that turns the name into a reference, not a secret:
 /// `secret_ref`, `key_id`, `token_count`, `password_changed_at`.
 const SAFE_SUFFIXES: &[&str] = &[
@@ -341,7 +382,7 @@ const SAFE_PREFIXES: &[&str] = &[
 ];
 
 /// How a name classifies its value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Sensitivity {
     /// Not a sensitive name.
     None,
@@ -386,9 +427,11 @@ pub fn sensitivity_of_name(name: &str) -> Sensitivity {
     let strong = w.iter().any(|x| {
         STRONG_WORDS.contains(&x.as_str()) || STRONG_WORDS.contains(&singular(x).as_str())
     });
+    let has_key = w.iter().any(|x| x == "key" || x == "keys");
     let soft = w
         .iter()
-        .any(|x| SOFT_WORDS.contains(&x.as_str()) || SOFT_WORDS.contains(&singular(x).as_str()));
+        .any(|x| SOFT_WORDS.contains(&x.as_str()) || SOFT_WORDS.contains(&singular(x).as_str()))
+        || (has_key && w.iter().any(|x| KEY_QUALIFIERS.contains(&x.as_str())));
     if !strong && !soft {
         return Sensitivity::None;
     }
@@ -577,10 +620,15 @@ pub fn redact(text: &str) -> String {
 
 /// Redact a JSON document.
 ///
-/// * A field whose name is sensitive has its whole value replaced (objects
+/// * A field whose name is credential-shaped (`api_key`, `password`,
+///   `client_secret`, `token`, `authorization`, `cookie`, `private_key`, ...;
+///   see [`sensitivity_of_name`]) has its whole value replaced (objects
 ///   and arrays included), except numbers, booleans and null under "soft"
-///   names such as `max_tokens`.
-/// * Every other string is passed through [`redact`].
+///   names such as `max_tokens`. A bare `key` is not credential-shaped.
+/// * The `value` of a name/value pair whose name is credential-shaped
+///   (`{"name": "Authorization", "value": ...}`) is replaced the same way.
+/// * Every other string is passed through [`redact`], which finds
+///   credential-shaped values (`sk-...`, bearer tokens, PEM blocks, ...).
 /// * Field names are kept: they are needed to read the log, and a name is not
 ///   a secret.
 pub fn redact_json(value: &Value) -> Value {
@@ -600,26 +648,53 @@ fn redact_json_at(value: &Value, depth: usize) -> Value {
         Value::Array(items) => {
             Value::Array(items.iter().map(|v| redact_json_at(v, depth + 1)).collect())
         }
-        Value::Object(map) => Value::Object(
-            map.iter()
-                .map(|(k, v)| {
-                    let hidden = match (sensitivity_of_name(k), v) {
-                        (Sensitivity::None, _) | (_, Value::Null) => false,
-                        (Sensitivity::Always, _) => true,
-                        (Sensitivity::Text, Value::Number(_) | Value::Bool(_)) => false,
-                        (Sensitivity::Text, _) => true,
-                    };
-                    let v = if hidden {
-                        Value::String(REDACTED.to_string())
-                    } else {
-                        redact_json_at(v, depth + 1)
-                    };
-                    (k.clone(), v)
-                })
-                .collect(),
-        ),
+        Value::Object(map) => {
+            let pair = named_pair_sensitivity(map);
+            Value::Object(
+                map.iter()
+                    .map(|(k, v)| {
+                        let by_name = sensitivity_of_name(k);
+                        let by_pair = if PAIR_VALUE_FIELDS.contains(&k.as_str()) {
+                            pair
+                        } else {
+                            Sensitivity::None
+                        };
+                        let hidden = match (by_name.max(by_pair), v) {
+                            (Sensitivity::None, _) | (_, Value::Null) => false,
+                            (Sensitivity::Always, _) => true,
+                            (Sensitivity::Text, Value::Number(_) | Value::Bool(_)) => false,
+                            (Sensitivity::Text, _) => true,
+                        };
+                        let v = if hidden {
+                            Value::String(REDACTED.to_string())
+                        } else {
+                            redact_json_at(v, depth + 1)
+                        };
+                        (k.clone(), v)
+                    })
+                    .collect(),
+            )
+        }
         other => other.clone(),
     }
+}
+
+/// Fields that name the entry of a name/value pair list, as in HTTP header
+/// lists (`{"name": "Authorization", "value": "..."}`) or environment lists
+/// (`{"key": "OPENAI_API_KEY", "value": "..."}`).
+const PAIR_NAME_FIELDS: &[&str] = &["name", "key", "header", "variable", "var", "env"];
+/// The value fields of such a pair.
+const PAIR_VALUE_FIELDS: &[&str] = &["value", "val"];
+
+/// How sensitive the `value` of a name/value pair object is, judged by the
+/// name it carries.
+fn named_pair_sensitivity(map: &serde_json::Map<String, Value>) -> Sensitivity {
+    PAIR_NAME_FIELDS
+        .iter()
+        .filter_map(|f| map.get(*f).and_then(Value::as_str))
+        .map(sensitivity_of_name)
+        .max()
+        .unwrap_or(Sensitivity::None)
 }
 
 /// Number of patterns that compiled; equals `PATTERNS.len()` in a correct build.

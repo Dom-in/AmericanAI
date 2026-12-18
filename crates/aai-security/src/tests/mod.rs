@@ -4,6 +4,7 @@
 //! they need two things that are deliberately not public: cheap Argon2
 //! parameters, and `HumanActor::new` for the pure authorisation tests.
 
+mod approvals;
 mod audit;
 mod authz;
 mod policy;

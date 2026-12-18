@@ -5,6 +5,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Exposes `MemoryKeyProvider` (non-durable, tests only) to other crates'
+# dev-dependencies. Never enable it for the application build.
+test-support = []
+
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
