@@ -453,6 +453,7 @@ export const EVENT_KINDS = [
   "workflow_triggered",
   "workflow_completed",
   "workflow_failed",
+  "notification_created",
 ] as const;
 
 /** Kinds this build knows. The backend enum grows; unknown kinds still display (see `AppEvent.kind`). */

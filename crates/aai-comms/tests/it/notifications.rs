@@ -740,3 +740,70 @@ async fn event_notifications_name_the_employee() {
             .starts_with("An AI employee asked to use cargo.run: run: cargo test.")
     );
 }
+
+#[tokio::test]
+async fn a_recorded_notification_is_published_with_ids_only() {
+    let f = fixture().await;
+    let mut events = f.bus.subscribe();
+    let task = TaskId::new();
+    let employee = EmployeeId::new();
+    let d = delivered(
+        f.svc
+            .notify(
+                NewNotification::new(
+                    NotificationKind::AgentFailed,
+                    Severity::Warning,
+                    "Failed: secret project codename",
+                )
+                .body("token sk-live-123 leaked in the log")
+                .entities(EntityRefs {
+                    task: Some(task),
+                    employee: Some(employee),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .unwrap(),
+    );
+    let event = loop {
+        let e = events.try_recv().expect("an event was published");
+        if e.kind == EventKind::NotificationCreated {
+            break e;
+        }
+    };
+    assert_eq!(event.payload["notification_id"], json!(d.notification.id));
+    assert_eq!(event.payload["kind"], "agent_failed");
+    assert_eq!(event.payload["severity"], "warning");
+    assert_eq!(event.payload["task_id"], json!(task));
+    assert_eq!(event.payload["employee_id"], json!(employee));
+    let everything = format!("{} {}", event.summary, event.payload);
+    for secret in ["codename", "sk-live-123", "leaked"] {
+        assert!(
+            !everything.contains(secret),
+            "{secret} leaked: {everything}"
+        );
+    }
+    // A suppressed notification records nothing and announces nothing.
+    let mut prefs = f.svc.preferences().await.unwrap();
+    prefs.kinds.insert(
+        NotificationKind::SystemNotice,
+        KindPreference {
+            enabled: false,
+            min_severity: None,
+            toast: false,
+        },
+    );
+    f.svc.set_preferences(&prefs).await.unwrap();
+    while events.try_recv().is_ok() {}
+    f.svc
+        .notify(NewNotification::new(
+            NotificationKind::SystemNotice,
+            Severity::Info,
+            "quiet",
+        ))
+        .await
+        .unwrap();
+    assert!(events.try_recv().is_err());
+    // The forwarder does not turn its own announcement into another notification.
+    assert!(f.svc.notify_event(&event).await.unwrap().is_none());
+}

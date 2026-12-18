@@ -3,7 +3,9 @@
 use super::TaskService;
 use crate::actor::Actor;
 use crate::error::TaskError;
-use crate::history::{ActualTime, StatusHistoryEntry, TimeInStatus, time_in_status};
+use crate::history::{
+    ActualTime, AttributedHistoryEntry, StatusHistoryEntry, TimeInStatus, time_in_status,
+};
 use aai_core::id::{EmployeeId, TaskId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -46,6 +48,17 @@ impl TaskService {
     pub async fn status_history(&self, task: TaskId) -> Result<Vec<StatusHistoryEntry>, TaskError> {
         self.require_task(task).await?;
         Ok(self.history().for_task(task).await?)
+    }
+
+    /// [`Self::status_history`] with each entry's [`crate::Origin`]: what set
+    /// the change in motion on the actor's behalf (`automation:<id>`,
+    /// `worker`, `planner`), when the acting handle named it.
+    pub async fn status_history_with_origin(
+        &self,
+        task: TaskId,
+    ) -> Result<Vec<AttributedHistoryEntry>, TaskError> {
+        self.require_task(task).await?;
+        Ok(self.history().for_task_with_origin(task).await?)
     }
 
     /// How long the task has spent in each status, from its history.
@@ -93,25 +106,35 @@ impl TaskService {
         }
         let mut entries: Vec<TimelineEntry> = self
             .history()
-            .for_task(task)
+            .for_task_with_origin(task)
             .await?
             .iter()
-            .map(|h| TimelineEntry {
-                at: h.at,
-                kind: if h.from.is_none() {
-                    "task_created"
-                } else {
-                    "status_changed"
-                }
-                .to_string(),
-                summary: match (h.from, &h.reason) {
+            .map(|AttributedHistoryEntry { entry: h, origin }| {
+                let summary = match (h.from, &h.reason) {
                     (None, _) => format!("Created as {}", h.to),
                     (Some(from), Some(reason)) => format!("{from} -> {}: {reason}", h.to),
                     (Some(from), None) => format!("{from} -> {}", h.to),
-                },
-                actor: Some(h.actor),
-                payload: json!(h),
-                source: TimelineSource::StatusHistory,
+                };
+                let mut payload = json!(h);
+                if let (Some(origin), Some(object)) = (origin, payload.as_object_mut()) {
+                    object.insert("origin".to_string(), json!(origin));
+                }
+                TimelineEntry {
+                    at: h.at,
+                    kind: if h.from.is_none() {
+                        "task_created"
+                    } else {
+                        "status_changed"
+                    }
+                    .to_string(),
+                    summary: match origin {
+                        Some(origin) => format!("{summary} (via {origin})"),
+                        None => summary,
+                    },
+                    actor: Some(h.actor),
+                    payload,
+                    source: TimelineSource::StatusHistory,
+                }
             })
             .collect();
         // Ask for extra rows: some of them are the status events filtered out below.

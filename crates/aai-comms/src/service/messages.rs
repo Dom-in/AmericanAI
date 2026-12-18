@@ -1,6 +1,6 @@
 //! Posting, editing, deleting and reading messages, including the chatter guard.
 
-use super::inbox::{InboxReason, NewInboxEntry};
+use super::inbox::{DroppedMention, InboxReason, NewInboxEntry, PostOutcome};
 use super::{CommsEvent, CommsService, parse_id, parse_opt_ts};
 use crate::channel::{Channel, ChannelKind};
 use crate::error::{CommsError, CommsResult};
@@ -33,6 +33,9 @@ struct Prepared {
     refs_json: String,
     attachments_json: String,
     inbox: Vec<(Participant, InboxReason)>,
+    /// Mentioned employees who join the channel with this message.
+    joiners: Vec<Participant>,
+    dropped: Vec<DroppedMention>,
 }
 
 impl CommsService {
@@ -45,9 +48,20 @@ impl CommsService {
     ///
     /// Side effects: inbox entries for mentioned employees, for the addressee
     /// of structured requests, and for the other party of a direct channel.
+    /// A mentioned employee who may read the channel but is not a member
+    /// joins it; a mention of someone who may not read it is dropped, never
+    /// fails the post (see [`Self::post_with_outcome`] to learn which).
     pub async fn post(&self, new: NewMessage) -> CommsResult<Message> {
+        Ok(self.post_with_outcome(new).await?.message)
+    }
+
+    /// [`Self::post`], also reporting the mentions that were dropped because
+    /// the mentioned employee may not read the channel (another company, an
+    /// unknown company, or a direct conversation they are not part of).
+    pub async fn post_with_outcome(&self, new: NewMessage) -> CommsResult<PostOutcome> {
         let prepared = self.prepare(new).await?;
         let id = prepared.id;
+        let dropped_mentions = prepared.dropped.clone();
         let entries = {
             let _guard = self.lock().await;
             self.check_guard(&prepared).await?;
@@ -58,7 +72,10 @@ impl CommsService {
         for entry in entries {
             self.emit(CommsEvent::InboxItemAdded(entry.into_item(&message)));
         }
-        Ok(message)
+        Ok(PostOutcome {
+            message,
+            dropped_mentions,
+        })
     }
 
     /// Validate everything that does not depend on write ordering.
@@ -97,9 +114,14 @@ impl CommsService {
             Some(target) => Some(self.resolve_thread_root(&channel, target).await?),
             None => None,
         };
-        let inbox = self
+        let recipients = self
             .inbox_recipients(&channel, new.author, &new.payload, &references)
             .await?;
+        // A dropped mention is not stored either: the message only names
+        // people who can read it.
+        references
+            .mentions
+            .retain(|e| !recipients.dropped.iter().any(|d| d.employee == *e));
 
         Ok(Prepared {
             id: MessageId::new(),
@@ -110,7 +132,9 @@ impl CommsService {
             thread_root,
             refs_json: serde_json::to_string(&references)?,
             attachments_json: serde_json::to_string(&new.attachments)?,
-            inbox,
+            inbox: recipients.inbox,
+            joiners: recipients.joiners,
+            dropped: recipients.dropped,
             channel,
         })
     }
@@ -223,6 +247,14 @@ impl CommsService {
                     .execute(&mut *tx)
                     .await?;
             }
+        }
+        for who in &p.joiners {
+            sqlx::query("INSERT OR IGNORE INTO comms_members (channel_id, participant, joined_at) VALUES (?, ?, ?)")
+                .bind(&channel_id)
+                .bind(who.key())
+                .bind(&now)
+                .execute(&mut *tx)
+                .await?;
         }
         sqlx::query(
             "INSERT INTO comms_messages (id, channel_id, author, kind, body, payload, thread_root, refs, attachments, created_at)

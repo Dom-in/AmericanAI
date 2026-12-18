@@ -1,5 +1,6 @@
 use super::{parse_enum, parse_id};
-use crate::history::{NewHistoryEntry, StatusHistoryEntry};
+use crate::actor::Origin;
+use crate::history::{AttributedHistoryEntry, NewHistoryEntry, StatusHistoryEntry};
 use crate::status::TaskStatus;
 use aai_core::id::{CompanyId, ProjectId, TaskId};
 use aai_storage::{StorageError, parse_ts, ts};
@@ -22,8 +23,7 @@ pub struct LoggedEvent {
     pub payload: serde_json::Value,
 }
 
-const COLS: &str =
-    "seq, task_id, company_id, from_status, to_status, at, actor, reason, cause, failure_category";
+const COLS: &str = "seq, task_id, company_id, from_status, to_status, at, actor, reason, cause, failure_category, origin";
 
 /// Append one entry on the given connection (so it can share a transaction
 /// with the task update it describes).
@@ -33,8 +33,8 @@ pub(crate) async fn insert_history(
 ) -> Result<(), StorageError> {
     sqlx::query(
         "INSERT INTO task_status_history
-         (task_id, company_id, from_status, to_status, at, actor, reason, cause, failure_category)
-         VALUES (?,?,?,?,?,?,?,?,?)",
+         (task_id, company_id, from_status, to_status, at, actor, reason, cause, failure_category, origin)
+         VALUES (?,?,?,?,?,?,?,?,?,?)",
     )
     .bind(e.task.to_string())
     .bind(e.company.to_string())
@@ -45,6 +45,7 @@ pub(crate) async fn insert_history(
     .bind(&e.reason)
     .bind(e.cause)
     .bind(e.failure_category.map(|c| c.as_str()))
+    .bind(e.origin.as_ref().map(Origin::as_str))
     .execute(&mut *conn)
     .await?;
     Ok(())
@@ -64,6 +65,27 @@ impl HistoryRepo {
         .fetch_all(&self.pool)
         .await?;
         rows.iter().map(from_row).collect()
+    }
+
+    /// A task's status changes with their origins, oldest first.
+    pub async fn for_task_with_origin(
+        &self,
+        task: TaskId,
+    ) -> Result<Vec<AttributedHistoryEntry>, StorageError> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM task_status_history WHERE task_id = ? ORDER BY seq"
+        )))
+        .bind(task.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|r| {
+                Ok(AttributedHistoryEntry {
+                    entry: from_row(r)?,
+                    origin: origin_from_row(r)?,
+                })
+            })
+            .collect()
     }
 
     /// A company's status changes with `from <= at < to`, oldest first.
@@ -154,4 +176,15 @@ fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<StatusHistoryEntry, StorageEr
             .map(|s| parse_enum(&s))
             .transpose()?,
     })
+}
+
+/// The `origin` column. A value that is no longer a valid origin is reported
+/// as corruption rather than silently dropped.
+fn origin_from_row(r: &sqlx::sqlite::SqliteRow) -> Result<Option<Origin>, StorageError> {
+    r.get::<Option<String>, _>("origin")
+        .map(|o| {
+            Origin::new(o.clone())
+                .map_err(|_| StorageError::Corrupt(format!("task history origin {o:?}")))
+        })
+        .transpose()
 }

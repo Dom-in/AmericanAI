@@ -35,11 +35,11 @@ pub mod status;
 pub mod verification;
 pub mod view;
 
-pub use actor::{Actor, AuthorityView};
+pub use actor::{Actor, AuthorityView, Origin};
 pub use board::{BoardColumn, ColumnKey, CustomStatus};
 pub use error::TaskError;
 pub use graph::{BrokenChain, CriticalPath, DependencyGraph, GraphError, GraphNode};
-pub use history::{ActualTime, StatusHistoryEntry, TimeInStatus};
+pub use history::{ActualTime, AttributedHistoryEntry, StatusHistoryEntry, TimeInStatus};
 pub use ids::{CustomStatusId, LinkId, MilestoneId, SavedViewId};
 pub use links::{DependencyOverride, LinkKind, NewLink, TaskLink};
 pub use milestone::{

@@ -5,7 +5,7 @@
 //! this crate is computed from those rows (and the accumulators maintained
 //! alongside them on the task): nothing is estimated.
 
-use crate::actor::Actor;
+use crate::actor::{Actor, Origin};
 use crate::model::FailureCategory;
 use crate::status::TaskStatus;
 use aai_core::id::{CompanyId, TaskId};
@@ -36,6 +36,17 @@ pub struct StatusHistoryEntry {
     pub failure_category: Option<FailureCategory>,
 }
 
+/// A recorded status change together with its [`Origin`]: what set it in
+/// motion on the actor's behalf (an automation, the worker, the planner),
+/// when the acting handle said so. Serialises as the entry's own fields plus
+/// `"origin"` (`null` when none was recorded).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttributedHistoryEntry {
+    #[serde(flatten)]
+    pub entry: StatusHistoryEntry,
+    pub origin: Option<Origin>,
+}
+
 /// A status change about to be recorded (the sequence number is assigned by the store).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewHistoryEntry {
@@ -48,6 +59,8 @@ pub struct NewHistoryEntry {
     pub reason: Option<String>,
     pub cause: &'static str,
     pub failure_category: Option<FailureCategory>,
+    /// What set the change in motion on the actor's behalf, if known.
+    pub origin: Option<Origin>,
 }
 
 /// How long a task has spent in each status, from its recorded history.

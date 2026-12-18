@@ -356,6 +356,7 @@ impl TaskService {
             reason: task.status_reason.as_ref().map(|r| r.message.clone()),
             cause: "created",
             failure_category: None,
+            origin: self.origin().cloned(),
         };
         self.tasks().insert(&task, &dependencies, &created).await?;
         self.publish(

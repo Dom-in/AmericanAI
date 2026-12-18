@@ -100,13 +100,22 @@ async fn employees_of_another_company_cannot_read_or_post() {
         !h.comms.is_member(ch.id, stranger).await.unwrap(),
         "a refused post joins nobody"
     );
-    // ... cannot be pulled in by a mention ...
-    assert!(denied(
-        h.comms
-            .post(NewMessage::chat(ch.id, worker, "fyi").mention(stranger_id))
-            .await
-    ));
+    // ... cannot be pulled in by a mention (the mention is dropped, the
+    // post goes through) ...
+    let outcome = h
+        .comms
+        .post_with_outcome(NewMessage::chat(ch.id, worker, "fyi").mention(stranger_id))
+        .await
+        .unwrap();
+    assert_eq!(
+        outcome.dropped_mentions,
+        vec![aai_comms::DroppedMention {
+            employee: stranger_id,
+            reason: aai_comms::MentionDropReason::OtherCompany
+        }]
+    );
     assert_eq!(h.comms.inbox_count(stranger).await.unwrap(), 0);
+    assert!(!h.comms.is_member(ch.id, stranger).await.unwrap());
     // ... and search does not reach it.
     let found = h
         .comms

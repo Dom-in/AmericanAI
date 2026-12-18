@@ -51,6 +51,16 @@ pub enum Severity {
 }
 
 impl Severity {
+    /// Wire name, as serialised.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Info => "info",
+            Self::Success => "success",
+            Self::Warning => "warning",
+            Self::Critical => "critical",
+        }
+    }
+
     pub(crate) fn rank(&self) -> i64 {
         match self {
             Self::Info => 0,

@@ -264,6 +264,20 @@ impl TaskRepo {
         at: DateTime<Utc>,
         actor: crate::actor::Actor,
     ) -> Result<Option<TaskStatus>, StorageError> {
+        self.try_claim_with_origin(task, company, employee, at, actor, None)
+            .await
+    }
+
+    /// [`Self::try_claim`], recording `origin` in the history entry.
+    pub async fn try_claim_with_origin(
+        &self,
+        task: TaskId,
+        company: CompanyId,
+        employee: EmployeeId,
+        at: DateTime<Utc>,
+        actor: crate::actor::Actor,
+        origin: Option<&crate::actor::Origin>,
+    ) -> Result<Option<TaskStatus>, StorageError> {
         let mut tx = self.pool.begin().await?;
         let mut claimed_from = None;
         for (from, guard) in [
@@ -310,6 +324,7 @@ impl TaskRepo {
                 reason: None,
                 cause: "claimed",
                 failure_category: None,
+                origin: origin.cloned(),
             },
         )
         .await?;

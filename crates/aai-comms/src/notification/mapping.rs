@@ -356,6 +356,9 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
         | EventKind::AgentStarted
         | EventKind::AgentStatusChanged
         | EventKind::AgentPaused => return None,
+        // The record of a notification already raised: notifying about it
+        // would loop.
+        EventKind::NotificationCreated => return None,
         // Kinds added to the core enum after this mapping was written are
         // not notified until someone decides how they should read.
         #[allow(unreachable_patterns)]

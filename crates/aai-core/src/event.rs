@@ -66,6 +66,10 @@ pub enum EventKind {
     WorkflowTriggered,
     WorkflowCompleted,
     WorkflowFailed,
+    // Notifications
+    /// An owner notification was recorded. The payload carries ids, kind and
+    /// severity only, never the notification's title or body.
+    NotificationCreated,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

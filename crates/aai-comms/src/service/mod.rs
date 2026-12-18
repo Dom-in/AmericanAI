@@ -27,7 +27,9 @@ mod search;
 mod summaries;
 
 pub use discussion::{TaskDigest, estimate_tokens};
-pub use inbox::{InboxFilter, InboxItem, InboxReason};
+pub use inbox::{
+    DroppedMention, InboxFilter, InboxItem, InboxReason, MentionDropReason, PostOutcome,
+};
 pub use presence::{Presence, PresenceStatus};
 pub use read_state::{ChannelUnread, ReadState};
 pub use search::{SearchBackend, SearchQuery};

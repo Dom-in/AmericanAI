@@ -491,6 +491,7 @@ impl TaskService {
                 .then(|| task.result.as_ref().and_then(|r| r.failure.as_ref()))
                 .flatten()
                 .map(|f| f.category),
+            origin: self.origin().cloned(),
         };
         if !self.tasks().update_with_history(task, &entry).await? {
             return Err(TaskError::not_found("task", task.id));

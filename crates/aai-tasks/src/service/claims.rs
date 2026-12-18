@@ -48,7 +48,11 @@ impl TaskService {
     /// for that same employee.
     pub async fn claim(&self, task: TaskId, employee: EmployeeId) -> Result<Claim, TaskError> {
         let svc = match self.actor() {
-            Actor::System => self.acting_as(Actor::Employee(employee)),
+            // The claim is the worker's; whatever set it in motion stays recorded.
+            Actor::System => match self.origin() {
+                Some(origin) => self.acting_with_origin(Actor::Employee(employee), origin.clone()),
+                None => self.acting_as(Actor::Employee(employee)),
+            },
             // An employee claims for themselves only: taking work on someone
             // else's behalf is an assignment, which is a manager's decision.
             Actor::Employee(e) if e != employee => {
@@ -64,7 +68,14 @@ impl TaskService {
         let at = svc.now();
         let Some(from) = svc
             .tasks()
-            .try_claim(task, before.company, employee, at, svc.actor())
+            .try_claim_with_origin(
+                task,
+                before.company,
+                employee,
+                at,
+                svc.actor(),
+                svc.origin(),
+            )
             .await?
         else {
             let now = svc.require_task(task).await?;

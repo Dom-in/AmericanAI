@@ -40,8 +40,8 @@ pub use notification::{
 };
 pub use participant::Participant;
 pub use service::{
-    ChannelUnread, Clock, CommsConfig, CommsEvent, CommsService, CommsServiceBuilder, InboxFilter,
-    InboxItem, InboxReason, Presence, PresenceStatus, ReadState, SearchBackend, SearchQuery,
-    TaskDigest, estimate_tokens,
+    ChannelUnread, Clock, CommsConfig, CommsEvent, CommsService, CommsServiceBuilder,
+    DroppedMention, InboxFilter, InboxItem, InboxReason, MentionDropReason, PostOutcome, Presence,
+    PresenceStatus, ReadState, SearchBackend, SearchQuery, TaskDigest, estimate_tokens,
 };
 pub use summary::{ChannelSummary, StructuredSummariser, Summariser};

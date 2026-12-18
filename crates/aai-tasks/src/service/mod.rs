@@ -43,7 +43,7 @@ pub use transitions::{StatusChange, Transition, TransitionOutcome};
 
 pub(crate) use snapshot::Snapshot;
 
-use crate::actor::{Actor, AuthorityView};
+use crate::actor::{Actor, AuthorityView, Origin};
 use crate::error::TaskError;
 use crate::model::{Project, Task};
 use crate::repo::{
@@ -70,6 +70,8 @@ pub type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
 pub struct TaskService {
     inner: Arc<Inner>,
     actor: Actor,
+    /// What set this handle's actions in motion, recorded beside the actor.
+    origin: Option<Origin>,
     authority: Option<Arc<dyn AuthorityView>>,
 }
 
@@ -119,6 +121,7 @@ impl TaskService {
                 write_lock: Mutex::new(()),
             }),
             actor: Actor::System,
+            origin: None,
             authority: None,
         }
     }
@@ -126,10 +129,28 @@ impl TaskService {
     /// A handle onto the same engine whose mutations are attributed to
     /// `actor`: recorded in the status history and in every event payload
     /// (`"actor"`). `svc.acting_as(Actor::Owner).transition(..)`.
+    ///
+    /// The new handle has no [`Origin`]: an origin belongs to the actor it
+    /// was given with ([`Self::acting_with_origin`]).
     pub fn acting_as(&self, actor: Actor) -> Self {
         Self {
             inner: self.inner.clone(),
             actor,
+            origin: None,
+            authority: self.authority.clone(),
+        }
+    }
+
+    /// Like [`Self::acting_as`], also naming what set the actions in motion:
+    /// `svc.acting_with_origin(Actor::System, Origin::automation(id))`. The
+    /// origin is recorded in the status history beside the actor and in
+    /// every event payload (`"origin"`), so the history reads "the system,
+    /// for automation X" and loop guards can recognise their own work.
+    pub fn acting_with_origin(&self, actor: Actor, origin: Origin) -> Self {
+        Self {
+            inner: self.inner.clone(),
+            actor,
+            origin: Some(origin),
             authority: self.authority.clone(),
         }
     }
@@ -140,6 +161,7 @@ impl TaskService {
         Self {
             inner: self.inner.clone(),
             actor: self.actor,
+            origin: self.origin.clone(),
             authority: Some(authority),
         }
     }
@@ -147,6 +169,11 @@ impl TaskService {
     /// Who this handle acts as.
     pub fn actor(&self) -> Actor {
         self.actor
+    }
+
+    /// What set this handle's actions in motion, if it was given one.
+    pub fn origin(&self) -> Option<&Origin> {
+        self.origin.as_ref()
     }
 
     pub(crate) fn authority(&self) -> Option<&Arc<dyn AuthorityView>> {
@@ -218,10 +245,14 @@ impl TaskService {
         }
     }
 
-    /// Publish an event, stamping it with this handle's actor.
+    /// Publish an event, stamping it with this handle's actor and, when it
+    /// has one, its origin (`"origin": "automation:<id>"`; no key otherwise).
     pub(crate) fn publish(&self, kind: EventKind, summary: String, mut payload: serde_json::Value) {
         if let Some(object) = payload.as_object_mut() {
             object.insert("actor".to_string(), serde_json::json!(self.actor));
+            if let Some(origin) = &self.origin {
+                object.insert("origin".to_string(), serde_json::json!(origin));
+            }
         }
         self.inner.bus.publish(Event::new(kind, summary, payload));
     }

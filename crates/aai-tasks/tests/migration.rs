@@ -165,3 +165,14 @@ async fn it_applies_on_top_of_a_database_that_already_has_tasks() {
         "the timeline query uses the index: {plan:?}"
     );
 }
+
+#[test]
+fn the_history_origin_migration_only_adds_a_column() {
+    let statements = statements(include_str!(
+        "../../aai-storage/migrations/0027_task_history_origin.sql"
+    ));
+    assert_eq!(
+        statements,
+        vec!["ALTER TABLE task_status_history ADD COLUMN origin TEXT".to_string()]
+    );
+}

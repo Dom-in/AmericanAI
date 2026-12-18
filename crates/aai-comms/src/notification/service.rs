@@ -201,6 +201,7 @@ impl NotificationService {
         };
         // Having no live subscribers is normal.
         let _ = self.inner.live.send(delivery.clone());
+        self.inner.bus.publish(created_event(&delivery));
         Ok(NotifyOutcome::Delivered(delivery))
     }
 
@@ -405,6 +406,34 @@ impl NotificationService {
     fn pool(&self) -> &sqlx::SqlitePool {
         self.inner.db.pool()
     }
+}
+
+/// The audit record of a recorded notification: ids, kind, severity and
+/// the toast decision. Title and body are left out on purpose: they are
+/// built from free-form payloads (error messages, task names, reviewer
+/// words) and may hold sensitive content; the notification itself is the
+/// place to read them.
+fn created_event(delivery: &Delivery) -> Event {
+    let n = &delivery.notification;
+    Event::new(
+        EventKind::NotificationCreated,
+        format!(
+            "Notification recorded ({}, {})",
+            n.kind.as_str(),
+            n.severity.as_str()
+        ),
+        serde_json::json!({
+            "notification_id": n.id,
+            "kind": n.kind.as_str(),
+            "severity": n.severity.as_str(),
+            "toast": delivery.toast,
+            "task_id": n.entities.task,
+            "project_id": n.entities.project,
+            "employee_id": n.entities.employee,
+            "company_id": n.entities.company,
+            "account_id": n.entities.account,
+        }),
+    )
 }
 
 fn notification_from_row(r: &SqliteRow) -> CommsResult<Notification> {
