@@ -4,8 +4,9 @@
 
 DeepSeek's API serves its own models with an OpenAI-compatible format and an
 Anthropic-compatible format (plus a Responses API). AmericanAI supports it as
-`ProviderKind::DeepSeek` through `openai_compat`, default base URL
-`https://api.deepseek.com/v1`. DeepSeek publishes a **balance endpoint**
+`ProviderKind::DeepSeek` through `openai_compat`, with catalogue base URL
+`https://api.deepseek.com/v1`; DeepSeek documents the base as
+`https://api.deepseek.com` with no `/v1` (gateway bug GW-26). DeepSeek publishes a **balance endpoint**
 usable with an ordinary API key, and its models list now carries context
 window, max output, modalities and reasoning-effort levels. Rate limiting is
 by **concurrency**, not RPM/TPM. Prices differ between peak and off-peak hours.
@@ -27,8 +28,9 @@ Every fact below was checked 2026-12-18 against the linked page unless marked
   (https://api-docs.deepseek.com/, checked 2026-12-18). Beta features use
   `https://api.deepseek.com/beta` (search summary of the official docs,
   2026-12-18).
-- The `/v1` form used by AmericanAI's catalogue is not mentioned on the main
-  page; whether `https://api.deepseek.com/v1/chat/completions` still works is
+- The documented base has **no `/v1`**. The `/v1` form used by AmericanAI's
+  catalogue is not mentioned on the main page (gateway bug **GW-26**); whether
+  `https://api.deepseek.com/v1/chat/completions` still works is
   **unconfirmed** (other official paths such as `/v1/tools/search` exist).
 
 | Purpose | Method and path | Source (checked 2026-12-18) |
@@ -78,9 +80,10 @@ No pricing and no explicit tool-support flag (the pricing page says both
 current models support tool calls).
 
 Current models (https://api-docs.deepseek.com/, checked 2026-12-18):
-`deepseek-flash` (DeepSeek-V4.1-Flash-1214) and `deepseek-v4-pro`; legacy
-names `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are still
-accepted and routed to Flash.
+`deepseek-flash` (DeepSeek-V4.1-Flash-1214) and `deepseek-v4-pro`. The old
+`deepseek-v4-flash*` names (`deepseek-v4-flash`, `deepseek-v4-flash-vision-exp`)
+are **retired** and redirect to `deepseek-flash`; use the current names in the
+catalogue and in saved model choices.
 
 ## Capabilities
 
@@ -143,11 +146,25 @@ No DeepSeek-specific SDK in the docs; examples use the OpenAI Python and Node
 SDKs, and the Anthropic SDK for the Anthropic format
 (https://api-docs.deepseek.com/, checked 2026-12-18).
 
+## Claude Code on DeepSeek
+
+DeepSeek has no CLI of its own, but it officially documents running Claude
+Code against its Anthropic-format endpoint with a DeepSeek API key:
+`ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic`,
+`ANTHROPIC_AUTH_TOKEN=<DeepSeek key>`, plus model mappings
+([Claude Code guide](https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/), checked 2026-12-18).
+Usage is billed to the DeepSeek balance (no free tier is listed). For
+AmericanAI this means the planned Claude Code external runtime could run on
+the owner's DeepSeek key, injected into the child process from AmericanAI's
+own secret store (see [MUST_SUPPORT.md](../MUST_SUPPORT.md#deepseek)). The
+DeepSeek chat app login is not an API key and cannot be used this way.
+
 ## Integration notes for AmericanAI
 
 - Reuse `openai_compat`: yes.
-- Change the catalogue default to `https://api.deepseek.com` (as documented)
-  unless a live test shows `/v1` still works.
+- **GW-26:** change the catalogue default to `https://api.deepseek.com` (as
+  documented, no `/v1`) unless a live test shows `/v1` still works.
+- Replace retired `deepseek-v4-flash*` ids with `deepseek-flash`.
 - Parse the richer `/models` fields: `context_window`, `max_output_tokens`,
   `input_modalities` contains `image` -> vision, `effort.supported_levels` ->
   reasoning. `parse_model` in `openai_compat.rs` already reads `name` and

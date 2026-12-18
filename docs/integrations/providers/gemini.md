@@ -13,6 +13,22 @@ Vertex note at the end.
 A Gemini consumer subscription (Google AI Pro/Ultra, "Gemini Advanced") is not
 an API key.
 
+**Gemini CLI and Google sign-in.** "Starting June 18, 2026, Gemini Code Assist
+IDE extensions stopped serving requests for the Gemini Code Assist for
+individuals, Google AI Pro, and Google AI Ultra tiers. This also applies to
+usage of Gemini CLI", and "you can no longer use the Login with Google option
+to access the IDE extensions or Gemini CLI"
+([deprecation notice](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals), checked 2026-12-18).
+Gemini CLI "will remain accessible via paid Gemini and Gemini Enterprise Agent
+Platform API keys"
+([Google blog, 2026-05-19](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/), checked 2026-12-18);
+whether a free API key works there is unconfirmed. Google AI subscribers
+(Free, Pro, Ultra) now use **Antigravity** (`agy`) instead; see
+[MUST_SUPPORT.md](../MUST_SUPPORT.md#antigravity-google).
+
+**AI Studio keys** have a free tier for some models, and Google uses free-tier
+content "to improve our products" (see Pricing below).
+
 Every fact below was checked 2026-12-18 against the linked page unless marked
 "unconfirmed". The `ai.google.dev/gemini-api/docs/...` and `ai.google.dev/api/...`
 URLs now 301-redirect to `aistudio.google.com/docs/...` and

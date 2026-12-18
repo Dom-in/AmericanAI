@@ -158,7 +158,11 @@ several accounts per provider are allowed.
 | Other | Any OpenAI-compatible endpoint; an offline Mock provider for trying the app | Base URL (and key if the endpoint needs one) |
 
 - **API keys, not chat subscriptions.** A consumer chat subscription is not API
-  access, and the app does not use subscription logins or session cookies.
+  access unless the provider says so in writing (Mistral's Pro and Team plans
+  include a monthly API allowance used through an API key). The app never
+  handles a vendor's login, tokens or session cookies itself: where the vendor
+  allows it (Claude Code, Antigravity), you sign in to the vendor's own app and
+  AmericanAI hands that app whole tasks.
   API usage is billed by the provider under your own agreement with them.
   OAuth sign-in is planned only where a provider officially supports it.
 - **Wire formats:** OpenAI Chat Completions and Anthropic Messages, with

@@ -9,6 +9,9 @@ Mistral-specific extras; Mistral does not itself publish an "OpenAI
 compatibility" guarantee on the pages checked. Its models list is rich
 (capability flags, context length). **The free mode has no API usage**: keys
 can be created, but requests fail with 402 until pay-as-you-go is enabled.
+**Pro and Team plans include a monthly API allowance** for "your own
+applications and third-party tools", so an owner on Pro or Team can use an API
+key in AmericanAI without pay-as-you-go (see Pricing below).
 
 Every fact below was checked 2026-12-18 against the linked page unless marked
 "unconfirmed".
@@ -19,7 +22,12 @@ Every fact below was checked 2026-12-18 against the linked page unless marked
   (https://docs.mistral.ai/api/endpoint/models and
   https://docs.mistral.ai/resources/error-glossary, checked 2026-12-18).
 - Key format: not documented (unconfirmed).
-- OAuth for API use: none found. Le Chat (consumer) login is not an API key.
+- OAuth for API use: none found. The Mistral Vibe app (formerly Le Chat) login
+  is not an API key. A Pro or Team plan's API allowance is used through an API
+  key. Which key type draws on that allowance (a Studio key or the Vibe "plan
+  key") is not stated on the pages checked (unconfirmed). Driving the Vibe CLI
+  signed in with a browser session from AmericanAI: **Unclear (ask vendor)**
+  (see [MUST_SUPPORT.md](../MUST_SUPPORT.md#mistral)).
 
 ## Base URL and endpoints
 
@@ -91,6 +99,18 @@ object of booleans: `completion_chat`, `completion_fim`, **`function_calling`**,
   with prepaid credits or move to Pro or Team"
   (https://docs.mistral.ai/deployment/laplateforme/tier/, checked 2026-12-18).
   Plans listed: Free mode, Pay-as-you-go, Pro, Team, Enterprise.
+- Pro and Team include API usage: "Pro and Team plans include both Vibe usage
+  and API usage, as two separate monthly allowances." "Free mode includes only
+  Vibe usage." Usage from non-Mistral tools "counts toward the API monthly
+  usage" (https://docs.mistral.ai/admin/billing-usage/subscriptions, checked
+  2026-12-18). "The API allowance covers API usage, such as calls from your own
+  applications and third-party tools"
+  (https://docs.mistral.ai/vibe/code/cli/api-keys-profiles, checked 2026-12-18).
+  Free mode keys still fail with 402 code 2314
+  (https://docs.mistral.ai/admin/billing-usage/usage-limits, checked 2026-12-18).
+- Plan prices: Pro $14.99/month, Team $24.99/user/month, excluding tax;
+  "Subject to fair usage limits and Mistral's Terms of Service"
+  (https://mistral.ai/pricing/, checked 2026-12-18). These are paid plans.
 
 ## Rate limits and usage info
 
@@ -140,7 +160,8 @@ statement on OpenAI SDK compatibility there.
   `vision`, `reasoning`; skip models where `completion_chat` is false
   (embedding, OCR, moderation models). Use `deprecation` to flag models.
 - Show a clear message when a new key gets 402 `2314`: "Mistral's free mode
-  has no API access; enable pay-as-you-go".
+  has no API access; enable pay-as-you-go or use a Pro or Team plan, which
+  include API usage".
 - Recommended FailureClass mapping:
   - 429 `1300` -> `RateLimited` -> **Transient**, **except** when
     `x-ratelimit-limit-req-minute` (or any `x-ratelimit-limit-*`) is `0` ->
