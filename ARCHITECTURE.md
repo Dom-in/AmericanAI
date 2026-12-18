@@ -64,19 +64,44 @@ Status as of commit `4a1bffd` plus the working tree on 2026-12-18.
 
 ## Dependency rule
 
-Domain crates depend only on `aai-core`, `aai-storage` and, where they need
-the neutral model types, `aai-gateway`. They do not depend on each other.
-Where one needs a fact owned by another, it declares a small trait and a
-higher crate implements it. Two crates are allowed to depend on several
-domain crates:
+Every crate has a class. A crate may depend only on the classes its row
+allows. Where a crate needs a fact owned by a crate it may not depend on, it
+declares a small trait and a higher crate implements it.
 
-- **`aai-workforce`**: the adapters that make "an employee works a task"
-  (router, runtime, tasks, org, tools, gateway).
-- **`aai-app`**: the composition root that constructs everything once.
+| Class | Crates | May depend on |
+|---|---|---|
+| Foundation | `aai-core`, `aai-storage`, `aai-gateway`, `aai-security` | Foundation crates only |
+| Domain | `aai-tools`, `aai-router`, `aai-tasks`, `aai-org`, `aai-memory`, `aai-comms`, `aai-git`, `aai-browser`, `aai-wintest`, `aai-mcp`, `aai-automation`, `aai-analytics`, `aai-backup`, `aai-planner`, `aai-bridge`; new: `aai-budget`, `aai-undo`, `aai-digest`, `aai-models`, `aai-staffing`, `aai-jobs`, `aai-notify`, `aai-ownerlink`, `aai-presence`, `aai-context` | Foundation |
+| Tool | `aai-runtime`, `aai-skills`; new: `aai-retools`, `aai-codeindex`, `aai-researchkit`, `aai-extagent` | Foundation and `aai-tools` |
+| Adapter | `aai-checkup`, `aai-bundle`, `aai-runreport`, `aai-reposync`, `aai-ciwatch`, `aai-projectkit` | Foundation, and the domain and tool crates they adapt. Never `aai-app`, a composition crate or another adapter |
+| Composition | `aai-workforce`, `aai-toolkit`, `aai-assistant` | Anything except `aai-app` and test crates |
+| App | `aai-app` | Anything except test crates |
+| Test | `aai-e2e`, `aai-proptests` | Anything (dev-dependencies); nothing depends on them |
 
-`aai-toolkit` (in progress) also depends on several domain crates (browser,
-comms, git, memory, tasks, tools); it is an adapter crate of the same kind as
-`aai-workforce`.
+`aai-security` is a foundation crate because it defines `Actor` and the
+human checks every crate must use. A tool crate builds on `aai-tools`: it
+implements `aai_tools::Tool`, runs processes through it, or uses its fence
+helpers.
+
+Further rules:
+
+- **New crates** (those in [NEW_CRATES.md](docs/architecture/NEW_CRATES.md))
+  never depend on another new crate. They use a trait instead.
+- **`aai-ownerlink` and `aai-extagent`** use `aai-gateway` for its
+  `SecretStore` trait only.
+- **Reading other crates' tables** is forbidden, with one documented,
+  read-only exception: `aai-checkup` and `aai-digest`. The tables they read
+  are listed in [CONVENTIONS.md](docs/development/CONVENTIONS.md#crate-boundaries).
+- Only `[dependencies]` and `[build-dependencies]` are checked;
+  dev-dependencies are free.
+
+`python tools/check-deps.py` checks all of this from each `Cargo.toml` and
+exits non-zero on a violation. A crate missing from its table also fails, so
+a new crate must be given a class here and in the script.
+
+`aai-assistant` connects domains, so it is a composition crate.
+Known violation (2026-12-18): `aai-jobs` depends on `aai-org`; it is being
+replaced by a trait that `aai-app` implements.
 
 ```
 apps/desktop (src-tauri, outside the workspace)

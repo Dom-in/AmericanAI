@@ -241,4 +241,6 @@ not API access, and the app says so when an account is added.
 
 ## Reporting
 
-This project is private. Report issues directly to the repository owner.
+Please report security problems privately through GitHub's private vulnerability
+reporting (the repository's Security tab, "Report a vulnerability"), not in a
+public issue. Include steps to reproduce and remove any secrets from logs.

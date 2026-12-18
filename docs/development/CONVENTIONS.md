@@ -43,10 +43,20 @@ everywhere:
 
 ## Crate boundaries
 
+- Every crate has a class (foundation, domain, tool, adapter, composition,
+  app, test). The table and what each class may depend on are in
+  [ARCHITECTURE.md](../../ARCHITECTURE.md#dependency-rule). In short:
+  foundation crates are `aai-core`, `aai-storage`, `aai-gateway` and
+  `aai-security`; domain crates depend on foundation crates only; tool
+  crates may also depend on `aai-tools`; adapter crates may depend on the
+  domain crates they adapt but never on `aai-app` or each other.
 - Domain crates do not depend on each other. A crate that needs something
   from another domain declares a trait; a higher layer implements it. The
   list of such traits is in
   [../architecture/OVERVIEW.md](../architecture/OVERVIEW.md).
+- A new crate never depends on another new crate, except through a trait.
+- A new crate gets a class in ARCHITECTURE.md and in `tools/check-deps.py`
+  before it is merged. Run `python tools/check-deps.py`; it must pass.
 - `CONTRIBUTING.md` says these traits are implemented in `aai-app`. In the
   code they are implemented in `aai-workforce`, and `aai-app` does not yet
   depend on it. Follow the code: cross-domain glue goes in `aai-workforce`
@@ -56,6 +66,20 @@ everywhere:
 - Each crate owns its tables and its SQL. No crate queries another crate's
   tables. (Exception to be aware of: the foundation migration puts foreign
   keys from `tasks` to `companies` and `employees`.)
+- Documented read-only exception: `aai-checkup` and `aai-digest` read other
+  crates' tables directly and never write them. Adding a table to either
+  list needs the same review as a new dependency.
+  - `aai-checkup`: `agent_runs`, `backup_history`, `bridge_peers`,
+    `companies`, `employees`, `mcp_launch_approvals`, `mcp_servers`,
+    `mcp_tools`, `mcp_workforce_approvals`, `model_usage`,
+    `provider_accounts`, `security_audit`, `security_policy_versions`,
+    `security_state`, `skill_package_versions`, `skill_packages`, `tasks`,
+    `tool_approvals`, `tool_audit`.
+  - `aai-digest`: `agent_runs`, `assistant_conversations`,
+    `assistant_proposals`, `comms_channels`, `comms_inbox`,
+    `comms_messages`, `companies`, `employees`, `model_usage`,
+    `notifications`, `planner_sessions`, `task_status_history`, `tasks`,
+    `tool_approvals`.
 - Duplicated names exist across crates and are different types:
   `aai_router::ModelRef` and `aai_runtime::ModelRef`;
   `aai_gateway::ProviderKind` and `aai_git::ProviderKind`;

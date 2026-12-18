@@ -445,40 +445,39 @@ graph LR
   researchkit --> tools
 ```
 
-`aai-budget`, `aai-digest` and `aai-notify` depend on `aai-core` and/or
-`aai-storage` only. No new crate depends on another new crate. The two
+`aai-digest` and `aai-notify` depend on `aai-core` and/or `aai-storage`
+only; `aai-budget` also depends on `aai-security`. No new crate depends on another new crate. The two
 test-only crates depend on many crates as dev-dependencies, which the rule
 does not cover.
 
-## Dependency-rule findings (for review)
+## Dependency-rule findings
 
-The rule in ARCHITECTURE.md: domain crates depend only on `aai-core`,
-`aai-storage` and, for neutral model types, `aai-gateway`. Only
-`aai-workforce`, `aai-app` and `aai-toolkit` may depend on several domain
-crates. Measured against that rule:
+Decided 2026-12-18: crates have classes (foundation, domain, tool, adapter,
+composition, app, test); the table is in
+[ARCHITECTURE.md](../../ARCHITECTURE.md#dependency-rule).
+`aai-security` is now a foundation crate. `python tools/check-deps.py` checks
+the rule. Against it, the earlier findings are:
 
-| Crate | Extra workspace dependencies | Note |
+| Crate | Extra workspace dependencies | Now |
 |---|---|---|
-| `aai-checkup` | org, security, skills, bridge, runtime, backup | A read-only aggregator. It also reads other crates' tables (documented exception). Treat as an adapter crate, or record the exception in ARCHITECTURE.md |
-| `aai-bundle` | org, skills, automation, mcp, security | Reads through each crate's service. Adapter-like; not listed as an allowed adapter |
-| `aai-runreport` | runtime, tasks | Uses `RunStore` and produces `aai_tasks::Evidence` |
-| `aai-jobs` | org, security | Uses `aai_org` tools list and `Recruiter` types |
-| `aai-reposync` | git, tasks | Creates rebase tasks through `TaskService` |
-| `aai-ciwatch` | git, tasks, tools | Creates fix tasks; uses `fence_untrusted` |
-| `aai-projectkit` | git, tools | Uses `aai_tools::process` for probes |
-| `aai-retools` | tools | Implements `aai_tools::Tool` |
-| `aai-codeindex` | tools | Tool crate, same pattern as `aai-retools` |
-| `aai-researchkit` | tools | Tool crate, same pattern |
-| `aai-extagent` | tools | Uses `aai-tools` process control and cancellation |
-| `aai-undo`, `aai-staffing`, `aai-ownerlink` | security | `aai-security` is not in the allowed list. It may need to be named a foundation crate, like `aai-core` |
-| `aai-ownerlink`, `aai-extagent` | gateway | For the OS `SecretStore`, not for neutral model types as the rule says |
+| `aai-checkup` | org, security, skills, bridge, runtime, backup | Allowed by class adapter. Its table reads are the documented read-only exception (tables listed in CONVENTIONS.md) |
+| `aai-bundle` | org, skills, automation, mcp, security | Allowed by class adapter |
+| `aai-runreport` | runtime, tasks | Allowed by class adapter |
+| `aai-reposync` | git, tasks | Allowed by class adapter |
+| `aai-ciwatch` | git, tasks, tools | Allowed by class adapter |
+| `aai-projectkit` | git, tools | Allowed by class adapter |
+| `aai-retools`, `aai-codeindex`, `aai-researchkit`, `aai-extagent` | tools | Allowed by class tool |
+| `aai-undo`, `aai-staffing`, `aai-budget`, `aai-ownerlink` | security | Allowed: `aai-security` is a foundation crate |
+| `aai-ownerlink`, `aai-extagent` | gateway | Allowed for `SecretStore` only. The script checks their source; today they use only `SecretStore` |
+| `aai-digest` | none | Its table reads are the documented read-only exception |
+| **`aai-jobs`** | **org** | **Still a violation.** A domain crate depending on another domain crate. Needs a trait for the tools list and `Recruiter` types, implemented higher up |
 
-Suggested decision for review: either (a) add a "tool crate" class (crates
-that implement `aai_tools::Tool` may depend on `aai-tools`), name
-`aai-security` a foundation crate, and list `aai-checkup`, `aai-bundle`,
-`aai-runreport`, `aai-reposync` and `aai-ciwatch` as adapter crates; or (b)
-replace those dependencies with small traits implemented in `aai-app`, as
-`aai-security::grants` already does for `aai-tools`.
+The check also flags one crate outside this page: **`aai-assistant`**
+(domain) depends on `aai-org`, `aai-planner`, `aai-router` and `aai-tasks`.
+The README already describes it as a crate that connects domains; it needs
+either traits or a decision to make it a composition crate.
+
+No new crate depends on another new crate.
 
 Other findings:
 
@@ -490,8 +489,9 @@ Other findings:
   `aai-proptests` were added as members while this page was written.
 - `aai-models` WIRING warns that `aai-gateway` must never depend on
   `aai-models` (cycle). The catalogue call must sit in `aai-app`.
-- `aai-checkup` and `aai-digest` query other crates' tables directly. Both
-  document why. `docs/development/CONVENTIONS.md` forbids this in general.
+- `aai-checkup` and `aai-digest` query other crates' tables directly. This
+  is now a documented read-only exception; the tables are listed in
+  `docs/development/CONVENTIONS.md`.
 
 ## Feature → crate(s) → UI folder
 

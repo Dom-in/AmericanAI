@@ -279,6 +279,8 @@ desktop internals: [apps/desktop/README.md](apps/desktop/README.md).
 
 `tools/progress-monitor/Start-ProgressMonitor.cmd` opens a small always-on-top
 window that shows what is being built and what remains.
+`python tools/check-deps.py` checks every crate's dependencies against the
+crate classes in [ARCHITECTURE.md](ARCHITECTURE.md#dependency-rule).
 
 ## Licence
 

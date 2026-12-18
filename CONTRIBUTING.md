@@ -18,6 +18,9 @@ powershell -ExecutionPolicy Bypass -File scripts\check.ps1 -Quick   # without cl
 | Desktop tests | `pnpm test` in `apps/desktop` |
 | Design tokens | `pnpm lint:tokens` in `apps/desktop` |
 
+Also run `python tools/check-deps.py` (crate dependency classes, below). CI runs
+it; `check.ps1` does not yet.
+
 Pass `-TargetDir target/agent-<name>` to build in a private directory. The
 Tauri command layer (`apps/desktop/src-tauri`) is outside the workspace; run
 `cargo test` there separately. The toolchain is pinned in
@@ -35,12 +38,22 @@ Tauri command layer (`apps/desktop/src-tauri`) is outside the workspace; run
   been run.
 - No hardcoded model lists, prices or rankings. Models are discovered.
 - Errors are returned or logged, never swallowed.
-- Domain crates do not depend on each other. A cross-domain need is a small
-  trait declared in the crate that needs it and implemented in
-  **`aai-workforce`** (where the agent stack meets: router, runtime, tasks,
-  organisation, tools) or, for wiring that only the running application
-  needs, in **`aai-app`** (the composition root). See
-  [ARCHITECTURE.md](ARCHITECTURE.md#dependency-rule).
+- **Every crate has a class** (foundation, domain, tool, adapter,
+  composition, app, test) and may depend only on the classes its row allows;
+  see [ARCHITECTURE.md](ARCHITECTURE.md#dependency-rule). Domain crates do not
+  depend on each other: a cross-domain need is a small trait declared in the
+  crate that needs it and implemented in **`aai-workforce`** or, for wiring
+  only the running application needs, in **`aai-app`**. A new crate must be
+  given a class in ARCHITECTURE.md and in `tools/check-deps.py`, which fails
+  on any violation.
+- **Tests are required.** New behaviour and every bug fix come with a test
+  that fails without the change. Tests need no network or API keys.
+- **No hard-coded UI text.** Every user-visible string goes through `t()`
+  from `apps/desktop/src/lib/i18n` with a key in each locale file. A guide
+  (`docs/i18n/README.md`) is coming.
+- **Design tokens only.** Colours, font sizes and durations are defined once
+  in `apps/desktop/src/styles/tokens.css`; use the variables.
+  `pnpm lint:tokens` fails on hard-coded values.
 - Keep files focused. Split by responsibility before a file becomes a monolith.
 - Every dependency needs a reason. Record significant ones in
   `docs/research/TECHNOLOGY_DECISIONS.md`.
@@ -48,6 +61,18 @@ Tauri command layer (`apps/desktop/src-tauri`) is outside the workspace; run
   `sqlx::AssertSqlSafe`. Values are always bound parameters.
 - Conventions for errors, events, providers and tools:
   [docs/development/CONVENTIONS.md](docs/development/CONVENTIONS.md).
+
+## Commit messages
+
+One subsystem per commit. The subject says, in plain words, what now works,
+with an optional area prefix; no type tags, no trailing full stop. Examples
+from the log:
+
+```
+Desktop: cache number/date formatters; skip re-rendering old messages while streaming
+Gateway: moving an account to another server needs a new key
+Untrusted tool output can no longer break out of its fence; MCP approval always binding
+```
 
 ## Migrations
 

@@ -1,0 +1,171 @@
+# Builds the Windows installer for a version tag and puts it in a DRAFT GitHub
+# release. Nothing is published: the owner reviews the draft and clicks
+# "Publish release" (that is also what makes the in-app updater see it).
+#
+# Runs only on a pushed tag v* or by hand. Never on ordinary pushes or PRs.
+#
+# Configuration (all optional; see docs/development/RELEASE.md):
+#   Secrets
+#     TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+#         update signing key; without it no update package or latest.json is made
+#     AMERICANAI_SIGN_THUMBPRINT + AMERICANAI_SIGN_PFX_BASE64 + AMERICANAI_SIGN_PFX_PASSWORD
+#         Authenticode via a PFX (only for certificates still issued as files)
+#     AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID
+#         Authenticode via Azure Trusted Signing (with the three variables below)
+#     RELEASE_REPO_TOKEN
+#         fine-grained token with contents:write on AMERICANAI_RELEASE_REPO only
+#   Variables
+#     AMERICANAI_UPDATER_PUBKEY     public update key (if not committed in tauri.conf.json)
+#     AMERICANAI_UPDATER_ENDPOINT   https URL of latest.json the app polls
+#     AMERICANAI_RELEASE_REPO       owner/name of a PUBLIC repo that hosts releases
+#     AMERICANAI_DOWNLOAD_BASE_URL  base URL if you self-host the files instead
+#     AMERICANAI_TRUSTED_SIGNING_ENDPOINT, _ACCOUNT, _PROFILE   Azure Trusted Signing
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}\target-release
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      AMERICANAI_UPDATER_PUBKEY: ${{ vars.AMERICANAI_UPDATER_PUBKEY }}
+      AMERICANAI_UPDATER_ENDPOINT: ${{ vars.AMERICANAI_UPDATER_ENDPOINT }}
+      HAS_PFX: ${{ secrets.AMERICANAI_SIGN_PFX_BASE64 != '' }}
+      HAS_TRUSTED_SIGNING: ${{ secrets.AZURE_CLIENT_SECRET != '' && vars.AMERICANAI_TRUSTED_SIGNING_ENDPOINT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Check the tag matches the version in the files
+        shell: pwsh
+        run: ./scripts/release-version.ps1 -Check -Version $env:TAG
+
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> ../../../target-release
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12  # matches the pnpm used locally (12.16.x)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - name: Install front-end dependencies
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Tests (command layer and front end)
+        shell: pwsh
+        run: |
+          Push-Location apps/desktop
+          pnpm typecheck; if ($LASTEXITCODE) { exit 1 }
+          pnpm test; if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          Push-Location apps/desktop/src-tauri
+          cargo test; if ($LASTEXITCODE) { exit 1 }
+
+      - name: Code signing setup (certificate file)
+        if: env.HAS_PFX == 'true'
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.AMERICANAI_SIGN_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.AMERICANAI_SIGN_PFX_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'sign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          $pw = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+          Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw | Out-Null
+          Remove-Item $pfx
+          "AMERICANAI_SIGN_THUMBPRINT=${{ secrets.AMERICANAI_SIGN_THUMBPRINT }}" >> $env:GITHUB_ENV
+
+      - name: Code signing setup (Azure Trusted Signing)
+        if: env.HAS_PFX != 'true' && env.HAS_TRUSTED_SIGNING == 'true'
+        shell: pwsh
+        run: |
+          cargo install trusted-signing-cli --locked
+          "AMERICANAI_TRUSTED_SIGNING_ENDPOINT=${{ vars.AMERICANAI_TRUSTED_SIGNING_ENDPOINT }}" >> $env:GITHUB_ENV
+          "AMERICANAI_TRUSTED_SIGNING_ACCOUNT=${{ vars.AMERICANAI_TRUSTED_SIGNING_ACCOUNT }}" >> $env:GITHUB_ENV
+          "AMERICANAI_TRUSTED_SIGNING_PROFILE=${{ vars.AMERICANAI_TRUSTED_SIGNING_PROFILE }}" >> $env:GITHUB_ENV
+          "AZURE_CLIENT_ID=${{ secrets.AZURE_CLIENT_ID }}" >> $env:GITHUB_ENV
+          "AZURE_CLIENT_SECRET=${{ secrets.AZURE_CLIENT_SECRET }}" >> $env:GITHUB_ENV
+          "AZURE_TENANT_ID=${{ secrets.AZURE_TENANT_ID }}" >> $env:GITHUB_ENV
+
+      - name: Build the installer (offline WebView2)
+        shell: pwsh
+        run: |
+          ./scripts/release-build.ps1 -TargetDir $env:CARGO_TARGET_DIR
+          $v = $env:TAG.TrimStart('v')
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "$env:CARGO_TARGET_DIR/release/bundle/nsis/AmericanAI_${v}_x64-setup.exe" "dist/AmericanAI_${v}_x64-setup.exe"
+
+      - name: Build the update package and latest.json
+        if: env.TAURI_SIGNING_PRIVATE_KEY != ''
+        shell: pwsh
+        env:
+          RELEASE_REPO: ${{ vars.AMERICANAI_RELEASE_REPO || github.repository }}
+          DOWNLOAD_BASE_URL: ${{ vars.AMERICANAI_DOWNLOAD_BASE_URL }}
+        run: |
+          $v = $env:TAG.TrimStart('v')
+          # Updates only run where the app (and so WebView2) already runs: no WebView2 payload.
+          ./scripts/release-build.ps1 -TargetDir $env:CARGO_TARGET_DIR -WebView2 skip -UpdaterArtifacts
+          $name = "AmericanAI_${v}_x64-update.exe"
+          $src = "$env:CARGO_TARGET_DIR/release/bundle/nsis/AmericanAI_${v}_x64-setup.exe"
+          Copy-Item $src "dist/$name"
+          Copy-Item "$src.sig" "dist/$name.sig"
+          $base = if ($env:DOWNLOAD_BASE_URL) { $env:DOWNLOAD_BASE_URL.TrimEnd('/') } else { "https://github.com/$env:RELEASE_REPO/releases/download/$env:TAG" }
+          $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
+          git tag -l --format='%(contents)' $env:TAG | Set-Content -Encoding utf8 $notes
+          ./scripts/release-manifest.ps1 -Version $v -Installer "dist/$name" -Url "$base/$name" -NotesFile $notes -Out dist/latest.json
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Create the DRAFT release (never published here)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ vars.AMERICANAI_RELEASE_REPO && secrets.RELEASE_REPO_TOKEN || github.token }}
+          RELEASE_REPO: ${{ vars.AMERICANAI_RELEASE_REPO || github.repository }}
+        run: |
+          $files = Get-ChildItem dist -File | ForEach-Object { $_.FullName }
+          $signed = if ($env:HAS_PFX -eq 'true' -or $env:HAS_TRUSTED_SIGNING -eq 'true') { 'Authenticode-signed.' } else { 'NOT Authenticode-signed: Windows SmartScreen will warn.' }
+          $updates = if ($env:TAURI_SIGNING_PRIVATE_KEY) { 'Includes the update package and latest.json.' } else { 'No update package: TAURI_SIGNING_PRIVATE_KEY is not set.' }
+          $body = "Draft built by the release workflow from $env:TAG ($env:GITHUB_SHA).`n`n- $signed`n- $updates`n`nReview, edit these notes, then publish by hand."
+          gh release create $env:TAG --repo $env:RELEASE_REPO --draft --title "AmericanAI $env:TAG" --notes $body @files
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Summary
+        shell: pwsh
+        run: |
+          "## Draft release $env:TAG" >> $env:GITHUB_STEP_SUMMARY
+          Get-ChildItem dist -File | ForEach-Object { "- $($_.Name) ($([math]::Round($_.Length / 1MB, 1)) MB)" } >> $env:GITHUB_STEP_SUMMARY
