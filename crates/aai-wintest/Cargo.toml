@@ -39,7 +39,7 @@ glob = "0.3"
 # that shares `windows-core` 0.62 with the rest of the lockfile. Only the
 # feature modules actually used are enabled to keep compile time down.
 [target.'cfg(windows)'.dependencies.windows]
-version = "0.62"
+version = "0.101"
 features = [
     "Win32_Foundation",
     "Win32_Security",
