@@ -90,6 +90,28 @@ $script:live = @()
 $script:liveAt = $null
 $script:liveDirty = $false
 
+# Walk a folder for source files without entering build output, dependencies
+# or linked folders (build output is linked to another drive and is huge).
+function Get-SourceFiles([string]$root) {
+    $skip = @('target', 'node_modules', 'dist', 'gen', '.git')
+    $exts = @('.rs', '.ts', '.tsx', '.css', '.sql')
+    $out = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+    $stack = New-Object System.Collections.Generic.Stack[string]
+    $stack.Push($root)
+    while ($stack.Count -gt 0) {
+        $dir = New-Object System.IO.DirectoryInfo ($stack.Pop())
+        try {
+            foreach ($sub in $dir.GetDirectories()) {
+                if ($skip -contains $sub.Name) { continue }
+                if ($sub.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+                $stack.Push($sub.FullName)
+            }
+            foreach ($f in $dir.GetFiles()) { if ($exts -contains $f.Extension) { $out.Add($f) } }
+        } catch { }
+    }
+    return $out
+}
+
 # Measured directly from the source tree once a minute: nothing here is typed by hand.
 function Update-Live {
     $areas = @()
@@ -97,8 +119,7 @@ function Update-Live {
     $desktop = Join-Path $repoRoot 'apps\desktop'
     if (Test-Path $desktop) { $dirs += Get-Item $desktop }
     foreach ($d in $dirs) {
-        $files = @(Get-ChildItem $d.FullName -Recurse -File -Include *.rs,*.ts,*.tsx,*.css,*.sql -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '\\(target|node_modules|dist|gen)\\' })
+        $files = @(Get-SourceFiles $d.FullName)
         if ($files.Count -eq 0) { continue }
         $lines = 0
         foreach ($f in $files) { try { $lines += [IO.File]::ReadAllLines($f.FullName).Count } catch { } }
