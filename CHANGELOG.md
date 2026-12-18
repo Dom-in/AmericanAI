@@ -1,14 +1,161 @@
 # Changelog
 
-No release has been made. Everything below is committed on `main` (last
-commit `804c571`). Work that exists only in the working tree is **not** listed
-here; see [TASKLIST.md](TASKLIST.md) for it. "Engine only" means committed
-with tests but not reachable from the desktop app. Each entry names the
-commit that added it.
+The first release is **v0.1.0**. It contains everything on this page.
 
-## Unreleased
+Words used below:
+- **In the app**: you can use it from the desktop app.
+- **Backend ready, not yet in the app**: the code and its tests exist, but no
+  screen uses it, or its app commands still answer "not connected yet".
+- **Engine only** (older entries): committed with tests, no screen.
 
-### Added
+## v0.1.0 (2026-12-18)
+
+### Latest work
+
+Written after commit `804c571` and merged in pull request #11. Before the
+merge the whole workspace was tested together (3,431 tests, including a run
+with short Windows temp paths), plus clippy, fmt and the front-end checks.
+Where a crate was not re-checked, its row in [TASKLIST.md](TASKLIST.md) says so.
+
+#### Added
+
+Models and accounts
+- 45 provider kinds (was 20), among them Amazon Bedrock (with AWS SigV4
+  request signing), Azure AI Foundry, IBM watsonx, NVIDIA NIM, Cerebras,
+  DeepInfra, Novita, SambaNova, SiliconFlow, Baidu Qianfan, Alibaba Model
+  Studio, Tencent Hunyuan, Z.ai, Moonshot, MiniMax, Cloudflare Workers AI,
+  Vercel AI Gateway, LiteLLM, Jan and GPT4All. Each has a profile that
+  classifies its errors and reads its model list. The account screen offers
+  all 45.
+- Model catalogue (`aai-models`): discovered and manual models with
+  capabilities, prices and access tier. Backend ready, not yet in the app
+  (the catalogue screen is built but has no route; "Refresh" is not
+  connected).
+- Fallback chains with switch-back to the primary account when it recovers
+  (`aai-router`, migration `0035`). Backend ready; the chain editor screen is
+  not connected.
+- Staffing (`aai-staffing`): model tiers, position requirements, eligibility
+  and fallback-chain proposals for each position. Most staffing commands
+  work; the "new company with a boss" wizard is built but not yet in the app.
+- Vendor app sign-in (`aai-extagent`): runs the vendor's own coding CLI
+  (Claude Code, Antigravity, GitHub Copilot CLI and others where the vendor
+  allows it) in an employee's worktree. Backend ready, not yet in the app.
+- Local AI: detection of more local runtimes (Jan, GPT4All and others).
+  Backend ready; the Local AI screen does not use it yet.
+
+Employees and work
+- Job profiles (`aai-jobs`) such as Researcher and Reverse Engineer. The job
+  list is in the app's commands; hiring from a profile is not connected yet.
+- Reverse-engineering tools (`aai-retools`): read-only file identification,
+  PE/ELF/Mach-O headers, strings, hexdump, entropy, diff and ZIP listing.
+  Registered as employee tools.
+- Research notebook (`aai-researchkit`), code navigation tools
+  (`aai-codeindex`), repository sync (`aai-reposync`), CI watcher
+  (`aai-ciwatch`), project rules and the missing-tool installer
+  (`aai-projectkit`). Backend ready, not yet in the app.
+- Token saving (`aai-context`): tool-output truncation, history compaction,
+  tool-schema trimming and prompt-cache plans. Backend ready; agent runs do
+  not use it yet.
+- Budget caps per company and employee (`aai-budget`), standing approvals
+  ("Allow always", `aai-security` grants), undo of an employee's file changes
+  (`aai-undo`), the setup checkup (`aai-checkup`), company export and import
+  (`aai-bundle`), run reports (`aai-runreport`) and the owner digest
+  (`aai-digest`). Built into the app's core and commands, but there is no
+  screen for them yet, and runs do not yet check budgets or grants, take undo
+  snapshots or write run reports.
+- Scoped pause of an employee, department or company (`aai-org`). The pause
+  buttons on the company and employee screens record the pause; the
+  background worker does not check it yet, so work is not held yet.
+- AmericasM company template (`aai-org`). Applying its repository defaults
+  and skill after creation is not connected yet.
+- Ten more built-in skills (15 in total), including AmericasM Expert and
+  token-frugal working. Skill proposals from reviewed work and a curator that
+  marks unused skills stale (backend ready; "save a run as a skill" is not
+  connected).
+- Main assistant: proposals for approval and a reason for each delegation
+  (backend ready; some screens not connected).
+- Automation health: failure streaks, grouped errors and a cheap pre-check
+  (backend ready).
+- Telegram owner link (`aai-ownerlink`, off by default), desktop
+  notifications (`aai-notify`) and Discord presence (`aai-presence`). Backend
+  ready, not yet in the app.
+
+Desktop app
+- The app is available in eight languages: English, Polish, Swedish, German,
+  Spanish, French, Ukrainian and Portuguese (Brazil). Pick one in Settings or
+  on first run. The translations are machine-made and have not yet been
+  reviewed by native speakers.
+- Error messages from the backend carry stable codes and are shown in the
+  chosen language.
+- Screens now in the app: Main assistant, Automations, MCP servers, Skills,
+  Reports, AI Resources, Backups, Onboarding, Search, and Settings → Updates.
+- Auto-update from GitHub releases, checked against the update signing key.
+  It starts working once the first release is published.
+
+Tooling and tests
+- CI workflow, tag-triggered release workflow, Dependabot and issue
+  templates (`007e9f2`).
+- `tools/check-deps.py` checks every crate's dependencies against its class
+  (`007e9f2`).
+- End-to-end test crate (`aai-e2e`) and property tests for code that reads
+  untrusted input (`aai-proptests`).
+
+#### Changed
+
+- Screens and translation files load only when opened, so the app starts
+  with a much smaller first download (about 2,444 kB to 678 kB of
+  JavaScript).
+- A model with a price of 0 is shown as "$0 / $0", never as "Free".
+- **Test connection** says before it runs whether the test is billed:
+  Billed (a 1-token chat request, sent only after you confirm), Not billed
+  (local providers) or Unknown (cloud model-list and account-info checks). A
+  public model list no longer counts as proof that a key works.
+- Task search uses a search index (migration `0032`): a title edit on
+  20,000 tasks went from 9.5 ms to 0.31 ms. The task list is still loaded in
+  full.
+- Many large source files were split into smaller ones.
+
+#### Fixed
+
+- Streaming replies no longer break when a character is split across two
+  network chunks (`aai-gateway`).
+- The router saved some times in the wrong unit (nanoseconds read as
+  microseconds).
+- A built-in skill was held for review at every start-up because the scanner
+  mistook `| shell.run` for a pipe into a shell.
+- A shell-policy file that could not be read was treated as empty; it is now
+  an error.
+- Webhook signatures with a leading `+` are refused (`aai-git`).
+
+#### Security
+
+- Git commands ignore risky repository settings: hooks, fsmonitor,
+  submodules, signing programs and unsafe transport protocols (`aai-git`).
+- Shell commands need approval when the project's own files could change
+  what they run (for example a `.cargo/config` or `rust-toolchain` file)
+  (`aai-tools`).
+- The "never allow" list for standing approvals can no longer be bypassed
+  with wildcards, moves or overwrites (`aai-security`).
+- A vendor CLI run cannot plant configuration for the next run in
+  git-ignored files (`aai-extagent`).
+- Restoring a backup needs a signed restore marker, so another program
+  cannot plant one (`aai-backup`).
+- Importing a company resets its approval policy and tool permissions to the
+  defaults instead of copying them (`aai-backup`, `aai-bundle`).
+- Summaries of untrusted tool output stay fenced and are not sent as the
+  owner's words (`aai-context`).
+- Telegram pairing and unpairing need a signed-in person (`aai-ownerlink`;
+  not tested yet).
+- MCP results: the MIME type is cleaned and the whole body is defused at
+  once, so a fence tag split across parts no longer gets through (`aai-mcp`).
+- Budget, repository sync and project setup accept only a verified person,
+  not a look-alike type.
+
+### Earlier work (committed)
+
+Each entry names the commit that added it.
+
+#### Added
 
 Foundation and storage
 - Cargo workspace; `aai-core` with typed UUIDv7 ids, error type, event bus,
@@ -87,8 +234,10 @@ Desktop app
 Tools
 - Always-on-top build progress window, `tools/progress-monitor` (`52638d9`).
 
-### Changed
+#### Changed
 
+- Desktop: number and date formatters are cached, and old chat messages are
+  not re-rendered while a reply streams (`8dbf8d8`).
 - A held tool call now pauses its run in a new "waiting for approval" state;
   the decision is fed back as that call's result and the run continues from
   there without repeating it (`d01b822`).
@@ -110,7 +259,7 @@ Tools
 - `.cargo/config.toml` turns off incremental builds, because per-agent target
   directories filled the disk (`ac90cd5`).
 
-### Security
+#### Security
 
 - Moving a provider account to another server address now requires a new key,
   so a stored key is never sent to a server it was not made for (`5d195c9`).
@@ -133,7 +282,7 @@ Tools
   (`f1b1aaf`).
 - Notification events carry ids only, never message text (`c70d426`).
 
-### Docs
+#### Docs
 
 - Architecture, security and contributing documents (`4b3151b`); agent
   runtime (`83660ed`); documentation set under `docs/` (`54c0609`).
@@ -156,3 +305,10 @@ Tools
   vendor's own app, where allowed (`a1380b8`).
 - Plain-language owner's guide under `docs/user/` with "available now" and
   "coming soon" labels (`804c571`).
+- Token-saving research per provider (`docs/integrations/TOKEN_SAVING.md`,
+  `2fa22b5`) and an audit of where AmericanAI's own prompts spend tokens
+  (`docs/development/TOKEN_AUDIT.md`, `60287a0`).
+- Must-support research: more vendor sign-in apps and free-key options
+  (`139dae5`).
+- Translation guide, glossary and error-code list under `docs/i18n/`, and
+  the Discord presence page (being committed now).

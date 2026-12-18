@@ -65,6 +65,9 @@ guide was not sure whether something works, it says **Coming soon**.
 | Monthly spending limit per AI account | Available now |
 | Company monthly budget (shown, not enforced) | Available now |
 | Company and employee spending caps that stop work | Coming soon |
+| Pause one employee, a department or a company (the buttons show, but work is not held yet) | Coming soon |
+| Choose the app's language (English, Polish, Swedish, German, Spanish, French, Ukrainian, Portuguese (Brazil)); translations are machine-made and not yet checked by native speakers | Coming soon (in the next release) |
+| Automatic updates (Settings > Updates); they start once the first release is published | Coming soon |
 | Telegram | Coming soon |
 | Discord presence | Coming soon |
 

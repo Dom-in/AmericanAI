@@ -436,7 +436,7 @@ Balance and rate limits are stubbed **in the adapter**
 | Command | Crate method | Args → return | UI adapter fn |
 |---|---|---|---|
 | `ext_agents_list` | `ExtAgentStore::list_specs` + `connect::detect` + `connection_status` | – → `Vec<ExtAgentView{stored, detection, status}>` | `providerDashboardApi.listExternalAgents` |
-| `ext_agent_save` | `save_spec` | `spec: ExternalAgentSpec` → `StoredSpec` (A; owner only) | `addAccount` when `connection == "subscription"` |
+| `ext_agent_save` | `save_spec` | `spec: ExternalAgentSpec` → `StoredSpec` (A; owner only) | `addSubscription` (subscriptions never go through `addAccount`) |
 | `ext_agent_set_enabled` | `set_enabled` | `id: String, enabled: bool` → `()` (A) | `updateAccount` |
 | `ext_agent_remove` | `delete_spec` | `id` → `bool` (A) | `removeAccount` |
 | `ext_agent_status` | `connect::connection_status(spec, secrets)` | `id` → `ConnectionStatus` | `vendorLoginStatus` |

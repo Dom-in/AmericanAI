@@ -22,10 +22,65 @@ P2 (important), P3 (later).
 Reachable: **App** (usable in the desktop app), **Engine** (committed and
 tested, not reachable from the app), **-** (not usable).
 
-Last reviewed 2026-12-18 against commit `804c571` and the working tree.
-Every commit after `6e6b2c3` changed documentation only, so no row moved to
-done. Test evidence is the named test file or test. Tests were not re-run for
-this review; the last recorded run is at the end of this file.
+Last reviewed 2026-12-18 against commit `5fbd44b` and the working tree on
+`E:\AmericanAI`. Almost all new code is still uncommitted, so few rows moved
+to done. Test counts marked "round 2" come from the December 2026 build round
+(each crate's own `cargo test`, clippy and fmt); rows without them were not
+re-run. Reachable **App (uncommitted)** means the screen works in a build of
+the working tree but is not committed yet.
+
+## Left to finish v0.1.0
+
+This is the short list. The tables below have the detail.
+
+1. **Commit the working tree** in the batches main is preparing, each with its
+   tests, and get CI green on `main` (the last CI runs on `main` failed).
+   Run the whole workspace once: `cargo test --workspace`, `cargo test` in
+   `apps/desktop/src-tauri`, clippy, `pnpm typecheck`, `pnpm test`.
+2. **Connect what is built but not wired.** Runtime hooks first, because
+   without them some buttons do nothing:
+   - budget gate before every model call (`aai-budget`);
+   - standing-approval check in `ToolRegistry::invoke` (`aai-security`
+     grants, `grants/WIRING.md`);
+   - scoped-pause check in the worker and dispatcher (`aai-org`,
+     `PAUSE_WIRING.md`); the pause buttons already show in the app;
+   - undo snapshot before file writes, and a run report at run end;
+   - router fallback chains (`FALLBACK_WIRING.md`) and token saving in
+     request building (`aai-context/WIRING.md`).
+   Then the app commands that still answer "not connected yet": repository
+   sync (12), project setup (7), missing-tool popup (7), vendor CLI agents
+   (8), Telegram (10), desktop notifications (3), CI watch (4), hiring from a
+   job profile (5), three staffing commands, two grant commands, and one each
+   for checkup fixes, catalogue refresh, connecting a repository, saving a
+   run as a skill and accepting a staff proposal.
+   Then the screens that are built but have no route: company wizard, model
+   catalogue, hire from profile, repositories, provider dashboard (the new
+   Agents tab), token usage and Discord presence. Budget, undo, company
+   export, checkup, standing approvals and the Today digest have commands but
+   no screen.
+   Crates not yet in `aai-app` at all: `aai-projectkit`, `aai-ownerlink`,
+   `aai-extagent`, `aai-codeindex`, `aai-researchkit`, `aai-notify`,
+   `aai-presence`, `aai-context`.
+3. **First release.** The update signing key exists, the GitHub secrets
+   `TAURI_SIGNING_PRIVATE_KEY` and `_PASSWORD` are set, and `tauri.conf.json`
+   has the public key and the endpoint
+   `https://github.com/Dom-in/AmericanAI/releases/latest/download/latest.json`
+   (the repository is public; that config change is uncommitted). Left: commit
+   it, check that `release.yml` builds the update package and `latest.json`
+   (`createUpdaterArtifacts` is still `false` in `tauri.conf.json`; the
+   release script turns it on with `-UpdaterArtifacts`), tag `v0.1.0`, check
+   the draft's files (setup `.exe`, update `.exe` and `.sig`, `latest.json`,
+   `SHA256SUMS.txt`), publish it, then install, update and uninstall on a
+   clean machine. Code signing is skipped by the owner's choice, so Windows
+   will show an "unknown publisher" warning.
+4. **Translation review by native speakers** for Polish, Swedish, German,
+   Spanish, French, Ukrainian and Portuguese (Brazil). All translations are
+   machine-made. Known gaps: German fallback wording (Ausweich/Ersatz),
+   Ukrainian and Portuguese first-person gender, the labels in
+   `extensions.ts`, and release dates on the Updates screen not following
+   the chosen language.
+5. **Security leftovers**: the low findings N6 to N14 of the second security
+   review are open; the Telegram person-check (N5) is fixed but untested.
 
 ## Phase 1: Foundation
 
@@ -147,13 +202,13 @@ component-level UI tests.
 | U-07 | Departments tab | P1 | O-01, W-05 | desktop | in progress | App (partial) | Workload, manager, progress per department | `ecd50ea` shows each department's head and headcount. Workload and progress per department not started |
 | U-08 | Projects tab and project dashboard | P0 | W-05 | desktop | done | App | Counts, progress, risks, milestones from real state | `d01b822`: `crates/aai-app/tests/projects.rs`, `projects.test.ts` |
 | U-09 | Reviews tab | P1 | W-03, T-02 | desktop | done | App | Approvals, reviews and test results awaiting a decision | `ecd50ea`, `d01b822`: `reviewed_work_is_completed_only_with_every_criterion_verified_or_sent_back`, `only_a_signed_in_human_can_review_and_every_review_is_audited` |
-| U-10 | Reports tab | P2 | W-05, G-09 | desktop | in progress | - | Completed work, failures, productivity from records | Uncommitted: `crates/aai-app/src/reports.rs`, `apps/desktop/src/lib/reports.ts`, `reports.test.ts` |
-| U-11 | AI Resources tab | P0 | G-09, G-10, R-02 | desktop | in progress | - | Health, limits, usage, switches; provider-reported vs estimated clearly marked | Uncommitted: `crates/aai-app/src/resources.rs`, `apps/desktop/src/lib/resources.ts`, `resources.test.ts` |
+| U-10 | Reports tab | P2 | W-05, G-09 | desktop | in progress | App (uncommitted) | Completed work, failures, productivity from records | Uncommitted: `crates/aai-app/src/reports.rs`, `apps/desktop/src/lib/reports.ts`, `reports.test.ts` |
+| U-11 | AI Resources tab | P0 | G-09, G-10, R-02 | desktop | in progress | App (uncommitted) | Health, limits, usage, switches; provider-reported vs estimated clearly marked | Uncommitted: `crates/aai-app/src/resources.rs`, `apps/desktop/src/lib/resources.ts`, `resources.test.ts` |
 | U-12 | Company and org chart screens | P0 | O-01 | desktop | done | App | Create company from template; view and edit hierarchy | `ecd50ea`: `a_company_from_a_template_takes_a_task_and_completes_it`, `layoutOrgChart` in `work.test.ts` |
 | U-13 | Human controls: pause, resume, stop, reassign, approve | P0 | A-09, O-01 | desktop, aai-app | in progress | App (run scope) | Agent, department, project and company scope | Committed: stop and continue a run, approve and reject held calls, project pause (`ecd50ea`, `d01b822`; `an_employee_works_one_task_at_a_time_and_a_run_can_be_stopped_and_continued`). Department and company scope uncommitted (`crates/aai-org/src/pause/`, `company_work_stop`) |
 | U-14 | Notifications centre and preferences | P1 | C-02 | desktop | in progress | App (list) | Configurable per kind; quiet hours | Bell, list and mark-read committed in `ecd50ea`. Preferences and quiet hours screen not started |
-| U-15 | Global search and saved views | P2 | W-16, C-01, M-01 | desktop, aai-app | in progress | - | Tasks, projects, agents, activity, comments | Uncommitted: `crates/aai-app/src/search.rs`, `global_search` command, `apps/desktop/src/lib/search.ts`, `search.test.ts` |
-| U-16 | Fallback order editor | P0 | R-06 | desktop | in progress | - | Ordered chain across providers, per company and per agent | Uncommitted `fallback_order_set` command and `routing_preview` |
+| U-15 | Global search and saved views | P2 | W-16, C-01, M-01 | desktop, aai-app | in progress | App (uncommitted) | Tasks, projects, agents, activity, comments | Uncommitted: `crates/aai-app/src/search.rs`, `global_search` command, `apps/desktop/src/lib/search.ts`, `search.test.ts` |
+| U-16 | Fallback order editor | P0 | R-06 | desktop | in progress | App (uncommitted) | Ordered chain across providers, per company and per agent | Uncommitted `fallback_order_set` command and `routing_preview` on the Resources screen. Still to reconcile with the router's fallback chains (CR-03) and the `fallback-blocks` screen |
 | U-17 | Desktop phase list matches ROADMAP.md | P2 | - | desktop | planned | - | `ROADMAP` in `apps/desktop/src/app/nav.ts` uses the same phases as ROADMAP.md | The uncommitted `nav.ts` changes area statuses, not the phase table |
 
 ## Phase 8: Tools and development
@@ -165,7 +220,7 @@ component-level UI tests.
 | T-03 | Workspace sandbox (path check) | P0 | T-01 | aai-tools | done | App | Every path-escape variant rejected | `crates/aai-tools/tests/fs_tools.rs`, `workspace` unit tests. A path check, not an OS sandbox |
 | T-04 | File, shell, HTTP, toolchain tools | P0 | T-03 | aai-tools | done | App | Timeouts kill the process tree; secrets scrubbed from environment; SSRF blocked | `fs_tools.rs`; unit tests in `src/builtin/shell.rs`, `http.rs` |
 | T-05 | Approve a held tool call and resume the run | P0 | T-02, A-12 | aai-app, desktop | done | App | Owner approves or rejects; an approved call runs once and the run continues | `ecd50ea`, `d01b822`: `approving_a_held_action_runs_it_exactly_once_and_the_run_continues`, `rejecting_a_held_action_never_runs_it`, `an_employee_cannot_decide_on_a_held_action` (`crates/aai-app/tests/work.rs`) |
-| T-06 | MCP client | P1 | T-01 | aai-mcp | built-not-wired | Engine | External tool servers run under AmericanAI's permission rules; new tools start disabled | `22741c5`, `f4c1875`: `crates/aai-mcp/tests/` (`manager.rs`, `stdio_client.rs`, `http.rs`), `crates/aai-workforce/tests/mcp_tools.rs`. MCP Servers screen uncommitted |
+| T-06 | MCP client | P1 | T-01 | aai-mcp | built-not-wired | Engine | External tool servers run under AmericanAI's permission rules; new tools start disabled | `22741c5`, `f4c1875`: `crates/aai-mcp/tests/` (`manager.rs`, `stdio_client.rs`, `http.rs`), `crates/aai-workforce/tests/mcp_tools.rs`. MCP Servers screen routed in the working tree, uncommitted |
 | T-07 | Agent toolkit over git, web, memory, tasks, messaging | P1 | T-01 | aai-toolkit | done | App | Each service exposed as gated tools | `22741c5`, `9e6f0ee`: `crates/aai-toolkit/tests/`, `crates/aai-workforce/tests/toolkit.rs`; registered by the app (`employees_are_offered_the_workforce_tools_their_grants_cover`) |
 | T-08 | Untrusted tool output cannot break out of its fence | P0 | T-04 | aai-tools | done | App | Every spelling of the fence tag is defused in tool output and errors | `6669d05`, `f1b1aaf`: `crates/aai-tools/tests/gatekeeper.rs`, `src/fence.rs` unit tests |
 | D-01 | Local Git wrapper and worktrees | P0 | F-04 | aai-git | built-not-wired | Engine | Parallel agents on isolated worktrees; overlap detected | `crates/aai-git/tests/local_git.rs`, `worktrees.rs` (temporary repos); per-company worktrees `9e6f0ee` |
@@ -195,20 +250,20 @@ component-level UI tests.
 |----|-------|-----|---------|-----------|--------|-----------|---------------------|-------|
 | P-01 | CEO planning loop: objective to project and tasks | P0 | A-13, W-01, O-04 | aai-planner | done | App | Objective produces a project, task graph, assignments and acceptance criteria | Engine `22741c5`: `crates/aai-planner/tests/it/` (migration `0022`); app and screens `d01b822`: `the_ceo_drafts_the_owner_revises_and_approving_creates_the_work` (`crates/aai-app/tests/planning.rs`), `planning.test.ts` |
 | P-02 | Manager delegation and review | P0 | P-01 | aai-app | planned | - | Managers assign, review and escalate | Integration test |
-| P-03 | Scheduled routines and event triggers | P1 | A-13 | aai-automation | built-not-wired | Engine | Time and event triggers; silent "nothing to report" | Engine `22741c5`: `crates/aai-automation/tests/it/`; real actions `9f2fc77`, `6669d05`: `crates/aai-workforce/tests/automation.rs`. Automations screen uncommitted |
-| P-04 | Visual workflow editor | P2 | P-03 | desktop | in progress | - | Triggers, actions, conditions, history | Uncommitted Automations screen (`apps/desktop/src/features/automations/`, `automations.test.ts`, `crates/aai-app/tests/automations.rs`) |
-| P-05 | Main assistant: one conversation that delegates to companies and reports back | P0 | P-01, W-01 | aai-assistant | built-not-wired | Engine | Every model choice validated outside the model; delegations become real tasks or plans and are reported once | `80ac2a6`: `crates/aai-assistant/tests/assistant.rs` (migration `0030`). Assistant screen (`crates/aai-app/src/assistant.rs`, `tests/assistant.rs`) uncommitted |
+| P-03 | Scheduled routines and event triggers | P1 | A-13 | aai-automation | built-not-wired | Engine | Time and event triggers; silent "nothing to report" | Engine `22741c5`: `crates/aai-automation/tests/it/`; real actions `9f2fc77`, `6669d05`: `crates/aai-workforce/tests/automation.rs`. Automations screen routed in the working tree, uncommitted |
+| P-04 | Visual workflow editor | P2 | P-03 | desktop | in progress | App (uncommitted) | Triggers, actions, conditions, history | Uncommitted Automations screen (`apps/desktop/src/features/automations/`, `automations.test.ts`, `crates/aai-app/tests/automations.rs`) |
+| P-05 | Main assistant: one conversation that delegates to companies and reports back | P0 | P-01, W-01 | aai-assistant | built-not-wired | Engine | Every model choice validated outside the model; delegations become real tasks or plans and are reported once | `80ac2a6`: `crates/aai-assistant/tests/assistant.rs` (migration `0030`). Assistant screen (`crates/aai-app/src/assistant.rs`, `tests/assistant.rs`) routed in the working tree, uncommitted |
 | B-01 | Bridge service, pairing, remote tasks and models | P1 | A-13 | aai-bridge | built-not-wired | Engine | Mutual authentication; leases prevent duplicate execution | `22741c5`: `crates/aai-bridge/tests/bridge/` (`pairing.rs`, `leases.rs`, `e2e.rs`). Workforce use (`crates/aai-workforce/src/bridge_*.rs`, `tests/bridge.rs`) uncommitted |
 | X-01 | Windows application automation for real testing | P1 | T-01 | aai-wintest | built-not-wired | Engine | Launch, interact, capture evidence | `crates/aai-wintest/tests/fixture_e2e.rs` (against its own fixture app). Employee tools (`wintest_tools.rs`) uncommitted |
 | X-02 | Web research with guarded fetching and citations | P1 | T-01 | aai-browser | built-not-wired | Engine | SSRF and robots checks; sources citable; content untrusted | `crates/aai-browser/tests/fetch_policy.rs`, `fetch_limits.rs`, `research.rs` |
 | L-01 | Outcome-measured improvement and skill creation | P2 | R-04, M-01 | aai-app | in progress | Engine (lessons) | Changes versioned, reversible, approved | Lessons from reviewed work committed in `9f2fc77`: `crates/aai-workforce/tests/learning.rs`, `crates/aai-memory/tests/it/lessons.rs`. Skill creation uncommitted (see CR-04) |
 | K-01 | Marketplace packages and templates | P3 | O-03, T-01 | aai-skills | planned | - | Scanned, versioned, permissioned | Unit tests. Company export/import (CR-09) is not a marketplace |
-| K-02 | Skill packages: parse, scan, review, approve, assign | P2 | T-01 | aai-skills | built-not-wired | Engine | Hidden from agents until approved; approval bound to a content hash | `22741c5`: `crates/aai-skills/tests/pipeline.rs`, `disclosure.rs`; granted skills in runs `f4c1875` (`crates/aai-workforce/tests/skills.rs`). Skills screen uncommitted |
+| K-02 | Skill packages: parse, scan, review, approve, assign | P2 | T-01 | aai-skills | built-not-wired | Engine | Hidden from agents until approved; approval bound to a content hash | `22741c5`: `crates/aai-skills/tests/pipeline.rs`, `disclosure.rs`; granted skills in runs `f4c1875` (`crates/aai-workforce/tests/skills.rs`). Skills screen routed in the working tree, uncommitted |
 | Y-01 | Reports computed from recorded data | P2 | G-09, W-05 | aai-analytics | built-not-wired | Engine | Anything unrecorded is reported as unknown | `22741c5`: `crates/aai-analytics/tests/it/` (`empty.rs`, `reports.rs`, `usage.rs`) |
 | S-01 | Local users, roles, app lock, authorisation | P1 | F-06 | aai-security | in progress | App (approvals) | One authorisation table; optional lock | `22741c5`, `1ed16bc`, `85b79a7`: `crates/aai-security/src/tests/`. Owner session decides approvals in the app (`ecd50ea`); lock screens (`lock_enable`, `session_lock`) uncommitted |
-| Z-01 | Installer, auto-update, backup and restore, migration | P1 | U-01 | desktop | in progress | - | Signed installer; restore verified | Unsigned NSIS bundle committed. Signing and update scripts (`scripts/release-*.ps1`), updater commands and Updates screen uncommitted |
-| Z-02 | Documentation set (guides, per-subsystem architecture) | P2 | - | docs | in progress | - | Each subsystem documented as built | `docs/architecture/INDEX.md`; owner's user guide `89e2639`; research `6e6b2c3`. README and `RELEASE.md` edits uncommitted |
-| Z-03 | Backup, restore and export | P1 | F-04 | aai-backup | built-not-wired | Engine | Archives verified; restore round-trips | `22741c5`: `crates/aai-backup/tests/` (`roundtrip.rs`, `restore_safety.rs`, `archive_integrity.rs`). Backups screen uncommitted |
+| Z-01 | Installer, auto-update, backup and restore, migration | P1 | U-01 | desktop | in progress | App (uncommitted) | Signed installer; restore verified | Unsigned NSIS bundle committed. Update key created and GitHub secrets set; public key and endpoint in `tauri.conf.json`, release scripts, updater commands and Settings → Updates uncommitted. No release published yet (see "Left to finish v0.1.0"). Code signing skipped by the owner |
+| Z-02 | Documentation set (guides, per-subsystem architecture) | P2 | - | docs | in progress | - | Each subsystem documented as built | `docs/architecture/INDEX.md`; owner's user guide `89e2639`, `804c571`; research `6e6b2c3`. CHANGELOG, TASKLIST, ARCHITECTURE, README, ROADMAP and `RELEASE.md` updates uncommitted |
+| Z-03 | Backup, restore and export | P1 | F-04 | aai-backup | in progress | App (uncommitted) | Archives verified; restore round-trips | `22741c5`: `crates/aai-backup/tests/` (`roundtrip.rs`, `restore_safety.rs`, `archive_integrity.rs`). Backups screen routed, uncommitted; signed restore marker (N2) and permission reset on import (N3) uncommitted |
 | Z-04 | Pinned toolchain and one-command check | P2 | - | repo | done | - | One command runs fmt, clippy, tests and desktop checks with an honest exit code | `rust-toolchain.toml`, `scripts/check.ps1` (`22741c5`); whole workspace formatted in `cb6d019` |
 | Z-05 | `HEAD` builds from a clean checkout | P0 | F-01 | repo | done | - | `git clone` then `cargo test --workspace` works | `22741c5` committed the sources of the nine crates that had only `Cargo.toml`; `cb6d019` reports 1,922 tests passing |
 
@@ -220,11 +275,11 @@ this is committed or wired to the app yet.
 | ID | Title | Pri | Depends | Component | Status | Reachable | Acceptance criteria | Tests |
 |----|-------|-----|---------|-----------|--------|-----------|---------------------|-------|
 | CR-01 | Budget caps per company and employee | P1 | G-09 | aai-budget | built-not-wired | - | 80% warning, 100% pauses that scope only; checked before every model call | Uncommitted `crates/aai-budget/`, migration `0033`. See [PAPERCLIP.md](docs/research/PAPERCLIP.md) (1-3), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (2) |
-| CR-02 | Scoped standing approvals ("Allow always") | P1 | T-02 | aai-security (grants) | built-not-wired | - | Bound to tool, arguments, folder and employee; expire; hard-refused actions never granted | Uncommitted `crates/aai-security/src/grants/`, migration `0034`. See [APPU.md](docs/research/APPU.md) (1, 2), [OPENCLAW.md](docs/research/OPENCLAW.md) (1), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (3, 5), [HERMES.md](docs/research/HERMES.md) (7) |
-| CR-03 | Backup models with switch-back to the primary | P1 | R-02 | aai-router | in progress | - | Automatic failover reverts when the primary account recovers | Uncommitted `crates/aai-router/src/fallback/`, migration `0035`. See [APPU.md](docs/research/APPU.md) (3), [OPENCLAW.md](docs/research/OPENCLAW.md) (2, 3) |
+| CR-02 | Scoped standing approvals ("Allow always") | P1 | T-02 | aai-security (grants) | built-not-wired | - | Bound to tool, arguments, folder and employee; expire; hard-refused actions never granted | Uncommitted `crates/aai-security/src/grants/`, migration `0034`; round 2 `aai-security` 124 tests pass (27 for grants). Not checked in `ToolRegistry::invoke` yet; no screen. See [APPU.md](docs/research/APPU.md) (1, 2), [OPENCLAW.md](docs/research/OPENCLAW.md) (1), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (3, 5), [HERMES.md](docs/research/HERMES.md) (7) |
+| CR-03 | Backup models with switch-back to the primary | P1 | R-02 | aai-router | built-not-wired | - | Automatic failover reverts when the primary account recovers | Uncommitted `crates/aai-router/src/fallback/`, migration `0035`. Round 2: router 102 unit + 40 integration tests pass. Wiring in `FALLBACK_WIRING.md`. See [APPU.md](docs/research/APPU.md) (3), [OPENCLAW.md](docs/research/OPENCLAW.md) (2, 3) |
 | CR-04 | Skill proposals and curator | P2 | K-02 | aai-skills | in progress | - | Reviewed work can propose a skill the owner approves; unused skills marked stale | Uncommitted `crates/aai-skills/src/proposal/`, `curator/`, migration `0036`. See [HERMES.md](docs/research/HERMES.md) (1, 3), [APPU.md](docs/research/APPU.md) (6) |
-| CR-05 | Automation health | P2 | P-03 | aai-automation | in progress | - | Failure streaks flagged; identical errors grouped; cheap pre-check can skip a run | Uncommitted `crates/aai-automation/src/health.rs`, `precheck.rs`, migration `0037`. See [HERMES.md](docs/research/HERMES.md) (5), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (6, 8) |
-| CR-06 | Scoped pause (employee, department, company) | P1 | A-09 | aai-org | in progress | - | Separate from the emergency stop; current step finishes; nothing new starts in that scope | Uncommitted `crates/aai-org/src/pause/`, `tests/pause.rs`, migration `0038`. See [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (1) |
+| CR-05 | Automation health | P2 | P-03 | aai-automation | built-not-wired | - | Failure streaks flagged; identical errors grouped; cheap pre-check can skip a run | Uncommitted `crates/aai-automation/src/health.rs`, `precheck.rs`, migration `0037`; round 2 `aai-automation` 171 tests pass. Wiring in `HEALTH_WIRING.md`. See [HERMES.md](docs/research/HERMES.md) (5), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (6, 8) |
+| CR-06 | Scoped pause (employee, department, company) | P1 | A-09 | aai-org | in progress | - | Separate from the emergency stop; current step finishes; nothing new starts in that scope | Uncommitted `crates/aai-org/src/pause/`, `tests/pause.rs`, migration `0038`; round 2 `aai-org` 124 tests pass. Pause buttons on the company and employee screens record a pause, but the worker does not check it yet (`PAUSE_WIRING.md`), so nothing is held. See [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (1) |
 | CR-07 | Check-my-setup scanner | P2 | S-01 | aai-checkup | built-not-wired | - | Findings with ID, severity, explanation and a safe fix | Uncommitted `crates/aai-checkup/`; now listed in the workspace `Cargo.toml` (also uncommitted). See [OPENCLAW.md](docs/research/OPENCLAW.md) (4) |
 | CR-08 | Undo an employee's file changes | P1 | T-04 | aai-undo | built-not-wired | - | Snapshot before writes and destructive shell steps; owner can restore | Uncommitted `crates/aai-undo/`, migration `0039`. See [HERMES.md](docs/research/HERMES.md) (4) |
 | CR-09 | Company export and import | P2 | O-03 | aai-bundle | built-not-wired | - | Org, roles, skill grants and automations; never secrets or local paths; review before import | Uncommitted `crates/aai-bundle/`. See [PAPERCLIP.md](docs/research/PAPERCLIP.md) (10), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (9) |
@@ -245,22 +300,22 @@ The owner's newer goals. Crate and screen names come from
 [INTEGRATION_PLAN.md](docs/development/INTEGRATION_PLAN.md); the owner-facing
 "available now / coming soon" labels are in
 [docs/user/GETTING_STARTED.md](docs/user/GETTING_STARTED.md). Every row below
-says "coming soon" there. Nothing in this section is committed.
+says "coming soon" there. Nothing in this section is committed yet.
 
 | ID | Title | Pri | Depends | Component | Status | Reachable | Acceptance criteria | Tests |
 |----|-------|-----|---------|-----------|--------|-----------|---------------------|-------|
 | OG-01 | Connect everything in the Agents tab; the boss and its fallbacks are chosen from it | P0 | G-07, R-06 | aai-gateway (`profiles`), aai-models, aai-extagent, aai-staffing, desktop | in progress | - | One tab lists every connection (API key, vendor app sign-in, local) with health, tests and caps; the company wizard picks the boss and an ordered fallback chain only from those connections | Uncommitted: `aai-gateway::profiles` (dispatcher not yet called by the gateway core), `aai-staffing` (`propose_chain`, `Chain`), screens `provider-dashboard/`, `company-wizard/`, `fallback-blocks/`. Wiring is INTEGRATION_PLAN Batch B (sections 3.2, 3.3) |
 | OG-02 | Right model per position | P0 | OG-01, R-05 | aai-staffing, aai-models | built-not-wired | - | Each position (boss, manager, worker, reviewer) gets a model of a suitable tier; ineligible models are refused outside the model; "the boss sets up models and fallbacks" stays within the owner's rules | Uncommitted `crates/aai-staffing/` (tiers, eligibility; migration `0042`) and `crates/aai-models/` (catalogue; migration `0041`), each with its own tests per NEW_CRATES.md. Router filter and boss tool not wired (INTEGRATION_PLAN 2.1, 2.2) |
-| OG-03 | Researcher and Reverse Engineer jobs | P1 | O-04, X-02 | aai-jobs, aai-researchkit, aai-retools | in progress | - | Hire from a job profile; Researcher keeps a cited notebook per task; Reverse Engineer does read-only static analysis only with a recorded analysis authorisation | Uncommitted: `aai-jobs` (migration `0043`) and `aai-retools` built with tests; `aai-researchkit` (migration `0048`) still in progress. `aai-jobs` depends on `aai-org`, a dependency-rule violation to fix first. Screen `hire-from-profile/` uncommitted; no results screen |
+| OG-03 | Researcher and Reverse Engineer jobs | P1 | O-04, X-02 | aai-jobs, aai-researchkit, aai-retools | in progress | - | Hire from a job profile; Researcher keeps a cited notebook per task; Reverse Engineer does read-only static analysis only with a recorded analysis authorisation | Uncommitted: `aai-jobs` (migration `0043`) and `aai-retools` built with tests; `aai-researchkit` (migration `0048`) still in progress. Hiring commands answer "not connected yet". `aai-jobs` no longer depends on `aai-org` (`check-deps.py`: 0 violations). Screen `hire-from-profile/` built, no route; no results screen |
 | OG-04 | Repo keep-up-to-date and work-branch choice for AmericasM's `dev` branch | P1 | D-01, D-03 | aai-reposync, aai-git, desktop | built-not-wired | - | Owner picks the work branch (AmericasM: `dev`); the clone is kept up to date; each change gets its own branch and a PR into `dev`; conflicts become tasks, never forced | Uncommitted `crates/aai-reposync/` (migration `0044`) with tests; screen `repositories/` (`SyncTab`, `BranchesTab`, `WorkBranchPicker`) uncommitted. Wiring is INTEGRATION_PLAN Batch C (2.17) |
 | OG-05 | Missing-tool popup | P1 | OG-04 | aai-projectkit, desktop | in progress | - | When a project needs a tool that is not installed (for example `cargo`), the owner sees what is missing and an install step that runs only after approval | Uncommitted `crates/aai-projectkit/` (`prereq`, `install`; migration `0045`), marked in progress in NEW_CRATES.md; screen `prereq-popup/` uncommitted |
-| OG-06 | Account sign-in through vendor apps, only where the vendor allows it | P0 | G-07 | aai-extagent, desktop | in progress | - | Claude Code (`claude -p`) and Antigravity (`agy`) run as the vendor's own unmodified CLI, signed in by the owner; AmericanAI never reads, copies or stores vendor tokens; Gemini, Freebuff, DeepSeek and Muse Spark stay API-key only (MUST_SUPPORT.md, PROVIDER_TRACKER.md) | Uncommitted `crates/aai-extagent/` (migration `0049`), marked in progress in NEW_CRATES.md. Replaces G-12 for subscription use |
-| OG-07 | Telegram (optional, off by default) | P3 | T-02, CR-02 | aai-ownerlink | in progress | - | Paired by one-time code; notices, allow-once or deny, and the emergency stop from a phone; nothing more | Uncommitted `crates/aai-ownerlink/` (migration `0047`), marked in progress in NEW_CRATES.md; no settings screen |
-| OG-08 | Discord presence | P3 | - | aai-presence, desktop | built-not-wired | - | Shows what the owner is working on, with the app logo and a "Try AmericanAI" button linking to the GitHub repo; can be turned off in Settings; nothing private shown | Uncommitted `crates/aai-presence/` (app id `1577250438200434739`, button label, settings under `presence.discord`) with tests; its `WIRING.md` says it is complete on its own. Screen `discord-presence/` and `docs/integrations/DISCORD_PRESENCE.md` uncommitted. Not in NEW_CRATES.md yet |
-| OG-09 | AmericasM Expert skill | P1 | K-02 | aai-skills | in progress | - | A built-in skill that makes an employee read `https://americasm.tech/llms-full.txt` at run time for natives, events and APIs instead of answering from memory; network limited to `americasm.tech` and read-only `github.com` | Uncommitted `crates/aai-skills/builtin/americasm-expert/`, listed in `aai-package.toml` and `src/service/builtin.rs` (both uncommitted). Tests not re-run |
-| OG-10 | Low token use: `aai-context` crate | P0 | M-04, A-07 | aai-context | planned | - | Every supported agent, free ones included, gets a smaller context: only what the step needs, summaries instead of full history, measured before and after | No `crates/aai-context/` exists yet |
-| OG-11 | Low token use: `TOKEN_SAVING.md` | P1 | - | docs | planned | - | One page of the rules every agent and model follows to keep token use low | No `TOKEN_SAVING.md` exists yet |
-| OG-12 | Low token use: frugal skill | P1 | K-02 | aai-skills | in progress | - | A built-in skill that tells an employee how to work with few tokens (read ranges, not whole files; short answers) | Uncommitted `crates/aai-skills/builtin/token-frugal-working/SKILL.md`, listed in `aai-package.toml` and `builtin.rs` (uncommitted). Code navigation that helps (`aai-codeindex`: repo map, outlines, bounded grep) is NC-03 |
+| OG-06 | Account sign-in through vendor apps, only where the vendor allows it | P0 | G-07 | aai-extagent, desktop | built-not-wired | - | Claude Code (`claude -p`) and Antigravity (`agy`) run as the vendor's own unmodified CLI, signed in by the owner; AmericanAI never reads, copies or stores vendor tokens; Gemini, Freebuff, DeepSeek and Muse Spark stay API-key only (MUST_SUPPORT.md, PROVIDER_TRACKER.md) | Uncommitted `crates/aai-extagent/` (migration `0049`), now also GitHub Copilot CLI; ignored-file check (N1) fixed. Not in `aai-app`; its 8 commands answer "not connected yet". Replaces G-12 for subscription use |
+| OG-07 | Telegram (optional, off by default) | P3 | T-02, CR-02 | aai-ownerlink | in progress | - | Paired by one-time code; notices, allow-once or deny, and the emergency stop from a phone; nothing more | Uncommitted `crates/aai-ownerlink/` (migration `0047`); person-check on pairing (N5) fixed but untested. Not in `aai-app`; its 10 commands answer "not connected yet"; no settings screen |
+| OG-08 | Discord presence | P3 | - | aai-presence, desktop | built-not-wired | - | Shows what the owner is working on, with the app logo and a "Try AmericanAI" button linking to the GitHub repo; can be turned off in Settings; nothing private shown | Uncommitted `crates/aai-presence/` (app id `1577250438200434739`, button label, settings under `presence.discord`) with tests; its `WIRING.md` says it is complete on its own. Screen `discord-presence/` (no route) and `docs/integrations/DISCORD_PRESENCE.md` uncommitted. Art assets uploaded to the Discord app by the owner. Not in `aai-app` yet |
+| OG-09 | AmericasM Expert skill | P1 | K-02 | aai-skills | in progress | - | A built-in skill that makes an employee read `https://americasm.tech/llms-full.txt` at run time for natives, events and APIs instead of answering from memory; network limited to `americasm.tech` and read-only `github.com` | Uncommitted `crates/aai-skills/builtin/americasm-expert/`, registered with the other built-in skills (15 in total). Round 2: `aai-skills` 129 tests pass; the start-up review block (scanner false positive) is fixed. No per-skill network limit is enforced yet |
+| OG-10 | Low token use: `aai-context` crate | P0 | M-04, A-07 | aai-context | built-not-wired | - | Every supported agent, free ones included, gets a smaller context: only what the step needs, summaries instead of full history, measured before and after | Uncommitted `crates/aai-context/` (pure functions: truncation, compaction, schema trimming, cache plans). Round 2: 42 tests, clippy and fmt pass. Not used by runs yet (`WIRING.md`); the top-10 list in `docs/development/TOKEN_AUDIT.md` is still to do |
+| OG-11 | Low token use: `TOKEN_SAVING.md` | P1 | - | docs | in progress | - | One page of the rules every agent and model follows to keep token use low | `docs/integrations/TOKEN_SAVING.md` (`2fa22b5`) is per-provider research, and `docs/development/TOKEN_AUDIT.md` (`60287a0`) ranks the savings. A one-page rule set is not written |
+| OG-12 | Low token use: frugal skill | P1 | K-02 | aai-skills | in progress | - | A built-in skill that tells an employee how to work with few tokens (read ranges, not whole files; short answers) | Uncommitted `crates/aai-skills/builtin/token-frugal-working/SKILL.md`, registered with the built-in skills; round 2 `aai-skills` tests pass. Runs do not yet load skills catalogue-first (`catalog_for` / `load_for`). Code navigation that helps (`aai-codeindex`: repo map, outlines, bounded grep) is NC-03 |
 
 ## Other new crates (Dec 2026)
 
@@ -273,21 +328,20 @@ From NEW_CRATES.md, not already covered above. None is committed or wired.
 | NC-03 | Code navigation tools (repo map, symbol search, outlines, bounded grep) | P1 | T-01 | aai-codeindex | in progress | - | Read-only; confined to the run's workspace | Uncommitted `crates/aai-codeindex/`, marked in progress in NEW_CRATES.md |
 | NC-04 | Desktop notifications and taskbar badge | P2 | C-02 | aai-notify | in progress | - | "Waiting on you" items raise an OS toast within the owner's preferences | Uncommitted `crates/aai-notify/`; needs `tauri-plugin-notification`, which needs the owner's approval |
 | NC-05 | End-to-end and property tests | P2 | - | aai-e2e, aai-proptests | in progress | - | Test-only crates run with `cargo test --workspace` | Uncommitted `crates/aai-e2e/`, `crates/aai-proptests/` |
-| NC-06 | Gateway fixes from provider research | P1 | G-02 | aai-gateway | in progress | - | Each of the 41 issues in PROVIDER_TRACKER.md is fixed with a test or explained | Uncommitted gateway changes; the uncommitted tracker marks 24 of 41 fixed. None committed |
+| NC-06 | Gateway fixes from provider research | P1 | G-02 | aai-gateway | in progress | App (uncommitted, provider list) | Each of the 41 issues in PROVIDER_TRACKER.md is fixed with a test or explained | Uncommitted: 45 provider kinds with per-provider profiles, Bedrock SigV4, SSE UTF-8 fix. Round 2: 252 lib + 40 integration tests pass. Left: rate-limit headers other than `Retry-After` (`http.rs`), dispatcher calls to some profile helpers, the remaining GW items in PROVIDER_TRACKER.md |
 
 ## Known issues and risks
 
-- The working tree holds a large amount of uncommitted work (desktop screens
-  for automations, backups, MCP, skills, reports, resources, search, the
-  assistant and updates, the CR engines, the owner's-goals crates and about
-  20 new crates). None of it counts as done until committed with tests.
-- Every commit since `6e6b2c3` is documentation; no code has been committed
-  since `80ac2a6`.
-- The workspace `Cargo.toml` lists 21 crates whose sources are not committed,
-  so a clean checkout of `HEAD` plus that uncommitted `Cargo.toml` would not
-  build. Commit them together.
-- `aai-jobs` depends on `aai-org` (a domain crate on a domain crate); see
-  NEW_CRATES.md "Dependency-rule findings".
+- The working tree holds a large amount of uncommitted work (357 changed
+  files and about 25 new crates). None of it counts as done until committed
+  with tests.
+- Some app commands answer "not connected yet" and some built screens have
+  no route (see "Left to finish v0.1.0").
+- The pause buttons show in the app but do not hold work yet (CR-06).
+- The task list is still fetched in full; `TaskFilter` has no paging yet.
+- Some files are far over the 400-line guideline (for example
+  `aai-workforce/src/wintest_tools.rs`, `aai-bridge/src/hub.rs`,
+  `apps/desktop/src/lib/api.ts`).
 - The event persister in `aai-app` is best-effort (SECURITY.md rule 8).
 - `keyring` pinned to 3.6; version 4 restructures the crate.
 - Ollama, LM Studio, GitHub and real provider APIs are covered by wire-format
@@ -297,7 +351,19 @@ From NEW_CRATES.md, not already covered above. None is committed or wired.
 
 ## Test runs
 
-Most recent recorded result, from the commit message of `cb6d019`: after
+Round 2, December 2026, on `E:\AmericanAI` (each crate's own `cargo test`,
+`cargo clippy --all-targets -D warnings` and `cargo fmt --check`, all
+passing; numbers are tests passed): `aai-core` 9, `aai-storage` 11,
+`aai-security` 124, `aai-tools` 125, `aai-browser` 82, `aai-tasks` 163,
+`aai-analytics` 114, `aai-memory` 64, `aai-comms` 102, `aai-org` 124,
+`aai-runtime` 33, `aai-gateway` 252 + 40, `aai-router` 102 + 40,
+`aai-context` 42, `aai-skills` 129, `aai-mcp` 137, `aai-automation` 171.
+Desktop front end: `pnpm typecheck`, 719 vitest tests, `lint:tokens`,
+`lint:i18n` and `pnpm build` pass. `python tools/check-deps.py`: 47 crates,
+0 violations. Not yet recorded in this round: the other crates, `cargo test`
+in `apps/desktop/src-tauri`, a full `cargo test --workspace`.
+
+Before round 2, the last recorded result, from the commit message of `cb6d019`: after
 formatting the whole workspace, `cargo fmt --check` passes, 1,922 tests pass
 and `cargo clippy -D warnings` is clean. Later commits (`c70d426` to
 `6e6b2c3`) added tests; no full run of them is recorded here.
