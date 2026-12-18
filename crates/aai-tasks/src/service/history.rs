@@ -4,8 +4,9 @@ use super::TaskService;
 use crate::actor::Actor;
 use crate::error::TaskError;
 use crate::history::{ActualTime, StatusHistoryEntry, TimeInStatus, time_in_status};
-use aai_core::id::TaskId;
+use aai_core::id::{EmployeeId, TaskId};
 use chrono::{DateTime, Utc};
+use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -138,6 +139,56 @@ impl TaskService {
         // Stable: history entries stay in sequence order among equal timestamps.
         entries.sort_by_key(|e| e.at);
         let skip = entries.len().saturating_sub(limit);
-        Ok(entries.split_off(skip))
+        let mut entries = entries.split_off(skip);
+        // Records name people by id ("assigned to employee <uuid>", older
+        // records especially); show their names. The payload keeps the ids.
+        let mut names = HashMap::new();
+        for e in &mut entries {
+            e.summary = self.name_employees(&e.summary, &mut names).await;
+        }
+        Ok(entries)
+    }
+
+    /// `text` with every `employee <uuid>` replaced by that employee's name.
+    /// An id whose name cannot be found is left as it is.
+    pub(crate) async fn name_employees(
+        &self,
+        text: &str,
+        names: &mut HashMap<EmployeeId, Option<String>>,
+    ) -> String {
+        const MARK: &str = "employee ";
+        const UUID_LEN: usize = 36;
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(at) = rest.find(MARK) {
+            let id_start = at + MARK.len();
+            let id = rest
+                .get(id_start..id_start + UUID_LEN)
+                .and_then(|s| s.parse::<EmployeeId>().ok());
+            let Some(id) = id else {
+                out.push_str(&rest[..id_start]);
+                rest = &rest[id_start..];
+                continue;
+            };
+            let name = match names.get(&id) {
+                Some(known) => known.clone(),
+                None => {
+                    let found = self.refs().employee_name(id).await.unwrap_or_else(|e| {
+                        tracing::warn!(employee = %id, error = %e, "could not read an employee name for the timeline");
+                        None
+                    });
+                    names.insert(id, found.clone());
+                    found
+                }
+            };
+            out.push_str(&rest[..at]);
+            match name {
+                Some(name) => out.push_str(&name),
+                None => out.push_str(&rest[at..id_start + UUID_LEN]),
+            }
+            rest = &rest[id_start + UUID_LEN..];
+        }
+        out.push_str(rest);
+        out
     }
 }

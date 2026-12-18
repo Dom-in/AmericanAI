@@ -698,11 +698,20 @@ async fn manager_changes_reject_cycles_and_foreign_managers() {
     for (employee, manager) in [(a.id, a.id), (a.id, b.id), (b.id, m.id)] {
         let r = h.org.change_manager(employee, Some(manager)).await;
         assert!(
-            matches!(&r, Err(OrgError::HierarchyCycle { employee: e, manager: mgr }) if *e == employee && *mgr == manager),
+            matches!(&r, Err(OrgError::HierarchyCycle { employee: e, manager: mgr, .. }) if *e == employee && *mgr == manager),
             "{r:?}"
+        );
+        let message = r.as_ref().unwrap_err().to_string();
+        assert!(
+            !message.contains(&employee.to_string()) && !message.contains(&manager.to_string()),
+            "the message names people, not ids: {message}"
         );
         assert_eq!(CoreError::from(r.unwrap_err()).code(), "invalid");
     }
+    assert_eq!(
+        h.org.change_manager(a.id, Some(m.id)).await.unwrap_err().to_string(),
+        "M cannot manage A: it would create a cycle in the chain of command"
+    );
     assert!(h.drain_events().is_empty());
     assert_eq!(
         h.org.get_employee(a.id).await.unwrap().manager_id,

@@ -33,10 +33,13 @@ pub enum OrgError {
     PolicyLimit(String),
 
     /// Making `manager` the manager of `employee` would create a reporting loop.
-    #[error("{manager} cannot manage {employee}: it would create a cycle in the chain of command")]
+    /// The message names both by display name; the ids are kept for logs.
+    #[error("{manager_name} cannot manage {employee_name}: it would create a cycle in the chain of command")]
     HierarchyCycle {
         employee: EmployeeId,
         manager: EmployeeId,
+        employee_name: String,
+        manager_name: String,
     },
 
     #[error("cannot change status from {from} to {to}: {reason}")]
@@ -109,6 +112,8 @@ mod tests {
                 OrgError::HierarchyCycle {
                     employee: EmployeeId::new(),
                     manager: EmployeeId::new(),
+                    employee_name: "A".into(),
+                    manager_name: "B".into(),
                 },
                 "invalid",
             ),

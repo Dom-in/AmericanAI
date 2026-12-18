@@ -693,3 +693,46 @@ async fn bus_events_become_notifications() {
         2
     );
 }
+
+#[tokio::test]
+async fn event_notifications_name_the_employee() {
+    let f = fixture().await;
+    let company = aai_core::id::CompanyId::new();
+    let employee = EmployeeId::new();
+    sqlx::query("INSERT INTO companies (id, name, created_at, updated_at) VALUES (?, 'Acme', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')")
+        .bind(company.to_string())
+        .execute(f.db.pool())
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO employees (id, company_id, name, title, role_kind, status, created_at)
+         VALUES (?, ?, 'Ada Lovelace', 'Engineer', 'specialist', 'active', '2026-01-01T00:00:00Z')",
+    )
+    .bind(employee.to_string())
+    .bind(company.to_string())
+    .execute(f.db.pool())
+    .await
+    .unwrap();
+    let held = Event::new(
+        EventKind::AgentBlocked,
+        "Approval needed: delete notes.txt",
+        json!({"reason": "tool_approval_required", "tool": "fs.delete", "risk": "high",
+               "employee_id": employee, "approval_id": "a-1"}),
+    );
+    let d = delivered(f.svc.notify_event(&held).await.unwrap().unwrap());
+    assert_eq!(d.notification.title, "Approval needed: Ada Lovelace");
+    assert_eq!(
+        d.notification.body,
+        "Ada Lovelace asked to use fs.delete (high risk): delete notes.txt. Nothing runs until you approve it."
+    );
+
+    // An unknown employee: the notification still goes out, without a name.
+    let stranger = Event::new(
+        EventKind::AgentBlocked,
+        "Approval needed: run: cargo test",
+        json!({"reason": "tool_approval_required", "tool": "cargo.run", "employee_id": EmployeeId::new()}),
+    );
+    let d = delivered(f.svc.notify_event(&stranger).await.unwrap().unwrap());
+    assert_eq!(d.notification.title, "Approval needed");
+    assert!(d.notification.body.starts_with("An AI employee asked to use cargo.run: run: cargo test."));
+}

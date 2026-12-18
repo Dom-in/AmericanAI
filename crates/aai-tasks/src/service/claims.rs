@@ -94,7 +94,7 @@ impl TaskService {
         if from == TaskStatus::Ready {
             svc.publish(
                 EventKind::TaskAssigned,
-                format!("Task \"{}\" claimed by employee {employee}", claimed.title),
+                format!("Task \"{}\" claimed by {}", claimed.title, svc.employee_label(employee).await),
                 merge(
                     task_payload(&claimed),
                     json!({"previous_assignee_id": null}),

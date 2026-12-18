@@ -42,7 +42,8 @@ pub use actor::{Actor, ActorKind, ActorRef, AuthStrength, HumanActor};
 pub use approvals::{ApprovalDecision, ApproverRequirement, HeldAction, PermissionGrant, Verdict};
 pub use audit::{
     AnchorStatus, AuditEntry, AuditLog, AuditOutcome, AuditPage, AuditQuery, AuditRecord,
-    BreakKind, ChainBreak, ChainReport, SealedSegment, SegmentInfo, verify_segment_export,
+    BreakKind, ChainBreak, ChainReport, LostEntry, SealedSegment, SegmentInfo,
+    verify_segment_export,
 };
 pub use authority::{Bootstrap, LoginCandidate, SessionAuthority};
 pub use authz::{Action, Cell, Decision, MATRIX, Resource, Row, authorize};

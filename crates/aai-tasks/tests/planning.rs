@@ -3,7 +3,7 @@
 
 mod common;
 
-use aai_core::id::TaskId;
+use aai_core::id::{EmployeeId, TaskId};
 use aai_core::{Event, EventKind};
 use aai_tasks::{
     Actor, FailureCategory, FailureInfo, MilestonePatch, MilestoneStatus, NewMilestone, NewProject,
@@ -1317,4 +1317,55 @@ async fn the_timeline_is_assembled_from_real_records_only() {
         fx.svc.task_timeline(TaskId::new(), 10).await.unwrap_err(),
         TaskError::NotFound { .. }
     ));
+}
+
+#[tokio::test]
+async fn the_timeline_names_employees_instead_of_ids() {
+    let mut fx = Fx::new().await;
+    let ada = fx.add_employee("Ada").await;
+    let t = fx.task("Build API").await;
+    let log = fx.db.events();
+
+    fx.svc.assign(t.id, ada).await.unwrap();
+    for e in fx.drain() {
+        log.append(&e).await.unwrap();
+    }
+    // A record written before summaries carried names, and one naming an
+    // employee who no longer exists.
+    let gone = EmployeeId::new();
+    for summary in [
+        format!("Task \"Build API\" assigned to employee {ada}"),
+        format!("Task \"Build API\" unassigned from employee {gone}"),
+    ] {
+        tokio::time::sleep(std::time::Duration::from_millis(3)).await;
+        log.append(&Event::new(
+            EventKind::TaskAssigned,
+            summary,
+            json!({"task_id": t.id, "assignee_id": ada}),
+        ))
+        .await
+        .unwrap();
+    }
+
+    let timeline = fx.svc.task_timeline(t.id, 100).await.unwrap();
+    let assigned: Vec<&str> = timeline
+        .iter()
+        .filter(|e| e.kind == "task_assigned")
+        .map(|e| e.summary.as_str())
+        .collect();
+    let unknown = format!("Task \"Build API\" unassigned from employee {gone}");
+    assert_eq!(
+        assigned,
+        [
+            "Task \"Build API\" assigned to Ada",
+            "Task \"Build API\" assigned to Ada",
+            unknown.as_str(),
+        ]
+    );
+    let first = timeline.iter().find(|e| e.kind == "task_assigned").unwrap();
+    assert_eq!(
+        first.payload["assignee_id"],
+        json!(ada),
+        "the record keeps the id"
+    );
 }

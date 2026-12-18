@@ -23,6 +23,10 @@
 //! * Events carry no actor, so entries are attributed to `System` and the
 //!   event id is kept in the details. See the crate README: "EventKind
 //!   variants and fields we wish existed".
+//! * An entry that cannot be written (after the retries in
+//!   [`AuditLog::record`]) is logged at error level and an
+//!   `audit.records_lost` marker naming it is put in the trail, so
+//!   [`AuditLog::verify_chain`] reports the gap.
 //! * The bus is lossy for slow subscribers. When events were missed, an
 //!   `audit.events_missed` entry records how many; the events themselves are
 //!   still in the durable event log (`aai_storage::EventLog`).
@@ -120,10 +124,15 @@ pub fn spawn_event_recorder(audit: AuditLog, bus: &EventBus) -> JoinHandle<()> {
                 Err(RecvError::Closed) => break,
             };
             if let Some(entry) = entry
-                && let Err(e) = audit.record(entry).await
+                && let Err(e) = audit.record(entry.clone()).await
             {
-                // Nowhere to return this to: the publisher is long gone.
-                tracing::error!(error = %e, "could not record a security event in the audit trail");
+                // Nowhere to return this to: the publisher is long gone. The
+                // loss is logged and marked in the trail itself, now if
+                // possible, otherwise ahead of the next entry written.
+                audit.note_lost(&entry, &e);
+                if let Err(e) = audit.flush_lost().await {
+                    tracing::error!(error = %e, "could not write the audit gap marker yet; it will be written ahead of the next entry");
+                }
             }
         }
     })

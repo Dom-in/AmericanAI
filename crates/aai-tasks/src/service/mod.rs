@@ -50,7 +50,7 @@ use crate::repo::{
     BoardRepo, DependencyRepo, HistoryRepo, LinkRepo, MilestoneRepo, ProjectRepo, RefRepo,
     SearchRepo, TaskFilter, TaskRepo,
 };
-use aai_core::id::{CompanyId, ProjectId, TaskId};
+use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
 use aai_core::{Event, EventBus, EventKind};
 use aai_storage::Db;
 use chrono::{DateTime, SubsecRound, Utc};
@@ -202,6 +202,20 @@ impl TaskService {
     /// one read back later.
     pub(crate) fn now(&self) -> DateTime<Utc> {
         (self.inner.clock)().trunc_subsecs(6)
+    }
+
+    /// How to name an employee in a summary: their display name, or
+    /// `employee <id>` when the name is unknown or cannot be read (a summary
+    /// is never refused over this).
+    pub(crate) async fn employee_label(&self, id: EmployeeId) -> String {
+        match self.refs().employee_name(id).await {
+            Ok(Some(name)) => name,
+            Ok(None) => format!("employee {id}"),
+            Err(e) => {
+                tracing::warn!(employee = %id, error = %e, "could not read an employee name for a summary");
+                format!("employee {id}")
+            }
+        }
     }
 
     /// Publish an event, stamping it with this handle's actor.

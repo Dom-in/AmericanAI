@@ -21,7 +21,8 @@ use std::str::FromStr;
 /// | `AgentFailed` | `AgentFailed` |
 /// | `AgentBlocked` | `ApprovalNeeded` if the payload says approval is awaited, else `AgentBlocked` |
 /// | `AgentRequestedHelp` | `AgentBlocked` (warning when addressed to the owner) |
-/// | `AgentHandover`, `AgentModelSwitched`, `ModelFallback` | `AgentSwitchedProvider` |
+/// | `AgentHandover` because the run paused, was interrupted or reassigned | `SystemNotice` |
+/// | `AgentHandover` for a model switch, `AgentModelSwitched`, `ModelFallback` | `AgentSwitchedProvider` |
 /// | `AgentResumed`, `AgentRecovered` | `AgentResumed` |
 /// | `AccountHealthChanged` to unavailable, or degraded by a rate limit | `UsageLimitReached` or `CriticalIssue` |
 /// | `ProjectUpdated` to completed | `MilestoneReached` |
@@ -134,7 +135,7 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
                         NotificationKind::ApprovalNeeded,
                         Severity::Warning,
                         titled("Approval needed", p.employee_name()),
-                        detail(),
+                        p.approval_body(summary).unwrap_or_else(detail),
                     ),
                     "approval_needed",
                     agent_key(),
@@ -173,13 +174,54 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
                 p.text(&["message_id"]).or_else(agent_key),
             )
         }
+        EventKind::AgentHandover if p.handover_reason().is_some_and(|r| !r.switches_model()) => {
+            // A handover written because the run stopped (paused, interrupted,
+            // reassigned), not because the model changed.
+            let reason = p.handover_reason()?;
+            let who = p.employee_name();
+            let title = match (reason, who) {
+                (HandoverReason::Paused, Some(n)) => format!("{n} paused; progress saved"),
+                (HandoverReason::Paused, None) => "Agent paused; progress saved".to_string(),
+                (HandoverReason::Interrupted, Some(n)) => {
+                    format!("{n} was interrupted; progress saved")
+                }
+                (HandoverReason::Interrupted, None) => {
+                    "Agent was interrupted; progress saved".to_string()
+                }
+                (_, Some(n)) => format!("{n}'s work was handed over"),
+                (_, None) => "Agent's work was handed over".to_string(),
+            };
+            keyed(
+                make(
+                    NotificationKind::SystemNotice,
+                    Severity::Info,
+                    title,
+                    p.handover_detail().unwrap_or_else(|| summary.to_string()),
+                ),
+                "agent_handover",
+                agent_key(),
+            )
+        }
         EventKind::AgentHandover | EventKind::AgentModelSwitched | EventKind::ModelFallback => {
             let from = p.text(&["from_model", "from", "previous_model"]);
             let to = p.text(&["to_model", "to", "model", "new_model"]);
-            let title = match (from, to) {
-                (Some(from), Some(to)) => format!("Agent switched model: {from} -> {to}"),
-                (None, Some(to)) => format!("Agent switched to {to}"),
+            let handover = (event.kind == EventKind::AgentHandover)
+                .then(|| p.handover_reason())
+                .flatten();
+            let title = match (from, to, handover) {
+                (Some(from), Some(to), _) => format!("Agent switched model: {from} -> {to}"),
+                (None, Some(to), _) => format!("Agent switched to {to}"),
+                (_, _, Some(reason)) => format!(
+                    "{} switching model: {}",
+                    p.employee_name().unwrap_or_else(|| "Agent".to_string()),
+                    reason.why()
+                ),
                 _ => titled("Agent switched model", p.employee_name()),
+            };
+            let body = if handover.is_some() {
+                p.handover_detail().unwrap_or_else(detail)
+            } else {
+                detail()
             };
             // A handover report and the switch itself describe one occurrence.
             keyed(
@@ -187,7 +229,7 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
                     NotificationKind::AgentSwitchedProvider,
                     Severity::Info,
                     title,
-                    detail(),
+                    body,
                 ),
                 "agent_switch",
                 agent_key(),
@@ -321,6 +363,52 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
     })
 }
 
+/// Why the runtime wrote a handover report (`aai-runtime`'s `HandoverReason`,
+/// serialised as `{"type": "<snake_case>", "detail": ...}`). Mirrored here
+/// because this crate does not depend on the runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HandoverReason {
+    UsageLimit,
+    ProviderUnavailable,
+    ModelIncompatible,
+    Interrupted,
+    Paused,
+    Reassigned,
+}
+
+impl HandoverReason {
+    fn parse(s: &str) -> Option<Self> {
+        Some(match s.trim().to_ascii_lowercase().as_str() {
+            "usage_limit" => Self::UsageLimit,
+            "provider_unavailable" => Self::ProviderUnavailable,
+            "model_incompatible" => Self::ModelIncompatible,
+            "interrupted" => Self::Interrupted,
+            "paused" => Self::Paused,
+            "reassigned" => Self::Reassigned,
+            _ => return None,
+        })
+    }
+
+    /// Whether the handover is followed by another model taking over.
+    fn switches_model(self) -> bool {
+        matches!(
+            self,
+            Self::UsageLimit | Self::ProviderUnavailable | Self::ModelIncompatible
+        )
+    }
+
+    fn why(self) -> &'static str {
+        match self {
+            Self::UsageLimit => "usage limit reached",
+            Self::ProviderUnavailable => "provider unavailable",
+            Self::ModelIncompatible => "the model could not handle the request",
+            Self::Interrupted => "the app was interrupted",
+            Self::Paused => "the run was paused",
+            Self::Reassigned => "the work was reassigned",
+        }
+    }
+}
+
 /// Defensive reader over an event payload.
 struct Payload<'a>(&'a Value);
 
@@ -359,6 +447,60 @@ impl Payload<'_> {
 
     fn employee_name(&self) -> Option<String> {
         self.text(&["employee_name", "agent_name"])
+    }
+
+    /// The handover reason, as an object with a `type` (what the runtime
+    /// publishes) or as a bare string.
+    fn handover_reason(&self) -> Option<HandoverReason> {
+        match self.0.get("reason")? {
+            Value::String(s) => HandoverReason::parse(s),
+            Value::Object(o) => o
+                .get("type")
+                .and_then(Value::as_str)
+                .and_then(HandoverReason::parse),
+            _ => None,
+        }
+    }
+
+    /// The handover reason's own detail (e.g. the provider's error message).
+    fn handover_detail(&self) -> Option<String> {
+        self.0
+            .get("reason")
+            .and_then(|r| r.get("detail"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|d| !d.is_empty())
+            .map(|d| d.to_string())
+    }
+
+    /// A sentence for a held tool call: who asked, which tool, what for.
+    /// `None` when the payload names no tool (a free-text approval reason
+    /// is then shown as it is).
+    fn approval_body(&self, summary: &str) -> Option<String> {
+        let tool = self.text(&["tool", "tool_name", "action"])?;
+        let who = self
+            .employee_name()
+            .unwrap_or_else(|| "An AI employee".to_string());
+        let risk = self
+            .text(&["risk", "risk_level"])
+            .map(|r| format!(" ({} risk)", r.to_ascii_lowercase()))
+            .unwrap_or_default();
+        // aai-tools' event summary is "Approval needed: <what the call does>".
+        let what = self.text(&["summary", "description"]).or_else(|| {
+            let s = summary.trim();
+            let s = s
+                .strip_prefix("Approval needed:")
+                .map(str::trim)
+                .unwrap_or(s);
+            (!s.is_empty()).then(|| s.to_string())
+        });
+        Some(match what {
+            Some(what) => format!(
+                "{who} asked to use {tool}{risk}: {}. Nothing runs until you approve it.",
+                what.trim_end_matches('.')
+            ),
+            None => format!("{who} asked to use {tool}{risk}. Nothing runs until you approve it."),
+        })
     }
 
     /// Whether a blocked agent is waiting for the user's approval.

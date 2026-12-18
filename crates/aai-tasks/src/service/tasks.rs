@@ -369,7 +369,7 @@ impl TaskService {
         if let Some(e) = task.assignee {
             self.publish(
                 EventKind::TaskAssigned,
-                format!("Task \"{}\" assigned to employee {e}", task.title),
+                format!("Task \"{}\" assigned to {}", task.title, self.employee_label(e).await),
                 with(task_payload(&task), json!({"previous_assignee_id": null})),
             );
         }
@@ -689,7 +689,7 @@ impl TaskService {
         self.save_task(&t).await?;
         self.publish(
             EventKind::TaskAssigned,
-            format!("Task \"{}\" assigned to employee {employee}", t.title),
+            format!("Task \"{}\" assigned to {}", t.title, self.employee_label(employee).await),
             with(task_payload(&t), json!({"previous_assignee_id": previous})),
         );
         if t.status == TaskStatus::Ready {
@@ -726,7 +726,7 @@ impl TaskService {
         self.save_task(&t).await?;
         self.publish(
             EventKind::TaskAssigned,
-            format!("Task \"{}\" unassigned from employee {previous}", t.title),
+            format!("Task \"{}\" unassigned from {}", t.title, self.employee_label(previous).await),
             with(task_payload(&t), json!({"previous_assignee_id": previous})),
         );
         if matches!(t.status, TaskStatus::Assigned | TaskStatus::InProgress) {

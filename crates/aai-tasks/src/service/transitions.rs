@@ -215,7 +215,7 @@ impl TaskService {
         if let Some(previous) = released {
             self.publish(
                 EventKind::TaskAssigned,
-                format!("Task \"{}\" released by employee {previous}", task.title),
+                format!("Task \"{}\" released by {}", task.title, self.employee_label(previous).await),
                 merge(
                     task_payload(&task),
                     json!({"previous_assignee_id": previous}),

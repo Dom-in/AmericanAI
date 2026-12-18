@@ -184,6 +184,14 @@ If rows were truncated and the app then keeps writing, the next append notices
 that the table no longer ends where it did, and writes an
 `audit.tamper_detected` entry first. `ChainReport::tamper_alerts` counts them.
 
+Appends run in a `BEGIN IMMEDIATE` transaction (with WAL, a deferred
+read-then-write transaction fails with `SQLITE_BUSY_SNAPSHOT` whenever another
+connection committed in between) and are retried with backoff while SQLite
+reports the database busy. An entry that still cannot be written is an error
+for the caller. The event recorder, which has no caller, logs it and puts an
+`audit.records_lost` marker in the trail; `ChainReport::recording_gaps` and
+`ChainReport::lost_entries` count them.
+
 **Redaction happens before hashing and writing.** `reason` and `details` pass
 through `redact` / `redact_json`; the test
 `secrets_in_details_and_reasons_never_reach_the_database` feeds API keys,

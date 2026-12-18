@@ -19,7 +19,9 @@ mod query;
 
 pub use archive::{SealedSegment, SegmentInfo, verify_segment_export};
 pub use chain::{GENESIS_HASH, RawRow};
-pub use log::{AnchorStatus, AuditLog, BreakKind, ChainBreak, ChainReport, TAMPER_ACTION};
+pub use log::{
+    AnchorStatus, AuditLog, BreakKind, ChainBreak, ChainReport, GAP_ACTION, LostEntry, TAMPER_ACTION,
+};
 pub use query::{AuditPage, AuditQuery};
 
 #[cfg(test)]

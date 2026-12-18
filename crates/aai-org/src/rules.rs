@@ -85,6 +85,24 @@ impl CompanyContext {
         Ok(())
     }
 
+    /// The cycle error, naming both employees by display name (their id when
+    /// the roster does not know them).
+    fn cycle(&self, employee: EmployeeId, manager: EmployeeId) -> OrgError {
+        let name = |id: EmployeeId| {
+            self.roster
+                .get(id)
+                .map(|e| e.name.trim())
+                .filter(|n| !n.is_empty())
+                .map_or_else(|| id.to_string(), str::to_string)
+        };
+        OrgError::HierarchyCycle {
+            employee,
+            manager,
+            employee_name: name(employee),
+            manager_name: name(manager),
+        }
+    }
+
     /// Hierarchy integrity for "`employee` (of kind `role`) reports to `manager`".
     ///
     /// * a CEO has no manager;
@@ -104,10 +122,7 @@ impl CompanyContext {
             return Err(OrgError::Invalid("a CEO has no manager".into()));
         }
         if manager_id == employee {
-            return Err(OrgError::HierarchyCycle {
-                employee,
-                manager: manager_id,
-            });
+            return Err(self.cycle(employee, manager_id));
         }
         let Some(mgr) = self.roster.get(manager_id) else {
             return Err(OrgError::Invalid(format!(
@@ -116,10 +131,7 @@ impl CompanyContext {
             )));
         };
         if self.roster.would_create_cycle(employee, manager_id) {
-            return Err(OrgError::HierarchyCycle {
-                employee,
-                manager: manager_id,
-            });
+            return Err(self.cycle(employee, manager_id));
         }
         if !mgr.is_employed() {
             return Err(OrgError::Conflict(format!(
@@ -372,10 +384,13 @@ mod tests {
             c.check_manager(a.id, a.role_kind, Some(b.id)),
             Err(OrgError::HierarchyCycle { .. })
         ));
-        assert!(matches!(
-            c.check_manager(a.id, a.role_kind, Some(d.id)),
-            Err(OrgError::HierarchyCycle { .. })
-        ));
+        let err = c.check_manager(a.id, a.role_kind, Some(d.id)).unwrap_err();
+        assert!(matches!(err, OrgError::HierarchyCycle { employee, manager, .. } if employee == a.id && manager == d.id));
+        assert_eq!(
+            err.to_string(),
+            "D cannot manage A: it would create a cycle in the chain of command"
+        );
+        assert!(!err.to_string().contains(&a.id.to_string()));
         assert!(c.check_manager(d.id, d.role_kind, Some(a.id)).is_ok());
     }
 

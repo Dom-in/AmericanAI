@@ -37,6 +37,18 @@ impl RefRepo {
             .transpose()
     }
 
+    /// An employee's display name, or `None` if there is no such employee
+    /// (or the name is blank). Used to render people in summaries.
+    pub async fn employee_name(&self, id: EmployeeId) -> Result<Option<String>, StorageError> {
+        let row: Option<(String,)> = sqlx::query_as("SELECT name FROM employees WHERE id=?")
+            .bind(id.to_string())
+            .fetch_optional(&self.pool)
+            .await?;
+        Ok(row
+            .map(|(n,)| n.trim().to_string())
+            .filter(|n| !n.is_empty()))
+    }
+
     /// The company a department belongs to, or `None` if there is no such department.
     pub async fn department_company(
         &self,

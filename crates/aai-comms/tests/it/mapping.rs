@@ -170,6 +170,107 @@ fn agent_failed_and_blocked() {
 }
 
 #[test]
+fn a_held_tool_call_reads_as_a_sentence() {
+    let employee = EmployeeId::new();
+    // Exactly what aai-tools publishes, plus the name the notification service adds.
+    let n = must(
+        EventKind::AgentBlocked,
+        "Approval needed: delete reports/q3.xlsx",
+        json!({"reason": "tool_approval_required", "approval_id": "0193f0c2-0000-7000-8000-000000000000",
+               "tool": "fs.delete", "risk": "high", "employee_id": employee, "employee_name": "Ada"}),
+    );
+    assert_eq!(n.kind, NotificationKind::ApprovalNeeded);
+    assert_eq!(n.title, "Approval needed: Ada");
+    assert_eq!(
+        n.body,
+        "Ada asked to use fs.delete (high risk): delete reports/q3.xlsx. Nothing runs until you approve it."
+    );
+    assert!(!n.body.contains("tool_approval_required"));
+
+    // Without a name or a summary it still says what is asked.
+    let n = must(
+        EventKind::AgentBlocked,
+        "",
+        json!({"reason": "tool_approval_required", "tool": "shell.run", "risk": "medium"}),
+    );
+    assert_eq!(
+        n.body,
+        "An AI employee asked to use shell.run (medium risk). Nothing runs until you approve it."
+    );
+
+    // A free-text approval reason (no tool) is shown as written.
+    let n = must(
+        EventKind::AgentBlocked,
+        "Ada is blocked",
+        json!({"approval_required": true, "reason": "wants to delete the staging database"}),
+    );
+    assert_eq!(n.body, "wants to delete the staging database");
+}
+
+#[test]
+fn handovers_are_titled_by_their_reason() {
+    let employee = EmployeeId::new();
+    // As aai-runtime publishes it: the reason is a tagged object.
+    let runtime = |reason: Value| {
+        json!({"reason": reason, "from_model": {"account_id": AccountId::new(), "model_id": "alpha", "provider": "A", "context_window": null},
+               "model": null, "run_id": "run-7", "employee_id": employee, "employee_name": "Ada"})
+    };
+
+    let paused = must(
+        EventKind::AgentHandover,
+        "Ada created a handover report (the run was paused)",
+        runtime(json!({"type": "paused"})),
+    );
+    assert_eq!(paused.title, "Ada paused; progress saved");
+    assert_eq!(paused.kind, NotificationKind::SystemNotice);
+    assert!(!paused.title.contains("switched model"));
+    assert_eq!(paused.body, "Ada created a handover report (the run was paused)");
+    assert_eq!(paused.dedupe_key.as_deref(), Some("agent_handover:run-7"));
+
+    let interrupted = must(
+        EventKind::AgentHandover,
+        "x",
+        runtime(json!({"type": "interrupted"})),
+    );
+    assert_eq!(interrupted.title, "Ada was interrupted; progress saved");
+    assert_eq!(interrupted.kind, NotificationKind::SystemNotice);
+
+    let reassigned = must(
+        EventKind::AgentHandover,
+        "x",
+        runtime(json!({"type": "reassigned", "detail": "moved to Bob"})),
+    );
+    assert_eq!(reassigned.title, "Ada's work was handed over");
+    assert_eq!(reassigned.body, "moved to Bob");
+
+    // A handover because the model failed is the start of a model switch.
+    let limit = must(
+        EventKind::AgentHandover,
+        "x",
+        runtime(json!({"type": "usage_limit", "detail": "quota exhausted"})),
+    );
+    assert_eq!(limit.title, "Ada switching model: usage limit reached");
+    assert_eq!(limit.kind, NotificationKind::AgentSwitchedProvider);
+    assert_eq!(limit.body, "quota exhausted");
+    assert_eq!(limit.dedupe_key.as_deref(), Some("agent_switch:run-7"));
+    let down = must(
+        EventKind::AgentHandover,
+        "x",
+        json!({"reason": {"type": "provider_unavailable", "detail": "503"}}),
+    );
+    assert_eq!(down.title, "Agent switching model: provider unavailable");
+    let unfit = must(
+        EventKind::AgentHandover,
+        "x",
+        json!({"reason": "model_incompatible"}),
+    );
+    assert_eq!(
+        unfit.title,
+        "Agent switching model: the model could not handle the request"
+    );
+}
+
+#[test]
 fn requests_for_help() {
     let employee = EmployeeId::new();
     let to_owner = must(

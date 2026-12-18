@@ -206,11 +206,55 @@ impl NotificationService {
 
     /// Translate a bus event with [`notification_for_event`] and raise the
     /// result. `None` when the event is not something the user is told about.
+    ///
+    /// Publishers usually put only the employee's id in the payload; the name
+    /// is looked up in the shared `employees` table so the notification can
+    /// say who (`employee_name`, unless the payload already has a name).
     pub async fn notify_event(&self, event: &Event) -> CommsResult<Option<NotifyOutcome>> {
-        match notification_for_event(event) {
-            Some(new) => Ok(Some(self.notify(new).await?)),
-            None => Ok(None),
+        let Some(new) = notification_for_event(event) else {
+            return Ok(None);
+        };
+        let new = match self.with_employee_name(event).await? {
+            Some(named) => notification_for_event(&named).unwrap_or(new),
+            None => new,
+        };
+        Ok(Some(self.notify(new).await?))
+    }
+
+    /// A copy of `event` with `employee_name` filled in from the `employees`
+    /// table, or `None` when there is nothing to add.
+    async fn with_employee_name(&self, event: &Event) -> CommsResult<Option<Event>> {
+        let Some(payload) = event.payload.as_object() else {
+            return Ok(None);
+        };
+        let named = ["employee_name", "agent_name"].iter().any(|k| {
+            payload
+                .get(*k)
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|s| !s.trim().is_empty())
+        });
+        let Some(employee) = payload
+            .get("employee_id")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|s| s.parse::<aai_core::id::EmployeeId>().ok())
+        else {
+            return Ok(None);
+        };
+        if named {
+            return Ok(None);
         }
+        let row: Option<(String,)> = sqlx::query_as("SELECT name FROM employees WHERE id = ?")
+            .bind(employee.to_string())
+            .fetch_optional(self.pool())
+            .await?;
+        let Some((name,)) = row.filter(|(n,)| !n.trim().is_empty()) else {
+            return Ok(None);
+        };
+        let mut named_event = event.clone();
+        if let Some(o) = named_event.payload.as_object_mut() {
+            o.insert("employee_name".into(), serde_json::Value::String(name));
+        }
+        Ok(Some(named_event))
     }
 
     /// Turn every relevant event on the bus into a notification until the bus

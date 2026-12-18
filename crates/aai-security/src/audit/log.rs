@@ -18,6 +18,16 @@ use tokio::sync::{Mutex, OnceCell};
 
 /// Action name of the entry written when tampering is noticed at append time.
 pub const TAMPER_ACTION: &str = "audit.tamper_detected";
+/// Action name of the entry that records audit entries which could not be
+/// written (see [`AuditLog::note_lost`]). Its details say how many and which.
+pub const GAP_ACTION: &str = "audit.records_lost";
+/// How often an append is attempted when SQLite reports the database busy.
+const BUSY_ATTEMPTS: u32 = 6;
+/// Pause before the first retry; doubled for each further one.
+const BUSY_BACKOFF_MS: u64 = 25;
+/// Most lost entries described one by one in a gap marker; the count is
+/// always exact.
+const MAX_LOST_LISTED: usize = 50;
 /// Longest `reason` stored, in characters. Longer text is cut (and marked).
 const MAX_REASON_CHARS: usize = 2000;
 /// Largest `details` document stored, in bytes of JSON. Larger documents are
@@ -42,6 +52,34 @@ pub struct AuditLog {
     /// remembers the last row this process wrote, or the anchor before that.
     pub(crate) append: Arc<Mutex<Option<(i64, String)>>>,
     key: Arc<OnceCell<Arc<AuditKey>>>,
+    /// Entries that could not be written and are not yet accounted for by a
+    /// gap marker in the trail. Written out ahead of the next append.
+    lost: Arc<std::sync::Mutex<Vec<LostEntry>>>,
+}
+
+/// An entry that could not be written to the trail.
+#[derive(Debug, Clone, Serialize)]
+pub struct LostEntry {
+    pub action: String,
+    pub resource_kind: String,
+    pub resource_id: Option<String>,
+    /// When the write was given up.
+    pub at: String,
+    /// Why it failed.
+    pub error: String,
+}
+
+/// Whether an error is SQLite reporting the database busy or locked
+/// (`SQLITE_BUSY`, `SQLITE_LOCKED` and their extended codes, such as
+/// `SQLITE_BUSY_SNAPSHOT` = 517): worth retrying.
+fn is_busy(e: &SecurityError) -> bool {
+    match e {
+        SecurityError::Storage(StorageError::Sqlx(sqlx::Error::Database(d))) => d
+            .code()
+            .and_then(|c| c.parse::<i32>().ok())
+            .is_some_and(|c| matches!(c & 0xff, 5 | 6)),
+        _ => false,
+    }
 }
 
 /// What kind of damage verification found.
@@ -113,6 +151,13 @@ pub struct ChainReport {
     /// of rows removed or replaced in the past, which the chain itself can no
     /// longer show. Does not affect `ok`.
     pub tamper_alerts: i64,
+    /// How many `audit.records_lost` markers the trail contains: places where
+    /// entries could not be written. Does not affect `ok` (the chain itself
+    /// is intact), but the trail is incomplete there.
+    pub recording_gaps: i64,
+    /// How many entries were lost in total: those the markers account for
+    /// plus those this process has not been able to mark yet.
+    pub lost_entries: i64,
 }
 
 pub(crate) struct SegmentRow {
@@ -228,7 +273,61 @@ impl AuditLog {
             clock,
             append: Arc::new(Mutex::new(None)),
             key: Arc::new(OnceCell::new()),
+            lost: Arc::new(std::sync::Mutex::new(Vec::new())),
         }
+    }
+
+    fn lost_list(&self) -> std::sync::MutexGuard<'_, Vec<LostEntry>> {
+        // A panic while holding this lock cannot leave the list inconsistent.
+        self.lost.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Remember that `entry` could not be written because of `error`.
+    ///
+    /// Logged at error level. A `audit.records_lost` marker naming it is
+    /// written ahead of the next entry appended (or by [`Self::flush_lost`]),
+    /// so the gap is part of the chain and counted by [`Self::verify_chain`].
+    /// For callers that have nobody to return the error to, such as the event
+    /// recorder; everyone else should propagate the error from
+    /// [`Self::record`] instead.
+    pub fn note_lost(&self, entry: &AuditEntry, error: &SecurityError) {
+        tracing::error!(
+            action = %entry.action,
+            resource_kind = %entry.resource_kind,
+            error = %error,
+            "an audit entry could not be written; a gap marker will record it"
+        );
+        self.lost_list().push(LostEntry {
+            action: cut(&redact(&entry.action), 200),
+            resource_kind: cut(&redact(&entry.resource_kind), 200),
+            resource_id: entry.resource_id.as_deref().map(|r| cut(&redact(r), 500)),
+            at: ts(self.clock.now()),
+            error: cut(&redact(&error.to_string()), 500),
+        });
+    }
+
+    /// Lost entries not yet accounted for by a marker in the trail.
+    pub fn unmarked_lost(&self) -> usize {
+        self.lost_list().len()
+    }
+
+    /// Write the `audit.records_lost` marker for entries passed to
+    /// [`Self::note_lost`] now, without waiting for the next append. Returns
+    /// how many lost entries the marker accounts for (0: nothing pending).
+    pub async fn flush_lost(&self) -> SecurityResult<usize> {
+        if self.unmarked_lost() == 0 {
+            return Ok(0);
+        }
+        let key = self.key().await?;
+        let mut last_known = self.append.lock().await;
+        if last_known.is_none() {
+            *last_known = self.read_anchor().await?;
+        }
+        let (written, flushed) = self.append_retrying(&mut last_known, &key, None).await?;
+        if let Some(last) = written.last() {
+            self.advance_anchor(&mut last_known, last).await?;
+        }
+        Ok(flushed)
     }
 
     async fn provider_get(&self, name: &'static str) -> SecurityResult<Option<Secret<String>>> {
@@ -320,14 +419,85 @@ impl AuditLog {
     /// the first append after start) or with the last row this process wrote
     /// (afterwards). If rows were removed or replaced in between, an
     /// `audit.tamper_detected` entry is written first, so the evidence is part
-    /// of the chain even though the removed rows are gone.
+    /// of the chain even though the removed rows are gone. Likewise an
+    /// `audit.records_lost` marker for entries passed to [`Self::note_lost`].
+    ///
+    /// The append runs in a `BEGIN IMMEDIATE` transaction and is retried with
+    /// backoff while the database is busy. If it still fails, the error is
+    /// returned and nothing was written.
     pub async fn record(&self, entry: AuditEntry) -> SecurityResult<AuditRecord> {
         let key = self.key().await?;
         let mut last_known = self.append.lock().await;
         if last_known.is_none() {
             *last_known = self.read_anchor().await?;
         }
-        let mut tx = self.pool.begin().await?;
+        let (mut written, _) = self
+            .append_retrying(&mut last_known, &key, Some(&entry))
+            .await?;
+        let raw = written
+            .pop()
+            .ok_or_else(|| SecurityError::Internal("audit append wrote no row".into()))?;
+        self.advance_anchor(&mut last_known, &raw).await?;
+        record_from_raw(raw)
+    }
+
+    /// Remember the new end of the chain and move the anchor there.
+    async fn advance_anchor(
+        &self,
+        last_known: &mut Option<(i64, String)>,
+        raw: &RawRow,
+    ) -> SecurityResult<()> {
+        *last_known = Some((raw.seq, raw.hash.clone()));
+        self.provider_set(
+            AUDIT_ANCHOR_NAME,
+            Secret::new(format!("{}:{}", raw.seq, raw.hash)),
+        )
+        .await
+    }
+
+    /// [`Self::append_once`], retried with exponential backoff while SQLite
+    /// reports the database busy. Any other error, or still busy after
+    /// [`BUSY_ATTEMPTS`], is returned: the caller decides what a missing
+    /// entry means, nothing is dropped silently here.
+    async fn append_retrying(
+        &self,
+        last_known: &mut Option<(i64, String)>,
+        key: &AuditKey,
+        entry: Option<&AuditEntry>,
+    ) -> SecurityResult<(Vec<RawRow>, usize)> {
+        let mut attempt = 1;
+        loop {
+            match self.append_once(last_known, key, entry).await {
+                Ok(done) => return Ok(done),
+                Err(e) if is_busy(&e) && attempt < BUSY_ATTEMPTS => {
+                    let pause = BUSY_BACKOFF_MS << (attempt - 1);
+                    tracing::warn!(attempt, pause_ms = pause, error = %e, "audit append found the database busy; retrying");
+                    tokio::time::sleep(std::time::Duration::from_millis(pause)).await;
+                    attempt += 1;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    /// One attempt at extending the chain, in a single `BEGIN IMMEDIATE`
+    /// transaction: the write lock is taken before the head is read, so no
+    /// other connection can commit in between (with WAL, a deferred
+    /// transaction that reads and then writes fails with
+    /// `SQLITE_BUSY_SNAPSHOT` if anyone committed meanwhile, and
+    /// `busy_timeout` does not help with that).
+    ///
+    /// Writes, in order: a tamper alert if needed, a gap marker for entries
+    /// noted as lost, then `entry` if given. Returns the rows written and how
+    /// many lost entries the gap marker covered (those are then forgotten).
+    async fn append_once(
+        &self,
+        last_known: &Option<(i64, String)>,
+        key: &AuditKey,
+        entry: Option<&AuditEntry>,
+    ) -> SecurityResult<(Vec<RawRow>, usize)> {
+        let mut written = Vec::new();
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let (mut seq, mut prev_hash) = self.head(&mut tx).await?;
         if let Some((known_seq, known_hash)) = last_known.as_ref() {
             let problem = if *known_seq > seq {
@@ -363,23 +533,50 @@ impl AuditLog {
                     serde_json::json!({ "expected_head_seq": known_seq, "found_head_seq": seq }),
                 );
                 let raw = self
-                    .insert_row(&mut tx, &key, seq + 1, prev_hash, &alert)
+                    .insert_row(&mut tx, key, seq + 1, prev_hash, &alert)
                     .await?;
                 seq = raw.seq;
-                prev_hash = raw.hash;
+                prev_hash = raw.hash.clone();
+                written.push(raw);
             }
         }
-        let raw = self
-            .insert_row(&mut tx, &key, seq + 1, prev_hash, &entry)
-            .await?;
+        let lost: Vec<LostEntry> = self.lost_list().clone();
+        if !lost.is_empty() {
+            let marker = AuditEntry::custom(
+                ActorRef::system(),
+                GAP_ACTION,
+                "audit_log",
+                AuditOutcome::Failed,
+            )
+            .with_risk(aai_core::RiskLevel::High)
+            .with_reason(format!(
+                "{} audit {} could not be written; the trail is incomplete here",
+                lost.len(),
+                if lost.len() == 1 { "entry" } else { "entries" }
+            ))
+            .with_details(serde_json::json!({
+                "lost": lost.len(),
+                "entries": lost.iter().take(MAX_LOST_LISTED).collect::<Vec<_>>(),
+            }));
+            let raw = self
+                .insert_row(&mut tx, key, seq + 1, prev_hash, &marker)
+                .await?;
+            seq = raw.seq;
+            prev_hash = raw.hash.clone();
+            written.push(raw);
+        }
+        if let Some(entry) = entry {
+            let raw = self
+                .insert_row(&mut tx, key, seq + 1, prev_hash, entry)
+                .await?;
+            written.push(raw);
+        }
         tx.commit().await?;
-        *last_known = Some((raw.seq, raw.hash.clone()));
-        self.provider_set(
-            AUDIT_ANCHOR_NAME,
-            Secret::new(format!("{}:{}", raw.seq, raw.hash)),
-        )
-        .await?;
-        record_from_raw(raw)
+        if !lost.is_empty() {
+            // Only `note_lost` adds meanwhile, and only at the end.
+            self.lost_list().drain(..lost.len());
+        }
+        Ok((written, lost.len()))
     }
 
     async fn insert_row(
@@ -507,6 +704,8 @@ impl AuditLog {
             first_break: None,
             anchor: AnchorStatus::Empty,
             tamper_alerts: 0,
+            recording_gaps: 0,
+            lost_entries: 0,
         };
         let (alerts,): (i64,) =
             sqlx::query_as("SELECT COUNT(*) FROM security_audit WHERE action = ?")
@@ -514,6 +713,14 @@ impl AuditLog {
                 .fetch_one(&self.pool)
                 .await?;
         report.tamper_alerts = alerts;
+        let (gaps, lost): (i64, Option<i64>) = sqlx::query_as(
+            "SELECT COUNT(*), SUM(COALESCE(json_extract(details, '$.lost'), 1)) FROM security_audit WHERE action = ?",
+        )
+        .bind(GAP_ACTION)
+        .fetch_one(&self.pool)
+        .await?;
+        report.recording_gaps = gaps;
+        report.lost_entries = lost.unwrap_or(0) + self.unmarked_lost() as i64;
         let fail = |mut report: ChainReport, seq: i64, kind: BreakKind, detail: String| {
             report.ok = false;
             report.first_break = Some(ChainBreak { seq, kind, detail });
