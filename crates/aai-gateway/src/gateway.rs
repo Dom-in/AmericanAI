@@ -60,6 +60,10 @@ pub struct NewAccount {
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct AccountPatch {
     pub display_name: Option<String>,
+    /// Moving an account that has a saved key to a different server (scheme,
+    /// host or port, including back to the provider default) is refused
+    /// unless `api_key` carries the key for the new server in the same patch,
+    /// so a saved key is never sent to a host it was not entered for.
     pub base_url: Option<Option<String>>,
     pub api_key: Option<String>,
     pub account_group: Option<Option<String>>,
@@ -184,6 +188,11 @@ impl Gateway {
         patch: AccountPatch,
     ) -> Result<ProviderAccount, GatewayError> {
         let mut a = self.account(id).await?;
+        let previous_server = a.effective_base_url();
+        let new_key = patch
+            .api_key
+            .map(|k| k.trim().to_string())
+            .filter(|k| !k.is_empty());
         if let Some(n) = patch.display_name {
             if n.trim().is_empty() {
                 return Err(GatewayError::Invalid("display name is required".into()));
@@ -196,12 +205,27 @@ impl Gateway {
                 validate_url(u)?;
             }
             a.base_url = u;
+            let d = a.provider.descriptor();
+            if d.protocol != Protocol::Mock && a.effective_base_url().is_none() {
+                return Err(GatewayError::Invalid(format!(
+                    "{} needs a base URL",
+                    d.name
+                )));
+            }
         }
-        if let Some(k) = patch
-            .api_key
-            .map(|k| k.trim().to_string())
-            .filter(|k| !k.is_empty())
+        // The stored key was given for one server. Never let it follow the
+        // account to another one: moving to a different server (scheme, host
+        // or port) needs the key entered again in the same change.
+        if a.has_secret
+            && new_key.is_none()
+            && !same_server(
+                previous_server.as_deref(),
+                a.effective_base_url().as_deref(),
+            )
         {
+            return Err(GatewayError::Invalid(KEY_NEEDED_FOR_NEW_SERVER.into()));
+        }
+        if let Some(k) = new_key {
             self.inner.secrets.set(&a.secret_ref(), &k)?;
             a.has_secret = true;
             a.auth_method = AuthMethod::ApiKey;
@@ -602,6 +626,24 @@ impl Gateway {
 /// Exponential backoff: 15s, 30s, 60s ... capped at 15 minutes.
 fn backoff_secs(failures: u32) -> i64 {
     (15i64 << failures.saturating_sub(1).min(6)).min(900)
+}
+
+/// Refusal when an account with a saved key is pointed at another server
+/// without a new key. Shown to the user as is.
+pub const KEY_NEEDED_FOR_NEW_SERVER: &str = "This account has a saved API key, and it is only sent to the server it was entered for. To use a different server address, enter the API key for the new server in the same change.";
+
+/// Whether two base URLs reach the same server: same scheme, host and port.
+/// A different path on the same server is the same server.
+fn same_server(a: Option<&str>, b: Option<&str>) -> bool {
+    let origin = |u: Option<&str>| {
+        u.and_then(|u| reqwest::Url::parse(u).ok())
+            .map(|u| u.origin().ascii_serialization())
+    };
+    match (origin(a), origin(b)) {
+        (Some(x), Some(y)) => x == y,
+        (None, None) => a == b,
+        _ => false,
+    }
 }
 
 fn validate_url(u: &str) -> Result<(), GatewayError> {

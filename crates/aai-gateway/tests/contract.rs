@@ -610,3 +610,108 @@ async fn account_default_model_must_be_a_known_model_and_can_return_to_auto() {
         None
     );
 }
+
+#[tokio::test]
+async fn a_saved_key_never_follows_the_account_to_another_server() {
+    let (gw, _db, secrets) = gateway().await;
+    let acc = gw
+        .add_account(account(
+            ProviderKind::OpenAi,
+            "https://api.example.invalid/v1",
+            Some("sk-original"),
+        ))
+        .await
+        .unwrap();
+    let move_to = |url: Option<&str>, key: Option<&str>| AccountPatch {
+        base_url: Some(url.map(str::to_string)),
+        api_key: key.map(str::to_string),
+        ..Default::default()
+    };
+
+    // Another host, another port, another scheme, or back to the default: refused.
+    for url in [
+        Some("https://attacker.example.invalid/v1"),
+        Some("https://api.example.invalid:8443/v1"),
+        Some("http://api.example.invalid/v1"),
+        None,
+    ] {
+        let err = gw
+            .update_account(acc.id, move_to(url, None))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&err, GatewayError::Invalid(m) if m == KEY_NEEDED_FOR_NEW_SERVER),
+            "{url:?}: {err:?}"
+        );
+        let now = gw.account(acc.id).await.unwrap();
+        assert_eq!(
+            now.base_url.as_deref(),
+            Some("https://api.example.invalid/v1")
+        );
+        assert!(now.has_secret);
+    }
+    // An empty key is no key.
+    assert!(
+        gw.update_account(
+            acc.id,
+            move_to(Some("https://attacker.example.invalid"), Some("  "))
+        )
+        .await
+        .is_err()
+    );
+    assert_eq!(
+        secrets.get(&acc.secret_ref()).unwrap().as_deref(),
+        Some("sk-original")
+    );
+
+    // Another path on the same server keeps the key.
+    let same = gw
+        .update_account(
+            acc.id,
+            move_to(Some("https://api.example.invalid/v2"), None),
+        )
+        .await
+        .unwrap();
+    assert!(same.has_secret);
+
+    // A new server with its own key in the same change is fine.
+    let moved = gw
+        .update_account(
+            acc.id,
+            move_to(Some("https://other.example.invalid/v1"), Some("sk-new")),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        moved.base_url.as_deref(),
+        Some("https://other.example.invalid/v1")
+    );
+    assert_eq!(
+        secrets.get(&acc.secret_ref()).unwrap().as_deref(),
+        Some("sk-new")
+    );
+}
+
+#[tokio::test]
+async fn an_account_without_a_key_can_move_freely() {
+    let (gw, _db, _) = gateway().await;
+    let acc = gw
+        .add_account(account(
+            ProviderKind::Ollama,
+            "http://127.0.0.1:11434",
+            None,
+        ))
+        .await
+        .unwrap();
+    let moved = gw
+        .update_account(
+            acc.id,
+            AccountPatch {
+                base_url: Some(Some("http://192.168.1.20:11434".into())),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(moved.base_url.as_deref(), Some("http://192.168.1.20:11434"));
+}

@@ -25,7 +25,9 @@ pub mod usage;
 pub use accounts::{AccountHealth, AuthMethod, HealthStatus, ProviderAccount};
 pub use catalog::{Protocol, ProviderDescriptor, ProviderKind};
 pub use error::{FailureClass, ProviderError};
-pub use gateway::{AccountPatch, DiscoveryReport, Gateway, GatewayError, NewAccount};
+pub use gateway::{
+    AccountPatch, DiscoveryReport, Gateway, GatewayError, KEY_NEEDED_FOR_NEW_SERVER, NewAccount,
+};
 pub use provider::{EventStream, ModelProvider, ProviderResult};
 pub use providers::{MockProvider, MockStep};
 pub use registry::RegisteredModel;
