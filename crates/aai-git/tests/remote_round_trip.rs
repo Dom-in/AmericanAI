@@ -404,11 +404,14 @@ async fn include_if_is_refused_together_with_what_it_includes() {
     )
     .unwrap();
     // Unconditional include and two conditional ones that match this repo.
-    let gitdir = format!("includeIf.gitdir:{}/.path", slash(w.clone.dir()));
+    // A glob, not the clone's full path: git matches `gitdir` against the
+    // resolved path, and Windows temp folders can be spelled short
+    // (`RUNNER~1`), which would make a literal path never match.
+    assert!(w.clone.dir().ends_with("clone"));
     for key in [
         "include.path",
         "includeIf.onbranch:main.path",
-        gitdir.as_str(),
+        "includeIf.gitdir:**/clone/.path",
     ] {
         raw_ok(w.tmp(), w.clone.dir(), &["config", key, &slash(&included)]);
         let shown = w
