@@ -24,6 +24,7 @@ members = [
     "crates/aai-analytics",
     "crates/aai-browser",
     "crates/aai-workforce",
+    "crates/aai-assistant",
     "crates/aai-app",
 ]
 exclude = ["apps/desktop/src-tauri"]
@@ -57,6 +58,7 @@ aai-backup = { path = "crates/aai-backup" }
 aai-analytics = { path = "crates/aai-analytics" }
 aai-browser = { path = "crates/aai-browser" }
 aai-workforce = { path = "crates/aai-workforce" }
+aai-assistant = { path = "crates/aai-assistant" }
 aai-app = { path = "crates/aai-app" }
 
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }

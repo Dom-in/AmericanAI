@@ -1,0 +1,28 @@
+[package]
+name = "aai-assistant"
+description = "AmericanAI main assistant: understands the owner's request, delegates it to the right company and reports back."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# Types for the model call (ChatRequest, ToolSpec, ...).
+aai-gateway.workspace = true
+# The model call itself goes through the router.
+aai-router.workspace = true
+aai-tasks.workspace = true
+aai-org.workspace = true
+aai-planner.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+sqlx.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
