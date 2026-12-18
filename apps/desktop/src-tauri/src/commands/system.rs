@@ -12,18 +12,28 @@ pub struct EmergencyStopState {
 
 #[tauri::command]
 pub fn emergency_stop_get(state: State<'_, AppState>) -> EmergencyStopState {
-    EmergencyStopState { engaged: state.core.is_stopped(), active_turns: state.core.active_turns() }
+    EmergencyStopState {
+        engaged: state.core.is_stopped(),
+        active_turns: state.core.active_turns(),
+    }
 }
 
 /// Engage or release the global emergency stop. Engaging halts running turns
 /// and blocks new model activity until released; the state survives restarts.
 #[tauri::command]
-pub async fn emergency_stop_set(state: State<'_, AppState>, engaged: bool) -> ApiResult<EmergencyStopState> {
+pub async fn emergency_stop_set(
+    state: State<'_, AppState>,
+    engaged: bool,
+) -> ApiResult<EmergencyStopState> {
     if engaged {
         // Stopping is never blocked: engage first, then put it on record.
         state.core.set_emergency_stop(true).await?;
         let session = state.owner.current().await.ok();
-        let receipt = state.core.security.record_emergency_stop(session.as_ref(), "engaged from the desktop app").await;
+        let receipt = state
+            .core
+            .security
+            .record_emergency_stop(session.as_ref(), "engaged from the desktop app")
+            .await;
         if let Some(e) = receipt.audit_error {
             tracing::error!(error = %e, "the emergency stop is engaged but could not be written to the audit trail");
         }
@@ -33,12 +43,20 @@ pub async fn emergency_stop_set(state: State<'_, AppState>, engaged: bool) -> Ap
         state
             .core
             .security
-            .require_and_record(&actor, aai_security::Action::EmergencyResume, &aai_security::Resource::App, serde_json::json!({}))
+            .require_and_record(
+                &actor,
+                aai_security::Action::EmergencyResume,
+                &aai_security::Resource::App,
+                serde_json::json!({}),
+            )
             .await
             .map_err(aai_core::CoreError::from)?;
         state.core.set_emergency_stop(false).await?;
     }
-    Ok(EmergencyStopState { engaged: state.core.is_stopped(), active_turns: state.core.active_turns() })
+    Ok(EmergencyStopState {
+        engaged: state.core.is_stopped(),
+        active_turns: state.core.active_turns(),
+    })
 }
 
 #[derive(Debug, Serialize)]

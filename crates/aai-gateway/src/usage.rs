@@ -2,7 +2,7 @@
 //! usage and cost analytics derive from these rows (never from estimates).
 
 use aai_core::id::{AccountId, EmployeeId, TaskId};
-use aai_storage::{ts, StorageError};
+use aai_storage::{StorageError, ts};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
@@ -81,17 +81,27 @@ impl UsageRepo {
         Ok(())
     }
 
-    pub async fn summary(&self, since: DateTime<Utc>, account: Option<AccountId>) -> Result<UsageSummary, StorageError> {
-        let r = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {AGG} FROM model_usage WHERE at >= ?1 AND (?2 IS NULL OR account_id = ?2)")))
-            .bind(ts(since))
-            .bind(account.map(|a| a.to_string()))
-            .fetch_one(&self.pool)
-            .await?;
+    pub async fn summary(
+        &self,
+        since: DateTime<Utc>,
+        account: Option<AccountId>,
+    ) -> Result<UsageSummary, StorageError> {
+        let r = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {AGG} FROM model_usage WHERE at >= ?1 AND (?2 IS NULL OR account_id = ?2)"
+        )))
+        .bind(ts(since))
+        .bind(account.map(|a| a.to_string()))
+        .fetch_one(&self.pool)
+        .await?;
         Ok(summary_from(&r))
     }
 
     /// Usage grouped by account, model or employee.
-    pub async fn breakdown(&self, since: DateTime<Utc>, by: UsageGroup) -> Result<Vec<UsageBreakdown>, StorageError> {
+    pub async fn breakdown(
+        &self,
+        since: DateTime<Utc>,
+        by: UsageGroup,
+    ) -> Result<Vec<UsageBreakdown>, StorageError> {
         let col = match by {
             UsageGroup::Account => "account_id",
             UsageGroup::Model => "model_id",
@@ -101,7 +111,13 @@ impl UsageRepo {
             .bind(ts(since))
             .fetch_all(&self.pool)
             .await?;
-        Ok(rows.iter().map(|r| UsageBreakdown { key: r.get("k"), summary: summary_from(r) }).collect())
+        Ok(rows
+            .iter()
+            .map(|r| UsageBreakdown {
+                key: r.get("k"),
+                summary: summary_from(r),
+            })
+            .collect())
     }
 }
 

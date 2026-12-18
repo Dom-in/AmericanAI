@@ -13,7 +13,11 @@ pub async fn work_start(state: State<'_, AppState>, task_id: TaskId) -> ApiResul
 }
 
 #[tauri::command]
-pub async fn work_assign_and_start(state: State<'_, AppState>, task_id: TaskId, employee_id: EmployeeId) -> ApiResult<ActiveWork> {
+pub async fn work_assign_and_start(
+    state: State<'_, AppState>,
+    task_id: TaskId,
+    employee_id: EmployeeId,
+) -> ApiResult<ActiveWork> {
     Ok(state.core.assign_and_start(task_id, employee_id).await?)
 }
 
@@ -47,7 +51,11 @@ pub fn work_dismiss_error(state: State<'_, AppState>, task_id: TaskId) {
 
 /// Unfinished runs first, then the most recently finished ones.
 #[tauri::command]
-pub async fn agent_runs(state: State<'_, AppState>, company_id: Option<CompanyId>, recent_finished: usize) -> ApiResult<Vec<RunSummary>> {
+pub async fn agent_runs(
+    state: State<'_, AppState>,
+    company_id: Option<CompanyId>,
+    recent_finished: usize,
+) -> ApiResult<Vec<RunSummary>> {
     Ok(state.core.agent_runs(company_id, recent_finished).await?)
 }
 

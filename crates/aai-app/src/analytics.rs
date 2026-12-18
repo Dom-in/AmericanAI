@@ -4,7 +4,7 @@ use crate::AppCore;
 use aai_core::CoreResult;
 use aai_gateway::UsageSummary;
 use aai_storage::sqlx::{self, Row};
-use aai_storage::{ts, StorageError};
+use aai_storage::{StorageError, ts};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -26,7 +26,12 @@ impl AppCore {
     /// Usage grouped into hour or day buckets since `since`. Buckets follow the
     /// caller's clock (`utc_offset_minutes` east of UTC), so "today" means the
     /// user's today. Buckets with no requests are omitted, not zero-filled.
-    pub async fn usage_timeseries(&self, since: DateTime<Utc>, bucket: Bucket, utc_offset_minutes: i32) -> CoreResult<Vec<UsagePoint>> {
+    pub async fn usage_timeseries(
+        &self,
+        since: DateTime<Utc>,
+        bucket: Bucket,
+        utc_offset_minutes: i32,
+    ) -> CoreResult<Vec<UsagePoint>> {
         let format = match bucket {
             Bucket::Hour => "%Y-%m-%dT%H:00",
             Bucket::Day => "%Y-%m-%d",
@@ -48,7 +53,9 @@ impl AppCore {
             .map(|r| {
                 let bucket: Option<String> = r.get("bucket");
                 Ok(UsagePoint {
-                    bucket: bucket.ok_or_else(|| StorageError::Corrupt("usage row with unparseable timestamp".into()))?,
+                    bucket: bucket.ok_or_else(|| {
+                        StorageError::Corrupt("usage row with unparseable timestamp".into())
+                    })?,
                     summary: UsageSummary {
                         requests: r.get("requests"),
                         failures: r.get("failures"),
@@ -92,19 +99,41 @@ mod tests {
         let since = "2026-03-01T00:00:00Z".parse().unwrap();
 
         let utc = core.usage_timeseries(since, Bucket::Day, 0).await.unwrap();
-        assert_eq!(utc.iter().map(|p| (p.bucket.as_str(), p.summary.requests)).collect::<Vec<_>>(), vec![("2026-03-10", 1), ("2026-03-11", 2)]);
-        assert_eq!(utc[1].summary.requests_with_unknown_cost, 1, "a failed request is a failure, not an unknown cost");
+        assert_eq!(
+            utc.iter()
+                .map(|p| (p.bucket.as_str(), p.summary.requests))
+                .collect::<Vec<_>>(),
+            vec![("2026-03-10", 1), ("2026-03-11", 2)]
+        );
+        assert_eq!(
+            utc[1].summary.requests_with_unknown_cost, 1,
+            "a failed request is a failure, not an unknown cost"
+        );
         assert_eq!(utc[1].summary.failures, 1);
         assert_eq!(utc[0].summary.known_cost_usd, 0.25);
 
         // One hour east of UTC, 23:30Z is already the next day.
         let east = core.usage_timeseries(since, Bucket::Day, 60).await.unwrap();
-        assert_eq!(east.iter().map(|p| (p.bucket.as_str(), p.summary.requests)).collect::<Vec<_>>(), vec![("2026-03-11", 3)]);
+        assert_eq!(
+            east.iter()
+                .map(|p| (p.bucket.as_str(), p.summary.requests))
+                .collect::<Vec<_>>(),
+            vec![("2026-03-11", 3)]
+        );
 
-        let hours = core.usage_timeseries(since, Bucket::Hour, -300).await.unwrap();
-        assert_eq!(hours.iter().map(|p| p.bucket.as_str()).collect::<Vec<_>>(), vec!["2026-03-10T18:00", "2026-03-10T19:00", "2026-03-11T04:00"]);
+        let hours = core
+            .usage_timeseries(since, Bucket::Hour, -300)
+            .await
+            .unwrap();
+        assert_eq!(
+            hours.iter().map(|p| p.bucket.as_str()).collect::<Vec<_>>(),
+            vec!["2026-03-10T18:00", "2026-03-10T19:00", "2026-03-11T04:00"]
+        );
 
-        let later = core.usage_timeseries("2026-03-11T00:00:00Z".parse().unwrap(), Bucket::Day, 0).await.unwrap();
+        let later = core
+            .usage_timeseries("2026-03-11T00:00:00Z".parse().unwrap(), Bucket::Day, 0)
+            .await
+            .unwrap();
         assert_eq!(later.len(), 1);
     }
 }

@@ -20,7 +20,10 @@ pub fn forward(app: AppHandle, bus: &EventBus) {
                     }
                 }
                 Err(RecvError::Lagged(missed)) => {
-                    tracing::warn!(missed, "event forwarder lagged; asking the UI to resynchronise");
+                    tracing::warn!(
+                        missed,
+                        "event forwarder lagged; asking the UI to resynchronise"
+                    );
                     if let Err(e) = app.emit(EVENTS_LAGGED, missed) {
                         tracing::warn!(error = %e, "could not notify the webview of dropped events");
                     }

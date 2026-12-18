@@ -66,7 +66,11 @@ mod tests {
 
     #[test]
     fn critical_always_needs_approval() {
-        for p in [ApprovalPolicy::AlwaysAsk, ApprovalPolicy::AskForHighRisk, ApprovalPolicy::AllowWithinLimits] {
+        for p in [
+            ApprovalPolicy::AlwaysAsk,
+            ApprovalPolicy::AskForHighRisk,
+            ApprovalPolicy::AllowWithinLimits,
+        ] {
             assert_eq!(p.decide(Critical, false), RequireApproval);
         }
     }

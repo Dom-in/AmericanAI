@@ -2,7 +2,7 @@
 
 use crate::types::{ModelInfo, ModelOverrides};
 use aai_core::id::AccountId;
-use aai_storage::{parse_ts, ts, StorageError};
+use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
@@ -34,7 +34,10 @@ impl ModelRepo {
     pub async fn sync(&self, account: AccountId, models: &[ModelInfo]) -> Result<(), StorageError> {
         let now = ts(aai_core::now());
         let mut tx = self.pool.begin().await?;
-        sqlx::query("UPDATE models SET available = 0 WHERE account_id = ?").bind(account.to_string()).execute(&mut *tx).await?;
+        sqlx::query("UPDATE models SET available = 0 WHERE account_id = ?")
+            .bind(account.to_string())
+            .execute(&mut *tx)
+            .await?;
         for m in models {
             sqlx::query(
                 "INSERT INTO models (account_id, model_id, display_name, info, available, discovered_at, last_verified_at)
@@ -58,7 +61,11 @@ impl ModelRepo {
 
     /// Register a model the provider does not list (e.g. Perplexity). Marked available
     /// but unverified until a request succeeds.
-    pub async fn add_manual(&self, account: AccountId, info: &ModelInfo) -> Result<(), StorageError> {
+    pub async fn add_manual(
+        &self,
+        account: AccountId,
+        info: &ModelInfo,
+    ) -> Result<(), StorageError> {
         sqlx::query(
             "INSERT INTO models (account_id, model_id, display_name, info, available, discovered_at)
              VALUES (?, ?, ?, ?, 1, ?) ON CONFLICT(account_id, model_id) DO UPDATE SET available = 1",
@@ -73,7 +80,11 @@ impl ModelRepo {
         Ok(())
     }
 
-    pub async fn mark_verified(&self, account: AccountId, model_id: &str) -> Result<(), StorageError> {
+    pub async fn mark_verified(
+        &self,
+        account: AccountId,
+        model_id: &str,
+    ) -> Result<(), StorageError> {
         sqlx::query("UPDATE models SET last_verified_at = ? WHERE account_id = ? AND model_id = ?")
             .bind(ts(aai_core::now()))
             .bind(account.to_string())
@@ -83,32 +94,49 @@ impl ModelRepo {
         Ok(())
     }
 
-    pub async fn set_overrides(&self, account: AccountId, model_id: &str, o: &ModelOverrides) -> Result<bool, StorageError> {
-        let r = sqlx::query("UPDATE models SET overrides = ? WHERE account_id = ? AND model_id = ?")
-            .bind(serde_json::to_string(o)?)
-            .bind(account.to_string())
-            .bind(model_id)
-            .execute(&self.pool)
-            .await?;
+    pub async fn set_overrides(
+        &self,
+        account: AccountId,
+        model_id: &str,
+        o: &ModelOverrides,
+    ) -> Result<bool, StorageError> {
+        let r =
+            sqlx::query("UPDATE models SET overrides = ? WHERE account_id = ? AND model_id = ?")
+                .bind(serde_json::to_string(o)?)
+                .bind(account.to_string())
+                .bind(model_id)
+                .execute(&self.pool)
+                .await?;
         Ok(r.rows_affected() > 0)
     }
 
-    pub async fn list(&self, account: Option<AccountId>) -> Result<Vec<RegisteredModel>, StorageError> {
+    pub async fn list(
+        &self,
+        account: Option<AccountId>,
+    ) -> Result<Vec<RegisteredModel>, StorageError> {
         let sql = "SELECT account_id, info, overrides, available, discovered_at, last_verified_at FROM models
                    WHERE (?1 IS NULL OR account_id = ?1) ORDER BY account_id, model_id";
-        let rows = sqlx::query(sql).bind(account.map(|a| a.to_string())).fetch_all(&self.pool).await?;
+        let rows = sqlx::query(sql)
+            .bind(account.map(|a| a.to_string()))
+            .fetch_all(&self.pool)
+            .await?;
         rows.iter()
             .map(|r| {
                 let acc: String = r.get("account_id");
                 let info: ModelInfo = serde_json::from_str(r.get("info"))?;
                 let overrides: ModelOverrides = serde_json::from_str(r.get("overrides"))?;
                 Ok(RegisteredModel {
-                    account_id: acc.parse().map_err(|_| StorageError::Corrupt(format!("account id {acc}")))?,
+                    account_id: acc
+                        .parse()
+                        .map_err(|_| StorageError::Corrupt(format!("account id {acc}")))?,
                     info: info.with_overrides(&overrides),
                     overrides,
                     available: r.get("available"),
                     discovered_at: parse_ts(r.get("discovered_at"))?,
-                    last_verified_at: r.get::<Option<String>, _>("last_verified_at").map(|s| parse_ts(&s)).transpose()?,
+                    last_verified_at: r
+                        .get::<Option<String>, _>("last_verified_at")
+                        .map(|s| parse_ts(&s))
+                        .transpose()?,
                 })
             })
             .collect()

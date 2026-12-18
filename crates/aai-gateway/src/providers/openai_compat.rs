@@ -11,7 +11,7 @@ use crate::sse::sse_events;
 use crate::types::*;
 use async_trait::async_trait;
 use futures::StreamExt;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Clone)]
 pub struct OpenAiCompatProvider {
@@ -61,7 +61,10 @@ impl OpenAiCompatProvider {
             match m.role {
                 Role::Tool => {
                     for p in &m.content {
-                        if let ContentPart::ToolResult { call_id, content, .. } = p {
+                        if let ContentPart::ToolResult {
+                            call_id, content, ..
+                        } = p
+                        {
                             messages.push(json!({"role": "tool", "tool_call_id": call_id, "content": content}));
                         }
                     }
@@ -72,7 +75,11 @@ impl OpenAiCompatProvider {
                         .content
                         .iter()
                         .filter_map(|p| match p {
-                            ContentPart::ToolCall { id, name, arguments } => Some(json!({
+                            ContentPart::ToolCall {
+                                id,
+                                name,
+                                arguments,
+                            } => Some(json!({
                                 "id": id, "type": "function",
                                 "function": {"name": name, "arguments": arguments.to_string()}
                             })),
@@ -91,7 +98,9 @@ impl OpenAiCompatProvider {
                             .content
                             .iter()
                             .filter_map(|p| match p {
-                                ContentPart::Text { text } => Some(json!({"type": "text", "text": text})),
+                                ContentPart::Text { text } => {
+                                    Some(json!({"type": "text", "text": text}))
+                                }
                                 ContentPart::Image { media_type, data } => Some(json!({
                                     "type": "image_url",
                                     "image_url": {"url": format!("data:{media_type};base64,{data}")}
@@ -108,7 +117,11 @@ impl OpenAiCompatProvider {
         }
         let mut body = json!({"model": req.model, "messages": messages});
         if let Some(t) = req.max_tokens {
-            let key = if self.use_max_completion_tokens { "max_completion_tokens" } else { "max_tokens" };
+            let key = if self.use_max_completion_tokens {
+                "max_completion_tokens"
+            } else {
+                "max_tokens"
+            };
             body[key] = json!(t);
         }
         if let Some(t) = req.temperature {
@@ -133,24 +146,34 @@ impl OpenAiCompatProvider {
     }
 
     pub(crate) fn decode(v: &Value, fallback_model: &str) -> ProviderResult<ChatResponse> {
-        let choice = v["choices"].get(0).ok_or_else(|| ProviderError::Decode("response has no choices".into()))?;
+        let choice = v["choices"]
+            .get(0)
+            .ok_or_else(|| ProviderError::Decode("response has no choices".into()))?;
         let msg = &choice["message"];
         let mut content = Vec::new();
         if let Some(t) = msg["content"].as_str().filter(|t| !t.is_empty()) {
-            content.push(ContentPart::Text { text: t.to_string() });
+            content.push(ContentPart::Text {
+                text: t.to_string(),
+            });
         }
         if let Some(calls) = msg["tool_calls"].as_array() {
             for c in calls {
                 content.push(ContentPart::ToolCall {
                     id: c["id"].as_str().unwrap_or_default().to_string(),
-                    name: c["function"]["name"].as_str().unwrap_or_default().to_string(),
+                    name: c["function"]["name"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string(),
                     arguments: parse_args(c["function"]["arguments"].as_str().unwrap_or("{}")),
                 });
             }
         }
         Ok(ChatResponse {
             model: v["model"].as_str().unwrap_or(fallback_model).to_string(),
-            message: Message { role: Role::Assistant, content },
+            message: Message {
+                role: Role::Assistant,
+                content,
+            },
             stop_reason: finish_reason(choice["finish_reason"].as_str()),
             usage: usage(&v["usage"]),
         })
@@ -159,7 +182,10 @@ impl OpenAiCompatProvider {
     pub(crate) fn parse_models(v: &Value, local: bool) -> Vec<ModelInfo> {
         // Most servers return {"data": [...]}; Together returns a bare array.
         let empty = Vec::new();
-        let items = v["data"].as_array().or_else(|| v.as_array()).unwrap_or(&empty);
+        let items = v["data"]
+            .as_array()
+            .or_else(|| v.as_array())
+            .unwrap_or(&empty);
         items.iter().filter_map(|m| parse_model(m, local)).collect()
     }
 }
@@ -176,29 +202,47 @@ fn parse_model(m: &Value, local: bool) -> Option<ModelInfo> {
         .find_map(|k| m[*k].as_u64())
         .or_else(|| m["top_provider"]["context_length"].as_u64())
         .map(|n| n as u32);
-    info.max_output_tokens = m["top_provider"]["max_completion_tokens"].as_u64().map(|n| n as u32);
+    info.max_output_tokens = m["top_provider"]["max_completion_tokens"]
+        .as_u64()
+        .map(|n| n as u32);
 
     // OpenRouter: USD per token as strings. Together: USD per million tokens as numbers.
     let p = &m["pricing"];
     if let (Some(i), Some(o)) = (num(&p["prompt"]), num(&p["completion"])) {
-        info.pricing = Some(Pricing { input_per_mtok: i * 1e6, output_per_mtok: o * 1e6, source: InfoSource::Provider });
+        info.pricing = Some(Pricing {
+            input_per_mtok: i * 1e6,
+            output_per_mtok: o * 1e6,
+            source: InfoSource::Provider,
+        });
     } else if let (Some(i), Some(o)) = (num(&p["input"]), num(&p["output"])) {
-        info.pricing = Some(Pricing { input_per_mtok: i, output_per_mtok: o, source: InfoSource::Provider });
+        info.pricing = Some(Pricing {
+            input_per_mtok: i,
+            output_per_mtok: o,
+            source: InfoSource::Provider,
+        });
     }
     if local {
-        info.pricing = Some(Pricing { input_per_mtok: 0.0, output_per_mtok: 0.0, source: InfoSource::Local });
+        info.pricing = Some(Pricing {
+            input_per_mtok: 0.0,
+            output_per_mtok: 0.0,
+            source: InfoSource::Local,
+        });
     }
 
     // Capabilities, where reported (OpenRouter).
     if let Some(params) = m["supported_parameters"].as_array() {
         let has = |s: &str| params.iter().any(|p| p.as_str() == Some(s));
         info.capabilities.tools = Support::from_bool(has("tools"));
-        info.capabilities.structured_output = Support::from_bool(has("structured_outputs") || has("response_format"));
-        info.capabilities.reasoning = Support::from_bool(has("reasoning") || has("include_reasoning"));
+        info.capabilities.structured_output =
+            Support::from_bool(has("structured_outputs") || has("response_format"));
+        info.capabilities.reasoning =
+            Support::from_bool(has("reasoning") || has("include_reasoning"));
     }
     if let Some(mods) = m["architecture"]["input_modalities"].as_array() {
-        info.capabilities.vision = Support::from_bool(mods.iter().any(|x| x.as_str() == Some("image")));
-        info.capabilities.audio_input = Support::from_bool(mods.iter().any(|x| x.as_str() == Some("audio")));
+        info.capabilities.vision =
+            Support::from_bool(mods.iter().any(|x| x.as_str() == Some("image")));
+        info.capabilities.audio_input =
+            Support::from_bool(mods.iter().any(|x| x.as_str() == Some("audio")));
     }
     info.capabilities.streaming = Support::Yes; // part of the protocol
     if id.contains("embed") {
@@ -209,7 +253,9 @@ fn parse_model(m: &Value, local: bool) -> Option<ModelInfo> {
 }
 
 fn num(v: &Value) -> Option<f64> {
-    v.as_f64().or_else(|| v.as_str()?.parse().ok()).filter(|n: &f64| *n >= 0.0)
+    v.as_f64()
+        .or_else(|| v.as_str()?.parse().ok())
+        .filter(|n: &f64| *n >= 0.0)
 }
 
 fn parse_args(s: &str) -> Value {
@@ -242,7 +288,14 @@ impl ModelProvider for OpenAiCompatProvider {
 
     async fn chat(&self, req: &ChatRequest) -> ProviderResult<ChatResponse> {
         let body = self.encode(req, false);
-        let v = http::json(self.auth(self.client.post(format!("{}/chat/completions", self.base_url)).json(&body))).await?;
+        let v = http::json(
+            self.auth(
+                self.client
+                    .post(format!("{}/chat/completions", self.base_url))
+                    .json(&body),
+            ),
+        )
+        .await?;
         if let Some(err) = v.get("error").filter(|e| !e.is_null()) {
             return Err(ProviderError::from_http(500, &err.to_string(), None));
         }
@@ -251,7 +304,14 @@ impl ModelProvider for OpenAiCompatProvider {
 
     async fn chat_stream(&self, req: &ChatRequest) -> ProviderResult<EventStream> {
         let body = self.encode(req, true);
-        let resp = http::send(self.auth(self.client.post(format!("{}/chat/completions", self.base_url)).json(&body))).await?;
+        let resp = http::send(
+            self.auth(
+                self.client
+                    .post(format!("{}/chat/completions", self.base_url))
+                    .json(&body),
+            ),
+        )
+        .await?;
         let model = req.model.clone();
         let events = sse_events(resp.bytes_stream());
         let mut acc = StreamAccumulator::new(model);
@@ -279,7 +339,14 @@ struct StreamAccumulator {
 
 impl StreamAccumulator {
     fn new(model: String) -> Self {
-        Self { model, text: String::new(), calls: Vec::new(), stop: StopReason::Other, usage: Usage::default(), done: false }
+        Self {
+            model,
+            text: String::new(),
+            calls: Vec::new(),
+            stop: StopReason::Other,
+            usage: Usage::default(),
+            done: false,
+        }
     }
 
     fn feed(&mut self, data: &str) -> Vec<ProviderResult<StreamEvent>> {
@@ -309,7 +376,9 @@ impl StreamAccumulator {
             let d = &choice["delta"];
             if let Some(t) = d["content"].as_str().filter(|t| !t.is_empty()) {
                 self.text.push_str(t);
-                out.push(Ok(StreamEvent::TextDelta { text: t.to_string() }));
+                out.push(Ok(StreamEvent::TextDelta {
+                    text: t.to_string(),
+                }));
             }
             if let Some(calls) = d["tool_calls"].as_array() {
                 for c in calls {
@@ -339,15 +408,24 @@ impl StreamAccumulator {
     fn finish(&mut self) -> StreamEvent {
         let mut content = Vec::new();
         if !self.text.is_empty() {
-            content.push(ContentPart::Text { text: std::mem::take(&mut self.text) });
+            content.push(ContentPart::Text {
+                text: std::mem::take(&mut self.text),
+            });
         }
         for (id, name, args) in self.calls.drain(..) {
-            content.push(ContentPart::ToolCall { id, name, arguments: parse_args(if args.is_empty() { "{}" } else { &args }) });
+            content.push(ContentPart::ToolCall {
+                id,
+                name,
+                arguments: parse_args(if args.is_empty() { "{}" } else { &args }),
+            });
         }
         StreamEvent::Completed {
             response: ChatResponse {
                 model: self.model.clone(),
-                message: Message { role: Role::Assistant, content },
+                message: Message {
+                    role: Role::Assistant,
+                    content,
+                },
                 stop_reason: self.stop,
                 usage: self.usage,
             },
@@ -372,23 +450,37 @@ mod tests {
                 Message::user("hi"),
                 Message {
                     role: Role::Assistant,
-                    content: vec![ContentPart::ToolCall { id: "c1".into(), name: "f".into(), arguments: json!({"a": 1}) }],
+                    content: vec![ContentPart::ToolCall {
+                        id: "c1".into(),
+                        name: "f".into(),
+                        arguments: json!({"a": 1}),
+                    }],
                 },
                 Message::tool_result("c1", "ok", false),
             ],
-            tools: vec![ToolSpec { name: "f".into(), description: "d".into(), input_schema: json!({"type": "object"}) }],
+            tools: vec![ToolSpec {
+                name: "f".into(),
+                description: "d".into(),
+                input_schema: json!({"type": "object"}),
+            }],
             max_tokens: Some(100),
             ..Default::default()
         };
         let b = p().encode(&req, false);
         assert_eq!(b["messages"][0]["role"], "system");
-        assert_eq!(b["messages"][2]["tool_calls"][0]["function"]["arguments"], "{\"a\":1}");
+        assert_eq!(
+            b["messages"][2]["tool_calls"][0]["function"]["arguments"],
+            "{\"a\":1}"
+        );
         assert!(b["messages"][2]["content"].is_null());
         assert_eq!(b["messages"][3]["role"], "tool");
         assert_eq!(b["messages"][3]["tool_call_id"], "c1");
         assert_eq!(b["tools"][0]["function"]["name"], "f");
         assert_eq!(b["max_tokens"], 100);
-        assert!(p().with_max_completion_tokens(true).encode(&req, false)["max_completion_tokens"].is_number());
+        assert!(
+            p().with_max_completion_tokens(true).encode(&req, false)["max_completion_tokens"]
+                .is_number()
+        );
     }
 
     #[test]
@@ -438,7 +530,9 @@ mod tests {
         a.feed(r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"arch","arguments":"\"rust\"}"}}]},"finish_reason":"tool_calls"}]}"#);
         a.feed(r#"{"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":4}}"#);
         let out = a.feed("[DONE]");
-        let StreamEvent::Completed { response } = out[0].clone().unwrap() else { panic!() };
+        let StreamEvent::Completed { response } = out[0].clone().unwrap() else {
+            panic!()
+        };
         assert_eq!(response.text(), "Hello");
         let (id, name, args) = response.tool_calls().next().unwrap();
         assert_eq!((id, name), ("c1", "search"));

@@ -289,11 +289,20 @@ mod tests {
             (Ready, Backlog),
             (Backlog, Planned),
         ] {
-            assert!(!may_change_status(worker, from, to), "worker {from} -> {to}");
-            assert!(may_change_status(reviewer, from, to), "reviewer {from} -> {to}");
+            assert!(
+                !may_change_status(worker, from, to),
+                "worker {from} -> {to}"
+            );
+            assert!(
+                may_change_status(reviewer, from, to),
+                "reviewer {from} -> {to}"
+            );
         }
         for from in [Ready, Assigned, Waiting, Blocked] {
-            assert!(!may_change_status(reviewer, from, InProgress), "reviewer {from} -> in_progress");
+            assert!(
+                !may_change_status(reviewer, from, InProgress),
+                "reviewer {from} -> in_progress"
+            );
         }
         for from in TaskStatus::ALL {
             for to in TaskStatus::ALL {

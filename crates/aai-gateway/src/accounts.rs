@@ -1,6 +1,6 @@
 use crate::catalog::ProviderKind;
 use aai_core::id::AccountId;
-use aai_storage::{parse_ts, ts, StorageError};
+use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
@@ -62,7 +62,12 @@ pub struct ProviderAccount {
 
 impl ProviderAccount {
     pub fn effective_base_url(&self) -> Option<String> {
-        self.base_url.clone().or_else(|| self.provider.descriptor().default_base_url.map(str::to_string))
+        self.base_url.clone().or_else(|| {
+            self.provider
+                .descriptor()
+                .default_base_url
+                .map(str::to_string)
+        })
     }
 
     pub fn secret_ref(&self) -> String {
@@ -91,23 +96,25 @@ impl AccountRepo {
     }
 
     pub async fn insert(&self, a: &ProviderAccount) -> Result<(), StorageError> {
-        sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO provider_accounts ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")))
-            .bind(a.id.to_string())
-            .bind(enum_str(&a.provider)?)
-            .bind(&a.display_name)
-            .bind(enum_str(&a.auth_method)?)
-            .bind(&a.base_url)
-            .bind(a.has_secret.then(|| a.secret_ref()))
-            .bind(&a.account_group)
-            .bind(a.priority)
-            .bind(a.enabled)
-            .bind(a.monthly_limit_usd)
-            .bind(serde_json::to_string(&a.health)?)
-            .bind(ts(a.created_at))
-            .bind(ts(a.updated_at))
-            .bind(&a.default_model)
-            .execute(&self.pool)
-            .await?;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO provider_accounts ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )))
+        .bind(a.id.to_string())
+        .bind(enum_str(&a.provider)?)
+        .bind(&a.display_name)
+        .bind(enum_str(&a.auth_method)?)
+        .bind(&a.base_url)
+        .bind(a.has_secret.then(|| a.secret_ref()))
+        .bind(&a.account_group)
+        .bind(a.priority)
+        .bind(a.enabled)
+        .bind(a.monthly_limit_usd)
+        .bind(serde_json::to_string(&a.health)?)
+        .bind(ts(a.created_at))
+        .bind(ts(a.updated_at))
+        .bind(&a.default_model)
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 
@@ -142,28 +149,38 @@ impl AccountRepo {
     }
 
     pub async fn delete(&self, id: AccountId) -> Result<bool, StorageError> {
-        let r = sqlx::query("DELETE FROM provider_accounts WHERE id=?").bind(id.to_string()).execute(&self.pool).await?;
+        let r = sqlx::query("DELETE FROM provider_accounts WHERE id=?")
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await?;
         Ok(r.rows_affected() > 0)
     }
 
     pub async fn get(&self, id: AccountId) -> Result<Option<ProviderAccount>, StorageError> {
-        let row = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {COLS} FROM provider_accounts WHERE id=?")))
-            .bind(id.to_string())
-            .fetch_optional(&self.pool)
-            .await?;
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM provider_accounts WHERE id=?"
+        )))
+        .bind(id.to_string())
+        .fetch_optional(&self.pool)
+        .await?;
         row.map(|r| from_row(&r)).transpose()
     }
 
     pub async fn list(&self) -> Result<Vec<ProviderAccount>, StorageError> {
-        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {COLS} FROM provider_accounts ORDER BY priority, created_at")))
-            .fetch_all(&self.pool)
-            .await?;
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM provider_accounts ORDER BY priority, created_at"
+        )))
+        .fetch_all(&self.pool)
+        .await?;
         rows.iter().map(from_row).collect()
     }
 }
 
 pub(crate) fn enum_str<T: Serialize>(v: &T) -> Result<String, StorageError> {
-    Ok(serde_json::to_value(v)?.as_str().unwrap_or_default().to_string())
+    Ok(serde_json::to_value(v)?
+        .as_str()
+        .unwrap_or_default()
+        .to_string())
 }
 
 pub(crate) fn enum_parse<T: serde::de::DeserializeOwned>(s: String) -> Result<T, StorageError> {
@@ -173,7 +190,9 @@ pub(crate) fn enum_parse<T: serde::de::DeserializeOwned>(s: String) -> Result<T,
 fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<ProviderAccount, StorageError> {
     let id: String = r.get("id");
     Ok(ProviderAccount {
-        id: id.parse().map_err(|_| StorageError::Corrupt(format!("account id {id}")))?,
+        id: id
+            .parse()
+            .map_err(|_| StorageError::Corrupt(format!("account id {id}")))?,
         provider: enum_parse(r.get("provider"))?,
         display_name: r.get("display_name"),
         auth_method: enum_parse(r.get("auth_method"))?,

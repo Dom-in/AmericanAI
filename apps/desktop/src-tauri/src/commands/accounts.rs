@@ -8,7 +8,10 @@ use tauri::State;
 /// The static provider catalogue: how to connect to each provider, never which models exist.
 #[tauri::command]
 pub fn provider_catalog() -> Vec<ProviderDescriptor> {
-    ProviderKind::ALL.into_iter().map(ProviderKind::descriptor).collect()
+    ProviderKind::ALL
+        .into_iter()
+        .map(ProviderKind::descriptor)
+        .collect()
 }
 
 #[tauri::command]
@@ -19,7 +22,10 @@ pub async fn accounts_list(state: State<'_, AppState>) -> ApiResult<Vec<Provider
 /// `account.api_key` goes straight to the OS credential store. The returned
 /// account reports only `has_secret`.
 #[tauri::command]
-pub async fn account_add(state: State<'_, AppState>, account: NewAccount) -> ApiResult<ProviderAccount> {
+pub async fn account_add(
+    state: State<'_, AppState>,
+    account: NewAccount,
+) -> ApiResult<ProviderAccount> {
     Ok(state.core.gateway.add_account(account).await?)
 }
 
@@ -42,7 +48,9 @@ pub struct AccountPatchInput {
     pub default_model: Option<Option<String>>,
 }
 
-fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
+fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
     Option::<T>::deserialize(d).map(Some)
 }
 
@@ -62,7 +70,11 @@ impl From<AccountPatchInput> for AccountPatch {
 }
 
 #[tauri::command]
-pub async fn account_update(state: State<'_, AppState>, id: AccountId, patch: AccountPatchInput) -> ApiResult<ProviderAccount> {
+pub async fn account_update(
+    state: State<'_, AppState>,
+    id: AccountId,
+    patch: AccountPatchInput,
+) -> ApiResult<ProviderAccount> {
     Ok(state.core.gateway.update_account(id, patch.into()).await?)
 }
 
@@ -83,7 +95,8 @@ mod tests {
 
     #[test]
     fn patch_distinguishes_absent_from_null() {
-        let p: AccountPatchInput = serde_json::from_str(r#"{"base_url":null,"monthly_limit_usd":25.5}"#).unwrap();
+        let p: AccountPatchInput =
+            serde_json::from_str(r#"{"base_url":null,"monthly_limit_usd":25.5}"#).unwrap();
         assert_eq!(p.base_url, Some(None), "null clears");
         assert_eq!(p.monthly_limit_usd, Some(Some(25.5)));
         assert_eq!(p.account_group, None, "absent leaves unchanged");

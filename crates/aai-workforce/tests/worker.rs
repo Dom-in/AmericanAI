@@ -1,16 +1,16 @@
 //! The background worker keeps assigned work moving.
 
+use aai_core::CoreResult;
 use aai_core::EventBus;
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, OrgService, RoleKind};
 use aai_router::Router;
-use aai_core::CoreResult;
 use aai_runtime::{Engine, EngineConfig, NoTools, Run};
-use async_trait::async_trait;
-use std::sync::atomic::AtomicUsize;
 use aai_storage::Db;
 use aai_tasks::{NewTask, TaskService, TaskStatus};
 use aai_workforce::*;
+use async_trait::async_trait;
+use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -35,31 +35,84 @@ async fn world_with(max_concurrent: usize, preparer: Option<Arc<dyn RunPreparer>
     let bus = EventBus::new(4096);
     let gw = Gateway::new(&db, Arc::new(MemorySecretStore::default()), bus.clone());
     let router = Router::new(&db, gw.clone(), bus.clone());
-    let models = RoutedModels::new(&db, router).with_retry(RetryConfig { max_retries: 0, base_delay: Duration::ZERO, max_delay: Duration::ZERO, max_retry_after: Duration::ZERO });
-    let engine = Engine::new(&db, bus.clone(), Arc::new(models), Arc::new(NoTools), Arc::new(|_: &Run| None::<String>), EngineConfig::default());
+    let models = RoutedModels::new(&db, router).with_retry(RetryConfig {
+        max_retries: 0,
+        base_delay: Duration::ZERO,
+        max_delay: Duration::ZERO,
+        max_retry_after: Duration::ZERO,
+    });
+    let engine = Engine::new(
+        &db,
+        bus.clone(),
+        Arc::new(models),
+        Arc::new(NoTools),
+        Arc::new(|_: &Run| None::<String>),
+        EngineConfig::default(),
+    );
     let tasks = TaskService::new(db.clone(), bus.clone());
     let org = OrgService::new(db.clone(), bus.clone());
-    let mut dispatcher = Dispatcher::new(tasks.clone(), engine, Arc::new(OrgStaff::new(org.clone())));
+    let mut dispatcher =
+        Dispatcher::new(tasks.clone(), engine, Arc::new(OrgStaff::new(org.clone())));
     if let Some(p) = preparer {
         dispatcher = dispatcher.with_preparer(p);
     }
     let stop = Arc::new(AtomicBool::new(false));
     let now = Arc::new(Mutex::new(chrono::Utc::now()));
     let clock = now.clone();
-    let cfg = WorkerConfig { max_concurrent, interval: Duration::from_millis(10), retry_initial: Duration::from_secs(30), retry_max: Duration::from_secs(600) };
-    let worker = Worker::new(dispatcher, tasks.clone(), stop.clone(), cfg).with_clock(Arc::new(move || *clock.lock().unwrap()));
+    let cfg = WorkerConfig {
+        max_concurrent,
+        interval: Duration::from_millis(10),
+        retry_initial: Duration::from_secs(30),
+        retry_max: Duration::from_secs(600),
+    };
+    let worker = Worker::new(dispatcher, tasks.clone(), stop.clone(), cfg)
+        .with_clock(Arc::new(move || *clock.lock().unwrap()));
 
     let mock = MockProvider::new(&["m"]);
-    let acc = gw.add_account(NewAccount { provider: ProviderKind::Mock, display_name: "Main".into(), base_url: None, api_key: None, account_group: None, priority: Some(1), monthly_limit_usd: None }).await.unwrap();
+    let acc = gw
+        .add_account(NewAccount {
+            provider: ProviderKind::Mock,
+            display_name: "Main".into(),
+            base_url: None,
+            api_key: None,
+            account_group: None,
+            priority: Some(1),
+            monthly_limit_usd: None,
+        })
+        .await
+        .unwrap();
     gw.install_provider(acc.id, Arc::new(mock.clone()));
     gw.discover_models(acc.id).await.unwrap();
-    let company = org.create_company(NewCompany::named("Studio")).await.unwrap().id;
-    World { gw, tasks, org, worker, stop, mock, company, now }
+    let company = org
+        .create_company(NewCompany::named("Studio"))
+        .await
+        .unwrap()
+        .id;
+    World {
+        gw,
+        tasks,
+        org,
+        worker,
+        stop,
+        mock,
+        company,
+        now,
+    }
 }
 
 impl World {
     async fn assigned_task(&self, title: &str) -> aai_core::id::TaskId {
-        let who = self.org.hire_employee(NewEmployee::new(self.company, format!("Dev {title}"), "Developer", RoleKind::Specialist)).await.unwrap().id;
+        let who = self
+            .org
+            .hire_employee(NewEmployee::new(
+                self.company,
+                format!("Dev {title}"),
+                "Developer",
+                RoleKind::Specialist,
+            ))
+            .await
+            .unwrap()
+            .id;
         let mut new = NewTask::new(self.company, title);
         new.status = Some(TaskStatus::Ready);
         let t = self.tasks.create_task(new).await.unwrap();
@@ -88,7 +141,9 @@ async fn assigned_tasks_are_picked_up_within_the_concurrency_limit() {
     let w = world(1).await;
     let a = w.assigned_task("first").await;
     let b = w.assigned_task("second").await;
-    w.mock.push(MockStep::Text("one".into())).push(MockStep::Text("two".into()));
+    w.mock
+        .push(MockStep::Text("one".into()))
+        .push(MockStep::Text("two".into()));
 
     let p = w.worker.pass().await.unwrap();
     assert_eq!(p.started, vec![a], "oldest first, one at a time");
@@ -100,7 +155,10 @@ async fn assigned_tasks_are_picked_up_within_the_concurrency_limit() {
     assert_eq!(p.started, vec![b]);
     w.settle().await;
     assert_eq!(w.status(b).await, TaskStatus::Completed);
-    assert!(w.worker.pass().await.unwrap().started.is_empty(), "nothing left to do");
+    assert!(
+        w.worker.pass().await.unwrap().started.is_empty(),
+        "nothing left to do"
+    );
 }
 
 #[tokio::test]
@@ -118,7 +176,9 @@ async fn nothing_starts_while_the_emergency_stop_is_engaged() {
 async fn waiting_work_is_retried_with_growing_gaps_and_resumes_when_a_model_returns() {
     let w = world(4).await;
     let a = w.assigned_task("docs").await;
-    w.mock.push(MockStep::Fail(ProviderError::QuotaExhausted("limit".into())));
+    w.mock.push(MockStep::Fail(ProviderError::QuotaExhausted(
+        "limit".into(),
+    )));
     w.worker.pass().await.unwrap();
     w.settle().await;
     assert_eq!(w.status(a).await, TaskStatus::Waiting);
@@ -155,7 +215,10 @@ async fn the_spawned_loop_runs_until_shut_down() {
     }
     assert_eq!(w.status(a).await, TaskStatus::Completed);
     tx.send(true).unwrap();
-    tokio::time::timeout(Duration::from_secs(2), handle).await.expect("loop stops").unwrap();
+    tokio::time::timeout(Duration::from_secs(2), handle)
+        .await
+        .expect("loop stops")
+        .unwrap();
 }
 
 /// Fails to prepare the first `failures` activations.
@@ -168,7 +231,9 @@ impl RunPreparer for Flaky {
     async fn prepare(&self, _run: &Run) -> CoreResult<()> {
         if self.failures.load(Ordering::SeqCst) > 0 {
             self.failures.fetch_sub(1, Ordering::SeqCst);
-            return Err(aai_core::CoreError::Internal("the workspace disk is full".into()));
+            return Err(aai_core::CoreError::Internal(
+                "the workspace disk is full".into(),
+            ));
         }
         Ok(())
     }
@@ -176,13 +241,23 @@ impl RunPreparer for Flaky {
 
 #[tokio::test]
 async fn a_task_whose_work_fails_to_start_is_not_left_in_progress_and_backs_off() {
-    let w = world_with(4, Some(Arc::new(Flaky { failures: AtomicUsize::new(1) }))).await;
+    let w = world_with(
+        4,
+        Some(Arc::new(Flaky {
+            failures: AtomicUsize::new(1),
+        })),
+    )
+    .await;
     let a = w.assigned_task("flaky").await;
     w.mock.push(MockStep::Text("Done at last.".into()));
 
     assert_eq!(w.worker.pass().await.unwrap().started, vec![a]);
     w.settle().await;
-    assert_eq!(w.status(a).await, TaskStatus::Assigned, "no worker, so not in progress");
+    assert_eq!(
+        w.status(a).await,
+        TaskStatus::Assigned,
+        "no worker, so not in progress"
+    );
     assert!(w.worker.last_error(a).unwrap().contains("disk is full"));
 
     // Not retried on every pass...
@@ -203,7 +278,9 @@ async fn a_task_whose_work_fails_to_start_is_not_left_in_progress_and_backs_off(
 async fn a_provider_retry_after_sets_the_wait_instead_of_the_blind_back_off() {
     let w = world(4).await;
     let a = w.assigned_task("limited").await;
-    w.mock.push(MockStep::Fail(ProviderError::RateLimited { retry_after: Some(Duration::from_secs(120)) }));
+    w.mock.push(MockStep::Fail(ProviderError::RateLimited {
+        retry_after: Some(Duration::from_secs(120)),
+    }));
     w.worker.pass().await.unwrap();
     w.settle().await;
     assert_eq!(w.status(a).await, TaskStatus::Waiting);
@@ -222,4 +299,3 @@ async fn a_provider_retry_after_sets_the_wait_instead_of_the_blind_back_off() {
     w.settle().await;
     assert_eq!(w.status(a).await, TaskStatus::Completed);
 }
-

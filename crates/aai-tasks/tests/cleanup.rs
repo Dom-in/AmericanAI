@@ -210,12 +210,24 @@ async fn deleting_an_employee_erases_their_conversations_and_memories_only() {
     fx.start(t.id, ada).await;
 
     // Ada's direct conversations, in both key positions.
-    let ada_owner = add_channel(&pool, "direct", None, Some(format!("{}|owner", emp_key(ada)))).await;
+    let ada_owner = add_channel(
+        &pool,
+        "direct",
+        None,
+        Some(format!("{}|owner", emp_key(ada))),
+    )
+    .await;
     add_message(&pool, ada_owner, "ada private", &emp_key(ada)).await;
     let pair = sorted(vec![emp_key(ada), emp_key(bob)]);
     let ada_bob = add_channel(&pool, "direct", None, Some(pair.join("|"))).await;
     add_message(&pool, ada_bob, "ada and bob", &emp_key(bob)).await;
-    let bob_owner = add_channel(&pool, "direct", None, Some(format!("{}|owner", emp_key(bob)))).await;
+    let bob_owner = add_channel(
+        &pool,
+        "direct",
+        None,
+        Some(format!("{}|owner", emp_key(bob))),
+    )
+    .await;
     add_message(&pool, bob_owner, "bob private", &emp_key(bob)).await;
     // A shared channel survives; Ada's membership, read state and inbox
     // entries in it do not.

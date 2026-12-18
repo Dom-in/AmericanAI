@@ -95,7 +95,8 @@ impl TaskService {
         if svc.actor().employee().is_some() {
             let tasks = svc.employee_scope(scope).await?;
             for task in tasks.iter().filter(|t| {
-                !t.status.is_terminal() && !matches!(t.status, TaskStatus::Paused | TaskStatus::Failed)
+                !t.status.is_terminal()
+                    && !matches!(t.status, TaskStatus::Paused | TaskStatus::Failed)
             }) {
                 svc.check_status_change(task, TaskStatus::Paused)?;
             }

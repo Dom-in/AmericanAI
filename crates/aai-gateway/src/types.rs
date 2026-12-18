@@ -19,11 +19,24 @@ pub enum Role {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ContentPart {
-    Text { text: String },
+    Text {
+        text: String,
+    },
     /// Base64 image data.
-    Image { media_type: String, data: String },
-    ToolCall { id: String, name: String, arguments: serde_json::Value },
-    ToolResult { call_id: String, content: String, is_error: bool },
+    Image {
+        media_type: String,
+        data: String,
+    },
+    ToolCall {
+        id: String,
+        name: String,
+        arguments: serde_json::Value,
+    },
+    ToolResult {
+        call_id: String,
+        content: String,
+        is_error: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -34,15 +47,29 @@ pub struct Message {
 
 impl Message {
     pub fn user(text: impl Into<String>) -> Self {
-        Self { role: Role::User, content: vec![ContentPart::Text { text: text.into() }] }
+        Self {
+            role: Role::User,
+            content: vec![ContentPart::Text { text: text.into() }],
+        }
     }
     pub fn assistant(text: impl Into<String>) -> Self {
-        Self { role: Role::Assistant, content: vec![ContentPart::Text { text: text.into() }] }
+        Self {
+            role: Role::Assistant,
+            content: vec![ContentPart::Text { text: text.into() }],
+        }
     }
-    pub fn tool_result(call_id: impl Into<String>, content: impl Into<String>, is_error: bool) -> Self {
+    pub fn tool_result(
+        call_id: impl Into<String>,
+        content: impl Into<String>,
+        is_error: bool,
+    ) -> Self {
         Self {
             role: Role::Tool,
-            content: vec![ContentPart::ToolResult { call_id: call_id.into(), content: content.into(), is_error }],
+            content: vec![ContentPart::ToolResult {
+                call_id: call_id.into(),
+                content: content.into(),
+                is_error,
+            }],
         }
     }
 
@@ -50,13 +77,21 @@ impl Message {
     pub fn text(&self) -> String {
         self.content
             .iter()
-            .filter_map(|p| if let ContentPart::Text { text } = p { Some(text.as_str()) } else { None })
+            .filter_map(|p| {
+                if let ContentPart::Text { text } = p {
+                    Some(text.as_str())
+                } else {
+                    None
+                }
+            })
             .collect::<Vec<_>>()
             .join("")
     }
 
     pub fn has_images(&self) -> bool {
-        self.content.iter().any(|p| matches!(p, ContentPart::Image { .. }))
+        self.content
+            .iter()
+            .any(|p| matches!(p, ContentPart::Image { .. }))
     }
 }
 
@@ -98,7 +133,9 @@ impl ChatRequest {
                 chars += match p {
                     ContentPart::Text { text } => text.len(),
                     ContentPart::Image { .. } => 4000, // conservative per-image allowance
-                    ContentPart::ToolCall { arguments, name, .. } => name.len() + arguments.to_string().len(),
+                    ContentPart::ToolCall {
+                        arguments, name, ..
+                    } => name.len() + arguments.to_string().len(),
                     ContentPart::ToolResult { content, .. } => content.len(),
                 };
             }
@@ -141,7 +178,11 @@ impl ChatResponse {
     }
     pub fn tool_calls(&self) -> impl Iterator<Item = (&str, &str, &serde_json::Value)> {
         self.message.content.iter().filter_map(|p| match p {
-            ContentPart::ToolCall { id, name, arguments } => Some((id.as_str(), name.as_str(), arguments)),
+            ContentPart::ToolCall {
+                id,
+                name,
+                arguments,
+            } => Some((id.as_str(), name.as_str(), arguments)),
             _ => None,
         })
     }
@@ -150,9 +191,13 @@ impl ChatResponse {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum StreamEvent {
-    TextDelta { text: String },
+    TextDelta {
+        text: String,
+    },
     /// Final, fully assembled response (including any tool calls).
-    Completed { response: ChatResponse },
+    Completed {
+        response: ChatResponse,
+    },
 }
 
 /// Three-valued capability flag. Providers often do not report capabilities;
@@ -284,7 +329,10 @@ impl ModelInfo {
             self.capabilities = c;
         }
         if let Some(p) = &o.pricing {
-            self.pricing = Some(Pricing { source: InfoSource::User, ..p.clone() });
+            self.pricing = Some(Pricing {
+                source: InfoSource::User,
+                ..p.clone()
+            });
         }
         self
     }
@@ -296,16 +344,35 @@ mod tests {
 
     #[test]
     fn cost_requires_both_token_counts() {
-        let p = Pricing { input_per_mtok: 3.0, output_per_mtok: 15.0, source: InfoSource::User };
-        assert_eq!(p.cost(Usage { input_tokens: Some(1_000_000), output_tokens: Some(0) }), Some(3.0));
-        assert_eq!(p.cost(Usage { input_tokens: Some(10), output_tokens: None }), None);
+        let p = Pricing {
+            input_per_mtok: 3.0,
+            output_per_mtok: 15.0,
+            source: InfoSource::User,
+        };
+        assert_eq!(
+            p.cost(Usage {
+                input_tokens: Some(1_000_000),
+                output_tokens: Some(0)
+            }),
+            Some(3.0)
+        );
+        assert_eq!(
+            p.cost(Usage {
+                input_tokens: Some(10),
+                output_tokens: None
+            }),
+            None
+        );
     }
 
     #[test]
     fn overrides_take_precedence() {
         let mut info = ModelInfo::basic("m");
         info.context_window = Some(8000);
-        let o = ModelOverrides { context_window: Some(32000), ..Default::default() };
+        let o = ModelOverrides {
+            context_window: Some(32000),
+            ..Default::default()
+        };
         assert_eq!(info.with_overrides(&o).context_window, Some(32000));
     }
 

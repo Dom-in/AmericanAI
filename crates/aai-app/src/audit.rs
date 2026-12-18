@@ -30,7 +30,10 @@ impl AuditIntegrity {
 pub fn integrity_problems(report: &ChainReport) -> Vec<String> {
     let mut problems = Vec::new();
     if let Some(b) = &report.first_break {
-        problems.push(format!("The audit trail is damaged at entry {}: {}", b.seq, b.detail));
+        problems.push(format!(
+            "The audit trail is damaged at entry {}: {}",
+            b.seq, b.detail
+        ));
     } else if !report.ok {
         problems.push("The audit trail failed verification.".to_string());
     }
@@ -38,7 +41,10 @@ pub fn integrity_problems(report: &ChainReport) -> Vec<String> {
         problems.push("The audit trail's anchor is missing from the credential store, so removal of the newest entries cannot be ruled out.".to_string());
     }
     if report.tamper_alerts > 0 {
-        problems.push(format!("The trail records {} earlier tampering alert(s).", report.tamper_alerts));
+        problems.push(format!(
+            "The trail records {} earlier tampering alert(s).",
+            report.tamper_alerts
+        ));
     }
     if report.recording_gaps > 0 || report.lost_entries > 0 {
         problems.push(format!(
@@ -58,7 +64,12 @@ impl AppCore {
     pub async fn verify_audit_trail(&self) -> AuditIntegrity {
         let checked_at = aai_core::now();
         let integrity = match self.security.audit().verify_chain().await {
-            Ok(report) => AuditIntegrity { checked_at, problems: integrity_problems(&report), report: Some(report), error: None },
+            Ok(report) => AuditIntegrity {
+                checked_at,
+                problems: integrity_problems(&report),
+                report: Some(report),
+                error: None,
+            },
             Err(e) => AuditIntegrity {
                 checked_at,
                 report: None,
@@ -75,7 +86,10 @@ impl AppCore {
 
     /// The last verification result, if the trail has been verified in this process.
     pub fn audit_integrity(&self) -> Option<AuditIntegrity> {
-        self.integrity.lock().unwrap_or_else(|p| p.into_inner()).clone()
+        self.integrity
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
     }
 
     /// A page of the audit trail, newest first. Reading needs `audit.view`.
@@ -90,22 +104,65 @@ mod tests {
     use aai_security::{BreakKind, ChainBreak};
 
     fn clean() -> ChainReport {
-        ChainReport { ok: true, entries_checked: 3, segments_checked: 0, head_seq: Some(3), first_break: None, anchor: AnchorStatus::Current, tamper_alerts: 0, recording_gaps: 0, lost_entries: 0 }
+        ChainReport {
+            ok: true,
+            entries_checked: 3,
+            segments_checked: 0,
+            head_seq: Some(3),
+            first_break: None,
+            anchor: AnchorStatus::Current,
+            tamper_alerts: 0,
+            recording_gaps: 0,
+            lost_entries: 0,
+        }
     }
 
     #[test]
     fn an_intact_complete_trail_needs_nothing() {
         assert!(integrity_problems(&clean()).is_empty());
-        assert!(integrity_problems(&ChainReport { anchor: AnchorStatus::Behind(1), ..clean() }).is_empty(), "a lagging anchor is covered by the MAC");
+        assert!(
+            integrity_problems(&ChainReport {
+                anchor: AnchorStatus::Behind(1),
+                ..clean()
+            })
+            .is_empty(),
+            "a lagging anchor is covered by the MAC"
+        );
     }
 
     #[test]
     fn breaks_missing_anchors_alerts_and_lost_entries_are_each_reported() {
-        let broken = ChainReport { ok: false, first_break: Some(ChainBreak { seq: 7, kind: BreakKind::HashMismatch, detail: "row edited".into() }), ..clean() };
+        let broken = ChainReport {
+            ok: false,
+            first_break: Some(ChainBreak {
+                seq: 7,
+                kind: BreakKind::HashMismatch,
+                detail: "row edited".into(),
+            }),
+            ..clean()
+        };
         assert!(integrity_problems(&broken)[0].contains("entry 7: row edited"));
-        assert_eq!(integrity_problems(&ChainReport { anchor: AnchorStatus::Missing, ..clean() }).len(), 1);
-        assert_eq!(integrity_problems(&ChainReport { tamper_alerts: 2, ..clean() }).len(), 1);
-        let gaps = integrity_problems(&ChainReport { recording_gaps: 1, lost_entries: 3, ..clean() });
+        assert_eq!(
+            integrity_problems(&ChainReport {
+                anchor: AnchorStatus::Missing,
+                ..clean()
+            })
+            .len(),
+            1
+        );
+        assert_eq!(
+            integrity_problems(&ChainReport {
+                tamper_alerts: 2,
+                ..clean()
+            })
+            .len(),
+            1
+        );
+        let gaps = integrity_problems(&ChainReport {
+            recording_gaps: 1,
+            lost_entries: 3,
+            ..clean()
+        });
         assert_eq!(gaps, vec!["3 entries could not be written to the trail (1 recorded gap); it is incomplete there.".to_string()]);
     }
 
@@ -116,7 +173,12 @@ mod tests {
         let first = core.verify_audit_trail().await;
         assert!(first.report.as_ref().is_some_and(|r| r.ok), "{first:?}");
         assert_eq!(core.audit_integrity(), Some(first));
-        let refused = core.audit_page(&Actor::System, &AuditQuery::default()).await;
-        assert!(matches!(refused, Err(aai_core::CoreError::PermissionDenied(_))), "{refused:?}");
+        let refused = core
+            .audit_page(&Actor::System, &AuditQuery::default())
+            .await;
+        assert!(
+            matches!(refused, Err(aai_core::CoreError::PermissionDenied(_))),
+            "{refused:?}"
+        );
     }
 }

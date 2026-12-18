@@ -224,7 +224,10 @@ fn handovers_are_titled_by_their_reason() {
     assert_eq!(paused.title, "Ada paused; progress saved");
     assert_eq!(paused.kind, NotificationKind::SystemNotice);
     assert!(!paused.title.contains("switched model"));
-    assert_eq!(paused.body, "Ada created a handover report (the run was paused)");
+    assert_eq!(
+        paused.body,
+        "Ada created a handover report (the run was paused)"
+    );
     assert_eq!(paused.dedupe_key.as_deref(), Some("agent_handover:run-7"));
 
     let interrupted = must(

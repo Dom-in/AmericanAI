@@ -179,20 +179,29 @@ async fn deleting_a_company_erases_its_comms_and_memories_only() {
     expected.sort();
     assert_eq!(channels, expected);
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM comms_messages WHERE body LIKE 'alpha%'").await,
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM comms_messages WHERE body LIKE 'alpha%'"
+        )
+        .await,
         0
     );
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM comms_messages_fts WHERE comms_messages_fts MATCH 'alpha'").await,
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM comms_messages_fts WHERE comms_messages_fts MATCH 'alpha'"
+        )
+        .await,
         0,
         "the message index forgets the text too"
     );
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM comms_messages").await, 2);
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM comms_inbox").await, 2);
-    let members: Vec<String> = sqlx::query_scalar("SELECT participant FROM comms_members ORDER BY participant")
-        .fetch_all(&pool)
-        .await
-        .unwrap();
+    let members: Vec<String> =
+        sqlx::query_scalar("SELECT participant FROM comms_members ORDER BY participant")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
     let mut expected = vec![emp_key(bob.id), "owner".to_string()];
     expected.sort();
     assert_eq!(members, expected);
@@ -208,7 +217,11 @@ async fn deleting_a_company_erases_its_comms_and_memories_only() {
         .unwrap();
     assert_eq!(memories, vec!["bravo company fact", "bravo employee fact"]);
     assert_eq!(
-        count(&pool, "SELECT COUNT(*) FROM memories_fts WHERE memories_fts MATCH 'alpha'").await,
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM memories_fts WHERE memories_fts MATCH 'alpha'"
+        )
+        .await,
         0
     );
 }
@@ -248,5 +261,9 @@ async fn migration_0023_backfills_the_company_of_existing_task_discussions() {
     };
     assert_eq!(company_of(legacy).await, Some(a.id.to_string()));
     assert_eq!(company_of(unknown).await, None, "no task, nothing to infer");
-    assert_eq!(company_of(team).await, None, "only task discussions are inferred");
+    assert_eq!(
+        company_of(team).await,
+        None,
+        "only task discussions are inferred"
+    );
 }

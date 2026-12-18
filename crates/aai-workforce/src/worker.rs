@@ -45,7 +45,12 @@ pub struct WorkerConfig {
 
 impl Default for WorkerConfig {
     fn default() -> Self {
-        Self { max_concurrent: 4, interval: Duration::from_secs(5), retry_initial: Duration::from_secs(30), retry_max: Duration::from_secs(15 * 60) }
+        Self {
+            max_concurrent: 4,
+            interval: Duration::from_secs(5),
+            retry_initial: Duration::from_secs(30),
+            retry_max: Duration::from_secs(15 * 60),
+        }
     }
 }
 
@@ -86,8 +91,20 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn new(dispatcher: Dispatcher, tasks: TaskService, emergency_stop: Arc<AtomicBool>, cfg: WorkerConfig) -> Self {
-        Self { dispatcher, tasks, emergency_stop, cfg, state: Arc::default(), clock: Arc::new(Utc::now) }
+    pub fn new(
+        dispatcher: Dispatcher,
+        tasks: TaskService,
+        emergency_stop: Arc<AtomicBool>,
+        cfg: WorkerConfig,
+    ) -> Self {
+        Self {
+            dispatcher,
+            tasks,
+            emergency_stop,
+            cfg,
+            state: Arc::default(),
+            clock: Arc::new(Utc::now),
+        }
     }
 
     /// Replace the clock (tests).
@@ -98,7 +115,9 @@ impl Worker {
 
     /// Tasks being worked right now by this worker.
     pub fn running(&self) -> Vec<TaskId> {
-        self.lock().map(|s| s.running.iter().copied().collect()).unwrap_or_default()
+        self.lock()
+            .map(|s| s.running.iter().copied().collect())
+            .unwrap_or_default()
     }
 
     /// The last error the worker hit for a task, if its most recent attempt failed.
@@ -115,7 +134,9 @@ impl Worker {
     }
 
     fn lock(&self) -> CoreResult<std::sync::MutexGuard<'_, State>> {
-        self.state.lock().map_err(|_| CoreError::Internal("worker state lock poisoned".into()))
+        self.state
+            .lock()
+            .map_err(|_| CoreError::Internal("worker state lock poisoned".into()))
     }
 
     /// One scheduling pass. Work it starts runs in the background; the
@@ -128,10 +149,19 @@ impl Worker {
         }
         let now = (self.clock)();
 
-        let mut fresh = self.tasks.list_tasks(&TaskFilter::default().with_status(TaskStatus::Assigned)).await?;
+        let mut fresh = self
+            .tasks
+            .list_tasks(&TaskFilter::default().with_status(TaskStatus::Assigned))
+            .await?;
         fresh.retain(|t| t.assignee.is_some());
-        let in_progress = self.tasks.list_tasks(&TaskFilter::default().with_status(TaskStatus::InProgress)).await?;
-        let waiting = self.tasks.list_tasks(&TaskFilter::default().with_status(TaskStatus::Waiting)).await?;
+        let in_progress = self
+            .tasks
+            .list_tasks(&TaskFilter::default().with_status(TaskStatus::InProgress))
+            .await?;
+        let waiting = self
+            .tasks
+            .list_tasks(&TaskFilter::default().with_status(TaskStatus::Waiting))
+            .await?;
 
         // Oldest first, so nothing starves.
         let mut candidates: Vec<(TaskId, bool, DateTime<Utc>)> = Vec::new();
@@ -147,11 +177,15 @@ impl Worker {
             }
         }
         for t in waiting {
-            let Some(run) = self.dispatcher.open_run(t.id).await? else { continue };
+            let Some(run) = self.dispatcher.open_run(t.id).await? else {
+                continue;
+            };
             let resumable = match run.status {
                 AgentStatus::WaitingForResources => true,
                 // Only once a person has decided; until then there is nothing to do.
-                AgentStatus::WaitingForApproval => self.dispatcher.engine().approval_decided(&run).await?,
+                AgentStatus::WaitingForApproval => {
+                    self.dispatcher.engine().approval_decided(&run).await?
+                }
                 _ => false, // paused by a person, or waiting on something else
             };
             if resumable {
@@ -203,12 +237,24 @@ impl Worker {
         };
         s.running.remove(&task);
         match result {
-            Ok(out) if out.task.status == TaskStatus::Waiting && out.run.status == AgentStatus::WaitingForResources => {
+            Ok(out)
+                if out.task.status == TaskStatus::Waiting
+                    && out.run.status == AgentStatus::WaitingForResources =>
+            {
                 // The provider's own retry-after when it gave one; otherwise
                 // exponential. Measured on the engine's clock, applied on ours.
-                let asked = out.run.state.retry_at.map(|at| (at - out.run.updated_at).to_std().unwrap_or(Duration::ZERO));
-                let gap = asked.unwrap_or_else(|| s.backoff.get(&task).map_or(self.cfg.retry_initial, |b| (b.gap * 2).min(self.cfg.retry_max)));
-                let next_at = now + chrono::Duration::from_std(gap).unwrap_or(chrono::Duration::MAX);
+                let asked = out
+                    .run
+                    .state
+                    .retry_at
+                    .map(|at| (at - out.run.updated_at).to_std().unwrap_or(Duration::ZERO));
+                let gap = asked.unwrap_or_else(|| {
+                    s.backoff.get(&task).map_or(self.cfg.retry_initial, |b| {
+                        (b.gap * 2).min(self.cfg.retry_max)
+                    })
+                });
+                let next_at =
+                    now + chrono::Duration::from_std(gap).unwrap_or(chrono::Duration::MAX);
                 s.backoff.insert(task, Backoff { next_at, gap });
                 s.last_error.remove(&task);
             }
@@ -225,14 +271,24 @@ impl Worker {
                 s.last_error.insert(task, e.to_string());
                 // Do not retry a failing task on every pass.
                 let gap = self.cfg.retry_max;
-                s.backoff.insert(task, Backoff { next_at: now + chrono::Duration::from_std(gap).unwrap_or(chrono::Duration::MAX), gap });
+                s.backoff.insert(
+                    task,
+                    Backoff {
+                        next_at: now
+                            + chrono::Duration::from_std(gap).unwrap_or(chrono::Duration::MAX),
+                        gap,
+                    },
+                );
             }
         }
     }
 
     /// Run passes until `shutdown` turns true. Errors in a pass are logged
     /// and the loop continues.
-    pub fn spawn(self, mut shutdown: tokio::sync::watch::Receiver<bool>) -> tokio::task::JoinHandle<()> {
+    pub fn spawn(
+        self,
+        mut shutdown: tokio::sync::watch::Receiver<bool>,
+    ) -> tokio::task::JoinHandle<()> {
         tokio::spawn(async move {
             loop {
                 if *shutdown.borrow() {

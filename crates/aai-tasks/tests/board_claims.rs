@@ -1188,7 +1188,8 @@ async fn only_the_assignee_manager_owner_or_system_may_change_a_task() {
     let eve = fx.svc.acting_as(Actor::Employee(outsider));
 
     assert!(not_authorised(
-        eve.add_link(t.id, NewLink::new(LinkKind::Commit, "abc")).await
+        eve.add_link(t.id, NewLink::new(LinkKind::Commit, "abc"))
+            .await
     ));
     assert!(not_authorised(
         eve.set_progress_note(t.id, Some("all done".into())).await

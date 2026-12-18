@@ -597,7 +597,8 @@ impl Router {
                     error_message: Some(message),
                     latency_ms,
                     omitted_messages: omitted,
-                    retry_after_ms: retry_after.map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
+                    retry_after_ms: retry_after
+                        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
                 };
 
                 let error = match result {

@@ -81,7 +81,9 @@ async fn employees_of_another_company_cannot_read_or_post() {
     let ch = h.comms.find_task_channel(task).await.unwrap().unwrap();
 
     assert!(denied(
-        h.comms.list_messages(ch.id, stranger, Default::default()).await
+        h.comms
+            .list_messages(ch.id, stranger, Default::default())
+            .await
     ));
     assert!(denied(h.comms.get_message(msg.id, stranger).await));
     assert!(denied(
@@ -181,11 +183,7 @@ async fn unknown_companies_fail_closed_and_legacy_discussions_are_adopted() {
             .await
     ));
     // Once the company is given, it is recorded and colleagues get in.
-    let adopted = h
-        .comms
-        .task_channel_for(task, h.dir.home)
-        .await
-        .unwrap();
+    let adopted = h.comms.task_channel_for(task, h.dir.home).await.unwrap();
     assert_eq!((adopted.id, adopted.company_id), (ch.id, Some(h.dir.home)));
     h.comms
         .post(NewMessage::chat(ch.id, worker, "now I can"))

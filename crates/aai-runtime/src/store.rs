@@ -1,12 +1,12 @@
 //! Persistence for runs, transcripts, tool execution records and handovers.
 
+use crate::RuntimeError;
 use crate::handover::HandoverReport;
 use crate::state::{Run, RunState};
 use crate::status::AgentStatus;
-use crate::RuntimeError;
 use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_gateway::Message;
-use aai_storage::{parse_ts, ts, Db, StorageError};
+use aai_storage::{Db, StorageError, parse_ts, ts};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
 
@@ -44,7 +44,10 @@ pub struct RunStore {
 }
 
 fn enum_str<T: Serialize>(v: &T) -> Result<String, RuntimeError> {
-    Ok(serde_json::to_value(v)?.as_str().unwrap_or_default().to_string())
+    Ok(serde_json::to_value(v)?
+        .as_str()
+        .unwrap_or_default()
+        .to_string())
 }
 
 fn enum_parse<T: serde::de::DeserializeOwned>(s: String) -> Result<T, RuntimeError> {
@@ -59,7 +62,9 @@ const RUN_COLS: &str = "id, employee_id, company_id, task_id, status, objective,
 
 impl RunStore {
     pub fn new(db: &Db) -> Self {
-        Self { pool: db.pool().clone() }
+        Self {
+            pool: db.pool().clone(),
+        }
     }
 
     // ---- runs -----------------------------------------------------------
@@ -90,15 +95,17 @@ impl RunStore {
         if r.status.is_terminal() && r.finished_at.is_none() {
             r.finished_at = Some(r.updated_at);
         }
-        let n = sqlx::query("UPDATE agent_runs SET status=?, state=?, updated_at=?, finished_at=? WHERE id=?")
-            .bind(enum_str(&r.status)?)
-            .bind(serde_json::to_string(&r.state)?)
-            .bind(ts(r.updated_at))
-            .bind(r.finished_at.map(ts))
-            .bind(r.id.to_string())
-            .execute(&self.pool)
-            .await?
-            .rows_affected();
+        let n = sqlx::query(
+            "UPDATE agent_runs SET status=?, state=?, updated_at=?, finished_at=? WHERE id=?",
+        )
+        .bind(enum_str(&r.status)?)
+        .bind(serde_json::to_string(&r.state)?)
+        .bind(ts(r.updated_at))
+        .bind(r.finished_at.map(ts))
+        .bind(r.id.to_string())
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
         if n == 0 {
             return Err(RuntimeError::RunNotFound(r.id));
         }
@@ -106,22 +113,29 @@ impl RunStore {
     }
 
     pub async fn get(&self, id: RunId) -> Result<Run, RuntimeError> {
-        let row = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {RUN_COLS} FROM agent_runs WHERE id=?")))
-            .bind(id.to_string())
-            .fetch_optional(&self.pool)
-            .await?
-            .ok_or(RuntimeError::RunNotFound(id))?;
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {RUN_COLS} FROM agent_runs WHERE id=?"
+        )))
+        .bind(id.to_string())
+        .fetch_optional(&self.pool)
+        .await?
+        .ok_or(RuntimeError::RunNotFound(id))?;
         run_from(&row)
     }
 
     /// Runs in any of `statuses`, oldest first. Filtered in SQL.
-    pub async fn list_by_statuses(&self, statuses: &[AgentStatus]) -> Result<Vec<Run>, RuntimeError> {
+    pub async fn list_by_statuses(
+        &self,
+        statuses: &[AgentStatus],
+    ) -> Result<Vec<Run>, RuntimeError> {
         if statuses.is_empty() {
             return Ok(Vec::new());
         }
         // Only `?` placeholders are formatted in; every value is bound.
         let placeholders = vec!["?"; statuses.len()].join(",");
-        let sql = format!("SELECT {RUN_COLS} FROM agent_runs WHERE status IN ({placeholders}) ORDER BY created_at");
+        let sql = format!(
+            "SELECT {RUN_COLS} FROM agent_runs WHERE status IN ({placeholders}) ORDER BY created_at"
+        );
         let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
         for s in statuses {
             q = q.bind(enum_str(s)?);
@@ -130,7 +144,11 @@ impl RunStore {
         rows.iter().map(run_from).collect()
     }
 
-    pub async fn list_for_employee(&self, employee: EmployeeId, limit: i64) -> Result<Vec<Run>, RuntimeError> {
+    pub async fn list_for_employee(
+        &self,
+        employee: EmployeeId,
+        limit: i64,
+    ) -> Result<Vec<Run>, RuntimeError> {
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {RUN_COLS} FROM agent_runs WHERE employee_id=? ORDER BY created_at DESC LIMIT ?"
         )))
@@ -142,19 +160,23 @@ impl RunStore {
     }
 
     pub async fn list_for_task(&self, task: TaskId) -> Result<Vec<Run>, RuntimeError> {
-        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {RUN_COLS} FROM agent_runs WHERE task_id=? ORDER BY created_at")))
-            .bind(task.to_string())
-            .fetch_all(&self.pool)
-            .await?;
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {RUN_COLS} FROM agent_runs WHERE task_id=? ORDER BY created_at"
+        )))
+        .bind(task.to_string())
+        .fetch_all(&self.pool)
+        .await?;
         rows.iter().map(run_from).collect()
     }
 
     /// Most recent runs, newest first.
     pub async fn recent(&self, limit: i64) -> Result<Vec<Run>, RuntimeError> {
-        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {RUN_COLS} FROM agent_runs ORDER BY updated_at DESC LIMIT ?")))
-            .bind(limit.clamp(1, 500))
-            .fetch_all(&self.pool)
-            .await?;
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {RUN_COLS} FROM agent_runs ORDER BY updated_at DESC LIMIT ?"
+        )))
+        .bind(limit.clamp(1, 500))
+        .fetch_all(&self.pool)
+        .await?;
         rows.iter().map(run_from).collect()
     }
 
@@ -174,15 +196,21 @@ impl RunStore {
     }
 
     pub async fn messages(&self, run: RunId) -> Result<Vec<Message>, RuntimeError> {
-        let rows: Vec<(String,)> = sqlx::query_as("SELECT message FROM run_messages WHERE run_id=? ORDER BY seq")
-            .bind(run.to_string())
-            .fetch_all(&self.pool)
-            .await?;
-        rows.into_iter().map(|(m,)| Ok(serde_json::from_str(&m)?)).collect()
+        let rows: Vec<(String,)> =
+            sqlx::query_as("SELECT message FROM run_messages WHERE run_id=? ORDER BY seq")
+                .bind(run.to_string())
+                .fetch_all(&self.pool)
+                .await?;
+        rows.into_iter()
+            .map(|(m,)| Ok(serde_json::from_str(&m)?))
+            .collect()
     }
 
     pub async fn message_count(&self, run: RunId) -> Result<i64, RuntimeError> {
-        let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM run_messages WHERE run_id=?").bind(run.to_string()).fetch_one(&self.pool).await?;
+        let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM run_messages WHERE run_id=?")
+            .bind(run.to_string())
+            .fetch_one(&self.pool)
+            .await?;
         Ok(n)
     }
 
@@ -190,7 +218,10 @@ impl RunStore {
 
     /// Record that a call is about to run. Returns the existing record instead
     /// if this call id was already recorded for the run.
-    pub async fn begin_execution(&self, e: &ToolExecution) -> Result<Option<ToolExecution>, RuntimeError> {
+    pub async fn begin_execution(
+        &self,
+        e: &ToolExecution,
+    ) -> Result<Option<ToolExecution>, RuntimeError> {
         let inserted = sqlx::query(
             "INSERT INTO tool_executions (run_id, call_id, tool, arguments, effect, status, started_at)
              VALUES (?,?,?,?,?,?,?) ON CONFLICT(run_id, call_id) DO NOTHING",
@@ -205,10 +236,20 @@ impl RunStore {
         .execute(&self.pool)
         .await?
         .rows_affected();
-        if inserted == 1 { Ok(None) } else { self.execution(e.run_id, &e.call_id).await }
+        if inserted == 1 {
+            Ok(None)
+        } else {
+            self.execution(e.run_id, &e.call_id).await
+        }
     }
 
-    pub async fn finish_execution(&self, run: RunId, call_id: &str, status: ExecutionStatus, out: Option<&crate::tools::ToolOutput>) -> Result<(), RuntimeError> {
+    pub async fn finish_execution(
+        &self,
+        run: RunId,
+        call_id: &str,
+        status: ExecutionStatus,
+        out: Option<&crate::tools::ToolOutput>,
+    ) -> Result<(), RuntimeError> {
         sqlx::query("UPDATE tool_executions SET status=?, result=?, finished_at=? WHERE run_id=? AND call_id=?")
             .bind(enum_str(&status)?)
             .bind(out.map(serde_json::to_string).transpose()?)
@@ -220,7 +261,11 @@ impl RunStore {
         Ok(())
     }
 
-    pub async fn execution(&self, run: RunId, call_id: &str) -> Result<Option<ToolExecution>, RuntimeError> {
+    pub async fn execution(
+        &self,
+        run: RunId,
+        call_id: &str,
+    ) -> Result<Option<ToolExecution>, RuntimeError> {
         let row = sqlx::query("SELECT * FROM tool_executions WHERE run_id=? AND call_id=?")
             .bind(run.to_string())
             .bind(call_id)
@@ -230,17 +275,24 @@ impl RunStore {
     }
 
     pub async fn executions(&self, run: RunId) -> Result<Vec<ToolExecution>, RuntimeError> {
-        let rows = sqlx::query("SELECT * FROM tool_executions WHERE run_id=? ORDER BY started_at, call_id")
-            .bind(run.to_string())
-            .fetch_all(&self.pool)
-            .await?;
+        let rows = sqlx::query(
+            "SELECT * FROM tool_executions WHERE run_id=? ORDER BY started_at, call_id",
+        )
+        .bind(run.to_string())
+        .fetch_all(&self.pool)
+        .await?;
         rows.iter().map(exec_from).collect()
     }
 
     /// Mark a call that has just returned "held for approval". Only a call
     /// still `Started` (or `Uncertain`, for a repeated read) is changed;
     /// returns whether it was.
-    pub async fn hold_execution(&self, run: RunId, call_id: &str, out: &crate::tools::ToolOutput) -> Result<bool, RuntimeError> {
+    pub async fn hold_execution(
+        &self,
+        run: RunId,
+        call_id: &str,
+        out: &crate::tools::ToolOutput,
+    ) -> Result<bool, RuntimeError> {
         let n = sqlx::query("UPDATE tool_executions SET status=?, result=? WHERE run_id=? AND call_id=? AND status IN (?,?)")
             .bind(enum_str(&ExecutionStatus::AwaitingApproval)?)
             .bind(serde_json::to_string(out)?)
@@ -255,7 +307,11 @@ impl RunStore {
     }
 
     /// The run's call held for approval `approval_id`, if it is still held.
-    pub async fn held_execution(&self, run: RunId, approval_id: &str) -> Result<Option<ToolExecution>, RuntimeError> {
+    pub async fn held_execution(
+        &self,
+        run: RunId,
+        approval_id: &str,
+    ) -> Result<Option<ToolExecution>, RuntimeError> {
         let row = sqlx::query("SELECT * FROM tool_executions WHERE run_id=? AND status=? AND json_extract(result, '$.held_for_approval')=?")
             .bind(run.to_string())
             .bind(enum_str(&ExecutionStatus::AwaitingApproval)?)
@@ -268,7 +324,13 @@ impl RunStore {
     /// Record the decided outcome of a held call. Only a call still
     /// `AwaitingApproval` is changed, so a decision is applied at most once;
     /// returns whether it was applied.
-    pub async fn resolve_held_execution(&self, run: RunId, call_id: &str, status: ExecutionStatus, out: &crate::tools::ToolOutput) -> Result<bool, RuntimeError> {
+    pub async fn resolve_held_execution(
+        &self,
+        run: RunId,
+        call_id: &str,
+        status: ExecutionStatus,
+        out: &crate::tools::ToolOutput,
+    ) -> Result<bool, RuntimeError> {
         let n = sqlx::query("UPDATE tool_executions SET status=?, result=?, finished_at=? WHERE run_id=? AND call_id=? AND status=?")
             .bind(enum_str(&status)?)
             .bind(serde_json::to_string(out)?)
@@ -285,11 +347,13 @@ impl RunStore {
     /// Calls that were started but never finished become `Uncertain`.
     /// Returns how many were found.
     pub async fn mark_started_uncertain(&self, run: RunId) -> Result<u64, RuntimeError> {
-        Ok(sqlx::query("UPDATE tool_executions SET status='uncertain' WHERE run_id=? AND status='started'")
-            .bind(run.to_string())
-            .execute(&self.pool)
-            .await?
-            .rows_affected())
+        Ok(sqlx::query(
+            "UPDATE tool_executions SET status='uncertain' WHERE run_id=? AND status='started'",
+        )
+        .bind(run.to_string())
+        .execute(&self.pool)
+        .await?
+        .rows_affected())
     }
 
     // ---- handovers ------------------------------------------------------
@@ -309,20 +373,31 @@ impl RunStore {
     }
 
     pub async fn handovers(&self, run: RunId) -> Result<Vec<HandoverReport>, RuntimeError> {
-        let rows: Vec<(String,)> = sqlx::query_as("SELECT report FROM handovers WHERE run_id=? ORDER BY at, id")
-            .bind(run.to_string())
-            .fetch_all(&self.pool)
-            .await?;
-        rows.into_iter().map(|(r,)| Ok(serde_json::from_str(&r)?)).collect()
+        let rows: Vec<(String,)> =
+            sqlx::query_as("SELECT report FROM handovers WHERE run_id=? ORDER BY at, id")
+                .bind(run.to_string())
+                .fetch_all(&self.pool)
+                .await?;
+        rows.into_iter()
+            .map(|(r,)| Ok(serde_json::from_str(&r)?))
+            .collect()
     }
 
-    pub async fn handovers_for_employee(&self, employee: EmployeeId, limit: i64) -> Result<Vec<HandoverReport>, RuntimeError> {
-        let rows: Vec<(String,)> = sqlx::query_as("SELECT report FROM handovers WHERE employee_id=? ORDER BY at DESC, id DESC LIMIT ?")
-            .bind(employee.to_string())
-            .bind(limit.clamp(1, 200))
-            .fetch_all(&self.pool)
-            .await?;
-        rows.into_iter().map(|(r,)| Ok(serde_json::from_str(&r)?)).collect()
+    pub async fn handovers_for_employee(
+        &self,
+        employee: EmployeeId,
+        limit: i64,
+    ) -> Result<Vec<HandoverReport>, RuntimeError> {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT report FROM handovers WHERE employee_id=? ORDER BY at DESC, id DESC LIMIT ?",
+        )
+        .bind(employee.to_string())
+        .bind(limit.clamp(1, 200))
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter()
+            .map(|(r,)| Ok(serde_json::from_str(&r)?))
+            .collect()
     }
 }
 
@@ -334,14 +409,21 @@ fn run_from(r: &sqlx::sqlite::SqliteRow) -> Result<Run, RuntimeError> {
     Ok(Run {
         id: id.parse().map_err(|_| corrupt("run id", &id))?,
         employee_id: emp.parse().map_err(|_| corrupt("employee id", &emp))?,
-        company_id: opt_id("company_id").map(|s| s.parse().map_err(|_| corrupt("company id", &s))).transpose()?,
-        task_id: opt_id("task_id").map(|s| s.parse().map_err(|_| corrupt("task id", &s))).transpose()?,
+        company_id: opt_id("company_id")
+            .map(|s| s.parse().map_err(|_| corrupt("company id", &s)))
+            .transpose()?,
+        task_id: opt_id("task_id")
+            .map(|s| s.parse().map_err(|_| corrupt("task id", &s)))
+            .transpose()?,
         status: enum_parse(r.get("status"))?,
         objective: r.get("objective"),
         state,
         created_at: parse_ts(r.get("created_at"))?,
         updated_at: parse_ts(r.get("updated_at"))?,
-        finished_at: r.get::<Option<String>, _>("finished_at").map(|s| parse_ts(&s)).transpose()?,
+        finished_at: r
+            .get::<Option<String>, _>("finished_at")
+            .map(|s| parse_ts(&s))
+            .transpose()?,
     })
 }
 
@@ -354,8 +436,14 @@ fn exec_from(r: &sqlx::sqlite::SqliteRow) -> Result<ToolExecution, RuntimeError>
         arguments: serde_json::from_str(r.get("arguments"))?,
         effect: enum_parse(r.get("effect"))?,
         status: enum_parse(r.get("status"))?,
-        result: r.get::<Option<String>, _>("result").map(|s| serde_json::from_str(&s)).transpose()?,
+        result: r
+            .get::<Option<String>, _>("result")
+            .map(|s| serde_json::from_str(&s))
+            .transpose()?,
         started_at: parse_ts(r.get("started_at"))?,
-        finished_at: r.get::<Option<String>, _>("finished_at").map(|s| parse_ts(&s)).transpose()?,
+        finished_at: r
+            .get::<Option<String>, _>("finished_at")
+            .map(|s| parse_ts(&s))
+            .transpose()?,
     })
 }

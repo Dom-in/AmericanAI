@@ -10,6 +10,9 @@ pub async fn settings_get(state: State<'_, AppState>) -> ApiResult<Preferences> 
 
 /// Returns the preferences as stored (pins are normalised).
 #[tauri::command]
-pub async fn settings_set(state: State<'_, AppState>, preferences: Preferences) -> ApiResult<Preferences> {
+pub async fn settings_set(
+    state: State<'_, AppState>,
+    preferences: Preferences,
+) -> ApiResult<Preferences> {
     Ok(state.core.set_preferences(preferences).await?)
 }

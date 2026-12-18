@@ -13,9 +13,12 @@
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, Event, EventKind};
-use aai_gateway::{ChatResponse, ContentPart, Message, MockProvider, MockStep, ProviderKind, Role, StopReason, Usage};
-use aai_security::{ApproverRequirement, HeldAction, Verdict};
+use aai_gateway::{
+    ChatResponse, ContentPart, Message, MockProvider, MockStep, ProviderKind, Role, StopReason,
+    Usage,
+};
 use aai_runtime::{AgentStatus, ApprovalResolution, Run, RunControl, RuntimeError};
+use aai_security::{ApproverRequirement, HeldAction, Verdict};
 use aai_tasks::{Actor, ColumnKey, MoveOutcome, ProposedAssignment, Task, TaskStatus, Transition};
 use aai_tools::{ApprovalId, ApprovalRequest, ApprovalStatus, ToolContext, ToolResult, Workspace};
 use aai_workforce::{permissions_for, tool_output};
@@ -92,7 +95,6 @@ pub struct ApprovalOutcome {
     pub not_resumed_reason: Option<String>,
 }
 
-
 #[derive(Default)]
 struct Inner {
     running: HashMap<TaskId, ActiveWork>,
@@ -124,7 +126,11 @@ impl WorkState {
             if emergency_stop.load(Ordering::SeqCst) {
                 return Some("emergency stop is engaged".to_string());
             }
-            state.lock().stops.contains(&run.id).then(|| "stopped by the owner".to_string())
+            state
+                .lock()
+                .stops
+                .contains(&run.id)
+                .then(|| "stopped by the owner".to_string())
         })
     }
 }
@@ -149,10 +155,17 @@ pub fn mock_script_from_json(json_text: &str) -> CoreResult<Vec<MockStep>> {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Step {
-        Text { text: String },
-        Tool { tool: String, #[serde(default)] arguments: serde_json::Value },
+        Text {
+            text: String,
+        },
+        Tool {
+            tool: String,
+            #[serde(default)]
+            arguments: serde_json::Value,
+        },
     }
-    let steps: Vec<Step> = serde_json::from_str(json_text).map_err(|e| CoreError::Invalid(format!("mock script is not valid: {e}")))?;
+    let steps: Vec<Step> = serde_json::from_str(json_text)
+        .map_err(|e| CoreError::Invalid(format!("mock script is not valid: {e}")))?;
     Ok(steps
         .into_iter()
         .enumerate()
@@ -160,9 +173,19 @@ pub fn mock_script_from_json(json_text: &str) -> CoreResult<Vec<MockStep>> {
             Step::Text { text } => MockStep::Text(text),
             Step::Tool { tool, arguments } => MockStep::Respond(ChatResponse {
                 model: String::new(),
-                message: Message { role: Role::Assistant, content: vec![ContentPart::ToolCall { id: format!("script-{i}"), name: tool, arguments }] },
+                message: Message {
+                    role: Role::Assistant,
+                    content: vec![ContentPart::ToolCall {
+                        id: format!("script-{i}"),
+                        name: tool,
+                        arguments,
+                    }],
+                },
                 stop_reason: StopReason::ToolUse,
-                usage: Usage { input_tokens: Some(1), output_tokens: Some(1) },
+                usage: Usage {
+                    input_tokens: Some(1),
+                    output_tokens: Some(1),
+                },
             }),
         })
         .collect())
@@ -181,12 +204,23 @@ impl AppCore {
         self.ensure_running()?;
         let task = self.tasks.get_task(task_id).await?;
         if task.status.is_terminal() {
-            return Err(CoreError::Conflict(format!("task \"{}\" is already {}", task.title, task.status)));
+            return Err(CoreError::Conflict(format!(
+                "task \"{}\" is already {}",
+                task.title, task.status
+            )));
         }
         let Some(assignee) = task.assignee else {
-            return Err(CoreError::Invalid(format!("task \"{}\" has no assignee; assign it before starting work", task.title)));
+            return Err(CoreError::Invalid(format!(
+                "task \"{}\" has no assignee; assign it before starting work",
+                task.title
+            )));
         };
-        let limit = self.org.get_company(task.company).await?.policy.max_concurrent_working as usize;
+        let limit = self
+            .org
+            .get_company(task.company)
+            .await?
+            .policy
+            .max_concurrent_working as usize;
         self.apply_scripted_mock().await;
 
         let work = ActiveWork {
@@ -200,15 +234,26 @@ impl AppCore {
         {
             let mut inner = self.work.lock();
             if inner.running.contains_key(&task_id) {
-                return Err(CoreError::Conflict(format!("task \"{}\" is already being worked on", task.title)));
+                return Err(CoreError::Conflict(format!(
+                    "task \"{}\" is already being worked on",
+                    task.title
+                )));
             }
-            if let Some(other) = inner.running.values().find(|w| w.employee_id == Some(assignee)) {
+            if let Some(other) = inner
+                .running
+                .values()
+                .find(|w| w.employee_id == Some(assignee))
+            {
                 return Err(CoreError::Conflict(format!(
                     "the assignee is already working on \"{}\"; an employee works on one task at a time",
                     other.task_title
                 )));
             }
-            let in_company = inner.running.values().filter(|w| w.company_id == task.company).count();
+            let in_company = inner
+                .running
+                .values()
+                .filter(|w| w.company_id == task.company)
+                .count();
             if in_company >= limit {
                 return Err(CoreError::Conflict(format!(
                     "the company's policy allows {limit} employee(s) working at once and {in_company} already are"
@@ -224,7 +269,10 @@ impl AppCore {
 
     /// The worker: drive the task's run until it settles.
     async fn drive(&self, task_id: TaskId) {
-        let guard = WorkerGuard { state: self.work.clone(), task: task_id };
+        let guard = WorkerGuard {
+            state: self.work.clone(),
+            task: task_id,
+        };
         let ended = self.dispatcher.work_on(task_id).await;
         let stop_requested = match &ended {
             Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
@@ -246,14 +294,28 @@ impl AppCore {
                 // A decision that arrived while this activation was ending found the
                 // task still registered and left the continuing to it. The worker is
                 // deregistered now, so check once more and continue if it was decided.
-                if outcome.run.status == AgentStatus::WaitingForApproval && !stop_requested && !self.is_stopped() {
+                if outcome.run.status == AgentStatus::WaitingForApproval
+                    && !stop_requested
+                    && !self.is_stopped()
+                {
                     self.continue_if_decided(&outcome.run).await;
                 }
             }
             Err(e) => {
                 tracing::error!(task = %task_id, error = %e, "work on a task could not be driven");
-                let error = WorkError { task_id, at: aai_core::now(), code: e.code().to_string(), message: e.to_string() };
-                let open = self.dispatcher.open_run(task_id).await.ok().flatten().map(|r| r.id);
+                let error = WorkError {
+                    task_id,
+                    at: aai_core::now(),
+                    code: e.code().to_string(),
+                    message: e.to_string(),
+                };
+                let open = self
+                    .dispatcher
+                    .open_run(task_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|r| r.id);
                 {
                     let mut inner = self.work.lock();
                     if let Some(run) = open {
@@ -275,14 +337,23 @@ impl AppCore {
     /// Returns whether a worker now drives it, and why not when it does not.
     ///
     /// Boxed: it starts a worker, whose worker may call it again.
-    fn continue_if_decided<'a>(&'a self, run: &'a Run) -> std::pin::Pin<Box<dyn std::future::Future<Output = (bool, Option<String>)> + Send + 'a>> {
+    fn continue_if_decided<'a>(
+        &'a self,
+        run: &'a Run,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = (bool, Option<String>)> + Send + 'a>>
+    {
         Box::pin(async move {
             let Some(task) = run.task_id else {
                 return (false, Some("the run is not attached to a task".into()));
             };
             match self.engine.approval_decided(run).await {
                 Ok(true) => {}
-                Ok(false) => return (false, Some("its held action is still waiting for a decision".into())),
+                Ok(false) => {
+                    return (
+                        false,
+                        Some("its held action is still waiting for a decision".into()),
+                    );
+                }
                 Err(e) => {
                     tracing::warn!(run = %run.id, error = %e, "could not check whether a held call was decided");
                     return (false, Some(e.to_string()));
@@ -314,10 +385,20 @@ impl AppCore {
     }
 
     pub(crate) async fn record_task_outcome(&self, task: &Task, run: &Run, verified: bool) {
-        let Some(model) = &run.state.current_model else { return };
-        let kind = task.spec.kind.clone().unwrap_or_else(|| "general".to_string());
+        let Some(model) = &run.state.current_model else {
+            return;
+        };
+        let kind = task
+            .spec
+            .kind
+            .clone()
+            .unwrap_or_else(|| "general".to_string());
         let model = aai_router::ModelRef::new(model.account_id, model.model_id.clone());
-        if let Err(e) = self.router.record_task_outcome(&model, &kind, verified).await {
+        if let Err(e) = self
+            .router
+            .record_task_outcome(&model, &kind, verified)
+            .await
+        {
             tracing::warn!(task = %task.id, error = %e, "could not record the task outcome for the model");
         }
     }
@@ -327,7 +408,9 @@ impl AppCore {
     pub async fn stop_run(&self, run_id: RunId) -> CoreResult<()> {
         let run = self.engine.store().get(run_id).await?;
         let Some(task) = run.task_id else {
-            return Err(CoreError::Conflict("this run is not attached to a task and is not executing".into()));
+            return Err(CoreError::Conflict(
+                "this run is not attached to a task and is not executing".into(),
+            ));
         };
         let mut inner = self.work.lock();
         match inner.running.get_mut(&task) {
@@ -336,7 +419,10 @@ impl AppCore {
                 inner.stops.insert(run_id);
                 Ok(())
             }
-            None => Err(CoreError::Conflict(format!("{} is not working right now", run.state.identity.name))),
+            None => Err(CoreError::Conflict(format!(
+                "{} is not working right now",
+                run.state.identity.name
+            ))),
         }
     }
 
@@ -412,10 +498,25 @@ impl AppCore {
         let mut out = Vec::new();
         for run in self.engine.waiting_for_resources().await? {
             let attempt = match run.task_id {
-                None => ResumeAttempt { run_id: run.id, task_id: None, started: false, error: Some("the run is not attached to a task".into()) },
+                None => ResumeAttempt {
+                    run_id: run.id,
+                    task_id: None,
+                    started: false,
+                    error: Some("the run is not attached to a task".into()),
+                },
                 Some(task) => match self.start_task_work(task).await {
-                    Ok(_) => ResumeAttempt { run_id: run.id, task_id: Some(task), started: true, error: None },
-                    Err(e) => ResumeAttempt { run_id: run.id, task_id: Some(task), started: false, error: Some(e.to_string()) },
+                    Ok(_) => ResumeAttempt {
+                        run_id: run.id,
+                        task_id: Some(task),
+                        started: true,
+                        error: None,
+                    },
+                    Err(e) => ResumeAttempt {
+                        run_id: run.id,
+                        task_id: Some(task),
+                        started: false,
+                        error: Some(e.to_string()),
+                    },
                 },
             };
             out.push(attempt);
@@ -443,7 +544,9 @@ impl AppCore {
         let fingerprint = usable.join(",");
         {
             let mut inner = self.work.lock();
-            if usable.is_empty() || inner.last_resource_fingerprint.as_deref() == Some(fingerprint.as_str()) {
+            if usable.is_empty()
+                || inner.last_resource_fingerprint.as_deref() == Some(fingerprint.as_str())
+            {
                 return Ok(Vec::new());
             }
             inner.last_resource_fingerprint = Some(fingerprint);
@@ -461,9 +564,14 @@ impl AppCore {
             loop {
                 tick.tick().await;
                 match core.resume_waiting_if_resources_changed().await {
-                    Ok(attempts) if !attempts.is_empty() => tracing::info!(count = attempts.len(), "retried runs that were waiting for a model"),
+                    Ok(attempts) if !attempts.is_empty() => tracing::info!(
+                        count = attempts.len(),
+                        "retried runs that were waiting for a model"
+                    ),
                     Ok(_) => {}
-                    Err(e) => tracing::warn!(error = %e, "could not check runs waiting for a model"),
+                    Err(e) => {
+                        tracing::warn!(error = %e, "could not check runs waiting for a model")
+                    }
                 }
             }
         });
@@ -480,7 +588,9 @@ impl AppCore {
         for run in self.engine.recover_interrupted().await? {
             let (resumed, why) = match run.task_id {
                 None => (false, Some("the run is not attached to a task".to_string())),
-                Some(_) if self.is_stopped() => (false, Some("emergency stop is engaged".to_string())),
+                Some(_) if self.is_stopped() => {
+                    (false, Some("emergency stop is engaged".to_string()))
+                }
                 Some(task) => match self.start_task_work(task).await {
                     Ok(_) => (true, None),
                     Err(e) => (false, Some(e.to_string())),
@@ -530,19 +640,32 @@ impl AppCore {
 
     /// The scheduler's proposals for Ready, unassigned tasks. Nothing is
     /// assigned: the owner accepts a proposal with `assign_and_start` or `assign`.
-    pub async fn assignment_proposals(&self, company: CompanyId, limit: usize) -> CoreResult<Vec<ProposedAssignment>> {
-        Ok(self.tasks.next_assignments(company, &self.staff, limit).await?)
+    pub async fn assignment_proposals(
+        &self,
+        company: CompanyId,
+        limit: usize,
+    ) -> CoreResult<Vec<ProposedAssignment>> {
+        Ok(self
+            .tasks
+            .next_assignments(company, &self.staff, limit)
+            .await?)
     }
 
     /// Assign a task to an employee and start work on it. A task still in
     /// Backlog or Planned is first moved to Ready, which the task engine
     /// refuses while dependencies are incomplete.
-    pub async fn assign_and_start(&self, task_id: TaskId, employee: EmployeeId) -> CoreResult<ActiveWork> {
+    pub async fn assign_and_start(
+        &self,
+        task_id: TaskId,
+        employee: EmployeeId,
+    ) -> CoreResult<ActiveWork> {
         self.ensure_running()?;
         let tasks = self.owner_tasks();
         let task = tasks.get_task(task_id).await?;
         if matches!(task.status, TaskStatus::Backlog | TaskStatus::Planned) {
-            tasks.transition(task_id, Transition::to(TaskStatus::Ready)).await?;
+            tasks
+                .transition(task_id, Transition::to(TaskStatus::Ready))
+                .await?;
         }
         tasks.assign(task_id, employee).await?;
         self.start_task_work(task_id).await
@@ -553,13 +676,25 @@ impl AppCore {
     /// Move a task to a board column as the owner. A move that would take a
     /// task out from under a working employee is not applied unless
     /// `interrupt` is set, in which case the run is stopped first.
-    pub async fn board_move(&self, task_id: TaskId, column: ColumnKey, interrupt: bool) -> CoreResult<MoveOutcome> {
-        let first = self.tasks.move_task(task_id, column.clone(), Actor::Owner).await?;
+    pub async fn board_move(
+        &self,
+        task_id: TaskId,
+        column: ColumnKey,
+        interrupt: bool,
+    ) -> CoreResult<MoveOutcome> {
+        let first = self
+            .tasks
+            .move_task(task_id, column.clone(), Actor::Owner)
+            .await?;
         if !interrupt || !matches!(first, MoveOutcome::RequiresInterrupt { .. }) {
             return Ok(first);
         }
-        self.stop_task_work(task_id, Duration::from_secs(60)).await?;
-        Ok(self.tasks.confirm_move(task_id, column, Actor::Owner).await?)
+        self.stop_task_work(task_id, Duration::from_secs(60))
+            .await?;
+        Ok(self
+            .tasks
+            .confirm_move(task_id, column, Actor::Owner)
+            .await?)
     }
 
     // ---- approvals (human only) ----------------------------------------
@@ -572,38 +707,88 @@ impl AppCore {
     /// is not a human with enough authority for the call's risk, and records
     /// the decision in the audit trail before it is applied. It is never
     /// offered to agents as a tool.
-    pub async fn approve_tool_call(&self, actor: &aai_security::Actor, id: ApprovalId, note: Option<String>) -> CoreResult<ApprovalOutcome> {
+    pub async fn approve_tool_call(
+        &self,
+        actor: &aai_security::Actor,
+        id: ApprovalId,
+        note: Option<String>,
+    ) -> CoreResult<ApprovalOutcome> {
         // An approval given while stopped could not run; keep it pending instead.
         self.ensure_running()?;
-        let (approved, decided_by) = self.decide(actor, id, Verdict::Approve, note.as_deref()).await?;
+        let (approved, decided_by) = self
+            .decide(actor, id, Verdict::Approve, note.as_deref())
+            .await?;
         let result = match self.approved_context(&approved).await {
             Ok(ctx) => self.tools.invoke_approved(&ctx, id).await,
             Err(e) => {
                 // Approved but not runnable (employee gone, workspace missing): say so.
                 let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
                 self.publish_decision(&request, "approved", &decided_by, Some(&e.to_string()));
-                return Err(CoreError::Conflict(format!("the request was approved but could not be run: {e}")));
+                return Err(CoreError::Conflict(format!(
+                    "the request was approved but could not be run: {e}"
+                )));
             }
         };
         let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
-        self.publish_decision(&request, "approved", &decided_by, result.error.as_ref().map(|e| e.message.as_str()));
+        self.publish_decision(
+            &request,
+            "approved",
+            &decided_by,
+            result.error.as_ref().map(|e| e.message.as_str()),
+        );
         if request.status != ApprovalStatus::Executed {
             // Refused before the call was claimed: nothing ran, and the run keeps waiting.
-            let why = format!("the approved call was not run: {}", result.render_for_model());
-            return Ok(ApprovalOutcome { request, result: Some(result), resumed: false, not_resumed_reason: Some(why) });
+            let why = format!(
+                "the approved call was not run: {}",
+                result.render_for_model()
+            );
+            return Ok(ApprovalOutcome {
+                request,
+                result: Some(result),
+                resumed: false,
+                not_resumed_reason: Some(why),
+            });
         }
-        let (resumed, not_resumed_reason) = self.hand_decision_to_run(&request, ApprovalResolution::Approved { output: tool_output(&result) }).await;
-        Ok(ApprovalOutcome { request, result: Some(result), resumed, not_resumed_reason })
+        let (resumed, not_resumed_reason) = self
+            .hand_decision_to_run(
+                &request,
+                ApprovalResolution::Approved {
+                    output: tool_output(&result),
+                },
+            )
+            .await;
+        Ok(ApprovalOutcome {
+            request,
+            result: Some(result),
+            resumed,
+            not_resumed_reason,
+        })
     }
 
     /// Reject a held tool call. It can never run. The employee is told and
     /// continues without it. Human only, checked like `approve_tool_call`.
-    pub async fn reject_tool_call(&self, actor: &aai_security::Actor, id: ApprovalId, reason: Option<String>) -> CoreResult<ApprovalOutcome> {
-        let (request, decided_by) = self.decide(actor, id, Verdict::Deny, reason.as_deref()).await?;
+    pub async fn reject_tool_call(
+        &self,
+        actor: &aai_security::Actor,
+        id: ApprovalId,
+        reason: Option<String>,
+    ) -> CoreResult<ApprovalOutcome> {
+        let (request, decided_by) = self
+            .decide(actor, id, Verdict::Deny, reason.as_deref())
+            .await?;
         self.publish_decision(&request, "rejected", &decided_by, None);
-        let reason = reason.map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
-        let (resumed, not_resumed_reason) = self.hand_decision_to_run(&request, ApprovalResolution::Rejected { reason }).await;
-        Ok(ApprovalOutcome { request, result: None, resumed, not_resumed_reason })
+        let reason = reason
+            .map(|r| r.trim().to_string())
+            .filter(|r| !r.is_empty());
+        let (resumed, not_resumed_reason) = self
+            .hand_decision_to_run(&request, ApprovalResolution::Rejected { reason })
+            .await;
+        Ok(ApprovalOutcome {
+            request,
+            result: None,
+            resumed,
+            not_resumed_reason,
+        })
     }
 
     /// Authorise, audit, then apply a decision on a held tool call. Returns the
@@ -613,8 +798,22 @@ impl AppCore {
     /// non-humans; the approval store only ever sees a `decided_by` that came
     /// out of that check. If the store then refuses (already decided,
     /// expired), that is added to the audit trail as well.
-    async fn decide(&self, actor: &aai_security::Actor, id: ApprovalId, verdict: Verdict, note: Option<&str>) -> CoreResult<(ApprovalRequest, String)> {
-        let pending = self.tools.approvals().get(id).await?.ok_or_else(|| CoreError::NotFound { entity: "approval request", id: id.to_string() })?;
+    async fn decide(
+        &self,
+        actor: &aai_security::Actor,
+        id: ApprovalId,
+        verdict: Verdict,
+        note: Option<&str>,
+    ) -> CoreResult<(ApprovalRequest, String)> {
+        let pending = self
+            .tools
+            .approvals()
+            .get(id)
+            .await?
+            .ok_or_else(|| CoreError::NotFound {
+                entity: "approval request",
+                id: id.to_string(),
+            })?;
         let held = HeldAction {
             kind: "tool_call".into(),
             id: pending.id.to_string(),
@@ -624,7 +823,10 @@ impl AppCore {
             requested_by: Some(pending.employee_id),
             summary: pending.summary.clone(),
         };
-        let decision = self.security.decide_approval(actor, &held, verdict, note).await?;
+        let decision = self
+            .security
+            .decide_approval(actor, &held, verdict, note)
+            .await?;
         let decided_by = decision.decided_by();
         let applied = match verdict {
             Verdict::Approve => self.tools.approvals().approve(id, &decided_by, note).await,
@@ -633,7 +835,11 @@ impl AppCore {
         match applied {
             Ok(request) => Ok((request, decided_by)),
             Err(e) => {
-                if let Err(audit) = self.security.record_approval_not_applied(decision, &e.to_string()).await {
+                if let Err(audit) = self
+                    .security
+                    .record_approval_not_applied(decision, &e.to_string())
+                    .await
+                {
                     tracing::error!(error = %audit, approval = %id, "could not record that a decision was not applied");
                 }
                 Err(e.into())
@@ -663,7 +869,13 @@ impl AppCore {
         Ok(ctx)
     }
 
-    fn publish_decision(&self, request: &ApprovalRequest, decision: &str, decided_by: &str, error: Option<&str>) {
+    fn publish_decision(
+        &self,
+        request: &ApprovalRequest,
+        decision: &str,
+        decided_by: &str,
+        error: Option<&str>,
+    ) {
         self.bus.publish(Event::new(
             EventKind::TaskUpdated,
             format!("The owner {decision} `{}`: {}", request.tool, request.summary),
@@ -677,13 +889,26 @@ impl AppCore {
 
     /// Give the waiting run the held call's result (the approved call's real
     /// output, or the rejection) and make sure the run continues.
-    async fn hand_decision_to_run(&self, request: &ApprovalRequest, decision: ApprovalResolution) -> (bool, Option<String>) {
-        match self.engine.resolve_approval(request.run_id, &request.id.to_string(), decision).await {
+    async fn hand_decision_to_run(
+        &self,
+        request: &ApprovalRequest,
+        decision: ApprovalResolution,
+    ) -> (bool, Option<String>) {
+        match self
+            .engine
+            .resolve_approval(request.run_id, &request.id.to_string(), decision)
+            .await
+        {
             // Already applied (or nothing is held for it any more): the run reads it itself.
             Ok(()) | Err(RuntimeError::NotAwaitingApproval { .. }) => {}
             Err(e) => {
                 tracing::error!(run = %request.run_id, approval = %request.id, error = %e, "could not hand the decision to the run");
-                return (false, Some(format!("the decision is recorded but could not be handed to the run: {e}")));
+                return (
+                    false,
+                    Some(format!(
+                        "the decision is recorded but could not be handed to the run: {e}"
+                    )),
+                );
             }
         }
         if request.task_id.is_none() {
@@ -694,7 +919,13 @@ impl AppCore {
             Err(e) => return (false, Some(e.to_string())),
         };
         if run.status.is_terminal() {
-            return (false, Some(format!("{}'s run had already ended", run.state.identity.name)));
+            return (
+                false,
+                Some(format!(
+                    "{}'s run had already ended",
+                    run.state.identity.name
+                )),
+            );
         }
         if self.is_stopped() {
             return (false, Some("emergency stop is engaged".into()));
@@ -717,11 +948,23 @@ impl AppCore {
     }
 
     async fn apply_scripted_mock(&self) {
-        let Some(provider) = self.work.mock.lock().unwrap_or_else(|p| p.into_inner()).clone() else { return };
+        let Some(provider) = self
+            .work
+            .mock
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+        else {
+            return;
+        };
         match self.gateway.accounts().await {
             Ok(accounts) => {
-                for a in accounts.into_iter().filter(|a| a.provider == ProviderKind::Mock) {
-                    self.gateway.install_provider(a.id, Arc::new(provider.clone()));
+                for a in accounts
+                    .into_iter()
+                    .filter(|a| a.provider == ProviderKind::Mock)
+                {
+                    self.gateway
+                        .install_provider(a.id, Arc::new(provider.clone()));
                 }
             }
             Err(e) => tracing::warn!(error = %e, "could not apply the mock script"),

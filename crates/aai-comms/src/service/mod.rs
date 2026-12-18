@@ -285,10 +285,11 @@ impl CommsService {
         if let Some(company) = self.directory().employee_company(employee).await? {
             return Ok(Some(company));
         }
-        let row: Option<(String,)> = sqlx::query_as("SELECT company_id FROM employees WHERE id = ?")
-            .bind(employee.to_string())
-            .fetch_optional(self.pool())
-            .await?;
+        let row: Option<(String,)> =
+            sqlx::query_as("SELECT company_id FROM employees WHERE id = ?")
+                .bind(employee.to_string())
+                .fetch_optional(self.pool())
+                .await?;
         row.map(|(c,)| parse_id("company id", &c)).transpose()
     }
 

@@ -1574,7 +1574,9 @@ async fn emergency_stop_is_never_blocked() {
 /// cannot show write contention.
 async fn file_env() -> (tempfile::TempDir, aai_storage::Db, SecurityService) {
     let dir = tempfile::tempdir().unwrap();
-    let db = aai_storage::Db::open(&dir.path().join("audit.db")).await.unwrap();
+    let db = aai_storage::Db::open(&dir.path().join("audit.db"))
+        .await
+        .unwrap();
     let svc = SecurityService::for_tests(
         db.clone(),
         aai_core::EventBus::new(256),
@@ -1656,7 +1658,11 @@ async fn the_event_recorder_keeps_every_hire_under_contention() {
     while svc.audit().len().await.unwrap() < 13 {
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         waited += 1;
-        assert!(waited < 1000, "the recorder lost hires: {} of 13", svc.audit().len().await.unwrap());
+        assert!(
+            waited < 1000,
+            "the recorder lost hires: {} of 13",
+            svc.audit().len().await.unwrap()
+        );
     }
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     recorder.abort();
@@ -1696,7 +1702,10 @@ async fn an_event_that_cannot_be_recorded_leaves_a_gap_marker() {
     assert_eq!(marker.action, crate::audit::GAP_ACTION);
     assert_eq!(marker.outcome, AuditOutcome::Failed);
     assert_eq!(marker.details["lost"], 1);
-    assert_eq!(marker.details["entries"][0]["action"], "event.employee_hired");
+    assert_eq!(
+        marker.details["entries"][0]["action"],
+        "event.employee_hired"
+    );
     assert!(
         marker.details["entries"][0]["error"]
             .as_str()

@@ -20,7 +20,7 @@ mod status;
 mod store;
 mod tools;
 
-pub use context::{build_request, ContextBudget};
+pub use context::{ContextBudget, build_request};
 pub use engine::{Engine, EngineConfig, RunControl, RunReport, StartRun};
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
@@ -44,7 +44,10 @@ pub enum RuntimeError {
     /// `resolve_approval` found no call of the run held for this approval
     /// (never held, already resolved, or the run has ended).
     #[error("run {run} is not waiting for approval {approval}")]
-    NotAwaitingApproval { run: aai_core::id::RunId, approval: String },
+    NotAwaitingApproval {
+        run: aai_core::id::RunId,
+        approval: String,
+    },
 }
 
 impl From<sqlx::Error> for RuntimeError {
@@ -64,7 +67,9 @@ impl From<RuntimeError> for CoreError {
         match e {
             RuntimeError::RunNotFound(id) => CoreError::not_found("run", id),
             RuntimeError::Storage(s) => s.into(),
-            RuntimeError::AlreadyRunning(id) => CoreError::Conflict(format!("run {id} is already being executed")),
+            RuntimeError::AlreadyRunning(id) => {
+                CoreError::Conflict(format!("run {id} is already being executed"))
+            }
             RuntimeError::Corrupt(m) => CoreError::Internal(m),
             e @ RuntimeError::NotAwaitingApproval { .. } => CoreError::Conflict(e.to_string()),
         }

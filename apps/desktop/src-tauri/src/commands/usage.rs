@@ -7,17 +7,38 @@ use chrono::{DateTime, Utc};
 use tauri::State;
 
 #[tauri::command]
-pub async fn usage_summary(state: State<'_, AppState>, since: DateTime<Utc>, account_id: Option<AccountId>) -> ApiResult<UsageSummary> {
-    Ok(state.core.gateway.usage().summary(since, account_id).await?)
+pub async fn usage_summary(
+    state: State<'_, AppState>,
+    since: DateTime<Utc>,
+    account_id: Option<AccountId>,
+) -> ApiResult<UsageSummary> {
+    Ok(state
+        .core
+        .gateway
+        .usage()
+        .summary(since, account_id)
+        .await?)
 }
 
 #[tauri::command]
-pub async fn usage_breakdown(state: State<'_, AppState>, since: DateTime<Utc>, by: UsageGroup) -> ApiResult<Vec<UsageBreakdown>> {
+pub async fn usage_breakdown(
+    state: State<'_, AppState>,
+    since: DateTime<Utc>,
+    by: UsageGroup,
+) -> ApiResult<Vec<UsageBreakdown>> {
     Ok(state.core.gateway.usage().breakdown(since, by).await?)
 }
 
 /// `utc_offset_minutes` is the caller's offset east of UTC, so buckets match the user's clock.
 #[tauri::command]
-pub async fn usage_timeseries(state: State<'_, AppState>, since: DateTime<Utc>, bucket: Bucket, utc_offset_minutes: i32) -> ApiResult<Vec<UsagePoint>> {
-    Ok(state.core.usage_timeseries(since, bucket, utc_offset_minutes).await?)
+pub async fn usage_timeseries(
+    state: State<'_, AppState>,
+    since: DateTime<Utc>,
+    bucket: Bucket,
+    utc_offset_minutes: i32,
+) -> ApiResult<Vec<UsagePoint>> {
+    Ok(state
+        .core
+        .usage_timeseries(since, bucket, utc_offset_minutes)
+        .await?)
 }

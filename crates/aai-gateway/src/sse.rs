@@ -35,7 +35,10 @@ impl SseParser {
                 }
             }
             if event.is_some() || !data.is_empty() {
-                out.push(SseEvent { event, data: data.join("\n") });
+                out.push(SseEvent {
+                    event,
+                    data: data.join("\n"),
+                });
             }
         }
         out
@@ -74,6 +77,12 @@ mod tests {
     fn handles_crlf() {
         let mut p = SseParser::default();
         let evs = p.push(b"data: hi\r\n\r\n");
-        assert_eq!(evs, vec![SseEvent { event: None, data: "hi".into() }]);
+        assert_eq!(
+            evs,
+            vec![SseEvent {
+                event: None,
+                data: "hi".into()
+            }]
+        );
     }
 }

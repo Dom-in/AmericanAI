@@ -5,6 +5,9 @@ use tauri::State;
 
 /// One page of the event log, newest first, optionally filtered by kind.
 #[tauri::command]
-pub async fn activity_list(state: State<'_, AppState>, query: ActivityQuery) -> ApiResult<ActivityPage> {
+pub async fn activity_list(
+    state: State<'_, AppState>,
+    query: ActivityQuery,
+) -> ApiResult<ActivityPage> {
     Ok(state.core.activity(query).await?)
 }

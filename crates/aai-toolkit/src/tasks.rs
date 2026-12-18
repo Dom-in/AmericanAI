@@ -701,7 +701,8 @@ impl Tool for TaskRecordResult {
         // is merged here the same way, list by list.
         let previous = task.result.clone().unwrap_or_default();
         let report = previous.completion_report.unwrap_or_default();
-        let or_previous = |new: Vec<String>, old: Vec<String>| if new.is_empty() { old } else { new };
+        let or_previous =
+            |new: Vec<String>, old: Vec<String>| if new.is_empty() { old } else { new };
         let summary = str_arg(&args, "summary")?.trim().to_string();
         let result = TaskResult {
             summary: summary.clone(),

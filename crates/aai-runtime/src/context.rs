@@ -19,7 +19,10 @@ pub struct ContextBudget {
 
 impl Default for ContextBudget {
     fn default() -> Self {
-        Self { reserve_output: 4_096, default_window: 32_000 }
+        Self {
+            reserve_output: 4_096,
+            default_window: 32_000,
+        }
     }
 }
 
@@ -101,7 +104,9 @@ fn tokens(m: &Message) -> u32 {
         .map(|p| match p {
             ContentPart::Text { text } => text.len(),
             ContentPart::Image { .. } => 4000,
-            ContentPart::ToolCall { name, arguments, .. } => name.len() + arguments.to_string().len(),
+            ContentPart::ToolCall {
+                name, arguments, ..
+            } => name.len() + arguments.to_string().len(),
             ContentPart::ToolResult { content, .. } => content.len(),
         })
         .sum();
@@ -113,7 +118,8 @@ fn tokens(m: &Message) -> u32 {
 fn units(messages: &[Message]) -> Vec<Vec<Message>> {
     let mut out: Vec<Vec<Message>> = Vec::new();
     for m in messages {
-        let attach = m.role == Role::Tool && out.last().is_some_and(|u| u[0].role == Role::Assistant);
+        let attach =
+            m.role == Role::Tool && out.last().is_some_and(|u| u[0].role == Role::Assistant);
         if attach {
             if let Some(u) = out.last_mut() {
                 u.push(m.clone());
@@ -136,9 +142,19 @@ pub fn build_request(
     handover: Option<&HandoverReport>,
     budget: ContextBudget,
 ) -> (ChatRequest, usize) {
-    let window = run.state.current_model.as_ref().and_then(|m| m.context_window).unwrap_or(budget.default_window);
+    let window = run
+        .state
+        .current_model
+        .as_ref()
+        .and_then(|m| m.context_window)
+        .unwrap_or(budget.default_window);
     let mut req = ChatRequest {
-        model: run.state.current_model.as_ref().map(|m| m.model_id.clone()).unwrap_or_default(),
+        model: run
+            .state
+            .current_model
+            .as_ref()
+            .map(|m| m.model_id.clone())
+            .unwrap_or_default(),
         system: Some(system_prompt(run, handover)),
         messages: vec![],
         tools,
@@ -150,7 +166,9 @@ pub fn build_request(
     let room = window.saturating_sub(fixed);
 
     let units = units(transcript);
-    let Some((first, rest)) = units.split_first() else { return (req, 0) };
+    let Some((first, rest)) = units.split_first() else {
+        return (req, 0);
+    };
     let mut used: u32 = first.iter().map(tokens).sum();
     // Keep the newest units that fit.
     let mut keep_from = rest.len();
@@ -193,8 +211,17 @@ mod tests {
             status: AgentStatus::Working,
             objective: "Ship the parser".into(),
             state: RunState {
-                identity: AgentIdentity { name: "Ada".into(), title: "Rust Developer".into(), instructions: "Write tests first.".into() },
-                current_model: Some(ModelRef { account_id: AccountId::new(), model_id: "m".into(), provider: "Mock".into(), context_window: window }),
+                identity: AgentIdentity {
+                    name: "Ada".into(),
+                    title: "Rust Developer".into(),
+                    instructions: "Write tests first.".into(),
+                },
+                current_model: Some(ModelRef {
+                    account_id: AccountId::new(),
+                    model_id: "m".into(),
+                    provider: "Mock".into(),
+                    context_window: window,
+                }),
                 ..Default::default()
             },
             created_at: aai_core::now(),
@@ -205,7 +232,14 @@ mod tests {
 
     fn tool_turn(i: usize, size: usize) -> Vec<Message> {
         vec![
-            Message { role: Role::Assistant, content: vec![ContentPart::ToolCall { id: format!("c{i}"), name: "read".into(), arguments: serde_json::json!({"i": i}) }] },
+            Message {
+                role: Role::Assistant,
+                content: vec![ContentPart::ToolCall {
+                    id: format!("c{i}"),
+                    name: "read".into(),
+                    arguments: serde_json::json!({"i": i}),
+                }],
+            },
             Message::tool_result(format!("c{i}"), "x".repeat(size), false),
         ]
     }
@@ -221,7 +255,11 @@ mod tests {
         assert_eq!(omitted, 0);
         assert_eq!(req.messages, t);
         let sys = req.system.unwrap();
-        assert!(sys.contains("Ada") && sys.contains("Ship the parser") && sys.contains("Write tests first."));
+        assert!(
+            sys.contains("Ada")
+                && sys.contains("Ship the parser")
+                && sys.contains("Write tests first.")
+        );
     }
 
     #[test]
@@ -232,14 +270,24 @@ mod tests {
             t.extend(tool_turn(i, 1_200)); // ~300 tokens each
         }
         let (req, omitted) = build_request(&r, &t, vec![], None, ContextBudget::default());
-        assert!(omitted > 0 && omitted % 2 == 0, "tool call and result are dropped together");
+        assert!(
+            omitted > 0 && omitted % 2 == 0,
+            "tool call and result are dropped together"
+        );
         assert_eq!(req.messages[0], t[0], "initial instruction is always kept");
-        assert!(req.messages[1].text().contains("earlier messages are not shown"));
+        assert!(
+            req.messages[1]
+                .text()
+                .contains("earlier messages are not shown")
+        );
         assert_eq!(req.messages.last(), t.last(), "most recent turn is kept");
         // Every tool result still has its call immediately before it.
         for (i, m) in req.messages.iter().enumerate() {
             if m.role == Role::Tool {
-                assert!(matches!(req.messages[i - 1].content[0], ContentPart::ToolCall { .. }));
+                assert!(matches!(
+                    req.messages[i - 1].content[0],
+                    ContentPart::ToolCall { .. }
+                ));
             }
         }
         assert!(req.estimate_tokens() <= 2_000);
@@ -250,7 +298,14 @@ mod tests {
         let mut r = run(Some(1_200));
         r.state.notes.decisions.push("Use nom for parsing".into());
         r.state.notes.next_action = Some("Write the tokenizer tests".into());
-        let h = HandoverReport::build(&r, crate::HandoverReason::UsageLimit { detail: "quota".into() }, &[], 40);
+        let h = HandoverReport::build(
+            &r,
+            crate::HandoverReason::UsageLimit {
+                detail: "quota".into(),
+            },
+            &[],
+            40,
+        );
         let mut t = vec![Message::user("Begin.")];
         for i in 0..20 {
             t.extend(tool_turn(i, 1_000));

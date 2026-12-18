@@ -81,7 +81,13 @@ pub struct Event {
 
 impl Event {
     pub fn new(kind: EventKind, summary: impl Into<String>, payload: serde_json::Value) -> Self {
-        Self { id: EventId::new(), kind, at: crate::now(), summary: summary.into(), payload }
+        Self {
+            id: EventId::new(),
+            kind,
+            at: crate::now(),
+            summary: summary.into(),
+            payload,
+        }
     }
 }
 
@@ -121,7 +127,11 @@ mod tests {
     async fn subscribers_receive_published_events() {
         let bus = EventBus::new(16);
         let mut rx = bus.subscribe();
-        bus.publish(Event::new(EventKind::CompanyCreated, "created", serde_json::json!({"n": 1})));
+        bus.publish(Event::new(
+            EventKind::CompanyCreated,
+            "created",
+            serde_json::json!({"n": 1}),
+        ));
         let got = rx.recv().await.unwrap();
         assert_eq!(got.kind, EventKind::CompanyCreated);
         assert_eq!(got.payload["n"], 1);
@@ -129,6 +139,10 @@ mod tests {
 
     #[test]
     fn publishing_without_subscribers_is_fine() {
-        EventBus::new(16).publish(Event::new(EventKind::SettingsChanged, "x", serde_json::Value::Null));
+        EventBus::new(16).publish(Event::new(
+            EventKind::SettingsChanged,
+            "x",
+            serde_json::Value::Null,
+        ));
     }
 }

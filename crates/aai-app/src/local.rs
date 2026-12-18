@@ -54,7 +54,11 @@ fn normalise(url: &str) -> String {
     url.trim().trim_end_matches('/').to_ascii_lowercase()
 }
 
-async fn list_models(client: &reqwest::Client, protocol: Protocol, base: &str) -> Result<Vec<String>, String> {
+async fn list_models(
+    client: &reqwest::Client,
+    protocol: Protocol,
+    base: &str,
+) -> Result<Vec<String>, String> {
     let base = base.trim_end_matches('/');
     let (url, list_key, id_key) = match protocol {
         Protocol::Ollama => (format!("{base}/api/tags"), "models", "name"),
@@ -70,19 +74,38 @@ async fn list_models(client: &reqwest::Client, protocol: Protocol, base: &str) -
         }
     })?;
     if !resp.status().is_success() {
-        return Err(format!("the server answered HTTP {} for {url}", resp.status().as_u16()));
+        return Err(format!(
+            "the server answered HTTP {} for {url}",
+            resp.status().as_u16()
+        ));
     }
-    let body: serde_json::Value = resp.json().await.map_err(|_| "the server answered, but not with a model listing".to_string())?;
-    let list = body.get(list_key).and_then(|v| v.as_array()).ok_or_else(|| "the server answered, but not with a model listing".to_string())?;
-    Ok(list.iter().filter_map(|m| m.get(id_key).and_then(|v| v.as_str()).map(str::to_string)).collect())
+    let body: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|_| "the server answered, but not with a model listing".to_string())?;
+    let list = body
+        .get(list_key)
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| "the server answered, but not with a model listing".to_string())?;
+    Ok(list
+        .iter()
+        .filter_map(|m| m.get(id_key).and_then(|v| v.as_str()).map(str::to_string))
+        .collect())
 }
 
 impl AppCore {
     /// Probe one local provider at `base_url`, or at its default address.
-    pub async fn probe_local(&self, provider: ProviderKind, base_url: Option<String>) -> CoreResult<LocalProbe> {
+    pub async fn probe_local(
+        &self,
+        provider: ProviderKind,
+        base_url: Option<String>,
+    ) -> CoreResult<LocalProbe> {
         let d = provider.descriptor();
         if !d.local || d.protocol == Protocol::Mock {
-            return Err(CoreError::Invalid(format!("{} is not a local model server", d.name)));
+            return Err(CoreError::Invalid(format!(
+                "{} is not a local model server",
+                d.name
+            )));
         }
         let base_url = base_url
             .map(|u| u.trim().to_string())
@@ -91,7 +114,11 @@ impl AppCore {
             .ok_or_else(|| CoreError::Invalid("a base URL is required".into()))?;
         match reqwest::Url::parse(&base_url) {
             Ok(u) if matches!(u.scheme(), "http" | "https") && u.host().is_some() => {}
-            _ => return Err(CoreError::Invalid(format!("\"{base_url}\" is not a valid http(s) URL"))),
+            _ => {
+                return Err(CoreError::Invalid(format!(
+                    "\"{base_url}\" is not a valid http(s) URL"
+                )));
+            }
         }
 
         let started = Instant::now();
@@ -103,12 +130,21 @@ impl AppCore {
             .accounts()
             .await?
             .into_iter()
-            .filter(|a| a.provider == provider && a.effective_base_url().is_some_and(|u| normalise(&u) == normalise(&base_url)))
+            .filter(|a| {
+                a.provider == provider
+                    && a.effective_base_url()
+                        .is_some_and(|u| normalise(&u) == normalise(&base_url))
+            })
             .map(|a| a.id)
             .collect();
         let shares_default_url_with = local_server_kinds()
             .into_iter()
-            .filter(|k| *k != provider && k.descriptor().default_base_url.is_some_and(|u| normalise(u) == normalise(&base_url)))
+            .filter(|k| {
+                *k != provider
+                    && k.descriptor()
+                        .default_base_url
+                        .is_some_and(|u| normalise(u) == normalise(&base_url))
+            })
             .collect();
         let (reachable, models, error) = match result {
             Ok(models) => (true, models, None),
@@ -129,7 +165,14 @@ impl AppCore {
 
     /// Probe every local provider at its default address, concurrently.
     pub async fn probe_all_local(&self) -> CoreResult<Vec<LocalProbe>> {
-        futures::future::join_all(local_server_kinds().into_iter().map(|k| self.probe_local(k, None))).await.into_iter().collect()
+        futures::future::join_all(
+            local_server_kinds()
+                .into_iter()
+                .map(|k| self.probe_local(k, None)),
+        )
+        .await
+        .into_iter()
+        .collect()
     }
 }
 
@@ -145,11 +188,16 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move {
             loop {
-                let Ok((mut sock, _)) = listener.accept().await else { break };
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    break;
+                };
                 tokio::spawn(async move {
                     let mut buf = [0u8; 2048];
                     let _ = sock.read(&mut buf).await;
-                    let resp = format!("HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+                    let resp = format!(
+                        "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
                     let _ = sock.write_all(resp.as_bytes()).await;
                     let _ = sock.shutdown().await;
                 });
@@ -161,8 +209,15 @@ mod tests {
     #[tokio::test]
     async fn detects_an_ollama_server_and_lists_its_models() {
         let core = AppCore::open_in_memory().await.unwrap();
-        let url = serve("200 OK", r#"{"models":[{"name":"llama3.2:3b","size":2019393189},{"name":"qwen2.5-coder:7b"}]}"#).await;
-        let p = core.probe_local(ProviderKind::Ollama, Some(url.clone())).await.unwrap();
+        let url = serve(
+            "200 OK",
+            r#"{"models":[{"name":"llama3.2:3b","size":2019393189},{"name":"qwen2.5-coder:7b"}]}"#,
+        )
+        .await;
+        let p = core
+            .probe_local(ProviderKind::Ollama, Some(url.clone()))
+            .await
+            .unwrap();
         assert!(p.reachable, "{:?}", p.error);
         assert_eq!(p.models, vec!["llama3.2:3b", "qwen2.5-coder:7b"]);
         assert!(p.existing_account_ids.is_empty());
@@ -180,7 +235,10 @@ mod tests {
             })
             .await
             .unwrap();
-        let again = core.probe_local(ProviderKind::Ollama, Some(url)).await.unwrap();
+        let again = core
+            .probe_local(ProviderKind::Ollama, Some(url))
+            .await
+            .unwrap();
         assert_eq!(again.existing_account_ids, vec![account.id]);
     }
 
@@ -188,7 +246,10 @@ mod tests {
     async fn openai_compatible_servers_are_probed_at_models() {
         let core = AppCore::open_in_memory().await.unwrap();
         let url = serve("200 OK", r#"{"object":"list","data":[{"id":"phi-4"}]}"#).await;
-        let p = core.probe_local(ProviderKind::LmStudio, Some(url)).await.unwrap();
+        let p = core
+            .probe_local(ProviderKind::LmStudio, Some(url))
+            .await
+            .unwrap();
         assert!(p.reachable);
         assert_eq!(p.models, vec!["phi-4"]);
     }
@@ -197,7 +258,10 @@ mod tests {
     async fn an_unrelated_server_or_a_closed_port_is_not_reported_as_reachable() {
         let core = AppCore::open_in_memory().await.unwrap();
         let other = serve("404 Not Found", "{}").await;
-        let p = core.probe_local(ProviderKind::Vllm, Some(other)).await.unwrap();
+        let p = core
+            .probe_local(ProviderKind::Vllm, Some(other))
+            .await
+            .unwrap();
         assert!(!p.reachable);
         assert!(p.error.unwrap().contains("404"));
 
@@ -206,7 +270,10 @@ mod tests {
             let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
             format!("http://{}", l.local_addr().unwrap())
         };
-        let p = core.probe_local(ProviderKind::Ollama, Some(closed)).await.unwrap();
+        let p = core
+            .probe_local(ProviderKind::Ollama, Some(closed))
+            .await
+            .unwrap();
         assert!(!p.reachable);
         assert!(p.models.is_empty());
         assert!(p.error.is_some());
@@ -215,12 +282,29 @@ mod tests {
     #[tokio::test]
     async fn only_local_servers_can_be_probed_and_shared_ports_are_declared() {
         let core = AppCore::open_in_memory().await.unwrap();
-        assert!(matches!(core.probe_local(ProviderKind::OpenAi, None).await, Err(CoreError::Invalid(_))));
-        assert!(matches!(core.probe_local(ProviderKind::Mock, None).await, Err(CoreError::Invalid(_))));
-        assert!(matches!(core.probe_local(ProviderKind::Ollama, Some("not a url".into())).await, Err(CoreError::Invalid(_))));
+        assert!(matches!(
+            core.probe_local(ProviderKind::OpenAi, None).await,
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            core.probe_local(ProviderKind::Mock, None).await,
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            core.probe_local(ProviderKind::Ollama, Some("not a url".into()))
+                .await,
+            Err(CoreError::Invalid(_))
+        ));
         assert_eq!(local_server_kinds().len(), 5);
-        let llama = ProviderKind::LlamaCpp.descriptor().default_base_url.unwrap();
+        let llama = ProviderKind::LlamaCpp
+            .descriptor()
+            .default_base_url
+            .unwrap();
         let localai = ProviderKind::LocalAi.descriptor().default_base_url.unwrap();
-        assert_eq!(normalise(llama), normalise(localai), "this test documents why shares_default_url_with exists");
+        assert_eq!(
+            normalise(llama),
+            normalise(localai),
+            "this test documents why shares_default_url_with exists"
+        );
     }
 }

@@ -14,7 +14,10 @@ use crate::planner_adapters::CeoModel;
 use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult};
 use aai_org::RoleKind;
-use aai_planner::{Answer, ApplyReport, NewSession, OwnerApproval, PlanSessionId, PlannerActor, PlannerService, PlanningSession, RevisionInput, SessionStatus};
+use aai_planner::{
+    Answer, ApplyReport, NewSession, OwnerApproval, PlanSessionId, PlannerActor, PlannerService,
+    PlanningSession, RevisionInput, SessionStatus,
+};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -29,7 +32,10 @@ pub struct PlanApproval {
 
 /// Work in a company, as the security service sees a plan.
 fn planning_resource(company: CompanyId) -> Resource {
-    Resource::Task { company, task: None }
+    Resource::Task {
+        company,
+        task: None,
+    }
 }
 
 impl AppCore {
@@ -45,44 +51,96 @@ impl AppCore {
 
     /// Ask the company's CEO to draft a plan for `objective`. Returns once the
     /// first revision is drafted (or the session has failed, with its reason).
-    pub async fn plan_start(&self, actor: &Actor, company: CompanyId, objective: &str) -> CoreResult<PlanningSession> {
+    pub async fn plan_start(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+        objective: &str,
+    ) -> CoreResult<PlanningSession> {
         let objective = objective.trim();
         if objective.is_empty() {
-            return Err(CoreError::Invalid("say what the company should achieve".into()));
+            return Err(CoreError::Invalid(
+                "say what the company should achieve".into(),
+            ));
         }
         self.ensure_running()?;
         let planner = self.planner_with_ceo(company).await?;
-        let by = self.authorise_planning(actor, company, json!({ "planning": "start", "objective": objective })).await?;
-        let started = planner.start_session(NewSession { company, requested_by: by, objective: objective.to_string(), context: Vec::new() }).await;
-        self.audit_planning_failure(actor, company, "start", started.as_ref().err()).await;
+        let by = self
+            .authorise_planning(
+                actor,
+                company,
+                json!({ "planning": "start", "objective": objective }),
+            )
+            .await?;
+        let started = planner
+            .start_session(NewSession {
+                company,
+                requested_by: by,
+                objective: objective.to_string(),
+                context: Vec::new(),
+            })
+            .await;
+        self.audit_planning_failure(actor, company, "start", started.as_ref().err())
+            .await;
         Ok(started?)
     }
 
     /// Ask the CEO for a new revision: the owner's feedback and/or answers to
     /// the plan's open questions.
-    pub async fn plan_revise(&self, actor: &Actor, id: PlanSessionId, feedback: Option<String>, answers: Vec<Answer>) -> CoreResult<PlanningSession> {
-        let feedback = feedback.map(|f| f.trim().to_string()).filter(|f| !f.is_empty());
+    pub async fn plan_revise(
+        &self,
+        actor: &Actor,
+        id: PlanSessionId,
+        feedback: Option<String>,
+        answers: Vec<Answer>,
+    ) -> CoreResult<PlanningSession> {
+        let feedback = feedback
+            .map(|f| f.trim().to_string())
+            .filter(|f| !f.is_empty());
         if feedback.is_none() && answers.is_empty() {
-            return Err(CoreError::Invalid("say what should change, or answer a question".into()));
+            return Err(CoreError::Invalid(
+                "say what should change, or answer a question".into(),
+            ));
         }
         self.ensure_running()?;
         let session = self.planner.session(id).await?;
         let planner = self.planner_with_ceo(session.company).await?;
         let answered: Vec<&str> = answers.iter().map(|a| a.question.as_str()).collect();
         let by = self.authorise_planning(actor, session.company, json!({ "planning": "revise", "session": id, "feedback": feedback, "answered": answered })).await?;
-        let revised = planner.revise(id, RevisionInput { by, feedback, answers, address_critique: false }).await;
-        self.audit_planning_failure(actor, session.company, "revise", revised.as_ref().err()).await;
+        let revised = planner
+            .revise(
+                id,
+                RevisionInput {
+                    by,
+                    feedback,
+                    answers,
+                    address_critique: false,
+                },
+            )
+            .await;
+        self.audit_planning_failure(actor, session.company, "revise", revised.as_ref().err())
+            .await;
         Ok(revised?)
     }
 
     /// Draft again after a failed or interrupted attempt.
-    pub async fn plan_retry(&self, actor: &Actor, id: PlanSessionId) -> CoreResult<PlanningSession> {
+    pub async fn plan_retry(
+        &self,
+        actor: &Actor,
+        id: PlanSessionId,
+    ) -> CoreResult<PlanningSession> {
         self.ensure_running()?;
         let session = self.planner.session(id).await?;
         let planner = self.planner_with_ceo(session.company).await?;
-        self.authorise_planning(actor, session.company, json!({ "planning": "retry", "session": id })).await?;
+        self.authorise_planning(
+            actor,
+            session.company,
+            json!({ "planning": "retry", "session": id }),
+        )
+        .await?;
         let resumed = planner.resume(id).await;
-        self.audit_planning_failure(actor, session.company, "retry", resumed.as_ref().err()).await;
+        self.audit_planning_failure(actor, session.company, "retry", resumed.as_ref().err())
+            .await;
         Ok(resumed?)
     }
 
@@ -92,28 +150,52 @@ impl AppCore {
     pub async fn plan_approve(&self, actor: &Actor, id: PlanSessionId) -> CoreResult<PlanApproval> {
         let session = self.planner.session(id).await?;
         let revision = session.latest().map(|r| r.number);
-        let by = self.authorise_planning(actor, session.company, json!({ "planning": "approve", "session": id, "revision": revision })).await?;
+        let by = self
+            .authorise_planning(
+                actor,
+                session.company,
+                json!({ "planning": "approve", "session": id, "revision": revision }),
+            )
+            .await?;
         let outcome = async {
             if session.status != SessionStatus::Approved {
-                self.planner.approve(id, by, OwnerApproval::Required).await?;
+                self.planner
+                    .approve(id, by, OwnerApproval::Required)
+                    .await?;
             }
             let report = self.planner.apply(id).await?;
-            Ok::<_, aai_planner::PlannerError>(PlanApproval { session: self.planner.session(id).await?, report })
+            Ok::<_, aai_planner::PlannerError>(PlanApproval {
+                session: self.planner.session(id).await?,
+                report,
+            })
         }
         .await;
-        self.audit_planning_failure(actor, session.company, "approve", outcome.as_ref().err()).await;
+        self.audit_planning_failure(actor, session.company, "approve", outcome.as_ref().err())
+            .await;
         Ok(outcome?)
     }
 
-    pub async fn plan_reject(&self, actor: &Actor, id: PlanSessionId, reason: &str) -> CoreResult<PlanningSession> {
+    pub async fn plan_reject(
+        &self,
+        actor: &Actor,
+        id: PlanSessionId,
+        reason: &str,
+    ) -> CoreResult<PlanningSession> {
         let reason = reason.trim();
         if reason.is_empty() {
             return Err(CoreError::Invalid("say why the plan is rejected".into()));
         }
         let session = self.planner.session(id).await?;
-        let by = self.authorise_planning(actor, session.company, json!({ "planning": "reject", "session": id, "reason": reason })).await?;
+        let by = self
+            .authorise_planning(
+                actor,
+                session.company,
+                json!({ "planning": "reject", "session": id, "reason": reason }),
+            )
+            .await?;
         let rejected = self.planner.reject(id, by, reason).await;
-        self.audit_planning_failure(actor, session.company, "reject", rejected.as_ref().err()).await;
+        self.audit_planning_failure(actor, session.company, "reject", rejected.as_ref().err())
+            .await;
         Ok(rejected?)
     }
 
@@ -122,22 +204,58 @@ impl AppCore {
         let staff = self.org.list_employees(company, false).await?;
         let ceo = staff
             .into_iter()
-            .find(|e| e.role_kind == RoleKind::Ceo && e.status != aai_org::EmploymentStatus::Suspended)
-            .ok_or_else(|| CoreError::Conflict("the company has no CEO to draft a plan; hire or reinstate one first".into()))?;
-        Ok(self.planner.clone().with_model(Arc::new(CeoModel::new(self.router.clone(), &ceo))))
+            .find(|e| {
+                e.role_kind == RoleKind::Ceo && e.status != aai_org::EmploymentStatus::Suspended
+            })
+            .ok_or_else(|| {
+                CoreError::Conflict(
+                    "the company has no CEO to draft a plan; hire or reinstate one first".into(),
+                )
+            })?;
+        Ok(self
+            .planner
+            .clone()
+            .with_model(Arc::new(CeoModel::new(self.router.clone(), &ceo))))
     }
 
     /// Authorise and record a planning step; returns the owner as the planner names them.
-    async fn authorise_planning(&self, actor: &Actor, company: CompanyId, details: Value) -> CoreResult<PlannerActor> {
-        self.security.require_and_record(actor, Action::TaskCreate, &planning_resource(company), details).await?;
-        let human = actor.human().ok_or_else(|| CoreError::PermissionDenied("planning decisions are made by a signed-in person".into()))?;
+    async fn authorise_planning(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+        details: Value,
+    ) -> CoreResult<PlannerActor> {
+        self.security
+            .require_and_record(
+                actor,
+                Action::TaskCreate,
+                &planning_resource(company),
+                details,
+            )
+            .await?;
+        let human = actor.human().ok_or_else(|| {
+            CoreError::PermissionDenied("planning decisions are made by a signed-in person".into())
+        })?;
         Ok(PlannerActor::owner(human.user_id().to_string()))
     }
 
     /// An authorised planning step that did not complete is recorded as `failed`.
-    async fn audit_planning_failure(&self, actor: &Actor, company: CompanyId, step: &str, error: Option<&aai_planner::PlannerError>) {
+    async fn audit_planning_failure(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+        step: &str,
+        error: Option<&aai_planner::PlannerError>,
+    ) {
         let Some(e) = error else { return };
-        let entry = AuditEntry::new(actor, Action::TaskCreate, &planning_resource(company), AuditOutcome::Failed).with_reason(e.to_string()).with_details(json!({ "planning": step }));
+        let entry = AuditEntry::new(
+            actor,
+            Action::TaskCreate,
+            &planning_resource(company),
+            AuditOutcome::Failed,
+        )
+        .with_reason(e.to_string())
+        .with_details(json!({ "planning": step }));
         if let Err(audit) = self.security.audit().record(entry).await {
             tracing::error!(error = %audit, step, "could not record that a planning step failed");
         }

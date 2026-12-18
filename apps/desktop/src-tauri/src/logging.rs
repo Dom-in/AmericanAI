@@ -21,11 +21,27 @@ pub fn init(log_dir: &Path) -> Result<WorkerGuard, Box<dyn std::error::Error>> {
     let (writer, guard) = tracing_appender::non_blocking(appender);
 
     // AAI_LOG overrides the level, e.g. AAI_LOG=debug or AAI_LOG=aai_gateway=trace.
-    let filter = |default: &str| EnvFilter::try_from_env("AAI_LOG").unwrap_or_else(|_| EnvFilter::new(default));
-    let default = if cfg!(debug_assertions) { "info,aai_app=debug,aai_gateway=debug,americanai_desktop=debug" } else { "info" };
+    let filter = |default: &str| {
+        EnvFilter::try_from_env("AAI_LOG").unwrap_or_else(|_| EnvFilter::new(default))
+    };
+    let default = if cfg!(debug_assertions) {
+        "info,aai_app=debug,aai_gateway=debug,americanai_desktop=debug"
+    } else {
+        "info"
+    };
 
-    let file = tracing_subscriber::fmt::layer().with_ansi(false).with_writer(writer).with_filter(filter(default));
-    let stderr = cfg!(debug_assertions).then(|| tracing_subscriber::fmt::layer().with_writer(std::io::stderr).with_filter(filter(default)));
-    tracing_subscriber::registry().with(file).with(stderr).try_init()?;
+    let file = tracing_subscriber::fmt::layer()
+        .with_ansi(false)
+        .with_writer(writer)
+        .with_filter(filter(default));
+    let stderr = cfg!(debug_assertions).then(|| {
+        tracing_subscriber::fmt::layer()
+            .with_writer(std::io::stderr)
+            .with_filter(filter(default))
+    });
+    tracing_subscriber::registry()
+        .with(file)
+        .with(stderr)
+        .try_init()?;
     Ok(guard)
 }

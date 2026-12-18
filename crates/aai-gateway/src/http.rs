@@ -31,5 +31,7 @@ pub async fn send(rb: reqwest::RequestBuilder) -> Result<reqwest::Response, Prov
 
 pub async fn json(rb: reqwest::RequestBuilder) -> Result<serde_json::Value, ProviderError> {
     let resp = send(rb).await?;
-    resp.json().await.map_err(|e| ProviderError::Decode(e.to_string()))
+    resp.json()
+        .await
+        .map_err(|e| ProviderError::Decode(e.to_string()))
 }

@@ -7,7 +7,7 @@ use crate::http;
 use crate::provider::{EventStream, ModelProvider, ProviderResult};
 use crate::types::*;
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Clone)]
 pub struct OllamaProvider {
@@ -18,9 +18,17 @@ pub struct OllamaProvider {
 
 impl OllamaProvider {
     pub fn new(client: reqwest::Client, base_url: &str) -> Self {
-        let base = base_url.trim_end_matches('/').trim_end_matches("/v1").to_string();
-        let chat = OpenAiCompatProvider::new(client.clone(), &format!("{base}/v1"), None).local(true);
-        Self { client, base_url: base, chat }
+        let base = base_url
+            .trim_end_matches('/')
+            .trim_end_matches("/v1")
+            .to_string();
+        let chat =
+            OpenAiCompatProvider::new(client.clone(), &format!("{base}/v1"), None).local(true);
+        Self {
+            client,
+            base_url: base,
+            chat,
+        }
     }
 
     pub(crate) fn apply_show(info: &mut ModelInfo, show: &Value) {
@@ -32,22 +40,38 @@ impl OllamaProvider {
             info.capabilities.reasoning = Support::from_bool(has("thinking"));
         }
         if let Some(mi) = show["model_info"].as_object() {
-            info.context_window = mi.iter().find(|(k, _)| k.ends_with(".context_length")).and_then(|(_, v)| v.as_u64()).map(|n| n as u32);
+            info.context_window = mi
+                .iter()
+                .find(|(k, _)| k.ends_with(".context_length"))
+                .and_then(|(_, v)| v.as_u64())
+                .map(|n| n as u32);
         }
     }
 
     /// Download a model (blocking until complete). Caller is responsible for approval.
     pub async fn pull(&self, name: &str) -> ProviderResult<()> {
-        let v = http::json(self.client.post(format!("{}/api/pull", self.base_url)).json(&json!({"model": name, "stream": false}))).await?;
+        let v = http::json(
+            self.client
+                .post(format!("{}/api/pull", self.base_url))
+                .json(&json!({"model": name, "stream": false})),
+        )
+        .await?;
         match v["status"].as_str() {
             Some("success") => Ok(()),
-            _ => Err(ProviderError::Decode(format!("unexpected pull response: {v}"))),
+            _ => Err(ProviderError::Decode(format!(
+                "unexpected pull response: {v}"
+            ))),
         }
     }
 
     /// Delete a local model. Destructive: caller is responsible for approval.
     pub async fn delete(&self, name: &str) -> ProviderResult<()> {
-        http::send(self.client.delete(format!("{}/api/delete", self.base_url)).json(&json!({"model": name}))).await?;
+        http::send(
+            self.client
+                .delete(format!("{}/api/delete", self.base_url))
+                .json(&json!({"model": name})),
+        )
+        .await?;
         Ok(())
     }
 
@@ -63,14 +87,26 @@ impl ModelProvider for OllamaProvider {
         let tags = http::json(self.client.get(format!("{}/api/tags", self.base_url))).await?;
         let mut out = Vec::new();
         for m in tags["models"].as_array().cloned().unwrap_or_default() {
-            let Some(name) = m["name"].as_str() else { continue };
+            let Some(name) = m["name"].as_str() else {
+                continue;
+            };
             let mut info = ModelInfo::basic(name);
             info.size_bytes = m["size"].as_u64();
-            info.pricing = Some(Pricing { input_per_mtok: 0.0, output_per_mtok: 0.0, source: InfoSource::Local });
+            info.pricing = Some(Pricing {
+                input_per_mtok: 0.0,
+                output_per_mtok: 0.0,
+                source: InfoSource::Local,
+            });
             info.capabilities.streaming = Support::Yes;
             // /api/show gives capabilities and context length. A failure here
             // degrades to "unknown", it does not hide the model.
-            match http::json(self.client.post(format!("{}/api/show", self.base_url)).json(&json!({"model": name}))).await {
+            match http::json(
+                self.client
+                    .post(format!("{}/api/show", self.base_url))
+                    .json(&json!({"model": name})),
+            )
+            .await
+            {
                 Ok(show) => Self::apply_show(&mut info, &show),
                 Err(e) => tracing::warn!(model = name, error = %e, "ollama /api/show failed"),
             }

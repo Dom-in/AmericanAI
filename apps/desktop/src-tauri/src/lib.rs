@@ -30,7 +30,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         None => app.path().app_data_dir()?,
     };
     if let Err(e) = std::fs::create_dir_all(&data_dir) {
-        startup::fail("The data folder could not be created.", &e.to_string(), &data_dir);
+        startup::fail(
+            "The data folder could not be created.",
+            &e.to_string(),
+            &data_dir,
+        );
     }
     let log_dir = data_dir.join("logs");
     let log_guard = logging::init(&log_dir)?;
@@ -42,11 +46,17 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             tracing::error!(error = %e, data_dir = %data_dir.display(), "could not open the application database");
             // Flush the log line before the process ends.
             drop(log_guard);
-            startup::fail("The application database could not be opened.", &e.to_string(), &data_dir);
+            startup::fail(
+                "The application database could not be opened.",
+                &e.to_string(),
+                &data_dir,
+            );
         }
     };
     if core.is_stopped() {
-        tracing::warn!("emergency stop is engaged from a previous session; model activity stays halted until it is released");
+        tracing::warn!(
+            "emergency stop is engaged from a previous session; model activity stays halted until it is released"
+        );
     }
     events::forward(app.handle().clone(), &core.bus);
     events::forward_notifications(app.handle().clone(), &core.notifications);
@@ -54,9 +64,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tauri::async_runtime::block_on(async {
         if cfg!(debug_assertions) {
             if let Some(path) = std::env::var_os(MOCK_SCRIPT_ENV).filter(|v| !v.is_empty()) {
-                match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| aai_app::mock_script_from_json(&t).map_err(|e| e.to_string())) {
+                match std::fs::read_to_string(&path)
+                    .map_err(|e| e.to_string())
+                    .and_then(|t| aai_app::mock_script_from_json(&t).map_err(|e| e.to_string()))
+                {
                     Ok(steps) => {
-                        tracing::warn!(steps = steps.len(), "mock accounts will answer from a script (development only)");
+                        tracing::warn!(
+                            steps = steps.len(),
+                            "mock accounts will answer from a script (development only)"
+                        );
                         core.install_scripted_mock(steps).await;
                     }
                     Err(e) => tracing::error!(error = %e, "the mock script could not be loaded"),
@@ -70,9 +86,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 for run in &report.interrupted {
                     tracing::warn!(run = %run.run_id, employee = %run.employee_name, resumed = run.resumed, reason = ?run.not_resumed_reason, "found an interrupted run");
                 }
-                tracing::info!(interrupted = report.interrupted.len(), readiness_changes = report.readiness_changes, "startup recovery finished");
+                tracing::info!(
+                    interrupted = report.interrupted.len(),
+                    readiness_changes = report.readiness_changes,
+                    "startup recovery finished"
+                );
             }
-            Err(e) => tracing::error!(error = %e, "startup recovery failed; interrupted runs were not resumed"),
+            Err(e) => {
+                tracing::error!(error = %e, "startup recovery failed; interrupted runs were not resumed")
+            }
         }
         core.spawn_resource_watch(RESOURCE_WATCH);
     });
@@ -84,7 +106,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
 
     app.manage(log_guard);
-    app.manage(AppState { core, data_dir, log_dir, owner });
+    app.manage(AppState {
+        core,
+        data_dir,
+        log_dir,
+        owner,
+    });
     tracing::info!("backend initialised");
     Ok(())
 }
@@ -202,8 +229,13 @@ mod tests {
     /// or a command is either uncallable or unintentionally ungoverned.
     #[test]
     fn command_list_capability_and_handler_agree() {
-        let listed: Vec<&str> = include_str!("../commands.list").lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
-        let capability: serde_json::Value = serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        let listed: Vec<&str> = include_str!("../commands.list")
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .collect();
+        let capability: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
         let granted: Vec<String> = capability["permissions"]
             .as_array()
             .unwrap()
@@ -212,14 +244,27 @@ mod tests {
             .filter(|p| !p.starts_with("core:"))
             .map(|p| p.trim_start_matches("allow-").replace('-', "_"))
             .collect();
-        assert_eq!(granted, listed, "capabilities/default.json must grant exactly the commands in commands.list");
+        assert_eq!(
+            granted, listed,
+            "capabilities/default.json must grant exactly the commands in commands.list"
+        );
 
         let handler = include_str!("lib.rs");
         for cmd in &listed {
-            assert!(handler.contains(&format!("::{cmd},")), "{cmd} is listed but not registered in generate_handler!");
+            assert!(
+                handler.contains(&format!("::{cmd},")),
+                "{cmd} is listed but not registered in generate_handler!"
+            );
         }
-        let registered = handler.lines().filter(|l| l.trim_start().starts_with("commands::") && l.trim_end().ends_with(',')).count();
-        assert_eq!(registered, listed.len(), "every registered command must be in commands.list");
+        let registered = handler
+            .lines()
+            .filter(|l| l.trim_start().starts_with("commands::") && l.trim_end().ends_with(','))
+            .count();
+        assert_eq!(
+            registered,
+            listed.len(),
+            "every registered command must be in commands.list"
+        );
     }
 
     /// `EVENT_KINDS` in the frontend's api.ts must list exactly the variants of
@@ -227,7 +272,13 @@ mod tests {
     #[test]
     fn frontend_event_kinds_match_the_backend_enum() {
         let rust = include_str!("../../../../crates/aai-core/src/event.rs");
-        let body = rust.split("pub enum EventKind {").nth(1).expect("EventKind enum").split("\n}").next().unwrap();
+        let body = rust
+            .split("pub enum EventKind {")
+            .nth(1)
+            .expect("EventKind enum")
+            .split("\n}")
+            .next()
+            .unwrap();
         let backend: Vec<String> = body
             .lines()
             .map(str::trim)
@@ -244,21 +295,51 @@ mod tests {
                 snake
             })
             .collect();
-        assert!(backend.len() > 30 && backend.contains(&"agent_model_switched".to_string()), "{backend:?}");
+        assert!(
+            backend.len() > 30 && backend.contains(&"agent_model_switched".to_string()),
+            "{backend:?}"
+        );
         // The parse agrees with serde for a multi-word variant.
-        assert_eq!(serde_json::to_value(aai_core::EventKind::AgentModelSwitched).unwrap(), "agent_model_switched");
+        assert_eq!(
+            serde_json::to_value(aai_core::EventKind::AgentModelSwitched).unwrap(),
+            "agent_model_switched"
+        );
 
         let ts = include_str!("../../src/lib/api.ts");
-        let list = ts.split("export const EVENT_KINDS = [").nth(1).expect("EVENT_KINDS").split("] as const").next().unwrap();
-        let frontend: Vec<String> = list.split(',').map(|s| s.trim().trim_matches('"').to_string()).filter(|s| !s.is_empty()).collect();
-        assert_eq!(frontend, backend, "apps/desktop/src/lib/api.ts EVENT_KINDS must mirror aai_core::EventKind");
+        let list = ts
+            .split("export const EVENT_KINDS = [")
+            .nth(1)
+            .expect("EVENT_KINDS")
+            .split("] as const")
+            .next()
+            .unwrap();
+        let frontend: Vec<String> = list
+            .split(',')
+            .map(|s| s.trim().trim_matches('"').to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        assert_eq!(
+            frontend, backend,
+            "apps/desktop/src/lib/api.ts EVENT_KINDS must mirror aai_core::EventKind"
+        );
     }
 
     #[test]
     fn capability_grants_no_shell_fs_or_http_access() {
         let raw = include_str!("../capabilities/default.json");
-        for forbidden in ["shell:", "fs:", "http:", "dialog:", "process:", "core:default", "core:webview:allow-create"] {
-            assert!(!raw.contains(forbidden), "capability must not grant {forbidden}");
+        for forbidden in [
+            "shell:",
+            "fs:",
+            "http:",
+            "dialog:",
+            "process:",
+            "core:default",
+            "core:webview:allow-create",
+        ] {
+            assert!(
+                !raw.contains(forbidden),
+                "capability must not grant {forbidden}"
+            );
         }
     }
 }

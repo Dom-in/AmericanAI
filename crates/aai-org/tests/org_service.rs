@@ -709,7 +709,11 @@ async fn manager_changes_reject_cycles_and_foreign_managers() {
         assert_eq!(CoreError::from(r.unwrap_err()).code(), "invalid");
     }
     assert_eq!(
-        h.org.change_manager(a.id, Some(m.id)).await.unwrap_err().to_string(),
+        h.org
+            .change_manager(a.id, Some(m.id))
+            .await
+            .unwrap_err()
+            .to_string(),
         "M cannot manage A: it would create a cycle in the chain of command"
     );
     assert!(h.drain_events().is_empty());

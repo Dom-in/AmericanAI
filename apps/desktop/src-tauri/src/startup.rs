@@ -39,7 +39,12 @@ fn show(title: &str, text: &str) {
     // SAFETY: both pointers are NUL-terminated UTF-16 buffers that outlive the
     // call; a null owner window is valid and makes the box top-level.
     unsafe {
-        MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+        );
     }
 }
 
@@ -52,7 +57,11 @@ mod tests {
 
     #[test]
     fn the_message_names_the_reason_and_the_data_folder() {
-        let text = message("The application database could not be opened.", "storage error: unable to open database file", Path::new("C:/data/aai"));
+        let text = message(
+            "The application database could not be opened.",
+            "storage error: unable to open database file",
+            Path::new("C:/data/aai"),
+        );
         assert!(text.contains("unable to open database file"));
         assert!(text.contains("C:/data/aai") || text.contains("C:\\data\\aai"));
     }

@@ -31,7 +31,10 @@ pub enum CoreError {
 
 impl CoreError {
     pub fn not_found(entity: &'static str, id: impl ToString) -> Self {
-        Self::NotFound { entity, id: id.to_string() }
+        Self::NotFound {
+            entity,
+            id: id.to_string(),
+        }
     }
 
     /// Stable machine-readable code, used by the UI to pick presentation.

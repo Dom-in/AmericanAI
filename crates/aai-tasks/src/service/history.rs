@@ -6,9 +6,9 @@ use crate::error::TaskError;
 use crate::history::{ActualTime, StatusHistoryEntry, TimeInStatus, time_in_status};
 use aai_core::id::{EmployeeId, TaskId};
 use chrono::{DateTime, Utc};
-use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::collections::HashMap;
 
 /// Where a timeline entry was read from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -16,13 +16,14 @@ use aai_gateway::CallContext;
 use aai_gateway::types::{ChatRequest, ChatResponse};
 use aai_org::{OrgService, RoleKind};
 use aai_planner::{
-    CompanyProfile, CompanyView, ExistingProject, MemberSkill, MilestoneDraft, Origin, OwnerRole, PlanSink, PlannerModel, ProjectDraft, RosterMember,
-    TaskDraft, TaskHold,
+    CompanyProfile, CompanyView, ExistingProject, MemberSkill, MilestoneDraft, Origin, OwnerRole,
+    PlanSink, PlannerModel, ProjectDraft, RosterMember, TaskDraft, TaskHold,
 };
 use aai_router::{Router, RoutingRequest};
 use aai_storage::Db;
 use aai_tasks::{
-    Attachment, MilestoneId, NewMilestone, NewProject, NewTask, ProjectStatus, TaskCategory, TaskFilter, TaskService, TaskSpec, TaskStatus, Transition,
+    Attachment, MilestoneId, NewMilestone, NewProject, NewTask, ProjectStatus, TaskCategory,
+    TaskFilter, TaskService, TaskSpec, TaskStatus, Transition,
 };
 use async_trait::async_trait;
 use std::collections::HashMap;
@@ -41,15 +42,25 @@ pub(crate) struct CeoModel {
 
 impl CeoModel {
     pub(crate) fn new(router: Router, ceo: &aai_org::Employee) -> Self {
-        Self { router, ceo: ceo.id, policy: aai_workforce::model_policy(&ceo.profile.model_policy) }
+        Self {
+            router,
+            ceo: ceo.id,
+            policy: aai_workforce::model_policy(&ceo.profile.model_policy),
+        }
     }
 }
 
 #[async_trait]
 impl PlannerModel for CeoModel {
     async fn complete(&self, request: ChatRequest) -> CoreResult<ChatResponse> {
-        let ctx = CallContext { employee_id: Some(self.ceo), task_id: None, purpose: Some("plan".into()) };
-        let mut routing = RoutingRequest::new(request, "planning").with_preferences(self.policy.preferences.clone()).with_context(ctx);
+        let ctx = CallContext {
+            employee_id: Some(self.ceo),
+            task_id: None,
+            purpose: Some("plan".into()),
+        };
+        let mut routing = RoutingRequest::new(request, "planning")
+            .with_preferences(self.policy.preferences.clone())
+            .with_context(ctx);
         if let Some(id) = &self.policy.policy_id {
             routing = self.router.apply_policy(id, routing).await?;
         }
@@ -85,16 +96,35 @@ fn owner_role(kind: RoleKind) -> OwnerRole {
 impl CompanyView for OrgCompanyView {
     async fn company_profile(&self, company: CompanyId) -> CoreResult<Option<CompanyProfile>> {
         match self.org.get_company(company).await {
-            Ok(c) => Ok(Some(CompanyProfile { id: c.id, name: c.name, mission: c.mission, description: c.description, allowed_tools: None })),
+            Ok(c) => Ok(Some(CompanyProfile {
+                id: c.id,
+                name: c.name,
+                mission: c.mission,
+                description: c.description,
+                allowed_tools: None,
+            })),
             Err(aai_org::OrgError::CompanyNotFound(_)) => Ok(None),
             Err(e) => Err(e.into()),
         }
     }
 
     async fn roster(&self, company: CompanyId) -> CoreResult<Vec<RosterMember>> {
-        let departments: HashMap<_, _> = self.org.list_departments(company).await?.into_iter().map(|d| (d.id, d.name)).collect();
+        let departments: HashMap<_, _> = self
+            .org
+            .list_departments(company)
+            .await?
+            .into_iter()
+            .map(|d| (d.id, d.name))
+            .collect();
         let mut open: HashMap<EmployeeId, u32> = HashMap::new();
-        for t in self.tasks.list_tasks(&TaskFilter { company: Some(company), ..Default::default() }).await? {
+        for t in self
+            .tasks
+            .list_tasks(&TaskFilter {
+                company: Some(company),
+                ..Default::default()
+            })
+            .await?
+        {
             if let Some(a) = t.assignee.filter(|_| !t.status.is_terminal()) {
                 *open.entry(a).or_default() += 1;
             }
@@ -103,7 +133,11 @@ impl CompanyView for OrgCompanyView {
         for e in self.org.list_employees(company, true).await? {
             // Suspended people are on the books but can own nothing.
             let employed = e.is_employed() && e.status != aai_org::EmploymentStatus::Suspended;
-            let tools = if employed { self.org.effective_tools(e.id).await? } else { Vec::new() };
+            let tools = if employed {
+                self.org.effective_tools(e.id).await?
+            } else {
+                Vec::new()
+            };
             roster.push(RosterMember {
                 id: e.id,
                 name: e.name,
@@ -113,7 +147,15 @@ impl CompanyView for OrgCompanyView {
                 manager: e.manager_id,
                 employed,
                 status: e.status.to_string(),
-                skills: e.profile.skills.iter().map(|s| MemberSkill { name: s.name.clone(), level: s.level }).collect(),
+                skills: e
+                    .profile
+                    .skills
+                    .iter()
+                    .map(|s| MemberSkill {
+                        name: s.name.clone(),
+                        level: s.level,
+                    })
+                    .collect(),
                 tools,
                 open_tasks: open.get(&e.id).copied().unwrap_or(0),
             });
@@ -160,28 +202,45 @@ pub(crate) struct TaskPlanSink {
 
 impl TaskPlanSink {
     async fn recorded(&self, origin: &Origin) -> CoreResult<Option<String>> {
-        Ok(self.db.settings().get::<String>(&origin_key(origin)).await?)
+        Ok(self
+            .db
+            .settings()
+            .get::<String>(&origin_key(origin))
+            .await?)
     }
 
     async fn record(&self, origin: &Origin, id: &str) -> CoreResult<()> {
-        Ok(self.db.settings().set(&origin_key(origin), &id.to_string()).await?)
+        Ok(self
+            .db
+            .settings()
+            .set(&origin_key(origin), &id.to_string())
+            .await?)
     }
 }
 
 fn parse<T: serde::de::DeserializeOwned>(what: &str, value: &str) -> CoreResult<T> {
-    serde_json::from_value(serde_json::Value::String(value.to_string())).map_err(|e| CoreError::Internal(format!("a recorded {what} id is unreadable ({value}): {e}")))
+    serde_json::from_value(serde_json::Value::String(value.to_string())).map_err(|e| {
+        CoreError::Internal(format!("a recorded {what} id is unreadable ({value}): {e}"))
+    })
 }
 
 /// The planner's and the task engine's vocabularies share snake_case names.
-fn same_name<A: serde::Serialize, B: serde::de::DeserializeOwned>(what: &str, a: A) -> CoreResult<B> {
+fn same_name<A: serde::Serialize, B: serde::de::DeserializeOwned>(
+    what: &str,
+    a: A,
+) -> CoreResult<B> {
     let v = serde_json::to_value(a).map_err(|e| CoreError::Internal(e.to_string()))?;
-    serde_json::from_value(v.clone()).map_err(|_| CoreError::Internal(format!("the task engine has no {what} {v}")))
+    serde_json::from_value(v.clone())
+        .map_err(|_| CoreError::Internal(format!("the task engine has no {what} {v}")))
 }
 
 #[async_trait]
 impl PlanSink for TaskPlanSink {
     async fn find_project(&self, origin: &Origin) -> CoreResult<Option<ProjectId>> {
-        self.recorded(origin).await?.map(|id| parse("project", &id)).transpose()
+        self.recorded(origin)
+            .await?
+            .map(|id| parse("project", &id))
+            .transpose()
     }
 
     async fn create_project(&self, draft: &ProjectDraft) -> CoreResult<ProjectId> {
@@ -219,17 +278,28 @@ impl PlanSink for TaskPlanSink {
     }
 
     async fn find_task(&self, origin: &Origin) -> CoreResult<Option<TaskId>> {
-        self.recorded(origin).await?.map(|id| parse("task", &id)).transpose()
+        self.recorded(origin)
+            .await?
+            .map(|id| parse("task", &id))
+            .transpose()
     }
 
     async fn create_task(&self, draft: &TaskDraft) -> CoreResult<TaskId> {
         let mut description = draft.description.trim().to_string();
-        if let Some(note) = draft.estimate_note.as_deref().filter(|n| !n.trim().is_empty()) {
+        if let Some(note) = draft
+            .estimate_note
+            .as_deref()
+            .filter(|n| !n.trim().is_empty())
+        {
             description.push_str(&format!("\n\nEstimate: {note}"));
         }
         let mut new = NewTask::new(draft.company, draft.title.clone());
         new.project = draft.project;
-        new.milestone = draft.milestone.as_deref().map(|m| parse::<MilestoneId>("milestone", m)).transpose()?;
+        new.milestone = draft
+            .milestone
+            .as_deref()
+            .map(|m| parse::<MilestoneId>("milestone", m))
+            .transpose()?;
         new.description = description;
         new.priority = same_name("priority", draft.priority)?;
         new.category = same_name::<_, TaskCategory>("category", draft.kind)?;
@@ -243,7 +313,11 @@ impl PlanSink for TaskPlanSink {
             required_skills: draft.required_skills.clone(),
             required_tools: draft.required_tools.clone(),
             estimated_effort: draft.estimated_effort,
-            attachments: vec![Attachment { name: "Planning session".into(), location: draft.origin.uri(), media_type: None }],
+            attachments: vec![Attachment {
+                name: "Planning session".into(),
+                location: draft.origin.uri(),
+                media_type: None,
+            }],
             ..Default::default()
         };
         let task = self.tasks.create_task(new).await?;
@@ -257,7 +331,9 @@ impl PlanSink for TaskPlanSink {
     async fn release_plan(&self, project: ProjectId, tasks: &[TaskId]) -> CoreResult<()> {
         let p = self.tasks.get_project(project).await?;
         if p.status == ProjectStatus::Planning {
-            self.tasks.set_project_status(project, ProjectStatus::Active).await?;
+            self.tasks
+                .set_project_status(project, ProjectStatus::Active)
+                .await?;
         }
         for &id in tasks {
             let task = self.tasks.get_task(id).await?;
@@ -266,10 +342,22 @@ impl PlanSink for TaskPlanSink {
                 continue;
             }
             if let Some(reason) = self.db.settings().get::<String>(&hold_key(id)).await? {
-                self.tasks.transition(id, Transition::to(TaskStatus::Waiting).with_reason(format!("Needs your approval before it starts: {reason}"))).await?;
+                self.tasks
+                    .transition(
+                        id,
+                        Transition::to(TaskStatus::Waiting)
+                            .with_reason(format!("Needs your approval before it starts: {reason}")),
+                    )
+                    .await?;
             } else if self.tasks.task_detail(id).await?.dependencies.is_empty() {
                 // Tasks with dependencies become ready by themselves once those complete.
-                self.tasks.transition(id, Transition::to(TaskStatus::Ready).with_reason("Released by the approved plan")).await?;
+                self.tasks
+                    .transition(
+                        id,
+                        Transition::to(TaskStatus::Ready)
+                            .with_reason("Released by the approved plan"),
+                    )
+                    .await?;
             }
         }
         Ok(())
@@ -297,8 +385,16 @@ impl PlanSink for TaskPlanSink {
 
     async fn requeue_task(&self, task: TaskId, reason: &str) -> CoreResult<()> {
         let t = self.tasks.get_task(task).await?;
-        if matches!(t.status, TaskStatus::Blocked | TaskStatus::Failed | TaskStatus::Waiting) {
-            self.tasks.transition(task, Transition::to(TaskStatus::Ready).with_reason(format!("Re-planned: {reason}"))).await?;
+        if matches!(
+            t.status,
+            TaskStatus::Blocked | TaskStatus::Failed | TaskStatus::Waiting
+        ) {
+            self.tasks
+                .transition(
+                    task,
+                    Transition::to(TaskStatus::Ready).with_reason(format!("Re-planned: {reason}")),
+                )
+                .await?;
         }
         Ok(())
     }
@@ -312,22 +408,46 @@ impl PlanSink for TaskPlanSink {
             self.tasks.remove_dependency(dependent.id, task).await?;
         }
         if !detail.task.status.is_terminal() {
-            self.tasks.transition(task, Transition::to(TaskStatus::Cancelled).with_reason("Split into new tasks by re-planning")).await?;
+            self.tasks
+                .transition(
+                    task,
+                    Transition::to(TaskStatus::Cancelled)
+                        .with_reason("Split into new tasks by re-planning"),
+                )
+                .await?;
         }
         Ok(())
     }
 
-    async fn escalate_to_owner(&self, task: TaskId, question: &str, options: &[String]) -> CoreResult<()> {
+    async fn escalate_to_owner(
+        &self,
+        task: TaskId,
+        question: &str,
+        options: &[String],
+    ) -> CoreResult<()> {
         let t = self.tasks.get_task(task).await?;
         let mut body = question.to_string();
         if !options.is_empty() {
             body.push_str(&format!("\nOptions: {}", options.join("; ")));
         }
-        let mut n = NewNotification::new(NotificationKind::SystemNotice, Severity::Warning, format!("A question about \"{}\"", t.title)).body(body);
-        n.entities = EntityRefs { task: Some(task), company: Some(t.company), project: t.project, ..Default::default() };
+        let mut n = NewNotification::new(
+            NotificationKind::SystemNotice,
+            Severity::Warning,
+            format!("A question about \"{}\"", t.title),
+        )
+        .body(body);
+        n.entities = EntityRefs {
+            task: Some(task),
+            company: Some(t.company),
+            project: t.project,
+            ..Default::default()
+        };
         // One question per task and wording; asking again does not pile up.
         n.dedupe_key = Some(format!("planner-question:{task}:{question}"));
-        self.notifications.notify(n).await.map_err(CoreError::from)?;
+        self.notifications
+            .notify(n)
+            .await
+            .map_err(CoreError::from)?;
         Ok(())
     }
 }

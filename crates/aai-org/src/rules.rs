@@ -385,7 +385,9 @@ mod tests {
             Err(OrgError::HierarchyCycle { .. })
         ));
         let err = c.check_manager(a.id, a.role_kind, Some(d.id)).unwrap_err();
-        assert!(matches!(err, OrgError::HierarchyCycle { employee, manager, .. } if employee == a.id && manager == d.id));
+        assert!(
+            matches!(err, OrgError::HierarchyCycle { employee, manager, .. } if employee == a.id && manager == d.id)
+        );
         assert_eq!(
             err.to_string(),
             "D cannot manage A: it would create a cycle in the chain of command"

@@ -57,7 +57,12 @@ impl Preferences {
 impl AppCore {
     /// Stored preferences, or the defaults when none were ever saved.
     pub async fn preferences(&self) -> CoreResult<Preferences> {
-        Ok(self.db.settings().get::<Preferences>(KEY).await?.unwrap_or_default())
+        Ok(self
+            .db
+            .settings()
+            .get::<Preferences>(KEY)
+            .await?
+            .unwrap_or_default())
     }
 
     pub async fn set_preferences(&self, prefs: Preferences) -> CoreResult<Preferences> {
@@ -66,7 +71,11 @@ impl AppCore {
             return Ok(prefs);
         }
         self.db.settings().set(KEY, &prefs).await?;
-        self.bus.publish(Event::new(EventKind::SettingsChanged, "Preferences updated", serde_json::json!({"key": KEY})));
+        self.bus.publish(Event::new(
+            EventKind::SettingsChanged,
+            "Preferences updated",
+            serde_json::json!({"key": KEY}),
+        ));
         Ok(prefs)
     }
 }
@@ -85,7 +94,12 @@ mod tests {
             .set_preferences(Preferences {
                 theme: Theme::Light,
                 accent: Accent::Teal,
-                pinned: vec!["models".into(), " ".into(), "models".into(), "accounts".into()],
+                pinned: vec![
+                    "models".into(),
+                    " ".into(),
+                    "models".into(),
+                    "accounts".into(),
+                ],
                 nav_collapsed: true,
             })
             .await
@@ -100,13 +114,24 @@ mod tests {
         let mut rx = core.bus.subscribe();
         core.set_preferences(Preferences::default()).await.unwrap();
         assert!(rx.try_recv().is_err());
-        core.set_preferences(Preferences { nav_collapsed: true, ..Default::default() }).await.unwrap();
+        core.set_preferences(Preferences {
+            nav_collapsed: true,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
         assert_eq!(rx.try_recv().unwrap().kind, EventKind::SettingsChanged);
     }
 
     #[test]
     fn older_stored_documents_still_load() {
         let p: Preferences = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
-        assert_eq!(p, Preferences { theme: Theme::Light, ..Default::default() });
+        assert_eq!(
+            p,
+            Preferences {
+                theme: Theme::Light,
+                ..Default::default()
+            }
+        );
     }
 }

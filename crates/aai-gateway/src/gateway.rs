@@ -119,23 +119,38 @@ impl Gateway {
         if name.is_empty() {
             return Err(GatewayError::Invalid("display name is required".into()));
         }
-        let base_url = new.base_url.map(|u| u.trim().to_string()).filter(|u| !u.is_empty());
+        let base_url = new
+            .base_url
+            .map(|u| u.trim().to_string())
+            .filter(|u| !u.is_empty());
         if let Some(u) = &base_url {
             validate_url(u)?;
         }
         if d.protocol != Protocol::Mock && base_url.is_none() && d.default_base_url.is_none() {
-            return Err(GatewayError::Invalid("a base URL is required for this provider".into()));
+            return Err(GatewayError::Invalid(
+                "a base URL is required for this provider".into(),
+            ));
         }
-        let key = new.api_key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
+        let key = new
+            .api_key
+            .map(|k| k.trim().to_string())
+            .filter(|k| !k.is_empty());
         if d.requires_api_key && key.is_none() {
-            return Err(GatewayError::Invalid(format!("{} requires an API key", d.name)));
+            return Err(GatewayError::Invalid(format!(
+                "{} requires an API key",
+                d.name
+            )));
         }
         let now = aai_core::now();
         let account = ProviderAccount {
             id: AccountId::new(),
             provider: new.provider,
             display_name: name.to_string(),
-            auth_method: if key.is_some() { AuthMethod::ApiKey } else { AuthMethod::None },
+            auth_method: if key.is_some() {
+                AuthMethod::ApiKey
+            } else {
+                AuthMethod::None
+            },
             base_url,
             has_secret: key.is_some(),
             account_group: new.account_group.filter(|g| !g.trim().is_empty()),
@@ -163,7 +178,11 @@ impl Gateway {
         Ok(account)
     }
 
-    pub async fn update_account(&self, id: AccountId, patch: AccountPatch) -> Result<ProviderAccount, GatewayError> {
+    pub async fn update_account(
+        &self,
+        id: AccountId,
+        patch: AccountPatch,
+    ) -> Result<ProviderAccount, GatewayError> {
         let mut a = self.account(id).await?;
         if let Some(n) = patch.display_name {
             if n.trim().is_empty() {
@@ -178,7 +197,11 @@ impl Gateway {
             }
             a.base_url = u;
         }
-        if let Some(k) = patch.api_key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
+        if let Some(k) = patch
+            .api_key
+            .map(|k| k.trim().to_string())
+            .filter(|k| !k.is_empty())
+        {
             self.inner.secrets.set(&a.secret_ref(), &k)?;
             a.has_secret = true;
             a.auth_method = AuthMethod::ApiKey;
@@ -201,7 +224,13 @@ impl Gateway {
             let m = m.map(|m| m.trim().to_string()).filter(|m| !m.is_empty());
             if let Some(model) = &m {
                 // Only a model this account is known to offer can be its default.
-                let known = self.inner.models.list(Some(id)).await?.iter().any(|r| &r.info.model_id == model);
+                let known = self
+                    .inner
+                    .models
+                    .list(Some(id))
+                    .await?
+                    .iter()
+                    .any(|r| &r.info.model_id == model);
                 if !known {
                     return Err(GatewayError::Invalid(format!(
                         "\"{model}\" is not a known model for this account; discover models or add it manually first"
@@ -212,7 +241,11 @@ impl Gateway {
         }
         self.inner.accounts.update(&a).await?;
         self.inner.providers.write().remove(&id);
-        self.inner.bus.publish(Event::new(EventKind::AccountUpdated, format!("Updated account \"{}\"", a.display_name), json!({"account_id": id})));
+        self.inner.bus.publish(Event::new(
+            EventKind::AccountUpdated,
+            format!("Updated account \"{}\"", a.display_name),
+            json!({"account_id": id}),
+        ));
         Ok(a)
     }
 
@@ -221,12 +254,20 @@ impl Gateway {
         self.inner.accounts.delete(id).await?;
         self.inner.secrets.delete(&a.secret_ref())?;
         self.inner.providers.write().remove(&id);
-        self.inner.bus.publish(Event::new(EventKind::AccountRemoved, format!("Removed account \"{}\"", a.display_name), json!({"account_id": id})));
+        self.inner.bus.publish(Event::new(
+            EventKind::AccountRemoved,
+            format!("Removed account \"{}\"", a.display_name),
+            json!({"account_id": id}),
+        ));
         Ok(())
     }
 
     pub async fn account(&self, id: AccountId) -> Result<ProviderAccount, GatewayError> {
-        self.inner.accounts.get(id).await?.ok_or(GatewayError::AccountNotFound(id))
+        self.inner
+            .accounts
+            .get(id)
+            .await?
+            .ok_or(GatewayError::AccountNotFound(id))
     }
 
     pub async fn accounts(&self) -> Result<Vec<ProviderAccount>, GatewayError> {
@@ -245,15 +286,30 @@ impl Gateway {
             return Ok(p.clone());
         }
         let d = a.provider.descriptor();
-        let key = if a.has_secret { self.inner.secrets.get(&a.secret_ref())? } else { None };
+        let key = if a.has_secret {
+            self.inner.secrets.get(&a.secret_ref())?
+        } else {
+            None
+        };
         if d.requires_api_key && key.is_none() {
-            return Err(ProviderError::MissingCredential(format!("no stored API key for \"{}\"", a.display_name)).into());
+            return Err(ProviderError::MissingCredential(format!(
+                "no stored API key for \"{}\"",
+                a.display_name
+            ))
+            .into());
         }
         let url = a.effective_base_url();
         let client = self.inner.client.clone();
-        let need_url = || url.clone().ok_or_else(|| GatewayError::Invalid("account has no base URL".into()));
+        let need_url = || {
+            url.clone()
+                .ok_or_else(|| GatewayError::Invalid("account has no base URL".into()))
+        };
         let p: Arc<dyn ModelProvider> = match d.protocol {
-            Protocol::AnthropicMessages => Arc::new(AnthropicProvider::new(client, &need_url()?, key.unwrap_or_default())),
+            Protocol::AnthropicMessages => Arc::new(AnthropicProvider::new(
+                client,
+                &need_url()?,
+                key.unwrap_or_default(),
+            )),
             Protocol::Ollama => Arc::new(OllamaProvider::new(client, &need_url()?)),
             Protocol::OpenAiChat => Arc::new(
                 OpenAiCompatProvider::new(client, &need_url()?, key)
@@ -279,10 +335,17 @@ impl Gateway {
                 self.note_success(&a).await?;
                 self.inner.bus.publish(Event::new(
                     EventKind::ModelsDiscovered,
-                    format!("Discovered {} models on \"{}\"", models.len(), a.display_name),
+                    format!(
+                        "Discovered {} models on \"{}\"",
+                        models.len(),
+                        a.display_name
+                    ),
                     json!({"account_id": id, "count": models.len()}),
                 ));
-                Ok(DiscoveryReport { account_id: id, models_found: models.len() })
+                Ok(DiscoveryReport {
+                    account_id: id,
+                    models_found: models.len(),
+                })
             }
             Err(e) => {
                 self.note_failure(&a, &e).await?;
@@ -291,7 +354,11 @@ impl Gateway {
         }
     }
 
-    pub async fn add_manual_model(&self, id: AccountId, model_id: &str) -> Result<(), GatewayError> {
+    pub async fn add_manual_model(
+        &self,
+        id: AccountId,
+        model_id: &str,
+    ) -> Result<(), GatewayError> {
         let a = self.account(id).await?;
         let model_id = model_id.trim();
         if model_id.is_empty() {
@@ -299,19 +366,33 @@ impl Gateway {
         }
         let mut info = ModelInfo::basic(model_id);
         if a.provider.descriptor().local {
-            info.pricing = Some(Pricing { input_per_mtok: 0.0, output_per_mtok: 0.0, source: InfoSource::Local });
+            info.pricing = Some(Pricing {
+                input_per_mtok: 0.0,
+                output_per_mtok: 0.0,
+                source: InfoSource::Local,
+            });
         }
         Ok(self.inner.models.add_manual(id, &info).await?)
     }
 
-    pub async fn set_model_overrides(&self, id: AccountId, model_id: &str, o: &ModelOverrides) -> Result<(), GatewayError> {
+    pub async fn set_model_overrides(
+        &self,
+        id: AccountId,
+        model_id: &str,
+        o: &ModelOverrides,
+    ) -> Result<(), GatewayError> {
         if !self.inner.models.set_overrides(id, model_id, o).await? {
-            return Err(GatewayError::Invalid(format!("model {model_id} is not registered for this account")));
+            return Err(GatewayError::Invalid(format!(
+                "model {model_id} is not registered for this account"
+            )));
         }
         Ok(())
     }
 
-    pub async fn models(&self, account: Option<AccountId>) -> Result<Vec<RegisteredModel>, GatewayError> {
+    pub async fn models(
+        &self,
+        account: Option<AccountId>,
+    ) -> Result<Vec<RegisteredModel>, GatewayError> {
         Ok(self.inner.models.list(account).await?)
     }
 
@@ -319,24 +400,42 @@ impl Gateway {
 
     /// Send one chat request through a specific account. Records usage and
     /// updates account health. Retrying and fallback are the router's job.
-    pub async fn chat(&self, id: AccountId, req: &ChatRequest, ctx: &CallContext) -> Result<ChatResponse, GatewayError> {
+    pub async fn chat(
+        &self,
+        id: AccountId,
+        req: &ChatRequest,
+        ctx: &CallContext,
+    ) -> Result<ChatResponse, GatewayError> {
         let a = self.account(id).await?;
         let provider = self.provider(&a)?;
         let started = Instant::now();
         let result = provider.chat(req).await;
-        self.finish(&a, &req.model, ctx, started, result.as_ref().map(|r| r.usage).map_err(Clone::clone)).await?;
+        self.finish(
+            &a,
+            &req.model,
+            ctx,
+            started,
+            result.as_ref().map(|r| r.usage).map_err(Clone::clone),
+        )
+        .await?;
         Ok(result?)
     }
 
     /// Streaming variant. Usage is recorded when the stream completes or fails.
-    pub async fn chat_stream(&self, id: AccountId, req: &ChatRequest, ctx: &CallContext) -> Result<EventStream, GatewayError> {
+    pub async fn chat_stream(
+        &self,
+        id: AccountId,
+        req: &ChatRequest,
+        ctx: &CallContext,
+    ) -> Result<EventStream, GatewayError> {
         let a = self.account(id).await?;
         let provider = self.provider(&a)?;
         let started = Instant::now();
         let stream = match provider.chat_stream(req).await {
             Ok(s) => s,
             Err(e) => {
-                self.finish(&a, &req.model, ctx, started, Err(e.clone())).await?;
+                self.finish(&a, &req.model, ctx, started, Err(e.clone()))
+                    .await?;
                 return Err(e.into());
             }
         };
@@ -388,7 +487,14 @@ impl Gateway {
             Ok(usage) => {
                 rec.input_tokens = usage.input_tokens;
                 rec.output_tokens = usage.output_tokens;
-                let pricing = self.inner.models.list(Some(a.id)).await?.into_iter().find(|m| m.info.model_id == model).and_then(|m| m.info.pricing);
+                let pricing = self
+                    .inner
+                    .models
+                    .list(Some(a.id))
+                    .await?
+                    .into_iter()
+                    .find(|m| m.info.model_id == model)
+                    .and_then(|m| m.info.pricing);
                 rec.cost_usd = pricing.and_then(|p| p.cost(*usage));
                 self.inner.models.mark_verified(a.id, model).await?;
                 self.note_success(a).await?;
@@ -414,7 +520,13 @@ impl Gateway {
 
     async fn note_success(&self, a: &ProviderAccount) -> Result<(), GatewayError> {
         let changed = a.health.status != HealthStatus::Healthy;
-        let h = AccountHealth { status: HealthStatus::Healthy, last_success_at: Some(aai_core::now()), consecutive_failures: 0, unavailable_until: None, ..a.health.clone() };
+        let h = AccountHealth {
+            status: HealthStatus::Healthy,
+            last_success_at: Some(aai_core::now()),
+            consecutive_failures: 0,
+            unavailable_until: None,
+            ..a.health.clone()
+        };
         self.inner.accounts.set_health(a.id, &h).await?;
         if changed {
             self.publish_health(a, &h);
@@ -422,7 +534,11 @@ impl Gateway {
         Ok(())
     }
 
-    async fn note_failure(&self, a: &ProviderAccount, e: &ProviderError) -> Result<(), GatewayError> {
+    async fn note_failure(
+        &self,
+        a: &ProviderAccount,
+        e: &ProviderError,
+    ) -> Result<(), GatewayError> {
         // Failures caused by the request or model say nothing about the account.
         let class = e.class();
         if matches!(class, FailureClass::Fatal | FailureClass::ModelIncompatible) {
@@ -432,11 +548,16 @@ impl Gateway {
         let failures = a.health.consecutive_failures + 1;
         let (status, cooldown_secs) = match (class, e) {
             // Credentials/quota: stay unavailable until the user fixes it or the cooldown lapses.
-            (FailureClass::AccountUnavailable, ProviderError::QuotaExhausted(_)) => (HealthStatus::Unavailable, 3600),
-            (FailureClass::AccountUnavailable, _) => (HealthStatus::Unavailable, 6 * 3600),
-            (_, ProviderError::RateLimited { retry_after }) => {
-                (HealthStatus::Degraded, retry_after.map_or(backoff_secs(failures), |d| d.as_secs().clamp(1, 3600) as i64))
+            (FailureClass::AccountUnavailable, ProviderError::QuotaExhausted(_)) => {
+                (HealthStatus::Unavailable, 3600)
             }
+            (FailureClass::AccountUnavailable, _) => (HealthStatus::Unavailable, 6 * 3600),
+            (_, ProviderError::RateLimited { retry_after }) => (
+                HealthStatus::Degraded,
+                retry_after.map_or(backoff_secs(failures), |d| {
+                    d.as_secs().clamp(1, 3600) as i64
+                }),
+            ),
             // Transient: only open the circuit after repeated failures.
             _ if failures >= 3 => (HealthStatus::Unavailable, backoff_secs(failures)),
             _ => (HealthStatus::Degraded, 0),
@@ -448,7 +569,8 @@ impl Gateway {
             last_error_kind: Some(e.kind().to_string()),
             last_error: Some(e.to_string()),
             consecutive_failures: failures,
-            unavailable_until: (cooldown_secs > 0).then(|| now + chrono::Duration::seconds(cooldown_secs)),
+            unavailable_until: (cooldown_secs > 0)
+                .then(|| now + chrono::Duration::seconds(cooldown_secs)),
         };
         self.inner.accounts.set_health(a.id, &h).await?;
         if h.status != a.health.status {
@@ -468,7 +590,10 @@ impl Gateway {
     /// Manually clear a cooldown (e.g. after the user tops up credit).
     pub async fn reset_health(&self, id: AccountId) -> Result<(), GatewayError> {
         let a = self.account(id).await?;
-        self.inner.accounts.set_health(id, &AccountHealth::default()).await?;
+        self.inner
+            .accounts
+            .set_health(id, &AccountHealth::default())
+            .await?;
         self.publish_health(&a, &AccountHealth::default());
         Ok(())
     }
@@ -482,6 +607,8 @@ fn backoff_secs(failures: u32) -> i64 {
 fn validate_url(u: &str) -> Result<(), GatewayError> {
     match reqwest::Url::parse(u) {
         Ok(url) if matches!(url.scheme(), "http" | "https") && url.host().is_some() => Ok(()),
-        _ => Err(GatewayError::Invalid(format!("\"{u}\" is not a valid http(s) URL"))),
+        _ => Err(GatewayError::Invalid(format!(
+            "\"{u}\" is not a valid http(s) URL"
+        ))),
     }
 }

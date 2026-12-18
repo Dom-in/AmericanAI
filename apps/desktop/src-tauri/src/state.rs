@@ -37,7 +37,10 @@ impl OwnerSession {
     pub async fn start(core: &AppCore) -> Self {
         let Some(authority) = core.security.take_session_authority() else {
             tracing::error!("the session authority was already taken; approvals are unavailable");
-            return Self { authority: None, token: tokio::sync::Mutex::new(None) };
+            return Self {
+                authority: None,
+                token: tokio::sync::Mutex::new(None),
+            };
         };
         let token = match Self::open(&authority).await {
             Ok(token) => Some(token),
@@ -46,7 +49,10 @@ impl OwnerSession {
                 None
             }
         };
-        Self { authority: Some(authority), token: tokio::sync::Mutex::new(token) }
+        Self {
+            authority: Some(authority),
+            token: tokio::sync::Mutex::new(token),
+        }
     }
 
     async fn open(authority: &SessionAuthority) -> Result<SessionToken, SecurityError> {
@@ -61,7 +67,10 @@ impl OwnerSession {
     /// The verified session behind this command. An expired session (idle
     /// timeout) is replaced by a new one while the app lock is off.
     pub async fn current(&self) -> ApiResult<Session> {
-        let authority = self.authority.as_ref().ok_or_else(|| denied("no signed-in session is available in this process"))?;
+        let authority = self
+            .authority
+            .as_ref()
+            .ok_or_else(|| denied("no signed-in session is available in this process"))?;
         let mut token = self.token.lock().await;
         if let Some(t) = token.as_ref() {
             match authority.authenticate(t).await {
@@ -70,11 +79,22 @@ impl OwnerSession {
                 Err(e) => return Err(CoreError::from(e).into()),
             }
         }
-        if authority.service().auth_mode().await.map_err(CoreError::from)? == Some(AuthMode::Locked) {
-            return Err(denied("the app lock is on and this version has no sign-in screen yet"));
+        if authority
+            .service()
+            .auth_mode()
+            .await
+            .map_err(CoreError::from)?
+            == Some(AuthMode::Locked)
+        {
+            return Err(denied(
+                "the app lock is on and this version has no sign-in screen yet",
+            ));
         }
         let fresh = Self::open(authority).await.map_err(CoreError::from)?;
-        let session = authority.authenticate(&fresh).await.map_err(CoreError::from)?;
+        let session = authority
+            .authenticate(&fresh)
+            .await
+            .map_err(CoreError::from)?;
         *token = Some(fresh);
         Ok(session)
     }

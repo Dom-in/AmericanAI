@@ -5,12 +5,16 @@
 //! providers at any point. The caller receives [`TurnEvent`]s through a sink;
 //! nothing here knows how those reach a user interface.
 
-use crate::conversations::{title_from, Conversation, ConversationId, ConversationMessage, ReplyMeta, TurnError, DEFAULT_TITLE};
 use crate::AppCore;
+use crate::conversations::{
+    Conversation, ConversationId, ConversationMessage, DEFAULT_TITLE, ReplyMeta, TurnError,
+    title_from,
+};
 use aai_core::id::AccountId;
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::{
-    CallContext, ChatRequest, ContentPart, FailureClass, GatewayError, Message, ProviderAccount, ProviderError, Role, StreamEvent,
+    CallContext, ChatRequest, ContentPart, FailureClass, GatewayError, Message, ProviderAccount,
+    ProviderError, Role, StreamEvent,
 };
 use aai_router::{ModelPreferences, RouterError, RoutingRequest};
 use futures::StreamExt;
@@ -44,13 +48,25 @@ pub enum CancelReason {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TurnEvent {
     /// The turn was accepted and the request is about to be sent.
-    Started { conversation: Conversation, user_message: Option<ConversationMessage> },
-    Delta { text: String },
-    Completed { message: ConversationMessage },
+    Started {
+        conversation: Conversation,
+        user_message: Option<ConversationMessage>,
+    },
+    Delta {
+        text: String,
+    },
+    Completed {
+        message: ConversationMessage,
+    },
     /// The provider failed. `message.error` carries the classified failure.
-    Failed { message: ConversationMessage },
+    Failed {
+        message: ConversationMessage,
+    },
     /// Stopped before completion. `message` holds whatever text had arrived.
-    Cancelled { message: ConversationMessage, reason: CancelReason },
+    Cancelled {
+        message: ConversationMessage,
+        reason: CancelReason,
+    },
 }
 
 /// In-flight turns by request id: their conversation and cancel signal.
@@ -79,20 +95,34 @@ impl TurnRegistry {
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    fn register(&self, request_id: &str, conversation: ConversationId) -> CoreResult<(watch::Receiver<Option<CancelReason>>, TurnGuard)> {
+    fn register(
+        &self,
+        request_id: &str,
+        conversation: ConversationId,
+    ) -> CoreResult<(watch::Receiver<Option<CancelReason>>, TurnGuard)> {
         if request_id.trim().is_empty() {
             return Err(CoreError::Invalid("request id is required".into()));
         }
         let mut map = self.lock();
         if map.contains_key(request_id) {
-            return Err(CoreError::Conflict(format!("request {request_id} is already running")));
+            return Err(CoreError::Conflict(format!(
+                "request {request_id} is already running"
+            )));
         }
         if map.values().any(|(c, _)| *c == conversation) {
-            return Err(CoreError::Conflict("this conversation is already generating a reply".into()));
+            return Err(CoreError::Conflict(
+                "this conversation is already generating a reply".into(),
+            ));
         }
         let (tx, rx) = watch::channel(None);
         map.insert(request_id.to_string(), (conversation, tx));
-        Ok((rx, TurnGuard { registry: self.clone(), request_id: request_id.to_string() }))
+        Ok((
+            rx,
+            TurnGuard {
+                registry: self.clone(),
+                request_id: request_id.to_string(),
+            },
+        ))
     }
 
     pub(crate) fn cancel(&self, request_id: &str, reason: CancelReason) -> bool {
@@ -103,7 +133,10 @@ impl TurnRegistry {
     }
 
     pub(crate) fn cancel_all(&self, reason: CancelReason) -> usize {
-        self.lock().values().filter(|(_, tx)| tx.send(Some(reason)).is_ok()).count()
+        self.lock()
+            .values()
+            .filter(|(_, tx)| tx.send(Some(reason)).is_ok())
+            .count()
     }
 
     pub(crate) fn active(&self) -> usize {
@@ -126,11 +159,22 @@ async fn cancelled(rx: &mut watch::Receiver<Option<CancelReason>>) -> CancelReas
 
 /// Build the provider-neutral request from stored history. Failed and empty
 /// rows are left out; everything else is sent regardless of which model wrote it.
-pub fn build_request(conversation: &Conversation, history: &[ConversationMessage], model_id: &str) -> ChatRequest {
+pub fn build_request(
+    conversation: &Conversation,
+    history: &[ConversationMessage],
+    model_id: &str,
+) -> ChatRequest {
     ChatRequest {
         model: model_id.to_string(),
         system: conversation.system_prompt.clone(),
-        messages: history.iter().filter(|m| m.is_sendable()).map(|m| Message { role: m.role, content: m.content.clone() }).collect(),
+        messages: history
+            .iter()
+            .filter(|m| m.is_sendable())
+            .map(|m| Message {
+                role: m.role,
+                content: m.content.clone(),
+            })
+            .collect(),
         ..Default::default()
     }
 }
@@ -145,11 +189,24 @@ pub fn classify(e: &GatewayError) -> TurnError {
             message: p.to_string(),
             retry_after_secs: p.retry_after().map(|d| d.as_secs()),
         },
-        GatewayError::Secret(s) => {
-            TurnError { kind: "credential_store".into(), class: "account_unavailable".into(), message: s.to_string(), retry_after_secs: None }
-        }
-        GatewayError::Invalid(m) => TurnError { kind: "invalid_request".into(), class: "fatal".into(), message: m.clone(), retry_after_secs: None },
-        other => TurnError { kind: "internal".into(), class: "fatal".into(), message: other.to_string(), retry_after_secs: None },
+        GatewayError::Secret(s) => TurnError {
+            kind: "credential_store".into(),
+            class: "account_unavailable".into(),
+            message: s.to_string(),
+            retry_after_secs: None,
+        },
+        GatewayError::Invalid(m) => TurnError {
+            kind: "invalid_request".into(),
+            class: "fatal".into(),
+            message: m.clone(),
+            retry_after_secs: None,
+        },
+        other => TurnError {
+            kind: "internal".into(),
+            class: "fatal".into(),
+            message: other.to_string(),
+            retry_after_secs: None,
+        },
     }
 }
 
@@ -163,7 +220,13 @@ fn class_str(c: FailureClass) -> &'static str {
 }
 
 fn text_parts(text: &str) -> Vec<ContentPart> {
-    if text.is_empty() { vec![] } else { vec![ContentPart::Text { text: text.to_string() }] }
+    if text.is_empty() {
+        vec![]
+    } else {
+        vec![ContentPart::Text {
+            text: text.to_string(),
+        }]
+    }
 }
 
 impl AppCore {
@@ -173,17 +236,27 @@ impl AppCore {
     /// a completed reply, a classified provider failure (`error` set) or a
     /// stopped partial reply (`reply.cancelled`). `Err` is reserved for turns
     /// that could not start or could not be recorded.
-    pub async fn run_turn<F>(&self, req: TurnRequest, mut sink: F) -> CoreResult<ConversationMessage>
+    pub async fn run_turn<F>(
+        &self,
+        req: TurnRequest,
+        mut sink: F,
+    ) -> CoreResult<ConversationMessage>
     where
         F: FnMut(TurnEvent) + Send,
     {
         self.ensure_running()?;
         let store = self.conversations();
         let conv_id = req.conversation_id;
-        let conversation = store.get(conv_id).await?.ok_or_else(|| CoreError::not_found("conversation", conv_id))?;
+        let conversation = store
+            .get(conv_id)
+            .await?
+            .ok_or_else(|| CoreError::not_found("conversation", conv_id))?;
         let account = self.gateway.account(req.account_id).await?;
         if !account.enabled {
-            return Err(CoreError::Invalid(format!("account \"{}\" is disabled", account.display_name)));
+            return Err(CoreError::Invalid(format!(
+                "account \"{}\" is disabled",
+                account.display_name
+            )));
         }
         let model_id = req.model_id.trim().to_string();
         if model_id.is_empty() {
@@ -199,7 +272,11 @@ impl AppCore {
                 if conversation.message_count == 0 && conversation.title == DEFAULT_TITLE {
                     store.rename(conv_id, &title_from(text)).await?;
                 }
-                Some(store.append(conv_id, Role::User, text_parts(text), None, None).await?)
+                Some(
+                    store
+                        .append(conv_id, Role::User, text_parts(text), None, None)
+                        .await?,
+                )
             }
             None => {
                 store.trim_trailing_replies(conv_id).await?;
@@ -209,18 +286,33 @@ impl AppCore {
         store.set_model(conv_id, account.id, &model_id).await?;
         let history = store.messages(conv_id).await?;
         if history.last().is_none_or(|m| m.role != Role::User) {
-            return Err(CoreError::Invalid("there is no user message to answer".into()));
+            return Err(CoreError::Invalid(
+                "there is no user message to answer".into(),
+            ));
         }
-        let conversation = store.get(conv_id).await?.ok_or_else(|| CoreError::not_found("conversation", conv_id))?;
+        let conversation = store
+            .get(conv_id)
+            .await?
+            .ok_or_else(|| CoreError::not_found("conversation", conv_id))?;
         let chat_req = build_request(&conversation, &history, &model_id);
-        sink(TurnEvent::Started { conversation, user_message });
+        sink(TurnEvent::Started {
+            conversation,
+            user_message,
+        });
 
         // The conversation's account and model are tried first; if they cannot
         // serve, the router falls back by account priority, each account's
         // preferred model, health and monthly limit.
-        let ctx = CallContext { purpose: Some("chat".into()), ..Default::default() };
+        let ctx = CallContext {
+            purpose: Some("chat".into()),
+            ..Default::default()
+        };
         let routing = RoutingRequest::new(chat_req, "chat")
-            .with_preferences(ModelPreferences { pinned_account: Some(account.id), pinned_model: Some(model_id.clone()), ..Default::default() })
+            .with_preferences(ModelPreferences {
+                pinned_account: Some(account.id),
+                pinned_model: Some(model_id.clone()),
+                ..Default::default()
+            })
             .with_context(ctx);
         let started = Instant::now();
         let mut text = String::new();
@@ -285,27 +377,60 @@ impl AppCore {
                     stop_reason: Some(response.stop_reason),
                     ..meta(false)
                 };
-                let message = store.append(conv_id, Role::Assistant, response.message.content, Some(reply), None).await?;
-                sink(TurnEvent::Completed { message: message.clone() });
+                let message = store
+                    .append(
+                        conv_id,
+                        Role::Assistant,
+                        response.message.content,
+                        Some(reply),
+                        None,
+                    )
+                    .await?;
+                sink(TurnEvent::Completed {
+                    message: message.clone(),
+                });
                 Ok(message)
             }
             Outcome::Failed(e) => {
                 let error = match *e {
                     RouterError::Storage(s) => return Err(s.into()),
-                    RouterError::Gateway(g @ (GatewayError::Storage(_) | GatewayError::AccountNotFound(_))) => return Err(g.into()),
+                    RouterError::Gateway(
+                        g @ (GatewayError::Storage(_) | GatewayError::AccountNotFound(_)),
+                    ) => return Err(g.into()),
                     other => self.classify_routing(&other, account.id).await,
                 };
                 // Keep any text that arrived before the failure visible, but the
                 // error marks the row as never-to-be-sent.
-                let message = store.append(conv_id, Role::Assistant, text_parts(&text), Some(meta(false)), Some(error)).await?;
-                sink(TurnEvent::Failed { message: message.clone() });
+                let message = store
+                    .append(
+                        conv_id,
+                        Role::Assistant,
+                        text_parts(&text),
+                        Some(meta(false)),
+                        Some(error),
+                    )
+                    .await?;
+                sink(TurnEvent::Failed {
+                    message: message.clone(),
+                });
                 Ok(message)
             }
             Outcome::Cancelled(reason) => {
                 // Dropping the provider stream aborts the request. The provider
                 // never reported usage for it, so none is recorded or shown.
-                let message = store.append(conv_id, Role::Assistant, text_parts(&text), Some(meta(true)), None).await?;
-                sink(TurnEvent::Cancelled { message: message.clone(), reason });
+                let message = store
+                    .append(
+                        conv_id,
+                        Role::Assistant,
+                        text_parts(&text),
+                        Some(meta(true)),
+                        None,
+                    )
+                    .await?;
+                sink(TurnEvent::Cancelled {
+                    message: message.clone(),
+                    reason,
+                });
                 Ok(message)
             }
         }
@@ -329,7 +454,11 @@ impl AppCore {
             RouterError::Exhausted { attempts, .. } => {
                 // Every candidate failed. Report the last provider failure, and
                 // how long the chosen account is resting, if it is.
-                let kind = attempts.iter().rev().find_map(|a| a.error_kind.clone()).unwrap_or_else(|| "internal".into());
+                let kind = attempts
+                    .iter()
+                    .rev()
+                    .find_map(|a| a.error_kind.clone())
+                    .unwrap_or_else(|| "internal".into());
                 let now = aai_core::now();
                 let retry_after_secs = self
                     .gateway
@@ -339,16 +468,38 @@ impl AppCore {
                     .and_then(|a| a.health.unavailable_until)
                     .filter(|until| *until > now)
                     .map(|until| (until - now).num_seconds().max(1) as u64);
-                TurnError { kind, class: "transient".into(), message: e.to_string(), retry_after_secs }
+                TurnError {
+                    kind,
+                    class: "transient".into(),
+                    message: e.to_string(),
+                    retry_after_secs,
+                }
             }
-            RouterError::NoRoute(_) => TurnError { kind: "no_route".into(), class: "account_unavailable".into(), message: e.to_string(), retry_after_secs: None },
-            other => TurnError { kind: "invalid_request".into(), class: "fatal".into(), message: other.to_string(), retry_after_secs: None },
+            RouterError::NoRoute(_) => TurnError {
+                kind: "no_route".into(),
+                class: "account_unavailable".into(),
+                message: e.to_string(),
+                retry_after_secs: None,
+            },
+            other => TurnError {
+                kind: "invalid_request".into(),
+                class: "fatal".into(),
+                message: other.to_string(),
+                retry_after_secs: None,
+            },
         }
     }
 
-    async fn model_pricing(&self, account: &ProviderAccount, model_id: &str) -> CoreResult<Option<aai_gateway::Pricing>> {
+    async fn model_pricing(
+        &self,
+        account: &ProviderAccount,
+        model_id: &str,
+    ) -> CoreResult<Option<aai_gateway::Pricing>> {
         let models = self.gateway.models(Some(account.id)).await?;
-        Ok(models.into_iter().find(|m| m.info.model_id == model_id).and_then(|m| m.info.pricing))
+        Ok(models
+            .into_iter()
+            .find(|m| m.info.model_id == model_id)
+            .and_then(|m| m.info.pricing))
     }
 }
 
@@ -384,7 +535,12 @@ mod tests {
         a
     }
 
-    fn turn(conv: ConversationId, account: AccountId, model: &str, text: Option<&str>) -> TurnRequest {
+    fn turn(
+        conv: ConversationId,
+        account: AccountId,
+        model: &str,
+        text: Option<&str>,
+    ) -> TurnRequest {
         TurnRequest {
             request_id: uuid::Uuid::now_v7().to_string(),
             conversation_id: conv,
@@ -398,18 +554,43 @@ mod tests {
     async fn a_turn_streams_persists_and_reports_measured_usage() {
         let core = AppCore::open_in_memory().await.unwrap();
         let a = mock_account(&core, "Demo").await;
-        let c = core.conversations().create(NewConversation::default()).await.unwrap();
+        let c = core
+            .conversations()
+            .create(NewConversation::default())
+            .await
+            .unwrap();
         let mut events = vec![];
-        let reply = core.run_turn(turn(c.id, a.id, "mock-fast", Some("hello there world")), |e| events.push(e)).await.unwrap();
+        let reply = core
+            .run_turn(
+                turn(c.id, a.id, "mock-fast", Some("hello there world")),
+                |e| events.push(e),
+            )
+            .await
+            .unwrap();
 
         assert_eq!(reply.text(), "[mock:mock-fast] hello there world");
         let meta = reply.reply.clone().unwrap();
         assert_eq!(meta.provider, ProviderKind::Mock);
         assert_eq!(meta.output_tokens, Some(8));
         assert_eq!(meta.cost_usd, Some(0.0), "mock pricing is zero and known");
-        assert!(matches!(events.first(), Some(TurnEvent::Started { user_message: Some(_), .. })));
+        assert!(matches!(
+            events.first(),
+            Some(TurnEvent::Started {
+                user_message: Some(_),
+                ..
+            })
+        ));
         assert!(matches!(events.last(), Some(TurnEvent::Completed { .. })));
-        let streamed: String = events.iter().filter_map(|e| if let TurnEvent::Delta { text } = e { Some(text.as_str()) } else { None }).collect();
+        let streamed: String = events
+            .iter()
+            .filter_map(|e| {
+                if let TurnEvent::Delta { text } = e {
+                    Some(text.as_str())
+                } else {
+                    None
+                }
+            })
+            .collect();
         assert_eq!(streamed, reply.text());
 
         let thread = core.conversation_thread(c.id).await.unwrap();
@@ -425,17 +606,40 @@ mod tests {
         let first = mock_account(&core, "First").await;
         let second = mock_account(&core, "Second").await;
         let recorder = MockProvider::new(&["mock-smart"]);
-        core.gateway.install_provider(second.id, Arc::new(recorder.clone()));
-        let c = core.conversations().create(NewConversation::default()).await.unwrap();
+        core.gateway
+            .install_provider(second.id, Arc::new(recorder.clone()));
+        let c = core
+            .conversations()
+            .create(NewConversation::default())
+            .await
+            .unwrap();
 
-        core.run_turn(turn(c.id, first.id, "mock-fast", Some("question one")), |_| {}).await.unwrap();
-        let reply = core.run_turn(turn(c.id, second.id, "mock-smart", Some("question two")), |_| {}).await.unwrap();
+        core.run_turn(
+            turn(c.id, first.id, "mock-fast", Some("question one")),
+            |_| {},
+        )
+        .await
+        .unwrap();
+        let reply = core
+            .run_turn(
+                turn(c.id, second.id, "mock-smart", Some("question two")),
+                |_| {},
+            )
+            .await
+            .unwrap();
 
         assert_eq!(reply.reply.unwrap().account_name, "Second");
         // The second provider received the whole thread, including the first provider's answer.
         let sent = recorder.requests().pop().unwrap();
         let texts: Vec<String> = sent.messages.iter().map(Message::text).collect();
-        assert_eq!(texts, vec!["question one", "[mock:mock-fast] question one", "question two"]);
+        assert_eq!(
+            texts,
+            vec![
+                "question one",
+                "[mock:mock-fast] question one",
+                "question two"
+            ]
+        );
         assert_eq!(sent.model, "mock-smart");
     }
 
@@ -444,25 +648,52 @@ mod tests {
         let core = AppCore::open_in_memory().await.unwrap();
         let a = mock_account(&core, "Flaky").await;
         let mock = MockProvider::new(&["mock-fast"]);
-        mock.push(MockStep::Fail(ProviderError::RateLimited { retry_after: Some(std::time::Duration::from_secs(30)) }));
+        mock.push(MockStep::Fail(ProviderError::RateLimited {
+            retry_after: Some(std::time::Duration::from_secs(30)),
+        }));
         core.gateway.install_provider(a.id, Arc::new(mock.clone()));
-        let c = core.conversations().create(NewConversation::default()).await.unwrap();
+        let c = core
+            .conversations()
+            .create(NewConversation::default())
+            .await
+            .unwrap();
 
         let mut events = vec![];
-        let failed = core.run_turn(turn(c.id, a.id, "mock-fast", Some("first")), |e| events.push(e)).await.unwrap();
+        let failed = core
+            .run_turn(turn(c.id, a.id, "mock-fast", Some("first")), |e| {
+                events.push(e)
+            })
+            .await
+            .unwrap();
         let err = failed.error.clone().unwrap();
-        assert_eq!((err.kind.as_str(), err.class.as_str()), ("rate_limited", "transient"));
-        assert!(err.retry_after_secs.is_some_and(|s| (1..=30).contains(&s)), "the account's cooldown is reported: {err:?}");
+        assert_eq!(
+            (err.kind.as_str(), err.class.as_str()),
+            ("rate_limited", "transient")
+        );
+        assert!(
+            err.retry_after_secs.is_some_and(|s| (1..=30).contains(&s)),
+            "the account's cooldown is reported: {err:?}"
+        );
         assert!(matches!(events.last(), Some(TurnEvent::Failed { .. })));
 
         // While the account is cooling down the router will not send to it.
-        let cooling = core.run_turn(turn(c.id, a.id, "mock-fast", None), |_| {}).await.unwrap();
+        let cooling = core
+            .run_turn(turn(c.id, a.id, "mock-fast", None), |_| {})
+            .await
+            .unwrap();
         assert_eq!(cooling.error.unwrap().kind, "no_route");
-        assert_eq!(mock.requests().len(), 1, "nothing was sent during the cooldown");
+        assert_eq!(
+            mock.requests().len(),
+            1,
+            "nothing was sent during the cooldown"
+        );
         core.gateway.reset_health(a.id).await.unwrap();
 
         // Regenerating replaces the failed row instead of stacking another one.
-        let retried = core.run_turn(turn(c.id, a.id, "mock-fast", None), |_| {}).await.unwrap();
+        let retried = core
+            .run_turn(turn(c.id, a.id, "mock-fast", None), |_| {})
+            .await
+            .unwrap();
         assert!(retried.error.is_none());
         let thread = core.conversation_thread(c.id).await.unwrap();
         assert_eq!(thread.messages.len(), 2);
@@ -475,14 +706,26 @@ mod tests {
         let first = mock_account(&core, "First").await;
         let second = mock_account(&core, "Second").await;
         let failing = MockProvider::new(&["mock-fast", "mock-smart"]);
-        failing.push(MockStep::Fail(ProviderError::QuotaExhausted("monthly quota used up".into())));
+        failing.push(MockStep::Fail(ProviderError::QuotaExhausted(
+            "monthly quota used up".into(),
+        )));
         core.gateway.install_provider(first.id, Arc::new(failing));
-        let c = core.conversations().create(NewConversation::default()).await.unwrap();
+        let c = core
+            .conversations()
+            .create(NewConversation::default())
+            .await
+            .unwrap();
 
-        let reply = core.run_turn(turn(c.id, first.id, "mock-fast", Some("hello")), |_| {}).await.unwrap();
+        let reply = core
+            .run_turn(turn(c.id, first.id, "mock-fast", Some("hello")), |_| {})
+            .await
+            .unwrap();
         assert!(reply.error.is_none(), "{:?}", reply.error);
         let meta = reply.reply.unwrap();
-        assert_eq!(meta.account_name, "Second", "the reply names the account that really answered");
+        assert_eq!(
+            meta.account_name, "Second",
+            "the reply names the account that really answered"
+        );
         assert_eq!(meta.fallback_from.as_deref(), Some("First / mock-fast"));
         let _ = second;
     }
@@ -492,9 +735,25 @@ mod tests {
         let core = AppCore::open_in_memory().await.unwrap();
         let a = mock_account(&core, "Capped").await;
         // Mock pricing is zero, so a zero limit is reached at once.
-        core.gateway.update_account(a.id, aai_gateway::AccountPatch { monthly_limit_usd: Some(Some(0.0)), ..Default::default() }).await.unwrap();
-        let c = core.conversations().create(NewConversation::default()).await.unwrap();
-        let reply = core.run_turn(turn(c.id, a.id, "mock-fast", Some("hello")), |_| {}).await.unwrap();
+        core.gateway
+            .update_account(
+                a.id,
+                aai_gateway::AccountPatch {
+                    monthly_limit_usd: Some(Some(0.0)),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let c = core
+            .conversations()
+            .create(NewConversation::default())
+            .await
+            .unwrap();
+        let reply = core
+            .run_turn(turn(c.id, a.id, "mock-fast", Some("hello")), |_| {})
+            .await
+            .unwrap();
         assert_eq!(reply.error.map(|e| e.kind), Some("no_route".to_string()));
     }
 
@@ -506,11 +765,19 @@ mod tests {
         async fn list_models(&self) -> aai_gateway::ProviderResult<Vec<aai_gateway::ModelInfo>> {
             Ok(vec![])
         }
-        async fn chat(&self, _: &ChatRequest) -> aai_gateway::ProviderResult<aai_gateway::ChatResponse> {
+        async fn chat(
+            &self,
+            _: &ChatRequest,
+        ) -> aai_gateway::ProviderResult<aai_gateway::ChatResponse> {
             Err(ProviderError::Unsupported("stream only".into()))
         }
-        async fn chat_stream(&self, _: &ChatRequest) -> aai_gateway::ProviderResult<aai_gateway::EventStream> {
-            let first = futures::stream::iter([Ok(StreamEvent::TextDelta { text: "partial ".into() })]);
+        async fn chat_stream(
+            &self,
+            _: &ChatRequest,
+        ) -> aai_gateway::ProviderResult<aai_gateway::EventStream> {
+            let first = futures::stream::iter([Ok(StreamEvent::TextDelta {
+                text: "partial ".into(),
+            })]);
             Ok(first.chain(futures::stream::pending()).boxed())
         }
     }
@@ -530,7 +797,11 @@ mod tests {
         let core = AppCore::open_in_memory().await.unwrap();
         let a = mock_account(&core, "Slow").await;
         core.gateway.install_provider(a.id, Arc::new(Stalled));
-        let c = core.conversations().create(NewConversation::default()).await.unwrap();
+        let c = core
+            .conversations()
+            .create(NewConversation::default())
+            .await
+            .unwrap();
         let req = turn(c.id, a.id, "mock-fast", Some("go"));
         let request_id = req.request_id.clone();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -541,7 +812,9 @@ mod tests {
         wait_for_delta(&mut rx).await;
 
         // A second turn on the same conversation is refused while one is generating.
-        let busy = core.run_turn(turn(c.id, a.id, "mock-fast", Some("again")), |_| {}).await;
+        let busy = core
+            .run_turn(turn(c.id, a.id, "mock-fast", Some("again")), |_| {})
+            .await;
         assert!(matches!(busy, Err(CoreError::Conflict(_))));
 
         assert!(core.cancel_turn(&request_id));
@@ -549,7 +822,10 @@ mod tests {
         assert_eq!(message.text(), "partial ");
         let meta = message.reply.unwrap();
         assert!(meta.cancelled);
-        assert_eq!(meta.output_tokens, None, "usage of a stopped reply is unknown, not invented");
+        assert_eq!(
+            meta.output_tokens, None,
+            "usage of a stopped reply is unknown, not invented"
+        );
         assert_eq!(core.active_turns(), 0);
         assert!(!core.cancel_turn(&request_id));
     }
@@ -559,7 +835,11 @@ mod tests {
         let core = AppCore::open_in_memory().await.unwrap();
         let a = mock_account(&core, "Slow").await;
         core.gateway.install_provider(a.id, Arc::new(Stalled));
-        let c = core.conversations().create(NewConversation::default()).await.unwrap();
+        let c = core
+            .conversations()
+            .create(NewConversation::default())
+            .await
+            .unwrap();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let task = tokio::spawn({
             let (core, req) = (core.clone(), turn(c.id, a.id, "mock-fast", Some("go")));
@@ -573,23 +853,73 @@ mod tests {
         while let Ok(e) = rx.try_recv() {
             last = Some(e);
         }
-        assert!(matches!(last, Some(TurnEvent::Cancelled { reason: CancelReason::EmergencyStop, .. })));
+        assert!(matches!(
+            last,
+            Some(TurnEvent::Cancelled {
+                reason: CancelReason::EmergencyStop,
+                ..
+            })
+        ));
 
-        let blocked = core.run_turn(turn(c.id, a.id, "mock-fast", Some("more")), |_| {}).await;
+        let blocked = core
+            .run_turn(turn(c.id, a.id, "mock-fast", Some("more")), |_| {})
+            .await;
         assert!(matches!(blocked, Err(CoreError::PermissionDenied(_))));
-        assert_eq!(core.conversation_thread(c.id).await.unwrap().messages.len(), 2, "a blocked turn must not record the user message");
+        assert_eq!(
+            core.conversation_thread(c.id).await.unwrap().messages.len(),
+            2,
+            "a blocked turn must not record the user message"
+        );
     }
 
     #[tokio::test]
     async fn turns_need_an_enabled_account_a_model_and_something_to_answer() {
         let core = AppCore::open_in_memory().await.unwrap();
         let a = mock_account(&core, "Demo").await;
-        let c = core.conversations().create(NewConversation::default()).await.unwrap();
-        assert!(matches!(core.run_turn(turn(c.id, a.id, "  ", Some("hi")), |_| {}).await, Err(CoreError::Invalid(_))));
-        assert!(matches!(core.run_turn(turn(c.id, a.id, "mock-fast", None), |_| {}).await, Err(CoreError::Invalid(_))));
-        assert!(matches!(core.run_turn(turn(ConversationId::new(), a.id, "mock-fast", Some("hi")), |_| {}).await, Err(CoreError::NotFound { .. })));
-        core.gateway.update_account(a.id, aai_gateway::AccountPatch { enabled: Some(false), ..Default::default() }).await.unwrap();
-        assert!(matches!(core.run_turn(turn(c.id, a.id, "mock-fast", Some("hi")), |_| {}).await, Err(CoreError::Invalid(_))));
-        assert!(core.conversation_thread(c.id).await.unwrap().messages.is_empty());
+        let c = core
+            .conversations()
+            .create(NewConversation::default())
+            .await
+            .unwrap();
+        assert!(matches!(
+            core.run_turn(turn(c.id, a.id, "  ", Some("hi")), |_| {})
+                .await,
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            core.run_turn(turn(c.id, a.id, "mock-fast", None), |_| {})
+                .await,
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(matches!(
+            core.run_turn(
+                turn(ConversationId::new(), a.id, "mock-fast", Some("hi")),
+                |_| {}
+            )
+            .await,
+            Err(CoreError::NotFound { .. })
+        ));
+        core.gateway
+            .update_account(
+                a.id,
+                aai_gateway::AccountPatch {
+                    enabled: Some(false),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            core.run_turn(turn(c.id, a.id, "mock-fast", Some("hi")), |_| {})
+                .await,
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(
+            core.conversation_thread(c.id)
+                .await
+                .unwrap()
+                .messages
+                .is_empty()
+        );
     }
 }

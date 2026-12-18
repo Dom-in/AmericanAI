@@ -670,7 +670,9 @@ async fn a_provider_retry_after_is_carried_on_the_attempt_and_the_error() {
 async fn failures_without_a_retry_after_report_none() {
     let env = env().await;
     let (_a, provider_a) = env.mock("Account A", 1, "model-a").await;
-    provider_a.push(MockStep::Fail(ProviderError::QuotaExhausted("empty".into())));
+    provider_a.push(MockStep::Fail(ProviderError::QuotaExhausted(
+        "empty".into(),
+    )));
     let err = env.router.chat(&request(simple("hi"))).await.unwrap_err();
     assert!(err.attempts().iter().all(|a| a.retry_after_ms.is_none()));
     assert_eq!(err.retry_after(), None);

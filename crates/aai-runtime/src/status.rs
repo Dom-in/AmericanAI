@@ -39,7 +39,14 @@ impl AgentStatus {
     pub fn is_active(self) -> bool {
         matches!(
             self,
-            Self::Planning | Self::Researching | Self::Working | Self::Coding | Self::Testing | Self::Reviewing | Self::SwitchingModel | Self::Recovering
+            Self::Planning
+                | Self::Researching
+                | Self::Working
+                | Self::Coding
+                | Self::Testing
+                | Self::Reviewing
+                | Self::SwitchingModel
+                | Self::Recovering
         )
     }
 
@@ -50,7 +57,10 @@ impl AgentStatus {
 
     /// Needs a human or manager to look at it.
     pub fn needs_attention(self) -> bool {
-        matches!(self, Self::Blocked | Self::Failed | Self::WaitingForResources | Self::WaitingForApproval)
+        matches!(
+            self,
+            Self::Blocked | Self::Failed | Self::WaitingForResources | Self::WaitingForApproval
+        )
     }
 
     /// Working sub-status a model may declare for itself through `record_progress`.

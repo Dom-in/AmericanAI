@@ -8,7 +8,10 @@ use aai_tasks::{Milestone, NewProject, Project, ProjectPatch, ProjectStatus};
 use tauri::State;
 
 #[tauri::command]
-pub async fn projects_list(state: State<'_, AppState>, company_id: CompanyId) -> ApiResult<Vec<ProjectRow>> {
+pub async fn projects_list(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<Vec<ProjectRow>> {
     Ok(state.core.projects_overview(company_id).await?)
 }
 
@@ -24,17 +27,36 @@ pub async fn project_create(state: State<'_, AppState>, project: NewProject) -> 
 }
 
 #[tauri::command]
-pub async fn project_update(state: State<'_, AppState>, id: ProjectId, patch: ProjectPatch) -> ApiResult<Project> {
+pub async fn project_update(
+    state: State<'_, AppState>,
+    id: ProjectId,
+    patch: ProjectPatch,
+) -> ApiResult<Project> {
     Ok(state.core.owner_tasks().update_project(id, patch).await?)
 }
 
 /// Change a project's status. The task engine refuses `completed` while work is open.
 #[tauri::command]
-pub async fn project_set_status(state: State<'_, AppState>, id: ProjectId, status: ProjectStatus) -> ApiResult<Project> {
-    Ok(state.core.owner_tasks().set_project_status(id, status).await?)
+pub async fn project_set_status(
+    state: State<'_, AppState>,
+    id: ProjectId,
+    status: ProjectStatus,
+) -> ApiResult<Project> {
+    Ok(state
+        .core
+        .owner_tasks()
+        .set_project_status(id, status)
+        .await?)
 }
 
 #[tauri::command]
-pub async fn project_milestone_create(state: State<'_, AppState>, project_id: ProjectId, milestone: NewProjectMilestone) -> ApiResult<Milestone> {
-    Ok(state.core.add_project_milestone(project_id, milestone).await?)
+pub async fn project_milestone_create(
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+    milestone: NewProjectMilestone,
+) -> ApiResult<Milestone> {
+    Ok(state
+        .core
+        .add_project_milestone(project_id, milestone)
+        .await?)
 }

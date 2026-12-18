@@ -12,8 +12,8 @@ pub use events::EventLog;
 pub use settings::Settings;
 
 use aai_core::CoreError;
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::SqlitePool;
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
@@ -39,7 +39,10 @@ impl Db {
             .synchronous(SqliteSynchronous::Normal)
             .foreign_keys(true)
             .busy_timeout(Duration::from_secs(5));
-        let pool = SqlitePoolOptions::new().max_connections(8).connect_with(opts).await?;
+        let pool = SqlitePoolOptions::new()
+            .max_connections(8)
+            .connect_with(opts)
+            .await?;
         Self::migrate(pool).await
     }
 
@@ -118,7 +121,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("nested").join("americanai.db");
         let db = Db::open(&path).await.unwrap();
-        let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM companies").fetch_one(db.pool()).await.unwrap();
+        let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM companies")
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
         assert_eq!(n, 0);
         db.close().await;
         // Re-opening an already migrated database must be a no-op.
@@ -132,6 +138,9 @@ mod tests {
         let r = sqlx::query("INSERT INTO departments (id, company_id, name, created_at) VALUES ('d', 'missing', 'x', 'now')")
             .execute(db.pool())
             .await;
-        assert!(r.is_err(), "inserting a department for a missing company must fail");
+        assert!(
+            r.is_err(),
+            "inserting a department for a missing company must fail"
+        );
     }
 }

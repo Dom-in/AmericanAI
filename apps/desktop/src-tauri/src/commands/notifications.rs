@@ -7,8 +7,16 @@ use tauri::State;
 
 /// Unread first, then newest first.
 #[tauri::command]
-pub async fn notifications_list(state: State<'_, AppState>, unread_only: bool, limit: u32) -> ApiResult<Vec<Notification>> {
-    let filter = NotificationFilter { unread_only, limit, ..Default::default() };
+pub async fn notifications_list(
+    state: State<'_, AppState>,
+    unread_only: bool,
+    limit: u32,
+) -> ApiResult<Vec<Notification>> {
+    let filter = NotificationFilter {
+        unread_only,
+        limit,
+        ..Default::default()
+    };
     Ok(state.core.notifications.list(&filter).await?)
 }
 
@@ -18,7 +26,10 @@ pub async fn notifications_unread_count(state: State<'_, AppState>) -> ApiResult
 }
 
 #[tauri::command]
-pub async fn notification_mark_read(state: State<'_, AppState>, id: NotificationId) -> ApiResult<Notification> {
+pub async fn notification_mark_read(
+    state: State<'_, AppState>,
+    id: NotificationId,
+) -> ApiResult<Notification> {
     Ok(state.core.notifications.mark_read(id).await?)
 }
 

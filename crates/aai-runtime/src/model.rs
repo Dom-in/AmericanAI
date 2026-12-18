@@ -66,7 +66,12 @@ pub struct ModelFailure {
 
 impl ModelFailure {
     pub fn new(kind: FailureKind, code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self { kind, code: code.into(), message: message.into(), retry_after: None }
+        Self {
+            kind,
+            code: code.into(),
+            message: message.into(),
+            retry_after: None,
+        }
     }
 
     pub fn with_retry_after(mut self, retry_after: Option<Duration>) -> Self {
@@ -79,10 +84,20 @@ impl ModelFailure {
 pub trait ModelClient: Send + Sync {
     /// Choose the most suitable available model, never one in `exclude`.
     /// Returns `NoRoute` when nothing qualifies.
-    async fn select(&self, needs: &ModelNeeds, estimated_tokens: u32, exclude: &[ModelRef]) -> Result<ModelRef, ModelFailure>;
+    async fn select(
+        &self,
+        needs: &ModelNeeds,
+        estimated_tokens: u32,
+        exclude: &[ModelRef],
+    ) -> Result<ModelRef, ModelFailure>;
 
     /// Send the request through exactly this model. Implementations retry
     /// transient errors with backoff themselves, so an error returned here
     /// means retrying the same model is not currently worthwhile.
-    async fn call(&self, model: &ModelRef, req: &ChatRequest, ctx: &CallContext) -> Result<ChatResponse, ModelFailure>;
+    async fn call(
+        &self,
+        model: &ModelRef,
+        req: &ChatRequest,
+        ctx: &CallContext,
+    ) -> Result<ChatResponse, ModelFailure>;
 }

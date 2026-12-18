@@ -259,8 +259,16 @@ async fn recording_a_result_never_verifies_criteria() {
         .into_iter()
         .find(|d| d.id == "task.record_result")
         .unwrap();
-    assert!(descriptor.description.contains("merges"), "{}", descriptor.description);
-    assert!(descriptor.description.contains("cannot add verification evidence"));
+    assert!(
+        descriptor.description.contains("merges"),
+        "{}",
+        descriptor.description
+    );
+    assert!(
+        descriptor
+            .description
+            .contains("cannot add verification evidence")
+    );
 
     // Out-of-range criteria are rejected before anything is written.
     let r = fx

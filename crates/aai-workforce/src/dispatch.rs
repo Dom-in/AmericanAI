@@ -17,7 +17,9 @@
 use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_runtime::{AgentIdentity, AgentStatus, Engine, ModelNeeds, Run, StartRun};
-use aai_tasks::{FailureCategory, FailureInfo, Task, TaskResult, TaskService, TaskStatus, Transition};
+use aai_tasks::{
+    FailureCategory, FailureInfo, Task, TaskResult, TaskService, TaskStatus, Transition,
+};
 use async_trait::async_trait;
 use std::sync::Arc;
 
@@ -71,7 +73,12 @@ pub struct Dispatcher {
 
 impl Dispatcher {
     pub fn new(tasks: TaskService, engine: Engine, directory: Arc<dyn EmployeeDirectory>) -> Self {
-        Self { tasks, engine, directory, preparer: None }
+        Self {
+            tasks,
+            engine,
+            directory,
+            preparer: None,
+        }
     }
 
     pub fn with_preparer(mut self, preparer: Arc<dyn RunPreparer>) -> Self {
@@ -82,7 +89,14 @@ impl Dispatcher {
     /// The unfinished run for a task, if there is one. At most one exists:
     /// this is what stops two agents working the same task unknowingly.
     pub async fn open_run(&self, task: TaskId) -> CoreResult<Option<Run>> {
-        Ok(self.engine.store().list_for_task(task).await?.into_iter().rev().find(|r| !r.status.is_terminal()))
+        Ok(self
+            .engine
+            .store()
+            .list_for_task(task)
+            .await?
+            .into_iter()
+            .rev()
+            .find(|r| !r.status.is_terminal()))
     }
 
     /// The engine driving the runs.
@@ -99,9 +113,14 @@ impl Dispatcher {
     pub async fn work_on(&self, task_id: TaskId) -> CoreResult<WorkOutcome> {
         let task = self.tasks.get_task(task_id).await?;
         if task.status.is_terminal() {
-            return Err(CoreError::Conflict(format!("task \"{}\" is already {}", task.title, task.status)));
+            return Err(CoreError::Conflict(format!(
+                "task \"{}\" is already {}",
+                task.title, task.status
+            )));
         }
-        let assignee = task.assignee.ok_or_else(|| CoreError::Invalid(format!("task \"{}\" has no assignee", task.title)))?;
+        let assignee = task.assignee.ok_or_else(|| {
+            CoreError::Invalid(format!("task \"{}\" has no assignee", task.title))
+        })?;
 
         let (run_id, resumed) = match self.open_run(task_id).await? {
             Some(run) if run.employee_id == assignee => (run.id, true),
@@ -115,14 +134,28 @@ impl Dispatcher {
         };
         // Someone else is driving it right now: leave the task to them.
         if self.engine.is_executing(run_id) {
-            return Err(CoreError::Conflict(format!("task \"{}\" is already being worked on", task.title)));
+            return Err(CoreError::Conflict(format!(
+                "task \"{}\" is already being worked on",
+                task.title
+            )));
         }
 
         let run = self.engine.store().get(run_id).await?;
         // Still held for a person's decision: there is nothing to drive yet.
-        if run.status == AgentStatus::WaitingForApproval && !self.engine.approval_decided(&run).await? {
-            let task = if task.status == TaskStatus::Waiting { task } else { self.settle(task_id, &run).await? };
-            return Ok(WorkOutcome { task, run, model_switches: 0, resumed: true });
+        if run.status == AgentStatus::WaitingForApproval
+            && !self.engine.approval_decided(&run).await?
+        {
+            let task = if task.status == TaskStatus::Waiting {
+                task
+            } else {
+                self.settle(task_id, &run).await?
+            };
+            return Ok(WorkOutcome {
+                task,
+                run,
+                model_switches: 0,
+                resumed: true,
+            });
         }
         if let Some(p) = &self.preparer {
             p.prepare(&run).await?;
@@ -131,7 +164,10 @@ impl Dispatcher {
         // Work is about to be under way. Dependency rules are enforced here by the task engine.
         let before = task.status;
         if before != TaskStatus::InProgress
-            && let Err(e) = self.tasks.transition(task_id, Transition::to(TaskStatus::InProgress)).await
+            && let Err(e) = self
+                .tasks
+                .transition(task_id, Transition::to(TaskStatus::InProgress))
+                .await
         {
             if let Some(p) = &self.preparer {
                 p.finished(&run).await;
@@ -158,13 +194,22 @@ impl Dispatcher {
             }
         };
         let task = self.settle(task_id, &report.run).await?;
-        Ok(WorkOutcome { task, run: report.run, model_switches: report.switches.len(), resumed })
+        Ok(WorkOutcome {
+            task,
+            run: report.run,
+            model_switches: report.switches.len(),
+            resumed,
+        })
     }
 
     /// The run was not driven to a settled state: take the task out of
     /// `InProgress` again. Best effort; the original error is what is reported.
     async fn revert(&self, task_id: TaskId, before: TaskStatus, error: &CoreError) {
-        let to = if before == TaskStatus::InProgress { TaskStatus::Assigned } else { before };
+        let to = if before == TaskStatus::InProgress {
+            TaskStatus::Assigned
+        } else {
+            before
+        };
         let t = Transition::to(to).with_reason(format!("Work did not continue: {error}"));
         if let Err(revert) = self.tasks.transition(task_id, t).await {
             tracing::error!(task = %task_id, error = %revert, cause = %error, "could not take a task out of in-progress after its run failed");
@@ -184,8 +229,17 @@ impl Dispatcher {
                 company_id: Some(task.company),
                 task_id: Some(task.id),
                 objective: objective(task),
-                identity: AgentIdentity { name: profile.name, title: profile.title, instructions: profile.instructions },
-                needs: ModelNeeds { tools: profile.uses_tools, vision: profile.needs_vision, task_kind: task.spec.kind.clone(), policy: profile.model_policy },
+                identity: AgentIdentity {
+                    name: profile.name,
+                    title: profile.title,
+                    instructions: profile.instructions,
+                },
+                needs: ModelNeeds {
+                    tools: profile.uses_tools,
+                    vision: profile.needs_vision,
+                    task_kind: task.spec.kind.clone(),
+                    policy: profile.model_policy,
+                },
             })
             .await?;
         Ok(run.id)
@@ -197,36 +251,81 @@ impl Dispatcher {
         match run.status {
             AgentStatus::Completed => {
                 let task = self.tasks.get_task(task_id).await?;
-                let result = TaskResult { summary: run.state.result.clone().unwrap_or_default(), ..task.result.clone().unwrap_or_default() };
+                let result = TaskResult {
+                    summary: run.state.result.clone().unwrap_or_default(),
+                    ..task.result.clone().unwrap_or_default()
+                };
                 if task.spec.acceptance_criteria.is_empty() {
                     Ok(self.tasks.complete(task_id, result).await?.task)
                 } else {
                     // The agent's own report is not verification.
                     self.tasks.record_result(task_id, result).await?;
-                    let t = Transition::to(TaskStatus::Reviewing).with_reason("Work finished; awaiting verification of acceptance criteria");
+                    let t = Transition::to(TaskStatus::Reviewing)
+                        .with_reason("Work finished; awaiting verification of acceptance criteria");
                     Ok(self.tasks.transition(task_id, t).await?.task)
                 }
             }
             AgentStatus::Failed => {
-                let info = FailureInfo { category: FailureCategory::Unknown, message: reason.unwrap_or_else(|| "the agent run failed".into()) };
+                let info = FailureInfo {
+                    category: FailureCategory::Unknown,
+                    message: reason.unwrap_or_else(|| "the agent run failed".into()),
+                };
                 Ok(self.tasks.fail(task_id, info).await?.task)
             }
-            AgentStatus::Blocked => self.hold(task_id, TaskStatus::Blocked, reason.unwrap_or_else(|| "the agent reported a blocker".into())).await,
+            AgentStatus::Blocked => {
+                self.hold(
+                    task_id,
+                    TaskStatus::Blocked,
+                    reason.unwrap_or_else(|| "the agent reported a blocker".into()),
+                )
+                .await
+            }
             AgentStatus::WaitingForResources => {
-                self.hold(task_id, TaskStatus::Waiting, format!("Waiting for an available model: {}", reason.unwrap_or_default())).await
+                self.hold(
+                    task_id,
+                    TaskStatus::Waiting,
+                    format!(
+                        "Waiting for an available model: {}",
+                        reason.unwrap_or_default()
+                    ),
+                )
+                .await
             }
             AgentStatus::WaitingForApproval => {
-                let what = run.state.awaiting_approval.as_ref().map(|a| format!("`{}`", a.tool)).unwrap_or_else(|| "an action".into());
-                self.hold(task_id, TaskStatus::Waiting, format!("Waiting for a person to approve {what}")).await
+                let what = run
+                    .state
+                    .awaiting_approval
+                    .as_ref()
+                    .map(|a| format!("`{}`", a.tool))
+                    .unwrap_or_else(|| "an action".into());
+                self.hold(
+                    task_id,
+                    TaskStatus::Waiting,
+                    format!("Waiting for a person to approve {what}"),
+                )
+                .await
             }
-            AgentStatus::Paused => self.hold(task_id, TaskStatus::Waiting, format!("Paused: {}", reason.unwrap_or_default())).await,
+            AgentStatus::Paused => {
+                self.hold(
+                    task_id,
+                    TaskStatus::Waiting,
+                    format!("Paused: {}", reason.unwrap_or_default()),
+                )
+                .await
+            }
             // Any other status means the engine returned mid-flight, which it does not do.
-            other => Err(CoreError::Internal(format!("run ended in unexpected status {other:?}"))),
+            other => Err(CoreError::Internal(format!(
+                "run ended in unexpected status {other:?}"
+            ))),
         }
     }
 
     async fn hold(&self, task_id: TaskId, status: TaskStatus, reason: String) -> CoreResult<Task> {
-        Ok(self.tasks.transition(task_id, Transition::to(status).with_reason(reason)).await?.task)
+        Ok(self
+            .tasks
+            .transition(task_id, Transition::to(status).with_reason(reason))
+            .await?
+            .task)
     }
 }
 

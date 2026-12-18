@@ -9,7 +9,10 @@
 //!   report is always persisted before another model takes over.
 
 use aai_core::id::AccountId;
-use aai_gateway::{CallContext, ChatRequest, ChatResponse, FailureClass, Gateway, GatewayError, Message, ProviderError, ToolSpec};
+use aai_gateway::{
+    CallContext, ChatRequest, ChatResponse, FailureClass, Gateway, GatewayError, Message,
+    ProviderError, ToolSpec,
+};
 use aai_router::{Capability, Complexity, ModelPreferences, Objective, Router, RoutingRequest};
 use aai_runtime::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 use async_trait::async_trait;
@@ -55,7 +58,12 @@ pub struct RetryConfig {
 
 impl Default for RetryConfig {
     fn default() -> Self {
-        Self { max_retries: 2, base_delay: Duration::from_millis(750), max_delay: Duration::from_secs(8), max_retry_after: Duration::from_secs(15) }
+        Self {
+            max_retries: 2,
+            base_delay: Duration::from_millis(750),
+            max_delay: Duration::from_secs(8),
+            max_retry_after: Duration::from_secs(15),
+        }
     }
 }
 
@@ -75,7 +83,13 @@ pub struct RoutedModels {
 impl RoutedModels {
     pub fn new(db: &aai_storage::Db, router: Router) -> Self {
         let gateway = router.gateway().clone();
-        Self { db: db.clone(), router, gateway, stats: aai_router::StatsRepo::new(db.pool().clone()), retry: RetryConfig::default() }
+        Self {
+            db: db.clone(),
+            router,
+            gateway,
+            stats: aai_router::StatsRepo::new(db.pool().clone()),
+            retry: RetryConfig::default(),
+        }
     }
 
     pub fn with_retry(mut self, retry: RetryConfig) -> Self {
@@ -87,8 +101,13 @@ impl RoutedModels {
         let mut policy: AgentModelPolicy = if needs.policy.is_null() {
             AgentModelPolicy::default()
         } else {
-            serde_json::from_value(needs.policy.clone())
-                .map_err(|e| ModelFailure::new(FailureKind::Fatal, "invalid_policy", format!("the agent's model policy is invalid: {e}")))?
+            serde_json::from_value(needs.policy.clone()).map_err(|e| {
+                ModelFailure::new(
+                    FailureKind::Fatal,
+                    "invalid_policy",
+                    format!("the agent's model policy is invalid: {e}"),
+                )
+            })?
         };
         if policy.fallback_order.is_empty() {
             policy.fallback_order = default_fallback_order(&self.db).await?;
@@ -96,20 +115,37 @@ impl RoutedModels {
         Ok(policy)
     }
 
-    async fn routing_request(&self, needs: &ModelNeeds, policy: &AgentModelPolicy) -> Result<RoutingRequest, ModelFailure> {
+    async fn routing_request(
+        &self,
+        needs: &ModelNeeds,
+        policy: &AgentModelPolicy,
+    ) -> Result<RoutingRequest, ModelFailure> {
         // The router derives requirements from the request shape. Context size
         // is deliberately not constrained here: the runtime fits the transcript
         // to whichever model is chosen.
-        let mut chat = ChatRequest { messages: vec![Message::user("")], ..Default::default() };
+        let mut chat = ChatRequest {
+            messages: vec![Message::user("")],
+            ..Default::default()
+        };
         if needs.tools {
-            chat.tools = vec![ToolSpec { name: "tool".into(), description: String::new(), input_schema: serde_json::json!({"type": "object"}) }];
+            chat.tools = vec![ToolSpec {
+                name: "tool".into(),
+                description: String::new(),
+                input_schema: serde_json::json!({"type": "object"}),
+            }];
         }
-        let mut req = RoutingRequest::new(chat, needs.task_kind.clone().unwrap_or_else(|| "general".into())).with_preferences(policy.preferences.clone());
+        let mut req = RoutingRequest::new(
+            chat,
+            needs.task_kind.clone().unwrap_or_else(|| "general".into()),
+        )
+        .with_preferences(policy.preferences.clone());
         if needs.vision {
             req = req.require(Capability::Vision);
         }
         if let Some(id) = &policy.policy_id {
-            req = self.router.apply_policy(id, req).await.map_err(|e| ModelFailure::new(FailureKind::Fatal, "invalid_policy", e.to_string()))?;
+            req = self.router.apply_policy(id, req).await.map_err(|e| {
+                ModelFailure::new(FailureKind::Fatal, "invalid_policy", e.to_string())
+            })?;
         }
         if let Some(o) = policy.objective {
             req = req.with_objective(o);
@@ -122,39 +158,70 @@ impl RoutedModels {
 }
 
 /// The owner's default fallback chain (empty when none is set).
-pub async fn default_fallback_order(db: &aai_storage::Db) -> Result<Vec<FallbackEntry>, ModelFailure> {
+pub async fn default_fallback_order(
+    db: &aai_storage::Db,
+) -> Result<Vec<FallbackEntry>, ModelFailure> {
     db.settings()
         .get::<Vec<FallbackEntry>>(DEFAULT_FALLBACK_ORDER_KEY)
         .await
         .map(Option::unwrap_or_default)
-        .map_err(|e| ModelFailure::new(FailureKind::Fatal, "invalid_policy", format!("the default fallback order could not be read: {e}")))
+        .map_err(|e| {
+            ModelFailure::new(
+                FailureKind::Fatal,
+                "invalid_policy",
+                format!("the default fallback order could not be read: {e}"),
+            )
+        })
 }
 
 /// Save the owner's default fallback chain. An empty list removes it.
-pub async fn set_default_fallback_order(db: &aai_storage::Db, order: &[FallbackEntry]) -> Result<(), aai_storage::StorageError> {
+pub async fn set_default_fallback_order(
+    db: &aai_storage::Db,
+    order: &[FallbackEntry],
+) -> Result<(), aai_storage::StorageError> {
     db.settings().set(DEFAULT_FALLBACK_ORDER_KEY, &order).await
 }
 
 fn position(order: &[FallbackEntry], account: AccountId, model: &str) -> Option<usize> {
-    order.iter().position(|e| e.account_id == account && e.model_id.as_deref().is_none_or(|m| m == model))
+    order
+        .iter()
+        .position(|e| e.account_id == account && e.model_id.as_deref().is_none_or(|m| m == model))
 }
 
 #[async_trait]
 impl ModelClient for RoutedModels {
-    async fn select(&self, needs: &ModelNeeds, _estimated_tokens: u32, exclude: &[ModelRef]) -> Result<ModelRef, ModelFailure> {
+    async fn select(
+        &self,
+        needs: &ModelNeeds,
+        _estimated_tokens: u32,
+        exclude: &[ModelRef],
+    ) -> Result<ModelRef, ModelFailure> {
         let policy = self.policy(needs).await?;
         let req = self.routing_request(needs, &policy).await?;
-        let explanation = self.router.explain(&req).await.map_err(|e| ModelFailure::new(FailureKind::NoRoute, "no_route", e.to_string()))?;
+        let explanation = self
+            .router
+            .explain(&req)
+            .await
+            .map_err(|e| ModelFailure::new(FailureKind::NoRoute, "no_route", e.to_string()))?;
 
         let mut candidates: Vec<_> = explanation
             .candidates
             .iter()
-            .filter(|c| !exclude.iter().any(|x| x.account_id == c.account_id && x.model_id == c.model_id))
-            .filter(|c| !policy.only_listed || position(&policy.fallback_order, c.account_id, &c.model_id).is_some())
+            .filter(|c| {
+                !exclude
+                    .iter()
+                    .any(|x| x.account_id == c.account_id && x.model_id == c.model_id)
+            })
+            .filter(|c| {
+                !policy.only_listed
+                    || position(&policy.fallback_order, c.account_id, &c.model_id).is_some()
+            })
             .collect();
         // The owner's explicit order outranks the router's score. Sorting is
         // stable, so unlisted models keep the router's ranking after the listed ones.
-        candidates.sort_by_key(|c| position(&policy.fallback_order, c.account_id, &c.model_id).unwrap_or(usize::MAX));
+        candidates.sort_by_key(|c| {
+            position(&policy.fallback_order, c.account_id, &c.model_id).unwrap_or(usize::MAX)
+        });
 
         match candidates.first() {
             Some(c) => Ok(ModelRef {
@@ -167,14 +234,22 @@ impl ModelClient for RoutedModels {
                 let why = if explanation.candidates.is_empty() {
                     explanation.summary
                 } else {
-                    format!("every suitable model has already failed for this task ({} tried)", exclude.len())
+                    format!(
+                        "every suitable model has already failed for this task ({} tried)",
+                        exclude.len()
+                    )
                 };
                 Err(ModelFailure::new(FailureKind::NoRoute, "no_route", why))
             }
         }
     }
 
-    async fn call(&self, model: &ModelRef, req: &ChatRequest, ctx: &CallContext) -> Result<ChatResponse, ModelFailure> {
+    async fn call(
+        &self,
+        model: &ModelRef,
+        req: &ChatRequest,
+        ctx: &CallContext,
+    ) -> Result<ChatResponse, ModelFailure> {
         let mut req = req.clone();
         req.model = model.model_id.clone();
         let rref = aai_router::ModelRef::new(model.account_id, model.model_id.clone());
@@ -200,14 +275,33 @@ impl ModelClient for RoutedModels {
                 }
                 Err(GatewayError::Provider(e)) => e,
                 Err(GatewayError::AccountNotFound(_)) => {
-                    return Err(ModelFailure::new(FailureKind::AccountUnavailable, "account_missing", "this account is no longer connected"));
+                    return Err(ModelFailure::new(
+                        FailureKind::AccountUnavailable,
+                        "account_missing",
+                        "this account is no longer connected",
+                    ));
                 }
-                Err(other) => return Err(ModelFailure::new(FailureKind::AccountUnavailable, "gateway", other.to_string())),
+                Err(other) => {
+                    return Err(ModelFailure::new(
+                        FailureKind::AccountUnavailable,
+                        "gateway",
+                        other.to_string(),
+                    ));
+                }
             };
 
             let class = error.class();
-            if matches!(class, FailureClass::Transient | FailureClass::ModelIncompatible) {
-                let outcome = aai_router::RequestOutcome { success: false, latency_ms, input_tokens: None, output_tokens: None, cost_usd: None };
+            if matches!(
+                class,
+                FailureClass::Transient | FailureClass::ModelIncompatible
+            ) {
+                let outcome = aai_router::RequestOutcome {
+                    success: false,
+                    latency_ms,
+                    input_tokens: None,
+                    output_tokens: None,
+                    cost_usd: None,
+                };
                 if let Err(e) = self.stats.record_request(&rref, &task_kind, &outcome).await {
                     tracing::error!(error = %e, "failed to record model statistics");
                 }
@@ -219,7 +313,8 @@ impl ModelClient for RoutedModels {
                 FailureClass::Fatal => FailureKind::Fatal,
             };
             // A provider's retry-after travels with the failure, so the run can wait exactly that long.
-            let failure = ModelFailure::new(kind, error.kind(), error.to_string()).with_retry_after(error.retry_after());
+            let failure = ModelFailure::new(kind, error.kind(), error.to_string())
+                .with_retry_after(error.retry_after());
             if class != FailureClass::Transient || attempt >= self.retry.max_retries {
                 return Err(failure);
             }
@@ -227,9 +322,15 @@ impl ModelClient for RoutedModels {
             // switching. A long provider-requested wait is not worth holding the
             // agent for; let the runtime move the work instead.
             let delay = match error {
-                ProviderError::RateLimited { retry_after: Some(d) } if d > self.retry.max_retry_after => return Err(failure),
-                ProviderError::RateLimited { retry_after: Some(d) } => d,
-                _ => (self.retry.base_delay * 2u32.saturating_pow(attempt)).min(self.retry.max_delay),
+                ProviderError::RateLimited {
+                    retry_after: Some(d),
+                } if d > self.retry.max_retry_after => return Err(failure),
+                ProviderError::RateLimited {
+                    retry_after: Some(d),
+                } => d,
+                _ => {
+                    (self.retry.base_delay * 2u32.saturating_pow(attempt)).min(self.retry.max_delay)
+                }
             };
             attempt += 1;
             if !delay.is_zero() {

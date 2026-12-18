@@ -5,8 +5,8 @@ use crate::state::AppState;
 use aai_app::TaskView;
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId, ProjectId, TaskId};
 use aai_tasks::{
-    Board, ColumnKey, MoveOutcome, NewTask, Priority, ProposedAssignment, Task, TaskCategory, TaskFilter, TaskPatch, TaskSpec, Transition,
-    TransitionOutcome,
+    Board, ColumnKey, MoveOutcome, NewTask, Priority, ProposedAssignment, Task, TaskCategory,
+    TaskFilter, TaskPatch, TaskSpec, Transition, TransitionOutcome,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer};
@@ -19,7 +19,11 @@ pub async fn tasks_list(state: State<'_, AppState>, filter: TaskFilter) -> ApiRe
 
 /// The Kanban board: every column with its tasks in manual order.
 #[tauri::command]
-pub async fn task_board(state: State<'_, AppState>, company_id: CompanyId, project_id: Option<ProjectId>) -> ApiResult<Board> {
+pub async fn task_board(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    project_id: Option<ProjectId>,
+) -> ApiResult<Board> {
     Ok(state.core.tasks.board(company_id, project_id).await?)
 }
 
@@ -51,7 +55,9 @@ pub struct TaskPatchInput {
     pub responsible_manager: Option<Option<EmployeeId>>,
 }
 
-fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
+fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
     Option::<T>::deserialize(d).map(Some)
 }
 
@@ -72,19 +78,35 @@ impl From<TaskPatchInput> for TaskPatch {
 }
 
 #[tauri::command]
-pub async fn task_update(state: State<'_, AppState>, id: TaskId, patch: TaskPatchInput) -> ApiResult<Task> {
-    Ok(state.core.owner_tasks().update_task(id, patch.into()).await?)
+pub async fn task_update(
+    state: State<'_, AppState>,
+    id: TaskId,
+    patch: TaskPatchInput,
+) -> ApiResult<Task> {
+    Ok(state
+        .core
+        .owner_tasks()
+        .update_task(id, patch.into())
+        .await?)
 }
 
 /// Request a status change. The task engine enforces every rule and refuses with its reason.
 #[tauri::command]
-pub async fn task_transition(state: State<'_, AppState>, id: TaskId, transition: Transition) -> ApiResult<TransitionOutcome> {
+pub async fn task_transition(
+    state: State<'_, AppState>,
+    id: TaskId,
+    transition: Transition,
+) -> ApiResult<TransitionOutcome> {
     Ok(state.core.owner_tasks().transition(id, transition).await?)
 }
 
 /// Assign a task. `employee_id: null` removes its assignee.
 #[tauri::command]
-pub async fn task_assign(state: State<'_, AppState>, id: TaskId, employee_id: Option<EmployeeId>) -> ApiResult<Task> {
+pub async fn task_assign(
+    state: State<'_, AppState>,
+    id: TaskId,
+    employee_id: Option<EmployeeId>,
+) -> ApiResult<Task> {
     let tasks = state.core.owner_tasks();
     Ok(match employee_id {
         Some(e) => tasks.assign(id, e).await?,
@@ -93,26 +115,51 @@ pub async fn task_assign(state: State<'_, AppState>, id: TaskId, employee_id: Op
 }
 
 #[tauri::command]
-pub async fn task_add_dependency(state: State<'_, AppState>, id: TaskId, depends_on: TaskId) -> ApiResult<Task> {
-    Ok(state.core.owner_tasks().add_dependency(id, depends_on).await?)
+pub async fn task_add_dependency(
+    state: State<'_, AppState>,
+    id: TaskId,
+    depends_on: TaskId,
+) -> ApiResult<Task> {
+    Ok(state
+        .core
+        .owner_tasks()
+        .add_dependency(id, depends_on)
+        .await?)
 }
 
 #[tauri::command]
-pub async fn task_remove_dependency(state: State<'_, AppState>, id: TaskId, depends_on: TaskId) -> ApiResult<Task> {
-    Ok(state.core.owner_tasks().remove_dependency(id, depends_on).await?)
+pub async fn task_remove_dependency(
+    state: State<'_, AppState>,
+    id: TaskId,
+    depends_on: TaskId,
+) -> ApiResult<Task> {
+    Ok(state
+        .core
+        .owner_tasks()
+        .remove_dependency(id, depends_on)
+        .await?)
 }
 
 /// Move a task to a board column. A refusal comes back as data (with its
 /// reason); a move that would interrupt a working employee is only applied
 /// when `interrupt` is true, after the run has been stopped.
 #[tauri::command]
-pub async fn task_move(state: State<'_, AppState>, id: TaskId, column: ColumnKey, interrupt: bool) -> ApiResult<MoveOutcome> {
+pub async fn task_move(
+    state: State<'_, AppState>,
+    id: TaskId,
+    column: ColumnKey,
+    interrupt: bool,
+) -> ApiResult<MoveOutcome> {
     Ok(state.core.board_move(id, column, interrupt).await?)
 }
 
 /// The scheduler's proposals for Ready, unassigned tasks. Read-only.
 #[tauri::command]
-pub async fn assignment_proposals(state: State<'_, AppState>, company_id: CompanyId, limit: usize) -> ApiResult<Vec<ProposedAssignment>> {
+pub async fn assignment_proposals(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    limit: usize,
+) -> ApiResult<Vec<ProposedAssignment>> {
     Ok(state.core.assignment_proposals(company_id, limit).await?)
 }
 

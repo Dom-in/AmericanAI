@@ -28,7 +28,9 @@ pub struct KeyringStore {
 
 impl KeyringStore {
     pub fn new(service: impl Into<String>) -> Self {
-        Self { service: service.into() }
+        Self {
+            service: service.into(),
+        }
     }
 
     fn entry(&self, reference: &str) -> Result<keyring::Entry, SecretError> {
@@ -46,7 +48,9 @@ impl SecretStore for KeyringStore {
     }
 
     fn set(&self, reference: &str, secret: &str) -> Result<(), SecretError> {
-        self.entry(reference)?.set_password(secret).map_err(|e| SecretError::Store(e.to_string()))
+        self.entry(reference)?
+            .set_password(secret)
+            .map_err(|e| SecretError::Store(e.to_string()))
     }
 
     fn delete(&self, reference: &str) -> Result<(), SecretError> {

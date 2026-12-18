@@ -7,7 +7,7 @@
 use aai_core::id::{AccountId, MessageId};
 use aai_gateway::{ContentPart, InfoSource, ProviderKind, Role, StopReason};
 use aai_storage::sqlx::{self, Row, SqlitePool};
-use aai_storage::{parse_ts, ts, StorageError};
+use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -119,7 +119,13 @@ impl ConversationMessage {
     pub fn text(&self) -> String {
         self.content
             .iter()
-            .filter_map(|p| if let ContentPart::Text { text } = p { Some(text.as_str()) } else { None })
+            .filter_map(|p| {
+                if let ContentPart::Text { text } = p {
+                    Some(text.as_str())
+                } else {
+                    None
+                }
+            })
             .collect()
     }
 
@@ -141,7 +147,11 @@ pub struct ConversationThread {
 
 /// Derive a list title from the first user message: first non-empty line, whitespace collapsed.
 pub fn title_from(text: &str) -> String {
-    let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or_default();
     let collapsed = line.split_whitespace().collect::<Vec<_>>().join(" ");
     if collapsed.is_empty() {
         return DEFAULT_TITLE.to_string();
@@ -158,7 +168,8 @@ pub struct ConversationStore {
     pool: SqlitePool,
 }
 
-const CONV_SELECT: &str = "SELECT c.id, c.title, c.system_prompt, c.account_id, c.model_id, c.created_at, c.updated_at,
+const CONV_SELECT: &str =
+    "SELECT c.id, c.title, c.system_prompt, c.account_id, c.model_id, c.created_at, c.updated_at,
     (SELECT COUNT(*) FROM conversation_messages m WHERE m.conversation_id = c.id) AS message_count
     FROM conversations c";
 
@@ -171,7 +182,11 @@ impl ConversationStore {
         let now = aai_core::now();
         let c = Conversation {
             id: ConversationId::new(),
-            title: new.title.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| DEFAULT_TITLE.to_string()),
+            title: new
+                .title
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .unwrap_or_else(|| DEFAULT_TITLE.to_string()),
             system_prompt: new.system_prompt.filter(|s| !s.trim().is_empty()),
             account_id: new.account_id,
             model_id: new.model_id.filter(|m| !m.trim().is_empty()),
@@ -202,18 +217,28 @@ impl ConversationStore {
 
     /// Most recently active first.
     pub async fn list(&self) -> Result<Vec<Conversation>, StorageError> {
-        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("{CONV_SELECT} ORDER BY c.updated_at DESC, c.id DESC")))
-            .fetch_all(&self.pool)
-            .await?;
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "{CONV_SELECT} ORDER BY c.updated_at DESC, c.id DESC"
+        )))
+        .fetch_all(&self.pool)
+        .await?;
         rows.iter().map(conversation_from).collect()
     }
 
     pub async fn rename(&self, id: ConversationId, title: &str) -> Result<bool, StorageError> {
-        let r = sqlx::query("UPDATE conversations SET title = ? WHERE id = ?").bind(title).bind(id.to_string()).execute(&self.pool).await?;
+        let r = sqlx::query("UPDATE conversations SET title = ? WHERE id = ?")
+            .bind(title)
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await?;
         Ok(r.rows_affected() > 0)
     }
 
-    pub async fn set_system_prompt(&self, id: ConversationId, prompt: Option<&str>) -> Result<bool, StorageError> {
+    pub async fn set_system_prompt(
+        &self,
+        id: ConversationId,
+        prompt: Option<&str>,
+    ) -> Result<bool, StorageError> {
         let r = sqlx::query("UPDATE conversations SET system_prompt = ? WHERE id = ?")
             .bind(prompt)
             .bind(id.to_string())
@@ -223,7 +248,12 @@ impl ConversationStore {
     }
 
     /// Record which account/model the next turn should use.
-    pub async fn set_model(&self, id: ConversationId, account: AccountId, model_id: &str) -> Result<bool, StorageError> {
+    pub async fn set_model(
+        &self,
+        id: ConversationId,
+        account: AccountId,
+        model_id: &str,
+    ) -> Result<bool, StorageError> {
         let r = sqlx::query("UPDATE conversations SET account_id = ?, model_id = ? WHERE id = ?")
             .bind(account.to_string())
             .bind(model_id)
@@ -234,11 +264,17 @@ impl ConversationStore {
     }
 
     pub async fn delete(&self, id: ConversationId) -> Result<bool, StorageError> {
-        let r = sqlx::query("DELETE FROM conversations WHERE id = ?").bind(id.to_string()).execute(&self.pool).await?;
+        let r = sqlx::query("DELETE FROM conversations WHERE id = ?")
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await?;
         Ok(r.rows_affected() > 0)
     }
 
-    pub async fn messages(&self, id: ConversationId) -> Result<Vec<ConversationMessage>, StorageError> {
+    pub async fn messages(
+        &self,
+        id: ConversationId,
+    ) -> Result<Vec<ConversationMessage>, StorageError> {
         let rows = sqlx::query(
             "SELECT id, conversation_id, seq, role, content, reply, error, created_at FROM conversation_messages
              WHERE conversation_id = ? ORDER BY seq",
@@ -263,11 +299,22 @@ impl ConversationStore {
         // "database is locked" when another connection writes in between (the busy timeout
         // does not apply to a lock upgrade), which a busy event log makes likely.
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        let (seq,): (i64,) = sqlx::query_as("SELECT COALESCE(MAX(seq), 0) + 1 FROM conversation_messages WHERE conversation_id = ?")
-            .bind(id.to_string())
-            .fetch_one(&mut *tx)
-            .await?;
-        let msg = ConversationMessage { id: MessageId::new(), conversation_id: id, seq, role, content, created_at: now, reply, error };
+        let (seq,): (i64,) = sqlx::query_as(
+            "SELECT COALESCE(MAX(seq), 0) + 1 FROM conversation_messages WHERE conversation_id = ?",
+        )
+        .bind(id.to_string())
+        .fetch_one(&mut *tx)
+        .await?;
+        let msg = ConversationMessage {
+            id: MessageId::new(),
+            conversation_id: id,
+            seq,
+            role,
+            content,
+            created_at: now,
+            reply,
+            error,
+        };
         sqlx::query("INSERT INTO conversation_messages (id, conversation_id, seq, role, content, reply, error, created_at) VALUES (?,?,?,?,?,?,?,?)")
             .bind(msg.id.to_string())
             .bind(id.to_string())
@@ -279,7 +326,11 @@ impl ConversationStore {
             .bind(ts(now))
             .execute(&mut *tx)
             .await?;
-        sqlx::query("UPDATE conversations SET updated_at = ? WHERE id = ?").bind(ts(now)).bind(id.to_string()).execute(&mut *tx).await?;
+        sqlx::query("UPDATE conversations SET updated_at = ? WHERE id = ?")
+            .bind(ts(now))
+            .bind(id.to_string())
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
         Ok(msg)
     }
@@ -299,17 +350,27 @@ impl ConversationStore {
 }
 
 fn enum_str<T: Serialize>(v: &T) -> Result<String, StorageError> {
-    Ok(serde_json::to_value(v)?.as_str().unwrap_or_default().to_string())
+    Ok(serde_json::to_value(v)?
+        .as_str()
+        .unwrap_or_default()
+        .to_string())
 }
 
 fn conversation_from(r: &sqlx::sqlite::SqliteRow) -> Result<Conversation, StorageError> {
     let id: String = r.get("id");
     let account: Option<String> = r.get("account_id");
     Ok(Conversation {
-        id: id.parse().map_err(|_| StorageError::Corrupt(format!("conversation id {id}")))?,
+        id: id
+            .parse()
+            .map_err(|_| StorageError::Corrupt(format!("conversation id {id}")))?,
         title: r.get("title"),
         system_prompt: r.get("system_prompt"),
-        account_id: account.map(|a| a.parse().map_err(|_| StorageError::Corrupt(format!("account id {a}")))).transpose()?,
+        account_id: account
+            .map(|a| {
+                a.parse()
+                    .map_err(|_| StorageError::Corrupt(format!("account id {a}")))
+            })
+            .transpose()?,
         model_id: r.get("model_id"),
         created_at: parse_ts(r.get("created_at"))?,
         updated_at: parse_ts(r.get("updated_at"))?,
@@ -324,8 +385,12 @@ fn message_from(r: &sqlx::sqlite::SqliteRow) -> Result<ConversationMessage, Stor
     let reply: Option<String> = r.get("reply");
     let error: Option<String> = r.get("error");
     Ok(ConversationMessage {
-        id: id.parse().map_err(|_| StorageError::Corrupt(format!("message id {id}")))?,
-        conversation_id: conv.parse().map_err(|_| StorageError::Corrupt(format!("conversation id {conv}")))?,
+        id: id
+            .parse()
+            .map_err(|_| StorageError::Corrupt(format!("message id {id}")))?,
+        conversation_id: conv
+            .parse()
+            .map_err(|_| StorageError::Corrupt(format!("conversation id {conv}")))?,
         seq: r.get("seq"),
         role: serde_json::from_value(serde_json::Value::String(role))?,
         content: serde_json::from_str(r.get("content"))?,
@@ -350,10 +415,19 @@ mod tests {
         let store = ConversationStore::new(db.pool().clone());
         let c = store.create(NewConversation::default()).await.unwrap();
         assert_eq!(c.title, DEFAULT_TITLE);
-        store.append(c.id, Role::User, text("one"), None, None).await.unwrap();
-        store.append(c.id, Role::Assistant, text("two"), None, None).await.unwrap();
+        store
+            .append(c.id, Role::User, text("one"), None, None)
+            .await
+            .unwrap();
+        store
+            .append(c.id, Role::Assistant, text("two"), None, None)
+            .await
+            .unwrap();
         let msgs = store.messages(c.id).await.unwrap();
-        assert_eq!(msgs.iter().map(|m| (m.seq, m.text())).collect::<Vec<_>>(), vec![(1, "one".to_string()), (2, "two".to_string())]);
+        assert_eq!(
+            msgs.iter().map(|m| (m.seq, m.text())).collect::<Vec<_>>(),
+            vec![(1, "one".to_string()), (2, "two".to_string())]
+        );
         assert_eq!(store.get(c.id).await.unwrap().unwrap().message_count, 2);
         assert!(store.delete(c.id).await.unwrap());
         assert!(store.messages(c.id).await.unwrap().is_empty());
@@ -370,13 +444,23 @@ mod tests {
         let tasks: Vec<_> = (0..24)
             .map(|i| {
                 let store = store.clone();
-                tokio::spawn(async move { store.append(c.id, Role::User, text(&format!("m{i}")), None, None).await })
+                tokio::spawn(async move {
+                    store
+                        .append(c.id, Role::User, text(&format!("m{i}")), None, None)
+                        .await
+                })
             })
             .collect();
         for t in tasks {
             t.await.unwrap().unwrap();
         }
-        let seqs: Vec<i64> = store.messages(c.id).await.unwrap().iter().map(|m| m.seq).collect();
+        let seqs: Vec<i64> = store
+            .messages(c.id)
+            .await
+            .unwrap()
+            .iter()
+            .map(|m| m.seq)
+            .collect();
         assert_eq!(seqs, (1..=24).collect::<Vec<i64>>());
     }
 
@@ -385,11 +469,28 @@ mod tests {
         let db = Db::open_in_memory().await.unwrap();
         let store = ConversationStore::new(db.pool().clone());
         let c = store.create(NewConversation::default()).await.unwrap();
-        store.append(c.id, Role::User, text("q1"), None, None).await.unwrap();
-        store.append(c.id, Role::Assistant, text("a1"), None, None).await.unwrap();
-        store.append(c.id, Role::User, text("q2"), None, None).await.unwrap();
-        let failed = TurnError { kind: "auth".into(), class: "account_unavailable".into(), message: "bad key".into(), retry_after_secs: None };
-        store.append(c.id, Role::Assistant, vec![], None, Some(failed)).await.unwrap();
+        store
+            .append(c.id, Role::User, text("q1"), None, None)
+            .await
+            .unwrap();
+        store
+            .append(c.id, Role::Assistant, text("a1"), None, None)
+            .await
+            .unwrap();
+        store
+            .append(c.id, Role::User, text("q2"), None, None)
+            .await
+            .unwrap();
+        let failed = TurnError {
+            kind: "auth".into(),
+            class: "account_unavailable".into(),
+            message: "bad key".into(),
+            retry_after_secs: None,
+        };
+        store
+            .append(c.id, Role::Assistant, vec![], None, Some(failed))
+            .await
+            .unwrap();
         assert_eq!(store.trim_trailing_replies(c.id).await.unwrap(), 1);
         let msgs = store.messages(c.id).await.unwrap();
         assert_eq!(msgs.len(), 3);
@@ -398,7 +499,10 @@ mod tests {
 
     #[test]
     fn titles_are_single_line_and_bounded() {
-        assert_eq!(title_from("  \n  Plan the   launch\nsecond line"), "Plan the launch");
+        assert_eq!(
+            title_from("  \n  Plan the   launch\nsecond line"),
+            "Plan the launch"
+        );
         assert_eq!(title_from("   "), DEFAULT_TITLE);
         let long = "é".repeat(200);
         let t = title_from(&long);
@@ -419,8 +523,25 @@ mod tests {
             error: None,
         };
         assert!(base.is_sendable());
-        assert!(!ConversationMessage { content: vec![], ..base.clone() }.is_sendable());
-        let err = TurnError { kind: "network".into(), class: "transient".into(), message: "x".into(), retry_after_secs: None };
-        assert!(!ConversationMessage { error: Some(err), ..base }.is_sendable());
+        assert!(
+            !ConversationMessage {
+                content: vec![],
+                ..base.clone()
+            }
+            .is_sendable()
+        );
+        let err = TurnError {
+            kind: "network".into(),
+            class: "transient".into(),
+            message: "x".into(),
+            retry_after_secs: None,
+        };
+        assert!(
+            !ConversationMessage {
+                error: Some(err),
+                ..base
+            }
+            .is_sendable()
+        );
     }
 }

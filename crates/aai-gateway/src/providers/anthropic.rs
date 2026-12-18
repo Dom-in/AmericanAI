@@ -7,7 +7,7 @@ use crate::sse::sse_events;
 use crate::types::*;
 use async_trait::async_trait;
 use futures::StreamExt;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const API_VERSION: &str = "2023-06-01";
 /// Anthropic requires max_tokens; used when the caller sets none.
@@ -22,11 +22,16 @@ pub struct AnthropicProvider {
 
 impl AnthropicProvider {
     pub fn new(client: reqwest::Client, base_url: &str, api_key: String) -> Self {
-        Self { client, base_url: base_url.trim_end_matches('/').to_string(), api_key }
+        Self {
+            client,
+            base_url: base_url.trim_end_matches('/').to_string(),
+            api_key,
+        }
     }
 
     fn req(&self, rb: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
-        rb.header("x-api-key", &self.api_key).header("anthropic-version", API_VERSION)
+        rb.header("x-api-key", &self.api_key)
+            .header("anthropic-version", API_VERSION)
     }
 
     pub(crate) fn encode(req: &ChatRequest, stream: bool) -> Value {
@@ -34,7 +39,11 @@ impl AnthropicProvider {
         // travel inside user turns. Merge adjacent same-role messages.
         let mut out: Vec<(String, Vec<Value>)> = Vec::new();
         for m in &req.messages {
-            let role = if m.role == Role::Assistant { "assistant" } else { "user" };
+            let role = if m.role == Role::Assistant {
+                "assistant"
+            } else {
+                "user"
+            };
             let blocks: Vec<Value> = m
                 .content
                 .iter()
@@ -54,12 +63,17 @@ impl AnthropicProvider {
                 _ => out.push((role.to_string(), blocks)),
             }
         }
-        let messages: Vec<Value> = out.into_iter().map(|(r, b)| json!({"role": r, "content": b})).collect();
+        let messages: Vec<Value> = out
+            .into_iter()
+            .map(|(r, b)| json!({"role": r, "content": b}))
+            .collect();
 
         let mut system = req.system.clone().unwrap_or_default();
         if let Some(schema) = &req.json_schema {
             // Portable fallback: instruct JSON output; callers validate the result.
-            system.push_str(&format!("\n\nRespond with only a JSON value matching this JSON Schema:\n{schema}"));
+            system.push_str(&format!(
+                "\n\nRespond with only a JSON value matching this JSON Schema:\n{schema}"
+            ));
         }
         let mut body = json!({
             "model": req.model,
@@ -84,11 +98,15 @@ impl AnthropicProvider {
     }
 
     pub(crate) fn decode(v: &Value) -> ProviderResult<ChatResponse> {
-        let blocks = v["content"].as_array().ok_or_else(|| ProviderError::Decode("missing content".into()))?;
+        let blocks = v["content"]
+            .as_array()
+            .ok_or_else(|| ProviderError::Decode("missing content".into()))?;
         let content = blocks
             .iter()
             .filter_map(|b| match b["type"].as_str()? {
-                "text" => Some(ContentPart::Text { text: b["text"].as_str()?.to_string() }),
+                "text" => Some(ContentPart::Text {
+                    text: b["text"].as_str()?.to_string(),
+                }),
                 "tool_use" => Some(ContentPart::ToolCall {
                     id: b["id"].as_str()?.to_string(),
                     name: b["name"].as_str()?.to_string(),
@@ -99,7 +117,10 @@ impl AnthropicProvider {
             .collect();
         Ok(ChatResponse {
             model: v["model"].as_str().unwrap_or_default().to_string(),
-            message: Message { role: Role::Assistant, content },
+            message: Message {
+                role: Role::Assistant,
+                content,
+            },
             stop_reason: stop_reason(v["stop_reason"].as_str()),
             usage: Usage {
                 input_tokens: v["usage"]["input_tokens"].as_u64().map(|n| n as u32),
@@ -154,17 +175,37 @@ fn stop_reason(s: Option<&str>) -> StopReason {
 #[async_trait]
 impl ModelProvider for AnthropicProvider {
     async fn list_models(&self) -> ProviderResult<Vec<ModelInfo>> {
-        let v = http::json(self.req(self.client.get(format!("{}/v1/models?limit=1000", self.base_url)))).await?;
+        let v = http::json(
+            self.req(
+                self.client
+                    .get(format!("{}/v1/models?limit=1000", self.base_url)),
+            ),
+        )
+        .await?;
         Ok(Self::parse_models(&v))
     }
 
     async fn chat(&self, req: &ChatRequest) -> ProviderResult<ChatResponse> {
-        let v = http::json(self.req(self.client.post(format!("{}/v1/messages", self.base_url)).json(&Self::encode(req, false)))).await?;
+        let v = http::json(
+            self.req(
+                self.client
+                    .post(format!("{}/v1/messages", self.base_url))
+                    .json(&Self::encode(req, false)),
+            ),
+        )
+        .await?;
         Self::decode(&v)
     }
 
     async fn chat_stream(&self, req: &ChatRequest) -> ProviderResult<EventStream> {
-        let resp = http::send(self.req(self.client.post(format!("{}/v1/messages", self.base_url)).json(&Self::encode(req, true)))).await?;
+        let resp = http::send(
+            self.req(
+                self.client
+                    .post(format!("{}/v1/messages", self.base_url))
+                    .json(&Self::encode(req, true)),
+            ),
+        )
+        .await?;
         let mut acc = Accumulator::new(req.model.clone());
         Ok(sse_events(resp.bytes_stream())
             .map(move |ev| match ev {
@@ -178,7 +219,11 @@ impl ModelProvider for AnthropicProvider {
 
 enum Block {
     Text(String),
-    Tool { id: String, name: String, json: String },
+    Tool {
+        id: String,
+        name: String,
+        json: String,
+    },
 }
 
 struct Accumulator {
@@ -191,7 +236,13 @@ struct Accumulator {
 
 impl Accumulator {
     fn new(model: String) -> Self {
-        Self { model, blocks: vec![], usage: Usage::default(), stop: StopReason::Other, done: false }
+        Self {
+            model,
+            blocks: vec![],
+            usage: Usage::default(),
+            stop: StopReason::Other,
+            done: false,
+        }
     }
 
     fn feed(&mut self, data: &str) -> Vec<ProviderResult<StreamEvent>> {
@@ -207,7 +258,9 @@ impl Accumulator {
                 if let Some(m) = v["message"]["model"].as_str() {
                     self.model = m.to_string();
                 }
-                self.usage.input_tokens = v["message"]["usage"]["input_tokens"].as_u64().map(|n| n as u32);
+                self.usage.input_tokens = v["message"]["usage"]["input_tokens"]
+                    .as_u64()
+                    .map(|n| n as u32);
             }
             "content_block_start" => {
                 let b = &v["content_block"];
@@ -226,9 +279,13 @@ impl Accumulator {
                     (Some("text_delta"), Some(Block::Text(t))) => {
                         let s = d["text"].as_str().unwrap_or_default();
                         t.push_str(s);
-                        return vec![Ok(StreamEvent::TextDelta { text: s.to_string() })];
+                        return vec![Ok(StreamEvent::TextDelta {
+                            text: s.to_string(),
+                        })];
                     }
-                    (Some("input_json_delta"), Some(Block::Tool { json, .. })) => json.push_str(d["partial_json"].as_str().unwrap_or_default()),
+                    (Some("input_json_delta"), Some(Block::Tool { json, .. })) => {
+                        json.push_str(d["partial_json"].as_str().unwrap_or_default())
+                    }
                     _ => {}
                 }
             }
@@ -249,14 +306,21 @@ impl Accumulator {
                         Block::Tool { id, name, json } => Some(ContentPart::ToolCall {
                             id,
                             name,
-                            arguments: if json.is_empty() { json!({}) } else { serde_json::from_str(&json).unwrap_or(json!({"_raw": json})) },
+                            arguments: if json.is_empty() {
+                                json!({})
+                            } else {
+                                serde_json::from_str(&json).unwrap_or(json!({"_raw": json}))
+                            },
                         }),
                     })
                     .collect();
                 return vec![Ok(StreamEvent::Completed {
                     response: ChatResponse {
                         model: self.model.clone(),
-                        message: Message { role: Role::Assistant, content },
+                        message: Message {
+                            role: Role::Assistant,
+                            content,
+                        },
                         stop_reason: self.stop,
                         usage: self.usage,
                     },
@@ -270,7 +334,11 @@ impl Accumulator {
                     "rate_limit_error" => 429,
                     _ => 500,
                 };
-                return vec![Err(ProviderError::from_http(status, &v["error"].to_string(), None))];
+                return vec![Err(ProviderError::from_http(
+                    status,
+                    &v["error"].to_string(),
+                    None,
+                ))];
             }
             _ => {}
         }
@@ -288,7 +356,14 @@ mod tests {
             model: "claude".into(),
             messages: vec![
                 Message::user("q"),
-                Message { role: Role::Assistant, content: vec![ContentPart::ToolCall { id: "t".into(), name: "f".into(), arguments: json!({}) }] },
+                Message {
+                    role: Role::Assistant,
+                    content: vec![ContentPart::ToolCall {
+                        id: "t".into(),
+                        name: "f".into(),
+                        arguments: json!({}),
+                    }],
+                },
                 Message::tool_result("t", "r1", false),
                 Message::user("and?"),
             ],
@@ -296,7 +371,11 @@ mod tests {
         };
         let b = AnthropicProvider::encode(&req, false);
         let msgs = b["messages"].as_array().unwrap();
-        assert_eq!(msgs.len(), 3, "tool result and following user text merge into one user turn");
+        assert_eq!(
+            msgs.len(),
+            3,
+            "tool result and following user text merge into one user turn"
+        );
         assert_eq!(msgs[2]["content"][0]["type"], "tool_result");
         assert_eq!(msgs[2]["content"][1]["text"], "and?");
         assert_eq!(b["max_tokens"], DEFAULT_MAX_TOKENS);
@@ -317,17 +396,26 @@ mod tests {
             a.feed(e);
         }
         let out = a.feed(r#"{"type":"message_stop"}"#);
-        let StreamEvent::Completed { response } = out[0].clone().unwrap() else { panic!() };
+        let StreamEvent::Completed { response } = out[0].clone().unwrap() else {
+            panic!()
+        };
         assert_eq!(response.model, "claude-x");
         assert_eq!(response.text(), "Hi");
         assert_eq!(response.tool_calls().next().unwrap().2["a"], 2);
-        assert_eq!(response.usage, Usage { input_tokens: Some(12), output_tokens: Some(7) });
+        assert_eq!(
+            response.usage,
+            Usage {
+                input_tokens: Some(12),
+                output_tokens: Some(7)
+            }
+        );
     }
 
     #[test]
     fn overloaded_stream_error_is_transient() {
         let mut a = Accumulator::new("m".into());
-        let out = a.feed(r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#);
+        let out = a
+            .feed(r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#);
         let err = out[0].clone().unwrap_err();
         assert_eq!(err.class(), crate::error::FailureClass::Transient);
     }

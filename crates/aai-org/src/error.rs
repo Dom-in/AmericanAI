@@ -34,7 +34,9 @@ pub enum OrgError {
 
     /// Making `manager` the manager of `employee` would create a reporting loop.
     /// The message names both by display name; the ids are kept for logs.
-    #[error("{manager_name} cannot manage {employee_name}: it would create a cycle in the chain of command")]
+    #[error(
+        "{manager_name} cannot manage {employee_name}: it would create a cycle in the chain of command"
+    )]
     HierarchyCycle {
         employee: EmployeeId,
         manager: EmployeeId,

@@ -15,7 +15,10 @@ use aai_core::id::CompanyId;
 use aai_git::{GitCli, GitService, WorktreeManager};
 use aai_storage::Db;
 use aai_toolkit::{GitTools, ToolkitServices, register_toolkit};
-use aai_tools::{CallAssessment, Tool, ToolContext, ToolDescriptor, ToolError, ToolOutput, ToolRegistry, Workspace};
+use aai_tools::{
+    CallAssessment, Tool, ToolContext, ToolDescriptor, ToolError, ToolOutput, ToolRegistry,
+    Workspace,
+};
 use async_trait::async_trait;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -40,7 +43,13 @@ impl CompanyGit {
     /// [`crate::RegistryTools::new`]; a call whose worktree root would fall
     /// outside the run's workspace is refused.
     pub fn new(db: Db, service: GitService, cli: GitCli, workspaces: impl Into<PathBuf>) -> Self {
-        Self { db, service, cli, workspaces: workspaces.into(), commit_email_domain: None }
+        Self {
+            db,
+            service,
+            cli,
+            workspaces: workspaces.into(),
+            commit_email_domain: None,
+        }
     }
 
     /// Domain of the employees' no-reply commit addresses (the toolkit's default otherwise).
@@ -53,13 +62,22 @@ impl CompanyGit {
     /// run's [`Workspace`] uses. Creates the company workspace folder.
     pub fn worktree_root(&self, company: CompanyId) -> Result<PathBuf, ToolError> {
         let dir = company_workspace(&self.workspaces, Some(company));
-        std::fs::create_dir_all(&dir).map_err(|e| ToolError::Io(format!("cannot create company workspace {}: {e}", dir.display())))?;
+        std::fs::create_dir_all(&dir).map_err(|e| {
+            ToolError::Io(format!(
+                "cannot create company workspace {}: {e}",
+                dir.display()
+            ))
+        })?;
         Ok(Workspace::new(&dir)?.root().join(WORKTREES_DIR))
     }
 
     /// The worktree manager for one company.
     pub fn worktrees(&self, company: CompanyId) -> Result<WorktreeManager, ToolError> {
-        Ok(WorktreeManager::new(self.db.pool().clone(), self.cli.clone(), self.worktree_root(company)?))
+        Ok(WorktreeManager::new(
+            self.db.pool().clone(),
+            self.cli.clone(),
+            self.worktree_root(company)?,
+        ))
     }
 
     /// The toolkit's git services for one company.
@@ -82,20 +100,36 @@ impl CompanyGit {
         services.git = Some(tools);
         let ids = register_toolkit(&mut scratch, services)?;
         ids.iter()
-            .map(|id| scratch.get(id).cloned().ok_or_else(|| ToolError::Registration(format!("toolkit reported {id} but did not register it"))))
+            .map(|id| {
+                scratch.get(id).cloned().ok_or_else(|| {
+                    ToolError::Registration(format!(
+                        "toolkit reported {id} but did not register it"
+                    ))
+                })
+            })
             .collect()
     }
 
     /// Register every `git.*` tool, routed per company. Returns the ids.
     pub(crate) fn register(self, registry: &mut ToolRegistry) -> Result<Vec<String>, ToolError> {
         // Never executed: its worktree root is not a company workspace.
-        let prototype_manager = WorktreeManager::new(self.db.pool().clone(), self.cli.clone(), self.workspaces.clone());
+        let prototype_manager = WorktreeManager::new(
+            self.db.pool().clone(),
+            self.cli.clone(),
+            self.workspaces.clone(),
+        );
         let prototypes = self.build(self.git_tools(prototype_manager))?;
-        let routes = Arc::new(Routes { git: self, sets: Mutex::new(HashMap::new()) });
+        let routes = Arc::new(Routes {
+            git: self,
+            sets: Mutex::new(HashMap::new()),
+        });
         let mut ids = Vec::with_capacity(prototypes.len());
         for prototype in prototypes {
             let id = prototype.descriptor().id.clone();
-            registry.register(CompanyGitTool { prototype, routes: routes.clone() })?;
+            registry.register(CompanyGitTool {
+                prototype,
+                routes: routes.clone(),
+            })?;
             ids.push(id);
         }
         Ok(ids)
@@ -113,17 +147,27 @@ struct Routes {
 
 impl Routes {
     fn tool(&self, company: CompanyId, id: &str) -> Result<Arc<dyn Tool>, ToolError> {
-        let mut sets = self.sets.lock().map_err(|_| ToolError::Execution("the git tool table lock is poisoned".into()))?;
+        let mut sets = self
+            .sets
+            .lock()
+            .map_err(|_| ToolError::Execution("the git tool table lock is poisoned".into()))?;
         let set = match sets.get(&company) {
             Some(set) => set.clone(),
             None => {
                 let tools = self.git.build(self.git.tools_for(company)?)?;
-                let set: ToolSet = Arc::new(tools.into_iter().map(|t| (t.descriptor().id.clone(), t)).collect());
+                let set: ToolSet = Arc::new(
+                    tools
+                        .into_iter()
+                        .map(|t| (t.descriptor().id.clone(), t))
+                        .collect(),
+                );
                 sets.insert(company, set.clone());
                 set
             }
         };
-        set.get(id).cloned().ok_or_else(|| ToolError::UnknownTool(id.to_string()))
+        set.get(id)
+            .cloned()
+            .ok_or_else(|| ToolError::UnknownTool(id.to_string()))
     }
 }
 

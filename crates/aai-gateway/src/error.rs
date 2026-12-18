@@ -47,9 +47,15 @@ impl ProviderError {
     pub fn class(&self) -> FailureClass {
         use FailureClass::*;
         match self {
-            Self::RateLimited { .. } | Self::Server { .. } | Self::Network(_) | Self::Timeout => Transient,
-            Self::QuotaExhausted(_) | Self::Auth(_) | Self::MissingCredential(_) => AccountUnavailable,
-            Self::ModelNotFound(_) | Self::ContextTooLong(_) | Self::Unsupported(_) => ModelIncompatible,
+            Self::RateLimited { .. } | Self::Server { .. } | Self::Network(_) | Self::Timeout => {
+                Transient
+            }
+            Self::QuotaExhausted(_) | Self::Auth(_) | Self::MissingCredential(_) => {
+                AccountUnavailable
+            }
+            Self::ModelNotFound(_) | Self::ContextTooLong(_) | Self::Unsupported(_) => {
+                ModelIncompatible
+            }
             Self::InvalidRequest(_) | Self::Decode(_) => Fatal,
         }
     }
@@ -91,15 +97,30 @@ impl ProviderError {
             404 => Self::ModelNotFound(msg),
             408 => Self::Timeout,
             413 => Self::ContextTooLong(msg),
-            429 if mentions(&["insufficient_quota", "quota", "credit", "billing"]) => Self::QuotaExhausted(msg),
+            429 if mentions(&["insufficient_quota", "quota", "credit", "billing"]) => {
+                Self::QuotaExhausted(msg)
+            }
             429 => Self::RateLimited { retry_after },
-            400 | 422 if mentions(&["context length", "context_length", "too many tokens", "prompt is too long", "maximum context"]) => {
+            400 | 422
+                if mentions(&[
+                    "context length",
+                    "context_length",
+                    "too many tokens",
+                    "prompt is too long",
+                    "maximum context",
+                ]) =>
+            {
                 Self::ContextTooLong(msg)
             }
-            400 | 422 if mentions(&["credit balance", "insufficient_quota"]) => Self::QuotaExhausted(msg),
+            400 | 422 if mentions(&["credit balance", "insufficient_quota"]) => {
+                Self::QuotaExhausted(msg)
+            }
             400..=499 => Self::InvalidRequest(msg),
             529 => Self::RateLimited { retry_after }, // Anthropic "overloaded"
-            _ => Self::Server { status, message: msg },
+            _ => Self::Server {
+                status,
+                message: msg,
+            },
         }
     }
 }
@@ -133,18 +154,36 @@ mod tests {
 
     #[test]
     fn classifies_http_errors() {
-        assert_eq!(ProviderError::from_http(429, "slow down", None).class(), FailureClass::Transient);
         assert_eq!(
-            ProviderError::from_http(429, r#"{"error":{"code":"insufficient_quota"}}"#, None).class(),
+            ProviderError::from_http(429, "slow down", None).class(),
+            FailureClass::Transient
+        );
+        assert_eq!(
+            ProviderError::from_http(429, r#"{"error":{"code":"insufficient_quota"}}"#, None)
+                .class(),
             FailureClass::AccountUnavailable
         );
-        assert_eq!(ProviderError::from_http(401, "bad key", None).class(), FailureClass::AccountUnavailable);
         assert_eq!(
-            ProviderError::from_http(400, "This model's maximum context length is 8192 tokens", None).class(),
+            ProviderError::from_http(401, "bad key", None).class(),
+            FailureClass::AccountUnavailable
+        );
+        assert_eq!(
+            ProviderError::from_http(
+                400,
+                "This model's maximum context length is 8192 tokens",
+                None
+            )
+            .class(),
             FailureClass::ModelIncompatible
         );
-        assert_eq!(ProviderError::from_http(400, "bad field", None).class(), FailureClass::Fatal);
-        assert_eq!(ProviderError::from_http(503, "", None).class(), FailureClass::Transient);
+        assert_eq!(
+            ProviderError::from_http(400, "bad field", None).class(),
+            FailureClass::Fatal
+        );
+        assert_eq!(
+            ProviderError::from_http(503, "", None).class(),
+            FailureClass::Transient
+        );
     }
 
     #[test]

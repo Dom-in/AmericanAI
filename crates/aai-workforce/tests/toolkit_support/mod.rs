@@ -11,7 +11,10 @@ use aai_gateway::*;
 use aai_git::local::{CloneOptions, PushOptions};
 use aai_git::provider::MergeStrategy;
 use aai_git::service::NewConnectedRepo;
-use aai_git::{DefaultProviderFactory, GitCli, GitService, Identity, MemoryTokenStore, PrMode, RepoPolicy, Templates};
+use aai_git::{
+    DefaultProviderFactory, GitCli, GitService, Identity, MemoryTokenStore, PrMode, RepoPolicy,
+    Templates,
+};
 use aai_memory::MemoryService;
 use aai_org::{NewCompany, NewEmployee, OrgService, RoleKind};
 use aai_router::Router;
@@ -51,11 +54,30 @@ async fn repositories(repos: &std::path::Path) -> (GitCli, PathBuf, PathBuf) {
     let seed = cli.init(&repos.join("seed"), "main").await.unwrap();
     std::fs::write(seed.dir().join("README.md"), "# Widgets\n").unwrap();
     seed.add_all().await.unwrap();
-    seed.commit("Initial commit", &Identity::new("Seed", "seed@example.invalid")).await.unwrap();
-    seed.add_remote("origin", &origin.to_string_lossy()).await.unwrap();
-    seed.push("origin", "main", &PushOptions::default()).await.unwrap();
+    seed.commit(
+        "Initial commit",
+        &Identity::new("Seed", "seed@example.invalid"),
+    )
+    .await
+    .unwrap();
+    seed.add_remote("origin", &origin.to_string_lossy())
+        .await
+        .unwrap();
+    seed.push("origin", "main", &PushOptions::default())
+        .await
+        .unwrap();
     let clone = repos.join("widgets");
-    cli.clone_repo(&origin.to_string_lossy(), &clone, &CloneOptions { branch: None, depth: None, auth: None }).await.unwrap();
+    cli.clone_repo(
+        &origin.to_string_lossy(),
+        &clone,
+        &CloneOptions {
+            branch: None,
+            depth: None,
+            auth: None,
+        },
+    )
+    .await
+    .unwrap();
     (cli, origin, clone)
 }
 
@@ -80,23 +102,60 @@ pub async fn world() -> World {
     let services = WorkforceToolServices {
         builtins: BuiltinConfig::default(),
         toolkit,
-        git: Some(CompanyGit::new(db.clone(), git_service.clone(), cli.clone(), dir.path())),
+        git: Some(CompanyGit::new(
+            db.clone(),
+            git_service.clone(),
+            cli.clone(),
+            dir.path(),
+        )),
     };
     let mut registry = ToolRegistry::new(db.pool().clone()).with_events(bus.clone());
     let registered = register_workforce_tools(&mut registry, services).unwrap();
     let registry = Arc::new(registry);
-    let tools = Arc::new(RegistryTools::new(registry.clone(), org.clone(), dir.path(), Arc::new(AtomicBool::new(false))));
+    let tools = Arc::new(RegistryTools::new(
+        registry.clone(),
+        org.clone(),
+        dir.path(),
+        Arc::new(AtomicBool::new(false)),
+    ));
 
-    let engine = Engine::new(&db, bus.clone(), Arc::new(RoutedModels::new(&db, router)), tools.clone(), Arc::new(|_: &Run| None::<String>), EngineConfig::default());
-    let dispatcher = Dispatcher::new(tasks.clone(), engine, Arc::new(OrgStaff::new(org.clone()))).with_preparer(tools);
+    let engine = Engine::new(
+        &db,
+        bus.clone(),
+        Arc::new(RoutedModels::new(&db, router)),
+        tools.clone(),
+        Arc::new(|_: &Run| None::<String>),
+        EngineConfig::default(),
+    );
+    let dispatcher = Dispatcher::new(tasks.clone(), engine, Arc::new(OrgStaff::new(org.clone())))
+        .with_preparer(tools);
 
     let mock = MockProvider::new(&["m"]);
-    let acc = gw.add_account(NewAccount { provider: ProviderKind::Mock, display_name: "Main".into(), base_url: None, api_key: None, account_group: None, priority: Some(1), monthly_limit_usd: None }).await.unwrap();
+    let acc = gw
+        .add_account(NewAccount {
+            provider: ProviderKind::Mock,
+            display_name: "Main".into(),
+            base_url: None,
+            api_key: None,
+            account_group: None,
+            priority: Some(1),
+            monthly_limit_usd: None,
+        })
+        .await
+        .unwrap();
     gw.install_provider(acc.id, Arc::new(mock.clone()));
     gw.discover_models(acc.id).await.unwrap();
 
-    let company = org.create_company(NewCompany::named("Studio")).await.unwrap().id;
-    let project = tasks.create_project(NewProject::new(company, "Widgets")).await.unwrap().id;
+    let company = org
+        .create_company(NewCompany::named("Studio"))
+        .await
+        .unwrap()
+        .id;
+    let project = tasks
+        .create_project(NewProject::new(company, "Widgets"))
+        .await
+        .unwrap()
+        .id;
     git_service
         .connect_repository(NewConnectedRepo {
             account_id: None,
@@ -112,12 +171,31 @@ pub async fn world() -> World {
         })
         .await
         .unwrap();
-    World { db, tasks, org, dispatcher, registry, registered, mock, company, project, cli, origin, dir, repos }
+    World {
+        db,
+        tasks,
+        org,
+        dispatcher,
+        registry,
+        registered,
+        mock,
+        company,
+        project,
+        cli,
+        origin,
+        dir,
+        repos,
+    }
 }
 
 impl World {
     pub async fn employee(&self, tools: &[&str]) -> EmployeeId {
-        let mut e = NewEmployee::new(self.company, "Ada Lovelace", "Developer", RoleKind::Specialist);
+        let mut e = NewEmployee::new(
+            self.company,
+            "Ada Lovelace",
+            "Developer",
+            RoleKind::Specialist,
+        );
         e.profile.tool_permissions = tools.iter().map(|t| t.to_string()).collect();
         self.org.hire_employee(e).await.unwrap().id
     }
@@ -138,7 +216,11 @@ impl World {
 
     /// Model-facing tool names offered in the n-th model request.
     pub fn offered(&self, n: usize) -> Vec<String> {
-        self.mock.requests()[n].tools.iter().map(|t| t.name.clone()).collect()
+        self.mock.requests()[n]
+            .tools
+            .iter()
+            .map(|t| t.name.clone())
+            .collect()
     }
 
     /// Tool results visible to the model in the n-th request.
@@ -150,12 +232,29 @@ impl World {
 pub fn call(name: &str, args: serde_json::Value) -> MockStep {
     MockStep::Respond(ChatResponse {
         model: "m".into(),
-        message: Message { role: Role::Assistant, content: vec![ContentPart::ToolCall { id: format!("c-{name}"), name: name.into(), arguments: args }] },
+        message: Message {
+            role: Role::Assistant,
+            content: vec![ContentPart::ToolCall {
+                id: format!("c-{name}"),
+                name: name.into(),
+                arguments: args,
+            }],
+        },
         stop_reason: StopReason::ToolUse,
-        usage: Usage { input_tokens: Some(1), output_tokens: Some(1) },
+        usage: Usage {
+            input_tokens: Some(1),
+            output_tokens: Some(1),
+        },
     })
 }
 
 pub fn tool_result_text(req: &ChatRequest) -> String {
-    req.messages.iter().flat_map(|m| m.content.iter()).filter_map(|p| match p { ContentPart::ToolResult { content, .. } => Some(format!("{content:?}\n")), _ => None }).collect()
+    req.messages
+        .iter()
+        .flat_map(|m| m.content.iter())
+        .filter_map(|p| match p {
+            ContentPart::ToolResult { content, .. } => Some(format!("{content:?}\n")),
+            _ => None,
+        })
+        .collect()
 }

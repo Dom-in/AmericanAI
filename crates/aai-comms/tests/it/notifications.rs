@@ -734,5 +734,9 @@ async fn event_notifications_name_the_employee() {
     );
     let d = delivered(f.svc.notify_event(&stranger).await.unwrap().unwrap());
     assert_eq!(d.notification.title, "Approval needed");
-    assert!(d.notification.body.starts_with("An AI employee asked to use cargo.run: run: cargo test."));
+    assert!(
+        d.notification
+            .body
+            .starts_with("An AI employee asked to use cargo.run: run: cargo test.")
+    );
 }

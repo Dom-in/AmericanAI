@@ -47,11 +47,22 @@ impl MockProvider {
                     structured_output: Support::Yes,
                     ..Default::default()
                 };
-                m.pricing = Some(Pricing { input_per_mtok: 0.0, output_per_mtok: 0.0, source: InfoSource::Local });
+                m.pricing = Some(Pricing {
+                    input_per_mtok: 0.0,
+                    output_per_mtok: 0.0,
+                    source: InfoSource::Local,
+                });
                 m
             })
             .collect();
-        Self { inner: Arc::new(Mutex::new(MockState { models, script: VecDeque::new(), requests: vec![], list_error: None })) }
+        Self {
+            inner: Arc::new(Mutex::new(MockState {
+                models,
+                script: VecDeque::new(),
+                requests: vec![],
+                list_error: None,
+            })),
+        }
     }
 
     pub fn with_models(models: Vec<ModelInfo>) -> Self {
@@ -80,21 +91,39 @@ impl MockProvider {
         if !req.model.is_empty() && !st.models.iter().any(|m| m.model_id == req.model) {
             return Err(ProviderError::ModelNotFound(req.model.clone()));
         }
-        let usage = Usage { input_tokens: Some(req.estimate_tokens()), output_tokens: Some(8) };
+        let usage = Usage {
+            input_tokens: Some(req.estimate_tokens()),
+            output_tokens: Some(8),
+        };
         match st.script.pop_front() {
             Some(MockStep::Respond(r)) => Ok(r),
             Some(MockStep::Fail(e)) => Err(e),
             Some(MockStep::Text(t)) => Ok(text_response(&req.model, t, usage)),
             None => {
-                let last = req.messages.iter().rev().find(|m| m.role == Role::User).map(Message::text).unwrap_or_default();
-                Ok(text_response(&req.model, format!("[mock:{}] {}", req.model, last), usage))
+                let last = req
+                    .messages
+                    .iter()
+                    .rev()
+                    .find(|m| m.role == Role::User)
+                    .map(Message::text)
+                    .unwrap_or_default();
+                Ok(text_response(
+                    &req.model,
+                    format!("[mock:{}] {}", req.model, last),
+                    usage,
+                ))
             }
         }
     }
 }
 
 fn text_response(model: &str, text: String, usage: Usage) -> ChatResponse {
-    ChatResponse { model: model.to_string(), message: Message::assistant(text), stop_reason: StopReason::EndTurn, usage }
+    ChatResponse {
+        model: model.to_string(),
+        message: Message::assistant(text),
+        stop_reason: StopReason::EndTurn,
+        usage,
+    }
 }
 
 #[async_trait]
@@ -117,7 +146,11 @@ impl ModelProvider for MockProvider {
         let mut events: Vec<ProviderResult<StreamEvent>> = resp
             .text()
             .split_inclusive(' ')
-            .map(|w| Ok(StreamEvent::TextDelta { text: w.to_string() }))
+            .map(|w| {
+                Ok(StreamEvent::TextDelta {
+                    text: w.to_string(),
+                })
+            })
             .collect();
         events.push(Ok(StreamEvent::Completed { response: resp }));
         Ok(futures::stream::iter(events).boxed())
@@ -131,26 +164,49 @@ mod tests {
     #[tokio::test]
     async fn echoes_deterministically_and_follows_script() {
         let p = MockProvider::new(&["m1"]);
-        let req = ChatRequest { model: "m1".into(), messages: vec![Message::user("ping")], ..Default::default() };
+        let req = ChatRequest {
+            model: "m1".into(),
+            messages: vec![Message::user("ping")],
+            ..Default::default()
+        };
         assert_eq!(p.chat(&req).await.unwrap().text(), "[mock:m1] ping");
-        p.push(MockStep::Fail(ProviderError::RateLimited { retry_after: None }));
-        assert!(matches!(p.chat(&req).await, Err(ProviderError::RateLimited { .. })));
+        p.push(MockStep::Fail(ProviderError::RateLimited {
+            retry_after: None,
+        }));
+        assert!(matches!(
+            p.chat(&req).await,
+            Err(ProviderError::RateLimited { .. })
+        ));
         assert_eq!(p.requests().len(), 2);
     }
 
     #[tokio::test]
     async fn stream_ends_with_completed() {
         let p = MockProvider::new(&["m1"]);
-        let req = ChatRequest { model: "m1".into(), messages: vec![Message::user("a b c")], ..Default::default() };
+        let req = ChatRequest {
+            model: "m1".into(),
+            messages: vec![Message::user("a b c")],
+            ..Default::default()
+        };
         let evs: Vec<_> = p.chat_stream(&req).await.unwrap().collect().await;
-        assert!(matches!(evs.last().unwrap(), Ok(StreamEvent::Completed { .. })));
+        assert!(matches!(
+            evs.last().unwrap(),
+            Ok(StreamEvent::Completed { .. })
+        ));
         assert!(evs.len() > 2);
     }
 
     #[tokio::test]
     async fn unknown_model_is_reported() {
         let p = MockProvider::new(&["m1"]);
-        let req = ChatRequest { model: "nope".into(), messages: vec![Message::user("x")], ..Default::default() };
-        assert!(matches!(p.chat(&req).await, Err(ProviderError::ModelNotFound(_))));
+        let req = ChatRequest {
+            model: "nope".into(),
+            messages: vec![Message::user("x")],
+            ..Default::default()
+        };
+        assert!(matches!(
+            p.chat(&req).await,
+            Err(ProviderError::ModelNotFound(_))
+        ));
     }
 }

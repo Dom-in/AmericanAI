@@ -5,7 +5,9 @@
 use crate::AppCore;
 use aai_core::id::{CompanyId, ProjectId};
 use aai_core::{CoreError, CoreResult};
-use aai_tasks::{Milestone, NewMilestone, Project, ProjectDashboard, ProjectProgress, Task, TaskFilter};
+use aai_tasks::{
+    Milestone, NewMilestone, Project, ProjectDashboard, ProjectProgress, Task, TaskFilter,
+};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -50,14 +52,22 @@ impl AppCore {
 
     pub async fn project_view(&self, id: ProjectId) -> CoreResult<ProjectView> {
         let dashboard = self.tasks.project_dashboard(id).await?;
-        let filter = TaskFilter { company: Some(dashboard.project.company), project: Some(id), ..Default::default() };
+        let filter = TaskFilter {
+            company: Some(dashboard.project.company),
+            project: Some(id),
+            ..Default::default()
+        };
         let mut tasks = self.tasks.list_tasks(&filter).await?;
         tasks.sort_by_key(|t| std::cmp::Reverse(t.updated_at));
         Ok(ProjectView { dashboard, tasks })
     }
 
     /// Add a milestone to a project (on the project's company roadmap).
-    pub async fn add_project_milestone(&self, project: ProjectId, new: NewProjectMilestone) -> CoreResult<Milestone> {
+    pub async fn add_project_milestone(
+        &self,
+        project: ProjectId,
+        new: NewProjectMilestone,
+    ) -> CoreResult<Milestone> {
         let p = self.tasks.get_project(project).await?;
         if new.name.trim().is_empty() {
             return Err(CoreError::Invalid("a milestone needs a name".into()));

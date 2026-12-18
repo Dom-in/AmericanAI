@@ -1,8 +1,8 @@
 //! The model registry joined with the account each model belongs to.
 
 use crate::AppCore;
-use aai_core::id::AccountId;
 use aai_core::CoreResult;
+use aai_core::id::AccountId;
 use aai_gateway::{ProviderKind, RegisteredModel};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -23,7 +23,13 @@ impl AppCore {
     /// Every registered model (optionally for one account) with its account's
     /// name and provider, ordered by provider, account, then model id.
     pub async fn model_catalog(&self, account: Option<AccountId>) -> CoreResult<Vec<ModelEntry>> {
-        let accounts: HashMap<_, _> = self.gateway.accounts().await?.into_iter().map(|a| (a.id, a)).collect();
+        let accounts: HashMap<_, _> = self
+            .gateway
+            .accounts()
+            .await?
+            .into_iter()
+            .map(|a| (a.id, a))
+            .collect();
         let mut entries: Vec<ModelEntry> = self
             .gateway
             .models(account)
@@ -43,11 +49,16 @@ impl AppCore {
             })
             .collect();
         entries.sort_by(|x, y| {
-            (x.provider_name.as_str(), x.account_name.as_str(), x.model.info.model_id.as_str()).cmp(&(
-                y.provider_name.as_str(),
-                y.account_name.as_str(),
-                y.model.info.model_id.as_str(),
-            ))
+            (
+                x.provider_name.as_str(),
+                x.account_name.as_str(),
+                x.model.info.model_id.as_str(),
+            )
+                .cmp(&(
+                    y.provider_name.as_str(),
+                    y.account_name.as_str(),
+                    y.model.info.model_id.as_str(),
+                ))
         });
         Ok(entries)
     }
@@ -74,11 +85,24 @@ mod tests {
             })
             .await
             .unwrap();
-        assert!(core.model_catalog(None).await.unwrap().is_empty(), "nothing is listed before discovery");
+        assert!(
+            core.model_catalog(None).await.unwrap().is_empty(),
+            "nothing is listed before discovery"
+        );
         core.gateway.discover_models(a.id).await.unwrap();
         let entries = core.model_catalog(Some(a.id)).await.unwrap();
-        assert_eq!(entries.iter().map(|e| e.model.info.model_id.as_str()).collect::<Vec<_>>(), vec!["mock-fast", "mock-smart"]);
-        assert!(entries.iter().all(|e| e.account_name == "Offline demo" && e.local && e.account_enabled));
+        assert_eq!(
+            entries
+                .iter()
+                .map(|e| e.model.info.model_id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["mock-fast", "mock-smart"]
+        );
+        assert!(
+            entries
+                .iter()
+                .all(|e| e.account_name == "Offline demo" && e.local && e.account_enabled)
+        );
         // The flattened shape is what front ends consume.
         let json = serde_json::to_value(&entries[0]).unwrap();
         assert_eq!(json["info"]["model_id"], "mock-fast");

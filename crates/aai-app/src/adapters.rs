@@ -29,18 +29,39 @@ fn lookup_failed(e: OrgError) -> CommsError {
 #[async_trait]
 impl Directory for OrgDirectory {
     async fn manager_of(&self, employee: EmployeeId) -> CommsResult<Option<EmployeeId>> {
-        Ok(self.org.get_employee(employee).await.map_err(lookup_failed)?.manager_id)
+        Ok(self
+            .org
+            .get_employee(employee)
+            .await
+            .map_err(lookup_failed)?
+            .manager_id)
     }
 
     async fn can_announce(&self, employee: EmployeeId, company: CompanyId) -> CommsResult<bool> {
-        let e = self.org.get_employee(employee).await.map_err(lookup_failed)?;
+        let e = self
+            .org
+            .get_employee(employee)
+            .await
+            .map_err(lookup_failed)?;
         Ok(e.company_id == company && e.role_kind == RoleKind::Ceo && e.is_employed())
     }
 
     async fn department_members(&self, department: DepartmentId) -> CommsResult<Vec<EmployeeId>> {
-        let dept = self.org.get_department(department).await.map_err(lookup_failed)?;
-        let staff = self.org.list_employees(dept.company_id, false).await.map_err(lookup_failed)?;
-        Ok(staff.into_iter().filter(|e| e.department_id == Some(department)).map(|e| e.id).collect())
+        let dept = self
+            .org
+            .get_department(department)
+            .await
+            .map_err(lookup_failed)?;
+        let staff = self
+            .org
+            .list_employees(dept.company_id, false)
+            .await
+            .map_err(lookup_failed)?;
+        Ok(staff
+            .into_iter()
+            .filter(|e| e.department_id == Some(department))
+            .map(|e| e.id)
+            .collect())
     }
 
     async fn display_name(&self, employee: EmployeeId) -> CommsResult<Option<String>> {
@@ -66,13 +87,19 @@ pub(crate) struct SecretTokenStore(pub(crate) Arc<dyn SecretStore>);
 
 impl TokenStore for SecretTokenStore {
     fn get(&self, reference: &str) -> GitResult<Option<String>> {
-        self.0.get(reference).map_err(|e| GitError::TokenStore(e.to_string()))
+        self.0
+            .get(reference)
+            .map_err(|e| GitError::TokenStore(e.to_string()))
     }
     fn set(&self, reference: &str, token: &str) -> GitResult<()> {
-        self.0.set(reference, token).map_err(|e| GitError::TokenStore(e.to_string()))
+        self.0
+            .set(reference, token)
+            .map_err(|e| GitError::TokenStore(e.to_string()))
     }
     fn delete(&self, reference: &str) -> GitResult<()> {
-        self.0.delete(reference).map_err(|e| GitError::TokenStore(e.to_string()))
+        self.0
+            .delete(reference)
+            .map_err(|e| GitError::TokenStore(e.to_string()))
     }
 }
 
@@ -83,11 +110,20 @@ impl TokenStore for SecretTokenStore {
 /// Without it, a second data folder on the same Windows account (a test
 /// folder, a restored copy) would overwrite the anchor of the first and make
 /// its audit trail look truncated.
-pub(crate) fn security_keys(secrets: Arc<dyn SecretStore>, installation: &str) -> Arc<dyn KeyProvider> {
+pub(crate) fn security_keys(
+    secrets: Arc<dyn SecretStore>,
+    installation: &str,
+) -> Arc<dyn KeyProvider> {
     let (g, s) = (secrets.clone(), secrets);
     let (scope_get, scope_set) = (installation.to_string(), installation.to_string());
     Arc::new(SecretStoreKeyProvider::new(
-        move |name| g.get(&format!("{name}@{scope_get}")).map_err(|e| e.to_string()),
-        move |name, value| s.set(&format!("{name}@{scope_set}"), value).map_err(|e| e.to_string()),
+        move |name| {
+            g.get(&format!("{name}@{scope_get}"))
+                .map_err(|e| e.to_string())
+        },
+        move |name, value| {
+            s.set(&format!("{name}@{scope_set}"), value)
+                .map_err(|e| e.to_string())
+        },
     ))
 }

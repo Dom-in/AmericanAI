@@ -16,14 +16,14 @@
 //!    or [`ToolExecutor::approval_resolution`] as a fallback); the held call
 //!    itself is never executed by the engine again.
 
-use crate::context::{self, build_request, ContextBudget, BLOCKER_TOOL, PROGRESS_TOOL};
+use crate::RuntimeError;
+use crate::context::{self, BLOCKER_TOOL, ContextBudget, PROGRESS_TOOL, build_request};
 use crate::handover::{HandoverReason, HandoverReport};
 use crate::model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 use crate::state::{AgentIdentity, AwaitedApproval, Run, RunState};
 use crate::status::AgentStatus;
 use crate::store::{ExecutionStatus, RunStore, ToolExecution};
 use crate::tools::{ApprovalResolution, ToolEffect, ToolExecutor, ToolOutput};
-use crate::RuntimeError;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{Event, EventBus, EventKind};
 use aai_gateway::{CallContext, ContentPart, Message, Role};
@@ -43,7 +43,11 @@ pub struct EngineConfig {
 
 impl Default for EngineConfig {
     fn default() -> Self {
-        Self { max_steps: 60, max_switches_per_activation: 8, budget: ContextBudget::default() }
+        Self {
+            max_steps: 60,
+            max_switches_per_activation: 8,
+            budget: ContextBudget::default(),
+        }
     }
 }
 
@@ -121,7 +125,11 @@ fn shortest(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
 }
 
 fn exec_status(out: &ToolOutput) -> ExecutionStatus {
-    if out.is_error { ExecutionStatus::Failed } else { ExecutionStatus::Succeeded }
+    if out.is_error {
+        ExecutionStatus::Failed
+    } else {
+        ExecutionStatus::Succeeded
+    }
 }
 
 impl Engine {
@@ -133,7 +141,15 @@ impl Engine {
         control: Arc<dyn RunControl>,
         cfg: EngineConfig,
     ) -> Self {
-        Self { store: RunStore::new(db), bus, models, tools, control, cfg, executing: Arc::default() }
+        Self {
+            store: RunStore::new(db),
+            bus,
+            models,
+            tools,
+            control,
+            cfg,
+            executing: Arc::default(),
+        }
     }
 
     pub fn store(&self) -> &RunStore {
@@ -150,13 +166,22 @@ impl Engine {
             task_id: s.task_id,
             status: AgentStatus::Available,
             objective: s.objective,
-            state: RunState { identity: s.identity, needs: s.needs, ..Default::default() },
+            state: RunState {
+                identity: s.identity,
+                needs: s.needs,
+                ..Default::default()
+            },
             created_at: now,
             updated_at: now,
             finished_at: None,
         };
         self.store.insert(&run).await?;
-        self.store.append_message(run.id, &Message::user("Begin working on the objective. Record your progress as you go.")).await?;
+        self.store
+            .append_message(
+                run.id,
+                &Message::user("Begin working on the objective. Record your progress as you go."),
+            )
+            .await?;
         Ok(run)
     }
 
@@ -164,11 +189,17 @@ impl Engine {
     /// Safe to call again later: it continues from the last checkpoint.
     pub async fn run(&self, id: RunId) -> Result<RunReport, RuntimeError> {
         let _guard = {
-            let mut set = self.executing.lock().map_err(|_| RuntimeError::Corrupt("execution guard poisoned".into()))?;
+            let mut set = self
+                .executing
+                .lock()
+                .map_err(|_| RuntimeError::Corrupt("execution guard poisoned".into()))?;
             if !set.insert(id) {
                 return Err(RuntimeError::AlreadyRunning(id));
             }
-            Guard { set: self.executing.clone(), id }
+            Guard {
+                set: self.executing.clone(),
+                id,
+            }
         };
         let mut run = self.store.get(id).await?;
         let mut act = Activation::default();
@@ -188,19 +219,36 @@ impl Engine {
         }
         let resumed = run.state.steps > 0 || run.status != AgentStatus::Available;
         run.state.retry_at = None;
-        self.set_status(&mut run, AgentStatus::Working, None).await?;
+        self.set_status(&mut run, AgentStatus::Working, None)
+            .await?;
         self.publish(
-            if resumed { EventKind::AgentResumed } else { EventKind::AgentStarted },
-            format!("{} {} work: {}", run.state.identity.name, if resumed { "resumed" } else { "started" }, short(&run.objective)),
+            if resumed {
+                EventKind::AgentResumed
+            } else {
+                EventKind::AgentStarted
+            },
+            format!(
+                "{} {} work: {}",
+                run.state.identity.name,
+                if resumed { "resumed" } else { "started" },
+                short(&run.objective)
+            ),
             &run,
             json!({}),
         );
 
         loop {
             if let Some(reason) = self.control.should_pause(&run) {
-                self.write_handover(&mut run, HandoverReason::Paused, &mut act).await?;
-                self.set_status(&mut run, AgentStatus::Paused, Some(reason.clone())).await?;
-                self.publish(EventKind::AgentPaused, format!("{} paused: {reason}", run.state.identity.name), &run, json!({"reason": reason}));
+                self.write_handover(&mut run, HandoverReason::Paused, &mut act)
+                    .await?;
+                self.set_status(&mut run, AgentStatus::Paused, Some(reason.clone()))
+                    .await?;
+                self.publish(
+                    EventKind::AgentPaused,
+                    format!("{} paused: {reason}", run.state.identity.name),
+                    &run,
+                    json!({"reason": reason}),
+                );
                 break;
             }
 
@@ -222,16 +270,25 @@ impl Engine {
             }
 
             if run.state.steps >= self.cfg.max_steps {
-                let reason = format!("step limit of {} reached without completing", self.cfg.max_steps);
+                let reason = format!(
+                    "step limit of {} reached without completing",
+                    self.cfg.max_steps
+                );
                 self.fail(&mut run, &reason).await?;
                 break;
             }
 
             // Make sure a model is serving the run.
             let tools = self.tool_specs(&run);
-            let estimate = build_request(&run, &transcript, tools.clone(), None, self.cfg.budget).0.estimate_tokens();
+            let estimate = build_request(&run, &transcript, tools.clone(), None, self.cfg.budget)
+                .0
+                .estimate_tokens();
             if run.state.current_model.is_none() {
-                match self.models.select(&run.state.needs, estimate, &act.exclude).await {
+                match self
+                    .models
+                    .select(&run.state.needs, estimate, &act.exclude)
+                    .await
+                {
                     Ok(m) => {
                         run.state.current_model = Some(m);
                         self.store.save(&mut run).await?;
@@ -242,11 +299,28 @@ impl Engine {
                     }
                 }
             }
-            let Some(model) = run.state.current_model.clone() else { continue };
+            let Some(model) = run.state.current_model.clone() else {
+                continue;
+            };
 
-            let handover = if run.state.pending_handover { self.store.handovers(run.id).await?.pop() } else { None };
-            let (req, _omitted) = build_request(&run, &transcript, tools, handover.as_ref(), self.cfg.budget);
-            let ctx = CallContext { employee_id: Some(run.employee_id), task_id: run.task_id, purpose: Some(run.state.needs.task_kind.clone().unwrap_or_else(|| "agent_run".into())) };
+            let handover = if run.state.pending_handover {
+                self.store.handovers(run.id).await?.pop()
+            } else {
+                None
+            };
+            let (req, _omitted) =
+                build_request(&run, &transcript, tools, handover.as_ref(), self.cfg.budget);
+            let ctx = CallContext {
+                employee_id: Some(run.employee_id),
+                task_id: run.task_id,
+                purpose: Some(
+                    run.state
+                        .needs
+                        .task_kind
+                        .clone()
+                        .unwrap_or_else(|| "agent_run".into()),
+                ),
+            };
 
             match self.models.call(&model, &req, &ctx).await {
                 Ok(resp) => {
@@ -258,7 +332,8 @@ impl Engine {
                     if resp.tool_calls().next().is_none() {
                         run.state.result = Some(resp.text());
                         run.state.last_completed_action = Some("Delivered the final result".into());
-                        self.set_status(&mut run, AgentStatus::Completed, None).await?;
+                        self.set_status(&mut run, AgentStatus::Completed, None)
+                            .await?;
                         self.publish(
                             EventKind::AgentCompleted,
                             format!("{} completed: {}", run.state.identity.name, short(&run.objective)),
@@ -270,25 +345,49 @@ impl Engine {
                     self.store.save(&mut run).await?;
                 }
                 Err(f) if f.kind == FailureKind::Fatal => {
-                    self.fail(&mut run, &format!("model request rejected: {}", f.message)).await?;
+                    self.fail(&mut run, &format!("model request rejected: {}", f.message))
+                        .await?;
                     break;
                 }
                 Err(f) => {
                     act.retry_after = shortest(act.retry_after, f.retry_after);
                     if act.switches.len() as u32 >= self.cfg.max_switches_per_activation {
-                        self.wait_for_resources(&mut run, &ModelFailure::new(FailureKind::NoRoute, "switch_limit", format!("every candidate model failed; last error: {}", f.message)), &act).await?;
+                        self.wait_for_resources(
+                            &mut run,
+                            &ModelFailure::new(
+                                FailureKind::NoRoute,
+                                "switch_limit",
+                                format!("every candidate model failed; last error: {}", f.message),
+                            ),
+                            &act,
+                        )
+                        .await?;
                         break;
                     }
                     let reason = match f.kind {
                         // Only limits are usage limits; a revoked key or missing
                         // credential makes the account unavailable for another reason.
-                        FailureKind::AccountUnavailable if matches!(f.code.as_str(), "rate_limited" | "quota_exhausted" | "budget_exceeded") => {
-                            HandoverReason::UsageLimit { detail: f.message.clone() }
+                        FailureKind::AccountUnavailable
+                            if matches!(
+                                f.code.as_str(),
+                                "rate_limited" | "quota_exhausted" | "budget_exceeded"
+                            ) =>
+                        {
+                            HandoverReason::UsageLimit {
+                                detail: f.message.clone(),
+                            }
                         }
-                        FailureKind::ModelIncompatible => HandoverReason::ModelIncompatible { detail: f.message.clone() },
-                        _ => HandoverReason::ProviderUnavailable { detail: f.message.clone() },
+                        FailureKind::ModelIncompatible => HandoverReason::ModelIncompatible {
+                            detail: f.message.clone(),
+                        },
+                        _ => HandoverReason::ProviderUnavailable {
+                            detail: f.message.clone(),
+                        },
                     };
-                    if !self.switch_model(&mut run, reason, &f, estimate, &mut act).await? {
+                    if !self
+                        .switch_model(&mut run, reason, &f, estimate, &mut act)
+                        .await?
+                    {
                         break;
                     }
                 }
@@ -312,17 +411,24 @@ impl Engine {
 
     /// Runs that are waiting for a model and may be retried now.
     pub async fn waiting_for_resources(&self) -> Result<Vec<Run>, RuntimeError> {
-        self.store.list_by_statuses(&[AgentStatus::WaitingForResources]).await
+        self.store
+            .list_by_statuses(&[AgentStatus::WaitingForResources])
+            .await
     }
 
     /// Runs holding a tool call for a person's decision.
     pub async fn waiting_for_approval(&self) -> Result<Vec<Run>, RuntimeError> {
-        self.store.list_by_statuses(&[AgentStatus::WaitingForApproval]).await
+        self.store
+            .list_by_statuses(&[AgentStatus::WaitingForApproval])
+            .await
     }
 
     /// Whether an activation of this run is executing in this process now.
     pub fn is_executing(&self, id: RunId) -> bool {
-        self.executing.lock().map(|s| s.contains(&id)).unwrap_or(false)
+        self.executing
+            .lock()
+            .map(|s| s.contains(&id))
+            .unwrap_or(false)
     }
 
     /// Whether calling `run` would make progress on a run held for approval:
@@ -332,11 +438,22 @@ impl Engine {
         if run.status != AgentStatus::WaitingForApproval {
             return Ok(true);
         }
-        let Some(awaited) = &run.state.awaiting_approval else { return Ok(true) };
-        if self.store.held_execution(run.id, &awaited.approval_id).await?.is_none() {
+        let Some(awaited) = &run.state.awaiting_approval else {
+            return Ok(true);
+        };
+        if self
+            .store
+            .held_execution(run.id, &awaited.approval_id)
+            .await?
+            .is_none()
+        {
             return Ok(true);
         }
-        Ok(self.tools.approval_resolution(run, &awaited.approval_id).await.is_some())
+        Ok(self
+            .tools
+            .approval_resolution(run, &awaited.approval_id)
+            .await
+            .is_some())
     }
 
     /// Apply a person's decision on a call the run holds for approval.
@@ -352,16 +469,32 @@ impl Engine {
     ///
     /// Fails with `NotAwaitingApproval` when the run holds no undecided call
     /// for this approval (never held, already resolved, or the run ended).
-    pub async fn resolve_approval(&self, run_id: RunId, approval_id: &str, decision: ApprovalResolution) -> Result<(), RuntimeError> {
-        let not_awaiting = || RuntimeError::NotAwaitingApproval { run: run_id, approval: approval_id.to_string() };
+    pub async fn resolve_approval(
+        &self,
+        run_id: RunId,
+        approval_id: &str,
+        decision: ApprovalResolution,
+    ) -> Result<(), RuntimeError> {
+        let not_awaiting = || RuntimeError::NotAwaitingApproval {
+            run: run_id,
+            approval: approval_id.to_string(),
+        };
         let run = self.store.get(run_id).await?;
         if run.status.is_terminal() {
             return Err(not_awaiting());
         }
-        let held = self.store.held_execution(run_id, approval_id).await?.ok_or_else(not_awaiting)?;
+        let held = self
+            .store
+            .held_execution(run_id, approval_id)
+            .await?
+            .ok_or_else(not_awaiting)?;
         let approved = matches!(decision, ApprovalResolution::Approved { .. });
         let out = decision.into_output(&held.tool);
-        if !self.store.resolve_held_execution(run_id, &held.call_id, exec_status(&out), &out).await? {
+        if !self
+            .store
+            .resolve_held_execution(run_id, &held.call_id, exec_status(&out), &out)
+            .await?
+        {
             return Err(not_awaiting());
         }
         self.publish(
@@ -380,11 +513,15 @@ impl Engine {
         run.status = AgentStatus::Recovering;
         run.state.status_reason = Some("interrupted; resuming from the last checkpoint".into());
         let mut act = Activation::default();
-        self.write_handover(run, HandoverReason::Interrupted, &mut act).await?;
+        self.write_handover(run, HandoverReason::Interrupted, &mut act)
+            .await?;
         self.store.save(run).await?;
         self.publish(
             EventKind::AgentRecovered,
-            format!("{} was interrupted and is ready to resume from its last checkpoint", run.state.identity.name),
+            format!(
+                "{} was interrupted and is ready to resume from its last checkpoint",
+                run.state.identity.name
+            ),
             run,
             json!({"uncertain_operations": uncertain, "steps": run.state.steps}),
         );
@@ -400,7 +537,12 @@ impl Engine {
         specs
     }
 
-    async fn write_handover(&self, run: &mut Run, reason: HandoverReason, act: &mut Activation) -> Result<HandoverReport, RuntimeError> {
+    async fn write_handover(
+        &self,
+        run: &mut Run,
+        reason: HandoverReason,
+        act: &mut Activation,
+    ) -> Result<HandoverReport, RuntimeError> {
         let execs = self.store.executions(run.id).await?;
         let count = self.store.message_count(run.id).await?;
         let h = HandoverReport::build(run, reason, &execs, count);
@@ -419,15 +561,27 @@ impl Engine {
     }
 
     /// Returns whether a replacement model is now serving the run.
-    async fn switch_model(&self, run: &mut Run, reason: HandoverReason, cause: &ModelFailure, estimate: u32, act: &mut Activation) -> Result<bool, RuntimeError> {
+    async fn switch_model(
+        &self,
+        run: &mut Run,
+        reason: HandoverReason,
+        cause: &ModelFailure,
+        estimate: u32,
+        act: &mut Activation,
+    ) -> Result<bool, RuntimeError> {
         // Persist the handover first: if anything below fails, the work is still safe.
         let h = self.write_handover(run, reason, act).await?;
         let from = run.state.current_model.take();
         if let Some(m) = &from {
             act.exclude.push(m.clone());
         }
-        self.set_status(run, AgentStatus::SwitchingModel, Some(h.reason.summary())).await?;
-        match self.models.select(&run.state.needs, estimate, &act.exclude).await {
+        self.set_status(run, AgentStatus::SwitchingModel, Some(h.reason.summary()))
+            .await?;
+        match self
+            .models
+            .select(&run.state.needs, estimate, &act.exclude)
+            .await
+        {
             Ok(to) => {
                 run.state.current_model = Some(to.clone());
                 run.state.model_switches += 1;
@@ -437,7 +591,8 @@ impl Engine {
                     format!(
                         "{} switched from {} to {} ({})",
                         run.state.identity.name,
-                        from.as_ref().map_or_else(|| "no model".to_string(), ModelRef::label),
+                        from.as_ref()
+                            .map_or_else(|| "no model".to_string(), ModelRef::label),
                         to.label(),
                         cause.code
                     ),
@@ -455,48 +610,95 @@ impl Engine {
         }
     }
 
-    async fn wait_for_resources(&self, run: &mut Run, f: &ModelFailure, act: &Activation) -> Result<(), RuntimeError> {
+    async fn wait_for_resources(
+        &self,
+        run: &mut Run,
+        f: &ModelFailure,
+        act: &Activation,
+    ) -> Result<(), RuntimeError> {
         run.state.current_model = None;
         // Any one model coming back is enough, so the earliest known time counts.
         run.state.retry_at = shortest(f.retry_after, act.retry_after)
             .and_then(|d| chrono::Duration::from_std(d).ok())
             .and_then(|d| aai_core::now().checked_add_signed(d));
-        self.set_status(run, AgentStatus::WaitingForResources, Some(f.message.clone())).await
+        self.set_status(
+            run,
+            AgentStatus::WaitingForResources,
+            Some(f.message.clone()),
+        )
+        .await
     }
 
     /// Stop the run until a person decides on the held call.
-    async fn await_approval(&self, run: &mut Run, call_id: &str, tool: &str, approval_id: String) -> Result<(), RuntimeError> {
+    async fn await_approval(
+        &self,
+        run: &mut Run,
+        call_id: &str,
+        tool: &str,
+        approval_id: String,
+    ) -> Result<(), RuntimeError> {
         let reason = format!("waiting for a person to approve `{tool}` (approval {approval_id})");
-        run.state.awaiting_approval = Some(AwaitedApproval { approval_id, call_id: call_id.to_string(), tool: tool.to_string(), since: aai_core::now() });
-        self.set_status(run, AgentStatus::WaitingForApproval, Some(reason)).await
+        run.state.awaiting_approval = Some(AwaitedApproval {
+            approval_id,
+            call_id: call_id.to_string(),
+            tool: tool.to_string(),
+            since: aai_core::now(),
+        });
+        self.set_status(run, AgentStatus::WaitingForApproval, Some(reason))
+            .await
     }
 
     /// The outcome of a call that was held for approval, once decided. `None`:
     /// still undecided, and the run now waits for it.
-    async fn decided_output(&self, run: &mut Run, call_id: &str, name: &str, held: Option<ToolOutput>) -> Result<Option<ToolOutput>, RuntimeError> {
+    async fn decided_output(
+        &self,
+        run: &mut Run,
+        call_id: &str,
+        name: &str,
+        held: Option<ToolOutput>,
+    ) -> Result<Option<ToolOutput>, RuntimeError> {
         let approval_id = held.and_then(|o| o.held_for_approval).unwrap_or_default();
         let Some(decision) = self.tools.approval_resolution(run, &approval_id).await else {
             self.await_approval(run, call_id, name, approval_id).await?;
             return Ok(None);
         };
         let out = decision.into_output(name);
-        if self.store.resolve_held_execution(run.id, call_id, exec_status(&out), &out).await? {
+        if self
+            .store
+            .resolve_held_execution(run.id, call_id, exec_status(&out), &out)
+            .await?
+        {
             return Ok(Some(out));
         }
         // `resolve_approval` recorded the decision first: its outcome stands.
         match self.store.execution(run.id, call_id).await? {
-            Some(ToolExecution { status: ExecutionStatus::Succeeded | ExecutionStatus::Failed, result: Some(recorded), .. }) => Ok(Some(recorded)),
+            Some(ToolExecution {
+                status: ExecutionStatus::Succeeded | ExecutionStatus::Failed,
+                result: Some(recorded),
+                ..
+            }) => Ok(Some(recorded)),
             _ => Ok(Some(out)),
         }
     }
 
     async fn fail(&self, run: &mut Run, reason: &str) -> Result<(), RuntimeError> {
-        self.set_status(run, AgentStatus::Failed, Some(reason.to_string())).await?;
-        self.publish(EventKind::AgentFailed, format!("{} failed: {reason}", run.state.identity.name), run, json!({"reason": reason}));
+        self.set_status(run, AgentStatus::Failed, Some(reason.to_string()))
+            .await?;
+        self.publish(
+            EventKind::AgentFailed,
+            format!("{} failed: {reason}", run.state.identity.name),
+            run,
+            json!({"reason": reason}),
+        );
         Ok(())
     }
 
-    async fn set_status(&self, run: &mut Run, status: AgentStatus, reason: Option<String>) -> Result<(), RuntimeError> {
+    async fn set_status(
+        &self,
+        run: &mut Run,
+        status: AgentStatus,
+        reason: Option<String>,
+    ) -> Result<(), RuntimeError> {
         let changed = run.status != status;
         run.status = status;
         run.state.status_reason = reason;
@@ -504,7 +706,11 @@ impl Engine {
         if changed {
             self.publish(
                 EventKind::AgentStatusChanged,
-                format!("{} is now {}", run.state.identity.name, status_label(status)),
+                format!(
+                    "{} is now {}",
+                    run.state.identity.name,
+                    status_label(status)
+                ),
                 run,
                 json!({"status": status, "reason": run.state.status_reason}),
             );
@@ -526,10 +732,21 @@ impl Engine {
     /// Resolve one tool call and append its result to the transcript.
     /// Returns `true` if the run must stop (the agent reported a blocker, or
     /// the call is held for approval).
-    async fn settle_call(&self, run: &mut Run, call_id: &str, name: &str, args: &serde_json::Value) -> Result<bool, RuntimeError> {
+    async fn settle_call(
+        &self,
+        run: &mut Run,
+        call_id: &str,
+        name: &str,
+        args: &serde_json::Value,
+    ) -> Result<bool, RuntimeError> {
         if name == PROGRESS_TOOL {
             let activity = apply_progress(run, args);
-            self.store.append_message(run.id, &Message::tool_result(call_id, "Progress saved.", false)).await?;
+            self.store
+                .append_message(
+                    run.id,
+                    &Message::tool_result(call_id, "Progress saved.", false),
+                )
+                .await?;
             match activity {
                 Some(status) if status != run.status => self.set_status(run, status, None).await?,
                 _ => self.store.save(run).await?,
@@ -537,15 +754,38 @@ impl Engine {
             return Ok(false);
         }
         if name == BLOCKER_TOOL {
-            let reason = args["reason"].as_str().unwrap_or("no reason given").to_string();
+            let reason = args["reason"]
+                .as_str()
+                .unwrap_or("no reason given")
+                .to_string();
             let needs = args["needs"].as_str().map(str::to_string);
             if !run.state.notes.blockers.contains(&reason) {
                 run.state.notes.blockers.push(reason.clone());
             }
-            self.store.append_message(run.id, &Message::tool_result(call_id, "Blocker reported. Your manager has been notified.", false)).await?;
-            self.set_status(run, AgentStatus::Blocked, Some(reason.clone())).await?;
-            self.publish(EventKind::AgentBlocked, format!("{} is blocked: {reason}", run.state.identity.name), run, json!({"reason": reason, "needs": needs}));
-            self.publish(EventKind::AgentRequestedHelp, format!("{} requested assistance", run.state.identity.name), run, json!({"reason": reason, "needs": needs}));
+            self.store
+                .append_message(
+                    run.id,
+                    &Message::tool_result(
+                        call_id,
+                        "Blocker reported. Your manager has been notified.",
+                        false,
+                    ),
+                )
+                .await?;
+            self.set_status(run, AgentStatus::Blocked, Some(reason.clone()))
+                .await?;
+            self.publish(
+                EventKind::AgentBlocked,
+                format!("{} is blocked: {reason}", run.state.identity.name),
+                run,
+                json!({"reason": reason, "needs": needs}),
+            );
+            self.publish(
+                EventKind::AgentRequestedHelp,
+                format!("{} requested assistance", run.state.identity.name),
+                run,
+                json!({"reason": reason, "needs": needs}),
+            );
             return Ok(true);
         }
 
@@ -569,17 +809,21 @@ impl Engine {
             },
             Some(prev) => match (prev.status, prev.result) {
                 // Held for approval: decided by now, or the run waits again. Never re-run.
-                (ExecutionStatus::AwaitingApproval, held) => match self.decided_output(run, call_id, name, held).await? {
-                    Some(out) => out,
-                    None => return Ok(true),
-                },
+                (ExecutionStatus::AwaitingApproval, held) => {
+                    match self.decided_output(run, call_id, name, held).await? {
+                        Some(out) => out,
+                        None => return Ok(true),
+                    }
+                }
                 // Already finished (or decided) before: reuse the recorded result.
                 (ExecutionStatus::Succeeded | ExecutionStatus::Failed, Some(out)) => out,
                 // Read-only calls are safe to repeat.
-                _ if prev.effect == ToolEffect::Read => match self.execute(run, call_id, name, args).await? {
-                    Some(out) => out,
-                    None => return Ok(true),
-                },
+                _ if prev.effect == ToolEffect::Read => {
+                    match self.execute(run, call_id, name, args).await? {
+                        Some(out) => out,
+                        None => return Ok(true),
+                    }
+                }
                 // Started but never confirmed, with side effects: do not repeat.
                 _ => {
                     let out = ToolOutput::error(format!(
@@ -587,13 +831,25 @@ impl Engine {
                          It may or may not have taken effect. It was NOT run again. \
                          Inspect the current state to find out what happened before deciding whether to retry."
                     ));
-                    self.store.finish_execution(run.id, call_id, ExecutionStatus::Uncertain, Some(&out)).await?;
+                    self.store
+                        .finish_execution(run.id, call_id, ExecutionStatus::Uncertain, Some(&out))
+                        .await?;
                     out
                 }
             },
         };
-        self.store.append_message(run.id, &Message::tool_result(call_id, output.content.clone(), output.is_error)).await?;
-        if run.state.awaiting_approval.as_ref().is_some_and(|a| a.call_id == call_id) {
+        self.store
+            .append_message(
+                run.id,
+                &Message::tool_result(call_id, output.content.clone(), output.is_error),
+            )
+            .await?;
+        if run
+            .state
+            .awaiting_approval
+            .as_ref()
+            .is_some_and(|a| a.call_id == call_id)
+        {
             run.state.awaiting_approval = None;
         }
         run.state.notes.add_files(&output.files_modified);
@@ -605,14 +861,22 @@ impl Engine {
     }
 
     /// Run the call. `None`: it was held for approval and the run now waits.
-    async fn execute(&self, run: &mut Run, call_id: &str, name: &str, args: &serde_json::Value) -> Result<Option<ToolOutput>, RuntimeError> {
+    async fn execute(
+        &self,
+        run: &mut Run,
+        call_id: &str,
+        name: &str,
+        args: &serde_json::Value,
+    ) -> Result<Option<ToolOutput>, RuntimeError> {
         let out = self.tools.execute(run, name, args).await;
         if let Some(approval_id) = out.held_for_approval.clone() {
             self.store.hold_execution(run.id, call_id, &out).await?;
             self.await_approval(run, call_id, name, approval_id).await?;
             return Ok(None);
         }
-        self.store.finish_execution(run.id, call_id, exec_status(&out), Some(&out)).await?;
+        self.store
+            .finish_execution(run.id, call_id, exec_status(&out), Some(&out))
+            .await?;
         Ok(Some(out))
     }
 }
@@ -630,22 +894,40 @@ const ACTIVE: &[AgentStatus] = &[
 ];
 
 fn report(run: Run, act: Activation) -> RunReport {
-    RunReport { run, switches: act.switches, handovers: act.handovers }
+    RunReport {
+        run,
+        switches: act.switches,
+        handovers: act.handovers,
+    }
 }
 
 /// Tool calls in the latest assistant message that have no result yet.
 fn pending_calls(transcript: &[Message]) -> Vec<(String, String, serde_json::Value)> {
-    let Some(idx) = transcript.iter().rposition(|m| m.role == Role::Assistant) else { return vec![] };
+    let Some(idx) = transcript.iter().rposition(|m| m.role == Role::Assistant) else {
+        return vec![];
+    };
     let answered: HashSet<&str> = transcript[idx + 1..]
         .iter()
         .flat_map(|m| &m.content)
-        .filter_map(|p| if let ContentPart::ToolResult { call_id, .. } = p { Some(call_id.as_str()) } else { None })
+        .filter_map(|p| {
+            if let ContentPart::ToolResult { call_id, .. } = p {
+                Some(call_id.as_str())
+            } else {
+                None
+            }
+        })
         .collect();
     transcript[idx]
         .content
         .iter()
         .filter_map(|p| match p {
-            ContentPart::ToolCall { id, name, arguments } if !answered.contains(id.as_str()) => Some((id.clone(), name.clone(), arguments.clone())),
+            ContentPart::ToolCall {
+                id,
+                name,
+                arguments,
+            } if !answered.contains(id.as_str()) => {
+                Some((id.clone(), name.clone(), arguments.clone()))
+            }
             _ => None,
         })
         .collect()
@@ -655,10 +937,21 @@ fn pending_calls(transcript: &[Message]) -> Vec<(String, String, serde_json::Val
 /// status the agent declared, if any.
 fn apply_progress(run: &mut Run, args: &serde_json::Value) -> Option<AgentStatus> {
     let strings = |key: &str| -> Vec<String> {
-        args[key].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default()
+        args[key]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
     };
     let n = &mut run.state.notes;
-    for (key, list) in [("completed", &mut n.completed), ("decisions", &mut n.decisions), ("findings", &mut n.findings)] {
+    for (key, list) in [
+        ("completed", &mut n.completed),
+        ("decisions", &mut n.decisions),
+        ("findings", &mut n.findings),
+    ] {
         for item in strings(key) {
             if !list.contains(&item) {
                 list.push(item);
@@ -674,13 +967,22 @@ fn apply_progress(run: &mut Run, args: &serde_json::Value) -> Option<AgentStatus
     if let Some(last) = n.completed.last() {
         run.state.last_completed_action = Some(last.clone());
     }
-    args["activity"].as_str().and_then(AgentStatus::from_activity)
+    args["activity"]
+        .as_str()
+        .and_then(AgentStatus::from_activity)
 }
 
 fn status_label(s: AgentStatus) -> String {
-    serde_json::to_value(s).ok().and_then(|v| v.as_str().map(|x| x.replace('_', " "))).unwrap_or_default()
+    serde_json::to_value(s)
+        .ok()
+        .and_then(|v| v.as_str().map(|x| x.replace('_', " ")))
+        .unwrap_or_default()
 }
 
 fn short(s: &str) -> String {
-    if s.chars().count() > 100 { format!("{}…", s.chars().take(100).collect::<String>()) } else { s.to_string() }
+    if s.chars().count() > 100 {
+        format!("{}…", s.chars().take(100).collect::<String>())
+    } else {
+        s.to_string()
+    }
 }

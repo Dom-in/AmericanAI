@@ -13,10 +13,16 @@ mod tools;
 mod toolset;
 mod worker;
 
-pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
-pub use worker::{PassReport, Worker, WorkerConfig};
-pub use tools::{BASELINE_PERMISSIONS, RegistryTools, company_workspace, permissions_for, tool_output, unbacked_tools, unbacked_tools_in};
 pub use company_git::{CompanyGit, WORKTREES_DIR};
-pub use toolset::{WorkforceToolServices, register_workforce_tools};
+pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
+pub use models::{
+    AgentModelPolicy, DEFAULT_FALLBACK_ORDER_KEY, FallbackEntry, RetryConfig, RoutedModels,
+    default_fallback_order, set_default_fallback_order,
+};
 pub use org::{OrgStaff, model_policy};
-pub use models::{AgentModelPolicy, DEFAULT_FALLBACK_ORDER_KEY, FallbackEntry, RetryConfig, RoutedModels, default_fallback_order, set_default_fallback_order};
+pub use tools::{
+    BASELINE_PERMISSIONS, RegistryTools, company_workspace, permissions_for, tool_output,
+    unbacked_tools, unbacked_tools_in,
+};
+pub use toolset::{WorkforceToolServices, register_workforce_tools};
+pub use worker::{PassReport, Worker, WorkerConfig};

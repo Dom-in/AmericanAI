@@ -1,5 +1,5 @@
-use crate::{ts, StorageError};
-use serde::{de::DeserializeOwned, Serialize};
+use crate::{StorageError, ts};
+use serde::{Serialize, de::DeserializeOwned};
 use sqlx::SqlitePool;
 
 /// Typed key/value settings persisted as JSON.
@@ -18,7 +18,8 @@ impl Settings {
             .bind(key)
             .fetch_optional(&self.pool)
             .await?;
-        row.map(|(v,)| serde_json::from_str(&v).map_err(StorageError::from)).transpose()
+        row.map(|(v,)| serde_json::from_str(&v).map_err(StorageError::from))
+            .transpose()
     }
 
     pub async fn set<T: Serialize>(&self, key: &str, value: &T) -> Result<(), StorageError> {

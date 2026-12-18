@@ -17,7 +17,10 @@ use aai_gateway::ToolSpec;
 use aai_org::OrgService;
 use aai_runtime::{ApprovalResolution, Run, ToolEffect, ToolExecutor, ToolOutput};
 use aai_toolkit::perm as tk;
-use aai_tools::{ApprovalId, ApprovalStatus, Effect, PermissionSet, ToolContext, ToolRegistry, ToolResult, ToolStatus, Workspace, perm};
+use aai_tools::{
+    ApprovalId, ApprovalStatus, Effect, PermissionSet, ToolContext, ToolRegistry, ToolResult,
+    ToolStatus, Workspace, perm,
+};
 use async_trait::async_trait;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -36,7 +39,13 @@ struct Grant {
 /// cannot do its own task without reading it, reporting on it, reading its
 /// inbox and keeping notes. Writes stay limited by the toolkit to the
 /// employee's own task, inbox and memory scopes.
-pub const BASELINE_PERMISSIONS: [&str; 5] = [tk::TASK_READ, tk::TASK_WRITE, tk::MESSAGE_READ, tk::MEMORY_READ, tk::MEMORY_WRITE];
+pub const BASELINE_PERMISSIONS: [&str; 5] = [
+    tk::TASK_READ,
+    tk::TASK_WRITE,
+    tk::MESSAGE_READ,
+    tk::MEMORY_READ,
+    tk::MEMORY_WRITE,
+];
 
 /// The registry permissions one role-level grant carries. Unknown grants carry
 /// nothing. `git` includes push and pull requests: both are High risk, so the
@@ -45,7 +54,12 @@ fn role_permissions(org_tool: &str) -> &'static [&'static str] {
     match org_tool {
         "fs.read" => &[perm::FS_READ, perm::FS_LIST, perm::FS_SEARCH],
         "code.search" => &[perm::FS_LIST, perm::FS_SEARCH],
-        "fs.write" | "docs.write" => &[perm::FS_WRITE, perm::FS_EDIT, perm::FS_MOVE, perm::FS_DELETE],
+        "fs.write" | "docs.write" => &[
+            perm::FS_WRITE,
+            perm::FS_EDIT,
+            perm::FS_MOVE,
+            perm::FS_DELETE,
+        ],
         "shell.run" => &[perm::SHELL_RUN, perm::SYS_INSPECT],
         "build.run" | "tests.run" => &[perm::BUILD_CARGO],
         "git" => &[tk::GIT_READ, tk::GIT_WRITE, tk::GIT_PUSH, tk::GIT_PR],
@@ -84,7 +98,11 @@ pub fn permissions_for(org_tools: &[String]) -> PermissionSet {
 /// rather than implying the employee can use them. The baseline is not
 /// counted: it is not carried by any one grant.
 pub fn unbacked_tools(org_tools: &[String]) -> Vec<String> {
-    org_tools.iter().filter(|t| role_permissions(t).is_empty()).cloned().collect()
+    org_tools
+        .iter()
+        .filter(|t| role_permissions(t).is_empty())
+        .cloned()
+        .collect()
 }
 
 /// Like [`unbacked_tools`], but against what `registry` actually holds: a
@@ -92,14 +110,26 @@ pub fn unbacked_tools(org_tools: &[String]) -> Vec<String> {
 /// permissions (for example `git` when the application registered no git
 /// service).
 pub fn unbacked_tools_in(registry: &ToolRegistry, org_tools: &[String]) -> Vec<String> {
-    let required: HashSet<&str> = registry.descriptors().into_iter().map(|d| d.permission.as_str()).collect();
-    org_tools.iter().filter(|t| !role_permissions(t).iter().any(|p| required.contains(p))).cloned().collect()
+    let required: HashSet<&str> = registry
+        .descriptors()
+        .into_iter()
+        .map(|d| d.permission.as_str())
+        .collect();
+    org_tools
+        .iter()
+        .filter(|t| !role_permissions(t).iter().any(|p| required.contains(p)))
+        .cloned()
+        .collect()
 }
 
 /// The folder a company's employees work in: `<workspaces>/<company id>`.
 /// Runs not bound to a company use `<workspaces>/unassigned`.
 pub fn company_workspace(workspaces: &Path, company: Option<CompanyId>) -> PathBuf {
-    workspaces.join(company.map(|c| c.to_string()).unwrap_or_else(|| "unassigned".to_string()))
+    workspaces.join(
+        company
+            .map(|c| c.to_string())
+            .unwrap_or_else(|| "unassigned".to_string()),
+    )
 }
 
 /// [`ToolExecutor`] over the tool registry.
@@ -113,8 +143,19 @@ pub struct RegistryTools {
 }
 
 impl RegistryTools {
-    pub fn new(registry: Arc<ToolRegistry>, org: OrgService, workspaces: impl Into<PathBuf>, emergency_stop: Arc<AtomicBool>) -> Self {
-        Self { registry, org, workspaces: workspaces.into(), emergency_stop, grants: RwLock::new(HashMap::new()) }
+    pub fn new(
+        registry: Arc<ToolRegistry>,
+        org: OrgService,
+        workspaces: impl Into<PathBuf>,
+        emergency_stop: Arc<AtomicBool>,
+    ) -> Self {
+        Self {
+            registry,
+            org,
+            workspaces: workspaces.into(),
+            emergency_stop,
+            grants: RwLock::new(HashMap::new()),
+        }
     }
 
     fn grant(&self, run: RunId) -> Option<Grant> {
@@ -127,15 +168,35 @@ impl RunPreparer for RegistryTools {
     /// Build the run's grant from current organisation data. Called before
     /// every activation, so a permission removed since the last one is gone.
     async fn prepare(&self, run: &Run) -> CoreResult<()> {
-        let org_tools = self.org.effective_tools(run.employee_id).await.map_err(CoreError::from)?;
+        let org_tools = self
+            .org
+            .effective_tools(run.employee_id)
+            .await
+            .map_err(CoreError::from)?;
         let policy = match run.company_id {
-            Some(c) => self.org.get_company(c).await.map_err(CoreError::from)?.policy.approval_policy,
+            Some(c) => {
+                self.org
+                    .get_company(c)
+                    .await
+                    .map_err(CoreError::from)?
+                    .policy
+                    .approval_policy
+            }
             None => ApprovalPolicy::default(),
         };
         let root = company_workspace(&self.workspaces, run.company_id);
-        std::fs::create_dir_all(&root).map_err(|e| CoreError::Internal(format!("cannot create workspace {}: {e}", root.display())))?;
-        let grant = Grant { permissions: permissions_for(&org_tools), workspace: Workspace::new(&root).map_err(CoreError::from)?, policy };
-        self.grants.write().map_err(|_| CoreError::Internal("tool grants lock poisoned".into()))?.insert(run.id, grant);
+        std::fs::create_dir_all(&root).map_err(|e| {
+            CoreError::Internal(format!("cannot create workspace {}: {e}", root.display()))
+        })?;
+        let grant = Grant {
+            permissions: permissions_for(&org_tools),
+            workspace: Workspace::new(&root).map_err(CoreError::from)?,
+            policy,
+        };
+        self.grants
+            .write()
+            .map_err(|_| CoreError::Internal("tool grants lock poisoned".into()))?
+            .insert(run.id, grant);
         Ok(())
     }
 
@@ -149,7 +210,9 @@ impl RunPreparer for RegistryTools {
 #[async_trait]
 impl ToolExecutor for RegistryTools {
     fn specs(&self, run: &Run) -> Vec<ToolSpec> {
-        self.grant(run.id).map(|g| self.registry.specs_for(&g.permissions)).unwrap_or_default()
+        self.grant(run.id)
+            .map(|g| self.registry.specs_for(&g.permissions))
+            .unwrap_or_default()
     }
 
     fn effect(&self, tool: &str) -> ToolEffect {
@@ -163,7 +226,9 @@ impl ToolExecutor for RegistryTools {
 
     async fn execute(&self, run: &Run, tool: &str, arguments: &serde_json::Value) -> ToolOutput {
         let Some(grant) = self.grant(run.id) else {
-            return ToolOutput::error("ERROR [permission_denied]: this run has not been granted any tools");
+            return ToolOutput::error(
+                "ERROR [permission_denied]: this run has not been granted any tools",
+            );
         };
         let mut ctx = ToolContext::new(run.id, run.employee_id, grant.workspace)
             .with_permissions(grant.permissions)
@@ -184,7 +249,11 @@ impl ToolExecutor for RegistryTools {
     /// (the output itself is only known to whoever ran it, which should report
     /// it through `Engine::resolve_approval`). Pending, approved but not yet
     /// run, or being run right now: `None`, so the run keeps waiting.
-    async fn approval_resolution(&self, _run: &Run, approval_id: &str) -> Option<ApprovalResolution> {
+    async fn approval_resolution(
+        &self,
+        _run: &Run,
+        approval_id: &str,
+    ) -> Option<ApprovalResolution> {
         let id: ApprovalId = approval_id.parse().ok()?;
         let request = match self.registry.approvals().get(id).await {
             Ok(r) => r?,
@@ -195,12 +264,19 @@ impl ToolExecutor for RegistryTools {
         };
         match request.status {
             ApprovalStatus::Pending | ApprovalStatus::Approved => None,
-            ApprovalStatus::Rejected => Some(ApprovalResolution::Rejected { reason: request.decision_note }),
+            ApprovalStatus::Rejected => Some(ApprovalResolution::Rejected {
+                reason: request.decision_note,
+            }),
             ApprovalStatus::Executed => {
                 let outcome = match request.outcome {
                     Some(o) => o,
                     // Claimed but no outcome yet: still running, unless it has been far too long.
-                    None if request.executed_at.is_some_and(|t| aai_core::now() - t > chrono::Duration::minutes(15)) => "unknown".to_string(),
+                    None if request
+                        .executed_at
+                        .is_some_and(|t| aai_core::now() - t > chrono::Duration::minutes(15)) =>
+                    {
+                        "unknown".to_string()
+                    }
                     None => return None,
                 };
                 let ok = outcome == "success";
@@ -209,7 +285,13 @@ impl ToolExecutor for RegistryTools {
                      inspect the current state if you need the details.",
                     request.tool
                 );
-                Some(ApprovalResolution::Approved { output: if ok { ToolOutput::ok(content) } else { ToolOutput::error(content) } })
+                Some(ApprovalResolution::Approved {
+                    output: if ok {
+                        ToolOutput::ok(content)
+                    } else {
+                        ToolOutput::error(content)
+                    },
+                })
             }
         }
     }
@@ -221,7 +303,9 @@ impl ToolExecutor for RegistryTools {
 /// when reporting it with `Engine::resolve_approval`.
 pub fn tool_output(result: &ToolResult) -> ToolOutput {
     match (result.status, result.approval_id) {
-        (ToolStatus::ApprovalPending, Some(id)) => ToolOutput::held(result.render_for_model(), id.to_string()),
+        (ToolStatus::ApprovalPending, Some(id)) => {
+            ToolOutput::held(result.render_for_model(), id.to_string())
+        }
         (ToolStatus::ApprovalPending, None) => ToolOutput::error(format!(
             "NOT RUN: this action needs approval from a person, but no approval request could be recorded. {}",
             result.render_for_model()

@@ -70,12 +70,20 @@ async fn an_employee_moves_only_tasks_assigned_to_them_or_that_they_manage() {
     }
     assert!(denied(eve.cancel(id, "mine now").await));
     assert!(denied(
-        eve.move_task(id, ColumnKey::Core(TaskStatus::Cancelled), Actor::Employee(t.outsider))
-            .await
+        eve.move_task(
+            id,
+            ColumnKey::Core(TaskStatus::Cancelled),
+            Actor::Employee(t.outsider)
+        )
+        .await
     ));
     assert!(denied(
-        eve.move_task(id, ColumnKey::Phase("hacking".into()), Actor::Employee(t.outsider))
-            .await
+        eve.move_task(
+            id,
+            ColumnKey::Phase("hacking".into()),
+            Actor::Employee(t.outsider)
+        )
+        .await
     ));
     let stored = t.fx.svc.get_task(id).await.unwrap();
     assert_eq!(stored.status, TaskStatus::Assigned);
@@ -90,11 +98,15 @@ async fn the_assignee_does_the_work_but_not_the_manager_decisions() {
     let ada = t.fx.svc.acting_as(Actor::Employee(t.worker));
 
     // Start, block, resume, submit for testing and review.
-    ada.transition(id, to(TaskStatus::InProgress)).await.unwrap();
+    ada.transition(id, to(TaskStatus::InProgress))
+        .await
+        .unwrap();
     ada.transition(id, to(TaskStatus::Blocked).with_reason("waiting for keys"))
         .await
         .unwrap();
-    ada.transition(id, to(TaskStatus::InProgress)).await.unwrap();
+    ada.transition(id, to(TaskStatus::InProgress))
+        .await
+        .unwrap();
     ada.transition(id, to(TaskStatus::Testing)).await.unwrap();
     ada.transition(id, to(TaskStatus::Reviewing)).await.unwrap();
 
@@ -119,8 +131,12 @@ async fn the_assignee_does_the_work_but_not_the_manager_decisions() {
         assert!(denied(ada.transition(id, to(status)).await), "{status}");
     }
     assert!(denied(
-        ada.move_task(id, ColumnKey::Core(TaskStatus::Completed), Actor::Employee(t.worker))
-            .await
+        ada.move_task(
+            id,
+            ColumnKey::Core(TaskStatus::Completed),
+            Actor::Employee(t.worker)
+        )
+        .await
     ));
     assert!(denied(
         ada.pause_tasks(PauseScope::Task(id), Actor::Employee(t.worker), "break")
@@ -166,7 +182,9 @@ async fn the_manager_reviews_reassigns_and_holds_but_does_not_start_the_work() {
 
     // Starting the work is the assignee's.
     assert!(denied(max.transition(id, to(TaskStatus::InProgress)).await));
-    ada.transition(id, to(TaskStatus::InProgress)).await.unwrap();
+    ada.transition(id, to(TaskStatus::InProgress))
+        .await
+        .unwrap();
     ada.transition(id, to(TaskStatus::Reviewing)).await.unwrap();
 
     // Reject the review back to work, pause and resume, reassign.
@@ -196,8 +214,12 @@ async fn the_manager_reviews_reassigns_and_holds_but_does_not_start_the_work() {
     // Wider holds are not an employee's to place.
     let company = t.fx.svc.get_task(id).await.unwrap().company;
     assert!(denied(
-        max.pause_tasks(PauseScope::Company(company), Actor::Employee(t.manager), "all stop")
-            .await
+        max.pause_tasks(
+            PauseScope::Company(company),
+            Actor::Employee(t.manager),
+            "all stop"
+        )
+        .await
     ));
     assert_eq!(t.fx.status(id).await, TaskStatus::InProgress);
 
@@ -220,7 +242,9 @@ async fn a_manager_who_is_also_the_assignee_is_only_the_worker() {
     let id = t.task.id;
     t.fx.svc.assign(id, t.manager).await.unwrap();
     let max = t.fx.svc.acting_as(Actor::Employee(t.manager));
-    max.transition(id, to(TaskStatus::InProgress)).await.unwrap();
+    max.transition(id, to(TaskStatus::InProgress))
+        .await
+        .unwrap();
     max.transition(id, to(TaskStatus::Reviewing)).await.unwrap();
     t.fx.svc
         .record_result(
@@ -287,7 +311,11 @@ async fn employees_cannot_make_themselves_the_reviewer() {
     proposal.responsible_manager = Some(t.manager);
     eve.create_task(proposal).await.unwrap();
     assert_eq!(
-        t.fx.svc.get_task(t.task.id).await.unwrap().responsible_manager,
+        t.fx.svc
+            .get_task(t.task.id)
+            .await
+            .unwrap()
+            .responsible_manager,
         Some(t.manager)
     );
 }
@@ -297,9 +325,18 @@ async fn owner_and_system_keep_every_transition() {
     let t = team().await;
     let id: TaskId = t.task.id;
     let owner = t.fx.svc.acting_as(Actor::Owner);
-    owner.transition(id, to(TaskStatus::InProgress)).await.unwrap();
-    t.fx.svc.transition(id, to(TaskStatus::Reviewing)).await.unwrap();
-    owner.transition(id, to(TaskStatus::InProgress)).await.unwrap();
+    owner
+        .transition(id, to(TaskStatus::InProgress))
+        .await
+        .unwrap();
+    t.fx.svc
+        .transition(id, to(TaskStatus::Reviewing))
+        .await
+        .unwrap();
+    owner
+        .transition(id, to(TaskStatus::InProgress))
+        .await
+        .unwrap();
     t.fx.svc.cancel(id, "no longer needed").await.unwrap();
     assert_eq!(t.fx.status(id).await, TaskStatus::Cancelled);
 }

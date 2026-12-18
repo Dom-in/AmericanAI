@@ -36,20 +36,36 @@ pub struct WorkforceToolServices {
 /// with `git`, the per-company git tools. Returns every tool id now in the
 /// registry that was not there before, sorted. Fails if `toolkit.git` is set,
 /// or if any id is already taken.
-pub fn register_workforce_tools(registry: &mut ToolRegistry, services: WorkforceToolServices) -> Result<Vec<String>, ToolError> {
-    let WorkforceToolServices { builtins, toolkit, git } = services;
+pub fn register_workforce_tools(
+    registry: &mut ToolRegistry,
+    services: WorkforceToolServices,
+) -> Result<Vec<String>, ToolError> {
+    let WorkforceToolServices {
+        builtins,
+        toolkit,
+        git,
+    } = services;
     if toolkit.git.is_some() {
         return Err(ToolError::Registration(
             "ToolkitServices.git would put every company's worktrees under one root outside the company workspaces; pass git as WorkforceToolServices.git (CompanyGit) instead".into(),
         ));
     }
-    let before: Vec<String> = registry.descriptors().iter().map(|d| d.id.clone()).collect();
+    let before: Vec<String> = registry
+        .descriptors()
+        .iter()
+        .map(|d| d.id.clone())
+        .collect();
     register_builtins(registry, builtins)?;
     register_toolkit(registry, toolkit)?;
     if let Some(git) = git {
         git.register(registry)?;
     }
-    let mut added: Vec<String> = registry.descriptors().iter().map(|d| d.id.clone()).filter(|id| !before.contains(id)).collect();
+    let mut added: Vec<String> = registry
+        .descriptors()
+        .iter()
+        .map(|d| d.id.clone())
+        .filter(|id| !before.contains(id))
+        .collect();
     added.sort();
     Ok(added)
 }

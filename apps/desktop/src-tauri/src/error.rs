@@ -19,7 +19,12 @@ pub type ApiResult<T> = Result<T, ApiError>;
 
 impl From<CoreError> for ApiError {
     fn from(e: CoreError) -> Self {
-        let api = Self { code: e.code(), message: e.to_string(), provider_kind: None, retry_after_secs: None };
+        let api = Self {
+            code: e.code(),
+            message: e.to_string(),
+            provider_kind: None,
+            retry_after_secs: None,
+        };
         api.logged()
     }
 }
@@ -66,8 +71,12 @@ impl From<aai_comms::CommsError> for ApiError {
 impl ApiError {
     fn logged(self) -> Self {
         match self.code {
-            "storage" | "internal" => tracing::error!(code = self.code, message = %self.message, "command failed"),
-            _ => tracing::warn!(code = self.code, kind = ?self.provider_kind, message = %self.message, "command rejected"),
+            "storage" | "internal" => {
+                tracing::error!(code = self.code, message = %self.message, "command failed")
+            }
+            _ => {
+                tracing::warn!(code = self.code, kind = ?self.provider_kind, message = %self.message, "command rejected")
+            }
         }
         self
     }
@@ -81,8 +90,14 @@ mod tests {
 
     #[test]
     fn provider_failures_keep_their_classification() {
-        let e: ApiError = GatewayError::Provider(ProviderError::RateLimited { retry_after: Some(Duration::from_secs(20)) }).into();
-        assert_eq!((e.code, e.provider_kind, e.retry_after_secs), ("provider", Some("rate_limited"), Some(20)));
+        let e: ApiError = GatewayError::Provider(ProviderError::RateLimited {
+            retry_after: Some(Duration::from_secs(20)),
+        })
+        .into();
+        assert_eq!(
+            (e.code, e.provider_kind, e.retry_after_secs),
+            ("provider", Some("rate_limited"), Some(20))
+        );
         let json = serde_json::to_value(&e).unwrap();
         assert_eq!(json["code"], "provider");
         assert_eq!(json["provider_kind"], "rate_limited");

@@ -8,9 +8,14 @@
 fn main() {
     println!("cargo:rerun-if-changed=commands.list");
     let list = std::fs::read_to_string("commands.list").expect("commands.list is readable");
-    let commands: Vec<&'static str> =
-        list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| &*Box::leak(l.to_string().into_boxed_str())).collect();
+    let commands: Vec<&'static str> = list
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| &*Box::leak(l.to_string().into_boxed_str()))
+        .collect();
     let commands: &'static [&'static str] = Box::leak(commands.into_boxed_slice());
-    let attributes = tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands));
+    let attributes = tauri_build::Attributes::new()
+        .app_manifest(tauri_build::AppManifest::new().commands(commands));
     tauri_build::try_build(attributes).expect("failed to run tauri-build");
 }

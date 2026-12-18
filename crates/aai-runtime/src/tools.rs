@@ -35,14 +35,29 @@ pub struct ToolOutput {
 
 impl ToolOutput {
     pub fn ok(content: impl Into<String>) -> Self {
-        Self { content: content.into(), is_error: false, files_modified: vec![], held_for_approval: None }
+        Self {
+            content: content.into(),
+            is_error: false,
+            files_modified: vec![],
+            held_for_approval: None,
+        }
     }
     pub fn error(content: impl Into<String>) -> Self {
-        Self { content: content.into(), is_error: true, files_modified: vec![], held_for_approval: None }
+        Self {
+            content: content.into(),
+            is_error: true,
+            files_modified: vec![],
+            held_for_approval: None,
+        }
     }
     /// Nothing ran: the call waits for the decision on approval `approval_id`.
     pub fn held(content: impl Into<String>, approval_id: impl Into<String>) -> Self {
-        Self { content: content.into(), is_error: true, files_modified: vec![], held_for_approval: Some(approval_id.into()) }
+        Self {
+            content: content.into(),
+            is_error: true,
+            files_modified: vec![],
+            held_for_approval: Some(approval_id.into()),
+        }
     }
 }
 
@@ -66,7 +81,12 @@ impl ApprovalResolution {
                 output
             }
             Self::Rejected { reason } => {
-                let why = reason.as_deref().map(str::trim).filter(|r| !r.is_empty()).map(|r| format!(" Reason given: {r}")).unwrap_or_default();
+                let why = reason
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|r| !r.is_empty())
+                    .map(|r| format!(" Reason given: {r}"))
+                    .unwrap_or_default();
                 ToolOutput::error(format!(
                     "REJECTED: a person reviewed this `{tool}` call and rejected it. It was not run and will not be.{why} \
                      Do not attempt the same thing another way. Continue with work that does not depend on it, or finish with what you have."
@@ -93,7 +113,11 @@ pub trait ToolExecutor: Send + Sync {
     /// stopped between running the approved call and reporting it). `None`
     /// means still undecided, or unknown here: the run keeps waiting.
     /// Implementations must only look the decision up, never run anything.
-    async fn approval_resolution(&self, _run: &Run, _approval_id: &str) -> Option<ApprovalResolution> {
+    async fn approval_resolution(
+        &self,
+        _run: &Run,
+        _approval_id: &str,
+    ) -> Option<ApprovalResolution> {
         None
     }
 }

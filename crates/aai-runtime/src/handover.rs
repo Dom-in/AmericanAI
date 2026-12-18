@@ -16,15 +16,23 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum HandoverReason {
     /// Account hit a usage limit or ran out of quota.
-    UsageLimit { detail: String },
+    UsageLimit {
+        detail: String,
+    },
     /// Provider or network failure that outlasted retries.
-    ProviderUnavailable { detail: String },
+    ProviderUnavailable {
+        detail: String,
+    },
     /// The model could not serve the request (context size, capability).
-    ModelIncompatible { detail: String },
+    ModelIncompatible {
+        detail: String,
+    },
     /// Application stopped unexpectedly while the agent was working.
     Interrupted,
     Paused,
-    Reassigned { detail: String },
+    Reassigned {
+        detail: String,
+    },
 }
 
 impl HandoverReason {
@@ -32,7 +40,9 @@ impl HandoverReason {
         match self {
             Self::UsageLimit { detail } => format!("usage limit reached: {detail}"),
             Self::ProviderUnavailable { detail } => format!("provider unavailable: {detail}"),
-            Self::ModelIncompatible { detail } => format!("model could not serve the request: {detail}"),
+            Self::ModelIncompatible { detail } => {
+                format!("model could not serve the request: {detail}")
+            }
             Self::Interrupted => "the application was interrupted".into(),
             Self::Paused => "the run was paused".into(),
             Self::Reassigned { detail } => format!("work was reassigned: {detail}"),
@@ -70,9 +80,16 @@ pub struct HandoverReport {
 }
 
 impl HandoverReport {
-    pub fn build(run: &Run, reason: HandoverReason, executions: &[ToolExecution], message_count: i64) -> Self {
+    pub fn build(
+        run: &Run,
+        reason: HandoverReason,
+        executions: &[ToolExecution],
+        message_count: i64,
+    ) -> Self {
         let n = &run.state.notes;
-        let describe = |e: &ToolExecution| format!("{}({}) [call {}]", e.tool, compact(&e.arguments), e.call_id);
+        let describe = |e: &ToolExecution| {
+            format!("{}({}) [call {}]", e.tool, compact(&e.arguments), e.call_id)
+        };
         Self {
             run_id: run.id,
             agent_id: run.employee_id,
@@ -90,7 +107,11 @@ impl HandoverReport {
             decisions: n.decisions.clone(),
             blockers: n.blockers.clone(),
             pending_operations: n.pending.clone(),
-            uncertain_operations: executions.iter().filter(|e| e.status == ExecutionStatus::Uncertain).map(describe).collect(),
+            uncertain_operations: executions
+                .iter()
+                .filter(|e| e.status == ExecutionStatus::Uncertain)
+                .map(describe)
+                .collect(),
             next_recommended_action: n.next_action.clone(),
             context_references: vec![
                 format!("run:{} transcript ({message_count} messages)", run.id),
@@ -121,7 +142,11 @@ impl HandoverReport {
         list(&mut s, "Current blockers", &self.blockers);
         list(&mut s, "Pending operations", &self.pending_operations);
         if !self.uncertain_operations.is_empty() {
-            list(&mut s, "Operations with UNKNOWN outcome (started, never confirmed)", &self.uncertain_operations);
+            list(
+                &mut s,
+                "Operations with UNKNOWN outcome (started, never confirmed)",
+                &self.uncertain_operations,
+            );
             s.push_str("Verify the actual state of each of these before deciding whether to run it again.\n");
         }
         if let Some(a) = &self.next_recommended_action {
@@ -144,5 +169,9 @@ fn list(s: &mut String, title: &str, items: &[String]) {
 
 fn compact(args: &serde_json::Value) -> String {
     let t = args.to_string();
-    if t.chars().count() > 120 { format!("{}…", t.chars().take(120).collect::<String>()) } else { t }
+    if t.chars().count() > 120 {
+        format!("{}…", t.chars().take(120).collect::<String>())
+    } else {
+        t
+    }
 }

@@ -4,14 +4,17 @@
 //! organisation, the task engine, the run store, the tool audit log or the
 //! work layer's live state. A value that is not known is `None`.
 
-use crate::work::{ActiveWork, RecoveryReport, WorkError};
 use crate::AppCore;
+use crate::work::{ActiveWork, RecoveryReport, WorkError};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::Message;
 use aai_org::{Company, CompanyStats, Department, Employee, EmployeeSummary, OrgChart};
 use aai_runtime::{AgentStatus, HandoverReport, ModelRef, ProgressNotes, Run, ToolExecution};
-use aai_tasks::{CompanyTaskStats, EmployeeWorkload, Priority, StatusReason, Task, TaskDetail, TaskFilter, TaskStatus, TimelineEntry};
+use aai_tasks::{
+    CompanyTaskStats, EmployeeWorkload, Priority, StatusReason, Task, TaskDetail, TaskFilter,
+    TaskStatus, TimelineEntry,
+};
 use aai_tools::{ApprovalRequest, ApprovalStatus, AuditRecord};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -205,8 +208,15 @@ const WORKING: &[AgentStatus] = &[
     AgentStatus::Recovering,
 ];
 
-fn summarize(run: &Run, titles: &HashMap<TaskId, String>, running: &HashMap<TaskId, ActiveWork>) -> RunSummary {
-    let active = run.task_id.and_then(|t| running.get(&t)).filter(|_| !run.status.is_terminal());
+fn summarize(
+    run: &Run,
+    titles: &HashMap<TaskId, String>,
+    running: &HashMap<TaskId, ActiveWork>,
+) -> RunSummary {
+    let active = run
+        .task_id
+        .and_then(|t| running.get(&t))
+        .filter(|_| !run.status.is_terminal());
     RunSummary {
         id: run.id,
         employee_id: run.employee_id,
@@ -250,9 +260,16 @@ impl Lookup {
             priority: t.priority,
             status_reason: t.status_reason.clone(),
             company_id: t.company,
-            company_name: self.companies.get(&t.company).map(|c| c.name.clone()).unwrap_or_default(),
+            company_name: self
+                .companies
+                .get(&t.company)
+                .map(|c| c.name.clone())
+                .unwrap_or_default(),
             assignee_id: t.assignee,
-            assignee_name: t.assignee.and_then(|e| self.employees.get(&e)).map(|e| e.name.clone()),
+            assignee_name: t
+                .assignee
+                .and_then(|e| self.employees.get(&e))
+                .map(|e| e.name.clone()),
             updated_at: t.updated_at,
             criteria: t.spec.acceptance_criteria.len(),
             executing: self.running.contains_key(&t.id),
@@ -260,9 +277,17 @@ impl Lookup {
     }
 
     fn briefs(&self, status: TaskStatus, company: Option<CompanyId>) -> Vec<TaskBrief> {
-        let mut out: Vec<TaskBrief> =
-            self.tasks.values().filter(|t| t.status == status && company.is_none_or(|c| t.company == c)).map(|t| self.brief(t)).collect();
-        out.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.updated_at.cmp(&b.updated_at)));
+        let mut out: Vec<TaskBrief> = self
+            .tasks
+            .values()
+            .filter(|t| t.status == status && company.is_none_or(|c| t.company == c))
+            .map(|t| self.brief(t))
+            .collect();
+        out.sort_by(|a, b| {
+            b.priority
+                .cmp(&a.priority)
+                .then(a.updated_at.cmp(&b.updated_at))
+        });
         out
     }
 
@@ -286,7 +311,10 @@ impl Lookup {
 
 impl AppCore {
     fn running_map(&self) -> HashMap<TaskId, ActiveWork> {
-        self.work_running().into_iter().map(|w| (w.task_id, w)).collect()
+        self.work_running()
+            .into_iter()
+            .map(|w| (w.task_id, w))
+            .collect()
     }
 
     async fn lookup(&self, only: Option<CompanyId>) -> CoreResult<Lookup> {
@@ -297,7 +325,11 @@ impl AppCore {
             if only.is_some_and(|c| c != company.id) {
                 continue;
             }
-            for t in self.tasks.list_tasks(&TaskFilter::company(company.id)).await? {
+            for t in self
+                .tasks
+                .list_tasks(&TaskFilter::company(company.id))
+                .await?
+            {
                 tasks.insert(t.id, t);
             }
             for e in self.org.list_employees(company.id, true).await? {
@@ -306,10 +338,21 @@ impl AppCore {
             companies.insert(company.id, company);
         }
         let titles = tasks.iter().map(|(id, t)| (*id, t.title.clone())).collect();
-        Ok(Lookup { companies, tasks, titles, employees, running: self.running_map() })
+        Ok(Lookup {
+            companies,
+            tasks,
+            titles,
+            employees,
+            running: self.running_map(),
+        })
     }
 
-    async fn runs_in(&self, statuses: &[AgentStatus], look: &Lookup, company: Option<CompanyId>) -> CoreResult<Vec<RunSummary>> {
+    async fn runs_in(
+        &self,
+        statuses: &[AgentStatus],
+        look: &Lookup,
+        company: Option<CompanyId>,
+    ) -> CoreResult<Vec<RunSummary>> {
         let mut out: Vec<RunSummary> = self
             .engine
             .store()
@@ -324,11 +367,19 @@ impl AppCore {
     }
 
     /// Runs that are being driven now or were mid-work when last persisted.
-    async fn working_runs(&self, look: &Lookup, company: Option<CompanyId>) -> CoreResult<Vec<RunSummary>> {
+    async fn working_runs(
+        &self,
+        look: &Lookup,
+        company: Option<CompanyId>,
+    ) -> CoreResult<Vec<RunSummary>> {
         let mut out = self.runs_in(WORKING, look, company).await?;
         // A worker that has just been registered may not have moved its run out
         // of a resting status yet; include it so the list matches the counts.
-        for work in look.running.values().filter(|w| company.is_none_or(|c| w.company_id == c)) {
+        for work in look
+            .running
+            .values()
+            .filter(|w| company.is_none_or(|c| w.company_id == c))
+        {
             if out.iter().any(|r| r.task_id == Some(work.task_id)) {
                 continue;
             }
@@ -341,13 +392,24 @@ impl AppCore {
 
     pub async fn company_overview(&self, company: CompanyId) -> CoreResult<CompanyOverview> {
         let look = self.lookup(Some(company)).await?;
-        let record = look.companies.get(&company).cloned().ok_or_else(|| CoreError::not_found("company", company))?;
+        let record = look
+            .companies
+            .get(&company)
+            .cloned()
+            .ok_or_else(|| CoreError::not_found("company", company))?;
         Ok(CompanyOverview {
             stats: self.org.company_stats(company).await?,
             task_stats: self.tasks.company_task_stats(company).await?,
             working: self.working_runs(&look, Some(company)).await?,
-            waiting_runs: self.runs_in(&[AgentStatus::WaitingForResources], &look, Some(company)).await?,
-            pending_approvals: self.tools.approvals().list_pending(Some(company)).await?.len(),
+            waiting_runs: self
+                .runs_in(&[AgentStatus::WaitingForResources], &look, Some(company))
+                .await?,
+            pending_approvals: self
+                .tools
+                .approvals()
+                .list_pending(Some(company))
+                .await?
+                .len(),
             blocked_tasks: look.briefs(TaskStatus::Blocked, Some(company)),
             reviewing_tasks: look.briefs(TaskStatus::Reviewing, Some(company)),
             company: record,
@@ -362,8 +424,16 @@ impl AppCore {
             .map(|c| CompanyBrief {
                 id: c.id,
                 name: c.name.clone(),
-                headcount: look.employees.values().filter(|e| e.company_id == c.id && e.is_employed()).count(),
-                open_tasks: look.tasks.values().filter(|t| t.company == c.id && !t.status.is_terminal()).count(),
+                headcount: look
+                    .employees
+                    .values()
+                    .filter(|e| e.company_id == c.id && e.is_employed())
+                    .count(),
+                open_tasks: look
+                    .tasks
+                    .values()
+                    .filter(|t| t.company == c.id && !t.status.is_terminal())
+                    .count(),
             })
             .collect();
         companies.sort_by(|a, b| a.name.cmp(&b.name));
@@ -374,7 +444,9 @@ impl AppCore {
             reviewing_tasks: look.briefs(TaskStatus::Reviewing, None),
             blocked_tasks: look.briefs(TaskStatus::Blocked, None),
             failed_tasks: look.briefs(TaskStatus::Failed, None),
-            waiting_runs: self.runs_in(&[AgentStatus::WaitingForResources], &look, None).await?,
+            waiting_runs: self
+                .runs_in(&[AgentStatus::WaitingForResources], &look, None)
+                .await?,
             working: self.working_runs(&look, None).await?,
             work_errors: self.work_errors(),
             recovery: self.recovery_report(),
@@ -386,23 +458,51 @@ impl AppCore {
         Ok(WorkCounts {
             working: look.running.len(),
             pending_approvals: self.tools.approvals().list_pending(None).await?.len(),
-            reviewing_tasks: look.tasks.values().filter(|t| t.status == TaskStatus::Reviewing).count(),
-            blocked_tasks: look.tasks.values().filter(|t| t.status == TaskStatus::Blocked).count(),
+            reviewing_tasks: look
+                .tasks
+                .values()
+                .filter(|t| t.status == TaskStatus::Reviewing)
+                .count(),
+            blocked_tasks: look
+                .tasks
+                .values()
+                .filter(|t| t.status == TaskStatus::Blocked)
+                .count(),
             waiting_runs: self.engine.waiting_for_resources().await?.len(),
         })
     }
 
     /// Held tool calls awaiting the owner, oldest first.
-    pub async fn approvals_pending(&self, company: Option<CompanyId>) -> CoreResult<Vec<ApprovalView>> {
+    pub async fn approvals_pending(
+        &self,
+        company: Option<CompanyId>,
+    ) -> CoreResult<Vec<ApprovalView>> {
         let look = self.lookup(company).await?;
-        Ok(self.tools.approvals().list_pending(company).await?.into_iter().map(|r| look.approval(r)).collect())
+        Ok(self
+            .tools
+            .approvals()
+            .list_pending(company)
+            .await?
+            .into_iter()
+            .map(|r| look.approval(r))
+            .collect())
     }
 
     /// Decided requests, most recent decision first.
-    pub async fn approvals_decided(&self, company: Option<CompanyId>, limit: usize) -> CoreResult<Vec<ApprovalView>> {
+    pub async fn approvals_decided(
+        &self,
+        company: Option<CompanyId>,
+        limit: usize,
+    ) -> CoreResult<Vec<ApprovalView>> {
         let look = self.lookup(company).await?;
-        let mut all: Vec<ApprovalRequest> =
-            self.tools.approvals().list(None, company, 1000).await?.into_iter().filter(|r| r.status != ApprovalStatus::Pending).collect();
+        let mut all: Vec<ApprovalRequest> = self
+            .tools
+            .approvals()
+            .list(None, company, 1000)
+            .await?
+            .into_iter()
+            .filter(|r| r.status != ApprovalStatus::Pending)
+            .collect();
         all.sort_by_key(|r| std::cmp::Reverse(r.decided_at));
         all.truncate(limit);
         Ok(all.into_iter().map(|r| look.approval(r)).collect())
@@ -423,7 +523,8 @@ impl AppCore {
         let look = self.lookup(Some(company)).await?;
         let chart = self.org.org_chart(company).await?;
         let departments = self.org.list_departments(company).await?;
-        let department_names: HashMap<_, _> = departments.iter().map(|d| (d.id, d.name.clone())).collect();
+        let department_names: HashMap<_, _> =
+            departments.iter().map(|d| (d.id, d.name.clone())).collect();
         let open_runs = self.open_runs_by_employee(&look, Some(company)).await?;
         let employees = self
             .org
@@ -431,18 +532,35 @@ impl AppCore {
             .await?
             .into_iter()
             .map(|e| EmployeeRow {
-                department_name: e.department_id.and_then(|d| department_names.get(&d).cloned()),
-                manager_name: e.manager_id.and_then(|m| look.employees.get(&m)).map(|m| m.name.clone()),
+                department_name: e
+                    .department_id
+                    .and_then(|d| department_names.get(&d).cloned()),
+                manager_name: e
+                    .manager_id
+                    .and_then(|m| look.employees.get(&m))
+                    .map(|m| m.name.clone()),
                 run: open_runs.get(&e.id).cloned(),
-                open_tasks: look.tasks.values().filter(|t| t.assignee == Some(e.id) && !t.status.is_terminal()).count(),
+                open_tasks: look
+                    .tasks
+                    .values()
+                    .filter(|t| t.assignee == Some(e.id) && !t.status.is_terminal())
+                    .count(),
                 employee: e,
             })
             .collect();
-        Ok(OrgView { chart, departments, employees })
+        Ok(OrgView {
+            chart,
+            departments,
+            employees,
+        })
     }
 
     /// Each employee's most recent unfinished run.
-    async fn open_runs_by_employee(&self, look: &Lookup, company: Option<CompanyId>) -> CoreResult<HashMap<EmployeeId, RunSummary>> {
+    async fn open_runs_by_employee(
+        &self,
+        look: &Lookup,
+        company: Option<CompanyId>,
+    ) -> CoreResult<HashMap<EmployeeId, RunSummary>> {
         const OPEN: &[AgentStatus] = &[
             AgentStatus::Idle,
             AgentStatus::Available,
@@ -471,21 +589,31 @@ impl AppCore {
     }
 
     /// Every unfinished run plus the most recently finished ones, for the Agents screen.
-    pub async fn agent_runs(&self, company: Option<CompanyId>, recent_finished: usize) -> CoreResult<Vec<RunSummary>> {
+    pub async fn agent_runs(
+        &self,
+        company: Option<CompanyId>,
+        recent_finished: usize,
+    ) -> CoreResult<Vec<RunSummary>> {
         let look = self.lookup(company).await?;
         let mut out: Vec<RunSummary> = self.open_runs_all(&look, company).await?;
         let finished = self.engine.store().recent(500).await?;
         out.extend(
             finished
                 .iter()
-                .filter(|r| r.status.is_terminal() && company.is_none_or(|c| r.company_id == Some(c)))
+                .filter(|r| {
+                    r.status.is_terminal() && company.is_none_or(|c| r.company_id == Some(c))
+                })
                 .take(recent_finished)
                 .map(|r| look.summary(r)),
         );
         Ok(out)
     }
 
-    async fn open_runs_all(&self, look: &Lookup, company: Option<CompanyId>) -> CoreResult<Vec<RunSummary>> {
+    async fn open_runs_all(
+        &self,
+        look: &Lookup,
+        company: Option<CompanyId>,
+    ) -> CoreResult<Vec<RunSummary>> {
         let mut out: Vec<RunSummary> = self
             .engine
             .store()
@@ -495,36 +623,77 @@ impl AppCore {
             .filter(|r| !r.status.is_terminal() && company.is_none_or(|c| r.company_id == Some(c)))
             .map(|r| look.summary(r))
             .collect();
-        out.sort_by(|a, b| b.executing.cmp(&a.executing).then(b.updated_at.cmp(&a.updated_at)));
+        out.sort_by(|a, b| {
+            b.executing
+                .cmp(&a.executing)
+                .then(b.updated_at.cmp(&a.updated_at))
+        });
         Ok(out)
     }
 
     pub async fn employee_profile(&self, id: EmployeeId) -> CoreResult<EmployeeProfileView> {
         let employee = self.org.get_employee(id).await?;
         let look = self.lookup(Some(employee.company_id)).await?;
-        let company = look.companies.get(&employee.company_id).ok_or_else(|| CoreError::not_found("company", employee.company_id))?;
+        let company = look
+            .companies
+            .get(&employee.company_id)
+            .ok_or_else(|| CoreError::not_found("company", employee.company_id))?;
         let department = match employee.department_id {
             Some(d) => Some(self.org.get_department(d).await?),
             None => None,
         };
         let effective_tools = self.org.effective_tools(id).await?;
-        let permissions = aai_workforce::permissions_for(&effective_tools).iter().map(str::to_string).collect();
+        let permissions = aai_workforce::permissions_for(&effective_tools)
+            .iter()
+            .map(str::to_string)
+            .collect();
         let unbacked_tools = aai_workforce::unbacked_tools_in(&self.tools, &effective_tools);
         let runs = self.engine.store().list_for_employee(id, 20).await?;
-        let mut open_tasks: Vec<TaskBrief> =
-            look.tasks.values().filter(|t| t.assignee == Some(id) && !t.status.is_terminal()).map(|t| look.brief(t)).collect();
-        open_tasks.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.updated_at.cmp(&b.updated_at)));
+        let mut open_tasks: Vec<TaskBrief> = look
+            .tasks
+            .values()
+            .filter(|t| t.assignee == Some(id) && !t.status.is_terminal())
+            .map(|t| look.brief(t))
+            .collect();
+        open_tasks.sort_by(|a, b| {
+            b.priority
+                .cmp(&a.priority)
+                .then(a.updated_at.cmp(&b.updated_at))
+        });
         let department_name = department.as_ref().map(|d| d.name.clone());
-        let summary_of = |e: &Employee| EmployeeSummary::of(e, if e.department_id == employee.department_id { department_name.clone() } else { None });
+        let summary_of = |e: &Employee| {
+            EmployeeSummary::of(
+                e,
+                if e.department_id == employee.department_id {
+                    department_name.clone()
+                } else {
+                    None
+                },
+            )
+        };
         Ok(EmployeeProfileView {
             company_name: company.name.clone(),
             chain_of_command: self.org.chain_of_command(id).await?,
-            direct_reports: self.org.direct_reports(id).await?.iter().map(summary_of).collect(),
+            direct_reports: self
+                .org
+                .direct_reports(id)
+                .await?
+                .iter()
+                .map(summary_of)
+                .collect(),
             effective_tools,
             permissions,
             unbacked_tools,
-            workload: self.tasks.employee_workload(employee.company_id).await?.into_iter().find(|w| w.employee == id),
-            current_run: runs.iter().find(|r| !r.status.is_terminal()).map(|r| look.summary(r)),
+            workload: self
+                .tasks
+                .employee_workload(employee.company_id)
+                .await?
+                .into_iter()
+                .find(|w| w.employee == id),
+            current_run: runs
+                .iter()
+                .find(|r| !r.status.is_terminal())
+                .map(|r| look.summary(r)),
             open_tasks,
             recent_runs: runs.iter().map(|r| look.summary(r)).collect(),
             handovers: self.engine.store().handovers_for_employee(id, 20).await?,
@@ -538,7 +707,12 @@ impl AppCore {
         let detail = self.tasks.task_detail(id).await?;
         let company = self.org.get_company(detail.task.company).await?;
         let assignee = match detail.task.assignee {
-            Some(e) => self.org.get_employee(e).await.ok().map(|e| EmployeeSummary::of(&e, None)),
+            Some(e) => self
+                .org
+                .get_employee(e)
+                .await
+                .ok()
+                .map(|e| EmployeeSummary::of(&e, None)),
             None => None,
         };
         let running = self.running_map();
@@ -549,13 +723,22 @@ impl AppCore {
             tool_calls.extend(self.tools.audit().for_run(run.id).await?);
         }
         tool_calls.sort_by_key(|a| a.at);
-        let approvals =
-            self.tools.approvals().list(None, Some(detail.task.company), 1000).await?.into_iter().filter(|a| a.task_id == Some(id)).collect();
+        let approvals = self
+            .tools
+            .approvals()
+            .list(None, Some(detail.task.company), 1000)
+            .await?
+            .into_iter()
+            .filter(|a| a.task_id == Some(id))
+            .collect();
         Ok(TaskView {
             company_name: company.name,
             assignee,
             timeline: self.tasks.task_timeline(id, 200).await?,
-            runs: runs.iter().map(|r| summarize(r, &titles, &running)).collect(),
+            runs: runs
+                .iter()
+                .map(|r| summarize(r, &titles, &running))
+                .collect(),
             tool_calls,
             approvals,
             executing: running.contains_key(&id),
