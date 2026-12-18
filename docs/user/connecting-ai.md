@@ -1,0 +1,140 @@
+# Connecting your AI
+
+[Back to Getting started](GETTING_STARTED.md)
+
+AmericanAI has no AI of its own. Your employees think with the AI you
+connect. You connect it in the **Agents** tab, under **AI Resources**.
+
+There are three ways to connect. One provider can have more than one. For
+example, you can have a Claude API key and a Claude Code sign-in side by side.
+
+| Way | What you need | Who bills you | Status |
+|---|---|---|---|
+| API key | A key from the provider's developer website | The provider, for every request | Available now |
+| Sign in with your account | The provider's own app, signed in by you | Your subscription with the provider | Coming soon (Claude Code and Antigravity only) |
+| Local model | A model server running on your computer | Nobody: it runs on your machine | Available now |
+
+## 1. API key
+
+**Available now.**
+
+An API key is a password a provider gives you for programs to use. It is not
+the same as a chat subscription. Paying for Claude.ai or ChatGPT does not give
+you an API key. Most providers sell API use separately, by the amount you use.
+
+Steps:
+
+1. Open **AI Resources > Agents** and choose **Add account**.
+2. Pick the provider. Read the note shown for it. It says where to get a key.
+3. Type a name for the account and paste the key.
+4. Leave the address field empty unless you know you need it.
+5. Choose **Add and test**. The app checks the key and lists the models.
+
+Good to know:
+
+- Your key goes into Windows Credential Manager. The app never shows it again.
+  To change it, type a new one.
+- Some connection tests send a tiny request. A provider may charge for it.
+- Prices come from the provider. When a price is not known, the app says
+  "Unknown". It never shows an unknown price as zero or as free.
+- **Priority**: lower numbers are tried first. Default is 100.
+- **Monthly limit**: once this month's recorded cost reaches it, the app stops
+  using that account. See [budgets](safety-and-budgets.md#budgets).
+
+Which providers cost money? Almost all of them. A few examples from the
+provider research:
+
+- **Anthropic (Claude) API**: paid. There is no free tier. You buy credit first.
+- **Google Gemini API**: some models have a free tier with low limits. Google
+  may use what you send on the free tier to improve its products. Paid use has
+  higher limits.
+- **Mistral**: the free "Vibe" mode has no API access. The paid Pro and Team
+  plans include a monthly API allowance, used through an API key.
+- **DeepSeek**: paid. You top up a balance first.
+
+Always check the provider's own pricing page. Prices and free tiers change.
+
+## 2. Sign in with your account
+
+**Coming soon.** This is being built. It is not in the app yet.
+
+Some people pay for a subscription and have no API key. Two providers allow
+their subscription to be used this way, through their own app:
+
+| Product | How it will work | Cost |
+|---|---|---|
+| **Claude Code** (Anthropic) | You install Claude Code from Anthropic. You sign in once, in Anthropic's own window, with your Claude plan. AmericanAI then hands whole tasks to Claude Code. | Your Claude plan. Pro, Max and higher plans are paid. Whether the Free plan includes Claude Code is not confirmed. |
+| **Antigravity** (Google) | You install Antigravity's command-line app from Google. You sign in once with your Google account. AmericanAI then hands whole tasks to it. | Google offers a personal plan with a weekly allowance that Google can change. Higher plans are paid. Google may use what you send to improve its products unless you turn that off in Antigravity's settings. |
+
+How it will look:
+
+1. In the Agents tab, choose **Add connection**, then **Sign in with your
+   account**.
+2. If the provider's app is missing, an **Install app** button helps you get it.
+3. Choose **Sign in**. The provider's own sign-in window opens.
+4. The connection shows **Signed in** when it is ready.
+
+Rules AmericanAI follows, and will keep following:
+
+- **AmericanAI never sees your password or your login.** You sign in on the
+  provider's own site or app.
+- **It only offers sign-in where the provider allows it.** Where the
+  provider's terms do not allow it, the option is shown but switched off, with
+  the reason.
+- **It uses the subscription the way the provider allows.** For Claude Code,
+  that means one task at a time by default, because Anthropic's plan limits
+  assume ordinary personal use. For Antigravity, it hands over whole tasks, not
+  single questions.
+
+Providers where sign-in is **not** possible:
+
+- **Gemini**: Google ended subscription sign-in for its Gemini command-line
+  app. Use an API key, or use Antigravity with your Google account.
+- **DeepSeek**: the chat app login is not an API key. Use an API key.
+- **Freebuff**: its terms require a person to be present in every session. AI
+  employees cannot use it.
+- **Mistral**: use an API key from your Pro or Team plan.
+- **ChatGPT and Claude.ai chat**: a chat subscription is not API access.
+
+## 3. Local model
+
+**Available now.**
+
+A local model runs on your own computer. It needs no key. Requests stay on
+your machine, unless you point the account at another computer.
+
+Supported model servers include Ollama, LM Studio, llama.cpp, LocalAI and
+vLLM.
+
+Steps:
+
+1. Install a model server yourself and load a model in it. AmericanAI does not
+   install model servers or download models.
+2. Open **AI Resources > Local AI** and choose **Detect on default ports**.
+3. Next to a server that was found, choose **Add**.
+
+Good to know:
+
+- Local models are often weaker than the best cloud models. The app may not
+  let a weak model be the boss of a company.
+- Your computer needs enough memory for the model you pick.
+- Some servers can also reach paid cloud models. Those are not free just
+  because they appear in a local list.
+
+## The new Agents tab
+
+**Coming soon.** Today the Agents tab is a simple list of accounts with
+priority and a monthly limit. A fuller screen is built and waiting to be
+connected. It will show, per connection:
+
+- its health (working, rate limited until a time, out of credit, sign-in
+  problem, provider down);
+- a test button that says whether the test costs money;
+- the provider's published free and paid facts, each with its source and date;
+- remaining credit, only where the provider reports it;
+- per-model on and off switches and limits.
+
+## More
+
+- The existing guide page [Accounts and models](../user-guide/accounts-and-models.md)
+  has more detail on today's screens.
