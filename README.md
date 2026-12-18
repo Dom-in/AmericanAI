@@ -111,7 +111,7 @@ Building the installer: [docs/development/RELEASE.md](docs/development/RELEASE.m
 - [docs/architecture/MODEL_GATEWAY.md](docs/architecture/MODEL_GATEWAY.md): providers and accounts
 - [docs/design/UI_DIRECTION.md](docs/design/UI_DIRECTION.md): desktop UI direction
 - [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md)
-- [docs/user-guide/GETTING_STARTED.md](docs/user-guide/GETTING_STARTED.md)
+- [docs/user-guide/index.md](docs/user-guide/index.md) (user guide)
 - [docs/research/](docs/research/)
 
 ## Progress monitor

@@ -27,9 +27,10 @@ engine code or work in progress.
 
 | Document | Covers |
 |----------|--------|
-| [Getting started](../user-guide/GETTING_STARTED.md) | What the application does today; what is not available yet |
-| [Connecting AI accounts](../user-guide/CONNECTING_AI_ACCOUNTS.md) | API keys versus subscriptions; adding cloud and local accounts |
-| [FAQ](../user-guide/FAQ.md) | Cost, supported accounts, limits, key storage, what is not built |
+| [User guide](../user-guide/index.md) | How to use the app, for the owner |
+| [Getting started](../user-guide/getting-started.md) | First account, first company, first task |
+| [Accounts and models](../user-guide/accounts-and-models.md) | API keys versus subscriptions; fallback order; limits |
+| [Troubleshooting](../user-guide/troubleshooting.md) | Common errors and what to do |
 
 ## Architecture
 

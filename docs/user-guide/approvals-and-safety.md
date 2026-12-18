@@ -1,0 +1,112 @@
+# Approvals and safety
+
+You stay in control of what your employees do. This page covers approvals, the
+emergency stop, the audit log and the app lock.
+
+## Approvals
+
+An employee asks before it does something its company's policy does not let it
+do alone. The run stops with the status **Waiting for your approval**, and the
+exact action appears on **Work > Reviews** under **Approvals**. Nothing runs until
+you decide. Home and the notification bell also show approval requests.
+
+### Why something is held
+
+Each card says why it was asked:
+
+- the company asks you before every action that changes something, or
+- the company asks you before high-risk actions, or
+- the action is above what this employee may decide alone (its **May decide
+  alone** level on the profile).
+
+### Decide on a request
+
+1. Open **Reviews**. Each card shows who is asking, the tool, the task, the risk
+   level, and whether the action **Reads only**, **Changes files or data** or
+   **Reaches outside this machine**.
+2. Read **Exactly what will run** and the **Working folder**.
+3. Choose:
+   - **Allow once**: it runs once with exactly these arguments. A later request
+     asks again. Its real result goes back to the employee, who continues.
+   - **Deny**: optionally give a reason (the employee is told), then **Deny**.
+     The action does not run.
+
+Keyboard: **J** and **K** move between cards, **A** allows once, **D** denies.
+**Recently decided** lists your last decisions.
+
+If the app closes between your decision and the employee continuing, the run
+picks up your decision at the next start.
+
+## Emergency stop
+
+The **Stop** button in the title bar halts all AI activity immediately. Shortcut:
+**Ctrl+Shift+E**.
+
+While it is engaged:
+
+- no model requests are sent and no tools run;
+- replies that were generating in chat are halted;
+- employees that were working pause after the step they are on;
+- automations do not run or take their next step;
+- the title bar shows **Stopped**, and a red banner says so on every screen.
+
+The stop is saved, so it stays on after a restart. It also works from the lock
+screen.
+
+**Release it:** choose **Release** in the title bar or **Release stop** in the
+banner, then confirm **Release stop**. Halted chat replies are not restarted; you
+can regenerate them. Paused tasks continue when you choose **Continue work** on
+the task page.
+
+## Audit log
+
+**Insight > Audit Log** is the tamper-evident security trail: every decision a
+person made, every refusal, and security-relevant events. Each entry is chained
+to the one before it.
+
+1. Filter by who acted, action, company and outcome.
+2. Expand an entry to see its resource, risk, session, details and hash.
+3. In the **Integrity** panel, choose **Verify now** to check that the trail is
+   intact.
+
+If the trail fails a check, a banner says "The security audit trail needs
+attention" with a link to the audit log.
+
+**Insight > Activity** is a separate, plain event log of everything the system
+did (connections, model requests, health changes, setting changes), newest first.
+
+## App lock
+
+Without a lock, anyone at this computer can use AmericanAI as you, including
+approving what your employees ask for.
+
+### Turn it on
+
+1. Open **Settings**. In **App lock**, choose **Set a passphrase**.
+2. Enter a passphrase of at least 8 characters, twice.
+3. Save the **recovery code** you are shown. It is shown once and is the only way
+   back in if you forget the passphrase. Choose **I have saved it**.
+
+The app then asks for your passphrase when it starts, when you choose **Lock now**,
+and after a period without keyboard or mouse input. While it is locked, nothing
+can be approved or changed; employees keep working, and the emergency stop stays
+available.
+
+### Forgot the passphrase
+
+On the lock screen choose **Forgot the passphrase?**, enter the recovery code and a
+new passphrase, then **Set passphrase and unlock**. Save the new recovery code you
+are shown; the old one no longer works.
+
+### Turn it off
+
+In **Settings > App lock**, choose **Turn off app lock** and enter your current
+passphrase. Your passphrase and recovery code are deleted.
+
+## Where safety also applies
+
+- MCP servers and skills: [Extensions](extensions.md).
+- Automations act as the system, never as you; risky steps wait for your
+  decision: [Automations](automations.md).
+- With the app lock on, restoring a backup asks for your passphrase again:
+  [Backups](backups.md).

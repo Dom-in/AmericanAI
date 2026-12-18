@@ -58,7 +58,7 @@ Its models (`mock-fast`, `mock-smart`) return canned text, not model output.
 ## Adding an account
 
 In the desktop: AI Accounts, Add account; see
-[../user-guide/CONNECTING_AI_ACCOUNTS.md](../user-guide/CONNECTING_AI_ACCOUNTS.md).
+[../user-guide/accounts-and-models.md](../user-guide/accounts-and-models.md).
 In code: `Gateway::add_account(NewAccount)`.
 
 1. The account row is stored in `provider_accounts`. The key goes to the OS
