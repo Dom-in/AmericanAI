@@ -9,7 +9,7 @@
 //! | `category` | one of [`CATEGORIES`]; anything else is shown as `other` |
 //! | `never` | one sentence on what the skill never does |
 //! | `requires-apps` | app ids (space or comma separated) the skill needs connected, e.g. `github` |
-//! | `network-hosts` | hosts (space or comma separated) the skill expects to reach; a change is shown in the update diff |
+//! | `network-hosts` | hosts (space or comma separated) the skill expects to reach. A skill folder without a manifest requests them; in a package they must also be in the manifest's `permissions.network_hosts` (the scan reports any that are not), because only granted permissions are reachable |
 //! | `display-name` | a friendlier name than the `name` slug |
 //!
 //! Everything here comes from the package author and is untrusted. The one

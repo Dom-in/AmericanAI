@@ -159,10 +159,6 @@ pub struct PackageDiff {
     /// Requested now, not requested before. The part a reviewer must not miss.
     pub permissions_added: Permissions,
     pub permissions_removed: Permissions,
-    /// Network hosts a skill now names in its `metadata.network-hosts` that no
-    /// skill of the installed version named. Shown next to the permissions.
-    #[serde(default)]
-    pub skill_hosts_added: Vec<String>,
     /// `(before, after)` when the self-declared publisher name changed.
     pub publisher_changed: Option<(String, String)>,
     /// `(before, after)` when the signing key changed or a signature appeared or disappeared.
@@ -172,10 +168,11 @@ pub struct PackageDiff {
 }
 
 impl PackageDiff {
-    /// Whether the new version asks for anything the installed one did not:
-    /// a permission, or a network host one of its skills names.
+    /// Whether the new version asks for anything the installed one did not.
+    /// Network hosts a skill names are part of the package's requested
+    /// permissions (see `metadata.network-hosts`), so this covers them too.
     pub fn widens_permissions(&self) -> bool {
-        !self.permissions_added.is_empty() || !self.skill_hosts_added.is_empty()
+        !self.permissions_added.is_empty()
     }
 }
 

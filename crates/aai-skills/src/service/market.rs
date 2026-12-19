@@ -267,11 +267,8 @@ impl SkillService {
         };
         let update = match active {
             Some(a) => {
-                let mut hosts: BTreeSet<String> = a.requested.network_hosts.clone();
-                for s in self.skills_in_version(&a.package_id, &a.version).await? {
-                    hosts.extend(skill_network_hosts(&s.metadata));
-                }
-                update_of(a, &hosts, &listing)
+                // The installed grant's source: what that version requested.
+                update_of(a, &a.requested.network_hosts, &listing)
             }
             None => None,
         };

@@ -2,8 +2,9 @@
 
 use super::code::{NATIVE_EXT, SCRIPT_EXT};
 use super::{Finding, FindingKind, Report, ScanInput, Severity};
-use crate::manifest::{MANIFEST_FILE, Permissions};
+use crate::manifest::{FIRST_PARTY_PREFIX, MANIFEST_FILE, Permissions};
 use crate::signature::SIGNATURE_FILE;
+use aai_core::nethost::HostAllowlist;
 use std::collections::BTreeSet;
 
 pub(super) fn check_permissions(r: &mut Report, input: &ScanInput<'_>) {
@@ -37,6 +38,25 @@ pub(super) fn check_permissions(r: &mut Report, input: &ScanInput<'_>) {
                     FindingKind::PermissionMismatch,
                     Some(&format!("{}/{}", skill.rel_dir, crate::skill::SKILL_FILE)),
                     format!("the skill asks for tool `{tool}` which the manifest does not request; it cannot be granted"),
+                ));
+            }
+        }
+    }
+    // Built-in content is not confined to its hosts at run time; everything
+    // else reaches only what its package was granted, which is at most what
+    // the manifest requests.
+    if input.manifest.id.starts_with(FIRST_PARTY_PREFIX) {
+        return;
+    }
+    let (requested_hosts, _) = HostAllowlist::parse(&requested.network_hosts);
+    for skill in input.skills {
+        for host in crate::market::skill_network_hosts(&skill.parsed.meta.metadata) {
+            if requested_hosts.check(&host).is_err() {
+                r.push(Finding::new(
+                    Severity::Medium,
+                    FindingKind::PermissionMismatch,
+                    Some(&format!("{}/{}", skill.rel_dir, crate::skill::SKILL_FILE)),
+                    format!("the skill names network host `{host}` which the manifest does not request; it cannot be granted and runs will not reach it"),
                 ));
             }
         }

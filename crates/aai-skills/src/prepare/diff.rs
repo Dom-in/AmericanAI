@@ -46,16 +46,6 @@ pub(crate) fn compute_diff(
     let names = |s: &[SkillInfo]| s.iter().map(|i| i.skill.name.clone()).collect::<Vec<_>>();
     let (skills_added, skills_removed) = listing_diff(&names(old_skills), &names(new_skills));
     let permissions_added = new.requested.minus(&old.requested);
-    let hosts = |s: &[SkillInfo]| -> BTreeSet<String> {
-        s.iter()
-            .flat_map(|i| crate::market::skill_network_hosts(&i.metadata))
-            .collect()
-    };
-    let old_hosts = hosts(old_skills);
-    let skill_hosts_added: Vec<String> = hosts(new_skills)
-        .into_iter()
-        .filter(|h| !old_hosts.contains(h))
-        .collect();
     let permissions_removed = old.requested.minus(&new.requested);
     let downgrade = match (Version::parse(&old.version), Version::parse(&new.version)) {
         (Ok(o), Ok(n)) => n.cmp_precedence(&o) == std::cmp::Ordering::Less,
@@ -97,12 +87,6 @@ pub(crate) fn compute_diff(
             permissions_added.describe()
         ));
     }
-    if !skill_hosts_added.is_empty() {
-        parts.push(format!(
-            "NEW NETWORK HOSTS NAMED BY SKILLS: {}",
-            skill_hosts_added.join(", ")
-        ));
-    }
     if !permissions_removed.is_empty() {
         parts.push(format!(
             "no longer requested: {}",
@@ -128,7 +112,6 @@ pub(crate) fn compute_diff(
         skills_removed,
         permissions_added,
         permissions_removed,
-        skill_hosts_added,
         publisher_changed,
         signing_key_changed,
         summary: parts.join("; "),
