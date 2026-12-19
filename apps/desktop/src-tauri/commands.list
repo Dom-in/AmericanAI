@@ -408,3 +408,8 @@ ownerlink_resume
 ownerlink_test
 ownerlink_disable
 ownerlink_events
+apps_list
+app_connect
+app_test
+app_accept_tools
+app_disconnect

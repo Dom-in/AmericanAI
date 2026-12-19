@@ -10,6 +10,7 @@
 //! for employees later reaches them after a restart; one withdrawn is closed
 //! at once (the gate is refreshed on every MCP settings change).
 
+pub mod apps;
 pub mod grants;
 pub mod mcp;
 pub mod skill_fetch;

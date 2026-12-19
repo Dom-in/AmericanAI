@@ -7,6 +7,7 @@
 //!   `commands.list` (permission generation) and `capabilities/default.json`.
 
 pub mod accounts;
+pub mod apps;
 pub mod activity;
 pub mod assistant;
 pub mod audit;
