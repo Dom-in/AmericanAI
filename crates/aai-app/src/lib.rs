@@ -44,6 +44,7 @@ pub mod jobs;
 pub mod project_setup;
 pub mod repos;
 pub mod run_hooks;
+pub mod run_report_hooks;
 pub mod safety;
 pub mod staffing;
 pub mod undo_hooks;
@@ -441,17 +442,22 @@ impl AppCore {
         let directory = Arc::new(run_hooks::ContextDirectory::new(Arc::new(staff.clone())));
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             // Each activation gets the employee's granted skills, its current
-            // lessons, then its tool grants; when it ends, the final state of
-            // the files it snapshotted is recorded.
+            // lessons, then its tool grants; when a run ends, its run report
+            // is attached to the task and the final state of the files it
+            // snapshotted is recorded.
             .with_preparer(Arc::new(undo_hooks::UndoFinish::new(
-                Arc::new(
-                    SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
-                        .with_registry(tools.clone())
-                        .wrapping(Arc::new(
-                            LearningPreparer::new(learning.clone(), engine.store().clone())
-                                .wrapping(run_tools),
-                        )),
-                ),
+                Arc::new(run_report_hooks::RunReportHooks::new(
+                    Arc::new(
+                        SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
+                            .with_registry(tools.clone())
+                            .wrapping(Arc::new(
+                                LearningPreparer::new(learning.clone(), engine.store().clone())
+                                    .wrapping(run_tools),
+                            )),
+                    ),
+                    db.clone(),
+                    tasks.clone(),
+                )),
                 undo.clone(),
             )));
         let notifications = NotificationService::new(db.clone(), bus.clone());
