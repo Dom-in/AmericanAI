@@ -1,10 +1,11 @@
-//! Owner actions on repository sync. Each takes the session's
+//! Owner actions on repository sync and CI watch. Each takes the session's
 //! actor, checks the role, calls the service and records the change in the
 //! audit trail.
 
-use super::{RepoApproval, RepoApprovalKind, parse_repo, sync_err};
+use super::{RepoApproval, RepoApprovalKind, ci_err, parse_repo, sync_err};
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
+use aai_ciwatch::WatchSettings;
 use aai_core::{CoreError, CoreResult};
 use aai_git::RepositoryId;
 use aai_reposync::{
@@ -307,5 +308,34 @@ impl AppCore {
             }
         }
         Ok(outcome)
+    }
+
+    pub async fn ci_watch_settings_set(
+        &self,
+        actor: &Actor,
+        repo: &str,
+        settings: WatchSettings,
+    ) -> CoreResult<WatchSettings> {
+        self.require_repo_owner(actor).await?;
+        if !(1..=10).contains(&settings.max_fix_attempts) {
+            return Err(CoreError::Invalid(
+                "the fix-attempt cap must be between 1 and 10".into(),
+            ));
+        }
+        let id = parse_repo(repo)?;
+        let before = self.repos.ci.store().settings(id).await.map_err(ci_err)?;
+        self.repos
+            .ci
+            .set_settings(id, settings, aai_core::now())
+            .await
+            .map_err(ci_err)?;
+        self.record_change(
+            actor,
+            ChangeRecord::new("ci_watch.settings.set", "repository")
+                .id(id)
+                .details(json!({ "before": before, "after": settings })),
+        )
+        .await;
+        self.repos.ci.store().settings(id).await.map_err(ci_err)
     }
 }

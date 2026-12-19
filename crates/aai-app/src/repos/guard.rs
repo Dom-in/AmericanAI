@@ -1,9 +1,10 @@
-//! The application side of repository sync: the emergency
+//! The application side of repository sync and CI watch: the emergency
 //! stop, scoped pauses, "is a run using this worktree?", the company's
 //! approval policy, the approval queue, owner notifications and PR
 //! retargeting.
 
 use super::approvals::{ApprovalStore, RepoApprovalKind, RepoApprovalStatus};
+use aai_ciwatch::{CiError, CiResult, OwnerAlert, OwnerNotifier, WorkGate};
 use aai_comms::{EntityRefs, NewNotification, NotificationKind, NotificationService, Severity};
 use aai_core::RiskLevel;
 use aai_core::id::EmployeeId;
@@ -243,5 +244,50 @@ impl SyncGuard for AppGuards {
             .await
             .map_err(|e| app_err("approvals", e))?;
         Ok(s == Some(RepoApprovalStatus::Approved))
+    }
+}
+
+#[async_trait]
+impl WorkGate for AppGuards {
+    fn emergency_stopped(&self) -> bool {
+        self.emergency_stop.load(Ordering::SeqCst)
+    }
+
+    async fn employee_paused(&self, employee: EmployeeId) -> CiResult<bool> {
+        self.paused(employee)
+            .await
+            .map(|p| p.is_some())
+            .map_err(|e| CiError::App(format!("pause check: {e}")))
+    }
+}
+
+#[async_trait]
+impl OwnerNotifier for AppGuards {
+    async fn attempts_exhausted(&self, alert: &OwnerAlert) -> CiResult<()> {
+        let mut body = alert.message();
+        if !alert.failing.is_empty() {
+            body.push_str("\nFailing: ");
+            body.push_str(&alert.failing.join(", "));
+        }
+        let n = NewNotification::new(
+            NotificationKind::AgentBlocked,
+            Severity::Warning,
+            format!("CI keeps failing on PR #{}", alert.pr_number),
+        )
+        .body(body)
+        .entities(EntityRefs {
+            task: alert.last_task,
+            employee: Some(alert.employee_id),
+            ..Default::default()
+        })
+        .dedupe_key(format!(
+            "ci-watch:{}:{}:{}",
+            alert.repository_id, alert.pr_number, alert.head_sha
+        ));
+        self.notifications
+            .notify(n)
+            .await
+            .map_err(|e| CiError::App(format!("notification: {e}")))?;
+        Ok(())
     }
 }
