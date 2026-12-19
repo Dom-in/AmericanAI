@@ -101,6 +101,8 @@ async fn security_relevant_events_are_recorded_automatically() {
         EventKind::EmployeeUpdated,
         EventKind::EmployeeRetired,
         EventKind::ManagerReassigned,
+        EventKind::AgentLoopDetected,
+        EventKind::TaskDelegationCapped,
     ] {
         assert!(recorded_risk(kind).is_some(), "{kind:?}");
     }
@@ -264,4 +266,29 @@ async fn emergency_stop_is_never_blocked() {
         authority.bootstrap_owner("Olivia", None).await,
         Err(SecurityError::KeyStore(_))
     ));
+}
+
+#[test]
+fn runaway_protection_events_land_in_the_trail_with_their_run_and_task() {
+    let run = aai_core::id::RunId::new();
+    let task = aai_core::id::TaskId::new();
+    let entry = entry_for(&Event::new(
+        EventKind::AgentLoopDetected,
+        "Ada repeated the same call and was parked",
+        json!({"stage": "parked", "run_id": run.to_string(), "task_id": task.to_string()}),
+    ))
+    .expect("a parked run is audited");
+    assert_eq!(entry.action, "event.agent_loop_detected");
+    assert_eq!(entry.risk, Some(RiskLevel::Medium));
+    assert_eq!(entry.run_id, Some(run));
+    assert_eq!(entry.task_id, Some(task));
+
+    let capped = entry_for(&Event::new(
+        EventKind::TaskDelegationCapped,
+        "handed to the owner",
+        json!({"task_id": task.to_string()}),
+    ))
+    .expect("a capped delegation is audited");
+    assert_eq!(capped.action, "event.task_delegation_capped");
+    assert_eq!(capped.task_id, Some(task));
 }

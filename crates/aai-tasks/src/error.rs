@@ -76,6 +76,17 @@ pub enum TaskError {
     #[error("not authorised: {0}")]
     NotAuthorised(String),
 
+    /// The task has been passed on as many times as its company allows. It
+    /// was handed to the owner instead (see `TaskService::assign`).
+    #[error(
+        "task {task} was not passed on again: re-delegated {redelegations} time(s), the company's limit is {cap}; the owner decides who does it"
+    )]
+    DelegationCapped {
+        task: TaskId,
+        redelegations: u32,
+        cap: u32,
+    },
+
     /// The application's `AuthorityView` failed.
     #[error("authority lookup failed: {0}")]
     Authority(String),
@@ -141,6 +152,7 @@ impl From<TaskError> for CoreError {
             | TaskError::OpenSubtasks { .. }
             | TaskError::DependencyCycle { .. }
             | TaskError::ClaimRejected { .. }
+            | TaskError::DelegationCapped { .. }
             | TaskError::Conflict(_) => CoreError::Conflict(e.to_string()),
             TaskError::NotAuthorised(m) => CoreError::PermissionDenied(m),
             TaskError::Authority(m) => CoreError::Internal(format!("authority lookup failed: {m}")),

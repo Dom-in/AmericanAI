@@ -58,12 +58,12 @@ pub use progress::{
 pub use repo::{TaskCursor, TaskFilter};
 pub use scheduler::{Candidate, ProposedAssignment, WorkforceView};
 pub use service::{
-    Board, BoardLane, Claim, Clock, CustomStatusPatch, DayCount, DepartmentProgress,
-    MilestonePatch, MoveOutcome, MoveRefusal, MoveRefusalKind, NewCustomStatus, NewMilestone,
-    NewProject, NewSavedView, NewTask, PauseOutcome, PausedTask, Placement, ProjectDashboard,
-    ProjectPatch, ReportRange, ResumeOutcome, ResumedTask, SavedViewPatch, SearchBackend,
-    StatusChange, TaskDetail, TaskNode, TaskPatch, TaskReports, TaskService, TimelineEntry,
-    TimelineSource, Transition, TransitionOutcome,
+    Board, BoardLane, Claim, Clock, CustomStatusPatch, DEFAULT_MAX_REDELEGATIONS, DayCount,
+    DepartmentProgress, MilestonePatch, MoveOutcome, MoveRefusal, MoveRefusalKind, NewCustomStatus,
+    NewMilestone, NewProject, NewSavedView, NewTask, PauseOutcome, PausedTask, Placement,
+    ProjectDashboard, ProjectPatch, ReportRange, ResumeOutcome, ResumedTask, SavedViewPatch,
+    SearchBackend, StatusChange, TaskDetail, TaskNode, TaskPatch, TaskReports, TaskService,
+    TimelineEntry, TimelineSource, Transition, TransitionOutcome,
 };
 pub use status::{Priority, ProjectStatus, TaskStatus};
 pub use verification::{CriterionProblem, UnverifiedCriterion};

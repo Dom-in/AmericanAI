@@ -132,6 +132,12 @@ pub trait ToolExecutor: Send + Sync {
     /// stopped between running the approved call and reporting it). `None`
     /// means still undecided, or unknown here: the run keeps waiting.
     /// Implementations must only look the decision up, never run anything.
+    /// Tools expected to repeat the same call with the same result (polling
+    /// a build, waiting for CI), which the loop breaker leaves alone.
+    fn repeat_exempt(&self, _tool: &str) -> bool {
+        false
+    }
+
     async fn approval_resolution(
         &self,
         _run: &Run,

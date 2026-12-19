@@ -21,7 +21,9 @@ mod store;
 mod tools;
 
 pub use context::{ContextBudget, build_request};
-pub use engine::{Engine, EngineConfig, RunControl, RunReport, StartRun};
+pub use engine::{
+    Engine, EngineConfig, LoopGuardConfig, LoopGuardState, RunControl, RunReport, StartRun,
+};
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 pub use state::{AgentIdentity, AwaitedApproval, ProgressNotes, Run, RunState};

@@ -16,6 +16,7 @@
 
 mod board;
 mod claims;
+mod delegation;
 mod history;
 mod milestones;
 mod moves;
@@ -31,6 +32,7 @@ mod transitions;
 
 pub use board::{Board, BoardLane, CustomStatusPatch, NewCustomStatus};
 pub use claims::Claim;
+pub use delegation::DEFAULT_MAX_REDELEGATIONS;
 pub use history::{TimelineEntry, TimelineSource};
 pub use milestones::{MilestonePatch, NewMilestone};
 pub use moves::{MoveOutcome, MoveRefusal, MoveRefusalKind, Placement};
@@ -47,8 +49,8 @@ use crate::actor::{Actor, AuthorityView, Origin};
 use crate::error::TaskError;
 use crate::model::{Project, Task};
 use crate::repo::{
-    BoardRepo, DependencyRepo, HistoryRepo, LinkRepo, MilestoneRepo, ProjectRepo, RefRepo,
-    SearchRepo, TaskFilter, TaskRepo,
+    BoardRepo, DelegationRepo, DependencyRepo, HistoryRepo, LinkRepo, MilestoneRepo, ProjectRepo,
+    RefRepo, SearchRepo, TaskFilter, TaskRepo,
 };
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
 use aai_core::{Event, EventBus, EventKind};
@@ -87,6 +89,7 @@ struct Inner {
     board: BoardRepo,
     links: LinkRepo,
     search: SearchRepo,
+    delegations: DelegationRepo,
     /// Whether the FTS5 index is usable, decided on first search.
     fts_available: OnceCell<bool>,
     /// Serialises mutations. Every rule here is "read, validate, write, then
@@ -116,6 +119,7 @@ impl TaskService {
                 milestones: MilestoneRepo::new(pool.clone()),
                 board: BoardRepo::new(pool.clone()),
                 links: LinkRepo::new(pool.clone()),
+                delegations: DelegationRepo::new(pool.clone()),
                 search: SearchRepo::new(pool),
                 fts_available: OnceCell::new(),
                 write_lock: Mutex::new(()),
@@ -186,6 +190,10 @@ impl TaskService {
 
     pub(crate) fn tasks(&self) -> &TaskRepo {
         &self.inner.tasks
+    }
+
+    pub(crate) fn delegations(&self) -> &DelegationRepo {
+        &self.inner.delegations
     }
 
     pub(crate) fn deps(&self) -> &DependencyRepo {

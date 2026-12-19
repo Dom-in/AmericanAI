@@ -137,6 +137,9 @@ impl Engine {
             run.state.last_completed_action = Some(format!("{name}({})", short(&args.to_string())));
         }
         self.store.save(run).await?;
+        if self.check_repeat(run, name, args, &output).await? {
+            return Ok(Settled::Stop);
+        }
         Ok(if output.cancelled {
             Settled::Cancelled
         } else {
