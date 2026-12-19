@@ -54,7 +54,7 @@ fn secrets_ci_and_deletes_add_their_documented_points() {
     ));
     let points: Vec<u32> = r.reasons.iter().map(|x| x.points).collect();
     let mut sorted = points.clone();
-    sorted.sort_by(|a, b| b.cmp(a));
+    sorted.sort_by_key(|p| std::cmp::Reverse(*p));
     assert_eq!(points, sorted);
 }
 

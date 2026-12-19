@@ -209,7 +209,7 @@ pub fn rank(facts: &ReviewFacts) -> RiskRank {
     let score = reasons.iter().map(|r| r.points).sum();
     let level = band(score).max(facts.risk_class.unwrap_or(RiskLevel::Low));
     // Stable: equal points keep the table's order.
-    reasons.sort_by(|a, b| b.points.cmp(&a.points));
+    reasons.sort_by_key(|r| std::cmp::Reverse(r.points));
     RiskRank {
         score,
         level,
