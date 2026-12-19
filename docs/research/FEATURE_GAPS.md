@@ -246,6 +246,13 @@ build, value, size and risk.
 - **Risk (terms):** never call private endpoints, extract tokens or cookies,
   or rotate accounts to get around limits. No documented signal means
   "unknown".
+- **Status (v0.1.1):** built from run output only. Claude Code's
+  `rate_limit_event` and Codex's `rate_limits` windows are kept per agent
+  (`aai-app/src/ext_agents/usage.rs`) and shown on Agent apps and the
+  provider dashboard, otherwise "not available". A reported limit parks the
+  agent's tasks until the reset. Not built: a usage or status command (no
+  documented one reports headroom; `claude auth status` reports sign-in
+  only), local usage logs, and the API-key fallback offer.
 
 ### FG-08. Probe local models before assigning them
 - **Ask:** cline#5915 (58), paperclip#187 (70) and #2979 (18), goose#4197,
