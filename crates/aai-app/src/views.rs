@@ -195,6 +195,8 @@ pub struct RunDetail {
     pub executions: Vec<ToolExecution>,
     pub handovers: Vec<HandoverReport>,
     pub tool_calls: Vec<AuditRecord>,
+    /// The repository instruction files given to the run as project notes.
+    pub project_notes: Option<aai_workforce::RunProjectNotes>,
 }
 
 const WORKING: &[AgentStatus] = &[
@@ -780,6 +782,9 @@ impl AppCore {
             executions: store.executions(id).await?,
             handovers: store.handovers(id).await?,
             tool_calls: self.tools.audit().for_run(id).await?,
+            project_notes: aai_workforce::ProjectNotesStore::new(self.db.pool().clone())
+                .get(id)
+                .await?,
         })
     }
 }
