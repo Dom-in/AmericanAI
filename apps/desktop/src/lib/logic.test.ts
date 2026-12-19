@@ -140,11 +140,11 @@ describe("turn events applied to the thread cache", () => {
 });
 
 describe("shell logic", () => {
-  it("has all 38 areas with unique ids and paths", () => {
-    expect(NAV_AREAS).toHaveLength(38);
-    expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(38);
-    expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(38);
-    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "workflows", "undo", "resources", "budgets", "models", "modelCatalog", "connections", "providers", "local", "mcp", "skills", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
+  it("has all 39 areas with unique ids and paths", () => {
+    expect(NAV_AREAS).toHaveLength(39);
+    expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(39);
+    expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(39);
+    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "workflows", "undo", "resources", "budgets", "models", "modelCatalog", "connections", "providers", "local", "externalAgents", "mcp", "skills", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
   });
   it("maps locations to areas", () => {
     expect(areaForPath("/")?.id).toBe("home");

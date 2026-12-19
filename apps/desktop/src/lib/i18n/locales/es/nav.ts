@@ -96,4 +96,6 @@ export default {
   "area.modelCatalog.description": "Todos los modelos que ofrecen tus proveedores: búsqueda y filtros, precios y niveles de acceso con sus fuentes, favoritos, límites y modelos añadidos a mano.",
   "area.providers.label": "Panel de proveedores",
   "area.providers.description": "Cada proveedor, agregador y entorno local por grupo: conexiones por clave, inicio de sesión o servidor local, estado, coste de la prueba, topes de gasto y límites por modelo.",
+  "area.externalAgents.label": "Apps de agentes",
+  "area.externalAgents.description": "CLI de agentes de los proveedores (Claude Code, Gemini CLI, Copilot CLI): instalación, sesión y aprobaciones de ejecución.",
 };

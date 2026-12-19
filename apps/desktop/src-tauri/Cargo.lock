@@ -32,6 +32,7 @@ dependencies = [
  "aai-comms",
  "aai-core",
  "aai-digest",
+ "aai-extagent",
  "aai-gateway",
  "aai-git",
  "aai-jobs",
@@ -294,6 +295,32 @@ dependencies = [
  "chrono",
  "serde",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "aai-extagent"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-gateway",
+ "aai-security",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "chrono",
+ "dunce",
+ "hex",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

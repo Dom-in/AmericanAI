@@ -1,0 +1,148 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RotateCw, TerminalSquare } from "lucide-react";
+import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status, Switch } from "@/components/ui";
+import { extAgentsApi, type ExtAgentView, type ExtApproval } from "@/lib/api-ext-agents";
+import { queryKeys } from "@/lib/events";
+import { formatRelative } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
+import { canSignIn, connectionText } from "./logic";
+import "./external-agents.css";
+
+function AgentRow({ agent }: { agent: ExtAgentView }) {
+  const client = useQueryClient();
+  const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
+  const name = agent.spec.display_name;
+  const fail = (title: string) => (e: Error) => toast("error", title, e.message);
+  const add = useMutation({ mutationFn: () => extAgentsApi.save(agent.spec), onSuccess: refresh, onError: fail(t("externalAgents.addFailed", { name })) });
+  const enable = useMutation({ mutationFn: (on: boolean) => extAgentsApi.setEnabled(agent.spec.id, on), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });
+  const remove = useMutation({ mutationFn: () => extAgentsApi.remove(agent.spec.id), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });
+  const login = useMutation({
+    mutationFn: () => extAgentsApi.openLogin(agent.spec.id),
+    onSuccess: (w) => toast("info", t("externalAgents.loginOpened", { name }), w.instructions || t("externalAgents.loginThenCheck")),
+    onError: fail(t("externalAgents.loginFailed", { name })),
+  });
+  const conn = connectionText(agent.connection);
+  const d = agent.detection;
+  return (
+    <li className="ext-agent">
+      <div className="ext-agent-head">
+        <strong>{name}</strong>
+        <Status tone={agent.access === "account" ? "accent" : "neutral"}>{agent.access === "account" ? t("externalAgents.accessAccount") : t("externalAgents.accessKey")}</Status>
+        <Status tone={conn.tone}>{conn.label}</Status>
+      </div>
+      <dl className="ext-agent-facts">
+        <dt>{t("externalAgents.installed")}</dt>
+        <dd>{d.installed ? (d.version ?? t("externalAgents.versionUnknown")) : t("externalAgents.notInstalled")}</dd>
+        {d.problem && (
+          <>
+            <dt>{t("externalAgents.problem")}</dt>
+            <dd>{d.problem}</dd>
+          </>
+        )}
+        {conn.detail && (
+          <>
+            <dt>{t("externalAgents.why")}</dt>
+            <dd>{conn.detail}</dd>
+          </>
+        )}
+        <dt>{t("externalAgents.quota")}</dt>
+        <dd>{agent.quota_note}</dd>
+        <dt>{t("externalAgents.terms")}</dt>
+        <dd>{agent.spec.auth.terms_source}</dd>
+      </dl>
+      {agent.warnings.map((w) => (
+        <p key={w} className="ext-agent-warning">
+          {w}
+        </p>
+      ))}
+      {!d.installed && <p className="ext-agent-note">{t("externalAgents.installYourself")}</p>}
+      <div className="ext-agent-actions">
+        {agent.saved ? (
+          <>
+            <Switch checked={agent.enabled} onChange={(on) => enable.mutate(on)} label={t("externalAgents.enabled")} disabled={enable.isPending} />
+            <Button size="sm" variant="ghost" onClick={() => remove.mutate()} busy={remove.isPending}>
+              {t("externalAgents.remove")}
+            </Button>
+          </>
+        ) : (
+          <Button size="sm" onClick={() => add.mutate()} busy={add.isPending} disabled={agent.connection.state === "not_allowed_by_vendor_terms"}>
+            {t("externalAgents.add")}
+          </Button>
+        )}
+        {canSignIn(agent) && (
+          <Button size="sm" icon={TerminalSquare} onClick={() => login.mutate()} busy={login.isPending}>
+            {t("externalAgents.signIn")}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function ApprovalRow({ approval }: { approval: ExtApproval }) {
+  const client = useQueryClient();
+  const decide = useMutation({
+    mutationFn: (approve: boolean) => extAgentsApi.decide(approval.id, approve),
+    onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.extAgents }),
+    onError: (e: Error) => toast("error", t("externalAgents.decideFailed"), e.message),
+  });
+  return (
+    <li className="ext-agent">
+      <div className="ext-agent-head">
+        <strong>{approval.spec_id}</strong>
+        <span className="muted">{formatRelative(approval.created_at)}</span>
+      </div>
+      <p>{approval.reason}</p>
+      <div className="ext-agent-actions">
+        <Button size="sm" variant="primary" onClick={() => decide.mutate(true)} busy={decide.isPending && decide.variables === true}>
+          {t("externalAgents.approve")}
+        </Button>
+        <Button size="sm" onClick={() => decide.mutate(false)} busy={decide.isPending && decide.variables === false}>
+          {t("externalAgents.reject")}
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+export function ExternalAgentsPage() {
+  const client = useQueryClient();
+  const agents = useQuery({ queryKey: queryKeys.extAgents, queryFn: extAgentsApi.list });
+  const approvals = useQuery({ queryKey: [...queryKeys.extAgents, "approvals"], queryFn: extAgentsApi.approvals });
+  const recheck = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
+  return (
+    <Page
+      title={t("externalAgents.title")}
+      description={t("externalAgents.description")}
+      actions={
+        <Button icon={RotateCw} onClick={recheck} busy={agents.isFetching}>
+          {t("externalAgents.checkAgain")}
+        </Button>
+      }
+    >
+      {(approvals.data?.length ?? 0) > 0 && (
+        <Panel title={t("externalAgents.waiting")}>
+          <ul className="ext-agent-list">
+            {approvals.data?.map((a) => <ApprovalRow key={a.id} approval={a} />)}
+          </ul>
+        </Panel>
+      )}
+      <Panel title={t("externalAgents.agents")}>
+        {agents.isPending ? (
+          <Skeleton />
+        ) : agents.isError ? (
+          <ErrorState error={agents.error} onRetry={recheck} />
+        ) : agents.data.length === 0 ? (
+          <EmptyState title={t("externalAgents.none")} />
+        ) : (
+          <ul className="ext-agent-list">
+            {agents.data.map((a) => (
+              <AgentRow key={a.spec.id} agent={a} />
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </Page>
+  );
+}
