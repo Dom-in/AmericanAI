@@ -13,6 +13,7 @@ pub mod audit;
 pub mod automations;
 pub mod backups;
 pub mod chat;
+pub mod checkup;
 mod context_shaping;
 pub mod conversations;
 pub mod extensions;
