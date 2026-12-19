@@ -26,4 +26,6 @@ export default {
   downloadInstall: "Ladda ned och installera",
   starting: "Startar",
   devBuild: "Det här är en utvecklingsversion: uppdateringar kan sökas och laddas ned här men inte installeras.",
+  autoCheck: "Sök efter uppdateringar när AmericanAI startar",
+  autoCheckHint: "Letar bara efter en ny signerad version. Nedladdning och installation väntar alltid på dig.",
 };

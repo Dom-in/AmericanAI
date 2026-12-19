@@ -47,6 +47,7 @@ pub mod notify;
 pub mod ownerlink;
 pub mod pauses;
 pub mod prereqs;
+pub mod presence;
 pub mod project_setup;
 pub mod repo_sync;
 pub mod router;

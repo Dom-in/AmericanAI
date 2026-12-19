@@ -1467,6 +1467,8 @@ export interface Preferences {
   /** Ids of pinned navigation areas, in display order. */
   pinned: string[];
   nav_collapsed: boolean;
+  /** Check for a signed release once at startup. null: never chosen (first-run setup). */
+  auto_check_updates: boolean | null;
 }
 
 export interface EmergencyStopState {

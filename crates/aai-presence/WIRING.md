@@ -1,7 +1,14 @@
 # Wiring aai-presence into the desktop app
 
-`aai-presence` is complete and tested on its own. Nothing in the app uses it
-yet. These are the steps, in order. The settings screen part is in
+**Status (v0.1.1): wired.** `AppState.presence` is built in `setup`
+(`commands::presence::start`), fed by `commands::presence::spawn_presence_feed`,
+updated at once on lock (`OwnerSession::set_locked`) and emergency stop
+(`commands/system.rs`), and shut down on Exit. The four commands below are in
+`commands/presence.rs`; the section is mounted in Settings, and the first-run
+choice saves `enabled` through `presence_settings_set`. Not done: the
+repository name in Detailed mode (`repository` stays `None`).
+
+The steps, as they were planned: The settings screen part is in
 `apps/desktop/src/features/discord-presence/README.md`.
 
 Storage: the settings live in the existing `settings` table under

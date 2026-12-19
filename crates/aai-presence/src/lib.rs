@@ -35,7 +35,7 @@ pub use activity::{
     truncate_chars,
 };
 pub use error::{PresenceError, PresenceResult};
-pub use service::{PresenceHandle, PresenceStatus, ServiceConfig, spawn};
+pub use service::{PresenceHandle, PresenceStatus, ServiceConfig, service, spawn};
 pub use settings::{DetailLevel, PresenceSettings, SETTINGS_KEY, load_settings, save_settings};
 pub use state::{Focus, PresenceState, sanitize_company_name, sanitize_repository_name};
 pub use transport::{Connector, IpcConnector};

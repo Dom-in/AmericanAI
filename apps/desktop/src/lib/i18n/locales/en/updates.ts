@@ -26,4 +26,6 @@ export default {
   downloadInstall: "Download and install",
   starting: "Starting",
   devBuild: "This is a development build: updates can be checked and downloaded here but not installed.",
+  autoCheck: "Check for updates when AmericanAI starts",
+  autoCheckHint: "Only looks for a new signed release. Downloading and installing always wait for you.",
 };

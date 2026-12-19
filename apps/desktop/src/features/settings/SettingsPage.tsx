@@ -2,7 +2,7 @@ import { Copy } from "lucide-react";
 import { NAV_AREAS, pinnedAreas, togglePinned } from "@/app/nav";
 import { SHORTCUT_HELP } from "@/app/shortcuts";
 import { ErrorState, IconButton, Kbd, Page, Panel, Segmented, Skeleton, Status, Switch, cx } from "@/components/ui";
-import { ACCENTS, type Accent, type Theme } from "@/lib/api";
+import { ACCENTS, hasBackend, type Accent, type Theme } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "@/lib/toast";
 import { formatBytes, humanize } from "@/lib/format";
@@ -11,6 +11,8 @@ import { useRoving } from "@/lib/roving";
 import { UI_SIZES, setDisplay, useDisplay, type UiSize } from "@/app/display";
 import { GettingStartedPanel } from "@/features/onboarding/GuideEntry";
 import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
+import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPresenceSettings";
+import { presenceApi } from "@/lib/api-presence";
 import { AppLockPanel } from "./AppLockPanel";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { t, LOCALES, setLocale, useLocale, localizeFields, type Locale } from "@/lib/i18n";
@@ -95,6 +97,7 @@ export function SettingsPage() {
       <GettingStartedPanel />
 
       <AppLockPanel />
+      {hasBackend() && <DiscordPresenceSettings api={presenceApi} />}
       <NotificationsPanel />
 
       <Panel title={t("settings.pinnedAreas")}>

@@ -446,6 +446,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-presence"
+version = "0.1.0"
+dependencies = [
+ "aai-storage",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "aai-reposync"
 version = "0.1.0"
 dependencies = [
@@ -887,6 +899,7 @@ dependencies = [
  "aai-models",
  "aai-org",
  "aai-planner",
+ "aai-presence",
  "aai-retools",
  "aai-router",
  "aai-runreport",

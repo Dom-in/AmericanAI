@@ -347,6 +347,10 @@ bundle_exclude
 bundle_rename
 bundle_apply
 bundle_accept_permission
+presence_settings_get
+presence_settings_set
+presence_status
+presence_preview
 # digest
 digest_needs_attention
 digest_badges
