@@ -12,11 +12,16 @@ mod builtin;
 mod curator;
 mod disclosure;
 mod install;
+mod market;
 mod proposal_approval;
 mod proposals;
 mod sources;
 
-pub use builtin::{BUILTIN_PACKAGE_ID, BUILTIN_VERSION};
+pub use builtin::{BUILTIN_DEFAULT_ON, BUILTIN_FEATURED, BUILTIN_PACKAGE_ID, BUILTIN_VERSION};
+pub use market::{
+    EssentialsPack, MarketItem, MarketOrigin, MarketState, MarketUpdate, Marketplace,
+    OFFICIAL_PUBLISHER, TrustState,
+};
 pub use proposal_approval::INTERRUPTED_APPROVAL;
 
 use crate::error::{SkillError, SkillResult};

@@ -396,7 +396,7 @@ impl AppCore {
         Ok(SkillRef::new(package_id, name))
     }
 
-    async fn authorise_skills(
+    pub(crate) async fn authorise_skills(
         &self,
         actor: &Actor,
         resource: &Resource,
@@ -410,7 +410,7 @@ impl AppCore {
         Ok(())
     }
 
-    async fn audit_skill_failure<T>(
+    pub(crate) async fn audit_skill_failure<T>(
         &self,
         actor: &Actor,
         resource: &Resource,

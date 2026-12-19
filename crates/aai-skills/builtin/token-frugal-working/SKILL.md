@@ -5,6 +5,7 @@ license: Proprietary
 metadata:
   author: AmericanAI
   version: "1.0.0"
+  category: productivity
   display-name: "Token-frugal working"
 ---
 

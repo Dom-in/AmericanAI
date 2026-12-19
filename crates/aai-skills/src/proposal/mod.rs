@@ -36,6 +36,10 @@ use serde::{Deserialize, Serialize};
 
 /// Package ids of approved proposals: `local.learned.<skill name>`.
 pub const LEARNED_PACKAGE_PREFIX: &str = "local.learned.";
+/// Publisher written into the manifest of an approved proposal. It names the
+/// app because the app wrote the package; the impersonation check accepts it
+/// only together with [`LEARNED_PACKAGE_PREFIX`].
+pub const LEARNED_PUBLISHER: &str = "Learned in AmericanAI";
 
 /// How a proposal came about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

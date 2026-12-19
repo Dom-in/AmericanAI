@@ -23,7 +23,8 @@ pub use report::{Finding, FindingKind, HEURISTIC_NOTICE, ScanReport, Severity};
 pub use text::scan_text_findings;
 
 use crate::inventory::FileEntry;
-use crate::manifest::{MANIFEST_FILE, PackageManifest};
+use crate::manifest::{FIRST_PARTY_PREFIX, MANIFEST_FILE, PackageManifest};
+use crate::market::claims_first_party;
 use crate::paths::read_within;
 use crate::signature::{SIGNATURE_FILE, SignatureRecord, SignatureState};
 use crate::skill::ParsedSkill;
@@ -76,6 +77,46 @@ impl Report {
     }
 }
 
+/// Only content built into AmericanAI may present itself as AmericanAI. A
+/// third-party package whose publisher, name or skill author uses the name is
+/// flagged: the marketplace never shows it as official, and the reviewer has
+/// to acknowledge the finding to install it.
+fn check_impersonation(r: &mut Report, input: &ScanInput<'_>) {
+    if input.manifest.id.starts_with(FIRST_PARTY_PREFIX) {
+        // Only the built-in installer can stage these ids (see staging).
+        return;
+    }
+    let m = input.manifest;
+    // A skill proposal the owner approved is written by the app itself under
+    // this publisher; the name and skill authors are still checked.
+    let learned = m.id.starts_with(crate::proposal::LEARNED_PACKAGE_PREFIX)
+        && m.publisher == crate::proposal::LEARNED_PUBLISHER;
+    let mut claims: Vec<String> = [("publisher", &m.publisher), ("name", &m.name)]
+        .into_iter()
+        .filter(|(field, _)| !(learned && *field == "publisher"))
+        .filter(|(_, v)| claims_first_party(v))
+        .map(|(field, v)| format!("{field} {v:?}"))
+        .collect();
+    for s in input.skills {
+        if let Some(author) = s.parsed.meta.metadata.get("author")
+            && claims_first_party(author)
+        {
+            claims.push(format!("skill {} author {author:?}", s.rel_dir));
+        }
+    }
+    if !claims.is_empty() {
+        r.push(Finding::new(
+            Severity::High,
+            FindingKind::Provenance,
+            (!input.inferred).then_some(MANIFEST_FILE),
+            format!(
+                "this third-party package presents itself as AmericanAI ({}); only skills built into the app are from AmericanAI",
+                claims.join(", ")
+            ),
+        ));
+    }
+}
+
 /// Run every check and assemble the report. Findings are ordered most severe first.
 pub fn scan_package(mut input: ScanInput<'_>) -> ScanReport {
     let mut r = Report {
@@ -96,6 +137,7 @@ pub fn scan_package(mut input: ScanInput<'_>) -> ScanReport {
     }
 
     check_permissions(&mut r, &input);
+    check_impersonation(&mut r, &input);
     let declared = declared_paths(&input);
     let mut scripts_present = false;
     let mut files_scanned = 0usize;
