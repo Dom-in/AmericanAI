@@ -12,6 +12,7 @@ import { AuditBanner } from "./AuditBanner";
 import { CommandPalette } from "./CommandPalette";
 import { useIdleLock } from "./idle";
 import { useRouteFocus } from "./routeFocus";
+import { useNotifyFocus } from "@/lib/notifyFocus";
 import { useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
@@ -37,6 +38,7 @@ export function AppShell() {
   const [confirmResume, setConfirmResume] = useState(false);
   useIdleLock();
   useRouteFocus("main");
+  useNotifyFocus();
 
   const engaged = stop.data?.engaged ?? false;
   const toggleSidebar = useCallback(() => update({ nav_collapsed: !preferences.nav_collapsed }), [update, preferences.nav_collapsed]);

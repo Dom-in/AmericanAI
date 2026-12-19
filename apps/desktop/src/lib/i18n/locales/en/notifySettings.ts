@@ -10,6 +10,8 @@ export default {
   quietTo: "Until",
   quietHint: "Notifications wait until quiet hours end; none are lost.",
   quietSame: "Start and end must differ.",
+  reset: "Reset to defaults",
+  resetHint: "Your saved notification settings could not be read, so notifications are off. Reset them to turn notifications back on.",
   criticalBypass: "Critical alerts during quiet hours",
   criticalHint: "Only the emergency stop and every account failing to sign in count as critical.",
   "group.waiting_on_you": "Waiting on you",

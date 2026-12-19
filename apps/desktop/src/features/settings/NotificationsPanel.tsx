@@ -23,6 +23,7 @@ export function NotificationsPanel() {
     mutationFn: notifyApi.set,
     onSuccess: (saved) => {
       client.setQueryData(KEY, saved);
+      setDraft(saved);
       toast("success", t("notifySettings.saved"));
     },
     onError: (e) => toast("error", t("notifySettings.saveFailed"), failText(e)),
@@ -30,8 +31,16 @@ export function NotificationsPanel() {
 
   if (prefs.error)
     return (
-      <Panel title={t("notifySettings.title")}>
+      <Panel
+        title={t("notifySettings.title")}
+        actions={
+          <Button size="sm" busy={save.isPending} onClick={() => save.mutate(null)}>
+            {t("notifySettings.reset")}
+          </Button>
+        }
+      >
         <LoadProblem compact error={prefs.error} title={t("notifySettings.loadFailed")} onRetry={() => void prefs.refetch()} />
+        <p className="field-hint">{t("notifySettings.resetHint")}</p>
       </Panel>
     );
   if (!draft || !prefs.data)

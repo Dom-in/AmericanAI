@@ -10,6 +10,8 @@ export default {
   quietTo: "Hasta",
   quietHint: "Las notificaciones esperan a que terminen las horas de silencio; no se pierde ninguna.",
   quietSame: "El inicio y el fin deben ser distintos.",
+  reset: "Restablecer valores predeterminados",
+  resetHint: "No se pudo leer la configuración de notificaciones guardada, así que las notificaciones están desactivadas. Restablécela para volver a activarlas.",
   criticalBypass: "Alertas críticas durante las horas de silencio",
   criticalHint: "Solo cuentan como críticas la parada de emergencia y que todas las cuentas fallen al iniciar sesión.",
   "group.waiting_on_you": "Esperando por ti",

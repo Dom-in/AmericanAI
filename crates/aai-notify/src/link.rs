@@ -22,7 +22,7 @@ pub enum Screen {
     /// The notification centre (title-bar bell). No route of its own.
     Notifications,
     Accounts,
-    /// Spend and budgets. No dedicated route yet.
+    /// Spend and budgets (`/budgets`).
     Budget,
     /// Settings, where the missing-tool checks live.
     Settings,
@@ -95,9 +95,10 @@ impl DeepLink {
             Screen::Planning => Some(with_id("/planning")),
             Screen::Project => Some(with_id("/projects")),
             Screen::Assistant => Some("/assistant".into()),
-            Screen::Accounts => Some("/accounts".into()),
+            Screen::Accounts => Some("/connections".into()),
             Screen::Settings => Some("/settings".into()),
-            Screen::Notifications | Screen::Budget => None,
+            Screen::Budget => Some("/budgets".into()),
+            Screen::Notifications => None,
         }
     }
 }
