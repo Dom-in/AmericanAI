@@ -41,10 +41,31 @@ pub async fn company_create_from_template(
     options: TemplateOptions,
 ) -> ApiResult<InstantiatedCompany> {
     let actor = state.owner.current().await?.actor();
-    Ok(state
+    let created = state
         .core
         .admin_create_company_from_template(&actor, &template_id, options)
-        .await?)
+        .await?;
+    // The template's skills for its roles, and its repository defaults for a
+    // matching repository already connected (aai_app::repos). The company
+    // exists either way; what could not be applied is logged.
+    match state
+        .core
+        .apply_template_extras(&actor, &template_id, &created)
+        .await
+    {
+        Ok(report) => {
+            for (repo, reason) in &report.repositories_failed {
+                tracing::warn!(%repo, %reason, "template repository defaults were not applied");
+            }
+            if !report.roles_missing.is_empty() {
+                tracing::warn!(roles = ?report.roles_missing, "template roles for skills were not hired");
+            }
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "template skills and repository defaults were not applied")
+        }
+    }
+    Ok(created)
 }
 
 #[tauri::command]

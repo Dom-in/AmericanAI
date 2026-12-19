@@ -1,5 +1,6 @@
 //! Repository sync (aai-reposync) and CI watch (aai-ciwatch), wired into the
-//! application, plus connecting repositories.
+//! application, plus connecting repositories and applying template
+//! repository defaults.
 //!
 //! [`RepoServices`] is built once in `AppCore::assemble`. The guards
 //! (`repos/guard.rs`) read the same emergency-stop flag, scoped pauses, run
@@ -18,6 +19,7 @@ mod approvals;
 mod connect;
 mod events;
 mod guard;
+mod template;
 
 /// The crates' types, for the command layer (which does not depend on them directly).
 pub use aai_ciwatch as ci;
@@ -26,6 +28,7 @@ pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
+pub use template::{TemplateExtrasReport, defaults_for_repository, settings_patch};
 
 use crate::AppCore;
 use aai_ciwatch::{

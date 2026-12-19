@@ -36,6 +36,8 @@ import type {
 export interface ConnectedRepository {
   repository: ConnectedRepo;
   checked_out: string;
+  template_defaults_applied: boolean;
+  template_defaults_error: string | null;
 }
 
 /** Every employee of every company, as `{ id, name }` for the screen's pickers and labels. */

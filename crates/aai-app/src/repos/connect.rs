@@ -1,5 +1,8 @@
 //! "Connect a repository": verify access, clone it into the folder the owner
-//! chose, and record it with the default policy and templates.
+//! chose, record it with the default policy and templates, then apply the
+//! repository defaults of a template that names it (e.g. `Vonsek/AmericasM`:
+//! the clone checks out `dev`, agents branch per change and open PRs into
+//! `dev`).
 
 use crate::AppCore;
 use aai_core::{CoreError, CoreResult};
@@ -35,6 +38,10 @@ pub struct ConnectedRepository {
     pub repository: ConnectedRepo,
     /// The branch the clone has checked out.
     pub checked_out: String,
+    /// A template's repository defaults were applied (work branch, branch pattern).
+    pub template_defaults_applied: bool,
+    /// Why the template defaults could not be applied, when one matched.
+    pub template_defaults_error: Option<String>,
 }
 
 fn check_target(path: &Path) -> CoreResult<()> {
@@ -74,6 +81,8 @@ impl AppCore {
                 "a repository without a git account needs a clone URL".into(),
             ));
         }
+        let defaults =
+            super::template::defaults_for_repository(input.owner.trim(), input.name.trim());
         let repo = self
             .git
             .connect_repository(NewConnectedRepo {
@@ -89,7 +98,7 @@ impl AppCore {
                 templates: Templates::default(),
             })
             .await?;
-        match self.clone_connected(&repo, &input).await {
+        match self.clone_connected(&repo, &input, defaults).await {
             Ok(done) => {
                 self.record_change(
                     actor,
@@ -101,7 +110,7 @@ impl AppCore {
                         })),
                 )
                 .await;
-                Ok(done)
+                self.finish_connect(actor, done).await
             }
             Err(e) => {
                 if let Err(undo) = self.git.disconnect_repository(repo.id).await {
@@ -116,6 +125,7 @@ impl AppCore {
         &self,
         repo: &ConnectedRepo,
         input: &ConnectRepositoryInput,
+        defaults: Option<&'static aai_org::templates::americasm_dev::RepoDefaults>,
     ) -> CoreResult<ConnectedRepository> {
         let url = match &input.clone_url {
             Some(u) => u.clone(),
@@ -129,29 +139,76 @@ impl AppCore {
             }
         };
         let auth = self.git.git_auth(repo).await?;
-        let clone = self
+        // A template's work branch is checked out from the start (if the
+        // remote has it; otherwise the default branch is).
+        let mut branch = defaults.map(|d| d.work_branch.to_string());
+        let clone = match self
             .git
             .cli()
             .clone_repo(
                 &url,
                 &input.local_path,
                 &CloneOptions {
-                    branch: None,
+                    branch: branch.clone(),
                     depth: None,
-                    auth,
+                    auth: auth.clone(),
                 },
             )
-            .await?;
-        let checked_out = clone
-            .current_branch()
-            .await?
-            .unwrap_or_else(|| repo.default_branch.clone());
+            .await
+        {
+            Ok(c) => c,
+            Err(first) if branch.is_some() => {
+                tracing::info!(error = %first, "the template's work branch could not be cloned; cloning the default branch");
+                if input.local_path.exists()
+                    && let Err(e) = std::fs::remove_dir_all(&input.local_path)
+                {
+                    return Err(CoreError::Internal(format!(
+                        "a failed clone could not be cleaned up: {e}"
+                    )));
+                }
+                branch = None;
+                self.git
+                    .cli()
+                    .clone_repo(
+                        &url,
+                        &input.local_path,
+                        &CloneOptions {
+                            branch: None,
+                            depth: None,
+                            auth,
+                        },
+                    )
+                    .await?
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let checked_out = match branch {
+            Some(b) => b,
+            None => clone
+                .current_branch()
+                .await?
+                .unwrap_or_else(|| repo.default_branch.clone()),
+        };
         let mut saved = repo.clone();
         saved.local_path = Some(input.local_path.clone());
         self.git.update_repository(&saved).await?;
         Ok(ConnectedRepository {
             repository: saved,
             checked_out,
+            template_defaults_applied: false,
+            template_defaults_error: None,
         })
+    }
+
+    async fn finish_connect(
+        &self,
+        actor: &Actor,
+        mut done: ConnectedRepository,
+    ) -> CoreResult<ConnectedRepository> {
+        match self.apply_repo_defaults(actor, &done.repository).await {
+            Ok(applied) => done.template_defaults_applied = applied,
+            Err(e) => done.template_defaults_error = Some(e.to_string()),
+        }
+        Ok(done)
     }
 }
