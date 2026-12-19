@@ -144,6 +144,8 @@ export default {
   doNotUse: "Não use:",
   signInThrough: "Entrar com sua conta pelo {app}:",
   notCheckedShort: "Não verificado",
+  subscriptionUsage: "Uso da assinatura (segundo a CLI):",
+  usageNotAvailable: "Indisponível: a CLI não informou",
   accountsLabel: "Conexões de {name}, a preferida primeiro",
   dragHint: "Arraste para mudar a ordem",
   position: "Posição",

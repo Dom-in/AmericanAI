@@ -144,6 +144,8 @@ export default {
   doNotUse: "Не використовуйте:",
   signInThrough: "Увійти своїм обліковим записом через {app}:",
   notCheckedShort: "Не перевірено",
+  subscriptionUsage: "Використання підписки (за даними CLI):",
+  usageNotAvailable: "Недоступно: CLI цього не повідомив",
   accountsLabel: "Підключення {name}, від найбажанішого",
   dragHint: "Перетягніть, щоб змінити порядок",
   position: "Позиція",

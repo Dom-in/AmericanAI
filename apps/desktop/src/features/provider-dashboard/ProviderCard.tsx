@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ExternalL
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Badge, Button, IconButton, Status, cx } from "@/components/ui";
 import { announce } from "@/lib/announce";
+import { usageLines } from "@/lib/ext-usage";
 import { localizeFields, useT } from "@/lib/i18n";
 import { AccountDetails, type RunAction } from "./AccountDetails";
 import { BillingFacts } from "./BillingFacts";
@@ -121,6 +122,11 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
           ) : (
             <span className="pd-faint">{t("providerDashboard.notCheckedShort")}</span>
           )}
+        </p>
+      )}
+      {login?.allowed && externalAgent && (
+        <p className="pd-login-line">
+          <span className="pd-muted">{t("providerDashboard.subscriptionUsage")}</span> {usageLines(externalAgent.usage, now).join("; ") || t("providerDashboard.usageNotAvailable")}
         </p>
       )}
 

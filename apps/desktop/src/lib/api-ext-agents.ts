@@ -2,10 +2,11 @@
  * External agents (src-tauri commands/ext_agents.rs over aai-extagent):
  * vendor coding-agent CLIs signed in with the owner's own account through the
  * vendor's CLI, or run with an API key. Sign-in only ever happens in the
- * vendor's own CLI window. No CLI exposes a remaining quota, so none is
- * shown. Same mirroring rules as `api.ts` (snake_case, `Option` as null).
+ * vendor's own CLI window. Usage left is shown only as the CLI itself
+ * reported it during a run (`ext-usage.ts`), otherwise "not available". Same mirroring rules as `api.ts` (snake_case, `Option` as null).
  */
 import { call, type IsoDateTime } from "./api";
+import type { ObservedUsage } from "./ext-usage";
 
 export type AuthMode = "vendor_login" | "api_key";
 /** `Allowance` (serde tag `status`). */
@@ -58,8 +59,8 @@ export interface ExtAgentView {
   access: "account" | "api_key";
   detection: Detection;
   connection: ConnectionStatus;
-  /** Always null: no vendor CLI reports a remaining quota. */
-  quota: null;
+  /** What the CLI last reported about its usage windows; null when it never did. */
+  usage: ObservedUsage | null;
   quota_note: string;
   warnings: string[];
 }

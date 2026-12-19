@@ -144,6 +144,8 @@ export default {
   doNotUse: "Ne pas utiliser :",
   signInThrough: "Se connecter avec votre compte via {app} :",
   notCheckedShort: "Non vérifié",
+  subscriptionUsage: "Utilisation de l’abonnement (selon la CLI) :",
+  usageNotAvailable: "Non disponible : la CLI ne l’a pas indiqué",
   accountsLabel: "Connexions {name}, la préférée d'abord",
   dragHint: "Faites glisser pour changer l'ordre",
   position: "Position",

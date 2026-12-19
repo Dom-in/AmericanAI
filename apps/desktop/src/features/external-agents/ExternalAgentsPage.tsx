@@ -3,6 +3,7 @@ import { RotateCw, TerminalSquare } from "lucide-react";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status, Switch } from "@/components/ui";
 import { extAgentsApi, type ExtAgentView, type ExtApproval } from "@/lib/api-ext-agents";
 import { queryKeys } from "@/lib/events";
+import { usageLines, usageSeen } from "@/lib/ext-usage";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -48,7 +49,7 @@ function AgentRow({ agent }: { agent: ExtAgentView }) {
           </>
         )}
         <dt>{t("externalAgents.quota")}</dt>
-        <dd>{agent.quota_note}</dd>
+        <dd>{usageLines(agent.usage).join("; ") || agent.quota_note}{usageSeen(agent.usage) && <span className="muted"> ({usageSeen(agent.usage)})</span>}</dd>
         <dt>{t("externalAgents.terms")}</dt>
         <dd>{agent.spec.auth.terms_source}</dd>
       </dl>

@@ -5,8 +5,8 @@ use crate::diff::{ChangeSet, change_set, is_repo_config_path};
 use crate::error::ExtResult;
 use crate::launch::{ExitKind, LaunchOutcome, LineWatch};
 use crate::parse::{
-    AgentEvent, LimitNotice, Usage, cut, fence_for_model, final_text, first_limit, limit_in_line,
-    parse_output, total_usage,
+    AgentEvent, LimitNotice, Usage, UsageWindow, cut, fence_for_model, final_text, first_limit,
+    limit_in_line, parse_output, total_usage, usage_windows,
 };
 use crate::paths::Worktree;
 use crate::spec::ExternalAgentSpec;
@@ -39,6 +39,10 @@ pub struct ExternalRunReport {
     pub final_text: Option<String>,
     pub final_is_error: bool,
     pub usage: Option<Usage>,
+    /// Usage windows the CLI reported during the run (last state of each).
+    /// Empty when it reported none: then headroom is not available.
+    #[serde(default)]
+    pub usage_windows: Vec<UsageWindow>,
     pub handover: Option<Handover>,
     pub stdout_truncated: bool,
     /// Last part of stderr, untrusted, for the owner's diagnostics.
@@ -120,6 +124,7 @@ pub(crate) async fn build_report(
         timed_out,
         duration: out.duration,
         usage: total_usage(&events),
+        usage_windows: usage_windows(&events),
         events,
         final_text,
         final_is_error,

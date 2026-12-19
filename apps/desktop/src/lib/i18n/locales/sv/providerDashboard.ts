@@ -144,6 +144,8 @@ export default {
   doNotUse: "Använd inte:",
   signInThrough: "Logga in med ditt konto via {app}:",
   notCheckedShort: "Inte kontrollerad",
+  subscriptionUsage: "Prenumerationens användning (enligt CLI:t):",
+  usageNotAvailable: "Inte tillgängligt: CLI:t har inte rapporterat det",
   accountsLabel: "{name}-anslutningar, mest föredragen först",
   dragHint: "Dra för att ändra ordningen",
   position: "Position",

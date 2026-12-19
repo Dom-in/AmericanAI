@@ -26,6 +26,7 @@ import type {
 import type { CatalogEntry, ModelPage } from "@/features/model-catalog/types";
 import { api, call, toAppError, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "./api";
 import { connectionApi, needsPaidConsent, normalizeTestReport, plannedTestBilling, type KeyTest } from "./api-connection";
+import type { ObservedUsage } from "./ext-usage";
 import { t } from "./i18n";
 
 // ---- Vendor apps (src-tauri commands/ext_agents.rs over aai-extagent) -------------
@@ -62,6 +63,8 @@ export interface ExtAgentView {
   enabled: boolean;
   detection: { installed: boolean; version: string | null };
   connection: ConnectionStatus;
+  /** Absent from older backends; null when the CLI never reported its usage. */
+  usage?: ObservedUsage | null;
 }
 
 const extAgentsApi = {
@@ -367,5 +370,6 @@ export const providerDashboardApi: ProviderDashboardApi = {
         installed: v.detection.installed,
         version: v.detection.version,
         login: loginState(v.connection),
+        usage: v.usage ?? null,
       })),
 };
