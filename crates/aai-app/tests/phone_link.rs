@@ -2,16 +2,16 @@
 //! with an in-memory database.
 
 use aai_app::AppCore;
-use aai_app::phone_link::{ActorFuture, ChannelActors, CoreDecisions};
+use aai_app::phone_link::{ActorFuture, ChannelActors, CoreAudit, CoreDecisions, CoreStop};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, RoleKind};
 use aai_ownerlink::{
-    ChannelDecision, ChannelError, ChannelFactory, ChannelKind, DecisionOutcome, DecisionSink,
-    InboundEvent, IntegrationStatus, LinkConfig, LinkError, MessageRef, OutboundMessage,
-    OwnerChannel, PeerAddress, PhoneVerdict, PollBatch,
+    AuditSink, ChannelDecision, ChannelError, ChannelFactory, ChannelKind, DecisionOutcome,
+    DecisionSink, EmergencyStop, InboundEvent, IntegrationStatus, LinkConfig, LinkError, LinkEvent,
+    MessageRef, OutboundMessage, OwnerChannel, PeerAddress, PhoneVerdict, PollBatch, StopRequest,
 };
-use aai_security::{Actor, SessionAuthority, SystemClock};
+use aai_security::{Actor, AuditOutcome, AuditQuery, SessionAuthority, SystemClock};
 use aai_tasks::{NewTask, TaskStatus};
 use aai_tools::ApprovalStatus;
 use async_trait::async_trait;
@@ -141,6 +141,24 @@ impl ChannelActors for Authority {
     fn end(&self, actor: Actor) -> ActorFuture<'_, ()> {
         Box::pin(async move { self.0.end_owner_channel_actor(&actor).await.unwrap() })
     }
+    fn is_locked(&self) -> bool {
+        false
+    }
+}
+
+/// The desktop while it is locked: no owner session may be made.
+struct Locked;
+
+impl ChannelActors for Locked {
+    fn actor(&self, _: String, _: String) -> ActorFuture<'_, Result<Actor, String>> {
+        panic!("no owner session is made while the app is locked")
+    }
+    fn end(&self, _: Actor) -> ActorFuture<'_, ()> {
+        panic!("no owner session is made while the app is locked")
+    }
+    fn is_locked(&self) -> bool {
+        true
+    }
 }
 
 /// Before aai-security support existed, every phone decision was refused.
@@ -152,6 +170,9 @@ impl ChannelActors for NoActors {
     }
     fn end(&self, _: Actor) -> ActorFuture<'_, ()> {
         Box::pin(async {})
+    }
+    fn is_locked(&self) -> bool {
+        false
     }
 }
 
@@ -199,6 +220,69 @@ async fn a_phone_denies_a_held_call_as_the_owner_but_cannot_approve_a_delete() {
     assert_eq!(
         sink.decide(&decision(&id, PhoneVerdict::Deny)).await,
         DecisionOutcome::AlreadyDecided
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_locked_app_refuses_phone_decisions_but_the_phone_can_still_stop() {
+    let w = world().await;
+    let id = w.held_delete().await;
+
+    let sink = CoreDecisions::new(w.core.clone(), Arc::new(Locked));
+    for verdict in [PhoneVerdict::AllowOnce, PhoneVerdict::Deny] {
+        assert_eq!(
+            sink.decide(&decision(&id, verdict)).await,
+            DecisionOutcome::Locked
+        );
+    }
+    assert_eq!(w.status(&id).await, ApprovalStatus::Pending);
+
+    // The owner link reports the refusal; it lands on the trail as denied.
+    CoreAudit::new(w.core.clone())
+        .record(&LinkEvent {
+            channel: ChannelKind::Telegram,
+            kind: "ownerlink.decision_refused",
+            sender_hash: Some(SENDER.into()),
+            approval_id: Some(id.clone()),
+            detail: "refused: the app is locked".into(),
+            at: chrono::Utc::now(),
+        })
+        .await;
+    let q = AuditQuery {
+        action: Some("ownerlink.decision_refused".into()),
+        outcome: Some(AuditOutcome::Denied),
+        ..Default::default()
+    };
+    let trail = w.core.security.audit().query(&q).await.unwrap().entries;
+    assert_eq!(trail.len(), 1);
+    assert_eq!(trail[0].details["approval_id"], json!(id));
+
+    // /stop is not gated on the lock.
+    CoreStop::new(w.core.clone())
+        .engage(&StopRequest {
+            channel: ChannelKind::Telegram,
+            sender_hash: SENDER.into(),
+            at: chrono::Utc::now(),
+        })
+        .await;
+    assert!(
+        w.core
+            .emergency_stop_flag()
+            .load(std::sync::atomic::Ordering::SeqCst)
+    );
+    let stops = AuditQuery {
+        action: Some("emergency.stop".into()),
+        ..Default::default()
+    };
+    assert!(
+        !w.core
+            .security
+            .audit()
+            .query(&stops)
+            .await
+            .unwrap()
+            .entries
+            .is_empty()
     );
 }
 

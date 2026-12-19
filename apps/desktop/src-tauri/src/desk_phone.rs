@@ -70,4 +70,11 @@ impl ChannelActors for DeskActors {
             }
         })
     }
+
+    /// Locked at the desk (or still starting): phone decisions are refused.
+    fn is_locked(&self) -> bool {
+        self.app
+            .try_state::<AppState>()
+            .is_none_or(|state| state.owner.is_locked())
+    }
 }

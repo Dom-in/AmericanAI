@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-safety-settings-get"
+description = "Enables the company_safety_settings_get command without any pre-configured scope."
+commands.allow = ["company_safety_settings_get"]
+
+[[permission]]
+identifier = "deny-company-safety-settings-get"
+description = "Denies the company_safety_settings_get command without any pre-configured scope."
+commands.deny = ["company_safety_settings_get"]

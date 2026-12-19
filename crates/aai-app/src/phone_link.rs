@@ -44,6 +44,10 @@ pub trait ChannelActors: Send + Sync {
     -> ActorFuture<'_, Result<Actor, String>>;
     /// End the session behind `actor` once the decision is applied.
     fn end(&self, actor: Actor) -> ActorFuture<'_, ()>;
+    /// Whether the desktop app is locked now. While it is, no approval or
+    /// denial is taken from the phone (`/stop` still is). Fail closed: a
+    /// host that cannot tell answers `true`.
+    fn is_locked(&self) -> bool;
 }
 
 /// The owner link and its background tasks.
@@ -138,6 +142,11 @@ impl CoreDecisions {
 #[async_trait]
 impl DecisionSink for CoreDecisions {
     async fn decide(&self, d: &ChannelDecision) -> DecisionOutcome {
+        // Locked at the desk: neither allow nor deny, before anything is
+        // looked up. The owner link records the refusal (audited as denied).
+        if self.actors.is_locked() {
+            return DecisionOutcome::Locked;
+        }
         if d.approval_kind != "tool_call" {
             return DecisionOutcome::Refused(format!(
                 "{} cannot be decided from the phone",
@@ -168,6 +177,11 @@ impl DecisionSink for CoreDecisions {
             Ok(a) => a,
             Err(e) => return DecisionOutcome::Refused(e),
         };
+        // Locked while the actor was being made: give the session back unused.
+        if self.actors.is_locked() {
+            self.actors.end(actor).await;
+            return DecisionOutcome::Locked;
+        }
         let short = &d.sender_hash[..12.min(d.sender_hash.len())];
         let note = Some(format!("from {}, sender {short}", d.channel.as_str()));
         let result = match d.verdict {
@@ -195,9 +209,15 @@ impl DecisionSink for CoreDecisions {
     }
 }
 
-/// "/stop" from the paired phone. Releasing stays at the desk.
+/// "/stop" from the paired phone, locked or not. Releasing stays at the desk.
 pub struct CoreStop {
     core: AppCore,
+}
+
+impl CoreStop {
+    pub fn new(core: AppCore) -> Self {
+        Self { core }
+    }
 }
 
 #[async_trait]
@@ -226,6 +246,12 @@ impl EmergencyStop for CoreStop {
 /// Mirrors owner link events into the audit trail.
 pub struct CoreAudit {
     core: AppCore,
+}
+
+impl CoreAudit {
+    pub fn new(core: AppCore) -> Self {
+        Self { core }
+    }
 }
 
 #[async_trait]

@@ -13,6 +13,9 @@ pub enum DecisionOutcome {
     AlreadyDecided,
     /// The app's security check refused it. The reason is audited, never sent to the phone.
     Refused(String),
+    /// The desktop app is locked: no approval or denial is applied from the
+    /// phone until the owner unlocks it at the desk. `/stop` still works.
+    Locked,
 }
 
 /// Applies a verified phone decision. The app turns it into a human

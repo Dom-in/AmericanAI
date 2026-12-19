@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bundle-accept-permission"
+description = "Enables the bundle_accept_permission command without any pre-configured scope."
+commands.allow = ["bundle_accept_permission"]
+
+[[permission]]
+identifier = "deny-bundle-accept-permission"
+description = "Denies the bundle_accept_permission command without any pre-configured scope."
+commands.deny = ["bundle_accept_permission"]
