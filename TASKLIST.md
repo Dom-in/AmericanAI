@@ -293,6 +293,28 @@ this is committed or wired to the app yet.
 
 Numbers in brackets are the rows of each document's recommendations table.
 
+FG rows come from the user-demand study in
+[FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (December 2026), in its
+ranked order.
+
+| ID | Title | Pri | Depends | Component | Status | Reachable | Acceptance criteria | Tests |
+|----|-------|-----|---------|-----------|--------|-----------|---------------------|-------|
+| FG-01 | Loop and runaway circuit breaker | P1 | CR-01 | aai-runtime, aai-tasks | planned | - | Repeated identical tool calls (tool, normalised arguments, result) get one corrective note, then the run is parked as needs-attention with a reason; re-delegations per task are capped per company and go to the owner above the cap; thresholds configurable; event and audit entry | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-01) |
+| FG-02 | AGENTS.md / CLAUDE.md / `.agents/skills` import, as data | P1 | NC-02 | aai-projectkit, aai-skills | planned | - | Nearest AGENTS.md, CLAUDE.md, GEMINI.md summarised into the brief as data, never owner instructions; repo skills listed as untrusted until reviewed | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-02) |
+| FG-03 | Hard guard on destructive commands | P1 | CR-02, CR-08 | aai-security, aai-tools, aai-undo | planned | - | Recursive deletes, `git reset --hard`, `git clean`, force-push, dropping databases or tables and formatting always ask, even under a standing approval; classified by parsing the command line, with evasion tests; `aai-undo` snapshot first where possible | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-03) |
+| FG-04 | Rewind chat and files to step N | P2 | CR-08 | aai-undo, aai-runtime, desktop | planned | - | Restores the snapshot and cuts the transcript at the same step; side effects outside the workspace labelled as not undone | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-04) |
+| FG-05 | Cost preview and live spend meter | P2 | CR-01 | aai-budget, aai-router, aai-analytics | planned | - | Estimated range with its basis before a task; live spent / cap on the task card and tray | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-05) |
+| FG-06 | Review inbox with risk ranking | P2 | CR-11, CR-12 | aai-digest, aai-runreport, desktop | planned | - | Every pending PR, diff and approval in one list, deterministic risk rank, batched comments, stale approval when the diff changes | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-06) |
+| FG-07 | Subscription usage meter and wait-for-reset | P2 | OG-06 | aai-extagent | planned | - | Only documented CLI output; tasks parked until the reported reset; "unknown" when there is no signal; never private endpoints or account rotation | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-07) |
+| FG-08 | Local-model capability probe | P2 | - | aai-models, aai-staffing | planned | - | Tool calling, JSON, context and speed probed per exact model tag; staffing uses the result | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-08) |
+| FG-09 | Model quality canary per position | P2 | CR-03 | aai-staffing, aai-analytics, aai-router | planned | - | Small opt-in, budgeted eval set per position; drop against the model's own baseline suggests the next model; owner approves | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-09) |
+| FG-10 | Overlap detection for parallel tasks | P2 | OG-04 | aai-codeindex, aai-tasks, aai-reposync | planned | - | Predicted file overlaps warned or serialised; expiring leases per file or module | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-10) |
+| FG-11 | Plan, approve, execute | P2 | CR-10 | aai-planner, aai-assistant | planned | - | Opt-in, threshold-driven; execution checked against the approved plan's tool and folder scope | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-11) |
+| FG-12 | Phone steering: add task, note, pause, status | P3 | OG-07 | aai-ownerlink, aai-notify | planned | - | Every change is a proposal the boss carries out; no tool calls from chat | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-12) |
+| FG-13 | Per-skill network allowlists and hash-pinned skills | P2 | OG-09 | aai-security, aai-skills | planned | - | Allowlists enforced in the HTTP tool and MCP proxy; re-approval after any skill change | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-13) |
+| FG-14 | Owner event hooks | P3 | CR-05 | aai-automation | planned | - | Hooks go through the permission engine, need approval and a scope, and are audited | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-14) |
+| FG-15 | Labelled multiple accounts per vendor | P2 | OG-01 | aai-gateway, aai-extagent | planned | - | Named connections signed in through the vendor's app; picked explicitly; never rotated automatically | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-15) |
+
 ## From the ruflo study (Dec 2026)
 
 Ideas from [RUFLO.md](docs/research/RUFLO.md) (section 4). Nothing is built.
