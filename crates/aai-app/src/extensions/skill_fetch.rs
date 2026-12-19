@@ -20,8 +20,8 @@
 //! against the downloaded archive before anything is extracted.
 
 use aai_browser::{
-    BrowserConfig, DomainRule, DomainRuleSet, FetchLimits, FetchRequest, FetchTrace, Fetcher as Http,
-    Resolver, RobotsMode, RuleAction, RuleScope, SystemResolver,
+    BrowserConfig, DomainRule, DomainRuleSet, FetchLimits, FetchRequest, FetchTrace,
+    Fetcher as Http, Resolver, RobotsMode, RuleAction, RuleScope, SystemResolver,
 };
 use aai_skills::{
     Fetched, Fetcher, Limits, LocalFetcher, Locator, SkillError, SkillResult, Source, SourceKind,
@@ -101,7 +101,9 @@ pub fn github_archive_url(repo: &str, reference: Option<&str>) -> Result<String,
             && s != ".."
     };
     if !safe(owner) || !safe(repo) {
-        return Err("the GitHub owner or repository name has characters that are not allowed".into());
+        return Err(
+            "the GitHub owner or repository name has characters that are not allowed".into(),
+        );
     }
     let reference = reference.unwrap_or("HEAD");
     if !reference
@@ -194,13 +196,13 @@ impl SkillSourceFetcher {
 
     /// Whether `url` is on a host this source may reach (and https when required).
     pub fn check_url(&self, url: &str) -> SkillResult<()> {
-        let parsed = Url::parse(url)
-            .map_err(|e| SkillError::Fetch(format!("{url:?} is not a URL: {e}")))?;
+        let parsed =
+            Url::parse(url).map_err(|e| SkillError::Fetch(format!("{url:?} is not a URL: {e}")))?;
         if self.require_https && parsed.scheme() != "https" {
             return Err(SkillError::Fetch(format!("{url} is not https")));
         }
         let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
-        if !self.allowed.iter().any(|h| *h == host) {
+        if !self.allowed.contains(&host) {
             return Err(SkillError::Fetch(format!(
                 "{host} is not the host of this skill source; only {} may be contacted",
                 self.allowed.join(", ")
@@ -246,22 +248,24 @@ impl Fetcher for SkillSourceFetcher {
                 Ok(Fetched::Archive(target))
             }
             Locator::Git { url, reference, .. } => {
-                let archive_url =
-                    github_archive_url(url, reference.as_deref()).map_err(SkillError::Unsupported)?;
+                let archive_url = github_archive_url(url, reference.as_deref())
+                    .map_err(SkillError::Unsupported)?;
                 let bytes = self
                     .download(&archive_url, self.limits.max_archive_bytes)
                     .await?;
                 let zip = scratch.join("repository.zip");
-                tokio::fs::write(&zip, bytes)
-                    .await
-                    .map_err(|e| SkillError::Fetch(format!("saving the repository snapshot: {e}")))?;
+                tokio::fs::write(&zip, bytes).await.map_err(|e| {
+                    SkillError::Fetch(format!("saving the repository snapshot: {e}"))
+                })?;
                 let dest = scratch.join("repository");
                 let limits = self.limits.clone();
                 let root = tokio::task::spawn_blocking(move || {
                     unpack_repository_archive(&zip, &dest, &limits)
                 })
                 .await
-                .map_err(|e| SkillError::Fetch(format!("unpacking the repository failed: {e}")))??;
+                .map_err(|e| {
+                    SkillError::Fetch(format!("unpacking the repository failed: {e}"))
+                })??;
                 Ok(Fetched::Folder(root))
             }
         }

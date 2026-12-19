@@ -109,11 +109,17 @@ impl SkillService {
                 problems.push(format!("{label}: listed more than once; kept the first"));
                 continue;
             }
-            let permissions = match entry.permissions.clone().map(serde_json::from_value::<Permissions>) {
+            let permissions = match entry
+                .permissions
+                .clone()
+                .map(serde_json::from_value::<Permissions>)
+            {
                 None => None,
                 Some(Ok(p)) => Some(p),
                 Some(Err(e)) => {
-                    problems.push(format!("{label}: permissions are not valid ({e}); shown as unknown"));
+                    problems.push(format!(
+                        "{label}: permissions are not valid ({e}); shown as unknown"
+                    ));
                     None
                 }
             };

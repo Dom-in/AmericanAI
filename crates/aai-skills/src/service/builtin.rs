@@ -42,7 +42,8 @@ pub const BUILTIN_DEFAULT_ON: &[&str] = &[
 ];
 /// Built-in skills shown in the marketplace's Featured row. Only built-ins can
 /// be featured: it is an editorial choice by AmericanAI, not a popularity count.
-pub const BUILTIN_FEATURED: &[&str] = &["working-in-americanai", "meeting-actions", "release-notes"];
+pub const BUILTIN_FEATURED: &[&str] =
+    &["working-in-americanai", "meeting-actions", "release-notes"];
 /// Recorded as the approver of built-in content.
 const BUILTIN_APPROVER: &str = "americanai (built-in, first-party)";
 

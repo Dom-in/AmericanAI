@@ -14,7 +14,10 @@ impl Resolver for Loopback {
         if self.0.iter().any(|h| h == host) {
             Ok(vec!["127.0.0.1".parse().unwrap()])
         } else {
-            Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no such host"))
+            Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "no such host",
+            ))
         }
     }
 }
@@ -132,7 +135,10 @@ async fn production_fetchers_are_https_only_and_github_aware() {
         created_at: aai_core::now(),
     };
     let f = SkillSourceFetcher::for_source(&source, Limits::default()).unwrap();
-    assert!(f.check_url("https://codeload.github.com/acme/skills/zip/HEAD").is_ok());
+    assert!(
+        f.check_url("https://codeload.github.com/acme/skills/zip/HEAD")
+            .is_ok()
+    );
     assert!(f.check_url("http://github.com/acme/skills").is_err());
     assert!(f.check_url("https://example.com/a.zip").is_err());
 
@@ -147,6 +153,9 @@ async fn production_fetchers_are_https_only_and_github_aware() {
     assert!(github_archive_url("https://gitlab.com/acme/skills", None).is_err());
     assert!(github_archive_url("https://github.com/acme", None).is_err());
     assert!(github_archive_url("https://github.com/acme/skills", Some("../x")).is_err());
-    assert_eq!(allowed_hosts("https://skills.example.com/index.json"), ["skills.example.com"]);
+    assert_eq!(
+        allowed_hosts("https://skills.example.com/index.json"),
+        ["skills.example.com"]
+    );
     assert!(allowed_hosts("not a url").is_empty());
 }

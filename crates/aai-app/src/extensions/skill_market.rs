@@ -131,11 +131,7 @@ impl AppCore {
             json!({ "source_id": id, "name": source.name }),
         )
         .await?;
-        let r = self
-            .skills
-            .remove_source(id)
-            .await
-            .map_err(CoreError::from);
+        let r = self.skills.remove_source(id).await.map_err(CoreError::from);
         self.audit_skill_failure(actor, &resource, "source_remove", &r)
             .await;
         r
@@ -173,8 +169,13 @@ impl AppCore {
     ) -> CoreResult<RefreshReport> {
         let source = self.skills.source(id).await?;
         let resource = source_resource(&source.location);
-        self.authorise_skills(actor, &resource, "source_refresh", json!({ "source_id": id }))
-            .await?;
+        self.authorise_skills(
+            actor,
+            &resource,
+            "source_refresh",
+            json!({ "source_id": id }),
+        )
+        .await?;
         let fetcher = self.fetcher_for(&source)?;
         let r = self
             .skills
@@ -188,7 +189,9 @@ impl AppCore {
         let hosts = allowed_hosts(&source.location);
         for l in &report.available {
             if let Locator::Http { url, .. } = &l.locator
-                && !allowed_hosts(url).first().is_some_and(|h| hosts.contains(h))
+                && !allowed_hosts(url)
+                    .first()
+                    .is_some_and(|h| hosts.contains(h))
             {
                 report.problems.push(format!(
                     "{} {}: its archive is on another host than this source and will be refused",
@@ -260,8 +263,7 @@ impl AppCore {
         let market = self.skills.marketplace().await?;
         let mut added = Vec::new();
         for item in market.items {
-            if item.origin != MarketOrigin::BuiltIn
-                || item.state == aai_skills::MarketState::Added
+            if item.origin != MarketOrigin::BuiltIn || item.state == aai_skills::MarketState::Added
             {
                 continue;
             }

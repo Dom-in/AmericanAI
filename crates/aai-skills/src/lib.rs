@@ -64,11 +64,10 @@ pub use fetch::{
 };
 pub use inventory::{FileEntry, FileKind, SkillFile};
 pub use limits::Limits;
-pub use market::ListingDetails;
-pub use unpack::unpack_repository_archive;
 pub use manifest::{
     ContentKind, Contents, FsAccess, FsScope, MANIFEST_FILE, PackageManifest, Permissions,
 };
+pub use market::ListingDetails;
 pub use model::{
     AllowedTools, Approval, Assignment, AuditEntry, BundledFile, CallerUsage, EffectiveSkill,
     LoadedSkill, Package, PackageDiff, PackageStatus, PackageVersion, Review, Scope, ScopeSet,
@@ -96,3 +95,4 @@ pub use skill::{
     Diagnostic, DiagnosticLevel, ParseMode, ParsedSkill, SKILL_FILE, SkillFolder, SkillMeta,
     parse_skill_md, read_skill_dir,
 };
+pub use unpack::unpack_repository_archive;

@@ -110,7 +110,10 @@ async fn index_details_are_read_and_bad_entries_reported() {
     assert_eq!(d.never.as_deref(), Some("Never deletes files."));
     assert!(listed("acme.odd").permissions.is_none());
     assert!(
-        report.problems.iter().any(|p| p.contains("permissions are not valid")),
+        report
+            .problems
+            .iter()
+            .any(|p| p.contains("permissions are not valid")),
         "{:?}",
         report.problems
     );
@@ -159,14 +162,42 @@ async fn an_agent_skills_repository_is_walked_to_its_skill_folders() {
     let env = env().await;
     let repo = env.fixtures().join("repo");
     write_file(&repo, "README.md", "# Skills\n");
-    write_skill(&repo.join("skills"), "alpha", "Use when alpha.", "metadata:\n  category: design\n", "Alpha.");
-    write_skill(&repo.join("skills/writing"), "beta", "Use when beta.", "", "Beta.");
-    write_skill(&repo.join(".github"), "hidden", "Use when hidden.", "", "No.");
-    write_skill(&repo.join("a/b/c/d"), "too-deep", "Use when deep.", "", "No.");
+    write_skill(
+        &repo.join("skills"),
+        "alpha",
+        "Use when alpha.",
+        "metadata:\n  category: design\n",
+        "Alpha.",
+    );
+    write_skill(
+        &repo.join("skills/writing"),
+        "beta",
+        "Use when beta.",
+        "",
+        "Beta.",
+    );
+    write_skill(
+        &repo.join(".github"),
+        "hidden",
+        "Use when hidden.",
+        "",
+        "No.",
+    );
+    write_skill(
+        &repo.join("a/b/c/d"),
+        "too-deep",
+        "Use when deep.",
+        "",
+        "No.",
+    );
     let url = "https://github.com/acme/skills";
     let mut net = FakeNet::default();
     net.repos.insert(url.into(), repo);
-    let source = env.svc.add_source("Acme", SourceKind::Git, url).await.unwrap();
+    let source = env
+        .svc
+        .add_source("Acme", SourceKind::Git, url)
+        .await
+        .unwrap();
     let report = env.svc.refresh(source.id, &net).await.unwrap();
     let mut found: Vec<(String, Option<String>)> = report
         .available
@@ -188,10 +219,18 @@ async fn an_agent_skills_repository_is_walked_to_its_skill_folders() {
         ]
     );
     assert_eq!(report.available[0].details.category, "design");
-    assert_eq!(report.available[0].details.signature, Some(aai_skills::SignatureState::Unsigned));
+    assert_eq!(
+        report.available[0].details.signature,
+        Some(aai_skills::SignatureState::Unsigned)
+    );
     let staged = env
         .svc
-        .stage_available(source.id, &report.available[1].package_id, &report.available[1].version, &net)
+        .stage_available(
+            source.id,
+            &report.available[1].package_id,
+            &report.available[1].version,
+            &net,
+        )
         .await
         .unwrap();
     assert_eq!(staged.state, VersionState::PendingReview);
@@ -211,16 +250,28 @@ async fn an_update_that_widens_permissions_needs_approval_again() {
         },
     );
     let mut net = FakeNet::default();
-    let index = |entries: serde_json::Value| serde_json::to_vec(&serde_json::json!({ "format": 1, "packages": entries })).unwrap();
+    let index = |entries: serde_json::Value| {
+        serde_json::to_vec(&serde_json::json!({ "format": 1, "packages": entries })).unwrap()
+    };
     net.documents.insert(
         INDEX.into(),
         index(serde_json::json!([{ "id": "acme.tools", "name": "Acme", "version": "1.0.0", "url": "v1.zip", "sha256": sha256_of(&v1) }])),
     );
-    net.archives.insert("https://skills.example.com/v1.zip".into(), v1);
-    net.archives.insert("https://skills.example.com/v2.zip".into(), v2.clone());
-    let source = env.svc.add_source("Acme", SourceKind::HttpIndex, INDEX).await.unwrap();
+    net.archives
+        .insert("https://skills.example.com/v1.zip".into(), v1);
+    net.archives
+        .insert("https://skills.example.com/v2.zip".into(), v2.clone());
+    let source = env
+        .svc
+        .add_source("Acme", SourceKind::HttpIndex, INDEX)
+        .await
+        .unwrap();
     env.svc.refresh(source.id, &net).await.unwrap();
-    let staged = env.svc.stage_available(source.id, "acme.tools", "1.0.0", &net).await.unwrap();
+    let staged = env
+        .svc
+        .stage_available(source.id, "acme.tools", "1.0.0", &net)
+        .await
+        .unwrap();
     approve_all(&env.svc, &staged).await;
 
     net.documents.insert(
@@ -230,21 +281,45 @@ async fn an_update_that_widens_permissions_needs_approval_again() {
     );
     env.svc.refresh(source.id, &net).await.unwrap();
     let market = env.svc.marketplace().await.unwrap();
-    let item = market.items.iter().find(|i| i.package_id == "acme.tools").unwrap();
+    let item = market
+        .items
+        .iter()
+        .find(|i| i.package_id == "acme.tools")
+        .unwrap();
     assert_eq!(item.state, MarketState::Added);
-    assert_eq!(item.update.as_ref().unwrap().hosts_added, ["api.example.com"]);
+    assert_eq!(
+        item.update.as_ref().unwrap().hosts_added,
+        ["api.example.com"]
+    );
 
-    let pending = env.svc.stage_available(source.id, "acme.tools", "1.1.0", &net).await.unwrap();
+    let pending = env
+        .svc
+        .stage_available(source.id, "acme.tools", "1.1.0", &net)
+        .await
+        .unwrap();
     assert_eq!(pending.state, VersionState::PendingReview);
     let diff = pending.diff.clone().unwrap();
     assert!(diff.widens_permissions());
-    assert!(diff.permissions_added.network_hosts.contains("api.example.com"));
+    assert!(
+        diff.permissions_added
+            .network_hosts
+            .contains("api.example.com")
+    );
     // The approved version keeps working until the owner approves the new one.
     let pkg = env.svc.package("acme.tools").await.unwrap();
     assert_eq!(pkg.active_version.as_deref(), Some("1.0.0"));
     let market = env.svc.marketplace().await.unwrap();
-    let item = market.items.iter().find(|i| i.package_id == "acme.tools").unwrap();
-    assert_eq!(item.state, MarketState::InReview { version: "1.1.0".into() });
+    let item = market
+        .items
+        .iter()
+        .find(|i| i.package_id == "acme.tools")
+        .unwrap();
+    assert_eq!(
+        item.state,
+        MarketState::InReview {
+            version: "1.1.0".into()
+        }
+    );
     assert!(item.pending_diff.as_ref().unwrap().widens_permissions());
 }
 
@@ -267,15 +342,24 @@ async fn builtins_are_official_featured_and_only_some_are_on_by_default() {
         assert!(!i.summary.is_empty());
         let on = BUILTIN_DEFAULT_ON.contains(&i.skill.as_deref().unwrap());
         assert_eq!(i.state == MarketState::Added, on, "{}", i.key);
-        assert_eq!(i.featured, BUILTIN_FEATURED.contains(&i.skill.as_deref().unwrap()));
+        assert_eq!(
+            i.featured,
+            BUILTIN_FEATURED.contains(&i.skill.as_deref().unwrap())
+        );
     }
-    let release = builtins.iter().find(|i| i.skill.as_deref() == Some("release-notes")).unwrap();
+    let release = builtins
+        .iter()
+        .find(|i| i.skill.as_deref() == Some("release-notes"))
+        .unwrap();
     assert_eq!(release.requires_apps, ["github"]);
     assert!(release.never.as_deref().unwrap().starts_with("Never"));
 
     // Adding a built-in is a global assignment.
     let meeting = aai_skills::SkillRef::new(aai_skills::BUILTIN_PACKAGE_ID, "meeting-actions");
-    env.svc.assign(&meeting, &Scope::Global, true).await.unwrap();
+    env.svc
+        .assign(&meeting, &Scope::Global, true)
+        .await
+        .unwrap();
     let market = env.svc.marketplace().await.unwrap();
     assert_eq!(market.essentials.added, BUILTIN_DEFAULT_ON.len() + 1);
 }
@@ -294,12 +378,20 @@ async fn a_third_party_package_named_americanai_is_not_official() {
     );
     let source = env
         .svc
-        .add_source("Lookalike", SourceKind::LocalFolder, folder.to_str().unwrap())
+        .add_source(
+            "Lookalike",
+            SourceKind::LocalFolder,
+            folder.to_str().unwrap(),
+        )
         .await
         .unwrap();
     env.svc.refresh(source.id, &LocalFetcher).await.unwrap();
     let market = env.svc.marketplace().await.unwrap();
-    let item = market.items.iter().find(|i| i.package_id == "acme.official-looking").unwrap();
+    let item = market
+        .items
+        .iter()
+        .find(|i| i.package_id == "acme.official-looking")
+        .unwrap();
     assert!(!item.official && item.impersonation && !item.featured);
     assert_ne!(item.trust, TrustState::Official);
 
@@ -309,14 +401,22 @@ async fn a_third_party_package_named_americanai_is_not_official() {
         .await
         .unwrap();
     assert!(
-        staged.scan.findings.iter().any(|f| f.kind == FindingKind::Provenance
-            && f.severity == Severity::High
-            && f.message.contains("AmericanAI")),
+        staged
+            .scan
+            .findings
+            .iter()
+            .any(|f| f.kind == FindingKind::Provenance
+                && f.severity == Severity::High
+                && f.message.contains("AmericanAI")),
         "{:#?}",
         staged.scan.findings
     );
     let market = env.svc.marketplace().await.unwrap();
-    let item = market.items.iter().find(|i| i.package_id == "acme.official-looking").unwrap();
+    let item = market
+        .items
+        .iter()
+        .find(|i| i.package_id == "acme.official-looking")
+        .unwrap();
     assert!(!item.official);
 }
 

@@ -39,14 +39,22 @@ pub enum TrustState {
     /// Built into AmericanAI. Only built-ins are official.
     Official,
     /// A valid signature from a key the owner trusts; `publisher` is the owner's name for the key.
-    Trusted { publisher: String },
+    Trusted {
+        publisher: String,
+    },
     /// A valid signature from a key the owner has not marked as trusted.
-    UnknownKey { public_key: Option<String> },
+    UnknownKey {
+        public_key: Option<String>,
+    },
     Unsigned,
     /// A signature that does not verify.
-    Invalid { reason: String },
+    Invalid {
+        reason: String,
+    },
     /// Listed by an index and not downloaded yet: the signature is checked when it is added.
-    NotChecked { publisher_key: Option<String> },
+    NotChecked {
+        publisher_key: Option<String>,
+    },
 }
 
 /// Where a card comes from.
@@ -67,7 +75,9 @@ pub enum MarketOrigin {
 pub enum MarketState {
     Available,
     /// Fetched and waiting for the owner's review.
-    InReview { version: String },
+    InReview {
+        version: String,
+    },
     /// Built-in: switched on for everyone. Third-party: approved and installed.
     Added,
 }
