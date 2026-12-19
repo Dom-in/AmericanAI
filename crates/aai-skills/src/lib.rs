@@ -62,7 +62,8 @@ pub use fetch::{
 pub use inventory::{FileEntry, FileKind, SkillFile};
 pub use limits::Limits;
 pub use manifest::{
-    ContentKind, Contents, FsAccess, FsScope, MANIFEST_FILE, PackageManifest, Permissions,
+    ContentKind, Contents, FIRST_PARTY_PREFIX, FsAccess, FsScope, MANIFEST_FILE, PackageManifest,
+    Permissions,
 };
 pub use model::{
     AllowedTools, Approval, Assignment, AuditEntry, BundledFile, CallerUsage, EffectiveSkill,

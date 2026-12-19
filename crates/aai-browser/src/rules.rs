@@ -12,6 +12,7 @@
 
 use crate::types::Scope;
 use crate::{BrowserError, BrowserResult};
+use aai_core::nethost::HostAllowlist;
 use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -99,19 +100,55 @@ pub fn pattern_matches(pattern: &str, host: &str) -> bool {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DomainRuleSet {
     rules: Vec<DomainRule>,
+    /// A further limit the caller imposes on this request (the network
+    /// allowlist of third-party packages, see [`FetchRequest::confine_to`]):
+    /// the host must also be on it. Checked on every hop.
+    ///
+    /// [`FetchRequest::confine_to`]: crate::FetchRequest::confine_to
+    confinement: Option<HostAllowlist>,
 }
 
 impl DomainRuleSet {
     pub fn new(rules: Vec<DomainRule>) -> Self {
-        Self { rules }
+        Self {
+            rules,
+            confinement: None,
+        }
+    }
+
+    /// These rules, with every host also required to be on `allowlist`
+    /// (an empty list allows no host).
+    pub fn confined(mut self, allowlist: HostAllowlist) -> Self {
+        self.confinement = Some(allowlist);
+        self
     }
 
     pub fn is_empty(&self) -> bool {
-        self.rules.is_empty()
+        self.rules.is_empty() && self.confinement.is_none()
     }
 
     /// `Ok(description)` when the host is permitted, `Err(DomainDenied)` otherwise.
     pub fn check(&self, host: &str) -> BrowserResult<String> {
+        let confined = match &self.confinement {
+            None => None,
+            Some(list) => match list.check(host) {
+                Ok(pattern) => Some(pattern),
+                Err(why) => {
+                    return Err(BrowserError::DomainDenied {
+                        host: host.to_string(),
+                        detail: format!("not on the network allowlist of this request: {why}"),
+                    });
+                }
+            },
+        };
+        let detail = self.check_rules(host)?;
+        Ok(match confined {
+            Some(p) => format!("{detail}; network allowlist entry {p:?}"),
+            None => detail,
+        })
+    }
+
+    fn check_rules(&self, host: &str) -> BrowserResult<String> {
         if let Some(r) = self
             .rules
             .iter()

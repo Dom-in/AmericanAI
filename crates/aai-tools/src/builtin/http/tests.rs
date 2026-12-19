@@ -58,6 +58,7 @@ async fn serve() -> SocketAddr {
                     ),
                     "/redirect" => reply("302 Found", "Location: /hello\r\n", b""),
                     "/loop" => reply("302 Found", "Location: /loop\r\n", b""),
+                    "/to-other" => reply("302 Found", "Location: http://localhost/hello\r\n", b""),
                     "/to-file" => {
                         reply("302 Found", "Location: file:///C:/Windows/win.ini\r\n", b"")
                     }
@@ -335,4 +336,52 @@ async fn enforces_the_time_limit() {
         .unwrap_err();
     assert!(matches!(err, ToolError::Timeout(_)), "{err:?}");
     assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+#[tokio::test]
+async fn package_network_scope_is_checked_on_every_hop() {
+    use crate::netscope::NetworkScope;
+    use std::sync::Arc;
+    let addr = serve().await;
+    let base = format!("http://{addr}");
+    let tool = HttpFetch::new();
+    let (_d, ctx) = ctx(&[perm::HTTP_FETCH, perm::HTTP_LOCAL]);
+    let scoped = |hosts: &[&str]| {
+        ctx.clone().with_network_scope(Arc::new(
+            NetworkScope::new().with_package("acme.tools", hosts.iter().copied()),
+        ))
+    };
+
+    // Declared, with a same-host redirect: fetched.
+    let ok = scoped(&["127.0.0.1"]);
+    let out = tool
+        .execute(&ok, json!({"url": format!("{base}/redirect")}))
+        .await
+        .unwrap();
+    assert!(out.content.contains("hello from loopback"));
+
+    // A redirect to an undeclared host is refused at that hop.
+    let err = tool
+        .execute(&ok, json!({"url": format!("{base}/to-other")}))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, ToolError::NetworkNotDeclared { ref host, .. } if host == "localhost"),
+        "{err:?}"
+    );
+
+    // No declaration: no network, not even the first hop. `*` never covers an IP literal.
+    for hosts in [&[][..], &["*"][..], &["localhost"][..]] {
+        let err = tool
+            .execute(&scoped(hosts), json!({"url": format!("{base}/hello")}))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), "network_not_declared", "{hosts:?}");
+    }
+
+    // The tool reports its first destination to the gatekeeper.
+    match tool.network_targets(&ctx, &json!({"url": format!("{base}/hello")})) {
+        NetTargets::Urls(urls) => assert_eq!(urls[0].host_str(), Some("127.0.0.1")),
+        other => panic!("{other:?}"),
+    }
 }

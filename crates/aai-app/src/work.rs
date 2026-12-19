@@ -959,6 +959,11 @@ impl AppCore {
         if let Some(c) = request.company_id {
             ctx = ctx.with_company(c);
         }
+        // The run's package network limit still applies; the gatekeeper adds
+        // only the hosts this approved call names.
+        if let Some(scope) = self.network_scopes.get(request.run_id) {
+            ctx = ctx.with_network_scope(scope);
+        }
         Ok(ctx)
     }
 

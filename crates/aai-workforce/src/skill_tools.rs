@@ -19,9 +19,14 @@
 //! * grant any permission or add any tool - a declared tool only ever maps to
 //!   a registry tool the employee holds anyway, and declaring one the owner
 //!   did not grant gets the whole skill refused;
-//! * run its scripts, read its bundled reference files or reach the network:
-//!   no tool for any of that is offered in this version, and the package's
-//!   network, filesystem and script grants are not used by anything here;
+//! * run its scripts or read its bundled reference files: no tool for that is
+//!   offered in this version, and the package's filesystem and script grants
+//!   are not used by anything here;
+//! * reach a host its package was not granted: while a third-party skill is
+//!   in the run, every network tool call is confined to the hosts the owner
+//!   granted the run's third-party packages (see [`crate::RunNetworkScopes`]
+//!   and [`aai_tools::NetworkScope`]); a package that declared none gets no
+//!   network;
 //! * override policy: the block is labelled as untrusted reference data, its
 //!   fence cannot be closed from inside, and nothing in it is interpreted by
 //!   code.
@@ -29,15 +34,19 @@
 use crate::blocks;
 use crate::dispatch::RunPreparer;
 use crate::learning::{LESSONS_BEGIN, LESSONS_END};
+use crate::net_scopes::RunNetworkScopes;
 use crate::tools::{extension_permission, permissions_for};
 use aai_core::id::{EmployeeId, RunId};
 use aai_core::{CoreError, CoreResult};
 use aai_org::OrgService;
 use aai_runtime::{Run, RunStore};
-use aai_skills::{EffectiveSkill, ScopeSet, SkillRef, SkillService, estimate_tokens};
+use aai_skills::{
+    EffectiveSkill, FIRST_PARTY_PREFIX, ScopeSet, SkillRef, SkillService, estimate_tokens,
+};
 use aai_tools::ToolRegistry;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// Opening line of the skills block in a run's instructions.
@@ -99,6 +108,11 @@ pub struct SkillContext {
     /// Allowed skills left out because the budget was used up.
     pub omitted: Vec<SkillRef>,
     pub estimated_tokens: usize,
+    /// For each third-party package with a skill in the block, the hosts the
+    /// owner granted it (possibly none). First-party packages are not listed.
+    /// See [`SkillContext::network_scope`].
+    #[serde(default)]
+    pub network: BTreeMap<String, Vec<String>>,
 }
 
 /// The skill part of the employee's `skill.<...>` grants, in grant order.
@@ -196,6 +210,7 @@ pub struct SkillPreparer {
     registry: Option<Arc<ToolRegistry>>,
     config: SkillContextConfig,
     inner: Option<Arc<dyn RunPreparer>>,
+    network_scopes: Option<Arc<RunNetworkScopes>>,
 }
 
 impl SkillPreparer {
@@ -207,6 +222,7 @@ impl SkillPreparer {
             registry: None,
             config: SkillContextConfig::default(),
             inner: None,
+            network_scopes: None,
         }
     }
 
@@ -220,6 +236,14 @@ impl SkillPreparer {
 
     pub fn with_config(mut self, config: SkillContextConfig) -> Self {
         self.config = config;
+        self
+    }
+
+    /// Record each run's network limit (from the third-party skills put into
+    /// it) where the tool executors read it. Without this, no package limit
+    /// is enforced.
+    pub fn with_network_scopes(mut self, scopes: Arc<RunNetworkScopes>) -> Self {
+        self.network_scopes = Some(scopes);
         self
     }
 
@@ -379,6 +403,11 @@ impl SkillPreparer {
             }
             used += cost;
             entries.push_str(&entry);
+            if !skill.package_id.starts_with(FIRST_PARTY_PREFIX) {
+                ctx.network
+                    .entry(skill.package_id.clone())
+                    .or_insert_with(|| allowed.network_hosts.clone());
+            }
             ctx.included.push(IncludedSkill {
                 skill: skill.clone(),
                 version: loaded.info.version.clone(),
@@ -424,7 +453,14 @@ impl RunPreparer for SkillPreparer {
         if let Some(inner) = &self.inner {
             inner.prepare(run).await?;
         }
-        match self.apply(run.id).await {
+        let applied = self.apply(run.id).await;
+        if let Some(scopes) = &self.network_scopes {
+            scopes.set(
+                run.id,
+                crate::net_scopes::scope_after_prepare(run, &applied),
+            );
+        }
+        match applied {
             Ok(ctx) => {
                 for refused in &ctx.refused {
                     tracing::warn!(run = %run.id, subject = %refused.subject, reason = %refused.reason, "skill not given to the employee");
@@ -443,6 +479,12 @@ impl RunPreparer for SkillPreparer {
     async fn finished(&self, run: &Run) {
         if let Some(inner) = &self.inner {
             inner.finished(run).await;
+        }
+        // Kept while the run waits (an approved call runs under it), dropped at the end.
+        if run.status.is_terminal()
+            && let Some(scopes) = &self.network_scopes
+        {
+            scopes.remove(run.id);
         }
     }
 }

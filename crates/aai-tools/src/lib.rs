@@ -11,8 +11,10 @@
 //! 3. the arguments must satisfy the tool's declared JSON schema,
 //! 4. the company's [`aai_core::ApprovalPolicy`] (and the emergency stop)
 //!    decides between deny, hold for human approval, and run,
-//! 5. a run is bounded by a timeout and confined to the project [`Workspace`],
-//! 6. every attempt is written to the audit log.
+//! 5. when the run carries third-party package content, the call's network
+//!    destinations must be hosts those packages were granted ([`NetworkScope`]),
+//! 6. a run is bounded by a timeout and confined to the project [`Workspace`],
+//! 7. every attempt is written to the audit log.
 //!
 //! Entry points: build a [`ToolRegistry`], call [`register_builtins`], then
 //! [`ToolRegistry::invoke`] with a [`ToolContext`]. Humans decide held calls
@@ -27,6 +29,7 @@ pub mod descriptor;
 pub mod error;
 pub mod fence;
 pub mod grants;
+pub mod netscope;
 pub mod output;
 pub mod process;
 pub mod registry;
@@ -46,6 +49,7 @@ pub use descriptor::{
 pub use error::ToolError;
 pub use fence::{UNTRUSTED_TAG, defuse_tags, fence_untrusted};
 pub use grants::{Attendance, GrantAction, GrantAnswer, GrantCall, GrantCheck, GrantRefusal};
+pub use netscope::{NetTargets, NetworkScope, url_host};
 pub use output::{InvocationId, ToolFailure, ToolOutput, ToolResult, ToolStatus};
 pub use registry::ToolRegistry;
 pub use tokio_util::sync::CancellationToken;

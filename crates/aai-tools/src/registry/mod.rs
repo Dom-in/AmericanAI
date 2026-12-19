@@ -9,6 +9,7 @@
 mod attempt;
 mod exec;
 mod grant_gate;
+mod net_gate;
 
 use crate::approval::{ApprovalId, ApprovalStore};
 use crate::audit::{AuditDecision, AuditLog};
@@ -162,7 +163,10 @@ impl ToolRegistry {
     /// its permission; the arguments must satisfy its schema; the tool's own
     /// assessment may raise the risk or demand further permissions; then the
     /// company's approval policy decides between deny (always, under emergency
-    /// stop), hold for approval, or run with a timeout. When the policy does
+    /// stop), hold for approval, or run with a timeout. A call to a host outside
+    /// the network allowlist of the run's third-party packages (see
+    /// [`crate::NetworkScope`]) is then held for a person, or refused when
+    /// nobody can answer; grants never cover it. When the policy does
     /// not deny, the context's [`crate::GrantCheck`] is asked first: a hard
     /// refusal refuses, a matching grant runs the call (recorded on the audit
     /// row), anything else leaves the decision to the policy. Every outcome is
@@ -195,6 +199,30 @@ impl ToolRegistry {
                     AuditDecision::DeniedPolicy,
                     ToolError::PolicyDenied(reason),
                 )
+                .await;
+        }
+
+        // The network allowlist of the run's third-party packages: checked in
+        // code, before grants, which never widen it. A person can approve the
+        // one call; with nobody to ask it is refused.
+        if let Some(error) = net_gate::undeclared(ctx, &vetted, &args) {
+            if let Some(hard) = grant_gate::hard_refused(ctx, &vetted, risk, &args) {
+                return self
+                    .refuse(attempt, AuditDecision::DeniedPolicy, hard)
+                    .await;
+            }
+            if net_gate::person_can_answer(ctx) {
+                let held = Held {
+                    descriptor: &descriptor,
+                    assessment: &vetted.assessment,
+                    risk,
+                    note: Some(error.to_string()),
+                };
+                return self.hold_for_approval(attempt, held, args).await;
+            }
+            self.publish_network_refusal(ctx, &descriptor.id, &error);
+            return self
+                .refuse(attempt, AuditDecision::DeniedPermission, error)
                 .await;
         }
 
@@ -257,6 +285,11 @@ impl ToolRegistry {
             }
         };
 
+        // A person approved this exact call: the hosts it names join the run's
+        // network allowlist for this execution only, so its redirect hops are
+        // still checked against the allowlist plus those hosts.
+        let widened = net_gate::approved_context(self, ctx, &request.tool, &request.arguments);
+        let ctx = widened.as_ref().unwrap_or(ctx);
         let mut attempt = Attempt::new(ctx, &request.tool, &request.arguments);
         attempt.approval_id = Some(approval_id);
 

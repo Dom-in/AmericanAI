@@ -22,6 +22,12 @@ pub struct FetchRequest {
     pub max_body_bytes: Option<u64>,
     /// Lower the configured total timeout for this request. Cannot raise it.
     pub timeout: Option<Duration>,
+    /// Host patterns every hop of this request must match, on top of the
+    /// scope's domain rules (`api.example.com`, `*.example.com`, `*`, IP
+    /// literals; see [`aai_core::nethost`]). `Some(empty)` allows no host.
+    /// Set by the tool layer when a run carries third-party package content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confine_to: Option<Vec<String>>,
 }
 
 impl FetchRequest {

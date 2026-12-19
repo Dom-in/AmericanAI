@@ -7,6 +7,7 @@
 pub mod error;
 pub mod event;
 pub mod id;
+pub mod nethost;
 pub mod policy;
 
 pub use error::{CoreError, CoreResult};

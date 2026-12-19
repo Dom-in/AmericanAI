@@ -256,7 +256,11 @@ no API in this crate says it is. The scan informs the reviewer; the user decides
 - For a package that is not installed, approved and enabled the answer is empty.
 
 **This crate only reports.** Enforcement belongs to the tool layer, outside the model, which may
-apply stricter policy of its own. Skill text cannot change a grant: grants live in the database and
+apply stricter policy of its own. The network grant is enforced there: while a third-party skill is
+in a run, every network tool call (and every redirect hop) must go to a host its package was
+granted (`aai_tools::NetworkScope`, wired by `aai_workforce::SkillPreparer`). Anything else is held
+for a person's one-time approval, or refused when nobody can answer. A package granted no hosts
+gets no network. Only a person can grant network hosts. Skill text cannot change a grant: grants live in the database and
 are written only by `approve`.
 
 ## Signatures

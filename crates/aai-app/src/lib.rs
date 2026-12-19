@@ -162,6 +162,9 @@ pub struct AppCore {
     /// Grant check for tool calls: runs get it through `RegistryTools`, and an
     /// owner-approved call still meets its hard-refused list.
     grant_check: Arc<dyn aai_tools::GrantCheck>,
+    /// Each run's network limit from its third-party skills (written by the
+    /// skills preparer, read by run tools and by owner-approved calls).
+    network_scopes: Arc<aai_workforce::RunNetworkScopes>,
     turns: chat::TurnRegistry,
     work: work::WorkState,
     /// Owner pauses as the work loop last saw them; the engine reads it between steps.
@@ -396,6 +399,7 @@ impl AppCore {
         }
         let grant_check: Arc<dyn aai_tools::GrantCheck> =
             Arc::new(grant_check::PolicyGrants::new(grant_policy.clone()));
+        let network_scopes = Arc::new(aai_workforce::RunNetworkScopes::new());
         // Tools of MCP servers that are no longer open are not offered to models.
         let run_tools = Arc::new(
             RegistryTools::new(
@@ -407,6 +411,8 @@ impl AppCore {
             .with_cancellation(cancellation.clone())
             .with_offer_filter(Arc::new(mcp_tools.clone()))
             .with_grant_check(grant_check.clone())
+            // Network calls stay inside what the run's third-party skills were granted.
+            .with_network_scopes(network_scopes.clone())
             // Attendance and delegation chain of each run (see `grant_choices`).
             .with_run_context(Arc::new(grant_choices::TaskRunContext::new(tasks.clone()))),
         );
@@ -464,6 +470,7 @@ impl AppCore {
                     Arc::new(
                         SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
                             .with_registry(tools.clone())
+                            .with_network_scopes(network_scopes.clone())
                             .wrapping(Arc::new(
                                 LearningPreparer::new(learning.clone(), engine.store().clone())
                                     .wrapping(run_tools),
@@ -577,6 +584,7 @@ impl AppCore {
             emergency_stop,
             cancellation,
             grant_check,
+            network_scopes,
             turns: chat::TurnRegistry::default(),
             work,
             pauses,
