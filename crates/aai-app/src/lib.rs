@@ -357,16 +357,20 @@ impl AppCore {
         let tools = Arc::new(registry);
         // The tool layer and the run loop share the emergency-stop flag with chat.
         // Standing and per-run approvals are asked before a call is held, and the
-        // hard-refused list applies to every call (grants/WIRING.md). The same
-        // data folder as `grants` below, so its protection matches.
-        let grant_data_dir = workspaces
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(std::env::temp_dir);
-        let grant_check: Arc<dyn aai_tools::GrantCheck> = Arc::new(grant_check::PolicyGrants::new(
-            aai_security::GrantPolicy::new(security.clone())
-                .with_app_data_dir(grant_data_dir.to_string_lossy().into_owned()),
-        ));
+        // hard-refused list applies to every call (grants/WIRING.md). The data
+        // folder is the parent of `workspaces` only in a real data folder
+        // (`<data>/workspaces`, see `open_with_secrets`). For an in-memory
+        // instance the parent is just a temp folder: naming it would make every
+        // workspace write look like touching app data. The built-in markers
+        // (default folder and database names) are protected either way.
+        let mut grant_policy = aai_security::GrantPolicy::new(security.clone());
+        if workspaces.file_name() == Some(std::ffi::OsStr::new(backups::WORKSPACES_DIR_NAME))
+            && let Some(data) = workspaces.parent()
+        {
+            grant_policy = grant_policy.with_app_data_dir(data.to_string_lossy().into_owned());
+        }
+        let grant_check: Arc<dyn aai_tools::GrantCheck> =
+            Arc::new(grant_check::PolicyGrants::new(grant_policy));
         // Tools of MCP servers that are no longer open are not offered to models.
         let run_tools = Arc::new(
             RegistryTools::new(

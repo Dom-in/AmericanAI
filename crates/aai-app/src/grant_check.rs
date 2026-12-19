@@ -305,4 +305,28 @@ mod tests {
             "{answer:?}"
         );
     }
+
+    #[tokio::test]
+    async fn in_the_real_layout_workspace_work_passes_and_the_database_is_refused() {
+        let t = setup().await;
+        let data = r"C:\Users\o\AppData\Roaming\com.americanai.desktop";
+        let grants = PolicyGrants::new(t.policy.clone().with_app_data_dir(data));
+        let mut write = t.call("unused");
+        write.tool = "fs.write".into();
+        write.action = GrantAction::Write;
+        write.arguments = json!({ "path": "notes.md", "content": "x" });
+        assert!(
+            grants.hard_refusal(&write).is_none(),
+            "a workspace write is ordinary work"
+        );
+
+        let mut escape = write.clone();
+        escape.tool = "fs.delete".into();
+        escape.action = GrantAction::Delete;
+        escape.arguments = json!({ "path": "../../americanai.db" });
+        assert!(
+            grants.hard_refusal(&escape).is_some(),
+            "the app database is protected"
+        );
+    }
 }
