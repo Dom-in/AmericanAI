@@ -85,7 +85,7 @@ export interface NavArea {
   keywords?: string;
 }
 
-export type HubId = "home" | "company" | "work" | "chat" | "resources" | "build" | "knowledge" | "insight" | "system";
+export type HubId = "home" | "company" | "work" | "chat" | "resources" | "build" | "knowledge" | "marketplace" | "insight" | "system";
 
 export interface Hub {
   id: HubId;
@@ -102,6 +102,7 @@ export const HUBS: readonly Hub[] = [
   { id: "resources", label: "AI Resources", icon: Cpu },
   { id: "build", label: "Build", icon: Code2 },
   { id: "knowledge", label: "Knowledge", icon: BookOpen },
+  { id: "marketplace", label: "Marketplace", icon: Store },
   { id: "insight", label: "Insight", icon: BarChart3 },
   { id: "system", label: "Settings", icon: Settings },
 ];
@@ -173,8 +174,15 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory" },
   { id: "skills", path: "/skills", label: "Skills", icon: HardDrive, hub: "knowledge", status: "live", phase: 5,
     description: "Installed skill packages: instructions employees can be given, with their approval, on/off state and assignments.", keywords: "skills packages instructions grants" },
-  { id: "marketplace", path: "/marketplace", label: "Marketplace", icon: Store, hub: "knowledge", status: "planned", phase: 6,
-    description: "Install skills, employee templates and workflows published by others." },
+
+  // The Marketplace: one page with a tab per kind (features/marketplace). Each area flips to
+  // "live" when its tab is registered there; until then its path shows the planned page.
+  { id: "marketplaceSkills", path: "/marketplace/skills", label: "Skills", icon: Sparkles, hub: "marketplace", status: "planned", phase: 6,
+    description: "Skills published by others: what each one does, who made it and what it may use, before you install it.", keywords: "marketplace store skills plugins browse install" },
+  { id: "marketplaceApps", path: "/marketplace/apps", label: "Apps", icon: Plug, hub: "marketplace", status: "planned", phase: 6,
+    description: "Connect GitHub, Linear, Notion and other apps: what each can do, what it needs from you, and who may use it.", keywords: "marketplace store apps plugins integrations connect github linear notion trello slack telegram" },
+  { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace", status: "planned", phase: 6,
+    description: "Employee templates published by others.", keywords: "marketplace store agents employee templates" },
 
   { id: "analytics", path: "/analytics", label: "Analytics", icon: BarChart3, hub: "insight", status: "live", phase: 1,
     description: "Usage and cost by account and by model over time, from recorded requests.", keywords: "usage cost tokens spend" },
