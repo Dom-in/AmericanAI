@@ -5,6 +5,7 @@
 //! Behaviour lives in the `aai-*` crates.
 
 mod commands;
+mod desk_phone;
 mod error;
 mod events;
 mod gate;
@@ -133,6 +134,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
 
     owner.attach(app.handle().clone());
+    // The owner's phone link (v0.1.1).
+    desk_phone::start(app, &core);
     app.manage(log_guard);
     app.manage(AppState {
         core,
@@ -530,6 +533,7 @@ pub fn run() {
                 state.stop_automation().await;
                 // MCP server programs started this session end with the app.
                 state.core.shutdown_mcp().await;
+                desk_phone::shutdown(handle).await;
             });
         }
     });

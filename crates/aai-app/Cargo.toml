@@ -43,6 +43,8 @@ aai-jobs.workspace = true
 aai-retools.workspace = true
 aai-reposync.workspace = true
 aai-ciwatch.workspace = true
+# The owner's phone link (Telegram approvals, notices, /stop).
+aai-ownerlink.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -51,6 +51,8 @@ aai-checkup = { path = "../../../crates/aai-checkup" }
 aai-staffing = { path = "../../../crates/aai-staffing" }
 aai-jobs = { path = "../../../crates/aai-jobs" }
 aai-retools = { path = "../../../crates/aai-retools" }
+# v0.1.1: the owner's phone link.
+aai-ownerlink = { path = "../../../crates/aai-ownerlink" }
 
 tauri = { version = "2", features = [] }
 # Signed self-update (see src/updater.rs and docs/development/RELEASE.md).

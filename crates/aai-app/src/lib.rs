@@ -41,6 +41,8 @@ pub mod project_setup;
 pub mod repos;
 pub mod safety;
 pub mod staffing;
+// v0.1.1: the owner's phone link.
+pub mod phone_link;
 
 pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
 pub use analytics::{Bucket, UsagePoint};

@@ -7,6 +7,7 @@
 mod approvals;
 mod audit;
 mod authz;
+mod owner_channel;
 mod policy;
 mod redact;
 mod sessions;

@@ -251,6 +251,8 @@ impl OwnerSession {
         let deadline = match session.auth() {
             aai_security::AuthStrength::Password => session.expires_at().timestamp_millis(),
             aai_security::AuthStrength::Unlocked => i64::MAX,
+            // Never the desk session; listed so the match stays complete.
+            aai_security::AuthStrength::PairedChannel => session.expires_at().timestamp_millis(),
         };
         self.lock_deadline_ms.store(deadline, Ordering::SeqCst);
     }
@@ -491,6 +493,29 @@ impl OwnerSession {
         self.lock_deadline_ms.store(i64::MAX, Ordering::SeqCst);
         self.set_locked(false);
         Ok(())
+    }
+
+    /// The owner deciding from the paired phone (aai-ownerlink): a short-lived
+    /// session that may decide held actions below Critical and nothing else.
+    pub async fn owner_channel_actor(
+        &self,
+        channel: &str,
+        sender_hash: &str,
+    ) -> ApiResult<aai_security::Actor> {
+        Ok(self
+            .authority()?
+            .owner_channel_actor(channel, sender_hash)
+            .await
+            .map_err(CoreError::from)?)
+    }
+
+    /// End the session made by [`Self::owner_channel_actor`].
+    pub async fn end_owner_channel_actor(&self, actor: &aai_security::Actor) -> ApiResult<()> {
+        Ok(self
+            .authority()?
+            .end_owner_channel_actor(actor)
+            .await
+            .map_err(CoreError::from)?)
     }
 
     /// Enter the passphrase again before an action that asks for it (restoring a backup).

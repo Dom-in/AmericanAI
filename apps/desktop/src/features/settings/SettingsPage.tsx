@@ -2,7 +2,7 @@ import { Copy } from "lucide-react";
 import { NAV_AREAS, pinnedAreas, togglePinned } from "@/app/nav";
 import { SHORTCUT_HELP } from "@/app/shortcuts";
 import { ErrorState, IconButton, Kbd, Page, Panel, Segmented, Skeleton, Status, Switch, cx } from "@/components/ui";
-import { ACCENTS, type Accent, type Theme } from "@/lib/api";
+import { ACCENTS, hasBackend, type Accent, type Theme } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "@/lib/toast";
 import { formatBytes, humanize } from "@/lib/format";
@@ -13,6 +13,7 @@ import { GettingStartedPanel } from "@/features/onboarding/GuideEntry";
 import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
 import { AppLockPanel } from "./AppLockPanel";
 import { NotificationsPanel } from "./NotificationsPanel";
+import { PhoneLinkPanel } from "./PhoneLinkPanel";
 import { t, LOCALES, setLocale, useLocale, localizeFields, type Locale } from "@/lib/i18n";
 
 const THEMES: readonly { value: Theme; label: string }[] = [
@@ -96,6 +97,7 @@ export function SettingsPage() {
 
       <AppLockPanel />
       <NotificationsPanel />
+      {hasBackend() && <PhoneLinkPanel />}
 
       <Panel title={t("settings.pinnedAreas")}>
         <p className="muted settings-lead">{t("settings.pinnedLead")} {pins.length === 0 ? t("settings.nothingPinned") : t("settings.pinnedInOrder", { list: pins.map((a) => a.label).join(", ") })}</p>

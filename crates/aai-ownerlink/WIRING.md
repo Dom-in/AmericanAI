@@ -1,5 +1,16 @@
 # aai-ownerlink wiring
 
+> **Status (v0.1.1): connected.** `aai_app::phone_link` builds the link with the
+> app hooks (`CoreDecisions`, `CoreStop`, `CoreAudit`) and a notice feeder;
+> `apps/desktop/src-tauri/src/commands/ownerlink.rs` serves the desk commands
+> with the session actor; Settings shows `PhoneLinkPanel` (status, pairing code,
+> `pairing_burnt_at`, events). Phone decisions use
+> `SessionAuthority::owner_channel_actor` (aai-security): a token-less owner
+> session with `AuthStrength::PairedChannel` that the permission check limits
+> to deciding held actions below Critical, ended after each decision
+> (migration 0055 allows the new `auth` value). The app also treats High risk
+> and `Effect::External` calls as destructive, so the phone may only deny them.
+
 `aai-ownerlink` is the owner channel: approvals, notices and the emergency stop
 from a phone. It is an **optional integration, off by default**. Telegram is the
 first channel. The AmericanAI phone app is planned (not built yet) and will plug
