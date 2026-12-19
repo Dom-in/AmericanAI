@@ -236,6 +236,58 @@ async fn stop_engages_the_emergency_stop_and_voids_buttons() {
 }
 
 #[tokio::test]
+async fn a_locked_app_refuses_phone_decisions_but_not_stop() {
+    let h = Harness::paired(test_config()).await;
+    h.rec
+        .locked
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    for (id, button) in [("ap-7", 0), ("ap-8", 1)] {
+        h.link
+            .notify(&approval(id, RiskLevel::Low, false))
+            .await
+            .unwrap();
+        h.link.flush_outbox().await.unwrap();
+        let msg = last_sent(&h);
+        // Allow once, then Deny: both are refused while locked.
+        h.fake.press(
+            OWNER,
+            &buttons(&msg)[button].0,
+            msg["message_id"].as_i64().unwrap(),
+        );
+        h.link.poll_once().await.unwrap();
+        assert_eq!(h.fake.answers().last().unwrap()["text"], LOCKED_REPLY);
+    }
+    assert!(h.decisions().is_empty());
+    let refusals: Vec<_> = h
+        .rec
+        .audit
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|e| e.kind == "ownerlink.decision_refused")
+        .map(|e| (e.approval_id.clone(), e.detail.clone()))
+        .collect();
+    assert_eq!(
+        refusals,
+        [
+            (
+                Some("ap-7".into()),
+                "refused: the app is locked".to_string()
+            ),
+            (
+                Some("ap-8".into()),
+                "refused: the app is locked".to_string()
+            ),
+        ]
+    );
+
+    // The emergency stop still works while locked.
+    h.fake.text(OWNER, "/stop", true);
+    h.link.poll_once().await.unwrap();
+    assert_eq!(h.rec.stops.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn untrusted_text_is_plain_redacted_and_capped() {
     let h = Harness::paired(test_config()).await;
     let mut n = approval("ap-7", RiskLevel::Low, false);

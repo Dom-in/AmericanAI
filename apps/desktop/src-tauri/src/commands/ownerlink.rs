@@ -1,67 +1,157 @@
-//! Phone approvals over Telegram (aai-ownerlink). Not connected yet: the
-//! crate is unfinished (§2.22, §3.7).
+//! Phone approvals over Telegram (aai-ownerlink through `aai_app::phone_link`).
+//!
+//! Desk only: none of these can be reached from the phone. Setting up,
+//! pairing, unpairing, resuming and turning off take the signed-in person's
+//! actor; pausing takes none, because stopping must always be possible.
 
+use crate::desk_phone::PhoneLinkState;
 use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
+use aai_core::CoreError;
+use aai_ownerlink::store::StoredEvent;
+use aai_ownerlink::{LinkError, OwnerLink, PairingCode, StatusView};
 use tauri::State;
 
-const FEATURE: &str = "Telegram phone approvals";
+/// Most events a details drawer asks for.
+const MAX_EVENTS: i64 = 200;
 
-#[tauri::command]
-pub async fn ownerlink_status(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub(crate) fn api(e: LinkError) -> ApiError {
+    let message = e.to_string();
+    match e {
+        LinkError::Invalid(_) | LinkError::NeedsConfirmation => CoreError::Invalid(message),
+        LinkError::NotSetUp | LinkError::NotPaired | LinkError::Channel(_) => {
+            CoreError::Conflict(message)
+        }
+        LinkError::NotAuthorised => CoreError::PermissionDenied(message),
+        LinkError::Storage(_) => CoreError::Storage(message),
+        LinkError::Secret => CoreError::Internal(message),
+    }
+    .into()
 }
 
+fn link<'a>(state: &'a State<'_, PhoneLinkState>) -> ApiResult<&'a OwnerLink> {
+    match &state.link {
+        Ok(l) => Ok(l.link()),
+        Err(why) => {
+            Err(CoreError::Internal(format!("the phone link is unavailable: {why}")).into())
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn ownerlink_status(phone: State<'_, PhoneLinkState>) -> ApiResult<StatusView> {
+    link(&phone)?.status().await.map_err(api)
+}
+
+/// Check the bot token once (`getMe`) and keep it only in the OS credential store.
 #[tauri::command]
 pub async fn ownerlink_setup(
-    _state: State<'_, AppState>,
-    _token: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    phone: State<'_, PhoneLinkState>,
+    token: String,
+) -> ApiResult<StatusView> {
+    let actor = state.owner.current().await?.actor();
+    link(&phone)?.enable(&actor, &token).await.map_err(api)
 }
 
 #[tauri::command]
-pub async fn ownerlink_pair(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ownerlink_pair(
+    state: State<'_, AppState>,
+    phone: State<'_, PhoneLinkState>,
+) -> ApiResult<PairingCode> {
+    let actor = state.owner.current().await?.actor();
+    link(&phone)?.begin_pairing(&actor).await.map_err(api)
 }
 
 #[tauri::command]
-pub async fn ownerlink_cancel_pairing(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ownerlink_cancel_pairing(
+    state: State<'_, AppState>,
+    phone: State<'_, PhoneLinkState>,
+) -> ApiResult<StatusView> {
+    let actor = state.owner.current().await?.actor();
+    let l = link(&phone)?;
+    l.cancel_pairing(&actor).await.map_err(api)?;
+    l.status().await.map_err(api)
 }
 
 #[tauri::command]
-pub async fn ownerlink_unpair(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ownerlink_unpair(
+    state: State<'_, AppState>,
+    phone: State<'_, PhoneLinkState>,
+) -> ApiResult<StatusView> {
+    let actor = state.owner.current().await?.actor();
+    let l = link(&phone)?;
+    l.unpair(&actor).await.map_err(api)?;
+    l.status().await.map_err(api)
 }
 
 #[tauri::command]
-pub async fn ownerlink_pause(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ownerlink_pause(phone: State<'_, PhoneLinkState>) -> ApiResult<StatusView> {
+    let l = link(&phone)?;
+    l.pause().await.map_err(api)?;
+    l.status().await.map_err(api)
 }
 
 #[tauri::command]
-pub async fn ownerlink_resume(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ownerlink_resume(
+    state: State<'_, AppState>,
+    phone: State<'_, PhoneLinkState>,
+) -> ApiResult<StatusView> {
+    let actor = state.owner.current().await?.actor();
+    let l = link(&phone)?;
+    l.resume(&actor).await.map_err(api)?;
+    l.status().await.map_err(api)
 }
 
+/// Queue a test message to the paired phone.
 #[tauri::command]
-pub async fn ownerlink_test(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ownerlink_test(phone: State<'_, PhoneLinkState>) -> ApiResult<StatusView> {
+    let l = link(&phone)?;
+    l.send_test().await.map_err(api)?;
+    l.status().await.map_err(api)
 }
 
+/// Delete the bot token, the pairing and the queue. Needs `confirmed: true`.
 #[tauri::command]
 pub async fn ownerlink_disable(
-    _state: State<'_, AppState>,
-    _confirmed: bool,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    phone: State<'_, PhoneLinkState>,
+    confirmed: bool,
+) -> ApiResult<StatusView> {
+    let actor = state.owner.current().await?.actor();
+    let l = link(&phone)?;
+    l.disable(&actor, confirmed).await.map_err(api)?;
+    l.status().await.map_err(api)
 }
 
+/// Recent link events, newest first.
 #[tauri::command]
 pub async fn ownerlink_events(
-    _state: State<'_, AppState>,
-    _limit: i64,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    phone: State<'_, PhoneLinkState>,
+    limit: i64,
+) -> ApiResult<Vec<StoredEvent>> {
+    link(&phone)?
+        .events(limit.clamp(1, MAX_EVENTS))
+        .await
+        .map_err(api)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refusals_map_to_the_codes_the_screen_expects() {
+        assert_eq!(api(LinkError::NotAuthorised).code, "permission_denied");
+        assert_eq!(api(LinkError::NeedsConfirmation).code, "invalid");
+        assert_eq!(api(LinkError::NotPaired).code, "conflict");
+        // A credential-store message never reaches the webview.
+        let secret = api(LinkError::Secret);
+        assert_eq!(secret.code, "internal");
+        assert!(
+            secret
+                .message
+                .contains("the credential store could not be used")
+        );
+    }
 }

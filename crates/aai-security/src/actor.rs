@@ -55,6 +55,11 @@ pub enum AuthStrength {
     Unlocked,
     /// A password or PIN was verified.
     Password,
+    /// A verified button press from the owner's paired phone (aai-ownerlink).
+    /// Made only by [`crate::SessionAuthority::owner_channel_actor`]; the
+    /// permission check lets it decide held actions below Critical and
+    /// nothing else.
+    PairedChannel,
 }
 
 /// Proof that a verified session of a human user stands behind an action.

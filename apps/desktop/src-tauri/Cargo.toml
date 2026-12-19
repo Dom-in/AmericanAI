@@ -55,6 +55,8 @@ aai-retools = { path = "../../../crates/aai-retools" }
 aai-presence = { path = "../../../crates/aai-presence" }
 # v0.1.1: desktop toasts.
 aai-notify = { path = "../../../crates/aai-notify" }
+# v0.1.1: the owner's phone link.
+aai-ownerlink = { path = "../../../crates/aai-ownerlink" }
 
 tauri = { version = "2", features = [] }
 # Signed self-update (see src/updater.rs and docs/development/RELEASE.md).

@@ -157,11 +157,16 @@ pub struct Recorder {
     pub decisions: Mutex<Vec<ChannelDecision>>,
     pub stops: Mutex<Vec<StopRequest>>,
     pub audit: Mutex<Vec<LinkEvent>>,
+    /// Answer like the app does while the desktop is locked.
+    pub locked: std::sync::atomic::AtomicBool,
 }
 
 #[async_trait]
 impl DecisionSink for Recorder {
     async fn decide(&self, d: &ChannelDecision) -> DecisionOutcome {
+        if self.locked.load(std::sync::atomic::Ordering::SeqCst) {
+            return DecisionOutcome::Locked;
+        }
         self.decisions.lock().unwrap().push(d.clone());
         DecisionOutcome::Applied
     }

@@ -23,6 +23,8 @@ use crate::text;
 
 /// Prefix of our button data. Telegram allows 1-64 bytes of callback_data.
 pub(crate) const TOKEN_PREFIX: &str = "t:";
+/// The reply to a button press while the desktop app is locked.
+pub const LOCKED_REPLY: &str = "The app is locked; unlock it at the desk.";
 
 pub(crate) const UNAUTHORIZED_TEXT: &str =
     "The bot token was refused. Set the integration up again at the desk.";
@@ -322,14 +324,16 @@ impl OwnerLink {
                 format!("refused by the app: {}", text::clean(r, 200)),
                 "Not applied. Check your desk.",
             ),
+            (DecisionOutcome::Locked, _) => {
+                ("refused: the app is locked".to_string(), LOCKED_REPLY)
+            }
         };
-        self.log(
-            "ownerlink.decision",
-            Some(sender),
-            Some(&approval_id),
-            detail,
-        )
-        .await;
+        let kind = match outcome {
+            DecisionOutcome::Locked => "ownerlink.decision_refused",
+            _ => "ownerlink.decision",
+        };
+        self.log(kind, Some(sender), Some(&approval_id), detail)
+            .await;
         self.answer(channel, event_id, reply).await;
         Ok(())
     }

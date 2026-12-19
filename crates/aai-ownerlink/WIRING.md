@@ -1,5 +1,16 @@
 # aai-ownerlink wiring
 
+> **Status (v0.1.1): connected.** `aai_app::phone_link` builds the link with the
+> app hooks (`CoreDecisions`, `CoreStop`, `CoreAudit`) and a notice feeder;
+> `apps/desktop/src-tauri/src/commands/ownerlink.rs` serves the desk commands
+> with the session actor; Settings shows `PhoneLinkPanel` (status, pairing code,
+> `pairing_burnt_at`, events). Phone decisions use
+> `SessionAuthority::owner_channel_actor` (aai-security): a token-less owner
+> session with `AuthStrength::PairedChannel` that the permission check limits
+> to deciding held actions below Critical, ended after each decision
+> (migration 0055 allows the new `auth` value). The app also treats High risk
+> and `Effect::External` calls as destructive, so the phone may only deny them.
+
 `aai-ownerlink` is the owner channel: approvals, notices and the emergency stop
 from a phone. It is an **optional integration, off by default**. Telegram is the
 first channel. The AmericanAI phone app is planned (not built yet) and will plug
@@ -138,6 +149,7 @@ The same events are kept in `owner_link_events`.
 - **Pairing.** An 8-character code (31-symbol alphabet) from the OS CSPRNG, valid for 10 minutes. Only its salted SHA-256 is stored, and it works once. It must come from a private chat. After five wrong codes, the code is burnt.
 - **Decisions only via buttons.** Each button carries `t:<22-char random token>`. Only the SHA-256 of the token is stored. Free text never approves; it gets a short help reply. `/stop` is the only command.
 - **Off-desk limits.** Critical or destructive actions show "approve at your desk" and offer only **Deny**.
+- **Locked desk.** While the desktop app is locked, the app answers `DecisionOutcome::Locked`: neither Allow nor Deny is applied, the phone is told "The app is locked; unlock it at the desk.", and the refusal is logged as `ownerlink.decision_refused` (audited as denied). `/stop` still works.
 - **Rate limits.** At most 20 messages per minute (configurable). A 429 `retry_after` blocks every request until it passes (<https://core.telegram.org/bots/api#responseparameters>). Errors back off from 1 s to 60 s, and an early empty poll is followed by a 1 s pause, so the loop never spins. A 401 or 409 stops the loop with an Error status.
 - **No secrets anywhere.** The token is kept only in the keyring. The DB holds only the keyring entry name. Telegram puts the token in the request URL, so errors are built with `reqwest::Error::without_url()`, the token is scrubbed from server descriptions, and redirects are refused.
 - **Long polling only.** `getUpdates` uses `offset` (the last `update_id` + 1, stored), `timeout=25` and `allowed_updates=[message, callback_query]`. There is no webhook, because a desktop app has no public endpoint.
