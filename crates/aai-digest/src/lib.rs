@@ -18,6 +18,7 @@ mod attention;
 mod badges;
 mod error;
 mod model;
+pub mod review_risk;
 mod rows;
 mod spend;
 pub mod sql;

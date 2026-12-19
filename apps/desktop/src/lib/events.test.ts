@@ -39,6 +39,9 @@ describe("invalidationsFor", () => {
     expect(prefixes("agent_status_changed")).toEqual(expect.arrayContaining(["work", "tasks"]));
     // A new approval request arrives as a blocked agent; a decision as a task update.
     expect(prefixes("agent_blocked")).toContain("approvals");
+    // The review inbox lists held calls, so it refreshes with them.
+    expect(prefixes("agent_blocked")).toContain("reviews");
+    expect(prefixes("grant_created")).toContain("reviews");
     expect(prefixes("task_updated")).toContain("approvals");
     expect(prefixes("agent_status_changed")).not.toContain("approvals");
   });

@@ -22,6 +22,7 @@ pub mod planning;
 pub mod projects;
 pub mod reports;
 pub mod resources;
+pub mod review_inbox;
 pub mod reviews;
 pub mod search;
 pub mod session;
