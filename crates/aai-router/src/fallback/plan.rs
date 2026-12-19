@@ -131,7 +131,7 @@ pub struct PlanInput<'a> {
     pub exclude: &'a [ModelRef],
     /// Options the candidate filter refused, with its reasons.
     pub refused: &'a HashMap<ModelRef, Vec<String>>,
-    pub cost: &'a dyn Fn(&Candidate) -> CostClass,
+    pub cost: &'a (dyn Fn(&Candidate) -> CostClass + Send + Sync),
 }
 
 pub fn choose(input: &PlanInput<'_>) -> Result<Choice, PlanError> {
