@@ -1,6 +1,6 @@
-//! Rewind a run to step N (aai-app rewind.rs). Rewinding needs a signed-in
-//! person; aai-app audits it as `run.rewind` with one `files.restore` entry
-//! per file, and lists what happened outside the workspace as not undone.
+//! Rewind a run to step N (aai-app rewind.rs). aai-app authorises it as
+//! `run.rewind` (role, company scope, session and policy; refusals audited),
+//! audits it with one `files.restore` entry per file, and lists what happened outside the workspace as not undone.
 
 use crate::error::ApiResult;
 use crate::state::AppState;

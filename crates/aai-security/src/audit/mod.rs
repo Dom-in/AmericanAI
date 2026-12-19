@@ -127,7 +127,10 @@ impl AuditEntry {
                 Resource::Task { task, .. } => *task,
                 _ => None,
             },
-            run_id: None,
+            run_id: match resource {
+                Resource::Run { run, .. } => *run,
+                _ => None,
+            },
             details: Value::Null,
         }
     }

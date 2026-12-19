@@ -272,6 +272,10 @@ impl Undo {
     }
 }
 
+/// A floor, not the authorisation: restores and rewinds are authorised by
+/// the security service in aai-app (`files.restore`, `run.rewind`), which
+/// knows the user's role and company scope. This check stays so that no
+/// caller that skips that step can restore as an AI employee or the system.
 pub(crate) fn require_human(actor: &Actor) -> UndoResult<()> {
     if actor.is_human() {
         Ok(())

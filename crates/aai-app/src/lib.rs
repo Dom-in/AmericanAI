@@ -30,6 +30,7 @@ pub mod preferences;
 pub mod projects;
 pub mod reports;
 pub mod resources;
+mod restore;
 pub mod review_inbox;
 pub mod reviews;
 pub mod rewind;
