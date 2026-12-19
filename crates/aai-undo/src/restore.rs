@@ -1,4 +1,5 @@
-//! Putting files back as they were before a run.
+//! Putting files back as they were before a run (or, for a rewind, after
+//! one of its steps).
 
 use crate::db;
 use crate::error::{UndoError, UndoResult};
@@ -6,6 +7,50 @@ use crate::store::{DiskState, read_state, write_atomic};
 use crate::types::{
     AfterState, FileRecord, RestoreOptions, RestoreOutcome, RestoreRecord, RunInfo,
 };
+
+/// What a file is put back to.
+pub(crate) enum Target {
+    Content(String),
+    Absent,
+    /// Not known: the file is left alone and the record says why.
+    Unknown(String),
+}
+
+impl Target {
+    /// The file as it was before its run.
+    fn before(file: &FileRecord) -> Self {
+        match &file.before_hash {
+            Some(h) => Target::Content(h.clone()),
+            None => Target::Absent,
+        }
+    }
+
+    fn hash(&self) -> Option<&str> {
+        match self {
+            Target::Content(h) => Some(h),
+            Target::Absent | Target::Unknown(_) => None,
+        }
+    }
+}
+
+/// A full undo, or a rewind to after a step (`label`, e.g. "after step 3").
+pub(crate) enum Mode {
+    Undo,
+    Rewind { label: String },
+}
+
+/// Why a file cannot be overwritten without `force`: what the run left is
+/// not what is there now (or was never recorded).
+pub(crate) fn conflict_reason(after: &AfterState, current: &DiskState) -> Option<&'static str> {
+    match (after, current) {
+        (AfterState::Unrecorded, _) => {
+            Some("what the run wrote was never recorded, so later edits cannot be ruled out")
+        }
+        (AfterState::Absent, DiskState::Absent) => None,
+        (AfterState::Present { hash }, DiskState::Present { hash: now, .. }) if hash == now => None,
+        _ => Some("the file was changed after the run"),
+    }
+}
 use crate::{Undo, now};
 use aai_core::id::RunId;
 use aai_security::Actor;
@@ -28,7 +73,11 @@ impl Undo {
         let run = self.run(run_id).await?;
         let mut out = Vec::new();
         for file in self.files(run_id).await? {
-            out.push(self.restore_one(&run, file, actor, options).await?);
+            let target = Target::before(&file);
+            out.push(
+                self.restore_one(&run, file, target, Mode::Undo, actor, options)
+                    .await?,
+            );
         }
         Ok(out)
     }
@@ -44,21 +93,39 @@ impl Undo {
         require_human(actor)?;
         let run = self.run(run_id).await?;
         let file = self.file(run_id, path).await?;
-        self.restore_one(&run, file, actor, options).await
+        let target = Target::before(&file);
+        self.restore_one(&run, file, target, Mode::Undo, actor, options)
+            .await
     }
 
-    async fn restore_one(
+    /// Put one file back to `target` and record it. In `Mode::Undo` a file
+    /// put back is marked restored; in `Mode::Rewind` the run's recorded end
+    /// state becomes what the file now holds, so a later undo of the whole
+    /// run sees no false conflict.
+    pub(crate) async fn restore_one(
         &self,
         run: &RunInfo,
         file: FileRecord,
+        target: Target,
+        mode: Mode,
         actor: &Actor,
         options: RestoreOptions,
     ) -> UndoResult<RestoreRecord> {
         let now = now();
         let at = ts(now);
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        let (outcome, detail, replaced_hash) = match self.apply(&mut tx, &file, options, &at).await
-        {
+        let applied = match &target {
+            Target::Unknown(reason) => Ok((
+                RestoreOutcome::Failed,
+                format!("{reason}; left unchanged"),
+                None,
+            )),
+            _ => {
+                self.apply(&mut tx, &file, &target, &mode, options, &at)
+                    .await
+            }
+        };
+        let (outcome, detail, replaced_hash) = match applied {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(path = %file.path.display(), error = %e, "restore of a file failed");
@@ -96,13 +163,30 @@ impl Undo {
             .bind(&at)
             .execute(&mut *tx)
             .await?;
-        if matches!(outcome, RestoreOutcome::Restored | RestoreOutcome::Removed) {
-            sqlx::query(db::SET_RESTORED)
-                .bind(&at)
-                .bind(run.run_id.to_string())
-                .bind(path)
-                .execute(&mut *tx)
-                .await?;
+        let put_back = matches!(outcome, RestoreOutcome::Restored | RestoreOutcome::Removed);
+        match mode {
+            Mode::Undo if put_back => {
+                sqlx::query(db::SET_RESTORED)
+                    .bind(&at)
+                    .bind(run.run_id.to_string())
+                    .bind(path)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            Mode::Rewind { .. } if put_back || outcome == RestoreOutcome::AlreadyRestored => {
+                sqlx::query(db::SET_AFTER)
+                    .bind(if target.hash().is_some() {
+                        "present"
+                    } else {
+                        "absent"
+                    })
+                    .bind(target.hash())
+                    .bind(run.run_id.to_string())
+                    .bind(path)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            _ => {}
         }
         tx.commit().await?;
         Ok(record)
@@ -114,9 +198,15 @@ impl Undo {
         &self,
         tx: &mut Transaction<'static, Sqlite>,
         file: &FileRecord,
+        target: &Target,
+        mode: &Mode,
         options: RestoreOptions,
         at: &str,
     ) -> UndoResult<(RestoreOutcome, String, Option<String>)> {
+        let when = match mode {
+            Mode::Undo => "before the run",
+            Mode::Rewind { label } => label.as_str(),
+        };
         // Re-check: a folder on the way may have become a link since.
         let resolved = self.roots.resolve(&file.path)?;
         if resolved.abs != file.path {
@@ -126,23 +216,14 @@ impl Undo {
             ));
         }
         let current = read_state(&resolved.abs, self.max_file_bytes)?;
-        if current.hash() == file.before_hash.as_deref() {
+        if current.hash() == target.hash() {
             return Ok((
                 RestoreOutcome::AlreadyRestored,
-                "the file already holds its content from before the run".into(),
+                format!("the file already holds its content from {when}"),
                 None,
             ));
         }
-        let conflict = match (&file.after, &current) {
-            (AfterState::Unrecorded, _) => {
-                Some("what the run wrote was never recorded, so later edits cannot be ruled out")
-            }
-            (AfterState::Absent, DiskState::Absent) => None,
-            (AfterState::Present { hash }, DiskState::Present { hash: now, .. }) if hash == now => {
-                None
-            }
-            _ => Some("the file was changed after the run"),
-        };
+        let conflict = conflict_reason(&file.after, &current);
         let mut detail = String::new();
         if let Some(reason) = conflict {
             if !options.force {
@@ -161,7 +242,7 @@ impl Undo {
             }
             DiskState::Absent => None,
         };
-        let outcome = match &file.before_hash {
+        let outcome = match target.hash() {
             Some(hash) => {
                 let bytes = self.store.get(hash)?;
                 write_atomic(&resolved.abs, &bytes)?;
@@ -177,16 +258,21 @@ impl Undo {
             }
         };
         if detail.is_empty() {
-            detail = match outcome {
-                RestoreOutcome::Removed => "the run created this file; deleted".into(),
-                _ => "content from before the run written back".into(),
+            detail = match (outcome, mode) {
+                (RestoreOutcome::Removed, Mode::Undo) => {
+                    "the run created this file; deleted".into()
+                }
+                (RestoreOutcome::Removed, Mode::Rewind { .. }) => {
+                    format!("the file did not exist {when}; deleted")
+                }
+                _ => format!("content from {when} written back"),
             };
         }
         Ok((outcome, detail, replaced))
     }
 }
 
-fn require_human(actor: &Actor) -> UndoResult<()> {
+pub(crate) fn require_human(actor: &Actor) -> UndoResult<()> {
     if actor.is_human() {
         Ok(())
     } else {

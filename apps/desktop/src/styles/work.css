@@ -344,6 +344,17 @@
   gap: var(--s1);
   font-size: var(--t-12);
 }
+.transcript-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.rewind-heading {
+  margin: 0;
+  font-size: var(--t-13);
+  font-weight: 600;
+}
 
 /* ---- Companies ------------------------------------------------------------- */
 
