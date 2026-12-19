@@ -11,9 +11,12 @@
 //! like a held tool call). An automation acts as the system, never as the
 //! owner, and cannot approve anything itself.
 
+mod hooks;
 pub mod templates;
 mod wiring;
 
+pub use aai_automation::hooks::{HookAction, HookSpec, OwnerEvent};
+pub(crate) use hooks::{HookActions, LateEngine, hook_catalog};
 pub(crate) use wiring::{AutomationSecrets, LateWorkStarter};
 
 // What the command layer needs without depending on the engine crates itself.
@@ -570,5 +573,10 @@ fn skip_text(reason: &aai_automation::SkipReason) -> String {
         }
         S::Duplicate => "This occurrence already started a run.".into(),
         S::OwnEvent => "The event came from this automation itself.".into(),
+        S::HookLoop { chain } => format!(
+            "Starting it would loop or chain too far ({} automations already in the chain).",
+            chain.len()
+        ),
+        S::Held { detail } => format!("It is on hold: {detail}"),
     }
 }

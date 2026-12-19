@@ -63,6 +63,7 @@ pub mod error;
 mod gate_store;
 pub mod health;
 mod health_store;
+pub mod hooks;
 pub mod ids;
 pub mod model;
 pub mod path;

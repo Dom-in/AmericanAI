@@ -61,7 +61,11 @@ pub fn availability(spec: &WorkflowSpec) -> Availability {
         if matches!(kind, "task.create" | "notify.role" | "channel.post") {
             needs_company = true;
         }
-        let reason = if !supported.iter().any(|k| k == kind) {
+        let hook_action = matches!(
+            kind,
+            aai_automation::hooks::START_AUTOMATION | aai_automation::hooks::POST_WEBHOOK
+        );
+        let reason = if !hook_action && !supported.iter().any(|k| k == kind) {
             let detail = catalog.get(kind).map(|s| s.description).and_then(|d| {
                 d.strip_prefix(&format!("{NOT_AVAILABLE}: "))
                     .and_then(|rest| rest.split(". ").next())
@@ -120,6 +124,10 @@ fn trigger_note(trigger: &Trigger) -> Option<String> {
 pub fn trigger_summary(trigger: &Trigger) -> String {
     match trigger {
         Trigger::Schedule { schedule } => schedule_summary(schedule),
+        t @ Trigger::Event { .. } if aai_automation::hooks::OwnerEvent::of(t).is_some() => {
+            let event = aai_automation::hooks::OwnerEvent::of(t).map_or("", |e| e.label());
+            format!("When {event}")
+        }
         Trigger::Event { kinds, topics, .. } => {
             let mut names: Vec<String> = kinds
                 .iter()

@@ -4,6 +4,7 @@
  * details the screen does not use (step parameters, positions) are unknown.
  */
 import { call, type CompanyId, type IsoDateTime, type Uuid } from "./api";
+import type { HookSpec } from "@/features/automations/hooks";
 
 export type WorkflowId = Uuid;
 export type WorkflowRunId = Uuid;
@@ -160,6 +161,8 @@ export const automationsApi = {
   templates: () => call<AutomationTemplate[]>("automation_templates"),
   list: (companyId: CompanyId | null) => call<AutomationView[]>("automations_list", { companyId }),
   create: (template: string, companyId: CompanyId | null, timezone: string | null) => call<Workflow>("automation_create", { template, companyId, timezone }),
+  /** "On event": one owner event, one action. Created switched off. */
+  createHook: (hook: HookSpec) => call<Workflow>("automation_create_hook", { hook }),
   setEnabled: (id: WorkflowId, enabled: boolean) => call<Workflow>("automation_set_enabled", { id, enabled }),
   remove: (id: WorkflowId) => call<null>("automation_delete", { id }),
   runNow: (id: WorkflowId) => call<RunNowOutcome>("automation_run_now", { id }),

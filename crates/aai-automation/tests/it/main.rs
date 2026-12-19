@@ -6,6 +6,7 @@ mod caps;
 mod events;
 mod execution;
 mod health;
+mod hooks;
 mod precheck_faults;
 mod prechecks;
 mod recovery;

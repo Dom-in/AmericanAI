@@ -98,7 +98,7 @@ use aai_tools::{BuiltinConfig, ToolRegistry};
 use aai_workforce::{
     CompanyGit, Dispatcher, LearningPreparer, LessonRecorder, McpRegistration, McpToolset,
     OrgStaff, RegistryTools, SkillPreparer, WorkforceActions, WorkforceToolServices,
-    automation_service, register_workforce_tools,
+    register_workforce_tools,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -480,18 +480,31 @@ impl AppCore {
         )
         .with_comms(automation_comms)
         .with_work_starter(Arc::new(automation_starter.clone()));
-        let automation = automation_service(
+        // The workforce's actions plus the owner-hook actions (automation.start,
+        // webhook.post); the engine is bound into the hook executor once built.
+        let hook_engine = automations::LateEngine::default();
+        let automation_secrets: Arc<dyn aai_automation::SecretLookup> =
+            Arc::new(automations::AutomationSecrets(secrets.clone()));
+        let automation_estop = actions.emergency_stop();
+        let automation = AutomationService::builder(
             db.clone(),
             bus.clone(),
-            actions,
-            aai_automation::EngineConfig {
-                // Companies' own policies are applied by the executor on top.
-                approval_policy: aai_core::ApprovalPolicy::AskForHighRisk,
-                ..Default::default()
-            },
+            Arc::new(automations::HookActions::new(
+                actions,
+                hook_engine.clone(),
+                automation_secrets.clone(),
+            )),
         )
-        .secrets(Arc::new(automations::AutomationSecrets(secrets.clone())))
+        .catalog(automations::hook_catalog())
+        .emergency_stop(automation_estop)
+        .config(aai_automation::EngineConfig {
+            // Companies' own policies are applied by the executor on top.
+            approval_policy: aai_core::ApprovalPolicy::AskForHighRisk,
+            ..Default::default()
+        })
+        .secrets(automation_secrets)
         .build();
+        hook_engine.bind(automation.clone());
         let planner = PlannerService::new(db.clone(), bus.clone(), PlannerConfig::default())
             .with_company_view(Arc::new(planner_adapters::OrgCompanyView {
                 org: org.clone(),

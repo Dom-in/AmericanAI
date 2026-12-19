@@ -105,6 +105,7 @@
     "allow-automation-templates",
     "allow-automations-list",
     "allow-automation-create",
+    "allow-automation-create-hook",
     "allow-automation-set-enabled",
     "allow-automation-delete",
     "allow-automation-run-now",
