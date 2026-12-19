@@ -1,6 +1,7 @@
 use super::*;
 use aai_gateway::{InfoSource, ModelOverrides, NewAccount, ProviderKind};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
+use aai_storage::sqlx;
 use aai_tasks::NewTask;
 
 fn price(input: f64, output: f64) -> Pricing {
@@ -147,7 +148,7 @@ async fn a_priced_model_gets_a_range_and_an_unpriced_one_says_unknown() {
             .set_model_overrides(
                 account,
                 model,
-                ModelOverrides {
+                &ModelOverrides {
                     pricing: Some(price(3.0, 15.0)),
                     ..Default::default()
                 },
