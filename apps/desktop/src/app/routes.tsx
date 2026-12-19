@@ -31,6 +31,7 @@ function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): Rea
 const agents = () => import("@/features/agents/AgentsPage");
 const org = () => import("@/features/organisation/OrgPage");
 const workspace = () => import("@/features/workspace/WorkspacePage");
+const marketplace = () => import("@/features/marketplace/MarketplacePage");
 
 export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/", element: <HomePage /> },
@@ -64,6 +65,9 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/external-agents", element: lazyPage(() => import("@/features/external-agents/ExternalAgentsPage"), (m) => m.ExternalAgentsPage) },
   { path: "/mcp", element: lazyPage(() => import("@/features/extensions/McpPage"), (m) => m.McpPage) },
   { path: "/skills", element: lazyPage(() => import("@/features/extensions/SkillsPage"), (m) => m.SkillsPage) },
+  { path: "/marketplace", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
+  { path: "/marketplace/:tab", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
+  { path: "/marketplace/:tab/:itemId", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
   { path: "/analytics", element: lazyPage(() => import("@/features/analytics/AnalyticsPage"), (m) => m.AnalyticsPage) },
   { path: "/reports", element: lazyPage(() => import("@/features/reports/ReportsPage"), (m) => m.ReportsPage) },
   { path: "/activity", element: lazyPage(() => import("@/features/activity/ActivityPage"), (m) => m.ActivityPage) },
