@@ -10,6 +10,7 @@ import { useCompanies, useSkillPackages } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { SkillAssignments } from "./SkillAssignments";
 import { SkillInstallDialog } from "./SkillInstallDialog";
+import { SkillProposalsPanel } from "./SkillProposalsPanel";
 import { SkillReviewDialog } from "./SkillReviewDialog";
 import "./extensions.css";
 import { useT } from "@/lib/i18n";
@@ -32,6 +33,7 @@ export function SkillsPage() {
         </Button>
       }
     >
+      <SkillProposalsPanel />
       {packages.error && <ErrorState error={packages.error} title={t("extensions.skillsLoadFailed")} onRetry={() => void packages.refetch()} />}
       {packages.isPending && <Skeleton lines={4} />}
       {packages.data && packages.data.length === 0 && <EmptyState title={t("extensions.noPackages")} />}

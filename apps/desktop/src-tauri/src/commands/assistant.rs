@@ -158,16 +158,26 @@ pub async fn assistant_staff_proposals(
     Ok(state.core.assistant.staff_proposals(filter).await?)
 }
 
+/// Accept a staff proposal and carry it out as the signed-in person. The
+/// returned proposal carries the recorded outcome (applied or failed).
 #[tauri::command]
 pub async fn assistant_accept_staff_proposal(
-    _state: State<'_, AppState>,
-    _id: aai_assistant::StaffProposalId,
-    _note: Option<String>,
-    _enable_automation: Option<bool>,
-) -> ApiResult<serde_json::Value> {
-    Err(crate::error::ApiError::not_connected(
-        "Carrying out an accepted staff proposal",
-    ))
+    state: State<'_, AppState>,
+    id: aai_assistant::StaffProposalId,
+    note: Option<String>,
+    enable_automation: Option<bool>,
+    timezone: Option<String>,
+) -> ApiResult<aai_assistant::StaffProposal> {
+    let actor = state.owner.current().await?.actor();
+    let choices = aai_app::assistant::AcceptChoices {
+        note,
+        enable_automation: enable_automation.unwrap_or(false),
+        timezone,
+    };
+    Ok(state
+        .core
+        .assistant_accept_staff_proposal(&actor, id, choices)
+        .await?)
 }
 
 #[tauri::command]

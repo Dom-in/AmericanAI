@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { SaveAsSkillButton } from "./SaveAsSkillButton";
 import { ArrowLeft, RotateCw, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
@@ -132,10 +133,13 @@ export function RunPage() {
       title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runs.runFallback") }) : t("runs.run")}
       description={d ? t("runs.started", { time: formatDateTime(d.run.created_at) }) : undefined}
       actions={
-        <Link to="/agents" className="btn btn-ghost">
-          <ArrowLeft size={14} aria-hidden />
-          <span>{t("runs.allRuns")}</span>
-        </Link>
+        <>
+          {d && d.run.status === "completed" && d.run.task_id && <SaveAsSkillButton runId={d.run.id} />}
+          <Link to="/agents" className="btn btn-ghost">
+            <ArrowLeft size={14} aria-hidden />
+            <span>{t("runs.allRuns")}</span>
+          </Link>
+        </>
       }
     >
       {run.error && <ErrorState error={run.error} title={t("runs.runLoadFailed")} onRetry={() => void run.refetch()} />}
