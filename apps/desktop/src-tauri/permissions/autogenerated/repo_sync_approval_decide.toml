@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repo-sync-approval-decide"
+description = "Enables the repo_sync_approval_decide command without any pre-configured scope."
+commands.allow = ["repo_sync_approval_decide"]
+
+[[permission]]
+identifier = "deny-repo-sync-approval-decide"
+description = "Denies the repo_sync_approval_decide command without any pre-configured scope."
+commands.deny = ["repo_sync_approval_decide"]

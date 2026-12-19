@@ -5,7 +5,9 @@
 //! (`repos/guard.rs`) read the same emergency-stop flag, scoped pauses, run
 //! registry and notifications as the rest of the app; pushes the company's
 //! approval policy holds and stale-branch cleanups go to an owner-approval
-//! queue (`repos/approvals.rs`, migration 0053). The sync is ticked by [`AppCore::spawn_repo_ticks`] from `background`.
+//! queue (`repos/approvals.rs`, migration 0053). The sync is ticked by
+//! [`AppCore::spawn_repo_ticks`] from `background`, which also forwards
+//! opened pull requests to owner hooks (`repos/events.rs`).
 //!
 //! Owner actions take the session's [`Actor`]: the role check and the audit
 //! entry are here, the "only a person" check is in aai-reposync as well.
@@ -13,6 +15,7 @@
 mod actions;
 mod approvals;
 mod connect;
+mod events;
 mod guard;
 
 /// The crates' types, for the command layer (which does not depend on them directly).
@@ -20,6 +23,7 @@ pub use aai_reposync as sync;
 pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
+pub use events::pr_opened_signal;
 
 use crate::AppCore;
 use aai_core::{CoreError, CoreResult};
@@ -168,6 +172,7 @@ impl AppCore {
     /// Tick repository sync every `every`. Called from
     /// `spawn_background`. A tick during the emergency stop does nothing.
     pub(crate) fn spawn_repo_ticks(&self, every: Duration) {
+        self.spawn_pr_opened_forwarder();
         let core = self.clone();
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(every);

@@ -288,3 +288,57 @@ async fn stale_branch_cleanup_waits_for_approval() {
         1
     );
 }
+
+#[tokio::test]
+async fn an_opened_pull_request_reaches_a_pr_opened_hook() {
+    use aai_app::automations::{HookAction, HookSpec, OwnerEvent};
+    let (core, owner, _tmp) = world().await;
+    let handle = core.start_automation().await.unwrap();
+    let wf = core
+        .automation_create_hook(
+            &owner,
+            &HookSpec {
+                name: "PR ping".into(),
+                company: None,
+                event: OwnerEvent::PrOpened,
+                action: HookAction::Notify {
+                    title: "PR opened".into(),
+                    body: None,
+                },
+                max_runs_per_hour: None,
+            },
+        )
+        .await
+        .unwrap();
+    core.automation_set_enabled(&owner, wf.id, true)
+        .await
+        .unwrap();
+    let notice = aai_git::PullRequestOpened {
+        repository_id: aai_git::RepositoryId::new(),
+        number: 12,
+        head: "ai/ada/fix".into(),
+        base: "dev".into(),
+        employee_id: None,
+        task_id: None,
+    };
+    let signal = aai_app::repos::pr_opened_signal(&notice);
+    assert_eq!(signal.topic, "pr.opened");
+    assert_eq!(signal.payload["pr_number"], 12);
+    core.announce_pull_request_opened(&notice).await;
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        let runs = core.automation_runs(Some(wf.id), 5).await.unwrap();
+        if runs
+            .first()
+            .is_some_and(|r| r.run.status == aai_automation::RunStatus::Succeeded)
+        {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the hook did not run"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    handle.shutdown().await.unwrap();
+}

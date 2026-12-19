@@ -50,7 +50,7 @@ pub use pr::{MergeReadiness, PrMode, Templates, TraceRecord, TraceStore, merge_r
 pub use provider::{
     DefaultProviderFactory, GitHubProvider, GitProvider, ProviderFactory, ProviderKind, RepoRef,
 };
-pub use service::GitService;
+pub use service::{GitService, PullRequestOpened};
 pub use token::{MemoryTokenStore, TokenStore, token_ref};
 pub use untrusted::Untrusted;
 pub use watch::{

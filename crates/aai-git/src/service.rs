@@ -26,7 +26,10 @@ use aai_storage::Db;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod events;
 mod sync_ops;
+
+pub use events::PullRequestOpened;
 
 /// A new provider connection. The token is moved into the token store and never persisted elsewhere.
 #[derive(Clone)]
@@ -134,6 +137,7 @@ pub struct GitService {
     tokens: Arc<dyn TokenStore>,
     providers: Arc<dyn ProviderFactory>,
     cli: GitCli,
+    pr_opened: tokio::sync::broadcast::Sender<PullRequestOpened>,
 }
 
 impl GitService {
@@ -151,6 +155,7 @@ impl GitService {
             tokens,
             providers,
             cli,
+            pr_opened: events::channel(),
         }
     }
 
@@ -652,6 +657,14 @@ impl GitService {
                         TracePrState::Open,
                     )
                     .await?;
+                self.notify_pull_request_opened(PullRequestOpened {
+                    repository_id: repo.id,
+                    number: pr.number,
+                    head: request.head,
+                    base: new.base,
+                    employee_id: link.employee_id,
+                    task_id: link.task_id,
+                });
                 Ok(PullRequestOutcome::Opened {
                     pull_request: Box::new(pr),
                     report,

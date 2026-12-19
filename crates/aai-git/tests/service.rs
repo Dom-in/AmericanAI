@@ -516,6 +516,7 @@ async fn pushes_respect_protection_and_never_force_without_permission() {
 async fn manual_mode_prepares_and_waits_auto_pr_opens() {
     let f = fixture().await;
     let mut repo = f.connect(PrMode::Manual, RepoPolicy::default()).await;
+    let mut opened = f.service.subscribe_pull_requests_opened();
     let task = TaskId::new();
     let commit = f
         .work_branch(
@@ -560,6 +561,10 @@ async fn manual_mode_prepares_and_waits_auto_pr_opens() {
             && draft.body.ends_with("Closes #7")
     );
     assert_eq!(f.fake.count("POST", "/pulls"), 0);
+    assert!(
+        opened.try_recv().is_err(),
+        "a prepared draft is not an opened PR"
+    );
     let trace = f
         .service
         .trace()
@@ -589,6 +594,17 @@ async fn manual_mode_prepares_and_waits_auto_pr_opens() {
         panic!("auto_pr must open a PR")
     };
     assert_eq!(pull_request.number, 100);
+    let notice = opened.try_recv().expect("an opened PR is announced");
+    assert_eq!(
+        (
+            notice.repository_id,
+            notice.number,
+            notice.head.as_str(),
+            notice.base.as_str(),
+            notice.task_id
+        ),
+        (repo.id, 100, "aai/ada/fix-crash", "main", Some(task))
+    );
     let sent = &f.fake.writes_to("POST", "/widgets/pulls")[0];
     assert_eq!(
         (
