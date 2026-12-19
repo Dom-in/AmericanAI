@@ -87,6 +87,7 @@ learning_set_enabled
 automation_templates
 automations_list
 automation_create
+automation_create_hook
 automation_set_enabled
 automation_delete
 automation_run_now

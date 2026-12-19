@@ -242,6 +242,7 @@ pub fn run() {
             commands::automations::automation_templates,
             commands::automations::automations_list,
             commands::automations::automation_create,
+            commands::automations::automation_create_hook,
             commands::automations::automation_set_enabled,
             commands::automations::automation_delete,
             commands::automations::automation_run_now,

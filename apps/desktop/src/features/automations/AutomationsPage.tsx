@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Switch } from "@/components/ui";
@@ -12,6 +12,7 @@ import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { HeldRuns } from "./HeldRuns";
 import { RunHistory } from "./RunHistory";
+import { HookDialog } from "./HookDialog";
 import { TemplateDialog } from "./TemplateDialog";
 
 export function AutomationsPage() {
@@ -19,6 +20,7 @@ export function AutomationsPage() {
   const stop = useEmergencyStop();
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [hooking, setHooking] = useState(false);
   const [history, setHistory] = useState<AutomationView | null>(null);
 
   return (
@@ -30,6 +32,9 @@ export function AutomationsPage() {
         <>
           <Button variant="ghost" icon={RefreshCw} onClick={() => void client.invalidateQueries({ queryKey: queryKeys.automations })}>
             {t("automations.refresh")}
+          </Button>
+          <Button icon={Zap} onClick={() => setHooking(true)}>
+            {t("automationHooks.newOnEvent")}
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
             {t("automations.newFromStarter")}
@@ -61,6 +66,7 @@ export function AutomationsPage() {
       </Panel>
       <RunHistory workflowId={history?.workflow.id ?? null} workflowName={history?.workflow.name ?? null} onShowAll={() => setHistory(null)} />
       <TemplateDialog open={creating} onClose={() => setCreating(false)} />
+      <HookDialog open={hooking} onClose={() => setHooking(false)} />
     </Page>
   );
 }
