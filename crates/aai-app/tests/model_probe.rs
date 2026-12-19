@@ -110,8 +110,15 @@ async fn a_local_model_is_probed_stored_and_marked_for_staffing() {
     let stored = core.probe_results().await.unwrap();
     assert_eq!(stored.len(), 1);
     assert_eq!(stored[0].model_id, "tiny-chat");
-    let facts = core.staffing_probe_facts().await.unwrap();
-    let f = facts[&aai_staffing::ModelKey::new("custom", "tiny-chat")];
+    // Staffing sees the result on the pool entry for this account's model.
+    let pool = core.connected_pool().await.unwrap();
+    let entry = pool
+        .entries
+        .iter()
+        .find(|e| e.connection_id == a.id && e.facts.key.model_id == "tiny-chat")
+        .expect("probed model in the connected pool");
+    let f = entry.facts.probe.expect("probe facts on the pool entry");
+    assert!(entry.facts.failed_probe(|p| p.tools));
     assert_eq!(f.tools, Some(false));
     assert_eq!(f.structured_output, Some(false));
     assert_eq!(f.context_failed_at, Some(1024));

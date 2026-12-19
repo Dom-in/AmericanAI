@@ -9,7 +9,9 @@ use crate::AppCore;
 use aai_core::id::AccountId;
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::ProbeRefusal;
-use aai_models::{CatalogError, ModelKey, ProbeConfig, ProbeReport, Scope, Verdict, run_probe};
+use aai_models::{
+    CatalogError, CatalogStore, ModelKey, ProbeConfig, ProbeReport, Scope, Verdict, run_probe,
+};
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -109,47 +111,18 @@ impl AppCore {
     pub async fn probe_results(&self) -> CoreResult<Vec<ProbeReport>> {
         self.catalog.latest_probes().await.map_err(catalog_err)
     }
-
-    /// Probe results keyed the way staffing keys models (provider kind and
-    /// model id), for `ModelFacts::probe` when the staffing pool is built.
-    /// When one model was probed on several accounts of the same kind, a
-    /// failed check on any of them wins: staffing must not rely on it.
-    pub async fn staffing_probe_facts(
-        &self,
-    ) -> CoreResult<HashMap<aai_staffing::ModelKey, aai_staffing::ProbeFacts>> {
-        let mut out: HashMap<aai_staffing::ModelKey, aai_staffing::ProbeFacts> = HashMap::new();
-        for r in self.probe_results().await? {
-            let key = aai_staffing::ModelKey::new(kind_str(r.provider)?, &r.model_id);
-            let facts = staffing_facts(&r);
-            out.entry(key)
-                .and_modify(|f| {
-                    f.tools = worst(f.tools, facts.tools);
-                    f.structured_output = worst(f.structured_output, facts.structured_output);
-                    if facts.context_failed_at.is_some() && f.context_failed_at.is_none() {
-                        f.context_failed_at = facts.context_failed_at;
-                        f.context_passed = facts.context_passed;
-                    }
-                })
-                .or_insert(facts);
-        }
-        Ok(out)
-    }
 }
 
-/// The snake_case provider kind, as the gateway stores it (e.g. `"lm_studio"`).
-fn kind_str(k: aai_gateway::ProviderKind) -> CoreResult<String> {
-    match serde_json::to_value(k) {
-        Ok(serde_json::Value::String(s)) => Ok(s),
-        _ => Err(CoreError::Storage(format!(
-            "provider kind {k:?} has no name"
-        ))),
-    }
-}
-
-fn worst(a: Option<bool>, b: Option<bool>) -> Option<bool> {
-    match (a, b) {
-        (Some(false), _) | (_, Some(false)) => Some(false),
-        (Some(true), _) | (_, Some(true)) => Some(true),
-        _ => None,
-    }
+/// The latest probe of every probed model, keyed by account and model id,
+/// for `ModelFacts::probe` when the staffing pool is built.
+pub(crate) async fn probe_facts_of(
+    catalog: &CatalogStore,
+) -> CoreResult<HashMap<(AccountId, String), aai_staffing::ProbeFacts>> {
+    Ok(catalog
+        .latest_probes()
+        .await
+        .map_err(catalog_err)?
+        .iter()
+        .map(|r| ((r.account_id, r.model_id.clone()), staffing_facts(r)))
+        .collect())
 }

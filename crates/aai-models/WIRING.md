@@ -159,7 +159,8 @@ Only loopback endpoints are probed: `aai_gateway::probe_allowed` refuses a
 cloud provider (every request costs money) and a local or custom server on
 another machine, and `Gateway::probe_provider` applies it before handing out
 the adapter. `aai-app` (`model_probe.rs`) composes the two
-(`AppCore::probe_model`, `probe_results`, `staffing_probe_facts`); the desktop
+(`AppCore::probe_model`, `probe_results`; the connected pool attaches the
+latest probe to each entry); the desktop
 calls `model_probe_run` (session-checked, audited as `model.probe.run`) and
 `model_probe_results` from the Local AI screen.
 

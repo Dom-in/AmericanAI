@@ -47,9 +47,9 @@ filter the list per company before calling). An unknown price must stay
 
 ### Probe results: `ModelFacts::probe`
 
-For local models the owner probed, set `facts.probe` from
-`AppCore::staffing_probe_facts()` (aai-app `model_probe.rs`, keyed like
-`ModelKey`). Measured beats reported: a failed tool check makes the model
+For local models the owner probed, `AppCore::connected_pool` (aai-app
+`staffing/pool.rs`) sets `facts.probe` from the latest probe of that
+account's model. Measured beats reported: a failed tool check makes the model
 ineligible for any employee that uses tools (`failed_tool_probe`), a failed
 JSON check for planners (`failed_json_probe`), and a context limit seen by
 the probe caps the usable window (`context_too_small`). A check with no
