@@ -232,4 +232,8 @@ export default {
   whatDocumented: "Lo que documenta el proveedor",
   keyCleared: "Por seguridad se vació el campo de la clave; vuelve a escribirla.",
   noApp: "Este proveedor no tiene aplicación para iniciar sesión.",
+  "adapter.notFound": "Esta conexión ya no existe. Vuelve a cargar la página.",
+  "adapter.noVendorApp": "AmericanAI no conoce la app de este proveedor.",
+  "adapter.modelNotFound": "El modelo {model} no figura en esta cuenta.",
+  "adapter.paidTestNotSent": "No enviado: este proveedor cobra la prueba (una solicitud de 1 token). Hazla en la pestaña Agentes, que te pregunta antes.",
 };

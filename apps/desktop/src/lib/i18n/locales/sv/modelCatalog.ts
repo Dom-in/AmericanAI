@@ -184,4 +184,11 @@ export default {
   removeTitle: "Ta bort den här modellen?",
   remove: "Ta bort",
   removeBody: "{name} ({id}) tas bort från katalogen. Du kan lägga till den igen senare.",
+  refreshReport: "Allt från den senaste uppdateringen sparades inte",
+  refreshReportDismiss: "Stäng",
+  skippedCount: { one: "{count} listad modell hoppades över.", other: "{count} listade modeller hoppades över." },
+  rejectedPriceCount: { one: "{count} listat pris avvisades; den modellen visar sitt pris som Okänt.", other: "{count} listade priser avvisades; de modellerna visar sitt pris som Okänt." },
+  skippedModel: "Hoppade över {id}:",
+  emptyId: "(inget id)",
+  rejectedPrices: "Pris avvisat (negativt eller inte ett tal), sparat utan pris:",
 };

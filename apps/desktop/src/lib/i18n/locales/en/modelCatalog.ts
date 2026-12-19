@@ -184,4 +184,11 @@ export default {
   removeTitle: "Remove this model?",
   remove: "Remove",
   removeBody: "{name} ({id}) is removed from the catalogue. You can add it again later.",
+  refreshReport: "Not everything from the last refresh was stored",
+  refreshReportDismiss: "Dismiss",
+  skippedCount: { one: "{count} listed model was skipped.", other: "{count} listed models were skipped." },
+  rejectedPriceCount: { one: "{count} listed price was rejected; that model shows its price as Unknown.", other: "{count} listed prices were rejected; those models show their price as Unknown." },
+  skippedModel: "Skipped {id}:",
+  emptyId: "(no id)",
+  rejectedPrices: "Price rejected (negative or not a number), stored without a price:",
 };

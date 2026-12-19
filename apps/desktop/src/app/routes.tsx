@@ -54,9 +54,11 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/planning/:sessionId", element: lazyPage(() => import("@/features/planning/PlanSessionPage"), (m) => m.PlanSessionPage) },
   { path: "/workflows", element: lazyPage(() => import("@/features/automations/AutomationsPage"), (m) => m.AutomationsPage) },
   { path: "/models", element: lazyPage(() => import("@/features/models/ModelsPage"), (m) => m.ModelsPage) },
+  { path: "/models/catalog", element: lazyPage(() => import("@/features/model-catalog/ModelCatalogPage"), (m) => m.ModelCatalogPage) },
   // The Agents tab. Until the provider dashboard is wired (Batch B) it shows the accounts page.
   { path: "/connections", element: lazyPage(() => import("@/features/accounts/AccountsPage"), (m) => m.AccountsPage) },
   { path: "/accounts", element: <Navigate to="/connections" replace /> },
+  { path: "/providers", element: lazyPage(() => import("@/features/provider-dashboard/ProviderDashboardPage"), (m) => m.ProviderDashboardPage) },
   { path: "/local", element: lazyPage(() => import("@/features/local/LocalPage"), (m) => m.LocalPage) },
   { path: "/mcp", element: lazyPage(() => import("@/features/extensions/McpPage"), (m) => m.McpPage) },
   { path: "/skills", element: lazyPage(() => import("@/features/extensions/SkillsPage"), (m) => m.SkillsPage) },

@@ -184,4 +184,11 @@ export default {
   removeTitle: "Dieses Modell entfernen?",
   remove: "Entfernen",
   removeBody: "{name} ({id}) wird aus dem Katalog entfernt. Sie können es später wieder hinzufügen.",
+  refreshReport: "Nicht alles aus der letzten Aktualisierung wurde gespeichert",
+  refreshReportDismiss: "Schließen",
+  skippedCount: { one: "{count} gelistetes Modell wurde übersprungen.", other: "{count} gelistete Modelle wurden übersprungen." },
+  rejectedPriceCount: { one: "{count} gelisteter Preis wurde abgelehnt; dieses Modell zeigt seinen Preis als Unbekannt.", other: "{count} gelistete Preise wurden abgelehnt; diese Modelle zeigen ihren Preis als Unbekannt." },
+  skippedModel: "Übersprungen: {id}:",
+  emptyId: "(keine ID)",
+  rejectedPrices: "Preis abgelehnt (negativ oder keine Zahl), ohne Preis gespeichert:",
 };

@@ -92,4 +92,8 @@ export default {
   "area.permissions.description": "Les autorisations permanentes de vos employés, leur révocation, et les actions qu'aucune autorisation ne peut jamais permettre.",
   "area.checkup.label": "Bilan de santé",
   "area.checkup.description": "Vérifiez votre configuration : réglages risqués, sauvegardes périmées, travail bloqué et autres problèmes, avec une correction quand elle est connue.",
+  "area.modelCatalog.label": "Catalogue de modèles",
+  "area.modelCatalog.description": "Tous les modèles proposés par vos fournisseurs : recherche et filtres, prix et niveaux d'accès avec leurs sources, favoris, limites et modèles ajoutés à la main.",
+  "area.providers.label": "Tableau des fournisseurs",
+  "area.providers.description": "Chaque fournisseur, agrégateur et environnement local par groupe : connexions par clé, connexion au compte ou serveur local, état, coût du test, plafonds de dépense et limites par modèle.",
 };

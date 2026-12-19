@@ -92,4 +92,8 @@ export default {
   "area.permissions.description": "Dauerhafte Berechtigungen Ihrer Mitarbeiter, deren Widerruf und die Aktionen, die keine Berechtigung je erlauben kann.",
   "area.checkup.label": "Systemprüfung",
   "area.checkup.description": "Prüfen Sie Ihre Einrichtung auf riskante Einstellungen, veraltete Sicherungen, hängende Arbeit und andere Probleme, mit einer Behebung, wo eine bekannt ist.",
+  "area.modelCatalog.label": "Modellkatalog",
+  "area.modelCatalog.description": "Alle Modelle Ihrer Anbieter: Suche und Filter, Preise und Zugangsstufen mit Quellen, Favoriten, Limits und von Hand hinzugefügte Modelle.",
+  "area.providers.label": "Anbieter-Übersicht",
+  "area.providers.description": "Alle Anbieter, Aggregatoren und lokalen Laufzeiten nach Gruppe: Verbindungen per Schlüssel, Anmeldung oder lokalem Server, Zustand, Testkosten, Ausgabenlimits und Limits pro Modell.",
 };

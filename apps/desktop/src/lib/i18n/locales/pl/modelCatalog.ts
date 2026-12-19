@@ -184,4 +184,11 @@ export default {
   removeTitle: "Usunąć ten model?",
   remove: "Usuń",
   removeBody: "{name} ({id}) zostanie usunięty z katalogu. Możesz go później dodać ponownie.",
+  refreshReport: "Nie wszystko z ostatniego odświeżenia zostało zapisane",
+  refreshReportDismiss: "Zamknij",
+  skippedCount: { one: "Pominięto {count} model z listy.", few: "Pominięto {count} modele z listy.", many: "Pominięto {count} modeli z listy.", other: "Pominięto {count} modelu z listy." },
+  rejectedPriceCount: { one: "Odrzucono {count} cenę z listy; ten model pokazuje cenę jako Nieznana.", few: "Odrzucono {count} ceny z listy; te modele pokazują cenę jako Nieznana.", many: "Odrzucono {count} cen z listy; te modele pokazują cenę jako Nieznana.", other: "Odrzucono {count} ceny z listy; te modele pokazują cenę jako Nieznana." },
+  skippedModel: "Pominięto {id}:",
+  emptyId: "(brak id)",
+  rejectedPrices: "Cena odrzucona (ujemna lub nie jest liczbą), zapisano bez ceny:",
 };

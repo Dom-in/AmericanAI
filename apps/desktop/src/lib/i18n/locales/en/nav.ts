@@ -92,4 +92,8 @@ export default {
   "area.permissions.description": "Standing permission grants your employees hold, revoking them, and the actions no grant can ever allow.",
   "area.checkup.label": "Health check",
   "area.checkup.description": "Check your setup for risky settings, stale backups, stuck work and other problems, with a fix where one is known.",
+  "area.modelCatalog.label": "Model catalogue",
+  "area.modelCatalog.description": "Every model your providers offer: search and filters, prices and access tiers with their sources, favourites, limits and models added by hand.",
+  "area.providers.label": "Provider dashboard",
+  "area.providers.description": "Every vendor, aggregator and local runtime by group: connections by key, sign-in or local server, health, test cost, spending caps and per-model limits.",
 };
