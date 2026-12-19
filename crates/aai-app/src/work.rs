@@ -880,7 +880,8 @@ impl AppCore {
             .with_permissions(permissions_for(&org_tools))
             .with_policy(policy)
             .with_emergency_stop(self.emergency_stop.clone())
-            .with_cancel(self.cancellation.app_token());
+            .with_cancel(self.cancellation.app_token())
+            .with_grants(self.grant_check.clone());
         if let Some(t) = request.task_id {
             ctx = ctx.with_task(t);
         }

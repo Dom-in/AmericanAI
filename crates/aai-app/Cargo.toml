@@ -58,5 +58,7 @@ getrandom = "0.4"
 
 [dev-dependencies]
 tempfile.workspace = true
+# MemoryKeyProvider for the grant check tests (src/grant_check.rs).
+aai-security = { workspace = true, features = ["test-support"] }
 futures.workspace = true
 tokio = { workspace = true, features = ["net", "io-util"] }

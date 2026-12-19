@@ -15,6 +15,7 @@ pub mod backups;
 pub mod chat;
 pub mod conversations;
 pub mod extensions;
+mod grant_check;
 pub mod learning;
 pub mod local;
 pub mod models;
@@ -144,6 +145,9 @@ pub struct AppCore {
     /// Cancels employees' tool calls that are already running: all of them on
     /// the emergency stop, one run's on Stop.
     cancellation: aai_workforce::RunCancellation,
+    /// Grant check for tool calls: runs get it through `RegistryTools`, and an
+    /// owner-approved call still meets its hard-refused list.
+    grant_check: Arc<dyn aai_tools::GrantCheck>,
     turns: chat::TurnRegistry,
     work: work::WorkState,
     /// Backups of the data folder; `None` for in-memory instances.
@@ -352,6 +356,21 @@ impl AppCore {
         aai_retools::register_re_tools(&mut registry, std::slice::from_ref(&workspaces))?;
         let tools = Arc::new(registry);
         // The tool layer and the run loop share the emergency-stop flag with chat.
+        // Standing and per-run approvals are asked before a call is held, and the
+        // hard-refused list applies to every call (grants/WIRING.md). The data
+        // folder is the parent of `workspaces` only in a real data folder
+        // (`<data>/workspaces`, see `open_with_secrets`). For an in-memory
+        // instance the parent is just a temp folder: naming it would make every
+        // workspace write look like touching app data. The built-in markers
+        // (default folder and database names) are protected either way.
+        let mut grant_policy = aai_security::GrantPolicy::new(security.clone());
+        if workspaces.file_name() == Some(std::ffi::OsStr::new(backups::WORKSPACES_DIR_NAME))
+            && let Some(data) = workspaces.parent()
+        {
+            grant_policy = grant_policy.with_app_data_dir(data.to_string_lossy().into_owned());
+        }
+        let grant_check: Arc<dyn aai_tools::GrantCheck> =
+            Arc::new(grant_check::PolicyGrants::new(grant_policy));
         // Tools of MCP servers that are no longer open are not offered to models.
         let run_tools = Arc::new(
             RegistryTools::new(
@@ -361,7 +380,8 @@ impl AppCore {
                 emergency_stop.clone(),
             )
             .with_cancellation(cancellation.clone())
-            .with_offer_filter(Arc::new(mcp_tools.clone())),
+            .with_offer_filter(Arc::new(mcp_tools.clone()))
+            .with_grant_check(grant_check.clone()),
         );
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
@@ -486,6 +506,7 @@ impl AppCore {
             workspaces,
             emergency_stop,
             cancellation,
+            grant_check,
             turns: chat::TurnRegistry::default(),
             work,
             backups: None,
