@@ -66,6 +66,7 @@ fn call(name: &str, args: serde_json::Value) -> MockStep {
         usage: Usage {
             input_tokens: Some(1),
             output_tokens: Some(1),
+            ..Default::default()
         },
     })
 }
