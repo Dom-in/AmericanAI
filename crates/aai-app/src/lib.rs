@@ -91,9 +91,8 @@ use aai_toolkit::ToolkitServices;
 use aai_tools::{BuiltinConfig, ToolRegistry};
 use aai_workforce::{
     CompanyGit, Dispatcher, LearningPreparer, LessonRecorder, McpRegistration, McpToolset,
-    OrgStaff, ProjectNotesPreparer, ProjectNotesStore, RegistryTools, SkillPreparer,
-    TaskWorktrees, WorkforceActions, WorkforceToolServices, automation_service,
-    register_workforce_tools,
+    OrgStaff, ProjectNotesPreparer, ProjectNotesStore, RegistryTools, SkillPreparer, TaskWorktrees,
+    WorkforceActions, WorkforceToolServices, automation_service, register_workforce_tools,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

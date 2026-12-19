@@ -458,6 +458,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-projectkit"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-git",
+ "aai-security",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "chrono",
+ "globset",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2",
+ "sqlx",
+ "sysinfo",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "aai-reposync"
 version = "0.1.0"
 dependencies = [
@@ -738,6 +764,7 @@ dependencies = [
  "aai-mcp",
  "aai-memory",
  "aai-org",
+ "aai-projectkit",
  "aai-router",
  "aai-runtime",
  "aai-skills",
