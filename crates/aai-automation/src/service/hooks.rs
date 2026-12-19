@@ -46,7 +46,7 @@ impl AutomationService {
         if !self.stopped()
             && let Some(reason) = self.check_hold(&wf, TriggerKind::Event).await?
         {
-            return Ok(TriggerOutcome::Skipped(SkipReason::Held { reason }));
+            return Ok(TriggerOutcome::Skipped(SkipReason::Held { detail: reason }));
         }
         let key = format!("hook:{}:{}", from.run_id, from.step_id);
         let origin = from

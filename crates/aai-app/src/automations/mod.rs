@@ -577,6 +577,6 @@ fn skip_text(reason: &aai_automation::SkipReason) -> String {
             "Starting it would loop or chain too far ({} automations already in the chain).",
             chain.len()
         ),
-        S::Held { reason } => format!("It is on hold: {reason}"),
+        S::Held { detail } => format!("It is on hold: {detail}"),
     }
 }

@@ -59,7 +59,7 @@ pub enum SkipReason {
     },
     /// A daily model-run cap or the pre-check backoff holds the workflow.
     Held {
-        reason: String,
+        detail: String,
     },
 }
 
