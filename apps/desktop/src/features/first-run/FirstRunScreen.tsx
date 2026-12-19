@@ -10,10 +10,13 @@ import { FREE_KEY_PROVIDERS } from "@/features/free-key-guide/data";
 import { findProvider, newAccountFor } from "@/features/free-key-guide/logic";
 import { api } from "@/lib/api";
 import { setCurrentCompanyId } from "@/lib/company";
+import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { useCatalog } from "@/lib/queries";
 import { FirstRun } from "./FirstRun";
-import { connectionsFrom, markFirstRunDone, saveFirstRunExtras } from "./gate";
+import { extrasBackend } from "./backend";
+import { saveExtras } from "./extras";
+import { connectionsFrom, markFirstRunDone } from "./gate";
 import { appLocaleAdapter } from "./locale";
 import type { FirstRunAdapter } from "./types";
 
@@ -58,9 +61,12 @@ export function FirstRunScreen({ onFinish }: { onFinish: () => void }) {
       window.open(url, "_blank", "noopener,noreferrer");
     },
     startCompanyWizard: () => openOverlay("company"),
-    saveExtras: (extras) => saveFirstRunExtras(extras),
-    finish: (result) => {
-      saveFirstRunExtras(result.extras);
+    saveExtras: async (extras) => {
+      await saveExtras(extrasBackend, extras);
+      void client.invalidateQueries({ queryKey: queryKeys.settings });
+    },
+    finish: () => {
+      // The extras were saved to the backend when the owner left the Extras step.
       markFirstRunDone();
       onFinish();
     },

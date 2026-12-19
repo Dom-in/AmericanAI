@@ -133,6 +133,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
 
     owner.attach(app.handle().clone());
+    let presence = commands::presence::start(&core, owner.is_locked());
     app.manage(log_guard);
     app.manage(AppState {
         core,
@@ -141,7 +142,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         owner,
         automation: tokio::sync::Mutex::new(automation),
         bundle_plans: tokio::sync::Mutex::default(),
+        presence,
     });
+    commands::presence::spawn_presence_feed(app.handle().clone());
+    commands::updates::spawn_startup_check(app.handle().clone());
     tracing::info!("backend initialised");
     Ok(())
 }
@@ -479,6 +483,10 @@ pub fn run() {
             commands::bundle::bundle_rename,
             commands::bundle::bundle_apply,
             commands::bundle::bundle_accept_permission,
+            commands::presence::presence_settings_get,
+            commands::presence::presence_settings_set,
+            commands::presence::presence_status,
+            commands::presence::presence_preview,
             commands::digest::digest_needs_attention,
             commands::digest::digest_badges,
             commands::digest::digest_today,
@@ -532,6 +540,8 @@ pub fn run() {
                 state.stop_automation().await;
                 // MCP server programs started this session end with the app.
                 state.core.shutdown_mcp().await;
+                // Clears what Discord shows and closes the pipe (at most 3 s).
+                state.presence.shutdown().await;
             });
         }
     });

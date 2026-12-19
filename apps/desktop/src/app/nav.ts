@@ -179,7 +179,7 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "The tamper-evident security trail: who did what, allowed or refused, and whether the trail is intact.", keywords: "audit security trail integrity permissions denied" },
 
   { id: "settings", path: "/settings", label: "Settings", icon: Settings, hub: "system", status: "live", phase: 1,
-    description: "Appearance, data location and information about this installation.", keywords: "theme accent preferences about" },
+    description: "Appearance, data location and information about this installation.", keywords: "theme accent preferences about discord rich presence status activity updates" },
   { id: "backups", path: "/backups", label: "Backups", icon: Archive, hub: "system", status: "live", phase: 1,
     description: "Back up your data now, copy backups elsewhere and restore one, with a safety copy first.", keywords: "backup restore export recovery archive" },
   { id: "permissions", path: "/permissions", label: "Permissions", icon: ShieldHalf, hub: "system", status: "live", phase: 3,

@@ -26,4 +26,6 @@ export default {
   downloadInstall: "Herunterladen und installieren",
   starting: "Startet",
   devBuild: "Dies ist ein Entwicklungs-Build: Updates können hier gesucht und heruntergeladen, aber nicht installiert werden.",
+  autoCheck: "Beim Start von AmericanAI nach Updates suchen",
+  autoCheckHint: "Sucht nur nach einer neuen signierten Version. Herunterladen und Installieren warten immer auf Sie.",
 };

@@ -28,6 +28,7 @@ pub async fn emergency_stop_set(
     if engaged {
         // Stopping is never blocked: engage first, then put it on record.
         state.core.set_emergency_stop(true).await?;
+        state.presence.update_state(|s| s.stopped = true);
         // No signed-in owner (locked, or not set up yet) must not block the
         // stop: it is then recorded without a session, and the reason is logged.
         let session = match state.owner.current().await {
@@ -60,6 +61,7 @@ pub async fn emergency_stop_set(
             .await
             .map_err(aai_core::CoreError::from)?;
         state.core.set_emergency_stop(false).await?;
+        state.presence.update_state(|s| s.stopped = false);
     }
     Ok(EmergencyStopState {
         engaged: state.core.is_stopped(),

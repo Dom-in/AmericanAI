@@ -9,7 +9,7 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 /// Everything commands need. Managed by Tauri; one per process.
 pub struct AppState {
@@ -26,6 +26,8 @@ pub struct AppState {
     /// `ImportPlan` is deliberately not deserialisable: the webview refers to
     /// a plan by id and never sends one back.
     pub bundle_plans: tokio::sync::Mutex<BundlePlans>,
+    /// Discord Rich Presence (`commands::presence`). Cleared and closed on exit.
+    pub presence: aai_presence::PresenceHandle,
 }
 
 /// Import previews of this session, by id. At most [`BundlePlans::MAX`] are
@@ -263,6 +265,15 @@ impl OwnerSession {
                 && let Err(e) = app.emit(SESSION_LOCKED_EVENT, ())
             {
                 tracing::error!(error = %e, "could not tell the window that the app locked");
+            }
+            // Discord shows nothing but "locked" at once, without waiting for the feed.
+            if let Some(state) = self.app.get().and_then(|a| a.try_state::<AppState>()) {
+                state.presence.update_state(|s| {
+                    s.locked = true;
+                    s.company = None;
+                    s.repository = None;
+                    s.focus = None;
+                });
             }
         }
     }

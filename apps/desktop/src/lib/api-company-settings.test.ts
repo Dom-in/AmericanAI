@@ -6,6 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => true, Channel: c
 import { AppError, toAppError } from "./api";
 import { bundleApi } from "./api-bundle";
 import { companySettingsApi } from "./api-company-settings";
+import { presenceApi } from "./api-presence";
 import { errorText } from "./i18n/errors";
 
 describe("company safety settings and keyed errors", () => {
@@ -21,6 +22,16 @@ describe("company safety settings and keyed errors", () => {
     expect(invoke).toHaveBeenLastCalledWith("bundle_set_value", { planId: 3, key: "m1.p1", value: "C:/work" });
     await bundleApi.acceptPermission(3, "company.approval_policy");
     expect(invoke).toHaveBeenLastCalledWith("bundle_accept_permission", { planId: 3, changeId: "company.approval_policy" });
+  });
+
+  it("sends the argument names the presence commands take", async () => {
+    const settings = { enabled: false, detail: "basic", show_elapsed_time: true, show_button: true } as const;
+    await presenceApi.saveSettings(settings);
+    expect(invoke).toHaveBeenLastCalledWith("presence_settings_set", { settings });
+    await presenceApi.preview(settings);
+    expect(invoke).toHaveBeenLastCalledWith("presence_preview", { settings });
+    await presenceApi.getSettings();
+    expect(invoke).toHaveBeenLastCalledWith("presence_settings_get", undefined);
   });
 
   it("keeps the backend's translation key and params on the error", () => {

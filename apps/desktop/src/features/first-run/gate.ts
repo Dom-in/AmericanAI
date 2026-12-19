@@ -21,20 +21,27 @@ export function firstRunDone(): boolean {
 }
 
 /**
- * Keeps the optional extras chosen in setup. Discord presence and automatic update
- * checks have no backend setting yet, so the choice is kept here for when they do.
+ * The extras an older build (before 0.1.1) kept in local storage. They now live
+ * in the backend (see extras.ts); this copy is read only to move it there once.
  */
-export function saveFirstRunExtras(extras: Extras): void {
-  store()?.setItem(EXTRAS_KEY, JSON.stringify(extras));
-}
-
-/** The extras chosen in setup, or null when none were saved. */
 export function savedFirstRunExtras(): Extras | null {
   try {
     const raw = store()?.getItem(EXTRAS_KEY);
-    return raw ? (JSON.parse(raw) as Extras) : null;
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<Extras> | null;
+    if (typeof v?.discordPresence !== "boolean" || typeof v.autoCheckUpdates !== "boolean") return null;
+    return { discordPresence: v.discordPresence, autoCheckUpdates: v.autoCheckUpdates };
   } catch {
     return null;
+  }
+}
+
+/** Forget the local copy once it is in the backend. */
+export function clearSavedFirstRunExtras(): void {
+  try {
+    store()?.removeItem(EXTRAS_KEY);
+  } catch {
+    // Storage blocked: nothing was saved there either.
   }
 }
 

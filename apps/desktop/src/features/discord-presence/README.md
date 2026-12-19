@@ -4,7 +4,8 @@ A section for Settings: whether AmericanAI shows a Rich Presence on the
 owner's Discord profile, how much it says, and a live preview of the card
 their friends see. The backend is `crates/aai-presence`.
 
-Not mounted anywhere yet. It never calls Tauri itself: everything goes through
+Mounted in Settings (`SettingsPage.tsx`, with `presenceApi` from
+`lib/api-presence.ts`). It never calls Tauri itself: everything goes through
 the `DiscordPresenceApi` prop.
 
 ## Files
