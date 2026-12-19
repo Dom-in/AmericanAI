@@ -771,7 +771,8 @@ impl AppCore {
             .decide(actor, id, Verdict::Approve, note.as_deref())
             .await?;
         let result = match self.approved_context(&approved).await {
-            Ok(ctx) => self.tools.invoke_approved(&ctx, id).await,
+            // Undo snapshots of the files it changes first (undo_hooks).
+            Ok(ctx) => self.invoke_approved_guarded(&ctx, &approved).await?,
             Err(e) => {
                 // Approved but not runnable (employee gone, workspace missing): say so.
                 let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
