@@ -75,10 +75,10 @@ impl BudgetedModels {
     /// The company a call is charged to: the employee's, else the task's.
     /// `None` when neither is known (no cap can apply).
     async fn company_of(&self, ctx: &CallContext) -> Result<Option<CompanyId>, String> {
-        if let Some(e) = ctx.employee_id {
-            if let Some(c) = self.lookup("employees", &e.to_string()).await? {
-                return Ok(Some(c));
-            }
+        if let Some(e) = ctx.employee_id
+            && let Some(c) = self.lookup("employees", &e.to_string()).await?
+        {
+            return Ok(Some(c));
         }
         if let Some(t) = ctx.task_id {
             return self.lookup("tasks", &t.to_string()).await;
