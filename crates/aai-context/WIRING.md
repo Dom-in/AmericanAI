@@ -9,7 +9,8 @@ encodes it).
 
 Wired: `aai-runtime` has a `RequestShaper` hook (`Engine::with_shaper`);
 `aai-app` implements it in `src/context_shaping.rs` (policy from the
-`context.policy` setting): output truncation + `tools_fetch_output`,
+`context.policy` setting): cargo/git output filters (`cmdout`,
+`policy.filter_commands`) before output truncation + `tools_fetch_output`,
 compaction with `DigestSummariser`, repeat-result notes through
 `ReadTracker`, `select_tools` + `tools_more`, `plan_cache`. The gateway owns
 `CacheCapability` / `BreakpointAt` (re-exported here), takes
@@ -47,7 +48,10 @@ In this order, each guarded by its policy flag:
 3. **Tool outputs** (`policy.truncate_outputs`). When a tool result is
    recorded, keep the full content in the run store as today, and put
    `truncate_output(tool_name, call_id, &content, &policy.output_limits).text`
-   in the message. Add a runtime tool `tools_fetch_output` (`FETCH_TOOL_NAME`,
+   in the message (with `policy.filter_commands`,
+   `shape_tool_output(tool_name, &args, call_id, &content, &limits).text`,
+   which first filters cargo/git output; its note points the model at the
+   unfiltered output, offset 0). Add a runtime tool `tools_fetch_output` (`FETCH_TOOL_NAME`,
    arguments `id`, `offset`, optional `max_bytes`) that loads the stored
    output and returns `fetch_slice(&id, &stored, offset, max_bytes).text`. That
    text is already fenced as untrusted data with a paging note after the

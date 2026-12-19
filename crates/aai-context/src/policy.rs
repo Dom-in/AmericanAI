@@ -15,6 +15,9 @@ pub struct ContextPolicy {
     /// 0 = no cap on the number of tools sent.
     pub max_tools: usize,
     pub truncate_outputs: bool,
+    /// Filter cargo and git output (progress, passing tests) before the
+    /// byte limit is applied. Part of output truncation: off when that is.
+    pub filter_commands: bool,
     pub output_limits: OutputLimits,
     pub compact_history: bool,
     /// History budget as a share of the model's context window, in percent.
@@ -35,6 +38,7 @@ impl Default for ContextPolicy {
             trim_tools: true,
             max_tools: 24,
             truncate_outputs: true,
+            filter_commands: true,
             output_limits: OutputLimits::default(),
             compact_history: true,
             history_window_percent: 60,
@@ -83,6 +87,7 @@ pub struct PolicyOverride {
     pub trim_tools: Option<bool>,
     pub max_tools: Option<usize>,
     pub truncate_outputs: Option<bool>,
+    pub filter_commands: Option<bool>,
     pub default_output_limit: Option<OutputLimit>,
     /// Merged into the per-tool limits.
     pub tool_output_limits: BTreeMap<String, OutputLimit>,
@@ -107,6 +112,7 @@ impl PolicyOverride {
             trim_tools,
             max_tools,
             truncate_outputs,
+            filter_commands,
             compact_history,
             history_window_percent,
             history_budget_fallback,
