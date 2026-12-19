@@ -365,8 +365,13 @@ review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: 
 - Featured items are a fixed list of built-ins (`BUILTIN_FEATURED`). There are no popularity counts
   or ratings.
 - Adding a source package stages it into review. Only a person approves it.
-- An update is shown with the permissions and hosts it adds. `PackageDiff::skill_hosts_added`
-  counts as widening, so the update needs approval again.
+- **Network hosts have one source: the package's requested `permissions.network_hosts`.** The
+  owner grants a subset of them in review, and FG-13 (`aai_workforce::SkillPreparer`) confines runs
+  to exactly that grant. A skill folder without a manifest requests the hosts its
+  `metadata.network-hosts` names. In a package with a manifest, a skill naming a host the manifest
+  does not request gets a medium scan finding, because no run will reach it. The marketplace shows
+  the requested hosts, and an update that requests more counts as widening
+  (`PackageDiff::widens_permissions`), so it needs approval again.
 
 ## Built-in starter skills
 

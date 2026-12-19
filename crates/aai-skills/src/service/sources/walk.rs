@@ -1,9 +1,7 @@
 //! Walking a source folder for packages and describing what it offers.
 
 use super::*;
-use crate::market::{
-    ListingDetails, category_of, skill_network_hosts, skill_never, skill_required_apps,
-};
+use crate::market::{ListingDetails, category_of, skill_never, skill_required_apps};
 
 /// A candidate found while walking a folder: where it is and how to fetch it again.
 pub(super) enum Candidate {
@@ -130,7 +128,7 @@ pub(super) fn describe(
 }
 
 /// The card details of a package read from its own files: the first skill's
-/// category and "never" line, and every skill's apps and hosts.
+/// category and "never" line, every skill's apps, and the requested hosts.
 fn details_of(prepared: &crate::prepare::Prepared) -> ListingDetails {
     let metas: Vec<&std::collections::BTreeMap<String, String>> = prepared
         .skills
@@ -139,19 +137,21 @@ fn details_of(prepared: &crate::prepare::Prepared) -> ListingDetails {
         .collect();
     let first = metas.first();
     let mut requires_apps: Vec<String> = Vec::new();
-    let mut network_hosts: Vec<String> = Vec::new();
     for m in &metas {
         for a in skill_required_apps(m) {
             if !requires_apps.contains(&a) {
                 requires_apps.push(a);
             }
         }
-        for h in skill_network_hosts(m) {
-            if !network_hosts.contains(&h) {
-                network_hosts.push(h);
-            }
-        }
     }
+    // What the package requests is what review can grant and runs can reach.
+    let network_hosts: Vec<String> = prepared
+        .manifest
+        .permissions
+        .network_hosts
+        .iter()
+        .cloned()
+        .collect();
     ListingDetails {
         category: category_of(first.and_then(|m| m.get("category")).map(String::as_str))
             .to_string(),

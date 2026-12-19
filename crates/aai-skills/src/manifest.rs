@@ -190,7 +190,7 @@ impl Permissions {
     }
 }
 
-fn valid_host(host: &str) -> bool {
+pub(crate) fn valid_host(host: &str) -> bool {
     if host == "*" {
         return true;
     }
