@@ -49,4 +49,7 @@ export default {
   "refused.grant_permissions": "Nadawanie uprawnień lub zatwierdzeń przez pracownika AI, sobie lub komukolwiek",
   "refused.export_credentials": "Odczyt lub eksport zapisanych haseł i danych logowania",
   "refused.dynamic_code": "Uruchamianie zakodowanych, składanych z tekstu lub Invoke-Expression poleceń, których nie da się sprawdzić",
+  standingNowForbidden: "Zabronione w tej firmie.",
+  standingNowAllowed: "Dozwolone w tej firmie (domyślnie).",
+  standingLoadFailed: "Nie udało się odczytać obecnego ustawienia",
 };

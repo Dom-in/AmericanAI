@@ -36,6 +36,7 @@ pub mod work;
 pub mod background;
 pub mod catalog;
 pub mod change_audit;
+pub mod company_settings;
 pub mod ext_agents;
 pub mod jobs;
 pub mod project_setup;

@@ -49,4 +49,7 @@ export default {
   "refused.grant_permissions": "En AI-medarbetare som ger behörigheter eller godkännanden, till sig själv eller någon annan",
   "refused.export_credentials": "Läsa eller exportera sparade lösenord och inloggningsuppgifter",
   "refused.dynamic_code": "Köra kodade, strängbyggda eller Invoke-Expression-kommandon som inte kan kontrolleras",
+  standingNowForbidden: "Förbjudna i det här företaget.",
+  standingNowAllowed: "Tillåtna i det här företaget (standard).",
+  standingLoadFailed: "Den nuvarande inställningen kunde inte läsas",
 };

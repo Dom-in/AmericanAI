@@ -52,12 +52,18 @@ interface ApiErrorPayload {
   message: string;
   provider_kind: FailureKind | null;
   retry_after_secs: number | null;
+  /** Dotted translation key (docs/i18n/ERROR_CODES.md); absent for generic errors. */
+  key?: string;
+  /** Values for the translated text. */
+  params?: Record<string, string | number>;
 }
 
 export class AppError extends Error {
   readonly code: ErrorCode;
   readonly providerKind: FailureKind | null;
   readonly retryAfterSecs: number | null;
+  readonly key: string | null;
+  readonly params: Record<string, string | number>;
 
   constructor(payload: ApiErrorPayload) {
     super(payload.message);
@@ -65,6 +71,8 @@ export class AppError extends Error {
     this.code = payload.code;
     this.providerKind = payload.provider_kind;
     this.retryAfterSecs = payload.retry_after_secs;
+    this.key = payload.key ?? null;
+    this.params = payload.params ?? {};
   }
 }
 
@@ -86,6 +94,8 @@ export function toAppError(value: unknown): AppError {
       message: value.message,
       provider_kind: value.provider_kind ?? null,
       retry_after_secs: value.retry_after_secs ?? null,
+      key: typeof value.key === "string" ? value.key : undefined,
+      params: typeof value.params === "object" && value.params !== null ? value.params : undefined,
     });
   }
   // Tauri itself rejected the call (bad arguments, missing permission, no backend).

@@ -3,6 +3,8 @@
 use aai_core::CoreError;
 use aai_gateway::GatewayError;
 use serde::Serialize;
+use serde_json::{Map, Value};
+use std::borrow::Cow;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ApiError {
@@ -13,6 +15,14 @@ pub struct ApiError {
     /// For `provider` errors: the classified failure (`rate_limited`, `auth`, `quota_exhausted`, ...).
     pub provider_kind: Option<&'static str>,
     pub retry_after_secs: Option<u64>,
+    /// Stable dotted code the UI translates (docs/i18n/ERROR_CODES.md).
+    /// `None`: the UI falls back to the generic `code`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<Cow<'static, str>>,
+    /// Values for the translated text: short, user-facing, never secrets,
+    /// ids or paths.
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    pub params: Map<String, Value>,
 }
 
 pub type ApiResult<T> = Result<T, ApiError>;
@@ -27,26 +37,26 @@ impl std::error::Error for ApiError {}
 
 impl From<CoreError> for ApiError {
     fn from(e: CoreError) -> Self {
-        let api = Self {
-            code: e.code(),
-            message: e.to_string(),
-            provider_kind: None,
-            retry_after_secs: None,
-        };
-        api.logged()
+        Self::new(e.code(), e.to_string()).logged()
     }
 }
 
 impl From<GatewayError> for ApiError {
     fn from(e: GatewayError) -> Self {
         match e {
-            GatewayError::Provider(p) => Self {
-                code: "provider",
-                message: p.to_string(),
-                provider_kind: Some(p.kind()),
-                retry_after_secs: p.retry_after().map(|d| d.as_secs()),
+            GatewayError::Provider(p) => {
+                let mut api = Self::new("provider", p.to_string());
+                api.provider_kind = Some(p.kind());
+                api.retry_after_secs = p.retry_after().map(|d| d.as_secs());
+                let retry = api.retry_after_secs;
+                match retry {
+                    Some(secs) if p.kind() == "rate_limited" => api
+                        .with_key("gateway.rate_limited_retry")
+                        .param("seconds", secs),
+                    _ => api.with_key(format!("gateway.{}", p.kind())),
+                }
+                .logged()
             }
-            .logged(),
             other => CoreError::from(other).into(),
         }
     }
@@ -180,15 +190,40 @@ impl From<aai_bundle::BundleError> for ApiError {
 }
 
 impl ApiError {
-    /// The command exists with its final name, but the subsystem behind it is
-    /// not connected in this build. The UI must not present it as working.
-    pub fn not_connected(feature: &str) -> Self {
+    /// An error with a generic code and an English message, and no key yet.
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
-            code: "not_connected",
-            message: format!("{feature} is not connected yet."),
+            code,
+            message: message.into(),
             provider_kind: None,
             retry_after_secs: None,
+            key: None,
+            params: Map::new(),
         }
+    }
+
+    /// Set the dotted translation key (docs/i18n/ERROR_CODES.md).
+    pub fn with_key(mut self, key: impl Into<Cow<'static, str>>) -> Self {
+        self.key = Some(key.into());
+        self
+    }
+
+    /// Add one value for the translated text.
+    pub fn param(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.insert(name.to_owned(), value.into());
+        self
+    }
+
+    /// The command exists with its final name, but the subsystem behind it is
+    /// not connected in this build. The UI must not present it as working.
+    /// (The UI maps the English feature name to its translation.)
+    pub fn not_connected(feature: &str) -> Self {
+        Self::new("not_connected", format!("{feature} is not connected yet."))
+    }
+
+    /// A `CoreError` with a translation key, e.g. a command-level refusal.
+    pub fn keyed(e: CoreError, key: &'static str) -> Self {
+        Self::from(e).with_key(key)
     }
 
     fn logged(self) -> Self {
@@ -223,6 +258,29 @@ mod tests {
         let json = serde_json::to_value(&e).unwrap();
         assert_eq!(json["code"], "provider");
         assert_eq!(json["provider_kind"], "rate_limited");
+        assert_eq!(json["key"], "gateway.rate_limited_retry");
+        assert_eq!(json["params"]["seconds"], 20);
+    }
+
+    #[test]
+    fn provider_failures_without_a_wait_use_the_kind_as_key() {
+        let e: ApiError =
+            GatewayError::Provider(ProviderError::RateLimited { retry_after: None }).into();
+        assert_eq!(e.key.as_deref(), Some("gateway.rate_limited"));
+        assert!(e.params.is_empty());
+    }
+
+    #[test]
+    fn plain_errors_carry_no_key_or_params() {
+        let e: ApiError = CoreError::Invalid("bad".into()).into();
+        let json = serde_json::to_value(&e).unwrap();
+        assert!(json.get("key").is_none());
+        assert!(json.get("params").is_none());
+        let keyed = ApiError::keyed(CoreError::Invalid("bad".into()), "bundle.human_only");
+        assert_eq!(
+            serde_json::to_value(&keyed).unwrap()["key"],
+            "bundle.human_only"
+        );
     }
 
     #[test]
