@@ -30,6 +30,7 @@ dependencies = [
  "aai-checkup",
  "aai-ciwatch",
  "aai-comms",
+ "aai-context",
  "aai-core",
  "aai-digest",
  "aai-gateway",
@@ -269,6 +270,16 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "aai-context"
+version = "0.1.0"
+dependencies = [
+ "aai-gateway",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

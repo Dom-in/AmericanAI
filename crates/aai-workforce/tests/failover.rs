@@ -126,6 +126,7 @@ fn progress(model: &str, completed: &str, next: &str) -> MockStep {
         usage: Usage {
             input_tokens: Some(50),
             output_tokens: Some(20),
+            ..Default::default()
         },
     })
 }

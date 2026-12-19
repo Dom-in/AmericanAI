@@ -186,6 +186,7 @@ pub fn mock_script_from_json(json_text: &str) -> CoreResult<Vec<MockStep>> {
                 usage: Usage {
                     input_tokens: Some(1),
                     output_tokens: Some(1),
+                    ..Default::default()
                 },
             }),
         })

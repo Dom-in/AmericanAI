@@ -202,7 +202,8 @@ impl AppCore {
                 json!({ "automation": "create", "template": key }),
             )
             .await?;
-        let outcome = self.automation.create(spec).await.map_err(CoreError::from);
+        // `import`: saved paused, with a fresh webhook token of its own.
+        let outcome = self.automation.import(spec).await.map_err(CoreError::from);
         self.audit_automation_failure(actor, company, "create", &outcome)
             .await;
         outcome

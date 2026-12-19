@@ -63,6 +63,7 @@ impl AppCore {
                         output_tokens: r.get("output_tokens"),
                         known_cost_usd: r.get("cost"),
                         requests_with_unknown_cost: r.get("unknown_cost"),
+                        ..Default::default()
                     },
                 })
             })

@@ -22,6 +22,10 @@ pub struct UsageRecord {
     pub ctx: CallContext,
     pub input_tokens: Option<u32>,
     pub output_tokens: Option<u32>,
+    /// Parts of `input_tokens` read from / written to the prompt cache.
+    /// `None` when the provider did not report them.
+    pub cache_read_tokens: Option<u32>,
+    pub cache_write_tokens: Option<u32>,
     pub cost_usd: Option<f64>,
     pub latency_ms: u64,
     pub success: bool,
@@ -39,6 +43,13 @@ pub struct UsageSummary {
     pub known_cost_usd: f64,
     /// Requests whose cost is unknown (pricing not reported/configured).
     pub requests_with_unknown_cost: i64,
+    /// Sum of the cache reads providers reported (part of `input_tokens`).
+    /// Requests whose provider reports none add nothing.
+    #[serde(default)]
+    pub cache_read_tokens: i64,
+    /// Sum of the cache writes providers reported (part of `input_tokens`).
+    #[serde(default)]
+    pub cache_write_tokens: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -60,7 +71,8 @@ impl UsageRepo {
     pub async fn record(&self, r: &UsageRecord) -> Result<(), StorageError> {
         sqlx::query(
             "INSERT INTO model_usage (id, at, account_id, model_id, employee_id, task_id, purpose, input_tokens, output_tokens,
-             cost_usd, latency_ms, success, error_kind, error_message) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+             cost_usd, latency_ms, success, error_kind, error_message, cache_read_tokens, cache_write_tokens)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         )
         .bind(uuid_v7())
         .bind(ts(aai_core::now()))
@@ -76,6 +88,8 @@ impl UsageRepo {
         .bind(r.success)
         .bind(&r.error_kind)
         .bind(&r.error_message)
+        .bind(r.cache_read_tokens.map(i64::from))
+        .bind(r.cache_write_tokens.map(i64::from))
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -131,7 +145,8 @@ pub enum UsageGroup {
 
 const AGG: &str = "COUNT(*) AS requests, COALESCE(SUM(success = 0), 0) AS failures,
     COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens,
-    COALESCE(SUM(cost_usd), 0.0) AS cost, COALESCE(SUM(success = 1 AND cost_usd IS NULL), 0) AS unknown_cost";
+    COALESCE(SUM(cost_usd), 0.0) AS cost, COALESCE(SUM(success = 1 AND cost_usd IS NULL), 0) AS unknown_cost,
+    COALESCE(SUM(cache_read_tokens), 0) AS cache_read, COALESCE(SUM(cache_write_tokens), 0) AS cache_write";
 
 fn summary_from(r: &sqlx::sqlite::SqliteRow) -> UsageSummary {
     UsageSummary {
@@ -141,6 +156,8 @@ fn summary_from(r: &sqlx::sqlite::SqliteRow) -> UsageSummary {
         output_tokens: r.get("output_tokens"),
         known_cost_usd: r.get("cost"),
         requests_with_unknown_cost: r.get("unknown_cost"),
+        cache_read_tokens: r.get("cache_read"),
+        cache_write_tokens: r.get("cache_write"),
     }
 }
 

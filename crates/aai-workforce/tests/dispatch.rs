@@ -135,6 +135,7 @@ fn tool_call(name: &str, args: serde_json::Value) -> MockStep {
         usage: Usage {
             input_tokens: Some(10),
             output_tokens: Some(5),
+            ..Default::default()
         },
     })
 }

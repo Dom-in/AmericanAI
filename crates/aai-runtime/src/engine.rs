@@ -20,6 +20,7 @@ use crate::RuntimeError;
 use crate::context::{self, BLOCKER_TOOL, ContextBudget, PROGRESS_TOOL, build_request};
 use crate::handover::{HandoverReason, HandoverReport};
 use crate::model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
+use crate::shaper::{NoShaping, RequestShaper};
 use crate::state::{AgentIdentity, AwaitedApproval, Run, RunState};
 use crate::status::AgentStatus;
 use crate::store::{ExecutionStatus, RunStore, ToolExecution};
@@ -107,6 +108,7 @@ pub struct Engine {
     control: Arc<dyn RunControl>,
     cfg: EngineConfig,
     executing: Arc<Mutex<HashSet<RunId>>>,
+    shaper: Arc<dyn RequestShaper>,
 }
 
 /// Releases the per-run execution guard when the activation ends, however it ends.
@@ -178,7 +180,14 @@ impl Engine {
             control,
             cfg,
             executing: Arc::default(),
+            shaper: Arc::new(NoShaping),
         }
+    }
+
+    /// Shape every request of this engine's runs (see [`RequestShaper`]).
+    pub fn with_shaper(mut self, shaper: Arc<dyn RequestShaper>) -> Self {
+        self.shaper = shaper;
+        self
     }
 
     pub fn store(&self) -> &RunStore {
@@ -219,6 +228,7 @@ impl Engine {
             return vec![];
         }
         let mut specs = context::builtin_tools();
+        specs.extend(self.shaper.runtime_tools(run));
         specs.extend(self.tools.specs(run));
         specs
     }

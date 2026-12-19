@@ -212,6 +212,7 @@ pub fn build_request(
         max_tokens: None,
         temperature: None,
         json_schema: None,
+        cache_breakpoints: vec![],
     };
     let fixed = req.estimate_tokens() + budget.reserve_output.min(window / 4);
     let room = window.saturating_sub(fixed);

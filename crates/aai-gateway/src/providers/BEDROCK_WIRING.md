@@ -117,4 +117,4 @@ The API key never appears in errors:
 
 ## 6. Usage
 
-`Usage.input_tokens` is Converse `inputTokens` and `output_tokens` is `outputTokens`. Bedrock also reports `cacheReadInputTokens` and `cacheWriteInputTokens`, which the neutral `Usage` has no fields for. They are dropped.
+`Usage.input_tokens` is Converse `inputTokens` and `output_tokens` is `outputTokens`. Bedrock also reports `cacheReadInputTokens` and `cacheWriteInputTokens`; they go to `Usage::cache_read_tokens` / `cache_write_tokens` (`Usage::from_split`).

@@ -125,6 +125,7 @@ impl PlannerService {
                 max_tokens: contract.max_tokens,
                 temperature: cfg.temperature,
                 json_schema: None,
+                cache_breakpoints: vec![],
             };
             attach(
                 &mut request,

@@ -176,6 +176,7 @@ impl ModelClient for Fake {
             usage: Usage {
                 input_tokens: Some(req.estimate_tokens()),
                 output_tokens: Some(10),
+                ..Default::default()
             },
         })
     }

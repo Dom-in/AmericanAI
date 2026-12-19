@@ -10,22 +10,9 @@ use crate::tokens::TokenCounter;
 use aai_gateway::{Message, ToolSpec};
 use serde::{Deserialize, Serialize};
 
-/// What a provider offers for prompt caching.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum CacheCapability {
-    /// No caching, or not known.
-    #[default]
-    None,
-    /// Provider caches identical prefixes on its own (OpenAI, DeepSeek...).
-    AutomaticPrefix { min_prefix_tokens: u32 },
-    /// Caller marks breakpoints (Anthropic-style), at most `max_breakpoints`,
-    /// each covering a prefix of at least `min_tokens`.
-    ExplicitBreakpoints {
-        max_breakpoints: u8,
-        min_tokens: u32,
-    },
-}
+/// What a provider offers, and where a breakpoint goes: defined by the
+/// gateway (which encodes them) and re-exported here.
+pub use aai_gateway::{BreakpointAt, CacheCapability};
 
 /// The request parts, before ordering.
 #[derive(Debug, Clone, Default)]
@@ -35,17 +22,6 @@ pub struct CacheInput {
     /// Context that stays the same across turns (task brief, pinned notes).
     pub pinned: Vec<Message>,
     pub history: Vec<Message>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "at", rename_all = "snake_case")]
-pub enum BreakpointAt {
-    /// After the system prompt.
-    System,
-    /// After the last tool schema: the end of the fully static prefix.
-    Tools,
-    /// After `messages[index]` in the plan's message list.
-    Message { index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
