@@ -7,6 +7,7 @@
 //! is written to the audit log.
 
 mod attempt;
+mod destructive_gate;
 mod exec;
 mod grant_gate;
 mod net_gate;
@@ -15,6 +16,7 @@ use crate::approval::{ApprovalId, ApprovalStore};
 use crate::audit::{AuditDecision, AuditLog};
 use crate::context::ToolContext;
 use crate::descriptor::{PermissionSet, ToolDescriptor};
+use crate::destructive::{Destructive, UndoSnapshot};
 use crate::error::ToolError;
 use crate::output::{ToolResult, ToolStatus};
 use crate::schema;
@@ -40,6 +42,8 @@ pub struct ToolRegistry {
     approvals: ApprovalStore,
     audit: AuditLog,
     events: Option<EventBus>,
+    /// Takes undo snapshots before an approved destructive call runs.
+    snapshots: Option<Arc<dyn UndoSnapshot>>,
 }
 
 /// A call that passed existence, permission, argument and assessment checks.
@@ -48,6 +52,8 @@ struct Vetted {
     assessment: CallAssessment,
     /// The tool demands a person's approval for this call whatever the policy.
     requires_approval: bool,
+    /// Set when the tool reports the call as destructive.
+    destructive: Option<Destructive>,
 }
 
 impl ToolRegistry {
@@ -58,6 +64,7 @@ impl ToolRegistry {
             approvals: ApprovalStore::new(pool.clone()),
             audit: AuditLog::new(pool),
             events: None,
+            snapshots: None,
         }
     }
 
@@ -69,6 +76,13 @@ impl ToolRegistry {
 
     /// Register a tool. Fails on a malformed descriptor, an input schema that
     /// uses unsupported keywords, or an id/model-name collision.
+    /// Snapshot the files an approved destructive call touches before it
+    /// runs (see [`crate::destructive`]).
+    pub fn with_undo_snapshots(mut self, snapshots: Arc<dyn UndoSnapshot>) -> Self {
+        self.snapshots = Some(snapshots);
+        self
+    }
+
     pub fn register(&mut self, tool: impl Tool) -> Result<(), ToolError> {
         self.register_arc(Arc::new(tool))
     }
@@ -182,6 +196,9 @@ impl ToolRegistry {
 
         // The tool's own demand for a person can only tighten the policy.
         let decision = match ctx.approval_policy.decide(risk, ctx.emergency_stopped()) {
+            ApprovalDecision::Deny => ApprovalDecision::Deny,
+            // Destructive calls always ask, whatever the policy allows.
+            _ if vetted.destructive.is_some() => ApprovalDecision::RequireApproval,
             ApprovalDecision::Allow if vetted.requires_approval => {
                 ApprovalDecision::RequireApproval
             }
@@ -228,6 +245,10 @@ impl ToolRegistry {
 
         // Standing and run grants: checked in code, after vetting, never
         // when the policy or the emergency stop denies.
+        if vetted.destructive.is_some() {
+            return self.hold_destructive(attempt, vetted, risk, args).await;
+        }
+
         let note = match self
             .consult_grants(ctx, &vetted, risk, &args, decision)
             .await
@@ -318,6 +339,12 @@ impl ToolRegistry {
         let risk = vetted.assessment.risk.max(vetted.tool.descriptor().risk);
         if let Some(error) = grant_gate::hard_refused(ctx, &vetted, risk, &request.arguments) {
             // Refused before the claim: the approval stays unused.
+            return self
+                .refuse(attempt, AuditDecision::DeniedPolicy, error)
+                .await;
+        }
+        if let Err(error) = self.snapshot_destructive(ctx, &vetted).await {
+            // Also before the claim: no snapshot, no destruction.
             return self
                 .refuse(attempt, AuditDecision::DeniedPolicy, error)
                 .await;

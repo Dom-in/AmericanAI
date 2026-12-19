@@ -56,8 +56,13 @@ impl ToolRegistry {
         // A tool's assessment is third-party code as far as the gatekeeper is
         // concerned: a panic in it must refuse the call, not take the caller down.
         let assessed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            tool.assess(ctx, args)
-                .map(|a| (a, tool.requires_approval(ctx, args)))
+            tool.assess(ctx, args).map(|a| {
+                (
+                    a,
+                    tool.requires_approval(ctx, args),
+                    tool.destructive(ctx, args),
+                )
+            })
         }))
         .map_err(|p| {
             (
@@ -65,7 +70,7 @@ impl ToolRegistry {
                 ToolError::Panicked(panic_message(p.as_ref())),
             )
         })?;
-        let (assessment, requires_approval) = assessed.map_err(|e| {
+        let (mut assessment, requires_approval, destructive) = assessed.map_err(|e| {
             let decision = match &e {
                 ToolError::InvalidArguments(_) => AuditDecision::InvalidArguments,
                 ToolError::PermissionDenied { .. } | ToolError::SensitivePath { .. } => {
@@ -75,6 +80,14 @@ impl ToolRegistry {
             };
             (decision, e)
         })?;
+        if let Some(d) = &destructive {
+            assessment.risk = assessment.risk.max(RiskLevel::High);
+            assessment.summary = format!(
+                "DESTRUCTIVE: {}. {}",
+                d.summary.join("; "),
+                assessment.summary
+            );
+        }
         attempt.assessment = Some(assessment.clone());
 
         for permission in &assessment.extra_permissions {
@@ -92,6 +105,7 @@ impl ToolRegistry {
             tool,
             assessment,
             requires_approval,
+            destructive,
         })
     }
 
