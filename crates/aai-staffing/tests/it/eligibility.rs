@@ -294,3 +294,81 @@ fn eligibility_json_is_tagged() {
         serde_json::json!({"status": "eligible", "tier": "strong", "via_override": false})
     );
 }
+
+#[test]
+fn a_model_that_failed_the_tool_probe_never_fills_a_tool_position() {
+    use aai_staffing::ProbeFacts;
+    // The catalogue says yes (e.g. Ollama lists "tools"), the probe says no.
+    let mut m = model("ollama", "qwen3:8b-q4", Price::Local);
+    m.facts.probe = Some(ProbeFacts {
+        tools: Some(false),
+        structured_output: Some(false),
+        context_passed: Some(8192),
+        context_failed_at: Some(16_384),
+    });
+    let tiers = book(&[(&m.facts.key, Tier::Frontier)]);
+    let reqs = Requirements::default();
+    let e = eligible(
+        &subject(Position::Specialist),
+        &m.facts.key,
+        Some(&m.facts),
+        &tiers,
+        &reqs,
+        &[],
+    );
+    assert_eq!(codes(&e), ["failed_tool_probe"]);
+    assert!(e.reasons()[0].message.contains("failed the tool-use probe"));
+    let e = eligible(
+        &subject(Position::Ceo),
+        &m.facts.key,
+        Some(&m.facts),
+        &tiers,
+        &reqs,
+        &[],
+    );
+    assert_eq!(
+        codes(&e),
+        [
+            "failed_tool_probe",
+            "failed_json_probe",
+            "context_too_small"
+        ]
+    );
+    assert!(
+        e.reasons()[2].message.contains("16384-token prompt"),
+        "{}",
+        e.reasons()[2].message
+    );
+    // A specialist without tools may still use it.
+    let mut s = subject(Position::Specialist);
+    s.uses_tools = false;
+    assert!(eligible(&s, &m.facts.key, Some(&m.facts), &tiers, &reqs, &[]).is_eligible());
+    // A passed probe counts even when the catalogue does not know.
+    m.facts.capabilities.tools = Support::Unknown;
+    m.facts.probe = Some(ProbeFacts {
+        tools: Some(true),
+        ..Default::default()
+    });
+    assert!(
+        eligible(
+            &subject(Position::Specialist),
+            &m.facts.key,
+            Some(&m.facts),
+            &tiers,
+            &reqs,
+            &[]
+        )
+        .is_eligible()
+    );
+    // A probe whose server gave no answer leaves the catalogue's word.
+    m.facts.probe = Some(ProbeFacts::default());
+    let e = eligible(
+        &subject(Position::Specialist),
+        &m.facts.key,
+        Some(&m.facts),
+        &tiers,
+        &reqs,
+        &[],
+    );
+    assert_eq!(codes(&e), ["no_tools"]);
+}

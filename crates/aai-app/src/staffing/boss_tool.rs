@@ -18,6 +18,7 @@ use super::reviews::review_stats_of;
 use aai_core::RiskLevel;
 use aai_core::id::EmployeeId;
 use aai_gateway::Gateway;
+use aai_models::CatalogStore;
 use aai_security::Actor;
 use aai_staffing::{BossAssignment, Chain, ProposalPrefs, StaffingService};
 use aai_storage::Db;
@@ -79,6 +80,7 @@ struct Sources {
     db: Db,
     gateway: Gateway,
     staffing: StaffingService,
+    catalog: CatalogStore,
 }
 
 struct HireOptions {
@@ -94,7 +96,7 @@ impl Tool for HireOptions {
 
     async fn execute(&self, _ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let hire = hire_id(&args)?;
-        let pool = pool_of(&self.src.gateway, &self.src.staffing)
+        let pool = pool_of(&self.src.gateway, &self.src.staffing, &self.src.catalog)
             .await
             .map_err(failed)?;
         let models = self
@@ -145,7 +147,7 @@ impl Tool for SetUpHire {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string();
-        let pool = pool_of(&self.src.gateway, &self.src.staffing)
+        let pool = pool_of(&self.src.gateway, &self.src.staffing, &self.src.catalog)
             .await
             .map_err(failed)?;
         let boss = ctx.employee_id;
@@ -183,6 +185,7 @@ pub fn register_boss_tools(
         db: db.clone(),
         gateway: gateway.clone(),
         staffing: staffing.clone(),
+        catalog: CatalogStore::new(db.pool().clone()),
     };
     let hire = json!({ "type": "string", "minLength": 1, "maxLength": 64 });
     registry.register(HireOptions {

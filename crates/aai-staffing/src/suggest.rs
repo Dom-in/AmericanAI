@@ -231,6 +231,12 @@ fn capability_tier(
 
 /// A reported limitation that caps the suggestion.
 fn ceiling(f: &ModelFacts, r: &SuggestRules) -> Option<(Tier, String)> {
+    if f.failed_probe(|p| p.tools) {
+        return Some((
+            Tier::Light,
+            "failed the tool-use probe, so at most Light".into(),
+        ));
+    }
     if f.capabilities.tools == Support::No {
         return Some((
             Tier::Light,

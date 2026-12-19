@@ -4,12 +4,16 @@
 //! only. Subscription sign-ins through a vendor CLI are not listed yet.
 //!
 //! Prices are never guessed: a model without a listed price is
-//! `Price::Unknown`. Capabilities are what the provider reported.
+//! `Price::Unknown`. Capabilities are what the provider reported; the latest
+//! local capability probe (FG-08), when there is one, rides along so a model
+//! that failed the tool probe never fills a position that needs tools.
 
 use super::draft::staffing_err;
+use crate::model_probe::probe_facts_of;
 use crate::{AppCore, ModelEntry};
 use aai_core::CoreResult;
 use aai_gateway::{Gateway, HealthStatus};
+use aai_models::CatalogStore;
 use aai_staffing::{
     Capabilities, ConnectedPool, ConnectionKind, ConnectionStatus, ModelFacts, ModelKey, PoolEntry,
     Price, StaffingService, Support, Tier,
@@ -27,16 +31,18 @@ fn support(s: aai_gateway::Support) -> Support {
 impl AppCore {
     /// Every (account, model) the gateway lists, with its readiness and tier.
     pub async fn connected_pool(&self) -> CoreResult<ConnectedPool> {
-        pool_of(&self.gateway, &self.staffing).await
+        pool_of(&self.gateway, &self.staffing, &self.catalog).await
     }
 }
 
-/// [`AppCore::connected_pool`] from its two sources, for tools built before
-/// the app is assembled.
+/// [`AppCore::connected_pool`] from its sources, for tools built before the
+/// app is assembled.
 pub(crate) async fn pool_of(
     gateway: &Gateway,
     staffing: &StaffingService,
+    catalog: &CatalogStore,
 ) -> CoreResult<ConnectedPool> {
+    let probes = probe_facts_of(catalog).await?;
     let accounts: HashMap<_, _> = gateway
         .accounts()
         .await?
@@ -103,6 +109,9 @@ pub(crate) async fn pool_of(
                     },
                     context_window: info.context_window,
                     price,
+                    probe: probes
+                        .get(&(e.model.account_id, info.model_id.clone()))
+                        .copied(),
                 },
                 status,
                 tier: Tier::Unrated,

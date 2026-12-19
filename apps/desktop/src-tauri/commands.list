@@ -13,6 +13,8 @@ model_set_overrides
 local_probe
 local_probe_all
 local_detect
+model_probe_run
+model_probe_results
 conversations_list
 conversation_create
 conversation_get

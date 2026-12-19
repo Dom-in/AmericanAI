@@ -22,6 +22,7 @@ pub mod grant_choices;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
+pub mod model_probe;
 pub mod models;
 mod planner_adapters;
 pub mod planning;

@@ -33,7 +33,7 @@ pub use error::{FailureClass, ProviderError};
 pub use gateway::{
     AccountPatch, ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, DiscoveryReport,
     Gateway, GatewayError, KEY_NEEDED_FOR_NEW_SERVER, NewAccount, PAID_TEST_NEEDS_CONSENT,
-    TestBilling,
+    ProbeRefusal, TestBilling, probe_allowed,
 };
 pub use provider::{EventStream, ModelProvider, ProviderResult};
 pub use providers::{MockProvider, MockStep};
