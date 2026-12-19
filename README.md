@@ -3,7 +3,7 @@
   <img src="docs/assets/readme/banner-light.svg" width="100%">
 </picture>
 
-<img alt="Platform: Windows. Rust 1.100.1, edition 2024. Desktop: Tauri 2 + React 19. Status: early development. Private repository." src="docs/assets/readme/badges.svg" width="896">
+<img alt="Platform: Windows. Rust 1.100.1, edition 2024. Desktop: Tauri 2 + React 19. Status: early development. Public repository." src="docs/assets/readme/badges.svg" width="896">
 
 AmericanAI is a Windows desktop app where you own and run companies staffed by
 persistent AI employees: a CEO, managers and specialists with names, roles,
@@ -37,6 +37,7 @@ over to another model instead of starting again.
 | **Models are replaceable** | The router picks an account and model per request, falls back on failure, and fits context to a smaller window when it has to. |
 | **You hold the keys** | Tool permissions, approvals and the emergency stop are ordinary code outside the model. Approvals, reviews and the emergency stop are recorded in a hash-chained audit log you can verify. |
 | **Your data stays local** | One SQLite database in your data folder. API keys live in Windows Credential Manager and cannot be read back by the UI. |
+| **Eight languages** | English, Polish, Swedish, German, Spanish, French, Ukrainian and Portuguese (Brazil), chosen in Settings or on first run. The translations are machine-made and not yet reviewed by native speakers. |
 
 ## Around the app
 
@@ -153,9 +154,13 @@ several accounts per provider are allowed.
 
 | Kind | Providers | How you connect |
 |---|---|---|
-| Cloud APIs | Anthropic, OpenAI, Google Gemini, xAI, DeepSeek, Mistral, OpenRouter, Together, Fireworks, Groq, Perplexity, Cohere, Hugging Face | Your own **API key** for that provider |
-| Local servers | Ollama, LM Studio, llama.cpp, LocalAI, vLLM | Detected at their default local addresses; no key. Requests stay on your machine unless you point the account at another host |
+| Cloud APIs | Anthropic, OpenAI, Google Gemini, xAI, DeepSeek, Mistral, Together, Fireworks, Groq, Perplexity, Cohere, Hugging Face; in the working tree also Amazon Bedrock, Azure AI Foundry, IBM watsonx, NVIDIA NIM, AI21, Cerebras, DeepInfra, Novita, SambaNova, Hyperbolic, SiliconFlow, Baidu Qianfan, Alibaba Model Studio, Tencent Hunyuan, Z.ai, Moonshot, MiniMax, Baseten | Your own **API key** for that provider |
+| Gateways | OpenRouter; in the working tree also AI/ML API, Vercel AI Gateway, LiteLLM, Cloudflare Workers AI | Your key for the gateway |
+| Local servers | Ollama, LM Studio, llama.cpp, LocalAI, vLLM; in the working tree also Jan, GPT4All and a self-hosted NVIDIA NIM | At their default local addresses; no key. Requests stay on your machine unless you point the account at another host |
 | Other | Any OpenAI-compatible endpoint; an offline Mock provider for trying the app | Base URL (and key if the endpoint needs one) |
+
+That is 20 provider kinds committed and 45 in the working tree (being
+committed now).
 
 - **API keys, not chat subscriptions.** A consumer chat subscription is not API
   access unless the provider says so in writing (Mistral's Pro and Team plans
@@ -187,8 +192,8 @@ More: [Accounts and models](docs/user-guide/accounts-and-models.md),
 
 - **`apps/desktop`**: Tauri 2 + React + TypeScript. The Rust side is a thin
   command layer; a command parses arguments, calls one `AppCore` method and
-  maps the error. No shell, filesystem or HTTP plugins are installed (an updater
-  plugin is being added).
+  maps the error. No shell, filesystem or HTTP plugins are installed; the
+  only plugin is the updater (uncommitted).
 - **`aai-app`**: the composition root. It builds every service once and gives
   chat, runs and tools (and, in progress, automations) one shared
   emergency-stop flag.
@@ -214,7 +219,7 @@ with tests, no screen yet), **In progress** (being built, not merged yet),
 
 | Area | State | Notes |
 |---|---|---|
-| Accounts, models, local AI, usage and cost | In the app | 20 provider kinds; keys in Credential Manager |
+| Accounts, models, local AI, usage and cost | In the app | 20 provider kinds committed, 45 in the working tree; keys in Credential Manager |
 | Chat (AI Workspace) through the router | In the app | Falls back to another account when one is limited |
 | Companies, departments, employees, org chart | In the app | Templates, hiring, suspend, retire, change manager |
 | Tasks, task board, agents and run transcripts | In the app | Start and stop work, scheduler suggestions |
@@ -225,8 +230,12 @@ with tests, no screen yet), **In progress** (being built, not merged yet),
 | Employee toolkit: git worktrees, web research, memory, messages | Engine | Wired into the workforce; no Repositories or Development screen |
 | Bridge (multi-computer), Windows UI testing | Engine | Pairing, encrypted transport, leases; UI Automation |
 | Main assistant | Engine (screen in progress) | Engine committed with tests; screen and commands in progress |
-| Automations, MCP servers, skills, reports, backups, app lock, search, onboarding, resources overview, lessons, team map, Today panel | In progress | Screens and commands being built |
-| Code signing and signed auto-update | In progress | Being wired up; no certificate or update server set up, so builds are unsigned and updates are off. An unsigned NSIS installer builds today |
+| Automations, MCP servers, skills, reports, backups, search, onboarding, resources overview | In progress | The screens work in a build of the working tree; not committed yet |
+| App lock, lessons, team map, Today panel | In progress | Being built |
+| Eight languages | In progress | Machine translations; review by native speakers still to do |
+| Budgets, standing approvals, undo, scoped pause, model catalogue, staffing and fallback chains, job profiles, repository sync, CI watch, vendor app sign-in, Telegram, Discord presence, token saving | In progress | Built with tests, not connected to the app yet. The pause buttons show but do not hold work yet |
+| Auto-update | In progress | Signed updates from GitHub releases are configured; they start working with the first published release (none yet) |
+| Code signing | Not planned for now | Installers are unsigned, so Windows shows an "unknown publisher" warning |
 | Communication, Bridge Network, Repositories, Development, Testing, Knowledge Base, Marketplace screens | Planned | Shown as planned in the navigation |
 | Provider OAuth | Planned | Only where a provider officially supports it |
 
@@ -284,8 +293,9 @@ crate classes in [ARCHITECTURE.md](ARCHITECTURE.md#dependency-rule).
 
 ## Licence
 
-Proprietary (`license = "Proprietary"` in [Cargo.toml](Cargo.toml)). This is a
-private repository; all rights reserved by the owner. There is no separate
+Proprietary (`license = "Proprietary"` in [Cargo.toml](Cargo.toml)). The
+repository is public, but the code is not open source: all rights reserved by
+the owner. There is no separate
 LICENSE file. Report security issues
 directly to the repository owner (see [SECURITY.md](SECURITY.md)).
 
