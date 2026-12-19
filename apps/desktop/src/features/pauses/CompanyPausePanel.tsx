@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { activePauseFor, departmentHold, heldBecause, scopeText, splitHistory, type ScopeNames } from "@/lib/pauses";
 import { useOrgView } from "@/lib/queries";
+import { HeldWorkList } from "./HeldWorkList";
 import { PauseButton, PausedBadge } from "./PauseControls";
 import { useActivePauses, usePauseHistory } from "./usePauses";
 import "./pauses.css";
@@ -87,6 +88,7 @@ export function CompanyPausePanel({ company }: { company: Company }) {
             </section>
           )}
 
+          <HeldWorkList companyId={company.id} />
           <PauseHistory companyId={company.id} names={names} />
         </div>
       )}

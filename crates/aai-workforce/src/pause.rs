@@ -150,7 +150,7 @@ pub fn parked_by_pause(run: &Run) -> bool {
 }
 
 /// Ask `check` about `employee`, failing closed, and record the answer on `board`.
-pub(crate) async fn check_and_record(
+pub async fn check_and_record(
     check: &dyn PauseCheck,
     board: &PauseBoard,
     employee: EmployeeId,

@@ -3,12 +3,13 @@
 //! the signed-in session's actor; this layer records it in the audit trail and
 //! announces pauses as `WorkPaused` / `WorkResumed`.
 //!
-//! What a pause stops at run time (the worker and dispatcher checks) is a
-//! separate runtime hook (INTEGRATION_PLAN.md §2.6).
+//! At run time a pause holds work at pick-up and parks running work after its
+//! current step; resuming starts the held work again (aai-app `safety::pauses`).
 
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
+use aai_app::safety::HeldWork;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{Event, EventKind};
 use aai_org::{PauseReason, PauseRecord, PauseScope, QuietThresholds, SettingsChange, WakeRules};
@@ -36,7 +37,7 @@ pub async fn org_pause(
     reason: String,
 ) -> ApiResult<PauseRecord> {
     let actor = state.owner.current().await?.actor();
-    let record = state.core.org.pause(scope, &reason, &actor).await?;
+    let record = state.core.pause_work(scope, &reason, &actor).await?;
     state
         .core
         .record_change(
@@ -59,7 +60,10 @@ pub async fn org_resume(
 ) -> ApiResult<PauseRecord> {
     let actor = state.owner.current().await?.actor();
     let note = note.unwrap_or_default();
-    let record = state.core.org.resume(scope, &note, &actor).await?;
+    let (record, restarted) = state.core.resume_work(scope, &note, &actor).await?;
+    for r in restarted.iter().filter(|r| !r.started) {
+        tracing::info!(task = %r.task_id, reason = ?r.error, "held work was not started again after a resume");
+    }
     state
         .core
         .record_change(
@@ -72,6 +76,15 @@ pub async fn org_resume(
         .await;
     announce(&state, EventKind::WorkResumed, "Work was resumed", &record);
     Ok(record)
+}
+
+/// Work the pauses are holding right now (not started, left as it was).
+#[tauri::command]
+pub async fn work_held(
+    state: State<'_, AppState>,
+    company_id: Option<CompanyId>,
+) -> ApiResult<Vec<HeldWork>> {
+    Ok(state.core.work_held(company_id))
 }
 
 #[tauri::command]

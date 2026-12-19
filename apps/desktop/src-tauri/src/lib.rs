@@ -442,6 +442,7 @@ pub fn run() {
             commands::pauses::org_pause,
             commands::pauses::org_resume,
             commands::pauses::org_active_pauses,
+            commands::pauses::work_held,
             commands::pauses::org_paused_employees,
             commands::pauses::org_pause_history,
             commands::pauses::employee_wake_rules,

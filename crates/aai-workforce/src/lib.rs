@@ -57,8 +57,8 @@ pub use models::{
 };
 pub use org::{OrgStaff, model_policy};
 pub use pause::{
-    ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, describe as describe_pause,
-    parked_by_pause,
+    ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, check_and_record as check_pause,
+    describe as describe_pause, parked_by_pause,
 };
 pub use skill_tools::{
     IncludedSkill, RefusedSkill, SKILLS_BEGIN, SKILLS_END, SkillContext, SkillContextConfig,

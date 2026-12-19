@@ -39,4 +39,8 @@ export default {
   wasPaused: "Pausad {from} till {to}",
   resumeNote: "Vid återupptagning: {note}",
   showMore: "Visa fler",
+  heldWork: "Arbete som hålls",
+  heldWorkBody: "De här uppgifterna startades inte eftersom deras medarbetare är pausad. Inget har ändrats; när pausen hävs startar de igen.",
+  heldFailed: "Arbetet som hålls kunde inte läsas in",
+  heldCheckFailed: "Pauskontrollen misslyckades, så arbetet hölls för säkerhets skull",
 };

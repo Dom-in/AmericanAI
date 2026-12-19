@@ -302,6 +302,7 @@
     "allow-org-pause",
     "allow-org-resume",
     "allow-org-active-pauses",
+    "allow-work-held",
     "allow-org-paused-employees",
     "allow-org-pause-history",
     "allow-employee-wake-rules",

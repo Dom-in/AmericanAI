@@ -300,6 +300,7 @@ grants_hard_refused
 org_pause
 org_resume
 org_active_pauses
+work_held
 org_paused_employees
 org_pause_history
 employee_wake_rules

@@ -39,4 +39,8 @@ export default {
   wasPaused: "En pause du {from} au {to}",
   resumeNote: "À la reprise : {note}",
   showMore: "Afficher plus",
+  heldWork: "Travail en attente",
+  heldWorkBody: "Ces tâches n’ont pas démarré car leur employé est en pause. Rien n’a changé ; la reprise les relance.",
+  heldFailed: "Le travail en attente n’a pas pu être chargé",
+  heldCheckFailed: "La vérification de pause a échoué ; le travail a été retenu par prudence",
 };

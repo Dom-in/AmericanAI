@@ -39,4 +39,8 @@ export default {
   wasPaused: "Pausado de {from} a {to}",
   resumeNote: "Ao retomar: {note}",
   showMore: "Mostrar mais",
+  heldWork: "Trabalho em espera",
+  heldWorkBody: "Estas tarefas não começaram porque o funcionário está pausado. Nada mudou nelas; ao retomar, elas recomeçam.",
+  heldFailed: "Não foi possível carregar o trabalho em espera",
+  heldCheckFailed: "A verificação de pausa falhou, então o trabalho foi retido por segurança",
 };

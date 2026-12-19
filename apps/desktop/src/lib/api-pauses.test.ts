@@ -22,6 +22,8 @@ describe("pause commands", () => {
     expect(invoke).toHaveBeenLastCalledWith("org_paused_employees", { companyId: "c1" });
     await pausesApi.history("c1", 20);
     expect(invoke).toHaveBeenLastCalledWith("org_pause_history", { companyId: "c1", limit: 20 });
+    await pausesApi.held("c1");
+    expect(invoke).toHaveBeenLastCalledWith("work_held", { companyId: "c1" });
   });
 });
 
