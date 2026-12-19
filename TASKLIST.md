@@ -293,6 +293,22 @@ this is committed or wired to the app yet.
 
 Numbers in brackets are the rows of each document's recommendations table.
 
+## From the ruflo study (Dec 2026)
+
+Ideas from [RUFLO.md](docs/research/RUFLO.md) (section 4). Nothing is built.
+RF-02, RF-03 and RF-06 are proposed for v0.1.1.
+
+| ID | Title | Pri | Depends | Component | Status | Reachable | Acceptance criteria | Tests |
+|----|-------|-----|---------|-----------|--------|-----------|---------------------|-------|
+| RF-01 | Sequence rules for unattended runs | P1 | T-02 | aai-tools, aai-security | planned | - | Risky call after outside content, credential read then network call, dependency from a URL, write outside the workspace: notify by default, hold destructive ones; no argument values stored | Design note first |
+| RF-02 | Spending, network and destructive actions always ask | P1 | CR-02 | aai-security, aai-org | planned | - | Even under "Full access", unless a standing approval names that exact action; check current behaviour first | - |
+| RF-03 | MCP configuration scan in Check my setup | P2 | CR-07 | aai-checkup, aai-mcp | planned | - | Static findings per MCP server (shell command, unpinned package, secret in arguments, plain http), each with a safe fix | - |
+| RF-04 | Maintenance automation templates | P2 | CR-05 | aai-automation, aai-jobs | planned | - | Untested code, dependency audit, stale docs; each creates a task with evidence, never a direct change | - |
+| RF-05 | Compare two runs of a task | P3 | CR-12 | aai-runreport, desktop | planned | - | Model, steps, cost, result and review side by side | - |
+| RF-06 | Optional-integration contract | P2 | - | aai-presence, aai-extagent, aai-ownerlink, CI | planned | - | Each reports "unavailable: reason" instead of failing; a CI job builds and tests with them off | - |
+| RF-07 | AmericanAI as a local MCP server | P3 | - | new crate | planned | - | Off by default, local only; create a task, read status, list waiting approvals; approving stays in the app | - |
+| RF-08 | Employee memory in the company bundle | P3 | CR-09 | aai-bundle, aai-memory | planned | - | Opt-in, reviewed before import, never secrets | - |
+
 ## Owner's goals (Dec 2026)
 
 The owner's newer goals. Crate and screen names come from
