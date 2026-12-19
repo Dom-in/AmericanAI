@@ -4,12 +4,15 @@ account_add
 account_update
 account_remove
 account_reset_health
+connection_test_plan
+test_connection
 models_discover
 models_list
 model_add_manual
 model_set_overrides
 local_probe
 local_probe_all
+local_detect
 conversations_list
 conversation_create
 conversation_get

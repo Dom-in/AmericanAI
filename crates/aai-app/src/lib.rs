@@ -17,6 +17,7 @@ pub mod conversations;
 pub mod extensions;
 pub mod learning;
 pub mod local;
+pub mod local_detect;
 pub mod models;
 mod planner_adapters;
 pub mod planning;

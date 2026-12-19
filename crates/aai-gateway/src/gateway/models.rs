@@ -51,6 +51,16 @@ impl Gateway {
     /// some providers list models without checking the key, so a successful
     /// listing only marks the account healthy where the list needs the key.
     pub async fn discover_models(&self, id: AccountId) -> Result<DiscoveryReport, GatewayError> {
+        Ok(self.discover_models_listed(id).await?.0)
+    }
+
+    /// [`Gateway::discover_models`], also returning the listing it synced, so
+    /// the layer above can feed the very same listing to the model catalogue
+    /// (`aai-models`) without asking the provider twice.
+    pub async fn discover_models_listed(
+        &self,
+        id: AccountId,
+    ) -> Result<(DiscoveryReport, Vec<ModelInfo>), GatewayError> {
         let models = self.list_models(id).await?;
         let a = self.account(id).await?;
         self.inner.models.sync(id, &models).await?;
@@ -63,10 +73,11 @@ impl Gateway {
             ),
             json!({"account_id": id, "count": models.len()}),
         ));
-        Ok(DiscoveryReport {
+        let report = DiscoveryReport {
             account_id: id,
             models_found: models.len(),
-        })
+        };
+        Ok((report, models))
     }
 
     pub async fn add_manual_model(
