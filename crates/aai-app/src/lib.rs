@@ -45,6 +45,7 @@ pub mod repos;
 pub mod run_hooks;
 pub mod safety;
 pub mod staffing;
+pub mod undo_hooks;
 
 pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
 pub use analytics::{Bucket, UsagePoint};
@@ -391,6 +392,17 @@ impl AppCore {
             .with_offer_filter(Arc::new(mcp_tools.clone()))
             .with_grant_check(grant_check.clone()),
         );
+        // The undo store is built before the engine: run tools snapshot
+        // every file before they write it (see `undo_hooks`).
+        let data_dir = workspaces
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(std::env::temp_dir);
+        let undo = aai_undo::Undo::new(
+            &db,
+            aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
+        )
+        .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
         let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
@@ -409,7 +421,11 @@ impl AppCore {
             Arc::new(run_models),
             // A held tool call leaves its run WaitingForApproval; the engine
             // reads the owner's decision through `approval_resolution`.
-            run_tools.clone(),
+            Arc::new(undo_hooks::UndoTools::new(
+                run_tools.clone(),
+                undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
+                workspaces.clone(),
+            )),
             // Owner pauses park a run after its current step (see `safety::pauses`).
             pauses.control_after(work.control(emergency_stop.clone())),
             EngineConfig::default(),
@@ -419,15 +435,19 @@ impl AppCore {
         let directory = Arc::new(run_hooks::ContextDirectory::new(Arc::new(staff.clone())));
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             // Each activation gets the employee's granted skills, its current
-            // lessons, then its tool grants.
-            .with_preparer(Arc::new(
-                SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
-                    .with_registry(tools.clone())
-                    .wrapping(Arc::new(
-                        LearningPreparer::new(learning.clone(), engine.store().clone())
-                            .wrapping(run_tools),
-                    )),
-            ));
+            // lessons, then its tool grants; when it ends, the final state of
+            // the files it snapshotted is recorded.
+            .with_preparer(Arc::new(undo_hooks::UndoFinish::new(
+                Arc::new(
+                    SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
+                        .with_registry(tools.clone())
+                        .wrapping(Arc::new(
+                            LearningPreparer::new(learning.clone(), engine.store().clone())
+                                .wrapping(run_tools),
+                        )),
+                ),
+                undo.clone(),
+            )));
         let notifications = NotificationService::new(db.clone(), bus.clone());
         // Automations do real work through the same services, as the system.
         let automation_starter = automations::LateWorkStarter::default();
@@ -480,20 +500,11 @@ impl AppCore {
 
         // Integration services (INTEGRATION_PLAN.md §2). Each is built over the
         // same database; none starts work by itself.
-        let data_dir = workspaces
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(std::env::temp_dir);
         let catalog = aai_models::CatalogStore::new(db.pool().clone());
         let staffing = aai_staffing::StaffingService::new(&db);
         let jobs = aai_jobs::JobLibrary::new(&db);
         let grants = aai_security::GrantPolicy::new(security.clone())
             .with_app_data_dir(data_dir.to_string_lossy().into_owned());
-        let undo = aai_undo::Undo::new(
-            &db,
-            aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
-        )
-        .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
         let digest = aai_digest::DigestReader::new(&db);
         let bundle = aai_bundle::BundleServices::new(org.clone())
             .with_skills(skills.clone())

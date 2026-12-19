@@ -5,7 +5,12 @@ change list with diffs, conflict-aware restore (whole run or one file), and
 retention. No git; a small content-addressed store (SHA-256, `sha2` 0.11 as
 used elsewhere in the workspace) under a folder the caller passes in.
 
-**Status: Built and tested, not wired.** Tests: `cargo test -p aai-undo`
+**Status: wired (v0.1.1).** `aai-app/src/undo_hooks.rs` snapshots before
+`fs.write` / `fs.edit` / `fs.delete` / `fs.move` (run tools through
+`UndoTools`, approved calls through `AppCore::invoke_approved_guarded`;
+every file under a deleted or moved folder, at most 2000 per call) and
+calls `finish_run` when an activation ends (`UndoFinish`). Shell, cargo and
+git tools are not snapshotted. Tests: `cargo test -p aai-undo`
 (unit tests for the line diff in `src/diff.rs`; integration tests in
 `tests/it/`: paths, snapshot, restore, retention).
 

@@ -36,6 +36,7 @@ async fn recorded(state: &AppState, actor: &aai_security::Actor, records: &[Rest
                         "outcome": r.outcome,
                         "detail": r.detail,
                         "forced": r.forced,
+                        "replaced_hash": r.replaced_hash,
                     })),
             )
             .await;
