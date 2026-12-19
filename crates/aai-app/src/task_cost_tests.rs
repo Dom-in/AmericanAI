@@ -159,7 +159,12 @@ async fn a_priced_model_gets_a_range_and_an_unpriced_one_says_unknown() {
     let p = s.core.task_cost_preview(s.task).await.unwrap();
     let model = p.model.as_ref().expect("a model was picked");
     assert_eq!(model.account_id, account);
-    assert_eq!(p.pricing, Some(price(3.0, 15.0)));
+    // An override is the owner's price, and says so.
+    let set = Pricing {
+        source: InfoSource::User,
+        ..price(3.0, 15.0)
+    };
+    assert_eq!(p.pricing, Some(set));
     let range = p.cost.expect("priced");
     assert!(
         range.low_usd > 0.0 && range.high_usd > range.low_usd,
