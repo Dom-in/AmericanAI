@@ -94,6 +94,7 @@ impl MockProvider {
         let usage = Usage {
             input_tokens: Some(req.estimate_tokens()),
             output_tokens: Some(8),
+            ..Default::default()
         };
         match st.script.pop_front() {
             Some(MockStep::Respond(r)) => Ok(r),

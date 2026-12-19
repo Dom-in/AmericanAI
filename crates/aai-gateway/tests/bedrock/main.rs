@@ -55,7 +55,8 @@ async fn chat_round_trips_tool_use_and_usage() {
         r.usage,
         Usage {
             input_tokens: Some(20),
-            output_tokens: Some(9)
+            output_tokens: Some(9),
+            ..Default::default()
         }
     );
 
@@ -128,7 +129,8 @@ async fn stream_decodes_event_stream_frames() {
         response.usage,
         Usage {
             input_tokens: Some(5),
-            output_tokens: Some(3)
+            output_tokens: Some(3),
+            ..Default::default()
         }
     );
     assert_eq!(

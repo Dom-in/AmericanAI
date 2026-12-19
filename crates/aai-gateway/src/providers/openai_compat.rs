@@ -248,10 +248,17 @@ fn finish_reason(s: Option<&str>) -> StopReason {
     }
 }
 
+/// `prompt_tokens` already includes cached tokens. The cached part is
+/// `prompt_tokens_details.cached_tokens` (OpenAI and most compatible hosts)
+/// or `prompt_cache_hit_tokens` (DeepSeek). Neither reports cache writes.
 fn usage(u: &Value) -> Usage {
+    let n = |v: &Value| v.as_u64().map(|n| n.min(u32::MAX as u64) as u32);
     Usage {
-        input_tokens: u["prompt_tokens"].as_u64().map(|n| n as u32),
-        output_tokens: u["completion_tokens"].as_u64().map(|n| n as u32),
+        input_tokens: n(&u["prompt_tokens"]),
+        output_tokens: n(&u["completion_tokens"]),
+        cache_read_tokens: n(&u["prompt_tokens_details"]["cached_tokens"])
+            .or_else(|| n(&u["prompt_cache_hit_tokens"])),
+        cache_write_tokens: None,
     }
 }
 

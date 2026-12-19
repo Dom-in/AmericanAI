@@ -15,6 +15,7 @@ mod context;
 mod engine;
 mod handover;
 mod model;
+mod shaper;
 mod state;
 mod status;
 mod store;
@@ -26,6 +27,7 @@ pub use engine::{
 };
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
+pub use shaper::{NoShaping, RequestShaper};
 pub use state::{AgentIdentity, AwaitedApproval, ProgressNotes, Run, RunState};
 pub use status::AgentStatus;
 pub use store::{ExecutionStatus, RunStore, ToolExecution};

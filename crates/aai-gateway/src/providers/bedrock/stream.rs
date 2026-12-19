@@ -309,7 +309,8 @@ mod tests {
             response.usage,
             Usage {
                 input_tokens: Some(12),
-                output_tokens: Some(7)
+                output_tokens: Some(7),
+                ..Default::default()
             }
         );
         assert!(a.is_done() && a.finish().is_empty());

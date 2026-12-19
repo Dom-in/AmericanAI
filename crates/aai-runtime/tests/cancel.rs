@@ -77,6 +77,7 @@ impl ModelClient for Model {
             usage: Usage {
                 input_tokens: Some(1),
                 output_tokens: Some(1),
+                ..Default::default()
             },
         })
     }

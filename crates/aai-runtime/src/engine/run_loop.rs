@@ -106,8 +106,15 @@ impl Engine {
 
             // Make sure a model is serving the run.
             let tools = self.tool_specs(&run);
-            let estimate = build_request(&run, &transcript, tools.clone(), None, self.cfg.budget)
-                .0
+            // What the model sees; the stored transcript stays as it is.
+            let view = self.shaper.transcript(&run, &transcript);
+            let estimate = self
+                .shaper
+                .request(
+                    &run,
+                    &transcript,
+                    build_request(&run, &view, tools.clone(), None, self.cfg.budget).0,
+                )
                 .estimate_tokens();
             if run.state.current_model.is_none() {
                 match self
@@ -135,7 +142,8 @@ impl Engine {
                 None
             };
             let (req, _omitted) =
-                build_request(&run, &transcript, tools, handover.as_ref(), self.cfg.budget);
+                build_request(&run, &view, tools, handover.as_ref(), self.cfg.budget);
+            let req = self.shaper.request(&run, &transcript, req);
             let ctx = CallContext {
                 employee_id: Some(run.employee_id),
                 task_id: run.task_id,

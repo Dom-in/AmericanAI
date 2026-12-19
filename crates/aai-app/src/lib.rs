@@ -13,6 +13,7 @@ pub mod audit;
 pub mod automations;
 pub mod backups;
 pub mod chat;
+mod context_shaping;
 pub mod conversations;
 pub mod extensions;
 mod grant_check;
@@ -78,7 +79,7 @@ use aai_comms::{CommsService, NotificationService};
 use aai_core::{CoreError, CoreResult, Event, EventBus, EventKind};
 use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
 use aai_git::{DefaultProviderFactory, GitCli, GitService};
-use aai_mcp::{McpConfig, McpManager};
+use aai_mcp::McpManager;
 use aai_memory::MemoryService;
 use aai_org::OrgService;
 use aai_planner::{PlannerConfig, PlannerService};
@@ -349,7 +350,7 @@ impl AppCore {
             &db,
             bus.clone(),
             Arc::new(extensions::McpSecrets(secrets.clone())),
-            McpConfig::default(),
+            extensions::mcp_config(&db).await?,
         );
         let mcp_tools = McpToolset::new(mcp.clone());
         let mcp_registration = mcp_tools.register(&mut registry).await?;
@@ -431,7 +432,10 @@ impl AppCore {
             // Owner pauses park a run after its current step (see `safety::pauses`).
             pauses.control_after(work.control(emergency_stop.clone())),
             EngineConfig::default(),
-        );
+        )
+        .with_shaper(Arc::new(context_shaping::ContextShaper::new(
+            context_shaping::load_policy(&db).await?,
+        )));
         let staff = OrgStaff::new(org.clone());
         // Runs carry their employee in the model policy (see `run_hooks`).
         let directory = Arc::new(run_hooks::ContextDirectory::new(Arc::new(staff.clone())));

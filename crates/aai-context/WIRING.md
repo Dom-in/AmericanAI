@@ -3,7 +3,21 @@
 `aai-context` is a domain crate of pure functions over the gateway's neutral
 types. It makes no provider, model or storage calls. This note is for the
 owners of `aai-runtime` (which builds each request) and `aai-gateway` (which
-encodes it). Nothing here has been wired yet.
+encodes it).
+
+## Status (v0.1.1)
+
+Wired: `aai-runtime` has a `RequestShaper` hook (`Engine::with_shaper`);
+`aai-app` implements it in `src/context_shaping.rs` (policy from the
+`context.policy` setting): output truncation + `tools_fetch_output`,
+compaction with `DigestSummariser`, repeat-result notes through
+`ReadTracker`, `select_tools` + `tools_more`, `plan_cache`. The gateway owns
+`CacheCapability` / `BreakpointAt` (re-exported here), takes
+`ChatRequest::cache_breakpoints`, encodes Anthropic `cache_control`, and
+reports `Usage::cache_read_tokens` / `cache_write_tokens` (stored in
+`model_usage`, migration 0059). Not wired yet: output caps (step 6; the
+`ToolStep` cap of 2048 can cut tool-call arguments), a cheap-model
+summariser, and the savings report (step 8).
 
 ## Where the policy comes from
 

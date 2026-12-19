@@ -13,6 +13,7 @@ aai-router.workspace = true
 aai-org.workspace = true
 aai-tasks.workspace = true
 aai-runtime.workspace = true
+aai-context.workspace = true
 aai-tools.workspace = true
 aai-workforce.workspace = true
 aai-comms.workspace = true
