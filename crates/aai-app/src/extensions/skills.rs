@@ -170,7 +170,7 @@ impl AppCore {
         // Network hosts are what a package's skills may reach: only a person
         // grants them, never an agent or an automation, whatever its role.
         if !granted.network_hosts.is_empty() && !actor.is_human() {
-            let refused: CoreResult<()> = Err(CoreError::PermissionDenied(format!(
+            let refused: CoreResult<Package> = Err(CoreError::PermissionDenied(format!(
                 "only a person can grant a package network access ({})",
                 granted
                     .network_hosts
@@ -181,7 +181,7 @@ impl AppCore {
             )));
             self.audit_skill_failure(actor, &resource, "approve", &refused)
                 .await;
-            return Err(refused.unwrap_err());
+            return refused;
         }
         let approval = Approval {
             content_hash: content_hash.to_string(),
