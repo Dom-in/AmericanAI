@@ -96,9 +96,19 @@ pub mod retools {
     ];
 }
 
-/// Whether `id` names a tool that exists (built-in) or is being added by aai-retools.
+/// Role grants provided by aai-researchkit (the string is mirrored, not
+/// imported, as for [`retools`]).
+pub mod researchkit {
+    /// The task's research notebook: the seven `research.*` notebook tools
+    /// (`aai_researchkit::perm::RESEARCH_NOTEBOOK`).
+    pub const NOTEBOOK: &str = "research.notebook";
+
+    pub const ALL: &[&str] = &[NOTEBOOK];
+}
+
+/// Whether `id` names a tool that exists: built-in, aai-retools or aai-researchkit.
 pub fn is_known_tool(id: &str) -> bool {
-    builtin::ALL.contains(&id) || retools::ALL.contains(&id)
+    builtin::ALL.contains(&id) || retools::ALL.contains(&id) || researchkit::ALL.contains(&id)
 }
 
 /// Every tool id a profile may use, built-in first, for error messages and UIs.
@@ -106,6 +116,7 @@ pub fn known_tools() -> Vec<&'static str> {
     builtin::ALL
         .iter()
         .chain(retools::ALL.iter())
+        .chain(researchkit::ALL.iter())
         .copied()
         .collect()
 }

@@ -38,6 +38,7 @@ mod strings;
 pub use external::{ExternalTool, detect_external_tools};
 pub use strings::{StringClass, classify};
 
+use aai_core::id::{CompanyId, TaskId};
 use aai_tools::{Tool, ToolError, ToolRegistry};
 use guard::Guard;
 use std::path::PathBuf;
@@ -77,6 +78,21 @@ impl Default for ReLimits {
     }
 }
 
+/// The owner's recorded authorisation for analysing files, checked in code
+/// for every file a `re.*` tool opens. The app implements it with
+/// `aai_jobs::AuthorisationGate::check_target` (this crate does not depend on
+/// aai-jobs). `target` is the workspace-relative path with forward slashes.
+/// An `Err` carries the reason the model is shown; the file is not opened.
+#[async_trait::async_trait]
+pub trait TargetAuthoriser: Send + Sync {
+    async fn authorise(
+        &self,
+        company: Option<CompanyId>,
+        task: Option<TaskId>,
+        target: &str,
+    ) -> Result<(), String>;
+}
+
 /// Register the reverse-engineering tools.
 ///
 /// `roots` are the directories the tools may read from, typically the
@@ -105,7 +121,30 @@ pub fn register_re_tools_with(
             "ReLimits.max_file_bytes must be greater than zero".into(),
         ));
     }
-    let guard = Guard::new(roots, limits)?;
+    register(registry, Guard::new(roots, limits)?)
+}
+
+/// [`register_re_tools_with`], and every file a tool opens must also pass
+/// `authoriser` (the owner's recorded purpose and file list for the run's
+/// task). This is what the app registers.
+pub fn register_re_tools_authorised(
+    registry: &mut ToolRegistry,
+    roots: &[PathBuf],
+    limits: ReLimits,
+    authoriser: Arc<dyn TargetAuthoriser>,
+) -> Result<Vec<String>, ToolError> {
+    if limits.max_file_bytes == 0 {
+        return Err(ToolError::Registration(
+            "ReLimits.max_file_bytes must be greater than zero".into(),
+        ));
+    }
+    register(
+        registry,
+        Guard::new(roots, limits)?.with_authoriser(authoriser),
+    )
+}
+
+fn register(registry: &mut ToolRegistry, guard: Guard) -> Result<Vec<String>, ToolError> {
     let tools: Vec<Arc<dyn Tool>> = vec![
         Arc::new(identify::ReIdentify::new(guard.clone())),
         Arc::new(headers::ReHeaders::new(guard.clone())),
