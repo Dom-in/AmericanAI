@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-quiet-runs"
+description = "Enables the company_quiet_runs command without any pre-configured scope."
+commands.allow = ["company_quiet_runs"]
+
+[[permission]]
+identifier = "deny-company-quiet-runs"
+description = "Denies the company_quiet_runs command without any pre-configured scope."
+commands.deny = ["company_quiet_runs"]

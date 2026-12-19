@@ -24,6 +24,17 @@ describe("pause commands", () => {
     expect(invoke).toHaveBeenLastCalledWith("org_pause_history", { companyId: "c1", limit: 20 });
     await pausesApi.held("c1");
     expect(invoke).toHaveBeenLastCalledWith("work_held", { companyId: "c1" });
+    const rules = { timer_enabled: true, timer_interval_minutes: 60, cooldown_seconds: 30, max_concurrent_runs: 1 };
+    await pausesApi.wakeRules("e-ada");
+    expect(invoke).toHaveBeenLastCalledWith("employee_wake_rules", { employeeId: "e-ada" });
+    await pausesApi.setWakeRules("e-ada", rules);
+    expect(invoke).toHaveBeenLastCalledWith("employee_wake_rules_set", { employeeId: "e-ada", rules });
+    await pausesApi.quietThresholds("c1");
+    expect(invoke).toHaveBeenLastCalledWith("company_quiet_thresholds", { companyId: "c1" });
+    await pausesApi.setQuietThresholds("c1", { amber_minutes: 5, red_minutes: 15 });
+    expect(invoke).toHaveBeenLastCalledWith("company_quiet_thresholds_set", { companyId: "c1", thresholds: { amber_minutes: 5, red_minutes: 15 } });
+    await pausesApi.quietRuns("c1");
+    expect(invoke).toHaveBeenLastCalledWith("company_quiet_runs", { companyId: "c1" });
   });
 });
 

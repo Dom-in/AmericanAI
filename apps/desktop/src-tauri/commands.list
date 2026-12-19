@@ -314,6 +314,7 @@ employee_wake_rules
 employee_wake_rules_set
 company_quiet_thresholds
 company_quiet_thresholds_set
+company_quiet_runs
 # automation health
 automation_health_summary
 automation_health

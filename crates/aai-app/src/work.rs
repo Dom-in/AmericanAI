@@ -107,6 +107,10 @@ struct Inner {
     last_resource_fingerprint: Option<String>,
     /// Work held at pick-up by an owner pause, until it starts.
     held: HashMap<TaskId, crate::safety::HeldWork>,
+    /// When each employee's last worker ended, for the wake cooldown.
+    last_ended: HashMap<EmployeeId, DateTime<Utc>>,
+    /// When each employee's wake timer last fired.
+    timer_wakes: HashMap<EmployeeId, DateTime<Utc>>,
 }
 
 /// Shared, in-memory state of the work layer. Never held across an await.
@@ -150,6 +154,20 @@ impl WorkState {
         out
     }
 
+    /// When the employee's last worker ended, if one ended since startup.
+    pub(crate) fn last_ended(&self, employee: EmployeeId) -> Option<DateTime<Utc>> {
+        self.lock().last_ended.get(&employee).copied()
+    }
+
+    /// When the employee's wake timer last fired, if it has since startup.
+    pub(crate) fn last_timer_wake(&self, employee: EmployeeId) -> Option<DateTime<Utc>> {
+        self.lock().timer_wakes.get(&employee).copied()
+    }
+
+    pub(crate) fn note_timer_wake(&self, employee: EmployeeId, at: DateTime<Utc>) {
+        self.lock().timer_wakes.insert(employee, at);
+    }
+
     /// The engine's pause switch: the global emergency stop, or an owner's stop of this run.
     pub(crate) fn control(&self, emergency_stop: Arc<AtomicBool>) -> Arc<dyn RunControl> {
         let state = self.clone();
@@ -174,7 +192,10 @@ struct WorkerGuard {
 
 impl Drop for WorkerGuard {
     fn drop(&mut self) {
-        self.state.lock().running.remove(&self.task);
+        let mut inner = self.state.lock();
+        if let Some(e) = inner.running.remove(&self.task).and_then(|w| w.employee_id) {
+            inner.last_ended.insert(e, aai_core::now());
+        }
     }
 }
 
@@ -230,7 +251,8 @@ impl AppCore {
     ///
     /// Returns once the worker is registered. Refused while the emergency stop
     /// is engaged, when the task already has a worker, when its assignee is
-    /// already working on something else or held by an owner pause (see
+    /// working on as many tasks as their wake rules allow (one by default) or
+    /// held by an owner pause (see
     /// [`crate::safety::pauses`]), and when the company is at its
     /// concurrent-work limit.
     pub async fn start_task_work(&self, task_id: TaskId) -> CoreResult<ActiveWork> {
@@ -255,6 +277,7 @@ impl AppCore {
             .await?
             .policy
             .max_concurrent_working as usize;
+        let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
         self.hold_if_paused(&task, assignee).await?;
         self.apply_scripted_mock().await;
 
@@ -274,15 +297,23 @@ impl AppCore {
                     task.title
                 )));
             }
-            if let Some(other) = inner
+            let mine: Vec<&ActiveWork> = inner
                 .running
                 .values()
-                .find(|w| w.employee_id == Some(assignee))
-            {
-                return Err(CoreError::Conflict(format!(
-                    "the assignee is already working on \"{}\"; an employee works on one task at a time",
-                    other.task_title
-                )));
+                .filter(|w| w.employee_id == Some(assignee))
+                .collect();
+            if mine.len() >= at_once {
+                return Err(CoreError::Conflict(if at_once == 1 {
+                    format!(
+                        "the assignee is already working on \"{}\"; an employee works on one task at a time",
+                        mine[0].task_title
+                    )
+                } else {
+                    format!(
+                        "the assignee is already working on {} tasks, the most their wake rules allow at once",
+                        mine.len()
+                    )
+                }));
             }
             let in_company = inner
                 .running

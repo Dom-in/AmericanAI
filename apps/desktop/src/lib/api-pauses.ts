@@ -58,6 +58,49 @@ export interface HeldWork {
   since: IsoDateTime;
 }
 
+/** aai-org `WakeRules`: when an employee starts work by themselves (defaults when never set). */
+export interface WakeRules {
+  /** Off by default. When on, the employee's oldest assigned task is started every interval. */
+  timer_enabled: boolean;
+  timer_interval_minutes: number;
+  /** Rest after a run ends before a timer wake starts the next. */
+  cooldown_seconds: number;
+  max_concurrent_runs: number;
+}
+
+/** aai-org `QuietThresholds`: minutes without progress before a run shows amber, then red. */
+export interface QuietThresholds {
+  amber_minutes: number;
+  red_minutes: number;
+}
+
+export type QuietLevel = "normal" | "amber" | "red";
+
+/** aai-app `QuietRun`: one task being worked on and its last progress. */
+export interface QuietRun {
+  task_id: TaskId;
+  task_title: string;
+  employee_id: EmployeeId | null;
+  run_id: string | null;
+  last_progress: IsoDateTime;
+  level: QuietLevel;
+}
+
+/** aai-app `QuietRuns`. Display only: nothing stops, retries or reassigns a run because of its level. */
+export interface QuietRuns {
+  thresholds: QuietThresholds;
+  evaluated_at: IsoDateTime;
+  runs: QuietRun[];
+}
+
+/** aai-org `SettingsChange`: an owner change of wake rules or thresholds (audited). */
+export interface SettingsChange<T> {
+  before: T;
+  after: T;
+  by: ActingHuman;
+  at: IsoDateTime;
+}
+
 export const pausesApi = {
   /** Work held by a pause right now (left as it was; started again on resume). */
   held: (companyId: CompanyId | null) => call<HeldWork[]>("work_held", { companyId }),
@@ -70,4 +113,12 @@ export const pausesApi = {
   pausedEmployees: (companyId: CompanyId) => call<Record<EmployeeId, PauseReason>>("org_paused_employees", { companyId }),
   /** Newest first; `limit` is capped at `MAX_PAUSE_HISTORY` by the backend. */
   history: (companyId: CompanyId, limit: number) => call<PauseRecord[]>("org_pause_history", { companyId, limit }),
+  wakeRules: (employeeId: EmployeeId) => call<WakeRules>("employee_wake_rules", { employeeId }),
+  /** Audited; only a signed-in person. Refused (`Invalid`) outside the bounds in `lib/wake-quiet.ts`. */
+  setWakeRules: (employeeId: EmployeeId, rules: WakeRules) => call<SettingsChange<WakeRules>>("employee_wake_rules_set", { employeeId, rules }),
+  quietThresholds: (companyId: CompanyId) => call<QuietThresholds>("company_quiet_thresholds", { companyId }),
+  /** Audited; only a signed-in person. Requires `1 <= amber < red <= 1440`. */
+  setQuietThresholds: (companyId: CompanyId, thresholds: QuietThresholds) => call<SettingsChange<QuietThresholds>>("company_quiet_thresholds_set", { companyId, thresholds }),
+  /** Running work of the company with its quiet level, quietest first. */
+  quietRuns: (companyId: CompanyId) => call<QuietRuns>("company_quiet_runs", { companyId }),
 };

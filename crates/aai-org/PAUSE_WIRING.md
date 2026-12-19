@@ -121,6 +121,12 @@ Worker use (pure functions in `aai_org::wake`):
 4. The timer itself (scheduling `Timer` requests every N minutes for employees
    with `timer_enabled`) lives in the worker or `aai-automation`.
 
+Wired in `aai-app/src/safety/wakes.rs`: `start_task_work` allows
+`max_concurrent_runs` tasks per employee; the background tick
+(`AppCore::wake_pass`, every 60 s) fires due timers through `coalesce_wakes`
+and `admit`; the cooldown applies to timer wakes only, not to starts the owner
+asks for.
+
 UI: Employee page > Settings: "Wake on a timer" toggle (off) with interval,
 "Rest between runs" (seconds), "Runs at the same time" (1-8). A short note:
 "Mentions never wake an employee; they read them on their next run."
@@ -141,6 +147,10 @@ tool-result timestamp from `aai-runtime`. Show the badge on Activity and on
 the employee card ("No progress for 17 min"), re-evaluated on a client timer;
 the views in `aai-app/src/views.rs` can include the level computed server-side
 with the company's thresholds.
+
+Wired in `aai-app/src/safety/quiet.rs` (`AppCore::quiet_runs`, command
+`company_quiet_runs`), shown with the thresholds form in the company's Pauses
+panel. Nothing reads the level except the screen.
 
 ## Test DB caveat
 

@@ -316,6 +316,7 @@
     "allow-employee-wake-rules-set",
     "allow-company-quiet-thresholds",
     "allow-company-quiet-thresholds-set",
+    "allow-company-quiet-runs",
     "allow-automation-health-summary",
     "allow-automation-health",
     "allow-automation-incidents",
