@@ -88,6 +88,13 @@ impl Engine {
                 }
             }
 
+            // Every call of the step has its result: the loop breaker's note,
+            // if one is due, can go in now (then the transcript is read again).
+            if run.state.loop_guard.note_due.is_some() {
+                self.flush_loop_note(&mut run).await?;
+                continue;
+            }
+
             if run.state.steps >= self.cfg.max_steps {
                 let reason = format!(
                     "step limit of {} reached without completing",

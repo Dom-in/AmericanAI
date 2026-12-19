@@ -34,9 +34,12 @@ use std::time::Duration;
 
 mod approval;
 mod calls;
+mod loops;
 mod recovery;
 mod run_loop;
 mod transitions;
+
+pub use loops::{LoopGuardConfig, LoopGuardState};
 
 #[derive(Debug, Clone, Copy)]
 pub struct EngineConfig {
@@ -45,6 +48,9 @@ pub struct EngineConfig {
     /// Model switches allowed within one call to `run` before giving up and waiting.
     pub max_switches_per_activation: u32,
     pub budget: ContextBudget,
+    /// Runaway protection: when repeated identical tool calls earn a note,
+    /// and when they park the run.
+    pub loop_guard: LoopGuardConfig,
 }
 
 impl Default for EngineConfig {
@@ -53,6 +59,7 @@ impl Default for EngineConfig {
             max_steps: 60,
             max_switches_per_activation: 8,
             budget: ContextBudget::default(),
+            loop_guard: LoopGuardConfig::default(),
         }
     }
 }

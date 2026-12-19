@@ -56,10 +56,17 @@ pub enum EventKind {
     AgentModelSwitched,
     /// An interrupted run was found at startup and prepared for safe resumption.
     AgentRecovered,
+    /// The runtime saw a run repeat the same tool call with the same result:
+    /// payload `stage` is `warned` (a note was added to the conversation) or
+    /// `parked` (the run was blocked for a person to look at).
+    AgentLoopDetected,
     ManagerReassigned,
     // Work management
     TaskUpdated,
     TaskCommented,
+    /// A task reached its company's re-delegation cap and was handed to the
+    /// owner instead of being passed on again.
+    TaskDelegationCapped,
     MilestoneCreated,
     MilestoneReached,
     // Automation

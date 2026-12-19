@@ -140,6 +140,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   // Also carries "work ended" and approval decisions (payload `change`).
   task_updated: [...TASK_CHANGE, K.approvals],
   task_commented: [K.tasks],
+  // A task bounced too often is blocked and handed to the owner.
+  task_delegation_capped: TASK_CHANGE,
   milestone_created: [K.tasks],
   milestone_reached: [K.tasks],
   agent_started: RUN_CHANGE,
@@ -154,6 +156,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   agent_handover: RUN_CHANGE,
   agent_model_switched: RUN_CHANGE,
   agent_recovered: RUN_CHANGE,
+  // The loop breaker warns first, then parks the run as blocked.
+  agent_loop_detected: RUN_CHANGE,
   account_connected: [K.accounts, K.localProbes],
   account_updated: [K.accounts, K.models, K.localProbes],
   // Removing an account cascades to its models.

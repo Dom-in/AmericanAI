@@ -189,6 +189,8 @@ struct Tools {
     /// When set, `write_file` never returns (simulates a crash mid-operation).
     hang_writes: AtomicBool,
     hung: AtomicUsize,
+    /// When set, `read_file` is exempt from the loop breaker (a polling tool).
+    reads_exempt: AtomicBool,
 }
 
 impl Tools {
@@ -219,6 +221,9 @@ impl ToolExecutor for Tools {
             "write_file" => ToolEffect::Write,
             _ => ToolEffect::External,
         }
+    }
+    fn repeat_exempt(&self, tool: &str) -> bool {
+        tool == "read_file" && self.reads_exempt.load(Ordering::SeqCst)
     }
     async fn execute(&self, _run: &Run, tool: &str, arguments: &Value) -> ToolOutput {
         if tool == "write_file" && self.hang_writes.load(Ordering::SeqCst) {
@@ -326,6 +331,7 @@ fn kinds(rx: &mut tokio::sync::broadcast::Receiver<aai_core::Event>) -> Vec<Even
 }
 
 mod control;
+mod loops;
 mod providers;
 mod recovery;
 mod waiting;
