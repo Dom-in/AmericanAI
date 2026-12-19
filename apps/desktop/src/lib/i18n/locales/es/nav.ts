@@ -92,4 +92,8 @@ export default {
   "area.permissions.description": "Permisos permanentes que tienen tus empleados, cómo revocarlos, y las acciones que ningún permiso puede permitir nunca.",
   "area.checkup.label": "Revisión del sistema",
   "area.checkup.description": "Revisa tu configuración en busca de ajustes arriesgados, copias antiguas, trabajo atascado y otros problemas, con una corrección cuando se conoce.",
+  "area.modelCatalog.label": "Catálogo de modelos",
+  "area.modelCatalog.description": "Todos los modelos que ofrecen tus proveedores: búsqueda y filtros, precios y niveles de acceso con sus fuentes, favoritos, límites y modelos añadidos a mano.",
+  "area.providers.label": "Panel de proveedores",
+  "area.providers.description": "Cada proveedor, agregador y entorno local por grupo: conexiones por clave, inicio de sesión o servidor local, estado, coste de la prueba, topes de gasto y límites por modelo.",
 };

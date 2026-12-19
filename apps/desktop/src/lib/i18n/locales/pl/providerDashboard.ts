@@ -232,4 +232,8 @@ export default {
   whatDocumented: "Co dokumentuje dostawca",
   keyCleared: "Dla bezpieczeństwa pole klucza zostało wyczyszczone; wpisz klucz ponownie.",
   noApp: "Ten dostawca nie ma aplikacji do logowania.",
+  "adapter.notFound": "To połączenie już nie istnieje. Odśwież stronę.",
+  "adapter.noVendorApp": "AmericanAI nie zna aplikacji tego dostawcy.",
+  "adapter.modelNotFound": "Model {model} nie jest wymieniony dla tego konta.",
+  "adapter.paidTestNotSent": "Nie wysłano: ten dostawca nalicza opłatę za test (żądanie z 1 tokenem). Uruchom go w karcie Agenci, która najpierw zapyta.",
 };

@@ -232,4 +232,8 @@ export default {
   whatDocumented: "What the provider documents",
   keyCleared: "For safety the key field was cleared; type the key again.",
   noApp: "This vendor has no app to sign in with.",
+  "adapter.notFound": "This connection no longer exists. Reload the page.",
+  "adapter.noVendorApp": "This vendor's app is not known to AmericanAI.",
+  "adapter.modelNotFound": "Model {model} is not listed for this account.",
+  "adapter.paidTestNotSent": "Not sent: this provider bills the test (a 1-token request). Run it in the Agents tab, which asks you first.",
 };

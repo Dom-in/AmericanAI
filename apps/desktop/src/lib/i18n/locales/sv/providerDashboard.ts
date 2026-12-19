@@ -232,4 +232,8 @@ export default {
   whatDocumented: "Vad leverantören dokumenterar",
   keyCleared: "Av säkerhetsskäl rensades nyckelfältet; skriv nyckeln igen.",
   noApp: "Den här leverantören har ingen app att logga in med.",
+  "adapter.notFound": "Den här anslutningen finns inte längre. Ladda om sidan.",
+  "adapter.noVendorApp": "AmericanAI känner inte till den här leverantörens app.",
+  "adapter.modelNotFound": "Modellen {model} finns inte listad för det här kontot.",
+  "adapter.paidTestNotSent": "Inte skickat: den här leverantören tar betalt för testet (en begäran med 1 token). Kör det under fliken Agenter, som frågar dig först.",
 };

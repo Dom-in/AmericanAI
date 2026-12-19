@@ -145,9 +145,13 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Spending and token caps per company and employee, this period's use against each, and the warnings and stops they raised.", keywords: "budget caps spend cost limit incidents money tokens" },
   { id: "models", path: "/models", label: "AI Models", icon: Bot, hub: "resources", status: "live", phase: 1,
     description: "The live model registry across every account: capabilities, context, pricing and your overrides.", keywords: "registry pricing capabilities" },
+  { id: "modelCatalog", path: "/models/catalog", label: "Model catalogue", icon: Bot, hub: "resources", status: "live", phase: 1,
+    description: "Every model your providers offer: search and filters, prices and access tiers with their sources, favourites, limits and models added by hand.", keywords: "catalog catalogue models search filter price free tier favourites limits refresh" },
   // The user's "Agents" tab. The run pages keep /agents (labelled "Runs"); /accounts redirects here (INTEGRATION_PLAN.md §5).
   { id: "connections", path: "/connections", label: "Agents", icon: KeyRound, hub: "resources", status: "live", phase: 1,
     description: "Provider accounts and API keys, their health, priority and limits.", keywords: "providers api keys subscription sign in claude gemini antigravity deepseek mistral anthropic openai accounts" },
+  { id: "providers", path: "/providers", label: "Provider dashboard", icon: KeyRound, hub: "resources", status: "live", phase: 1,
+    description: "Every vendor, aggregator and local runtime by group: connections by key, sign-in or local server, health, test cost, spending caps and per-model limits.", keywords: "provider dashboard vendors aggregators connections sign in subscription spending cap health" },
   { id: "local", path: "/local", label: "Local AI", icon: Cpu, hub: "resources", status: "live", phase: 1,
     description: "Model servers on this machine: Ollama, LM Studio, llama.cpp, LocalAI and vLLM.", keywords: "ollama lm studio llama.cpp offline" },
   { id: "mcp", path: "/mcp", label: "MCP Servers", icon: Plug, hub: "resources", status: "live", phase: 5,

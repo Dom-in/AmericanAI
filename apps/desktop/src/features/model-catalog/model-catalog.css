@@ -42,6 +42,45 @@
   color: var(--text-muted);
 }
 
+/* What the last refresh could not store (RefreshReport.tsx). */
+.mc-refresh-report {
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  font-size: var(--t-13);
+}
+.mc-refresh-report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.mc-refresh-report-close {
+  display: inline-flex;
+  padding: var(--s1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.mc-refresh-report-close:hover {
+  color: var(--text);
+}
+.mc-refresh-report p {
+  margin: var(--s1) 0 0;
+  color: var(--text-muted);
+}
+.mc-refresh-report ul {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s5);
+}
+.mc-refresh-report-scope {
+  font-weight: var(--w-medium);
+}
+
 /* ---- Filters ---------------------------------------------------------------- */
 
 .mc-filters {

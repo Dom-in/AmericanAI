@@ -4,13 +4,15 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CapabilityRow, HealthStatusMark } from "@/components/domain";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@/components/ui";
-import { api, toAppError, type LocalProbe, type ModelEntry, type ProviderDescriptor } from "@/lib/api";
+import { api, toAppError, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
+import { localDetectApi, type LocalFinding } from "@/lib/api-local-detect";
 import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
-import { formatBytes, formatContext, formatLatency, formatRelative } from "@/lib/format";
-import { useAccounts, useCatalog, useLocalProbes, useModels } from "@/lib/queries";
+import { formatBytes, formatContext, formatRelative } from "@/lib/format";
+import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { canAdd, findingsFor, findingText, findingTone, otherFindings } from "./detect";
 
 /** Read an optional string field from a provider's free-form model details. */
 function detail(details: unknown, key: string): string | null {
@@ -19,52 +21,120 @@ function detail(details: unknown, key: string): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
+/** Detection runs only when the owner presses Detect (LOCAL_DETECTION.md rule 10). */
+type Detection = { status: "idle" } | { status: "running" } | { status: "done"; findings: LocalFinding[] } | { status: "error"; error: unknown };
+
+/** The detection column of one server row. Exported for tests. */
+export function DetectionCell({ detection, findings }: { detection: Detection; findings: LocalFinding[] }) {
+  if (detection.status === "running") return <Status tone="neutral">{tt("local.probing")}</Status>;
+  if (detection.status !== "done") return <Status tone="neutral">{tt("local.notProbed")}</Status>;
+  if (findings.length === 0) return <Status tone="neutral">{tt("local.notDetected")}</Status>;
+  return (
+    <div className="cell-stack">
+      {findings.map((f) => (
+        <div key={f.port} className="cell-stack">
+          <Status tone={findingTone(f)}>{findingText(f)}</Status>
+          <small className="mono selectable">{f.base_url}</small>
+          {f.loaded != null && <small>{tt("local.loadedCount", { count: f.loaded })}</small>}
+          {f.models.length > 0 && (
+            <small className="truncate selectable" title={f.models.join(", ")}>
+              {f.models.slice(0, 3).join(", ")}
+              {f.models.length > 3 ? ` ${tt("local.andMore", { count: f.models.length - 3 })}` : ""}
+            </small>
+          )}
+          {f.state.state === "needs_key" && (
+            <small>
+              {tt("local.needsKeyHint")} <Link to="/connections?add=1">{tt("nav.area.connections.label")}</Link>.
+            </small>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LocalPage() {
   const client = useQueryClient();
   const catalog = useCatalog();
   const accounts = useAccounts();
   const models = useModels();
-  const probes = useLocalProbes();
+  const [detection, setDetection] = useState<Detection>({ status: "idle" });
   const [adding, setAdding] = useState<string | null>(null);
+  const [addedUrls, setAddedUrls] = useState<ReadonlySet<string>>(new Set());
 
   const servers = useMemo(() => (catalog.data ?? []).filter((d) => d.local && d.protocol !== "mock"), [catalog.data]);
   const localAccounts = (accounts.data ?? []).filter((a) => servers.some((d) => d.kind === a.provider));
   const localModels = (models.data ?? []).filter((m) => m.local && m.provider !== "mock");
-  const probeOf = (d: ProviderDescriptor): LocalProbe | undefined => probes.data?.find((p) => p.provider === d.kind);
-  const nameOf = (kind: string) => servers.find((d) => d.kind === kind)?.name ?? kind;
+  const findings = detection.status === "done" ? detection.findings : [];
+  const others = otherFindings(servers, findings);
+  const nameOf = (kind: string) => (catalog.data ?? []).find((d) => d.kind === kind)?.name ?? kind;
 
-  const detect = () => void client.invalidateQueries({ queryKey: queryKeys.localProbes });
-
-  /** Create an account for a detected server and list its models. */
-  const addDetected = async (d: ProviderDescriptor) => {
-    setAdding(d.kind);
+  const detect = async () => {
+    setDetection({ status: "running" });
     try {
-      const account = await api.accountAdd({ provider: d.kind, display_name: d.name });
+      setDetection({ status: "done", findings: await localDetectApi.detect() });
+    } catch (error) {
+      setDetection({ status: "error", error });
+    }
+  };
+
+  /** Create an account at a detected server's address and list its models. */
+  const addFinding = async (f: LocalFinding) => {
+    if (!f.provider) return;
+    const name = f.provider === "custom" ? tt("local.customName", { port: f.port }) : nameOf(f.provider);
+    setAdding(f.base_url);
+    try {
+      const account = await api.accountAdd({ provider: f.provider, display_name: name, base_url: f.base_url });
+      setAddedUrls((s) => new Set(s).add(f.base_url));
+      void client.invalidateQueries({ queryKey: queryKeys.accounts });
       try {
         const report = await api.modelsDiscover(account.id);
-        toast("success", tt("local.connected", { name: d.name }), tt("local.modelsListed", { count: report.models_found }));
+        toast("success", tt("local.connected", { name }), tt("local.modelsListed", { count: report.models_found }));
       } catch (e) {
         const err = toAppError(e);
-        toast("error", tt("local.addedListFailed", { name: d.name }), `${failureCopy(err.providerKind).title}: ${err.message}`);
+        toast("error", tt("local.addedListFailed", { name }), `${failureCopy(err.providerKind).title}: ${err.message}`);
       }
     } catch (e) {
-      toast("error", tt("local.addFailed", { name: d.name }), toAppError(e).message);
+      toast("error", tt("local.addFailed", { name }), toAppError(e).message);
     } finally {
       setAdding(null);
     }
   };
+
+  const addButtons = (list: LocalFinding[]) =>
+    list
+      .filter((f) => canAdd(f, addedUrls))
+      .map((f) => (
+        <Button key={f.port} size="sm" variant="primary" icon={Plus} onClick={() => void addFinding(f)} busy={adding === f.base_url}>
+          {list.length > 1 ? tt("local.addPort", { port: f.port }) : tt("local.add")}
+        </Button>
+      ));
+
+  const ownAccounts = (own: ProviderAccount[]) =>
+    own.length === 0 ? (
+      <span className="faint">{tt("local.notAdded")}</span>
+    ) : (
+      <div className="cell-stack">
+        {own.map((a) => (
+          <span key={a.id} className="local-account">
+            <span className="truncate">{a.display_name}</span>
+            <HealthStatusMark account={a} />
+          </span>
+        ))}
+      </div>
+    );
 
   return (
     <Page
       title={tt("local.title")}
       description={tt("local.description")}
       actions={
-        <Button variant="primary" icon={Radar} onClick={detect} busy={probes.isFetching}>
+        <Button variant="primary" icon={Radar} onClick={() => void detect()} busy={detection.status === "running"}>
           {tt("local.detect")}
         </Button>
       }
     >
-      {probes.error && <ErrorState error={probes.error} title={tt("local.detectFailed")} onRetry={detect} />}
+      {detection.status === "error" && <ErrorState error={detection.error} title={tt("local.detectFailed")} onRetry={() => void detect()} />}
 
       <Panel title={tt("local.servers")} flush>
         {catalog.isPending ? (
@@ -83,10 +153,8 @@ export function LocalPage() {
               </tr>
             </thead>
             <tbody>
-              {servers.map((d) => {
-                const probe = probeOf(d);
-                const own = localAccounts.filter((a) => a.provider === d.kind);
-                const shared = probe?.shares_default_url_with ?? [];
+              {servers.map((d: ProviderDescriptor) => {
+                const mine = findingsFor(d, findings);
                 return (
                   <tr key={d.kind}>
                     <td>
@@ -99,52 +167,11 @@ export function LocalPage() {
                       <span className="mono selectable">{d.default_base_url}</span>
                     </td>
                     <td>
-                      <div className="cell-stack">
-                        {probes.isFetching ? (
-                          <Status tone="neutral">{tt("local.probing")}</Status>
-                        ) : !probe ? (
-                          <Status tone="neutral">{tt("local.notProbed")}</Status>
-                        ) : probe.reachable ? (
-                          <Status tone="ok">
-                            {tt("local.answering", { count: probe.models.length })} · {formatLatency(probe.latency_ms)}
-                          </Status>
-                        ) : (
-                          <Status tone="neutral">{tt("local.notDetected")}</Status>
-                        )}
-                        {!probes.isFetching && probe && !probe.reachable && probe.error && <small className="selectable">{probe.error}</small>}
-                        {!probes.isFetching && probe?.reachable && probe.models.length > 0 && (
-                          <small className="truncate selectable" title={probe.models.join(", ")}>
-                            {probe.models.slice(0, 3).join(", ")}
-                            {probe.models.length > 3 ? ` ${tt("local.andMore", { count: probe.models.length - 3 })}` : ""}
-                          </small>
-                        )}
-                        {!probes.isFetching && probe?.reachable && shared.length > 0 && (
-                          <small className="tone-warn">{tt("local.samePort", { names: shared.map(nameOf).join(", ") })}</small>
-                        )}
-                      </div>
+                      <DetectionCell detection={detection} findings={mine} />
                     </td>
+                    <td>{ownAccounts(localAccounts.filter((a) => a.provider === d.kind))}</td>
                     <td>
-                      {own.length === 0 ? (
-                        <span className="faint">{tt("local.notAdded")}</span>
-                      ) : (
-                        <div className="cell-stack">
-                          {own.map((a) => (
-                            <span key={a.id} className="local-account">
-                              <span className="truncate">{a.display_name}</span>
-                              <HealthStatusMark account={a} />
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        {probe?.reachable && probe.existing_account_ids.length === 0 && (
-                          <Button size="sm" variant="primary" icon={Plus} onClick={() => void addDetected(d)} busy={adding === d.kind}>
-                            {tt("local.add")}
-                          </Button>
-                        )}
-                      </div>
+                      <div className="row-actions">{addButtons(mine)}</div>
                     </td>
                   </tr>
                 );
@@ -153,10 +180,40 @@ export function LocalPage() {
           </table>
         )}
       </Panel>
+      {others.length > 0 && (
+        <Panel title={tt("local.otherServers")} flush>
+          <table aria-label={tt("local.otherServers")} className="table local-table">
+            <thead>
+              <tr>
+                <th scope="col">{tt("local.port")}</th>
+                <th scope="col">{tt("local.detection")}</th>
+                <th scope="col">
+                  <span className="sr-only">{tt("backups.col.actions")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {others.map((f) => (
+                <tr key={f.port}>
+                  <td>
+                    <span className="mono">{f.port}</span>
+                  </td>
+                  <td>
+                    <DetectionCell detection={detection} findings={[f]} />
+                  </td>
+                  <td>
+                    <div className="row-actions">{addButtons([f])}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
       <p className="note">
         <Info size={13} aria-hidden />
         <span>
-          {tt("local.detectionNote")} <Link to="/accounts?add=1">{tt("accounts.title")}</Link>.
+          {tt("local.detectionNote")} <Link to="/connections?add=1">{tt("nav.area.connections.label")}</Link>.
         </span>
       </p>
 

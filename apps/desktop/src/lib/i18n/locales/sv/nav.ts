@@ -92,4 +92,8 @@ export default {
   "area.permissions.description": "Stående behörigheter som dina medarbetare har, att återkalla dem, och de åtgärder som ingen behörighet någonsin kan tillåta.",
   "area.checkup.label": "Hälsokontroll",
   "area.checkup.description": "Kontrollera din konfiguration efter riskfyllda inställningar, inaktuella säkerhetskopior, fastnat arbete och andra problem, med en åtgärd där en är känd.",
+  "area.modelCatalog.label": "Modellkatalog",
+  "area.modelCatalog.description": "Alla modeller dina leverantörer erbjuder: sökning och filter, priser och åtkomstnivåer med källor, favoriter, gränser och modeller tillagda för hand.",
+  "area.providers.label": "Leverantörsöversikt",
+  "area.providers.description": "Alla leverantörer, aggregatorer och lokala körmiljöer per grupp: anslutningar med nyckel, inloggning eller lokal server, hälsa, testkostnad, utgiftstak och gränser per modell.",
 };
