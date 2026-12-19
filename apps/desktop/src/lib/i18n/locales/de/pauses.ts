@@ -39,4 +39,8 @@ export default {
   wasPaused: "Pausiert von {from} bis {to}",
   resumeNote: "Beim Fortsetzen: {note}",
   showMore: "Mehr anzeigen",
+  heldWork: "Angehaltene Arbeit",
+  heldWorkBody: "Diese Aufgaben wurden nicht gestartet, weil ihr Mitarbeiter pausiert ist. An ihnen hat sich nichts geändert; beim Fortsetzen starten sie wieder.",
+  heldFailed: "Angehaltene Arbeit konnte nicht geladen werden",
+  heldCheckFailed: "Die Pausenprüfung ist fehlgeschlagen, daher wurde die Arbeit sicherheitshalber angehalten",
 };

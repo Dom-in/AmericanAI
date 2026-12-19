@@ -764,6 +764,14 @@ impl WorkforceActions {
             )));
         }
         let employee = required_id::<EmployeeId>(params, "employee_id")?;
+        // Work is not handed to someone an owner pause holds: the automation
+        // is told why, so it (or its author) can pick someone else.
+        if let Some(why) = self.org.is_paused(employee).await? {
+            return Err(Refusal::permanent(format!(
+                "not assigned: the employee is held ({}); choose someone else or resume them first",
+                crate::pause::describe(&why)
+            )));
+        }
         let task = self.tasks_for(ctx).assign(task.id, employee).await?;
         Ok(json!({"task_id": task.id, "employee_id": employee, "status": task.status}))
     }

@@ -105,6 +105,8 @@ struct Inner {
     recovery: Option<RecoveryReport>,
     /// Account state at the last automatic retry of waiting runs.
     last_resource_fingerprint: Option<String>,
+    /// Work held at pick-up by an owner pause, until it starts.
+    held: HashMap<TaskId, crate::safety::HeldWork>,
 }
 
 /// Shared, in-memory state of the work layer. Never held across an await.
@@ -118,6 +120,34 @@ impl WorkState {
     fn lock(&self) -> MutexGuard<'_, Inner> {
         // The maps hold no invariant a panicking holder could break.
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Record held work. True the first time it is held for this reason.
+    pub(crate) fn note_held(&self, held: crate::safety::HeldWork) -> bool {
+        let mut inner = self.lock();
+        match inner.held.get(&held.task_id) {
+            Some(h) if h.reason == held.reason => false,
+            _ => {
+                inner.held.insert(held.task_id, held);
+                true
+            }
+        }
+    }
+
+    pub(crate) fn release_held(&self, task: TaskId) {
+        self.lock().held.remove(&task);
+    }
+
+    pub(crate) fn held(&self, company: Option<CompanyId>) -> Vec<crate::safety::HeldWork> {
+        let mut out: Vec<_> = self
+            .lock()
+            .held
+            .values()
+            .filter(|h| company.is_none_or(|c| h.company_id == c))
+            .cloned()
+            .collect();
+        out.sort_by_key(|h| h.since);
+        out
     }
 
     /// The engine's pause switch: the global emergency stop, or an owner's stop of this run.
@@ -199,7 +229,8 @@ impl AppCore {
     ///
     /// Returns once the worker is registered. Refused while the emergency stop
     /// is engaged, when the task already has a worker, when its assignee is
-    /// already working on something else, and when the company is at its
+    /// already working on something else or held by an owner pause (see
+    /// [`crate::safety::pauses`]), and when the company is at its
     /// concurrent-work limit.
     pub async fn start_task_work(&self, task_id: TaskId) -> CoreResult<ActiveWork> {
         self.ensure_running()?;
@@ -223,6 +254,7 @@ impl AppCore {
             .await?
             .policy
             .max_concurrent_working as usize;
+        self.hold_if_paused(&task, assignee).await?;
         self.apply_scripted_mock().await;
 
         let work = ActiveWork {

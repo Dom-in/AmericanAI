@@ -39,4 +39,8 @@ export default {
   wasPaused: "Paused {from} to {to}",
   resumeNote: "On resuming: {note}",
   showMore: "Show more",
+  heldWork: "Work on hold",
+  heldWorkBody: "These tasks were not started because their employee is paused. Nothing about them changed; resuming starts them again.",
+  heldFailed: "Held work could not be loaded",
+  heldCheckFailed: "The pause check failed, so the work was held to be safe",
 };

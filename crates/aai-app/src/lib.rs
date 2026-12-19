@@ -146,6 +146,8 @@ pub struct AppCore {
     cancellation: aai_workforce::RunCancellation,
     turns: chat::TurnRegistry,
     work: work::WorkState,
+    /// Owner pauses as the work loop last saw them; the engine reads it between steps.
+    pauses: aai_workforce::PauseBoard,
     /// Backups of the data folder; `None` for in-memory instances.
     backups: backups::SharedBackups,
     /// Lessons learned from reviews (see `learning`).
@@ -351,6 +353,7 @@ impl AppCore {
         })?;
         aai_retools::register_re_tools(&mut registry, std::slice::from_ref(&workspaces))?;
         let tools = Arc::new(registry);
+        let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
         // Tools of MCP servers that are no longer open are not offered to models.
         let run_tools = Arc::new(
@@ -381,7 +384,8 @@ impl AppCore {
             // A held tool call leaves its run WaitingForApproval; the engine
             // reads the owner's decision through `approval_resolution`.
             run_tools.clone(),
-            work.control(emergency_stop.clone()),
+            // Owner pauses park a run after its current step (see `safety::pauses`).
+            pauses.control_after(work.control(emergency_stop.clone())),
             EngineConfig::default(),
         );
         let staff = OrgStaff::new(org.clone());
@@ -488,6 +492,7 @@ impl AppCore {
             cancellation,
             turns: chat::TurnRegistry::default(),
             work,
+            pauses,
             backups: None,
             learning,
             automation,

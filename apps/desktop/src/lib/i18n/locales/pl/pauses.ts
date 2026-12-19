@@ -39,4 +39,8 @@ export default {
   wasPaused: "Wstrzymano od {from} do {to}",
   resumeNote: "Przy wznowieniu: {note}",
   showMore: "Pokaż więcej",
+  heldWork: "Wstrzymana praca",
+  heldWorkBody: "Te zadania nie zostały rozpoczęte, bo ich pracownik jest wstrzymany. Nic się w nich nie zmieniło; wznowienie uruchomi je ponownie.",
+  heldFailed: "Nie udało się wczytać wstrzymanej pracy",
+  heldCheckFailed: "Sprawdzenie pauzy nie powiodło się, więc pracę wstrzymano dla bezpieczeństwa",
 };
