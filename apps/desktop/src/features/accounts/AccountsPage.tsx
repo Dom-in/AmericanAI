@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Info, KeyRound, Pencil, PlugZap, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -7,7 +7,8 @@ import { ConfirmDialog } from "@/components/Dialog";
 import { HealthDetail, HealthStatusMark, ProviderMark } from "@/components/domain";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Skeleton, Switch } from "@/components/ui";
 import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
-import { listingTestBilling, testBillingText } from "@/lib/api-connection";
+import { connectionApi, needsPaidConsent, plannedTestBilling, testBillingText } from "@/lib/api-connection";
+import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
 import { formatUsd } from "@/lib/format";
 import { useAccounts, useCatalog, useModels } from "@/lib/queries";
@@ -25,6 +26,8 @@ export function AccountsPage() {
   const [editing, setEditing] = useState<ProviderAccount | null>(null);
   const [removing, setRemoving] = useState<ProviderAccount | null>(null);
   const [testing, setTesting] = useState<ReadonlySet<string>>(new Set());
+  const [paidTest, setPaidTest] = useState<ProviderAccount | null>(null);
+  const client = useQueryClient();
 
   // The command palette and other screens open the add dialog through the URL.
   useEffect(() => {
@@ -34,11 +37,10 @@ export function AccountsPage() {
     }
   }, [params, setParams]);
 
-  const test = async (account: ProviderAccount) => {
+  const busy = async (account: ProviderAccount, work: () => Promise<void>) => {
     setTesting((s) => new Set(s).add(account.id));
     try {
-      const report = await api.modelsDiscover(account.id);
-      toast("success", tt("accounts.reachable", { name: account.display_name }), tt("local.modelsListed", { count: report.models_found }));
+      await work();
     } catch (e) {
       const err = toAppError(e);
       const copy = failureCopy(err.providerKind);
@@ -49,8 +51,31 @@ export function AccountsPage() {
         next.delete(account.id);
         return next;
       });
+      // Health changes either way.
+      void client.invalidateQueries({ queryKey: queryKeys.accounts });
     }
   };
+
+  /** After adding: list the account's models (registry and catalogue). */
+  const discover = (account: ProviderAccount) =>
+    busy(account, async () => {
+      const report = await api.modelsDiscover(account.id);
+      toast("success", tt("accounts.reachable", { name: account.display_name }), tt("local.modelsListed", { count: report.models_found }));
+    });
+
+  /** The gateway's connection test. A billed chat test waits for the owner's confirmation. */
+  const runTest = (account: ProviderAccount, allowPaidChat: boolean) =>
+    busy(account, async () => {
+      const report = await connectionApi.test(account.id, { allow_paid_chat: allowPaidChat });
+      toast("success", tt("accounts.reachable", { name: account.display_name }), tt("accounts.testPassedBody", { latency: report.latency_ms, billing: testBillingText(report.billing) }));
+    });
+
+  const test = (account: ProviderAccount) =>
+    busy(account, async () => {
+      const plan = await connectionApi.testPlan(account.id);
+      if (needsPaidConsent(plan)) setPaidTest(account);
+      else await runTest(account, false);
+    });
 
   const update = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: AccountPatch }) => api.accountUpdate(id, patch),
@@ -182,9 +207,23 @@ export function AccountsPage() {
             setAdding(false);
             setEditing(null);
           }}
-          onAdded={(account) => void test(account)}
+          onAdded={(account) => void discover(account)}
         />
       )}
+
+      <ConfirmDialog
+        open={paidTest !== null}
+        onClose={() => setPaidTest(null)}
+        onConfirm={() => {
+          const account = paidTest;
+          setPaidTest(null);
+          if (account) void runTest(account, true);
+        }}
+        title={tt("accounts.paidTestTitle")}
+        confirmLabel={tt("accounts.paidTestConfirm")}
+      >
+        <p>{tt("accounts.paidTestBody", { name: paidTest?.display_name ?? "" })}</p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={removing !== null}
@@ -261,9 +300,9 @@ function AccountRow({ account: a, descriptor, modelCount, testing, onTest, onEdi
           <IconButton icon={Pencil} label={tt("org.editEmployee", { name: a.display_name })} onClick={onEdit} />
           <IconButton icon={Trash2} label={tt("accounts.removeName", { name: a.display_name })} onClick={onRemove} />
         </div>
-        {/* Said before the owner clicks Test: a model listing sends no chat request, but a cloud provider may still bill it. */}
+        {/* Said before the owner clicks Test, as the gateway's test plan decides it: never "free" for a cloud provider. */}
         <small id={`test-billing-${a.id}`} className="faint">
-          {testBillingText(listingTestBilling(descriptor))}
+          {testBillingText(plannedTestBilling(descriptor))}
         </small>
       </td>
     </tr>

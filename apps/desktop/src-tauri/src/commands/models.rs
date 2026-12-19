@@ -1,18 +1,21 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::local_detect::LocalFinding;
 use aai_app::{LocalProbe, ModelEntry};
 use aai_core::id::AccountId;
 use aai_gateway::{DiscoveryReport, ModelOverrides, ProviderKind};
 use tauri::State;
 
-/// Ask the account which models it offers and sync the registry. Doubles as the
-/// connection test: account health is updated whether it succeeds or fails.
+/// Ask the account which models it offers and sync the registry and the
+/// model catalogue from that listing. A failed listing is recorded in the
+/// catalogue (nothing is removed) and returned as the error. The connection
+/// test is `test_connection`.
 #[tauri::command]
 pub async fn models_discover(
     state: State<'_, AppState>,
     account_id: AccountId,
 ) -> ApiResult<DiscoveryReport> {
-    Ok(state.core.gateway.discover_models(account_id).await?)
+    Ok(state.core.discover_and_catalog(account_id).await?.0)
 }
 
 #[tauri::command]
@@ -30,11 +33,7 @@ pub async fn model_add_manual(
     account_id: AccountId,
     model_id: String,
 ) -> ApiResult<()> {
-    Ok(state
-        .core
-        .gateway
-        .add_manual_model(account_id, &model_id)
-        .await?)
+    Ok(state.core.add_manual_model(account_id, &model_id).await?)
 }
 
 #[tauri::command]
@@ -65,4 +64,11 @@ pub async fn local_probe(
 #[tauri::command]
 pub async fn local_probe_all(state: State<'_, AppState>) -> ApiResult<Vec<LocalProbe>> {
     Ok(state.core.probe_all_local().await?)
+}
+
+/// Detect local model servers on this computer's fixed port list. Only on
+/// the owner's request; creates nothing.
+#[tauri::command]
+pub async fn local_detect(state: State<'_, AppState>) -> ApiResult<Vec<LocalFinding>> {
+    Ok(state.core.detect_local().await?)
 }

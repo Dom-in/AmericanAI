@@ -6,7 +6,7 @@
  * A test is never called free: a cloud call that generates no tokens is
  * "unknown", because providers do not document such calls as free.
  */
-import type { AccountId } from "./api";
+import { call, type AccountId } from "./api";
 import { t } from "./i18n";
 
 /** `TestBilling`. */
@@ -97,3 +97,25 @@ export function plannedTestBilling(provider: { local: boolean; key_test?: KeyTes
 export function testBillingText(billing: TestBilling): string {
   return t(`connectionTest.billing.${billing}`);
 }
+
+/** `ConnectionTestOptions`. */
+export interface ConnectionTestOptions {
+  /** The owner confirmed a billed 1-token chat test. Without it such a test is refused. */
+  allow_paid_chat?: boolean;
+  /** Model for a chat test; defaults to the account's default model. */
+  model?: string | null;
+}
+
+/** The test asks the owner first: it sends a chat request the provider bills. */
+export function needsPaidConsent(plan: Pick<ConnectionTestPlan, "billing" | "sends_chat_request">): boolean {
+  return plan.sends_chat_request || plan.billing === "billed";
+}
+
+/** src-tauri commands/accounts.rs. */
+export const connectionApi = {
+  /** What the test will send and whether it is billed. Sends nothing. */
+  testPlan: (accountId: AccountId) => call<ConnectionTestPlan>("connection_test_plan", { accountId }),
+  /** Runs the test; a billed chat test only with `allow_paid_chat`. */
+  test: async (accountId: AccountId, options?: ConnectionTestOptions) =>
+    normalizeTestReport(await call<ConnectionTestReportWire>("test_connection", { accountId, options: options ?? null })),
+};

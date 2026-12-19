@@ -301,7 +301,7 @@ export type SyncOutcome = ({ outcome: "applied" } & SyncReport) | { outcome: "li
 
 /**
  * What a refresh returns: one outcome per account or provider scope that was
- * listed. NOT IN BACKEND YET: `catalog_refresh` builds it in aai-app.
+ * listed. `catalog_refresh` (aai-app catalog.rs `RefreshResult`).
  */
 export interface RefreshResult {
   outcomes: { scope: Scope; outcome: SyncOutcome }[];

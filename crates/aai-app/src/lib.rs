@@ -18,6 +18,7 @@ pub mod extensions;
 mod grant_check;
 pub mod learning;
 pub mod local;
+pub mod local_detect;
 pub mod models;
 mod planner_adapters;
 pub mod planning;
