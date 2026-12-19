@@ -40,6 +40,7 @@ dependencies = [
  "aai-models",
  "aai-org",
  "aai-planner",
+ "aai-projectkit",
  "aai-reposync",
  "aai-retools",
  "aai-router",
@@ -455,6 +456,32 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "aai-projectkit"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-git",
+ "aai-security",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "chrono",
+ "globset",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2",
+ "sqlx",
+ "sysinfo",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

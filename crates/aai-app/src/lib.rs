@@ -202,6 +202,8 @@ pub struct AppCore {
     pub digest: aai_digest::DigestReader,
     /// Company setup export and import (aai-bundle).
     pub bundle: aai_bundle::BundleServices,
+    /// Project detection, check plans, prerequisites and installs (aai-projectkit).
+    pub project_setup: project_setup::ProjectSetup,
 }
 
 impl AppCore {
@@ -488,6 +490,12 @@ impl AppCore {
             .with_skills(skills.clone())
             .with_automation(automation.clone())
             .with_mcp(mcp.clone());
+        let project_setup = project_setup::ProjectSetup::new(
+            &db,
+            org.clone(),
+            tasks.clone(),
+            notifications.clone(),
+        );
 
         let core = Self {
             db,
@@ -532,6 +540,7 @@ impl AppCore {
             undo,
             digest,
             bundle,
+            project_setup,
         };
         automation_starter.bind(core.clone());
         core.spawn_event_persister();
