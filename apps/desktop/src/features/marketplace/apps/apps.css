@@ -1,0 +1,51 @@
+/* Apps tab: notes, capability groups, connection steps and the connection panel. */
+
+.market-note {
+  margin: 0 0 var(--s4);
+  font-size: var(--t-13);
+}
+.market-cap-group {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-bottom: var(--s2);
+}
+.market-cap-group .plain-list {
+  margin: 0;
+}
+.market-steps {
+  margin: 0;
+  padding-left: var(--s5);
+  display: grid;
+  gap: var(--s1h);
+}
+.market-launch {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s3) 0;
+}
+.market-launch pre {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.market-warning {
+  display: grid;
+  gap: var(--s1);
+  margin: var(--s3) 0;
+  padding: var(--s3);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-md);
+}
+.market-warning p {
+  margin: 0;
+}
+.market-tools {
+  margin: var(--s3) 0;
+  width: 100%;
+}

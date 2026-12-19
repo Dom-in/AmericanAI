@@ -15,7 +15,7 @@ import { toast } from "@/lib/toast";
 import { DetailHeader, DetailLayout, DetailSection, InfoBlock, type InfoRow } from "../components";
 import { marketplacePath, type MarketplaceDetailProps } from "../registry";
 import { skillMarketApi, type MarketItem, type Marketplace, type TrustState } from "./api";
-import { appCardLink, appName, isAppConnected } from "./appLinks";
+import { appCardLink, appName, useAppConnected } from "./appLinks";
 import { AddButton, EssentialsButton, useRefreshSkills, useReviewDialog } from "./actions";
 import { CATEGORY_ICON } from "./icons";
 import { ESSENTIALS_ID, essentialsItems, findItem, isEmptyPermissions, provenanceOf, widens } from "./logic";
@@ -48,6 +48,7 @@ export function SkillDetailView({ market, itemId }: { market: Marketplace; itemI
 
 function ItemDetail({ item }: { item: MarketItem }) {
   const t = useT();
+  const isAppConnected = useAppConnected();
   const review = useReviewDialog();
   const refresh = useRefreshSkills();
   const remove = useMutation({
