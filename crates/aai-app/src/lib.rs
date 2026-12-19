@@ -364,10 +364,20 @@ impl AppCore {
             .with_offer_filter(Arc::new(mcp_tools.clone())),
         );
         let work = work::WorkState::default();
+        let owner_offset = background::owner_utc_offset();
+        let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
+        // Every model call of a run is checked against the spending caps first.
+        let run_models = aai_workforce::BudgetedModels::new(
+            Arc::new(RoutedModels::new(&db, router.clone())),
+            budget.clone(),
+            gateway.clone(),
+            &db,
+        )
+        .with_events(bus.clone());
         let engine = Engine::new(
             &db,
             bus.clone(),
-            Arc::new(RoutedModels::new(&db, router.clone())),
+            Arc::new(run_models),
             // A held tool call leaves its run WaitingForApproval; the engine
             // reads the owner's decision through `approval_resolution`.
             run_tools.clone(),
@@ -442,11 +452,9 @@ impl AppCore {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(std::env::temp_dir);
-        let owner_offset = background::owner_utc_offset();
         let catalog = aai_models::CatalogStore::new(db.pool().clone());
         let staffing = aai_staffing::StaffingService::new(&db);
         let jobs = aai_jobs::JobLibrary::new(&db);
-        let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
         let grants = aai_security::GrantPolicy::new(security.clone())
             .with_app_data_dir(data_dir.to_string_lossy().into_owned());
         let undo = aai_undo::Undo::new(

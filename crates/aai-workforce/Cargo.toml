@@ -11,6 +11,8 @@ aai-storage.workspace = true
 aai-gateway.workspace = true
 aai-router.workspace = true
 aai-runtime.workspace = true
+# The budget gate before every model call of a run (budget_models.rs).
+aai-budget.workspace = true
 aai-tasks.workspace = true
 aai-org.workspace = true
 aai-tools.workspace = true
@@ -43,6 +45,8 @@ sqlx.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# An owner session to set budget caps in tests/budget_gate.rs.
+aai-security = { workspace = true, features = ["test-support"] }
 sqlx.workspace = true
 aai-memory.workspace = true
 # In-process MCP server (loopback HTTP) for tests/mcp_tools.rs.
