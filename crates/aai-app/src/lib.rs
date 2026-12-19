@@ -209,6 +209,8 @@ pub struct AppCore {
     pub bundle: aai_bundle::BundleServices,
     /// Project detection, check plans, prerequisites and installs (aai-projectkit).
     pub project_setup: project_setup::ProjectSetup,
+    /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).
+    pub ext_agents: ext_agents::ExtAgents,
 }
 
 impl AppCore {
@@ -516,6 +518,8 @@ impl AppCore {
             tasks.clone(),
             notifications.clone(),
         );
+        let ext_agents =
+            ext_agents::ExtAgents::new(&db, org.clone(), emergency_stop.clone(), secrets.clone());
 
         let core = Self {
             db,
@@ -562,6 +566,7 @@ impl AppCore {
             digest,
             bundle,
             project_setup,
+            ext_agents,
         };
         automation_starter.bind(core.clone());
         core.spawn_event_persister();
@@ -638,6 +643,8 @@ impl AppCore {
         self.emergency_stop.store(stop, Ordering::SeqCst);
         if stop {
             self.cancellation.stop_all();
+            // External agent CLIs and their visible windows are killed too.
+            self.ext_agents.stop_all();
         }
         if stop {
             let halted = self.turns.cancel_all(CancelReason::EmergencyStop);

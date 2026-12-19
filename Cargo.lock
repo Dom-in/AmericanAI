@@ -33,6 +33,7 @@ dependencies = [
  "aai-comms",
  "aai-core",
  "aai-digest",
+ "aai-extagent",
  "aai-gateway",
  "aai-git",
  "aai-jobs",

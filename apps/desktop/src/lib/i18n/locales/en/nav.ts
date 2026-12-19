@@ -96,4 +96,6 @@ export default {
   "area.modelCatalog.description": "Every model your providers offer: search and filters, prices and access tiers with their sources, favourites, limits and models added by hand.",
   "area.providers.label": "Provider dashboard",
   "area.providers.description": "Every vendor, aggregator and local runtime by group: connections by key, sign-in or local server, health, test cost, spending caps and per-model limits.",
+  "area.externalAgents.label": "Agent apps",
+  "area.externalAgents.description": "Vendor coding-agent CLIs (Claude Code, Gemini CLI, Copilot CLI): installed, signed in, and launch approvals.",
 };

@@ -1,7 +1,20 @@
 # Wiring aai-extagent
 
-Nothing outside this crate calls it yet. This is what the owners of
-aai-runtime, aai-workforce, aai-app and the desktop app need to do.
+## Status (v0.1.1)
+
+Connected: `aai_app::ext_agents` (one `ExternalAgentRunner` on `AppCore`,
+`LaunchGate` over the emergency stop, company/employee pauses, the
+employee's effective tools and the company's approval policy; owner-only,
+audited save / enable / remove / sign-in / approve; `ext_agent_run`; the
+emergency stop cancels external runs and closes sign-in windows), the
+Tauri commands in `apps/desktop/src-tauri/src/commands/ext_agents.rs`, and
+the desktop screen `features/external-agents` (route `/external-agents`).
+The "trusted repository" mark is an app setting set by
+`AppCore::ext_agent_set_repo_trusted` until aai-git has its own flag; it has
+no Tauri command yet. Still open: the workforce/runtime executor kind
+(below), the provider dashboard's subscription rows, and "Open in terminal".
+
+The original plan follows.
 
 ## Storage
 

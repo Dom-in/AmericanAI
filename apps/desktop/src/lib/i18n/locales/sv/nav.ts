@@ -96,4 +96,6 @@ export default {
   "area.modelCatalog.description": "Alla modeller dina leverantörer erbjuder: sökning och filter, priser och åtkomstnivåer med källor, favoriter, gränser och modeller tillagda för hand.",
   "area.providers.label": "Leverantörsöversikt",
   "area.providers.description": "Alla leverantörer, aggregatorer och lokala körmiljöer per grupp: anslutningar med nyckel, inloggning eller lokal server, hälsa, testkostnad, utgiftstak och gränser per modell.",
+  "area.externalAgents.label": "Agentappar",
+  "area.externalAgents.description": "Leverantörers agent-CLI (Claude Code, Gemini CLI, Copilot CLI): installerade, inloggade och godkännanden av körningar.",
 };

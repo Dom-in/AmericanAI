@@ -96,4 +96,6 @@ export default {
   "area.modelCatalog.description": "Alle Modelle Ihrer Anbieter: Suche und Filter, Preise und Zugangsstufen mit Quellen, Favoriten, Limits und von Hand hinzugefügte Modelle.",
   "area.providers.label": "Anbieter-Übersicht",
   "area.providers.description": "Alle Anbieter, Aggregatoren und lokalen Laufzeiten nach Gruppe: Verbindungen per Schlüssel, Anmeldung oder lokalem Server, Zustand, Testkosten, Ausgabenlimits und Limits pro Modell.",
+  "area.externalAgents.label": "Agenten-Apps",
+  "area.externalAgents.description": "Agenten-CLIs der Anbieter (Claude Code, Gemini CLI, Copilot CLI): installiert, angemeldet und Startfreigaben.",
 };

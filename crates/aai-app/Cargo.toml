@@ -45,6 +45,8 @@ aai-reposync.workspace = true
 aai-ciwatch.workspace = true
 # v0.1.1: project setup and missing tools.
 aai-projectkit.workspace = true
+# v0.1.1: external agent CLIs.
+aai-extagent.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -64,3 +66,13 @@ tempfile.workspace = true
 aai-security = { workspace = true, features = ["test-support"] }
 futures.workspace = true
 tokio = { workspace = true, features = ["net", "io-util"] }
+
+# Test fixture only: aai-extagent's stand-in for a vendor CLI, built here so
+# this crate's integration tests can drive real launches through it
+# (CARGO_BIN_EXE_aai-app-fake-cli) without any vendor CLI installed.
+[[bin]]
+name = "aai-app-fake-cli"
+path = "../aai-extagent/fake_cli/main.rs"
+test = false
+doctest = false
+bench = false
