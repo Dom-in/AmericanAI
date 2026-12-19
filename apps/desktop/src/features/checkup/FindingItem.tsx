@@ -9,13 +9,20 @@ import { SEVERITY_TONE, fixRoute } from "@/lib/checkup";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-/** One finding. Its title and explanation are the backend's plain-language text. */
-export function FindingItem({ finding: f }: { finding: Finding }) {
+/** One finding. Its title and explanation are the backend's plain-language text. `onApplied` runs after a fix changed something (the page checks again). */
+export function FindingItem({ finding: f, onApplied }: { finding: Finding; onApplied?: () => void }) {
   const navigate = useNavigate();
   const route = fixRoute(f);
   const apply = useMutation({
     mutationFn: () => checkupApi.applyFix(f.fix!),
-    onSuccess: () => toast("success", t("checkup.fixApplied")),
+    onSuccess: (outcome) => {
+      if (outcome.result === "navigate") {
+        void navigate(outcome.route);
+        return;
+      }
+      toast("success", t("checkup.fixApplied"), outcome.summary);
+      onApplied?.();
+    },
     onError: (e) => (isNotConnected(e) ? toast("info", t("safety.notAvailableYet"), failText(e)) : toast("error", t("checkup.fixFailed"), failText(e))),
   });
   return (
