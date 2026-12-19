@@ -102,6 +102,29 @@ The write tools live in `crates/aai-tools/src/builtin/fs.rs` (`fs.write`,
 - A "Keep" toggle calls `set_kept`. Run `prune` on startup or daily with the
   owner's retention settings.
 
+## Rewind to a step (FG-04)
+
+`snapshot_before_step_write(run, employee, step, path)` is
+`snapshot_before_write` plus an `undo_versions` row for that step (migration
+`0072_run_rewind.sql`); `record_after_write` fills in the newest version of
+the path, `finish_run` does not (a shell step's later change is not the
+write step's). `aai-app` `UndoGuard` passes the run's step.
+
+```rust
+undo.rewind_plan(run_id, step).await?;   // per file: target state, action, conflict
+undo.rewind_files(run_id, step, &rewind_id, &actor, RestoreOptions::default()).await?;
+```
+
+A file's state after step N is its newest current version at or before N,
+or its content from before the run when only later (or cut-off) steps wrote
+it. A file with no versions at all (written before steps were tracked) or
+whose version was never recorded is `Unknown` and left alone (`Failed`
+record). Same rules as a restore: human only, conflicts left alone unless
+`force`, what is overwritten is stored. A rewound file's recorded end state
+becomes the rewound content, so a later full undo sees no false conflict.
+Versions of later steps are marked `archived_by` the rewind, never deleted;
+retention keeps every blob a version refers to.
+
 ## Limits
 
 - File I/O is synchronous `std::fs` inside async methods; sizes are capped.

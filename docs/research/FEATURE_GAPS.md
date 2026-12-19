@@ -200,6 +200,13 @@ build, value, size and risk.
 - **Value:** high. **Size:** M.
 - **Risk:** shell side effects outside the workspace cannot be undone; label
   them and never claim a full undo.
+- **Status (v0.1.1):** built. `aai-undo` keeps per-step file versions
+  (`undo_versions`, migration 0072) and `rewind_files`; `aai-runtime`
+  `Engine::rewind` archives the cut-off transcript and tool records in
+  `run_rewinds`; `aai-app` `rewind_run` checks for a person, refuses
+  conflicts unless overwrite is confirmed, audits (`run.rewind`,
+  `files.restore`) and can continue the run with a new instruction. The run
+  page has "Rewind to here" on each step and lists archived branches.
 
 ### FG-05. Cost preview and live spend meter per task
 - **Ask:** Manus users cannot see the cost before running (top complaint);

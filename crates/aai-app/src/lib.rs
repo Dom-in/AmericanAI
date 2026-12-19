@@ -32,6 +32,7 @@ pub mod reports;
 pub mod resources;
 pub mod review_inbox;
 pub mod reviews;
+pub mod rewind;
 pub mod search;
 pub mod team;
 pub mod views;

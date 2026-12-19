@@ -37,10 +37,12 @@ mod approval;
 mod calls;
 mod loops;
 mod recovery;
+mod rewind;
 mod run_loop;
 mod transitions;
 
 pub use loops::{LoopGuardConfig, LoopGuardState};
+pub use rewind::{REWOUND_STATUS, RewindTo, rewind_notice};
 
 #[derive(Debug, Clone, Copy)]
 pub struct EngineConfig {

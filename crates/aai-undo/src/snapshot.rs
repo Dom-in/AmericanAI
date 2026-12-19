@@ -71,8 +71,14 @@ impl Undo {
     }
 
     /// Record what the run has left at `path` (call after each write).
-    /// The path must have been snapshotted by this run.
+    /// The path must have been snapshotted by this run. The newest step
+    /// version of the path (see `snapshot_before_step_write`) gets the same
+    /// state: it is the step that just wrote the file.
     pub async fn record_after_write(&self, run_id: RunId, path: &Path) -> UndoResult<()> {
+        self.record_after(run_id, path, true).await
+    }
+
+    async fn record_after(&self, run_id: RunId, path: &Path, version: bool) -> UndoResult<()> {
         let resolved = self.roots.resolve(path)?;
         let abs = resolved.abs_str()?;
         let state = read_state(&resolved.abs, self.max_file_bytes)?;
@@ -104,16 +110,26 @@ impl Undo {
             .bind(abs)
             .execute(&mut *tx)
             .await?;
+        if version {
+            sqlx::query(db::SET_VERSION_AFTER)
+                .bind(kind)
+                .bind(state.hash())
+                .bind(&run)
+                .bind(abs)
+                .execute(&mut *tx)
+                .await?;
+        }
         tx.commit().await?;
         Ok(())
     }
 
     /// Record the current state of every file the run snapshotted (call
     /// when the run ends, so changes made by shell steps are covered too).
-    /// Stops at the first error and returns it.
+    /// Stops at the first error and returns it. Step versions are left as
+    /// they are: a later shell step's change is not the write step's.
     pub async fn finish_run(&self, run_id: RunId) -> UndoResult<()> {
         for file in self.files(run_id).await? {
-            self.record_after_write(run_id, &file.path).await?;
+            self.record_after(run_id, &file.path, false).await?;
         }
         Ok(())
     }

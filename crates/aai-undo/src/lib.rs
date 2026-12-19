@@ -15,7 +15,10 @@
 //!   file yields an audit-ready [`RestoreRecord`], and what a restore
 //!   overwrote is kept in the store;
 //! - [`Undo::prune`] drops old snapshots by age and total size, never those
-//!   of runs marked kept ([`Undo::set_kept`]).
+//!   of runs marked kept ([`Undo::set_kept`]);
+//! - [`Undo::rewind_files`] puts the run's files back as they were after one
+//!   of its steps, from the per-step versions [`Undo::snapshot_before_step_write`]
+//!   notes (see the `rewind` module).
 //!
 //! Every path must be absolute, free of `..`, and resolve (links and
 //! junctions included) strictly inside one of the configured roots; see
@@ -29,6 +32,7 @@ mod error;
 pub mod paths;
 mod restore;
 mod retention;
+mod rewind;
 mod snapshot;
 mod store;
 mod types;
@@ -36,6 +40,7 @@ mod types;
 pub use diff::unified as unified_diff;
 pub use error::{UndoError, UndoResult};
 pub use paths::{ResolvedPath, Roots};
+pub use rewind::{RewindAction, RewindFile, StepState};
 pub use store::sha256_hex;
 pub use types::*;
 

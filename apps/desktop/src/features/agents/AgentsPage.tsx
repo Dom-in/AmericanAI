@@ -1,16 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RunTranscript } from "./RunTranscript";
 import { SaveAsSkillButton } from "./SaveAsSkillButton";
 import { ArrowLeft, RotateCw, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AgentStatusMark, RunRow } from "@/components/work";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
-import { AGENT_STATUSES, api, type ContentPart, type RunDetail, type RunSummary } from "@/lib/api";
+import { AGENT_STATUSES, api, type RunDetail, type RunSummary } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatClock, formatDateTime, formatRelative, formatTokens, humanize } from "@/lib/format";
 import { useAgentRuns, useEmergencyStop, useRun } from "@/lib/queries";
 import { toast } from "@/lib/toast";
-import { AGENT_STATUS, handoverReasonText, prettyArguments, runFinished } from "@/lib/work";
+import { AGENT_STATUS, handoverReasonText, runFinished } from "@/lib/work";
 import { t } from "@/lib/i18n";
 
 export function AgentsPage() {
@@ -171,29 +172,6 @@ function NoteList({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-function PartView({ part }: { part: ContentPart }) {
-  switch (part.type) {
-    case "text":
-      return <p className="prose selectable">{part.text}</p>;
-    case "tool_call":
-      return (
-        <div className="transcript-tool">
-          <span className="faint">{t("runs.calls")}</span> <span className="mono">{part.name}</span>
-          <pre className="code-plain selectable">{prettyArguments(part.arguments)}</pre>
-        </div>
-      );
-    case "tool_result":
-      return (
-        <div className="transcript-tool">
-          <span className={part.is_error ? "tone-danger" : "faint"}>{part.is_error ? t("runs.toolError") : t("runs.toolResult")}</span>
-          <pre className="code-plain selectable">{part.content}</pre>
-        </div>
-      );
-    case "image":
-      return <p className="muted">{t("runs.image", { type: part.media_type })}</p>;
-  }
-}
-
 function RunBody({ detail }: { detail: RunDetail }) {
   const r = detail.run;
   const n = detail.notes;
@@ -323,22 +301,7 @@ function RunBody({ detail }: { detail: RunDetail }) {
         )}
       </Panel>
 
-      <Panel title={t("runs.transcript")}>
-        {detail.transcript.length === 0 ? (
-          <p className="muted">{t("runs.noMessages")}</p>
-        ) : (
-          <ol className="transcript">
-            {detail.transcript.map((m, i) => (
-              <li key={i} className={`transcript-${m.role}`}>
-                <div className="transcript-role">{m.role === "user" ? t("runs.givenToEmployee") : m.role === "assistant" ? r.employee_name : t("runs.tool")}</div>
-                {m.content.map((part, j) => (
-                  <PartView key={j} part={part} />
-                ))}
-              </li>
-            ))}
-          </ol>
-        )}
-      </Panel>
+      <RunTranscript detail={detail} />
     </>
   );
 }

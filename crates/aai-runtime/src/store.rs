@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
 
 mod executions;
+mod rewinds;
+
+pub use rewinds::{ArchivedMessage, Rewind, RewindArchive, RewindPlan};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

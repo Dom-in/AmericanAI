@@ -11,6 +11,9 @@
 //! path that does not resolve is left to the tool, which rejects it with the
 //! same resolver, so nothing is written there either.
 //!
+//! Each snapshot notes the run's step, so a run can be rewound to any step
+//! ([`crate::rewind`]).
+//!
 //! Not covered (by design of this layer): files changed by `shell.run`,
 //! `cargo.*` or git tools. [`UndoFinish`] calls `Undo::finish_run` when an
 //! activation ends, recording the final state of every snapshotted file.
@@ -104,11 +107,14 @@ impl UndoGuard {
         Ok(out)
     }
 
-    /// Snapshot every target. `Err` means the call must not run.
+    /// Snapshot every target, noting that step `step` of the run writes it
+    /// (`None`: the step is not known, so a rewind leaves these files alone).
+    /// `Err` means the call must not run.
     pub async fn before(
         &self,
         run: RunId,
         employee: EmployeeId,
+        step: Option<u32>,
         workspace: &Workspace,
         tool: &str,
         args: &serde_json::Value,
@@ -118,15 +124,20 @@ impl UndoGuard {
         }
         let targets = self.targets(workspace, tool, args)?;
         for path in &targets {
-            self.undo
-                .snapshot_before_write(run, employee, path)
-                .await
-                .map_err(|e| {
-                    format!(
-                        "no undo copy of {} could be kept ({e}), so it was not changed",
-                        path.display()
-                    )
-                })?;
+            let snapshot = match step {
+                Some(step) => {
+                    self.undo
+                        .snapshot_before_step_write(run, employee, step, path)
+                        .await
+                }
+                None => self.undo.snapshot_before_write(run, employee, path).await,
+            };
+            snapshot.map_err(|e| {
+                format!(
+                    "no undo copy of {} could be kept ({e}), so it was not changed",
+                    path.display()
+                )
+            })?;
         }
         Ok(targets)
     }
@@ -213,7 +224,14 @@ impl ToolExecutor for UndoTools {
         };
         let paths = match self
             .guard
-            .before(run.id, run.employee_id, &workspace, tool, arguments)
+            .before(
+                run.id,
+                run.employee_id,
+                Some(run.state.steps),
+                &workspace,
+                tool,
+                arguments,
+            )
             .await
         {
             Ok(p) => p,
@@ -252,10 +270,19 @@ impl AppCore {
         request: &ApprovalRequest,
     ) -> CoreResult<ToolResult> {
         let guard = self.undo_guard();
+        // The call was held at the run's current step; it runs as part of it.
+        let step = match self.engine.store().get(ctx.run_id).await {
+            Ok(run) => Some(run.state.steps),
+            Err(e) => {
+                tracing::debug!(run = %ctx.run_id, error = %e, "no run for an approved call; its snapshot notes no step");
+                None
+            }
+        };
         let paths = guard
             .before(
                 ctx.run_id,
                 ctx.employee_id,
+                step,
                 &ctx.workspace,
                 &request.tool,
                 &request.arguments,
