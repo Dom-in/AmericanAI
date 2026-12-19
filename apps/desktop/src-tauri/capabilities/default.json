@@ -44,6 +44,7 @@
     "allow-global-search",
     "allow-settings-get",
     "allow-settings-set",
+    "allow-company-safety-settings-get",
     "allow-emergency-stop-get",
     "allow-emergency-stop-set",
     "allow-system-info",

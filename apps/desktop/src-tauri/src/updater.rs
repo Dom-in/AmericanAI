@@ -203,14 +203,28 @@ pub struct DownloadProgress {
     pub total_bytes: Option<u64>,
 }
 
-fn api_error(code: &'static str, message: impl Into<String>) -> ApiError {
+/// `key` is the translation key (docs/i18n/ERROR_CODES.md §2.7); `message`
+/// stays the English fallback.
+fn api_error(code: &'static str, key: &'static str, message: impl Into<String>) -> ApiError {
     let message = message.into();
-    tracing::warn!(code, %message, "update command rejected");
-    ApiError {
-        code,
-        message,
-        provider_kind: None,
-        retry_after_secs: None,
+    tracing::warn!(code, key, %message, "update command rejected");
+    ApiError::new(code, message).with_key(key)
+}
+
+/// The refusal for a build whose update settings cannot be used.
+fn problem_error(settings: &UpdaterSettings, problem: String) -> ApiError {
+    if settings.endpoints.is_empty() || settings.pubkey.is_empty() {
+        api_error("invalid", "update.not_configured", problem)
+    } else if !pubkey_looks_valid(&settings.pubkey) {
+        api_error("invalid", "update.bad_public_key", problem)
+    } else {
+        let bad = settings
+            .endpoints
+            .iter()
+            .find(|e| !e.starts_with("https://"))
+            .cloned()
+            .unwrap_or_default();
+        api_error("invalid", "update.insecure_endpoint", problem).param("url", bad)
     }
 }
 
@@ -243,13 +257,20 @@ fn network_error(e: UpdaterError) -> ApiError {
     match e {
         UpdaterError::ReleaseNotFound => api_error(
             "provider",
+            "update.release_not_found",
             "The update server did not return a valid release file (latest.json). If the releases are on a private GitHub repository, the app cannot read them; see the release guide.",
         ),
         UpdaterError::TargetNotFound(t) => api_error(
             "provider",
+            "update.no_platform_entry",
             format!("The release file has no entry for this platform ({t})."),
+        )
+        .param("target", t),
+        other => api_error(
+            "provider",
+            "update.check_failed",
+            format!("Checking for updates failed: {other}"),
         ),
-        other => api_error("provider", format!("Checking for updates failed: {other}")),
     }
 }
 
@@ -277,12 +298,17 @@ pub async fn status<R: Runtime>(app: &AppHandle<R>, state: &UpdaterState) -> Upd
 }
 
 pub async fn check<R: Runtime>(app: &AppHandle<R>, state: &UpdaterState) -> ApiResult<CheckResult> {
-    if let Some(problem) = settings(app).problem() {
-        return Err(api_error("invalid", problem));
+    let config = settings(app);
+    if let Some(problem) = config.problem() {
+        return Err(problem_error(&config, problem));
     }
-    let updater = app
-        .updater()
-        .map_err(|e| api_error("internal", format!("The updater could not start: {e}")))?;
+    let updater = app.updater().map_err(|e| {
+        api_error(
+            "internal",
+            "update.start_failed",
+            format!("The updater could not start: {e}"),
+        )
+    })?;
     let found = updater.check().await.map_err(network_error)?;
     let mut pending = state.pending.lock().await;
     // A newer check replaces whatever was found or downloaded before.
@@ -303,8 +329,9 @@ pub async fn download<R: Runtime>(
     state: &UpdaterState,
     mut on_progress: impl FnMut(DownloadProgress),
 ) -> ApiResult<DownloadOutcome> {
-    if let Some(problem) = settings(app).problem() {
-        return Err(api_error("invalid", problem));
+    let config = settings(app);
+    if let Some(problem) = config.problem() {
+        return Err(problem_error(&config, problem));
     }
     let update = state
         .pending
@@ -312,7 +339,7 @@ pub async fn download<R: Runtime>(
         .await
         .as_ref()
         .map(|p| p.update.clone())
-        .ok_or_else(|| api_error("invalid", "Check for updates first."))?;
+        .ok_or_else(|| api_error("invalid", "update.check_first", "Check for updates first."))?;
     let mut downloaded: u64 = 0;
     let result = update
         .download(
@@ -336,6 +363,7 @@ pub async fn download<R: Runtime>(
                 _ => {
                     return Err(api_error(
                         "conflict",
+                        "update.download_superseded",
                         "Another update check ran during the download. Download again.",
                     ));
                 }
@@ -368,6 +396,7 @@ pub async fn install(
     if cfg!(debug_assertions) {
         return Err(api_error(
             "invalid",
+            "update.dev_build",
             "This is a development build; updates can be checked but not installed.",
         ));
     }
@@ -378,7 +407,13 @@ pub async fn install(
                 update,
                 bytes: Some(bytes),
             }) => (update.clone(), bytes.clone()),
-            _ => return Err(api_error("invalid", "Download the update first.")),
+            _ => {
+                return Err(api_error(
+                    "invalid",
+                    "update.download_first",
+                    "Download the update first.",
+                ));
+            }
         }
     };
     // Verify again right before running anything; the bytes have been in memory meanwhile.
@@ -386,6 +421,7 @@ pub async fn install(
         *state.pending.lock().await = None;
         return Err(api_error(
             "invalid",
+            "update.signature_mismatch",
             format!("The downloaded update no longer matches its signature and was discarded: {e}"),
         ));
     }
@@ -394,6 +430,7 @@ pub async fn install(
     update.install(bytes).map_err(|e| {
         api_error(
             "internal",
+            "update.installer_failed",
             format!("The installer could not be started: {e}"),
         )
     })
@@ -451,6 +488,26 @@ mod tests {
                 .unwrap()
                 .contains("not HTTPS")
         );
+    }
+
+    #[test]
+    fn refusals_carry_their_translation_keys() {
+        let key_of = |v: serde_json::Value| {
+            let s = UpdaterSettings::from_plugin_config(Some(&v));
+            let e = problem_error(&s, s.problem().unwrap());
+            (e.key.unwrap().into_owned(), e.params)
+        };
+        assert_eq!(key_of(json!({})).0, "update.not_configured");
+        let bad_key =
+            json!({ "pubkey": "REPLACE_ME", "endpoints": ["https://example.com/l.json"] });
+        assert_eq!(key_of(bad_key).0, "update.bad_public_key");
+        let http = json!({ "pubkey": SAMPLE_PUBKEY, "endpoints": ["http://example.com/l.json"] });
+        let (key, params) = key_of(http);
+        assert_eq!(key, "update.insecure_endpoint");
+        assert_eq!(params["url"], "http://example.com/l.json");
+        let target = network_error(UpdaterError::TargetNotFound("windows-x86_64".into()));
+        assert_eq!(target.key.as_deref(), Some("update.no_platform_entry"));
+        assert_eq!(target.params["target"], "windows-x86_64");
     }
 
     #[test]

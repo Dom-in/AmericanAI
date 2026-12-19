@@ -1,10 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
-import { failText } from "@/components/LoadProblem";
-import { Button, Page, Panel } from "@/components/ui";
+import { failText, LoadProblem } from "@/components/LoadProblem";
+import { Button, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { CompanyGate, CompanyPicker } from "@/components/work";
 import { budgetApi } from "@/lib/api-budget";
+import { companySettingsApi } from "@/lib/api-company-settings";
 import { BUDGET_KEY } from "@/lib/budget";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -32,6 +33,7 @@ export function BudgetsPage() {
 function UnpricedPanel({ companyId }: { companyId: string }) {
   const client = useQueryClient();
   const [asking, setAsking] = useState<boolean | null>(null);
+  const current = useQuery({ queryKey: [...BUDGET_KEY, "safety", companyId], queryFn: () => companySettingsApi.safety(companyId) });
   const save = useMutation({
     mutationFn: (allow: boolean) => budgetApi.setAllowUnpriced(companyId, allow),
     onSuccess: (_, allow) => {
@@ -56,7 +58,19 @@ function UnpricedPanel({ companyId }: { companyId: string }) {
       }
     >
       <p>{t("budgets.unpricedBody")}</p>
-      <p className="muted">{t("budgets.unpricedDefault")}</p>
+      {current.error ? (
+        <LoadProblem compact error={current.error} title={t("budgets.unpricedLoadFailed")} onRetry={() => void current.refetch()} />
+      ) : !current.data ? (
+        <Skeleton lines={1} />
+      ) : current.data.allow_unpriced ? (
+        <p>
+          <Status tone="warn">{t("budgets.unpricedNowAllowed")}</Status>
+        </p>
+      ) : (
+        <p>
+          <Status tone="ok">{t("budgets.unpricedNowBlocked")}</Status>
+        </p>
+      )}
       <ConfirmDialog
         open={asking !== null}
         onClose={() => setAsking(null)}

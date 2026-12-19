@@ -49,4 +49,7 @@ export default {
   "refused.grant_permissions": "Que un empleado de IA conceda permisos o aprobaciones, a sí mismo o a cualquiera",
   "refused.export_credentials": "Leer o exportar contraseñas y credenciales guardadas",
   "refused.dynamic_code": "Ejecutar comandos codificados, construidos a partir de texto o con Invoke-Expression que no se pueden comprobar",
+  standingNowForbidden: "Prohibidas en esta empresa.",
+  standingNowAllowed: "Permitidas en esta empresa (predeterminado).",
+  standingLoadFailed: "No se pudo leer el ajuste actual",
 };

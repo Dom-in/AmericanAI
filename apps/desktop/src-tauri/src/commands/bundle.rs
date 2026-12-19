@@ -3,7 +3,7 @@
 //! app closes) and an apply by the signed-in person. Both directions are
 //! recorded in the audit trail.
 
-use crate::error::ApiResult;
+use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
 use aai_bundle::{ImportPlan, ImportReport};
@@ -49,8 +49,11 @@ pub struct PlanView {
     pub plan: ImportPlan,
 }
 
-fn not_found(id: u64) -> CoreError {
-    CoreError::not_found("import preview", id)
+fn not_found(id: u64) -> ApiError {
+    ApiError::keyed(
+        CoreError::not_found("import preview", id),
+        "bundle.preview_not_found",
+    )
 }
 
 #[tauri::command]
@@ -110,10 +113,10 @@ pub async fn bundle_rename(
 pub async fn bundle_apply(state: State<'_, AppState>, plan_id: u64) -> ApiResult<ImportReport> {
     let actor = state.owner.current().await?.actor();
     let aai_security::Actor::Human(human) = &actor else {
-        return Err(CoreError::PermissionDenied(
-            "an import is applied by a signed-in person".into(),
-        )
-        .into());
+        return Err(ApiError::keyed(
+            CoreError::PermissionDenied("an import is applied by a signed-in person".into()),
+            "bundle.human_only",
+        ));
     };
     let plan = state
         .bundle_plans
