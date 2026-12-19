@@ -33,7 +33,7 @@ tokio-util = "0.7"
 # Synchronous locks for request tables and log buffers that are never held across an await. Already in the tree.
 parking_lot = "0.12"
 # `=?base64?...?=` encoding of Mcp-Name / Mcp-Param-* headers required by revision 2026-07-28. Already in the tree via reqwest.
-base64 = "0.22"
+base64 = "0.23"
 
 [target.'cfg(windows)'.dependencies]
 # Job Objects (servers and everything they spawn die with the client) and suspended start.
