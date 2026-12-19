@@ -1,9 +1,11 @@
 # Dependabot opens pull requests only. Nothing is merged automatically:
-# the owner reviews, tests and merges each one.
+# the owner reviews, tests and merges each one. Updates target `dev`, like
+# every other change; `dev` is merged into `main` for a release.
 version: 2
 updates:
   - package-ecosystem: "cargo"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -21,6 +23,7 @@ updates:
 
   - package-ecosystem: "cargo"
     directory: "/apps/desktop/src-tauri"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -40,6 +43,7 @@ updates:
   # pnpm projects use the npm ecosystem; Dependabot reads pnpm-lock.yaml.
   - package-ecosystem: "npm"
     directory: "/apps/desktop"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -58,6 +62,7 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
