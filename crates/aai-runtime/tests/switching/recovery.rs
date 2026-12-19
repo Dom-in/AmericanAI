@@ -122,7 +122,9 @@ async fn restart_recovers_an_interrupted_agent_without_repeating_a_write() {
             && sys.contains("Publish the release"),
         "{sys}"
     );
-    let last = first.messages.last().unwrap();
+    // The transcript's last message (only the runtime's progress notes follow it).
+    let transcript = &first.messages[..first.messages.len() - trailing_progress(&first.messages)];
+    let last = transcript.last().unwrap();
     assert!(
         matches!(&last.content[0], ContentPart::ToolResult { content, is_error: true, .. } if content.contains("OUTCOME UNKNOWN"))
     );
