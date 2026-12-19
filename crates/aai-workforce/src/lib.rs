@@ -22,6 +22,7 @@ mod models;
 mod net_scopes;
 mod org;
 mod pause;
+mod project_notes;
 mod run_context;
 mod skill_tools;
 mod tools;
@@ -67,6 +68,10 @@ pub use org::{OrgStaff, model_policy};
 pub use pause::{
     ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, check_and_record as check_pause,
     describe as describe_pause, parked_by_pause,
+};
+pub use project_notes::{
+    ProjectNotesPreparer, ProjectNotesStore, RunCheckout, RunCheckouts, RunProjectNotes,
+    TaskWorktrees, strip_project_notes, with_project_notes,
 };
 pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{

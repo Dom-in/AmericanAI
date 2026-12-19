@@ -13,6 +13,7 @@ import { useAgentRuns, useEmergencyStop, useRun } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { AGENT_STATUS, handoverReasonText, runFinished } from "@/lib/work";
 import { t } from "@/lib/i18n";
+import { ProjectNotesPanel } from "@/features/project-notes/ProjectNotesPanel";
 
 export function AgentsPage() {
   const client = useQueryClient();
@@ -249,6 +250,8 @@ function RunBody({ detail }: { detail: RunDetail }) {
           </dl>
         )}
       </Panel>
+
+      <ProjectNotesPanel notes={detail.project_notes} />
 
       {detail.handovers.length > 0 && (
         <Panel title={t("runs.handovers")} flush>

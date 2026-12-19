@@ -1,6 +1,7 @@
 //! Integration tests for aai-projectkit, against fixture repositories written
 //! into temporary folders.
 
+mod agentfiles;
 mod build;
 mod detect;
 mod fixture;

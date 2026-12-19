@@ -104,8 +104,8 @@ use aai_toolkit::ToolkitServices;
 use aai_tools::{BuiltinConfig, ToolRegistry};
 use aai_workforce::{
     CompanyGit, Dispatcher, LearningPreparer, LessonRecorder, McpRegistration, McpToolset,
-    OrgStaff, RegistryTools, SkillPreparer, WorkforceActions, WorkforceToolServices,
-    register_workforce_tools,
+    OrgStaff, ProjectNotesPreparer, ProjectNotesStore, RegistryTools, SkillPreparer, TaskWorktrees,
+    WorkforceActions, WorkforceToolServices, register_workforce_tools,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -353,7 +353,7 @@ impl AppCore {
                 git: Some(CompanyGit::new(
                     db.clone(),
                     git_service,
-                    git_cli,
+                    git_cli.clone(),
                     workspaces.clone(),
                 )),
             },
@@ -479,19 +479,32 @@ impl AppCore {
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
-            // lessons, then its tool grants; when a run ends, its run report
-            // is attached to the task and the final state of the files it
-            // snapshotted is recorded.
+            // lessons, then its tool grants, and, when its task has a worktree,
+            // the repository's AGENTS.md and similar files as fenced notes; when
+            // a run ends, its run report is attached to the task and the final
+            // state of the files it snapshotted is recorded.
             .with_preparer(Arc::new(undo_hooks::UndoFinish::new(
                 Arc::new(run_report_hooks::RunReportHooks::new(
                     Arc::new(
-                        SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
-                            .with_registry(tools.clone())
-                            .with_network_scopes(network_scopes.clone())
-                            .wrapping(Arc::new(
-                                LearningPreparer::new(learning.clone(), engine.store().clone())
-                                    .wrapping(run_tools),
-                            )),
+                        ProjectNotesPreparer::new(
+                            // Lookups only: the registry of worktrees, by task.
+                            Arc::new(TaskWorktrees::new(aai_git::WorktreeManager::new(
+                                db.pool().clone(),
+                                git_cli,
+                                workspaces.clone(),
+                            ))),
+                            engine.store().clone(),
+                            ProjectNotesStore::new(db.pool().clone()),
+                        )
+                        .wrapping(Arc::new(
+                            SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
+                                .with_registry(tools.clone())
+                                .with_network_scopes(network_scopes.clone())
+                                .wrapping(Arc::new(
+                                    LearningPreparer::new(learning.clone(), engine.store().clone())
+                                        .wrapping(run_tools),
+                                )),
+                        )),
                     ),
                     db.clone(),
                     tasks.clone(),

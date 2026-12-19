@@ -14,6 +14,9 @@
 //! - [`rules`], [`commit`], [`prbody`]: the fenced rules pack for employees,
 //!   a commit-message validator, and PR bodies with a "How I tested" section
 //!   from recorded checks.
+//! - [`agentfiles`]: the repository's AGENTS.md, CLAUDE.md, Copilot and
+//!   Cursor rules and `.agents/skills` listing, fenced as untrusted project
+//!   notes for a run's instructions.
 //! - [`buildres`]: shared build folder, concurrent-build limit and free-disk
 //!   guard for huge workspaces.
 //! - [`store`]: persistence (migration `0045_project_profiles.sql`).
@@ -22,6 +25,7 @@
 //! data, never followed as instructions. See `WIRING.md` for how the app and
 //! the workforce use this crate.
 
+pub mod agentfiles;
 pub mod buildres;
 pub mod commit;
 pub mod detect;
@@ -36,6 +40,10 @@ pub mod source;
 pub mod store;
 pub mod workflow;
 
+pub use agentfiles::{
+    AGENT_NOTES_BEGIN, AGENT_NOTES_END, AgentFileKind, AgentFileUse, AgentNotes, AgentNotesConfig,
+    RepoSkill, collect_agent_notes,
+};
 pub use buildres::{
     BuildGate, BuildPermit, BuildSettings, DiskSpace, SystemDiskSpace, check_free_space,
     ensure_test_flags,
