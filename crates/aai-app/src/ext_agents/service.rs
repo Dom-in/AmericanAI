@@ -2,9 +2,12 @@
 //! the per-login concurrency counts), the sign-in windows opened here, and
 //! the cancellation of external runs in flight.
 
-use super::gate;
+use super::{ExtRunInput, gate};
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::{CancellationToken, ExtAgentStore, ExternalAgentRunner, TerminalHandle};
+use aai_extagent::{
+    CancellationToken, ExtAgentStore, ExternalAgentRunner, LaunchContext, RunOutcome, RunRequest,
+    TerminalHandle,
+};
 use aai_gateway::SecretStore;
 use aai_org::OrgService;
 use aai_storage::Db;
@@ -80,7 +83,39 @@ impl ExtAgents {
         Ok(())
     }
 
-    pub(super) fn track_run(&self, launch_ref: &str, cancel: &CancellationToken) -> CoreResult<()> {
+    /// Launch one run through the runner's gate, cancellable by the
+    /// emergency stop while it is in flight.
+    pub(crate) async fn run(&self, input: ExtRunInput, stopped: bool) -> CoreResult<RunOutcome> {
+        if stopped {
+            return Ok(RunOutcome::Denied {
+                reason: "the emergency stop is engaged".into(),
+            });
+        }
+        let cancel = CancellationToken::new();
+        self.track_run(&input.launch_ref, &cancel)?;
+        let launch_ref = input.launch_ref.clone();
+        let outcome = self
+            .runner
+            .run(RunRequest {
+                context: LaunchContext {
+                    company: input.company,
+                    employee: input.employee,
+                    launch_ref: input.launch_ref,
+                    repository: input.repository,
+                },
+                spec_id: input.spec_id,
+                worktree: input.worktree,
+                prompt: input.prompt,
+                model: None,
+                base_ref: input.base_ref,
+                cancel,
+            })
+            .await;
+        self.untrack_run(&launch_ref);
+        Ok(outcome?)
+    }
+
+    fn track_run(&self, launch_ref: &str, cancel: &CancellationToken) -> CoreResult<()> {
         self.runs
             .lock()
             .map_err(|_| CoreError::Internal("external run list poisoned".into()))?
@@ -88,7 +123,7 @@ impl ExtAgents {
         Ok(())
     }
 
-    pub(super) fn untrack_run(&self, launch_ref: &str) {
+    fn untrack_run(&self, launch_ref: &str) {
         match self.runs.lock() {
             Ok(mut runs) => {
                 runs.remove(launch_ref);

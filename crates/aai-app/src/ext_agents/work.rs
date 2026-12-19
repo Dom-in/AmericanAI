@@ -1,0 +1,201 @@
+//! The workforce's [`ExternalWork`] over the app: the tasks of an employee
+//! staffed on an external agent CLI run through that CLI in a worktree of
+//! the task's repository, behind the runner's launch gate.
+//!
+//! Bound to the [`AppCore`] once it is built (the dispatcher is created
+//! before it). What the CLI says is untrusted: only its fenced summary
+//! reaches the task, and its changes stay uncommitted for review.
+
+use super::ExtRunInput;
+use super::staffing::staffed_on;
+use crate::AppCore;
+use aai_core::id::EmployeeId;
+use aai_core::{CoreError, CoreResult};
+use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome, Worktree};
+use aai_git::pr::TemplateVars;
+use aai_git::worktree::{NewWorktree, WorktreeStatus};
+use aai_git::{GitCli, ManagedWorktree};
+use aai_runtime::Run;
+use aai_tasks::Task;
+use aai_workforce::{CompanyGit, ExternalOutcome, ExternalWork};
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use std::sync::{Arc, OnceLock};
+
+#[derive(Default)]
+pub(crate) struct ExtWork {
+    core: Arc<OnceLock<AppCore>>,
+}
+
+impl ExtWork {
+    pub(crate) fn bind(&self, core: AppCore) {
+        if self.core.set(core).is_err() {
+            tracing::warn!("external work bound twice; the first binding is kept");
+        }
+    }
+
+    fn core(&self) -> CoreResult<&AppCore> {
+        self.core.get().ok_or_else(|| {
+            CoreError::Internal("the application is still starting; external work waits".into())
+        })
+    }
+}
+
+/// When a vendor's reset time is a timestamp (RFC 3339) or Unix seconds.
+fn reset_time(text: &str) -> Option<DateTime<Utc>> {
+    let text = text.trim();
+    if let Ok(t) = DateTime::parse_from_rfc3339(text) {
+        return Some(t.with_timezone(&Utc));
+    }
+    text.parse::<i64>()
+        .ok()
+        .and_then(|s| DateTime::from_timestamp(s, 0))
+}
+
+/// The task's own worktree, or a new one from the repository's default branch.
+async fn worktree_for(
+    company_git: &CompanyGit,
+    task: &Task,
+    run: &Run,
+    repo: &aai_git::ConnectedRepo,
+    root: &std::path::Path,
+) -> CoreResult<ManagedWorktree> {
+    let manager = company_git.worktrees(task.company)?;
+    if let Some(w) = manager
+        .list(root)
+        .await?
+        .into_iter()
+        .find(|w| w.task_id == Some(task.id) && w.status == WorktreeStatus::Active)
+    {
+        return Ok(w);
+    }
+    Ok(manager
+        .create(NewWorktree {
+            repo_root: root.to_path_buf(),
+            repository_id: Some(repo.id),
+            base_ref: repo.default_branch.clone(),
+            vars: TemplateVars {
+                task_id: Some(task.id),
+                title: task.title.clone(),
+                employee: run.state.identity.name.clone(),
+                employee_id: Some(run.employee_id),
+                issue_number: None,
+                summary: String::new(),
+            },
+            branch: None,
+        })
+        .await?)
+}
+
+fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome {
+    if let Some(h) = &report.handover {
+        return ExternalOutcome::Later {
+            reason: h.message.clone(),
+            retry_at: h.notice.resets_at.as_deref().and_then(reset_time),
+        };
+    }
+    let success = report.exit_code == Some(0) && !report.final_is_error && !report.timed_out;
+    let mut summary = report.fenced_summary.clone();
+    summary.push_str(&format!(
+        "\n\nWorktree {} (branch {}): {} changed file(s), uncommitted.",
+        wt.path.display(),
+        wt.branch,
+        report.change_set.files.len()
+    ));
+    if !success {
+        summary.push_str(&match (report.timed_out, report.exit_code) {
+            (true, _) => " The run timed out.".to_string(),
+            (false, Some(code)) => format!(" The agent exited with code {code}."),
+            (false, None) => " The agent was stopped.".to_string(),
+        });
+    }
+    for w in &report.warnings {
+        summary.push_str(&format!("\nWarning: {w}"));
+    }
+    ExternalOutcome::Finished { summary, success }
+}
+
+#[async_trait]
+impl ExternalWork for ExtWork {
+    async fn staffed_on(&self, employee: EmployeeId) -> CoreResult<Option<String>> {
+        staffed_on(&self.core()?.db, employee).await
+    }
+
+    async fn work(&self, task: &Task, run: &Run, agent: &str) -> CoreResult<ExternalOutcome> {
+        let core = self.core()?;
+        let repo = match core.task_repo(task).await? {
+            Ok(r) => r,
+            Err(reason) => return Ok(ExternalOutcome::Denied { reason }),
+        };
+        let Some(root) = repo.local_path.clone() else {
+            return Ok(ExternalOutcome::Denied {
+                reason: "the repository has no local clone".into(),
+            });
+        };
+        let company_git = CompanyGit::new(
+            core.db.clone(),
+            core.git.clone(),
+            GitCli::new(),
+            core.workspaces_dir(),
+        );
+        let wt = worktree_for(&company_git, task, run, &repo, &root).await?;
+        let worktree = Worktree::open(&wt.path, &company_git.worktree_root(task.company)?)?;
+        let outcome = core
+            .ext_agents
+            .run(
+                ExtRunInput {
+                    company: task.company,
+                    employee: run.employee_id,
+                    launch_ref: task.id.to_string(),
+                    repository: repo.id.to_string(),
+                    spec_id: agent.to_string(),
+                    worktree,
+                    prompt: run.objective.clone(),
+                    // The commit the branch started from: what the CLI's
+                    // repository-config check compares against.
+                    base_ref: Some(wt.base_commit.clone()),
+                },
+                core.is_stopped(),
+            )
+            .await?;
+        Ok(match outcome {
+            RunOutcome::Finished(report) => finished(&report, &wt),
+            RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
+                reason: format!(
+                    "Waiting for a person to approve running {agent}: {}",
+                    request.reason
+                ),
+            },
+            RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
+            RunOutcome::Busy { reason } => ExternalOutcome::Later {
+                reason,
+                retry_at: None,
+            },
+        })
+    }
+
+    async fn approval_decided(&self, task: &Task) -> CoreResult<bool> {
+        let latest = self
+            .core()?
+            .ext_agents
+            .store
+            .latest_for_launch(&task.id.to_string())
+            .await?;
+        Ok(latest.is_none_or(|a| a.state != ApprovalState::Pending))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reset_time;
+
+    #[test]
+    fn reset_times_are_read_only_when_they_are_times() {
+        assert!(reset_time("2026-12-19T15:00:00Z").is_some());
+        assert_eq!(
+            reset_time("1766156400").map(|t| t.timestamp()),
+            Some(1_766_156_400)
+        );
+        assert_eq!(reset_time("in about 3 hours"), None);
+    }
+}

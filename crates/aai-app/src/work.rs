@@ -415,7 +415,7 @@ impl AppCore {
             let Some(task) = run.task_id else {
                 return (false, Some("the run is not attached to a task".into()));
             };
-            match self.engine.approval_decided(run).await {
+            match self.dispatcher.approval_decided(run).await {
                 Ok(true) => {}
                 Ok(false) => {
                     return (
@@ -693,7 +693,7 @@ impl AppCore {
         // Runs held for approval stay waiting, except those whose call was
         // decided before the restart but not yet handed to the run.
         for run in self.engine.waiting_for_approval().await? {
-            if !self.engine.approval_decided(&run).await? {
+            if !self.dispatcher.approval_decided(&run).await? {
                 continue;
             }
             let (resumed, why) = if self.is_stopped() {

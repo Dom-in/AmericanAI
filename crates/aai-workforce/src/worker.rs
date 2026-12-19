@@ -210,9 +210,7 @@ impl Worker {
             let resumable = match run.status {
                 AgentStatus::WaitingForResources => true,
                 // Only once a person has decided; until then there is nothing to do.
-                AgentStatus::WaitingForApproval => {
-                    self.dispatcher.engine().approval_decided(&run).await?
-                }
+                AgentStatus::WaitingForApproval => self.dispatcher.approval_decided(&run).await?,
                 // Parked by an owner pause: resumed once it is lifted (checked below).
                 AgentStatus::Paused => parked_by_pause(&run),
                 _ => false, // paused by a person, or waiting on something else

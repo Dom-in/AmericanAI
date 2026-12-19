@@ -210,6 +210,10 @@ ext_agent_status
 ext_agent_open_login
 ext_agent_approvals
 ext_agent_decide
+ext_agent_repos
+ext_agent_set_repo_trusted
+ext_agent_staffing
+ext_agent_set_staffing
 # staffing
 staffing_get_chain
 staffing_save_chain

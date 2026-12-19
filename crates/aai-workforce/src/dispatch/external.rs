@@ -1,0 +1,175 @@
+//! The dispatcher's path for employees staffed on an external agent CLI
+//! (see [`crate::external`]). The run record is updated here instead of by
+//! the engine; the task's status follows it as for any run, except that a
+//! finished external run always goes to review.
+
+use super::{Dispatcher, WorkOutcome};
+use crate::external::ExternalOutcome;
+use aai_core::{CoreError, CoreResult};
+use aai_runtime::{AgentStatus, Run};
+use aai_tasks::{FailureCategory, FailureInfo, Task, TaskResult, TaskStatus, Transition};
+
+impl Dispatcher {
+    /// The external agent `employee` is staffed on, when external work is
+    /// connected and they are.
+    pub(super) async fn external_agent(
+        &self,
+        employee: aai_core::id::EmployeeId,
+    ) -> CoreResult<Option<String>> {
+        match &self.external {
+            Some(x) => x.staffed_on(employee).await,
+            None => Ok(None),
+        }
+    }
+
+    /// Whether a run waiting for approval may continue: for an external run
+    /// its launch approval, otherwise the tool call it holds.
+    pub async fn approval_decided(&self, run: &Run) -> CoreResult<bool> {
+        if run.status == AgentStatus::WaitingForApproval
+            && run.state.awaiting_approval.is_none()
+            && let (Some(x), Some(task)) = (&self.external, run.task_id)
+            && x.staffed_on(run.employee_id).await?.is_some()
+        {
+            let task = self.tasks.get_task(task).await?;
+            return x.approval_decided(&task).await;
+        }
+        Ok(self.engine.approval_decided(run).await?)
+    }
+
+    pub(super) async fn work_external(
+        &self,
+        task: Task,
+        mut run: Run,
+        agent: &str,
+        resumed: bool,
+    ) -> CoreResult<WorkOutcome> {
+        let Some(x) = self.external.clone() else {
+            return Err(CoreError::Internal("external work is not connected".into()));
+        };
+        // Still waiting for the owner to approve the launch: nothing to do.
+        if run.status == AgentStatus::WaitingForApproval && !x.approval_decided(&task).await? {
+            let task = if task.status == TaskStatus::Waiting {
+                task
+            } else {
+                self.settle_external(task.id, &run, agent).await?
+            };
+            return Ok(WorkOutcome {
+                task,
+                run,
+                model_switches: 0,
+                resumed: true,
+            });
+        }
+
+        let before = task.status;
+        if before != TaskStatus::InProgress {
+            self.tasks
+                .transition(task.id, Transition::to(TaskStatus::InProgress))
+                .await?;
+        }
+        run.status = AgentStatus::Working;
+        run.state.status_reason = None;
+        run.state.retry_at = None;
+        if let Err(e) = self.engine.store().save(&mut run).await {
+            let e = CoreError::from(e);
+            self.revert(task.id, before, &e).await;
+            return Err(e);
+        }
+
+        let outcome = match x.work(&task, &run, agent).await {
+            Ok(o) => o,
+            Err(e) => {
+                // The launch itself broke: this run is over, the task goes back.
+                run.status = AgentStatus::Failed;
+                run.state.status_reason = Some(format!("{agent} could not be run: {e}"));
+                if let Err(save) = self.engine.store().save(&mut run).await {
+                    tracing::error!(run = %run.id, error = %save, "could not record a failed external run");
+                }
+                self.revert(task.id, before, &e).await;
+                return Err(e);
+            }
+        };
+        apply(&mut run, outcome);
+        self.engine.store().save(&mut run).await?;
+        let task = self.settle_external(task.id, &run, agent).await?;
+        Ok(WorkOutcome {
+            task,
+            run,
+            model_switches: 0,
+            resumed,
+        })
+    }
+
+    async fn settle_external(
+        &self,
+        task_id: aai_core::id::TaskId,
+        run: &Run,
+        agent: &str,
+    ) -> CoreResult<Task> {
+        let reason = run.state.status_reason.clone().unwrap_or_default();
+        match run.status {
+            AgentStatus::Completed => {
+                let task = self.tasks.get_task(task_id).await?;
+                let result = TaskResult {
+                    summary: run.state.result.clone().unwrap_or_default(),
+                    ..task.result.clone().unwrap_or_default()
+                };
+                self.tasks.record_result(task_id, result).await?;
+                // An external agent's report is untrusted and its changes are
+                // uncommitted: a person or a reviewer checks them.
+                let t = Transition::to(TaskStatus::Reviewing).with_reason(format!(
+                    "{agent} finished; its changes are in the worktree, uncommitted, and await review"
+                ));
+                Ok(self.tasks.transition(task_id, t).await?.task)
+            }
+            AgentStatus::Failed => {
+                let info = FailureInfo {
+                    category: FailureCategory::Tool,
+                    message: reason,
+                };
+                Ok(self.tasks.fail(task_id, info).await?.task)
+            }
+            AgentStatus::Blocked => self.hold(task_id, TaskStatus::Blocked, reason).await,
+            AgentStatus::WaitingForApproval | AgentStatus::WaitingForResources => {
+                self.hold(task_id, TaskStatus::Waiting, reason).await
+            }
+            other => Err(CoreError::Internal(format!(
+                "external run ended in unexpected status {other:?}"
+            ))),
+        }
+    }
+}
+
+/// Record how the launch ended on the run.
+fn apply(run: &mut Run, outcome: ExternalOutcome) {
+    match outcome {
+        ExternalOutcome::Finished {
+            summary,
+            success: true,
+        } => {
+            run.status = AgentStatus::Completed;
+            run.state.result = Some(summary);
+        }
+        ExternalOutcome::Finished {
+            summary,
+            success: false,
+        } => {
+            run.status = AgentStatus::Failed;
+            run.state.status_reason = Some(summary);
+        }
+        ExternalOutcome::NeedsApproval { reason } => {
+            run.status = AgentStatus::WaitingForApproval;
+            run.state.awaiting_approval = None;
+            run.state.status_reason = Some(reason);
+        }
+        ExternalOutcome::Later { reason, retry_at } => {
+            run.status = AgentStatus::WaitingForResources;
+            run.state.status_reason = Some(reason);
+            run.state.retry_at = retry_at;
+        }
+        ExternalOutcome::Denied { reason } => {
+            run.status = AgentStatus::Blocked;
+            run.state.status_reason = Some(reason);
+        }
+    }
+}
