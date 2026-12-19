@@ -90,9 +90,11 @@ a:focus-visible,
 .link-btn:focus-visible {
   text-decoration: underline;
 }
-/* Links inside running text are told apart by more than colour (WCAG 1.4.1). */
+/* Links inside running text are told apart by more than colour (WCAG 1.4.1).
+   Navigation, menus and tab lists are not running text: their links are
+   styled as controls, so list items inside them are left out. */
 p a:not(.btn),
-li a:not(.btn),
+li a:not(.btn):not(nav a, [role="menu"] a, [role="tablist"] a),
 dd a:not(.btn),
 .prose a,
 .md a,
