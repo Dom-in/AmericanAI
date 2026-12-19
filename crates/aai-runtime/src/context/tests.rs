@@ -124,8 +124,10 @@ fn notes_and_handover_are_sent_regardless_of_trimming() {
     assert!(req.estimate_tokens() <= 1_200, "{}", req.estimate_tokens());
     let sys = req.system.unwrap();
     assert!(sys.contains("Handover report") && sys.contains("usage limit reached"));
+    // The handover report is a snapshot and may repeat what the notes said;
+    // the live notes themselves are not in the system prompt.
     assert!(
-        !sys.contains("Use nom for parsing"),
+        !sys.contains(PROGRESS_HEADER) && !sys.contains(&format!("<{NOTES_TAG}>")),
         "notes are not in the system prompt"
     );
 }
