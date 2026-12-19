@@ -1,5 +1,14 @@
 # Wiring aai-notify into the desktop app
 
+> **Status (v0.1.1): connected.** `aai_app::desktop_notify` holds the policy,
+> focus and pump (comms deliveries, the emergency stop, the digest every 30 s,
+> badge); `apps/desktop/src-tauri/src/desk_notify.rs` is the sink
+> (tauri-plugin-notification, overlay badge drawn on Windows) and tracks
+> window focus; `commands/notify.rs` serves the preferences and `notify_focus`
+> (`apps/desktop/src/lib/notifyFocus.ts` calls it on route change). Click-through
+> uses the focus fallback below (`aai://navigate`). The sections below are the
+> original plan and still describe the flow.
+
 `aai-notify` decides whether a "waiting on you" item raises an OS toast, words
 it, and suggests a taskbar badge. It shows nothing itself. The desktop app
 (`apps/desktop/src-tauri`, owned by the app owner) does the showing.

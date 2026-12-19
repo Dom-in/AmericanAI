@@ -10,6 +10,8 @@ export default {
   quietTo: "Till",
   quietHint: "Aviseringar väntar tills de tysta timmarna är slut; inga går förlorade.",
   quietSame: "Start och slut måste skilja sig åt.",
+  reset: "Återställ standard",
+  resetHint: "De sparade aviseringsinställningarna gick inte att läsa, så aviseringar är avstängda. Återställ dem för att slå på aviseringar igen.",
   criticalBypass: "Kritiska larm under tysta timmar",
   criticalHint: "Bara nödstopp och att alla konton misslyckas med att logga in räknas som kritiskt.",
   "group.waiting_on_you": "Väntar på dig",

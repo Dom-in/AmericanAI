@@ -51,6 +51,8 @@ pub mod run_report_hooks;
 pub mod safety;
 pub mod staffing;
 pub mod undo_hooks;
+// v0.1.1: desktop toasts.
+pub mod desktop_notify;
 
 pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
 pub use analytics::{Bucket, UsagePoint};

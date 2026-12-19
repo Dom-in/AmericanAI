@@ -1,7 +1,8 @@
 /**
  * Desktop notification preferences (aai-notify prefs.rs, kind.rs; src-tauri
- * commands/notify.rs). The commands may answer `not_connected` until the
- * notification plugin is added. Same mirroring rules as `api.ts`.
+ * commands/notify.rs). Toasts are raised by the backend; stored preferences
+ * that no longer parse come back as an error, and `set(null)` resets them.
+ * Same mirroring rules as `api.ts`.
  */
 import { call } from "./api";
 
@@ -36,5 +37,8 @@ export interface NotifyPrefs {
 
 export const notifyApi = {
   get: () => call<NotifyPrefs>("notify_prefs_get"),
-  set: (prefs: NotifyPrefs) => call<NotifyPrefs>("notify_prefs_set", { prefs }),
+  /** `null` resets to the backend's defaults. */
+  set: (prefs: NotifyPrefs | null) => call<NotifyPrefs>("notify_prefs_set", { prefs }),
+  /** The screen now open (aai-notify `Screen` name); an unknown name clears it. */
+  focus: (screen: string, id: string | null) => call<unknown>("notify_focus", { screen, id }),
 };
