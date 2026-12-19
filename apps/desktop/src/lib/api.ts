@@ -1428,6 +1428,28 @@ export interface RunDetail {
   executions: ToolExecution[];
   handovers: HandoverReport[];
   tool_calls: AuditRecord[];
+  /** The repository instruction files given to the run as untrusted notes (aai-workforce/src/project_notes). */
+  project_notes: RunProjectNotes | null;
+}
+
+export type AgentFileKind = "agents_md" | "claude_md" | "gemini_md" | "copilot_instructions" | "cursor_rule" | "skill";
+
+export interface AgentFileUse {
+  path: string;
+  kind: AgentFileKind;
+  chars: number;
+  truncated: boolean;
+  listed_only: boolean;
+}
+
+export interface RunProjectNotes {
+  run_id: RunId;
+  checkout: string;
+  files: AgentFileUse[];
+  skills: { name: string; description: string; path: string }[];
+  warnings: string[];
+  truncated: boolean;
+  updated_at: string;
 }
 
 // ---- notifications (aai-comms/src/notification/model.rs) -------------------
