@@ -19,7 +19,7 @@ async-trait.workspace = true
 futures.workspace = true
 reqwest.workspace = true
 bytes.workspace = true
-parking_lot = "0.12"
+parking_lot = "0.13"
 keyring = { version = "3.6", features = ["windows-native"] }
 
 [dev-dependencies]
