@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-source-set-enabled"
+description = "Enables the skill_source_set_enabled command without any pre-configured scope."
+commands.allow = ["skill_source_set_enabled"]
+
+[[permission]]
+identifier = "deny-skill-source-set-enabled"
+description = "Denies the skill_source_set_enabled command without any pre-configured scope."
+commands.deny = ["skill_source_set_enabled"]

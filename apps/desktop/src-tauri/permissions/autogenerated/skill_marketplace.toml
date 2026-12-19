@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-marketplace"
+description = "Enables the skill_marketplace command without any pre-configured scope."
+commands.allow = ["skill_marketplace"]
+
+[[permission]]
+identifier = "deny-skill-marketplace"
+description = "Denies the skill_marketplace command without any pre-configured scope."
+commands.deny = ["skill_marketplace"]

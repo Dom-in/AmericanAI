@@ -1,6 +1,8 @@
 //! Describing listed packages and reading package indexes.
 
 use super::*;
+use crate::manifest::Permissions;
+use crate::market::{ListingDetails, category_of, clean_key, clean_list, clean_text};
 
 impl SkillService {
     pub(super) async fn describe_all(
@@ -17,7 +19,7 @@ impl SkillService {
             let mut problems = Vec::new();
             for (fetched, locator, label) in work {
                 match describe(&fetched, &scratch, &limits, verifier.as_ref()) {
-                    Ok((manifest, inferred)) => {
+                    Ok((manifest, inferred, details)) => {
                         if listings
                             .iter()
                             .any(|l| l.package_id == manifest.id && l.version == manifest.version)
@@ -37,6 +39,7 @@ impl SkillService {
                             description: manifest.description,
                             locator,
                             inferred,
+                            details,
                         });
                     }
                     Err(e) => problems.push(format!("{label}: {e}")),
@@ -106,6 +109,25 @@ impl SkillService {
                 problems.push(format!("{label}: listed more than once; kept the first"));
                 continue;
             }
+            let permissions = match entry.permissions.clone().map(serde_json::from_value::<Permissions>) {
+                None => None,
+                Some(Ok(p)) => Some(p),
+                Some(Err(e)) => {
+                    problems.push(format!("{label}: permissions are not valid ({e}); shown as unknown"));
+                    None
+                }
+            };
+            let details = ListingDetails {
+                category: category_of(entry.category.as_deref()).to_string(),
+                never: clean_text(entry.never.as_deref(), 300),
+                requires_apps: clean_list(&entry.requires_apps),
+                network_hosts: clean_list(&entry.network_hosts),
+                permissions,
+                skills: Vec::new(),
+                updated: clean_text(entry.updated.as_deref(), 40),
+                signature: None,
+                publisher_key: clean_key(entry.publisher_key.as_deref()),
+            };
             listings.push(AvailablePackage {
                 source_id: source.id,
                 package_id: entry.id,
@@ -118,6 +140,7 @@ impl SkillService {
                     sha256: Some(entry.sha256.to_lowercase()),
                 },
                 inferred: false,
+                details,
             });
         }
         Ok((listings, problems))

@@ -187,7 +187,13 @@ pub const INDEX_FORMAT: u32 = 1;
 ///       "publisher": "Acme Ltd",
 ///       "description": "Review helpers.",
 ///       "url": "packages/acme.code-tools-1.2.0.zip",
-///       "sha256": "<64 hex characters: SHA-256 of the zip file>"
+///       "sha256": "<64 hex characters: SHA-256 of the zip file>",
+///       "category": "coding",
+///       "publisher_key": "<64 hex characters: Ed25519 public key>",
+///       "permissions": { "tools": ["fs.read"], "network_hosts": ["api.github.com"] },
+///       "network_hosts": ["api.github.com"],
+///       "requires_apps": ["github"],
+///       "updated": "2026-12-01"
 ///     }
 ///   ]
 /// }
@@ -197,7 +203,10 @@ pub const INDEX_FORMAT: u32 = 1;
 /// `http://` archive URLs are refused. `sha256` is required: it ties the
 /// listing to one exact archive, and the download is rejected if it differs.
 /// Everything in an index is a claim by whoever runs it; the downloaded
-/// package's own manifest must repeat the same id and version.
+/// package's own manifest must repeat the same id and version, and the
+/// review screen shows what the package itself requests, not what the index
+/// declared. The optional marketplace fields (`category` onwards) are display
+/// text for the skill card, cleaned and capped on refresh.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackageIndex {
     pub format: u32,
@@ -216,6 +225,27 @@ pub struct IndexEntry {
     pub description: String,
     pub url: String,
     pub sha256: String,
+    #[serde(default)]
+    pub category: Option<String>,
+    /// Hex public key the publisher signs with. Checked against the package's signature on download.
+    #[serde(default)]
+    pub publisher_key: Option<String>,
+    /// Permissions the index says the package requests, in the manifest's
+    /// `[permissions]` shape. Read per entry, so one malformed entry does not
+    /// spoil the whole index.
+    #[serde(default)]
+    pub permissions: Option<serde_json::Value>,
+    /// Hosts the index says the package's skills reach.
+    #[serde(default)]
+    pub network_hosts: Vec<String>,
+    /// App ids the index says the package needs connected.
+    #[serde(default)]
+    pub requires_apps: Vec<String>,
+    /// When the publisher last changed it, as the index says (free text, shown as is).
+    #[serde(default)]
+    pub updated: Option<String>,
+    #[serde(default)]
+    pub never: Option<String>,
 }
 
 /// A package a source offers. Listing data is untrusted until the package
@@ -231,6 +261,9 @@ pub struct AvailablePackage {
     pub locator: Locator,
     /// True for a bare skill folder without a manifest.
     pub inferred: bool,
+    /// What the skill card shows. Untrusted, like the rest of the listing.
+    #[serde(default)]
+    pub details: crate::market::ListingDetails,
 }
 
 /// A source offers a newer version of something installed. Informational:

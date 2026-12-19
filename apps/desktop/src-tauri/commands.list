@@ -119,6 +119,15 @@ extension_grant_set
 mcp_set_tool_approval
 skill_review
 skill_stage
+skill_marketplace
+skill_suggested_sources
+skill_source_add
+skill_source_remove
+skill_source_set_enabled
+skill_source_refresh
+skill_market_add
+skill_market_remove_builtin
+skill_essentials_add
 skill_approve
 skill_reject
 skill_uninstall

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-market-remove-builtin"
+description = "Enables the skill_market_remove_builtin command without any pre-configured scope."
+commands.allow = ["skill_market_remove_builtin"]
+
+[[permission]]
+identifier = "deny-skill-market-remove-builtin"
+description = "Denies the skill_market_remove_builtin command without any pre-configured scope."
+commands.deny = ["skill_market_remove_builtin"]

@@ -1,7 +1,7 @@
-//! First-party starter skills.
+//! First-party skills (the "AmericanAI Essentials" in the marketplace).
 //!
-//! A handful of working-practice skills written for AmericanAI ship inside
-//! the binary as data. They are installed through the same pipeline as any
+//! Working-practice skills written for AmericanAI ship inside the binary as
+//! data. They are installed through the same pipeline as any
 //! other package (copy, inventory, scan, integrity hash) and then approved
 //! automatically as first-party content, with **no** permissions: they are
 //! instructions only and request no tools, network access or scripts.
@@ -18,7 +18,31 @@ use serde_json::json;
 /// Package id of the built-in starter skills.
 pub const BUILTIN_PACKAGE_ID: &str = "americanai.starter-skills";
 /// Version of the starter skills embedded in this build. Must match `builtin/aai-package.toml`.
-pub const BUILTIN_VERSION: &str = "1.0.0";
+pub const BUILTIN_VERSION: &str = "1.1.0";
+/// Built-in skills every employee gets on first start (a global "enabled"
+/// assignment). The other built-ins are installed and approved too, but reach
+/// nobody until the owner adds them from the marketplace.
+pub const BUILTIN_DEFAULT_ON: &[&str] = &[
+    "acceptance-criteria",
+    "americasm-expert",
+    "bug-report-triage",
+    "ci-failure-triage",
+    "code-review-checklist",
+    "handover-note",
+    "issue-to-plan",
+    "large-workspace-navigation",
+    "lua-resource-review",
+    "pull-request-description",
+    "rebase-conflict-resolution",
+    "research-with-citations",
+    "reverse-engineering-report",
+    "rust-clippy-and-fmt",
+    "token-frugal-working",
+    "working-in-americanai",
+];
+/// Built-in skills shown in the marketplace's Featured row. Only built-ins can
+/// be featured: it is an editorial choice by AmericanAI, not a popularity count.
+pub const BUILTIN_FEATURED: &[&str] = &["working-in-americanai", "meeting-actions", "release-notes"];
 /// Recorded as the approver of built-in content.
 const BUILTIN_APPROVER: &str = "americanai (built-in, first-party)";
 
@@ -33,6 +57,10 @@ const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../builtin/acceptance-criteria/SKILL.md"),
     ),
     (
+        "accessibility-review/SKILL.md",
+        include_str!("../../builtin/accessibility-review/SKILL.md"),
+    ),
+    (
         "americasm-expert/SKILL.md",
         include_str!("../../builtin/americasm-expert/SKILL.md"),
     ),
@@ -43,6 +71,10 @@ const BUILTIN_FILES: &[(&str, &str)] = &[
     (
         "americasm-expert/references/section-index.md",
         include_str!("../../builtin/americasm-expert/references/section-index.md"),
+    ),
+    (
+        "automation-plan/SKILL.md",
+        include_str!("../../builtin/automation-plan/SKILL.md"),
     ),
     (
         "bug-report-triage/SKILL.md",
@@ -57,12 +89,28 @@ const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../builtin/code-review-checklist/SKILL.md"),
     ),
     (
+        "data-quality-check/SKILL.md",
+        include_str!("../../builtin/data-quality-check/SKILL.md"),
+    ),
+    (
+        "decision-record/SKILL.md",
+        include_str!("../../builtin/decision-record/SKILL.md"),
+    ),
+    (
+        "email-draft/SKILL.md",
+        include_str!("../../builtin/email-draft/SKILL.md"),
+    ),
+    (
         "handover-note/SKILL.md",
         include_str!("../../builtin/handover-note/SKILL.md"),
     ),
     (
         "handover-note/references/template.md",
         include_str!("../../builtin/handover-note/references/template.md"),
+    ),
+    (
+        "incident-postmortem/SKILL.md",
+        include_str!("../../builtin/incident-postmortem/SKILL.md"),
     ),
     (
         "issue-to-plan/SKILL.md",
@@ -77,12 +125,28 @@ const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../builtin/lua-resource-review/SKILL.md"),
     ),
     (
+        "meeting-actions/SKILL.md",
+        include_str!("../../builtin/meeting-actions/SKILL.md"),
+    ),
+    (
+        "project-plan/SKILL.md",
+        include_str!("../../builtin/project-plan/SKILL.md"),
+    ),
+    (
         "pull-request-description/SKILL.md",
         include_str!("../../builtin/pull-request-description/SKILL.md"),
     ),
     (
         "rebase-conflict-resolution/SKILL.md",
         include_str!("../../builtin/rebase-conflict-resolution/SKILL.md"),
+    ),
+    (
+        "refactor-plan/SKILL.md",
+        include_str!("../../builtin/refactor-plan/SKILL.md"),
+    ),
+    (
+        "release-notes/SKILL.md",
+        include_str!("../../builtin/release-notes/SKILL.md"),
     ),
     (
         "research-with-citations/SKILL.md",
@@ -93,12 +157,40 @@ const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../builtin/reverse-engineering-report/SKILL.md"),
     ),
     (
+        "runbook/SKILL.md",
+        include_str!("../../builtin/runbook/SKILL.md"),
+    ),
+    (
         "rust-clippy-and-fmt/SKILL.md",
         include_str!("../../builtin/rust-clippy-and-fmt/SKILL.md"),
     ),
     (
+        "spend-usage-audit/SKILL.md",
+        include_str!("../../builtin/spend-usage-audit/SKILL.md"),
+    ),
+    (
+        "test-plan/SKILL.md",
+        include_str!("../../builtin/test-plan/SKILL.md"),
+    ),
+    (
         "token-frugal-working/SKILL.md",
         include_str!("../../builtin/token-frugal-working/SKILL.md"),
+    ),
+    (
+        "ui-copy-review/SKILL.md",
+        include_str!("../../builtin/ui-copy-review/SKILL.md"),
+    ),
+    (
+        "vendor-comparison/SKILL.md",
+        include_str!("../../builtin/vendor-comparison/SKILL.md"),
+    ),
+    (
+        "weekly-report/SKILL.md",
+        include_str!("../../builtin/weekly-report/SKILL.md"),
+    ),
+    (
+        "working-in-americanai/SKILL.md",
+        include_str!("../../builtin/working-in-americanai/SKILL.md"),
     ),
 ];
 
@@ -132,7 +224,7 @@ impl SkillService {
     /// longer match — the embedded content is installed afresh and approved
     /// as first-party with no permissions.
     ///
-    /// Each starter skill gets a global "enabled" assignment the first time
+    /// Each default-on built-in skill ([`BUILTIN_DEFAULT_ON`]) gets a global "enabled" assignment the first time
     /// it is seen. Assignments the user changed are left alone: a skill the
     /// user disabled stays disabled, and a disabled package stays disabled.
     pub async fn install_builtin_skills(&self) -> SkillResult<Package> {
@@ -261,12 +353,14 @@ impl SkillService {
         self.package(BUILTIN_PACKAGE_ID).await
     }
 
-    /// Give each built-in skill a global assignment if it has none yet.
+    /// Give each default-on built-in skill a global assignment if it has none yet.
     async fn ensure_builtin_assignments(&self) -> SkillResult<()> {
         for info in self
             .store
             .skills_of_version(BUILTIN_PACKAGE_ID, BUILTIN_VERSION)
             .await?
+            .into_iter()
+            .filter(|i| BUILTIN_DEFAULT_ON.contains(&i.skill.name.as_str()))
         {
             self.store
                 .insert_assignment_if_absent(&info.skill, &Scope::Global, true)

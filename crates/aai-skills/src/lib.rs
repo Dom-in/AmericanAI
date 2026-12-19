@@ -20,7 +20,8 @@
 //! - **Permissions are a ceiling this crate reports** and the tool layer
 //!   enforces. A package cannot grant itself anything.
 //! - **Nothing is executed and no network is touched.** Scripts are files to
-//!   this crate. Git and HTTP go through the [`Fetcher`] trait.
+//!   this crate. Git and HTTP go through the [`Fetcher`] trait, which the
+//!   application implements with its own network policy.
 //!
 //! Agents consume skills through progressive disclosure:
 //! [`SkillService::catalog_for`] (one line per skill, within a token budget),
@@ -38,6 +39,7 @@ pub mod ingest;
 pub mod inventory;
 mod limits;
 pub mod manifest;
+pub mod market;
 mod model;
 pub mod paths;
 mod prepare;
@@ -48,6 +50,7 @@ mod service;
 pub mod signature;
 pub mod skill;
 mod store;
+mod unpack;
 
 pub use catalog::{Catalog, CatalogEntry, RankedSkill, estimate_tokens};
 pub use curator::{
@@ -61,6 +64,8 @@ pub use fetch::{
 };
 pub use inventory::{FileEntry, FileKind, SkillFile};
 pub use limits::Limits;
+pub use market::ListingDetails;
+pub use unpack::unpack_repository_archive;
 pub use manifest::{
     ContentKind, Contents, FsAccess, FsScope, MANIFEST_FILE, PackageManifest, Permissions,
 };
@@ -79,7 +84,9 @@ pub use requirements::{
 };
 pub use scan::{Finding, FindingKind, HEURISTIC_NOTICE, ScanReport, Severity};
 pub use service::{
-    BUILTIN_PACKAGE_ID, BUILTIN_VERSION, INTERRUPTED_APPROVAL, SKILLS_EVENT_KIND, SkillService,
+    BUILTIN_DEFAULT_ON, BUILTIN_FEATURED, BUILTIN_PACKAGE_ID, BUILTIN_VERSION, EssentialsPack,
+    INTERRUPTED_APPROVAL, MarketItem, MarketOrigin, MarketState, MarketUpdate, Marketplace,
+    OFFICIAL_PUBLISHER, SKILLS_EVENT_KIND, SkillService, TrustState,
 };
 pub use signature::{
     Ed25519Verifier, PublisherVerification, SIGNATURE_FILE, SignatureRecord, SignatureState,

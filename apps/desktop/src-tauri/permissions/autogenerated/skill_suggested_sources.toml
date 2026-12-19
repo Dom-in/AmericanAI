@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-suggested-sources"
+description = "Enables the skill_suggested_sources command without any pre-configured scope."
+commands.allow = ["skill_suggested_sources"]
+
+[[permission]]
+identifier = "deny-skill-suggested-sources"
+description = "Denies the skill_suggested_sources command without any pre-configured scope."
+commands.deny = ["skill_suggested_sources"]

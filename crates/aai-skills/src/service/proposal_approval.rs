@@ -194,7 +194,7 @@ impl SkillService {
             id: package_id.clone(),
             name: clip(&format!("Learned: {name}"), 100),
             version: version.clone(),
-            publisher: "Learned in AmericanAI".into(),
+            publisher: crate::proposal::LEARNED_PUBLISHER.into(),
             license: "Proprietary".into(),
             description: clip(&parsed.meta.description, 2000),
             homepage: None,

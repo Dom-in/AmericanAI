@@ -6,6 +6,7 @@ compatibility: Needs a tool that fetches a URL (http.fetch, or web.fetch for sho
 metadata:
   author: AmericanAI
   version: "1.0.0"
+  category: coding
   display-name: "AmericasM Expert"
   network-hosts: "americasm.tech github.com"
   docs-url: "https://americasm.tech/llms-full.txt"
