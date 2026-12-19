@@ -29,6 +29,7 @@ dependencies = [
  "aai-bundle",
  "aai-checkup",
  "aai-ciwatch",
+ "aai-codeindex",
  "aai-comms",
  "aai-context",
  "aai-core",
@@ -44,6 +45,7 @@ dependencies = [
  "aai-planner",
  "aai-projectkit",
  "aai-reposync",
+ "aai-researchkit",
  "aai-retools",
  "aai-router",
  "aai-runreport",
@@ -255,6 +257,21 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "aai-codeindex"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-tools",
+ "async-trait",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -540,6 +557,23 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "aai-researchkit"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-storage",
+ "aai-tools",
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]

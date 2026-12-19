@@ -244,6 +244,9 @@ job_hire_preview
 job_hire_confirm
 job_hire_proposals_list
 job_hire_proposal_decide
+analysis_authorisation_record
+analysis_authorisation_revoke
+analysis_authorisation_get
 # git
 git_accounts_list
 git_connect_repository

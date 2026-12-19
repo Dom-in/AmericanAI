@@ -7,7 +7,7 @@
 //! checked again here: it must be inside the run's workspace and, when roots
 //! were configured, inside one of them. Only regular files are read.
 
-use crate::ReLimits;
+use crate::{ReLimits, TargetAuthoriser};
 use aai_tools::{Access, ToolContext, ToolError};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -24,10 +24,23 @@ pub(crate) struct Target {
     pub len: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(crate) struct Guard {
     roots: Arc<Vec<PathBuf>>,
     pub limits: ReLimits,
+    /// The owner's recorded authorisation, checked for every target before
+    /// it is opened (see [`TargetAuthoriser`]).
+    authoriser: Option<Arc<dyn TargetAuthoriser>>,
+}
+
+impl std::fmt::Debug for Guard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Guard")
+            .field("roots", &self.roots)
+            .field("limits", &self.limits)
+            .field("authorised", &self.authoriser.is_some())
+            .finish()
+    }
 }
 
 fn rejected(path: &str, reason: impl Into<String>) -> ToolError {
@@ -58,13 +71,20 @@ impl Guard {
         Ok(Self {
             roots: Arc::new(canonical),
             limits,
+            authoriser: None,
         })
+    }
+
+    /// Require the owner's authorisation for every target.
+    pub fn with_authoriser(mut self, authoriser: Arc<dyn TargetAuthoriser>) -> Self {
+        self.authoriser = Some(authoriser);
+        self
     }
 
     /// Resolve two inputs, rejecting a path that leaves the workspace before
     /// either is looked up, so a bad path is reported as such (and is never
     /// masked by the other argument's "not found").
-    pub fn target_pair(
+    pub async fn target_pair(
         &self,
         ctx: &ToolContext,
         first: &str,
@@ -74,14 +94,25 @@ impl Guard {
             ctx.workspace
                 .resolve_checked(input, Access::Read, &ctx.permissions)?;
         }
-        Ok((self.target(ctx, first)?, self.target(ctx, second)?))
+        Ok((
+            self.target(ctx, first).await?,
+            self.target(ctx, second).await?,
+        ))
     }
 
     /// Resolve `input` to a readable regular file inside the allowed roots.
-    pub fn target(&self, ctx: &ToolContext, input: &str) -> Result<Target, ToolError> {
+    /// With an authoriser, the workspace-relative path must be covered by
+    /// the owner's authorisation for the run's task; this is checked before
+    /// the file is looked up, so a refusal reveals nothing about it.
+    pub async fn target(&self, ctx: &ToolContext, input: &str) -> Result<Target, ToolError> {
         let resolved = ctx
             .workspace
             .resolve_checked(input, Access::Read, &ctx.permissions)?;
+        if let Some(auth) = &self.authoriser {
+            auth.authorise(ctx.company_id, ctx.task_id, resolved.rel())
+                .await
+                .map_err(ToolError::PolicyDenied)?;
+        }
         let abs = std::fs::canonicalize(resolved.abs()).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => ToolError::NotFound {
                 entity: "file",
