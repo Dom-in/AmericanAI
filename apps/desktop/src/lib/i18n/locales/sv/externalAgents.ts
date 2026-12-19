@@ -49,4 +49,9 @@ export default {
   noClone: "Ingen lokal klon",
   trustConfig: "Lita på dess konfiguration",
   trustFailed: "Kunde inte ändra förtroendet för {name}",
+  usageLimited: "gränsen nådd",
+  usageUsed: "{percent}% använt",
+  usageNoPercent: "andel inte rapporterad",
+  usageResets: "återställs {when}",
+  usageSeen: "rapporterat {when}",
 };

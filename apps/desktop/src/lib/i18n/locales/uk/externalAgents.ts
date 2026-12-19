@@ -49,4 +49,9 @@ export default {
   noClone: "Немає локальної копії",
   trustConfig: "Довіряти його конфігурації",
   trustFailed: "Не вдалося змінити довіру до {name}",
+  usageLimited: "ліміт вичерпано",
+  usageUsed: "використано {percent}%",
+  usageNoPercent: "частку не повідомлено",
+  usageResets: "скидання {when}",
+  usageSeen: "повідомлено {when}",
 };

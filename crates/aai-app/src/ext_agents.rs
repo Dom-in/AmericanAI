@@ -11,10 +11,12 @@
 mod gate;
 mod service;
 mod staffing;
+mod usage;
 mod work;
 
 pub use service::ExtAgents;
 pub use staffing::ExtAgentRepo;
+pub use usage::ObservedUsage;
 pub(crate) use work::ExtWork;
 
 use crate::AppCore;
@@ -33,10 +35,11 @@ use serde_json::json;
 pub use aai_extagent::{ApprovalRecord as ExtApproval, ExternalAgentSpec as ExtAgentSpec};
 pub use aai_extagent::{StoredSpec as StoredExtAgent, presets as ext_presets};
 
-/// What the screen says about remaining usage. Vendor CLIs do not expose a
-/// quota, so none is shown; a limit is only known when a run reports it.
-pub const QUOTA_NOT_EXPOSED: &str = "This CLI does not report how much of the subscription or \
-     key is left. AmericanAI shows a limit only when a run reports that it hit one.";
+/// What the screen says when a CLI has reported no usage. Headroom is shown
+/// only from what the vendor's CLI itself reports in its output during a
+/// run (see [`usage`]); otherwise it is not available, never estimated.
+pub const QUOTA_NOT_EXPOSED: &str = "Not available: this CLI has not reported its usage in a run. \
+     AmericanAI shows only what the CLI itself reports and never estimates.";
 
 /// Account-based (the owner's own subscription, signed in through the
 /// vendor's CLI) or API access (a key the owner stored), labelled plainly.
@@ -66,8 +69,9 @@ pub struct ExtAgentView {
     pub access: AccessKind,
     pub detection: Detection,
     pub connection: ConnectionStatus,
-    /// Always null: no vendor CLI exposes a remaining quota.
-    pub quota: Option<()>,
+    /// The usage windows the CLI last reported in a run, and when; null
+    /// when it never did (then `quota_note` says so).
+    pub usage: Option<ObservedUsage>,
     pub quota_note: &'static str,
     /// Warnings the owner must have read (custom CLI, API-key exposure).
     pub warnings: Vec<&'static str>,
@@ -145,6 +149,12 @@ impl AppCore {
         let connection = connection.unwrap_or_else(|e| ConnectionStatus::Unknown {
             reason: format!("the status check failed: {e}"),
         });
+        let usage = usage::observed(&self.db, &spec.id)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(agent = %spec.id, error = %e, "the last reported usage could not be read");
+                None
+            });
         ExtAgentView {
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
@@ -153,7 +163,7 @@ impl AppCore {
             enabled,
             detection,
             connection,
-            quota: None,
+            usage,
             quota_note: QUOTA_NOT_EXPOSED,
         }
     }

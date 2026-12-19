@@ -19,6 +19,7 @@
  * travel in a field it does not read. See README.md.
  */
 import type { TestBilling } from "@/lib/api-connection";
+import type { ObservedUsage } from "@/lib/ext-usage";
 
 export type IsoDateTime = string;
 /** A calendar date, `YYYY-MM-DD`. */
@@ -98,6 +99,8 @@ export interface ExternalAgent {
   installed: boolean;
   version: string | null;
   login: VendorLoginState;
+  /** What the vendor's CLI last reported about the subscription's usage windows; null: not available. */
+  usage: ObservedUsage | null;
 }
 
 // ---- Providers ---------------------------------------------------------------

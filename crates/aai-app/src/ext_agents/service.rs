@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex};
 #[derive(Clone)]
 pub struct ExtAgents {
     pub store: ExtAgentStore,
+    db: Db,
     /// One runner: it holds the per-login concurrency counts.
     pub runner: Arc<ExternalAgentRunner>,
     terminals: Arc<Mutex<Vec<TerminalHandle>>>,
@@ -46,6 +47,7 @@ impl ExtAgents {
                 secrets,
             )),
             store,
+            db: db.clone(),
             terminals: Arc::default(),
             runs: Arc::default(),
         }
@@ -94,6 +96,7 @@ impl ExtAgents {
         let cancel = CancellationToken::new();
         self.track_run(&input.launch_ref, &cancel)?;
         let launch_ref = input.launch_ref.clone();
+        let agent = input.spec_id.clone();
         let outcome = self
             .runner
             .run(RunRequest {
@@ -112,7 +115,14 @@ impl ExtAgents {
             })
             .await;
         self.untrack_run(&launch_ref);
-        Ok(outcome?)
+        let outcome = outcome?;
+        if let RunOutcome::Finished(report) = &outcome
+            && let Err(e) =
+                super::usage::record(&self.db, &agent, super::usage::from_report(report)).await
+        {
+            tracing::warn!(agent = %agent, error = %e, "the usage the CLI reported could not be kept");
+        }
+        Ok(outcome)
     }
 
     fn track_run(&self, launch_ref: &str, cancel: &CancellationToken) -> CoreResult<()> {

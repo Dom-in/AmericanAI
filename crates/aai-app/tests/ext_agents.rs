@@ -105,7 +105,10 @@ async fn list_shows_presets_with_real_detection_and_honest_labels() {
     assert_eq!(rows.len(), aai_extagent::presets::all().len());
     for r in &rows {
         assert!(!r.saved);
-        assert!(r.quota.is_none(), "no CLI exposes a quota");
+        assert!(
+            r.usage.is_none(),
+            "no usage is shown before a CLI reports any"
+        );
         assert_eq!(r.quota_note, QUOTA_NOT_EXPOSED);
         let expected = match r.spec.auth.mode {
             AuthMode::VendorLogin => AccessKind::Account,

@@ -8,6 +8,7 @@
 
 use super::ExtRunInput;
 use super::staffing::staffed_on;
+use super::usage::{observed, reported_reset, waiting_for_reset};
 use crate::AppCore;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
@@ -19,7 +20,7 @@ use aai_runtime::Run;
 use aai_tasks::Task;
 use aai_workforce::{CompanyGit, ExternalOutcome, ExternalWork};
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use std::sync::{Arc, OnceLock};
 
 #[derive(Default)]
@@ -39,17 +40,6 @@ impl ExtWork {
             CoreError::Internal("the application is still starting; external work waits".into())
         })
     }
-}
-
-/// When a vendor's reset time is a timestamp (RFC 3339) or Unix seconds.
-fn reset_time(text: &str) -> Option<DateTime<Utc>> {
-    let text = text.trim();
-    if let Ok(t) = DateTime::parse_from_rfc3339(text) {
-        return Some(t.with_timezone(&Utc));
-    }
-    text.parse::<i64>()
-        .ok()
-        .and_then(|s| DateTime::from_timestamp(s, 0))
 }
 
 /// The task's own worktree, or a new one from the repository's default branch.
@@ -91,7 +81,7 @@ fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome
     if let Some(h) = &report.handover {
         return ExternalOutcome::Later {
             reason: h.message.clone(),
-            retry_at: h.notice.resets_at.as_deref().and_then(reset_time),
+            retry_at: h.notice.resets_at.as_deref().and_then(reported_reset),
         };
     }
     let success = report.exit_code == Some(0) && !report.final_is_error && !report.timed_out;
@@ -123,6 +113,20 @@ impl ExternalWork for ExtWork {
 
     async fn work(&self, task: &Task, run: &Run, agent: &str) -> CoreResult<ExternalOutcome> {
         let core = self.core()?;
+        // The CLI said its limit is used up until a reset: wait for it, on
+        // the same agent. Never another login of the same vendor.
+        if let Some(seen) = observed(&core.db, agent).await?
+            && let Some((w, at)) = waiting_for_reset(&seen, Utc::now())
+        {
+            return Ok(ExternalOutcome::Later {
+                reason: format!(
+                    "{agent} reported its {} limit reached; waiting for the reset at {}",
+                    w.window,
+                    at.to_rfc3339()
+                ),
+                retry_at: Some(at),
+            });
+        }
         let repo = match core.task_repo(task).await? {
             Ok(r) => r,
             Err(reason) => return Ok(ExternalOutcome::Denied { reason }),
@@ -182,20 +186,5 @@ impl ExternalWork for ExtWork {
             .latest_for_launch(&task.id.to_string())
             .await?;
         Ok(latest.is_none_or(|a| a.state != ApprovalState::Pending))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::reset_time;
-
-    #[test]
-    fn reset_times_are_read_only_when_they_are_times() {
-        assert!(reset_time("2026-12-19T15:00:00Z").is_some());
-        assert_eq!(
-            reset_time("1766156400").map(|t| t.timestamp()),
-            Some(1_766_156_400)
-        );
-        assert_eq!(reset_time("in about 3 hours"), None);
     }
 }

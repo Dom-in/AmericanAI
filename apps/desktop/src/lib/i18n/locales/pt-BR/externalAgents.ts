@@ -49,4 +49,9 @@ export default {
   noClone: "Sem cópia local",
   trustConfig: "Confiar na configuração dele",
   trustFailed: "Não foi possível mudar a confiança em {name}",
+  usageLimited: "limite atingido",
+  usageUsed: "{percent}% usado",
+  usageNoPercent: "uso não informado",
+  usageResets: "reinicia {when}",
+  usageSeen: "informado {when}",
 };
