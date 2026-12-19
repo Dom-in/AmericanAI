@@ -68,6 +68,8 @@ export const queryKeys = {
   approvalsDecided: (companyId: string | null) => ["approvals", "decided", companyId] as const,
   reviews: ["reviews"] as const,
   reviewsPending: (companyId: string | null) => ["reviews", "pending", companyId] as const,
+  // The review inbox lists held calls and handed-in work: anything that refreshes approvals refreshes "reviews" too.
+  reviewInbox: (companyId: string | null) => ["reviews", "inbox", companyId] as const,
   notifications: ["notifications"] as const,
   notificationList: ["notifications", "list"] as const,
   notificationCount: ["notifications", "count"] as const,
@@ -211,7 +213,10 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
  * no screens for (kinds from a newer backend) only refresh the feed.
  */
 export function invalidationsFor(event: Pick<AppEvent, "kind">): QueryKeyPrefix[] {
-  return [K.activity, K.system, ...(BY_KIND[event.kind as EventKind] ?? []), ...(resourceEvent(event.kind) ? [K.resources] : [])];
+  const byKind = BY_KIND[event.kind as EventKind] ?? [];
+  // The review inbox (under "reviews") also lists held tool calls.
+  const inbox = byKind.includes(K.approvals) && !byKind.includes(K.reviews) ? [K.reviews] : [];
+  return [K.activity, K.system, ...byKind, ...inbox, ...(resourceEvent(event.kind) ? [K.resources] : [])];
 }
 
 /** Events that change what AI Resources shows: accounts, models, usage, runs (who uses what) and settings (the fallback order). */

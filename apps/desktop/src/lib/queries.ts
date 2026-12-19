@@ -12,6 +12,7 @@ import { automationsApi } from "./api-automations";
 import { backupsApi } from "./api-backups";
 import { extensionsApi } from "./api-extensions";
 import { learningApi } from "./api-learning";
+import { reviewInboxApi } from "./api-review-inbox";
 import { SESSION_LOCKED_EVENT, sessionApi } from "./api-session";
 import { planningApi } from "./api-planning";
 import { projectsApi } from "./api-projects";
@@ -233,6 +234,9 @@ export const useApprovalsDecided = (companyId: string | null = null) =>
   useQuery({ queryKey: queryKeys.approvalsDecided(companyId), queryFn: () => api.approvalsDecided(companyId, 20) });
 export const useReviewsPending = (companyId: string | null = null) =>
   useQuery({ queryKey: queryKeys.reviewsPending(companyId), queryFn: () => api.reviewsPending(companyId) });
+/** Everything waiting on the owner, ranked by the fixed risk score (aai-digest review_risk). */
+export const useReviewInbox = (companyId: string | null = null) =>
+  useQuery({ queryKey: queryKeys.reviewInbox(companyId), queryFn: () => reviewInboxApi.list(companyId) });
 
 export const useNotifications = (enabled: boolean) => useQuery({ queryKey: queryKeys.notificationList, queryFn: () => api.notificationsList(false, 40), enabled });
 export const useUnreadNotifications = () => useQuery({ queryKey: queryKeys.notificationCount, queryFn: api.notificationsUnreadCount });

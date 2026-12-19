@@ -82,6 +82,10 @@ approval_reject
 reviews_pending
 review_complete
 review_send_back
+review_inbox
+review_inbox_mark_seen
+review_inbox_approve
+review_inbox_complete
 employee_lessons
 employee_review_stats
 lesson_delete
