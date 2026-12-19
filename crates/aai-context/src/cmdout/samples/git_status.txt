@@ -1,0 +1,47 @@
+exit code: 0
+--- stdout ---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add/rm <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   .cargo/config.toml
+	modified:   .github/workflows/release.yml
+	modified:   .gitignore
+	modified:   ARCHITECTURE.md
+	modified:   CHANGELOG.md
+	modified:   Cargo.lock
+	modified:   Cargo.toml
+	modified:   README.md
+	modified:   ROADMAP.md
+	modified:   TASKLIST.md
+	modified:   apps/desktop/README.md
+	modified:   apps/desktop/package.json
+	modified:   apps/desktop/src-tauri/Cargo.lock
+	modified:   apps/desktop/src-tauri/Cargo.toml
+	modified:   apps/desktop/src-tauri/capabilities/default.json
+	modified:   apps/desktop/src-tauri/commands.list
+	modified:   apps/desktop/src-tauri/src/commands/accounts.rs
+	modified:   apps/desktop/src-tauri/src/commands/companies.rs
+	modified:   apps/desktop/src-tauri/src/commands/mod.rs
+	modified:   apps/desktop/src-tauri/src/commands/models.rs
+	modified:   apps/desktop/src-tauri/src/commands/settings.rs
+	modified:   apps/desktop/src-tauri/src/commands/system.rs
+	modified:   apps/desktop/src-tauri/src/error.rs
+	modified:   apps/desktop/src-tauri/src/events.rs
+	modified:   apps/desktop/src-tauri/src/lib.rs
+	modified:   apps/desktop/src-tauri/src/state.rs
+	modified:   apps/desktop/src-tauri/tauri.conf.json
+	modified:   apps/desktop/src/app/App.tsx
+	modified:   apps/desktop/src/app/AppShell.tsx
+	modified:   apps/desktop/src/app/AuditBanner.tsx
+	modified:   apps/desktop/src/app/CommandPalette.tsx
+	modified:   apps/desktop/src/app/NotificationBell.tsx
+	modified:   apps/desktop/src/app/Sidebar.tsx
+	modified:   apps/desktop/src/app/StatusBar.tsx
+	modified:   apps/desktop/src/app/TitleBar.tsx
+	modified:   apps/desktop/src/app/actions.ts
+	modified:   apps/desktop/src/app/nav.ts
+	modified:   apps/desktop/src/app/routes.tsx
+	modified:   apps/desktop/src/app/shortcuts.ts

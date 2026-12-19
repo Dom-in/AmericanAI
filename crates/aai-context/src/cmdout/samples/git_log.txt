@@ -1,0 +1,75 @@
+exit code: 0
+--- stdout ---
+commit 5fbd44b436462711f73ccf14fa77c892f1caeb31
+Author: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Date:   Fri Dec 18 09:37:44 2026 +0000
+
+    Deps (CI): Bump actions/setup-node from 4 to 7 (#1)
+    
+    Bumps [actions/setup-node](https://github.com/actions/setup-node) from 4 to 7.
+    - [Release notes](https://github.com/actions/setup-node/releases)
+    - [Commits](https://github.com/actions/setup-node/compare/v4...v7)
+    
+    ---
+    updated-dependencies:
+    - dependency-name: actions/setup-node
+      dependency-version: '7'
+      dependency-type: direct:production
+      update-type: version-update:semver-major
+    ...
+    
+    Signed-off-by: dependabot[bot] <support@github.com>
+    Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+
+commit 1212c610f9412a74d0233aacd22b99e95208eda6
+Author: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Date:   Fri Dec 18 09:37:35 2026 +0000
+
+    Deps (CI): Bump actions/checkout from 4 to 7 (#2)
+    
+    Bumps [actions/checkout](https://github.com/actions/checkout) from 4 to 7.
+    - [Release notes](https://github.com/actions/checkout/releases)
+    - [Commits](https://github.com/actions/checkout/compare/v4...v7)
+    
+    ---
+    updated-dependencies:
+    - dependency-name: actions/checkout
+      dependency-version: '7'
+      dependency-type: direct:production
+      update-type: version-update:semver-major
+    ...
+    
+    Signed-off-by: dependabot[bot] <support@github.com>
+    Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+
+commit df3e773debab0700e52e6a0a9d538f745985209b
+Author: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Date:   Fri Dec 18 09:37:26 2026 +0000
+
+    Deps (CI): Bump pnpm/action-setup from 4 to 6 (#3)
+    
+    Bumps [pnpm/action-setup](https://github.com/pnpm/action-setup) from 4 to 6.
+    - [Release notes](https://github.com/pnpm/action-setup/releases)
+    - [Commits](https://github.com/pnpm/action-setup/compare/v4...v6)
+    
+    ---
+    updated-dependencies:
+    - dependency-name: pnpm/action-setup
+      dependency-version: '6'
+      dependency-type: direct:production
+      update-type: version-update:semver-major
+    ...
+    
+    Signed-off-by: dependabot[bot] <support@github.com>
+    Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+
+commit 42d76a3b390001ac71913bfce13dd2d40de9dbeb
+Author: Dominik <55330408+Dom-in@users.noreply.github.com>
+Date:   Fri Dec 18 09:17:46 2026 +0000
+
+    Tauri shell: bring Cargo.lock in line with its Cargo.toml
+    
+    CI runs clippy with --locked; the committed lock was missing entries for
+    crates the shell already depends on (aai-automation, aai-mcp, aai-skills, ...).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

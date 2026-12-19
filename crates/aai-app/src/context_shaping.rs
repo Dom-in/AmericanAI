@@ -2,9 +2,10 @@
 //! built on `aai-context` (see `crates/aai-context/WIRING.md`).
 //!
 //! Per request, each step guarded by its [`ContextPolicy`] flag:
-//! 1. long tool outputs are cut to head + tail with a note, and the rest is
-//!    one `tools_fetch_output` call away (the full output stays in the run
-//!    store);
+//! 1. cargo and git output loses its progress and passing-test noise (every
+//!    error, warning and failure line kept); long tool outputs are cut to
+//!    head + tail with a note, and the rest is one `tools_fetch_output`
+//!    call away (the full output stays in the run store);
 //! 2. history over budget is compacted into one fenced summary (the stored
 //!    transcript is never changed);
 //! 3. a repeated tool result identical to an earlier one becomes a short
@@ -20,7 +21,7 @@ use aai_context::{
     CacheCapability, CacheInput, ContextPolicy, DigestSummariser, Entry, EntryKind,
     FETCH_TOOL_NAME, HeuristicCounter, MORE_TOOL_NAME, ReadOutcome, ReadTracker, ToolEntry,
     ToolNeeds, compact, fetch_slice, plan_cache, resolve_more_request, select_tools,
-    truncate_output,
+    shape_tool_output, truncate_output,
 };
 use aai_core::id::RunId;
 use aai_gateway::{ChatRequest, ContentPart, Message, Role, ToolSpec, anthropic_min_cache_tokens};
@@ -126,8 +127,9 @@ fn more_spec() -> ToolSpec {
 }
 
 impl ContextShaper {
-    /// Step 1: cut long tool outputs. Results of the fetch tool are pages
-    /// already bounded by their own `max_bytes`, and are left as they are.
+    /// Step 1: filter cargo/git output and cut long tool outputs. Results of
+    /// the fetch tool are pages already bounded by their own `max_bytes`,
+    /// and are left as they are.
     fn truncate(&self, transcript: &[Message]) -> Vec<Message> {
         let by_id = calls(transcript);
         transcript
@@ -139,12 +141,18 @@ impl ContextShaper {
                         call_id, content, ..
                     } = p
                     {
-                        let tool = by_id.get(call_id.as_str()).map_or("", |c| c.0);
-                        if tool != FETCH_TOOL_NAME {
-                            *content =
-                                truncate_output(tool, call_id, content, &self.policy.output_limits)
-                                    .text;
+                        let (tool, args) = by_id.get(call_id.as_str()).copied().unzip();
+                        let (tool, limits) = (tool.unwrap_or(""), &self.policy.output_limits);
+                        if tool == FETCH_TOOL_NAME {
+                            continue;
                         }
+                        *content = match args {
+                            // Cargo and git output: noise removed first.
+                            Some(args) if self.policy.filter_commands => {
+                                shape_tool_output(tool, args, call_id, content, limits).text
+                            }
+                            _ => truncate_output(tool, call_id, content, limits).text,
+                        };
                     }
                 }
                 m
@@ -386,3 +394,7 @@ fn fetch(policy: &ContextPolicy, transcript: &[Message], args: &Value) -> String
 #[cfg(test)]
 #[path = "context_shaping_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "context_shaping_cmd_tests.rs"]
+mod cmd_tests;
