@@ -7,6 +7,7 @@
 //! never from model text.
 
 use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor};
+use crate::output::ToolResult;
 use aai_core::RiskLevel;
 use aai_core::id::{CompanyId, EmployeeId, RunId};
 use async_trait::async_trait;
@@ -129,4 +130,11 @@ pub trait GrantCheck: Send + Sync {
     /// The run has finished, failed or been cancelled: grants made "for this
     /// run" end now. Errors are the implementation's to log.
     async fn run_ended(&self, _run: RunId) {}
+
+    /// A call that `check` allowed under `grant_id` has run; `result` is what
+    /// the gatekeeper returned (status, content and data, e.g. a command's
+    /// exit code). Called once per granted run, after its audit row is
+    /// written. Used where a grant stands for a one-time pre-approval whose
+    /// outcome must be recorded. Errors are the implementation's to log.
+    async fn call_finished(&self, _grant_id: &str, _result: &ToolResult) {}
 }

@@ -86,23 +86,25 @@ fn checkout(dir: &Path) {
 #[tokio::test]
 async fn project_setup_and_the_install_flow_end_to_end() {
     let dir = tempfile::tempdir().unwrap();
-    let mut core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
         .await
         .unwrap();
     let probes = Arc::new(Probes::default());
-    core.project_setup.prober = probes.clone() as Arc<dyn Prober>;
+    core.project_setup
+        .prober
+        .set(probes.clone() as Arc<dyn Prober>);
     let authority = core.security.take_session_authority().unwrap();
     authority.bootstrap_owner("Owner", None).await.unwrap();
     let owner = authority.start_unlocked_session().await.unwrap().0.actor();
 
     let company = core
         .org
-        .create_company(NewCompany::named("Studio"))
+        .create_company(installing_company())
         .await
         .unwrap()
         .id;
     let mut boss = NewEmployee::new(company, "Ceo Cat", "CEO", RoleKind::Ceo);
-    boss.profile.tool_permissions = vec!["shell.run".into()];
+    boss.profile.tool_permissions = vec!["shell.run".into(), "shell.unrestricted".into()];
     let boss = core.org.hire_employee(boss).await.unwrap().id;
 
     let clone = dir.path().join("clone");
@@ -282,4 +284,12 @@ async fn project_setup_and_the_install_flow_end_to_end() {
             .starts_with("https://")
     );
     assert!(core.prereqs_download_page("https://evil.example").is_err());
+}
+
+/// winget is not on the command allowlist: the owner must let the company
+/// grant `shell.unrestricted` before anyone can run an install.
+fn installing_company() -> NewCompany {
+    let mut c = NewCompany::named("Studio");
+    c.policy.allowed_tools.push("shell.unrestricted".into());
+    c
 }

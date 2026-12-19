@@ -8,11 +8,16 @@ Tauri `commands/project_setup.rs` and `commands/prereqs.rs`), the
 session `DismissalBook`, the PATH refresh from the registry before the
 verify probe (`AppCore::install_complete`) and the mounted missing-tool popup
 are connected. Download is authorised and audited as `PackageInstall` before
-the request is recorded. `AppCore::install_preapproval` and
-`AppCore::install_complete` are ready for the gatekeeper hook, but the hook
-itself (aai-tools/aai-workforce: consult before holding a `shell.run`, then
-report its exit code) is not wired, so an approved install stays `waiting`
-until it is. §2 rules pack and §3 pre-push checks are not wired either.
+the request is recorded. The gatekeeper hook is wired: `aai-app`'s
+`project_setup::gate::InstallGrants` sits in front of the grant policy, so
+the exact pre-approved `shell.run` by the assigned employee runs once as a
+grant (vetted, audited with grant id `install-preapproval:<request>`), and
+the tool's new `GrantCheck::call_finished` hands its exit code back, which
+refreshes PATH and verifies and closes the request. winget is not on the
+command allowlist, so the assignee must hold `shell.unrestricted` as well as
+`shell.run`; a pre-approval never stands in for a permission, and a company
+policy that denies high-risk calls still denies it. §2 rules pack and §3
+pre-push checks are not wired yet.
 This crate edits no other crate. The owners of `aai-workforce`, `aai-tools`,
 `aai-app` and the desktop make the changes below.
 

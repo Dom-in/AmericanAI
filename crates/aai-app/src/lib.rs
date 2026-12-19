@@ -397,8 +397,19 @@ impl AppCore {
         {
             grant_policy = grant_policy.with_app_data_dir(data.to_string_lossy().into_owned());
         }
-        let grant_check: Arc<dyn aai_tools::GrantCheck> =
-            Arc::new(grant_check::PolicyGrants::new(grant_policy.clone()));
+        let notifications = NotificationService::new(db.clone(), bus.clone());
+        let project_setup = project_setup::ProjectSetup::new(
+            &db,
+            org.clone(),
+            tasks.clone(),
+            notifications.clone(),
+        );
+        // An install the owner pre-approved runs once, as a grant, in front
+        // of the grant policy (see `project_setup::gate`).
+        let grant_check: Arc<dyn aai_tools::GrantCheck> = Arc::new(project_setup::install_grants(
+            &project_setup,
+            Arc::new(grant_check::PolicyGrants::new(grant_policy.clone())),
+        ));
         let network_scopes = Arc::new(aai_workforce::RunNetworkScopes::new());
         // Tools of MCP servers that are no longer open are not offered to models.
         let run_tools = Arc::new(
@@ -485,7 +496,6 @@ impl AppCore {
                 )),
                 undo.clone(),
             )));
-        let notifications = NotificationService::new(db.clone(), bus.clone());
         // Automations do real work through the same services, as the system.
         let automation_starter = automations::LateWorkStarter::default();
         let actions = WorkforceActions::new(
@@ -560,12 +570,6 @@ impl AppCore {
             .with_skills(skills.clone())
             .with_automation(automation.clone())
             .with_mcp(mcp.clone());
-        let project_setup = project_setup::ProjectSetup::new(
-            &db,
-            org.clone(),
-            tasks.clone(),
-            notifications.clone(),
-        );
         let ext_agents =
             ext_agents::ExtAgents::new(&db, org.clone(), emergency_stop.clone(), secrets.clone());
 
