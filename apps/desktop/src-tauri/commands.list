@@ -299,6 +299,7 @@ grant_create_standing
 grant_revoke
 grant_set_forbid_standing
 grants_hard_refused
+grant_options
 # pauses
 org_pause
 org_resume

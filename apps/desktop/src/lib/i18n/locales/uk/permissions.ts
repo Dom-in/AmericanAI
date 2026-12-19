@@ -52,4 +52,10 @@ export default {
   standingNowForbidden: "Заборонено в цій компанії.",
   standingNowAllowed: "Дозволено в цій компанії (типово).",
   standingLoadFailed: "Не вдалося прочитати поточне налаштування",
+  allowForRun: "Дозволити для цього запуску",
+  alwaysAllow: "Завжди дозволяти",
+  grantNote: "Жоден дозвіл цього не покривав: {note}",
+  grantNotOffered: "Можливе лише одноразове схвалення: {reason}",
+  grantMade: "Дозволено й запам’ятовано для `{tool}`",
+  grantNotMade: "Рішення ухвалено, але дозвіл не створено",
 };

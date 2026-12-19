@@ -49,6 +49,12 @@ describe("safety commands", () => {
     expect(invoke).toHaveBeenLastCalledWith("grant_set_forbid_standing", { companyId: "c1", forbid: true, reason: "policy" });
     await grantsApi.hardRefused();
     expect(invoke).toHaveBeenLastCalledWith("grants_hard_refused", undefined);
+    await grantsApi.options("a1");
+    expect(invoke).toHaveBeenLastCalledWith("grant_options", { approvalId: "a1" });
+    await grantsApi.allowForRun("a1", null);
+    expect(invoke).toHaveBeenLastCalledWith("grant_allow_for_run", { approvalId: "a1", note: null });
+    await grantsApi.createStanding("a1", 30, "ok");
+    expect(invoke).toHaveBeenLastCalledWith("grant_create_standing", { approvalId: "a1", days: 30, note: "ok" });
 
     await checkupApi.run();
     expect(invoke).toHaveBeenLastCalledWith("checkup_run", { config: null });

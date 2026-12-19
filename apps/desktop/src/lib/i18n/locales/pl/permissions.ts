@@ -52,4 +52,10 @@ export default {
   standingNowForbidden: "Zabronione w tej firmie.",
   standingNowAllowed: "Dozwolone w tej firmie (domyślnie).",
   standingLoadFailed: "Nie udało się odczytać obecnego ustawienia",
+  allowForRun: "Zezwól w tym przebiegu",
+  alwaysAllow: "Zawsze zezwalaj",
+  grantNote: "Żadne uprawnienie tego nie obejmowało: {note}",
+  grantNotOffered: "Możliwa jest tylko jednorazowa zgoda: {reason}",
+  grantMade: "Zezwolono i zapamiętano dla `{tool}`",
+  grantNotMade: "Decyzja zapadła, ale nie utworzono uprawnienia",
 };

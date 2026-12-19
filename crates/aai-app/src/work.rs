@@ -887,7 +887,13 @@ impl AppCore {
             Verdict::Deny => self.tools.approvals().reject(id, &decided_by, note).await,
         };
         match applied {
-            Ok(request) => Ok((request, decided_by)),
+            Ok(request) => {
+                // Repeated identical approvals can lead to a suggested grant.
+                if verdict == Verdict::Approve {
+                    self.note_one_time_approval(&decision, id).await;
+                }
+                Ok((request, decided_by))
+            }
             Err(e) => {
                 if let Err(audit) = self
                     .security

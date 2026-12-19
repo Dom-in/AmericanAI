@@ -12,6 +12,7 @@ import { focusProgrammatically } from "@/lib/focusReturn";
 import { toast } from "@/lib/toast";
 import { prettyArguments } from "@/lib/work";
 import { t as tt, tr } from "@/lib/i18n";
+import { GrantChoices } from "@/features/permissions/GrantChoices";
 
 export function ReviewsPage() {
   const approvals = useApprovalsPending();
@@ -207,6 +208,7 @@ function ApprovalCard({ view, onStep }: { view: ApprovalView; onStep: (from: HTM
         {tt("reviews.allowingRunsOnce")}
       </p>
 
+      {!denying && <GrantChoices approvalId={r.id} disabled={decide.isPending} />}
       {decide.error && <ErrorState compact error={decide.error} title={tt("reviews.decisionFailed")} />}
       {denying && (
         <label className="approval-reason">

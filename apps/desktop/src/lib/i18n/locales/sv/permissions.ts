@@ -52,4 +52,10 @@ export default {
   standingNowForbidden: "Förbjudna i det här företaget.",
   standingNowAllowed: "Tillåtna i det här företaget (standard).",
   standingLoadFailed: "Den nuvarande inställningen kunde inte läsas",
+  allowForRun: "Tillåt för den här körningen",
+  alwaysAllow: "Tillåt alltid",
+  grantNote: "Ingen behörighet täckte det: {note}",
+  grantNotOffered: "Endast ett engångsgodkännande är möjligt: {reason}",
+  grantMade: "Tillåtet och ihågkommet för `{tool}`",
+  grantNotMade: "Åtgärden avgjordes, men ingen behörighet skapades",
 };

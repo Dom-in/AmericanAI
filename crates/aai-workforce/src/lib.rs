@@ -12,6 +12,7 @@ mod bridge_models;
 mod bridge_stop;
 mod bridge_work;
 mod budget_models;
+mod cancel;
 mod company_git;
 mod dispatch;
 mod learning;
@@ -19,6 +20,7 @@ mod mcp_tools;
 mod models;
 mod org;
 mod pause;
+mod run_context;
 mod skill_tools;
 mod tools;
 mod toolset;
@@ -60,6 +62,7 @@ pub use pause::{
     ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, check_and_record as check_pause,
     describe as describe_pause, parked_by_pause,
 };
+pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{
     IncludedSkill, RefusedSkill, SKILLS_BEGIN, SKILLS_END, SkillContext, SkillContextConfig,
     SkillPreparer, skill_grants, strip_skills, with_skills,
