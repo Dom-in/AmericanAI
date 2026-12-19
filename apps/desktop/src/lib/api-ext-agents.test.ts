@@ -18,4 +18,15 @@ describe("external agent commands", () => {
     await extAgentsApi.decide("a1", true);
     expect(invoke).toHaveBeenLastCalledWith("ext_agent_decide", { id: "a1", approve: true });
   });
+
+  it("send staffing and repository trust with camel-case names Tauri maps to the Rust ones", async () => {
+    await extAgentsApi.repos("c1");
+    expect(invoke).toHaveBeenLastCalledWith("ext_agent_repos", { companyId: "c1" });
+    await extAgentsApi.setRepoTrusted("c1", "r1", true);
+    expect(invoke).toHaveBeenLastCalledWith("ext_agent_set_repo_trusted", { companyId: "c1", repositoryId: "r1", trusted: true });
+    await extAgentsApi.staffing("e1");
+    expect(invoke).toHaveBeenLastCalledWith("ext_agent_staffing", { employeeId: "e1" });
+    await extAgentsApi.setStaffing("e1", null);
+    expect(invoke).toHaveBeenLastCalledWith("ext_agent_set_staffing", { employeeId: "e1", agentId: null });
+  });
 });

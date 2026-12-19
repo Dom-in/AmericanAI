@@ -10,16 +10,20 @@
 
 mod gate;
 mod service;
+mod staffing;
+mod work;
 
 pub use service::ExtAgents;
+pub use staffing::ExtAgentRepo;
+pub(crate) use work::ExtWork;
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
-    API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, CancellationToken,
-    ConnectionStatus, Detection, ExternalAgentSpec, LaunchContext, RunOutcome, RunRequest,
-    StoredSpec, Worktree, connection_status, detect, open_login_window, presets,
+    API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
+    Detection, ExternalAgentSpec, RunOutcome, StoredSpec, Worktree, connection_status, detect,
+    open_login_window, presets,
 };
 use aai_security::{Action, Actor, Resource};
 use serde::Serialize;
@@ -334,33 +338,6 @@ impl AppCore {
     /// cancelled by the emergency stop. `NeedsApproval` parks the task until
     /// the owner decides; retry with the same `launch_ref`.
     pub async fn ext_agent_run(&self, input: ExtRunInput) -> CoreResult<RunOutcome> {
-        if self.is_stopped() {
-            return Ok(RunOutcome::Denied {
-                reason: "the emergency stop is engaged".into(),
-            });
-        }
-        let cancel = CancellationToken::new();
-        self.ext_agents.track_run(&input.launch_ref, &cancel)?;
-        let launch_ref = input.launch_ref.clone();
-        let outcome = self
-            .ext_agents
-            .runner
-            .run(RunRequest {
-                context: LaunchContext {
-                    company: input.company,
-                    employee: input.employee,
-                    launch_ref: input.launch_ref,
-                    repository: input.repository,
-                },
-                spec_id: input.spec_id,
-                worktree: input.worktree,
-                prompt: input.prompt,
-                model: None,
-                base_ref: input.base_ref,
-                cancel,
-            })
-            .await;
-        self.ext_agents.untrack_run(&launch_ref);
-        Ok(outcome?)
+        self.ext_agents.run(input, self.is_stopped()).await
     }
 }

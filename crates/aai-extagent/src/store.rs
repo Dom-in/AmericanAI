@@ -182,6 +182,21 @@ impl ExtAgentStore {
         row.map(|r| approval_from_row(&r)).transpose()
     }
 
+    /// The most recent approval asked for by a launch, whatever its spec
+    /// version or scope: what a parked task waits on.
+    pub async fn latest_for_launch(&self, launch_ref: &str) -> ExtResult<Option<ApprovalRecord>> {
+        const SQL: &str = concat!(
+            "SELECT ",
+            approval_columns!(),
+            " FROM external_agent_approvals WHERE launch_ref = ? ORDER BY created_at DESC, id DESC LIMIT 1"
+        );
+        let row = sqlx::query(SQL)
+            .bind(launch_ref)
+            .fetch_optional(self.db.pool())
+            .await?;
+        row.map(|r| approval_from_row(&r)).transpose()
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub async fn request_approval(
         &self,

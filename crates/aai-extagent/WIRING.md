@@ -10,9 +10,23 @@ emergency stop cancels external runs and closes sign-in windows), the
 Tauri commands in `apps/desktop/src-tauri/src/commands/ext_agents.rs`, and
 the desktop screen `features/external-agents` (route `/external-agents`).
 The "trusted repository" mark is an app setting set by
-`AppCore::ext_agent_set_repo_trusted` until aai-git has its own flag; it has
-no Tauri command yet. Still open: the workforce/runtime executor kind
-(below), the provider dashboard's subscription rows, and "Open in terminal".
+`AppCore::ext_agent_set_repo_trusted` until aai-git has its own flag; the
+screen sets it per repository (command `ext_agent_set_repo_trusted`).
+
+Workforce: an employee is staffed on an agent CLI by the owner
+(`AppCore::ext_agent_set_staffing`, a person, audited; shown on the screen).
+`aai_workforce::Dispatcher::with_external` hands that employee's tasks to
+`aai_app::ext_agents::ExtWork` instead of the engine: it picks the task's
+repository (its project's one repository with a local clone, or the
+company's only one), reuses or creates the task's worktree from the default
+branch, and launches with `launch_ref` = the task id and `base_ref` = the
+worktree's base commit. The run record is kept as for engine runs:
+`Working` while the CLI runs, `WaitingForApproval` until the owner decides
+the launch, `WaitingForResources` (with `retry_at` from a reported reset
+time) when busy or limited, `Blocked` when refused, `Completed` / `Failed`
+from the exit. A finished run always sends its task to review, with the
+fenced summary and the worktree; nothing is committed. Still open: the
+provider dashboard's subscription rows and "Open in terminal".
 
 The original plan follows.
 

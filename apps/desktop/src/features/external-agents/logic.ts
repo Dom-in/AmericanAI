@@ -30,3 +30,16 @@ export function connectionText(c: ConnectionStatus): { tone: Tone; label: string
 export function canSignIn(a: ExtAgentView): boolean {
   return a.spec.auth.mode === "vendor_login" && a.spec.auth.vendor_login.status === "allowed" && a.detection.installed && a.spec.auth.login !== null;
 }
+
+/**
+ * The agents an employee can be staffed on: those added and enabled. The current choice stays
+ * listed even when it was disabled or removed since, so the select shows the truth.
+ */
+export function staffingOptions(agents: ExtAgentView[], current: string): { id: string; label: string }[] {
+  const out = agents.filter((a) => a.saved && a.enabled).map((a) => ({ id: a.spec.id, label: a.spec.display_name }));
+  if (current !== "" && !out.some((o) => o.id === current)) {
+    const known = agents.find((a) => a.spec.id === current);
+    out.push({ id: current, label: t("externalAgents.notEnabled", { name: known?.spec.display_name ?? current }) });
+  }
+  return out;
+}

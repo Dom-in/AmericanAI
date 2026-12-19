@@ -6,7 +6,10 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::ext_agents::{ExtAgentSpec, ExtAgentView, ExtApproval, LoginWindow, StoredExtAgent};
+use aai_app::ext_agents::{
+    ExtAgentRepo, ExtAgentSpec, ExtAgentView, ExtApproval, LoginWindow, StoredExtAgent,
+};
+use aai_core::id::{CompanyId, EmployeeId};
 use tauri::State;
 
 /// Saved agents and the presets not added yet, with installed / version /
@@ -73,6 +76,55 @@ pub async fn ext_agent_decide(
 ) -> ApiResult<ExtApproval> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.ext_agent_decide(&actor, &id, approve).await?)
+}
+
+/// The company's connected repositories and whether the owner trusts each
+/// for CLIs that load repository configuration.
+#[tauri::command]
+pub async fn ext_agent_repos(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<Vec<ExtAgentRepo>> {
+    Ok(state.core.ext_agent_repos(company_id).await?)
+}
+
+/// Trust (or stop trusting) a repository's configuration for external agents.
+#[tauri::command]
+pub async fn ext_agent_set_repo_trusted(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    repository_id: String,
+    trusted: bool,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .ext_agent_set_repo_trusted(&actor, company_id, &repository_id, trusted)
+        .await?)
+}
+
+/// The external agent an employee works through, if any.
+#[tauri::command]
+pub async fn ext_agent_staffing(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<Option<String>> {
+    Ok(state.core.ext_agent_staffing(employee_id).await?)
+}
+
+/// Staff an employee on an external agent (`agent_id`), or back on
+/// AmericanAI's own engine (`null`).
+#[tauri::command]
+pub async fn ext_agent_set_staffing(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    agent_id: Option<String>,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .ext_agent_set_staffing(&actor, employee_id, agent_id.as_deref())
+        .await?)
 }
 
 #[cfg(test)]

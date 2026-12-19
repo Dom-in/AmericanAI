@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ext-agent-set-staffing"
+description = "Enables the ext_agent_set_staffing command without any pre-configured scope."
+commands.allow = ["ext_agent_set_staffing"]
+
+[[permission]]
+identifier = "deny-ext-agent-set-staffing"
+description = "Denies the ext_agent_set_staffing command without any pre-configured scope."
+commands.deny = ["ext_agent_set_staffing"]

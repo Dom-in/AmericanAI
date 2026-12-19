@@ -89,6 +89,17 @@ export interface ExtApproval {
   created_at: IsoDateTime;
 }
 
+/** `aai_app::ext_agents::ExtAgentRepo`. */
+export interface ExtAgentRepo {
+  repository_id: string;
+  /** `owner/name`. */
+  name: string;
+  /** Worktrees for external runs are made from the local clone. */
+  has_local_clone: boolean;
+  /** The owner trusts its repository configuration to be loaded by an external agent. */
+  trusted: boolean;
+}
+
 export const extAgentsApi = {
   list: () => call<ExtAgentView[]>("ext_agents_list"),
   status: (id: string) => call<ExtAgentView>("ext_agent_status", { id }),
@@ -98,4 +109,9 @@ export const extAgentsApi = {
   openLogin: (id: string) => call<LoginWindow>("ext_agent_open_login", { id }),
   approvals: () => call<ExtApproval[]>("ext_agent_approvals"),
   decide: (id: string, approve: boolean) => call<ExtApproval>("ext_agent_decide", { id, approve }),
+  repos: (companyId: string) => call<ExtAgentRepo[]>("ext_agent_repos", { companyId }),
+  setRepoTrusted: (companyId: string, repositoryId: string, trusted: boolean) =>
+    call<null>("ext_agent_set_repo_trusted", { companyId, repositoryId, trusted }),
+  staffing: (employeeId: string) => call<string | null>("ext_agent_staffing", { employeeId }),
+  setStaffing: (employeeId: string, agentId: string | null) => call<null>("ext_agent_set_staffing", { employeeId, agentId }),
 };

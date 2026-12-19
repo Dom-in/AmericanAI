@@ -454,7 +454,11 @@ impl AppCore {
         let staff = OrgStaff::new(org.clone());
         // Runs carry their employee in the model policy (see `run_hooks`).
         let directory = Arc::new(run_hooks::ContextDirectory::new(Arc::new(staff.clone())));
+        // Employees staffed on an external agent CLI work through it instead
+        // of the engine (bound to the core once it is built, below).
+        let ext_work = Arc::new(ext_agents::ExtWork::default());
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
+            .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
             // lessons, then its tool grants; when a run ends, its run report
             // is attached to the task and the final state of the files it
@@ -606,6 +610,7 @@ impl AppCore {
             ext_agents,
         };
         automation_starter.bind(core.clone());
+        ext_work.bind(core.clone());
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
         // Security-relevant events go to the tamper-evident audit trail.

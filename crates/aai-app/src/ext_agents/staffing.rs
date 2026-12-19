@@ -1,0 +1,138 @@
+//! Which employees work through an external agent CLI, and the
+//! repositories the owner trusts for CLIs that load repository
+//! configuration. Both are set only by a verified person and audited.
+
+use super::{gate, require_human};
+use crate::AppCore;
+use aai_core::CoreResult;
+use aai_core::id::{CompanyId, EmployeeId};
+use aai_git::ConnectedRepo;
+use aai_security::{Action, Actor, Resource};
+use aai_storage::Db;
+use serde::Serialize;
+use serde_json::json;
+
+fn staffing_key(employee: EmployeeId) -> String {
+    format!("ext_agent.staffing.{employee}")
+}
+
+/// The external agent an employee is staffed on, if any.
+pub(crate) async fn staffed_on(db: &Db, employee: EmployeeId) -> CoreResult<Option<String>> {
+    Ok(db
+        .settings()
+        .get::<Option<String>>(&staffing_key(employee))
+        .await?
+        .flatten())
+}
+
+/// A connected repository as the external-agents screen shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ExtAgentRepo {
+    pub repository_id: String,
+    /// `owner/name`.
+    pub name: String,
+    /// Worktrees for external runs are made from the local clone.
+    pub has_local_clone: bool,
+    /// The owner trusts its repository configuration (CLAUDE.md, hooks,
+    /// MCP settings) to be loaded by an external agent.
+    pub trusted: bool,
+}
+
+impl AppCore {
+    /// The external agent `employee` is staffed on, if any.
+    pub async fn ext_agent_staffing(&self, employee: EmployeeId) -> CoreResult<Option<String>> {
+        staffed_on(&self.db, employee).await
+    }
+
+    /// Staff an employee on an external agent CLI (`Some(agent id)`), or put
+    /// them back on AmericanAI's own engine (`None`). Their tasks then run
+    /// through that CLI, behind its launch gate.
+    pub async fn ext_agent_set_staffing(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+        agent: Option<&str>,
+    ) -> CoreResult<()> {
+        require_human(actor, "choose who works through an external agent")?;
+        let e = self.org.get_employee(employee).await?;
+        if let Some(agent) = agent {
+            // A saved spec or a preset; the launch gate checks it is enabled.
+            self.ext_agent_spec(agent).await?;
+        }
+        self.security
+            .require_and_record(
+                actor,
+                Action::EmployeeUpdate,
+                &Resource::Employee {
+                    company: e.company_id,
+                    employee: Some(employee),
+                },
+                json!({ "external_agent_staffing": agent }),
+            )
+            .await?;
+        self.db
+            .settings()
+            .set(&staffing_key(employee), &agent)
+            .await?;
+        Ok(())
+    }
+
+    /// The company's connected repositories and whether each is trusted.
+    pub async fn ext_agent_repos(&self, company: CompanyId) -> CoreResult<Vec<ExtAgentRepo>> {
+        self.org.get_company(company).await?;
+        let mut out = Vec::new();
+        for repo in self.company_repos(company).await? {
+            let id = repo.id.to_string();
+            let trusted = self
+                .db
+                .settings()
+                .get::<bool>(&gate::repo_trusted_key(company, &id))
+                .await?
+                .unwrap_or(false);
+            out.push(ExtAgentRepo {
+                name: format!("{}/{}", repo.owner, repo.name),
+                has_local_clone: repo.local_path.is_some(),
+                repository_id: id,
+                trusted,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Repositories that belong to `company`: through their project, or
+    /// every unassigned one when it is the only company.
+    pub(crate) async fn company_repos(&self, company: CompanyId) -> CoreResult<Vec<ConnectedRepo>> {
+        let mut out = Vec::new();
+        for repo in self.git.list_repositories().await? {
+            if self.repo_company(&repo).await? == Some(company) {
+                out.push(repo);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The repository a task works in: its project's one repository with a
+    /// local clone, or the company's only one. Anything else is the owner's
+    /// to settle, and the reason says how.
+    pub(crate) async fn task_repo(
+        &self,
+        task: &aai_tasks::Task,
+    ) -> CoreResult<Result<ConnectedRepo, String>> {
+        let mut repos: Vec<ConnectedRepo> = self
+            .company_repos(task.company)
+            .await?
+            .into_iter()
+            .filter(|r| r.local_path.is_some())
+            .collect();
+        if let Some(project) = task.project {
+            repos.retain(|r| r.project_id == Some(project));
+        }
+        Ok(match repos.len() {
+            1 => Ok(repos.remove(0)),
+            0 => Err("no connected repository with a local clone belongs to this task's project or company; connect one before an external agent can work on it".into()),
+            n => Err(format!(
+                "{n} repositories could hold this work; put the task in a project with one repository"
+            )),
+        })
+    }
+}

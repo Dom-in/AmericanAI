@@ -6,6 +6,7 @@ import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { CompanyPanels } from "./CompanyPanels";
 import { canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
 
@@ -143,6 +144,7 @@ export function ExternalAgentsPage() {
           </ul>
         )}
       </Panel>
+      {agents.data && <CompanyPanels agents={agents.data} />}
     </Page>
   );
 }

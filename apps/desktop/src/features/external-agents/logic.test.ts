@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExtAgentView } from "@/lib/api-ext-agents";
-import { canSignIn, connectionText } from "./logic";
+import { canSignIn, connectionText, staffingOptions } from "./logic";
 
 const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   spec: {
@@ -39,5 +39,17 @@ describe("external agents", () => {
     const a = agent();
     expect(canSignIn({ ...a, spec: { ...a.spec, auth: { ...a.spec.auth, vendor_login: { status: "not_allowed", reason: "no" } } } })).toBe(false);
     expect(canSignIn({ ...a, spec: { ...a.spec, auth: { ...a.spec.auth, mode: "api_key" } } })).toBe(false);
+  });
+});
+
+describe("staffingOptions", () => {
+  it("offers only added, enabled agents and keeps a current choice that is no longer enabled", () => {
+    const on = agent();
+    const off = agent({ enabled: false, spec: { ...agent().spec, id: "codex", display_name: "Codex" } });
+    const preset = agent({ saved: false, spec: { ...agent().spec, id: "gemini", display_name: "Gemini CLI" } });
+    expect(staffingOptions([on, off, preset], "")).toEqual([{ id: "claude-code", label: "Claude Code" }]);
+    const kept = staffingOptions([on, off, preset], "codex");
+    expect(kept.map((o) => o.id)).toEqual(["claude-code", "codex"]);
+    expect(kept[1]?.label).toContain("Codex");
   });
 });
