@@ -8,13 +8,15 @@
 //! public (unless the caller holds `http.local`), and the connection is then
 //! pinned to exactly the vetted addresses, so a second DNS answer cannot
 //! redirect it (DNS rebinding). Redirects are followed manually and each hop
-//! is vetted the same way. System proxies are bypassed, since a proxy would
+//! is vetted the same way, including against the network allowlist of the
+//! run's third-party packages when one applies. System proxies are bypassed, since a proxy would
 //! resolve names itself and void the checks.
 
 use super::{describe, opt_u64, str_arg};
 use crate::context::ToolContext;
 use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
 use crate::error::ToolError;
+use crate::netscope::NetTargets;
 use crate::output::ToolOutput;
 use crate::tool::{CallAssessment, Tool};
 use aai_core::RiskLevel;
@@ -233,6 +235,14 @@ impl Tool for HttpFetch {
         })
     }
 
+    fn network_targets(&self, _ctx: &ToolContext, args: &Value) -> NetTargets {
+        match str_arg(args, "url").and_then(parse_url) {
+            Ok(url) => NetTargets::Urls(vec![url]),
+            // Unparseable URLs are refused by `assess` already.
+            Err(_) => NetTargets::Unknown,
+        }
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let original = parse_url(str_arg(&args, "url")?)?;
         let max_bytes = opt_u64(&args, "max_bytes")
@@ -249,6 +259,11 @@ impl Tool for HttpFetch {
         let mut url = original.clone();
         let mut redirects = 0usize;
         let mut response = loop {
+            // Every hop, the first included, must be a host the run's
+            // packages were granted (when a package limit applies).
+            if let Some(scope) = &ctx.network_scope {
+                scope.check_url(&url)?;
+            }
             let addrs = vet_destination(&url, allow_local).await?;
             let remaining = deadline
                 .checked_duration_since(Instant::now())

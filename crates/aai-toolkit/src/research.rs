@@ -16,14 +16,14 @@ use crate::common::{
 };
 use crate::perm;
 use crate::web::{
-    fetch_request, fetch_schema, render_document, render_search, request_context, search_query,
-    search_risk, search_schema,
+    fetch_request, fetch_schema, fetch_targets, render_document, render_search, request_context,
+    search_query, search_risk, search_schema,
 };
 use aai_browser::{BrowserService, ResearchSession, SessionBudget, SessionId, WebDocument};
 use aai_core::RiskLevel;
 use aai_tools::{
-    CallAssessment, Effect, ExecEnvironment, Tool, ToolContext, ToolDescriptor, ToolError,
-    ToolOutput,
+    CallAssessment, Effect, ExecEnvironment, NetTargets, Tool, ToolContext, ToolDescriptor,
+    ToolError, ToolOutput,
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -287,6 +287,11 @@ impl Tool for ResearchSearch {
         ))
     }
 
+    /// The configured search provider, never a host the call chooses.
+    fn network_targets(&self, _ctx: &ToolContext, _args: &Value) -> NetTargets {
+        NetTargets::InstalledService
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let run = self.r.org.run(ctx).await?;
         let session = self.r.require_session(&run, ctx).await?;
@@ -327,13 +332,17 @@ impl Tool for ResearchFetch {
         &self.descriptor
     }
 
+    fn network_targets(&self, _ctx: &ToolContext, args: &Value) -> NetTargets {
+        fetch_targets(args)
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let run = self.r.org.run(ctx).await?;
         let session = self.r.require_session(&run, ctx).await?;
         let doc = self
             .r
             .browser
-            .session_fetch(session.id, &fetch_request(&args)?)
+            .session_fetch(session.id, &fetch_request(ctx, &args)?)
             .await
             .map_err(browser_error)?;
         let out = render_document(&doc, &args);

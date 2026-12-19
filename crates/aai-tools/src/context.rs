@@ -2,6 +2,7 @@
 
 use crate::descriptor::PermissionSet;
 use crate::grants::{Attendance, GrantCheck};
+use crate::netscope::NetworkScope;
 use crate::workspace::Workspace;
 use aai_core::ApprovalPolicy;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
@@ -40,6 +41,9 @@ pub struct ToolContext {
     pub attendance: Attendance,
     /// Who delegated this work, nearest first. Empty when not delegated.
     pub delegated_by: Vec<EmployeeId>,
+    /// The network allowlist of the run's third-party package content.
+    /// `None`: the run carries none, and no package limit applies.
+    pub network_scope: Option<Arc<NetworkScope>>,
 }
 
 impl std::fmt::Debug for ToolContext {
@@ -58,6 +62,7 @@ impl std::fmt::Debug for ToolContext {
             .field("grants", &self.grants.is_some())
             .field("attendance", &self.attendance)
             .field("delegated_by", &self.delegated_by)
+            .field("network_scope", &self.network_scope)
             .finish()
     }
 }
@@ -79,6 +84,7 @@ impl ToolContext {
             grants: None,
             attendance: Attendance::Attended,
             delegated_by: Vec::new(),
+            network_scope: None,
         }
     }
 
@@ -132,6 +138,12 @@ impl ToolContext {
     /// The delegation chain, nearest delegator first.
     pub fn with_delegated_by(mut self, chain: Vec<EmployeeId>) -> Self {
         self.delegated_by = chain;
+        self
+    }
+
+    /// Limit the run's network calls to what its third-party packages were granted.
+    pub fn with_network_scope(mut self, scope: Arc<NetworkScope>) -> Self {
+        self.network_scope = Some(scope);
         self
     }
 

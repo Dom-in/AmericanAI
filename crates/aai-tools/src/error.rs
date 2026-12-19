@@ -41,6 +41,10 @@ pub enum ToolError {
     #[error("blocked network address: {0}")]
     BlockedAddress(String),
 
+    /// The host is outside the network allowlist of the run's third-party packages.
+    #[error("network host {host} is not allowed: {reason}")]
+    NetworkNotDeclared { host: String, reason: String },
+
     #[error("network error: {0}")]
     Network(String),
 
@@ -87,6 +91,7 @@ impl ToolError {
             Self::PathRejected { .. } => "path_rejected",
             Self::SensitivePath { .. } => "sensitive_path",
             Self::BlockedAddress(_) => "blocked_address",
+            Self::NetworkNotDeclared { .. } => "network_not_declared",
             Self::Network(_) => "network",
             Self::Io(_) => "io",
             Self::Timeout(_) | Self::ProcessTimeout { .. } => "timeout",
@@ -131,7 +136,8 @@ impl From<ToolError> for CoreError {
             | ToolError::PolicyDenied(_)
             | ToolError::PathRejected { .. }
             | ToolError::SensitivePath { .. }
-            | ToolError::BlockedAddress(_) => CoreError::PermissionDenied(e.to_string()),
+            | ToolError::BlockedAddress(_)
+            | ToolError::NetworkNotDeclared { .. } => CoreError::PermissionDenied(e.to_string()),
             ToolError::InvalidArguments(_) | ToolError::Registration(_) => {
                 CoreError::Invalid(e.to_string())
             }
@@ -174,6 +180,13 @@ mod tests {
                 "permission_denied",
             ),
             (ToolError::rejected("../x", "escape"), "permission_denied"),
+            (
+                ToolError::NetworkNotDeclared {
+                    host: "evil.example".into(),
+                    reason: "not declared".into(),
+                },
+                "permission_denied",
+            ),
             (ToolError::InvalidArguments("bad".into()), "invalid"),
             (ToolError::ApprovalState("used".into()), "conflict"),
             (

@@ -19,8 +19,8 @@ use aai_browser::{
 };
 use aai_core::RiskLevel;
 use aai_tools::{
-    CallAssessment, Effect, ExecEnvironment, Tool, ToolContext, ToolDescriptor, ToolError,
-    ToolOutput,
+    CallAssessment, Effect, ExecEnvironment, NetTargets, Tool, ToolContext, ToolDescriptor,
+    ToolError, ToolOutput,
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -124,10 +124,19 @@ pub(crate) fn fetch_schema(extra: Option<(&str, Value)>) -> Value {
     schema
 }
 
-pub(crate) fn fetch_request(args: &Value) -> Result<FetchRequest, ToolError> {
+/// The fetch a call asks for. When the run carries third-party package
+/// content, every hop is also confined to the hosts those packages were
+/// granted (checked by the browser layer on each redirect).
+pub(crate) fn fetch_request(ctx: &ToolContext, args: &Value) -> Result<FetchRequest, ToolError> {
     let mut req = FetchRequest::new(str_arg(args, "url")?.trim());
     req.bypass_cache = opt_bool(args, "fresh", false);
+    req.confine_to = ctx.network_scope.as_ref().map(|s| s.confinement());
     Ok(req)
+}
+
+/// The first destination of a fetch, for the gatekeeper.
+pub(crate) fn fetch_targets(args: &Value) -> NetTargets {
+    NetTargets::url(opt_str(args, "url").unwrap_or(""))
 }
 
 pub(crate) fn render_document(doc: &WebDocument, args: &Value) -> ToolOutput {
@@ -211,6 +220,11 @@ impl Tool for WebSearch {
         ))
     }
 
+    /// The configured search provider, never a host the call chooses.
+    fn network_targets(&self, _ctx: &ToolContext, _args: &Value) -> NetTargets {
+        NetTargets::InstalledService
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let run = self.org.run(ctx).await?;
         let query = search_query(&args)?;
@@ -273,11 +287,15 @@ impl Tool for WebFetch {
         ))
     }
 
+    fn network_targets(&self, _ctx: &ToolContext, args: &Value) -> NetTargets {
+        fetch_targets(args)
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let run = self.org.run(ctx).await?;
         let doc = self
             .browser
-            .fetch(&request_context(&run), &fetch_request(&args)?)
+            .fetch(&request_context(&run), &fetch_request(ctx, &args)?)
             .await
             .map_err(browser_error)?;
         Ok(render_document(&doc, &args))

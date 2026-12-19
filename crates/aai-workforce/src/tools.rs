@@ -222,6 +222,8 @@ pub struct RegistryTools {
     grant_check: Option<Arc<dyn aai_tools::GrantCheck>>,
     /// Attendance and delegation of each run, for the grant check.
     run_context: Option<Arc<dyn RunContextSource>>,
+    /// The network limit of each run's third-party package content.
+    network_scopes: Option<Arc<crate::RunNetworkScopes>>,
 }
 
 impl RegistryTools {
@@ -241,6 +243,7 @@ impl RegistryTools {
             cancellation: RunCancellation::new(),
             grant_check: None,
             run_context: None,
+            network_scopes: None,
         }
     }
 
@@ -269,6 +272,13 @@ impl RegistryTools {
     /// run counts as attended and not delegated.
     pub fn with_run_context(mut self, source: Arc<dyn RunContextSource>) -> Self {
         self.run_context = Some(source);
+        self
+    }
+
+    /// Confine each run's network calls to what its third-party packages were
+    /// granted, as recorded by [`crate::SkillPreparer::with_network_scopes`].
+    pub fn with_network_scopes(mut self, scopes: Arc<crate::RunNetworkScopes>) -> Self {
+        self.network_scopes = Some(scopes);
         self
     }
 
@@ -402,6 +412,9 @@ impl ToolExecutor for RegistryTools {
         }
         if let Some(c) = run.company_id {
             ctx = ctx.with_company(c);
+        }
+        if let Some(scope) = self.network_scopes.as_ref().and_then(|s| s.get(run.id)) {
+            ctx = ctx.with_network_scope(scope);
         }
         let result = self.registry.invoke(&ctx, tool, arguments.clone()).await;
         tool_output(&result)

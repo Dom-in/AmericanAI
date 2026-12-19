@@ -4,6 +4,7 @@
 mod common;
 
 mod body;
+mod confine;
 mod network;
 
 use aai_browser::{

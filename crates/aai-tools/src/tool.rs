@@ -1,8 +1,9 @@
 //! The trait every tool implements.
 
 use crate::context::ToolContext;
-use crate::descriptor::ToolDescriptor;
+use crate::descriptor::{ExecEnvironment, ToolDescriptor};
 use crate::error::ToolError;
+use crate::netscope::NetTargets;
 use crate::output::ToolOutput;
 use aai_core::RiskLevel;
 use async_trait::async_trait;
@@ -54,6 +55,22 @@ pub trait Tool: Send + Sync + 'static {
     /// succeeded; must be cheap and free of side effects.
     fn requires_approval(&self, _ctx: &ToolContext, _args: &serde_json::Value) -> bool {
         false
+    }
+
+    /// Where this call will connect, for the network allowlist of the run's
+    /// third-party packages ([`crate::NetworkScope`]). The default says
+    /// "unknown" for tools that run in [`ExecEnvironment::Network`], so a
+    /// network tool that does not report its destinations needs a person
+    /// whenever a package limit applies, and "none" for every other tool.
+    /// A tool that reports URLs must also check every redirect hop with
+    /// [`crate::NetworkScope::check_url`]. Called after [`Tool::assess`]
+    /// succeeded; must be cheap and free of side effects.
+    fn network_targets(&self, _ctx: &ToolContext, _args: &serde_json::Value) -> NetTargets {
+        if self.descriptor().environment == ExecEnvironment::Network {
+            NetTargets::Unknown
+        } else {
+            NetTargets::None
+        }
     }
 
     /// Do the work. Arguments have been validated against the descriptor's schema.

@@ -18,6 +18,7 @@ mod dispatch;
 mod learning;
 mod mcp_tools;
 mod models;
+mod net_scopes;
 mod org;
 mod pause;
 mod run_context;
@@ -59,6 +60,7 @@ pub use models::{
     AgentModelPolicy, DEFAULT_FALLBACK_ORDER_KEY, FallbackEntry, RetryConfig, RoutedModels,
     default_fallback_order, set_default_fallback_order,
 };
+pub use net_scopes::RunNetworkScopes;
 pub use org::{OrgStaff, model_policy};
 pub use pause::{
     ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, check_and_record as check_pause,
