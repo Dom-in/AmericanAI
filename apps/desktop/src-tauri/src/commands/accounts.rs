@@ -134,7 +134,7 @@ pub async fn test_connection(
             .record_change(
                 &actor,
                 ChangeRecord::new("account.connection_test", "provider_account")
-                    .id(&account_id.to_string())
+                    .id(account_id.to_string())
                     .details(json!({
                         "billing": report.billing,
                         "sent_chat_request": report.sent_chat_request,
