@@ -47,6 +47,7 @@ pub mod change_audit;
 pub mod company_settings;
 pub mod ext_agents;
 pub mod jobs;
+pub mod plan_first;
 pub mod project_setup;
 pub mod repos;
 pub mod run_hooks;
@@ -217,6 +218,8 @@ pub struct AppCore {
     pub budget: aai_budget::BudgetGate,
     /// Scoped approval grants (aai-security).
     pub grants: aai_security::GrantPolicy,
+    /// Plan, then approve, then execute (aai-workforce `plan_gate`).
+    pub plan_first: aai_workforce::PlanFirst,
     /// File snapshots and restores (aai-undo).
     pub undo: aai_undo::Undo,
     /// What needs the owner's attention (aai-digest).
@@ -402,6 +405,10 @@ impl AppCore {
         // Bosses set up their hires' models through the staffing rules.
         let staffing = aai_staffing::StaffingService::new(&db);
         staffing::register_boss_tools(&mut registry, &db, &gateway, &staffing)?;
+        // Plan-first: `plan.submit` for employees, and the gate in front of
+        // their tools (below).
+        let plan_first = aai_workforce::PlanFirst::new(db.pool().clone());
+        plan_first.register(&mut registry)?;
         let tools = Arc::new(registry);
         let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
@@ -448,6 +455,9 @@ impl AppCore {
             // Attendance and delegation chain of each run (see `grant_choices`).
             .with_run_context(Arc::new(grant_choices::TaskRunContext::new(tasks.clone()))),
         );
+        // Tasks that need a plan first: only reading until a person approves it.
+        let run_tools =
+            Arc::new(plan_first.gate(run_tools, tasks.clone(), aai_runtime::RunStore::new(&db)));
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
         let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
@@ -638,6 +648,7 @@ impl AppCore {
             jobs,
             budget,
             grants,
+            plan_first,
             undo,
             digest,
             bundle,

@@ -11,6 +11,8 @@ import { useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
+import { pendingPlan } from "@/features/plan-first/logic";
+import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
 
 export function TaskPage() {
@@ -196,6 +198,8 @@ function TaskBody({ view }: { view: TaskView }) {
           </dl>
         </div>
       </section>
+
+      <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />
 
       <div className="profile-grid">
         <Panel title={tt("tasks.fieldDescription")}>{task.description ? <p className="prose selectable">{task.description}</p> : <p className="muted">{tt("tasks.noDescription")}</p>}</Panel>

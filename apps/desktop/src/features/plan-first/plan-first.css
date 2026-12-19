@@ -1,0 +1,31 @@
+/* Plan-first: the option form, the held plan with its decisions, the approved plan. */
+.plan-first {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.plan-first-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+}
+.plan-first-subtitle {
+  margin: 0 0 var(--s2);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+  color: var(--text-muted);
+}
+.plan-first-pending {
+  display: grid;
+  gap: var(--s2);
+}
+.plan-first-steps {
+  margin: 0;
+  padding-left: var(--s5);
+}
+.plan-first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
