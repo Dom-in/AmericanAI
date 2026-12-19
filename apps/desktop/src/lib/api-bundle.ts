@@ -73,10 +73,34 @@ export interface ImportPlan {
   excluded: string[];
 }
 
+/** `PlaceholderKind`: what kind of value a placeholder stands for. */
+export type PlaceholderKind = "local_path" | "secret_reference" | "sensitive_value" | "value" | "url" | "external_id";
+
+/** `Placeholder`. The description comes from the file: untrusted, plain text only. */
+export interface Placeholder {
+  key: string;
+  kind: PlaceholderKind;
+  description: string;
+  required: boolean;
+}
+
+/** `InputRequest`: a value the owner must (or may) supply before importing. */
+export interface InputRequest {
+  placeholder: Placeholder;
+  /** Key of the automation or MCP server that uses it. */
+  used_by: string;
+  /** A value has been supplied (the value itself stays in the backend). */
+  filled: boolean;
+}
+
 /** src-tauri `PlanView`. */
 export interface PlanView {
   plan_id: number;
   plan: ImportPlan;
+  /** One per placeholder of an item still included. */
+  inputs: InputRequest[];
+  /** Required inputs without a value; Import is refused until this is empty. */
+  missing_inputs: string[];
 }
 
 /** `ImportReport`. Maps are bundle key -> new id. */
@@ -94,6 +118,10 @@ export interface ImportReport {
 export const bundleApi = {
   /** Reads and checks the file; writes nothing. */
   preview: (json: string) => call<PlanView>("bundle_preview", { json }),
+  /** Supplies the value of a placeholder. */
+  setValue: (planId: number, key: string, value: string) => call<PlanView>("bundle_set_value", { planId, key, value }),
+  /** Accepts one looser permission (signed-in person only; audited). There is no "accept all". */
+  acceptPermission: (planId: number, changeId: string) => call<PlanView>("bundle_accept_permission", { planId, changeId }),
   /** Leaves out an automation or MCP server. */
   exclude: (planId: number, key: string) => call<PlanView>("bundle_exclude", { planId, key }),
   rename: (planId: number, name: string) => call<PlanView>("bundle_rename", { planId, name }),

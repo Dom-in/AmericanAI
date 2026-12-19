@@ -63,10 +63,18 @@ describe("ImportReview", () => {
     expect(render({ ...plan, integrity_verified: true })).toContain("The file&#x27;s integrity check passed.");
   });
 
-  it("lists looser permissions as not applied", () => {
+  it("lists looser permissions as not applied unless accepted one by one", () => {
     const html = render(plan);
-    expect(html).toContain("None of these is applied.");
+    expect(html).toContain("None of these is applied unless you accept it.");
     expect(html).toContain("Acme, Approval policy: asks for allow within limits, keeps ask for high risk");
+    expect(html).not.toContain(">Accept<");
+    const offered = renderToStaticMarkup(createElement(ImportReview, { plan, onAccept: () => {} }));
+    expect(offered.match(/>Accept</g)?.length).toBe(1);
+    expect(offered).toContain('aria-label="Accept Approval policy for Acme"');
+    const accepted = { ...plan, permission_changes: plan.permission_changes.map((c) => ({ ...c, accepted: true })) };
+    const done = renderToStaticMarkup(createElement(ImportReview, { plan: accepted, onAccept: () => {} }));
+    expect(done).toContain("Accepted, applied on import");
+    expect(done).not.toContain(">Accept<");
   });
 
   it("offers Leave out only for included automations and MCP servers", () => {

@@ -342,6 +342,7 @@
     "allow-bundle-exclude",
     "allow-bundle-rename",
     "allow-bundle-apply",
+    "allow-bundle-accept-permission",
     "allow-digest-needs-attention",
     "allow-digest-badges",
     "allow-digest-today",
