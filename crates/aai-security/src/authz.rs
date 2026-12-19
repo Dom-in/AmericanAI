@@ -350,6 +350,16 @@ pub fn authorize(
     let Actor::Human(human) = actor else {
         return non_human_decision(policy, actor, action);
     };
+    // 2b. The owner's paired phone decides held actions below Critical and
+    //     nothing else. It cannot re-enter a password, so actions that need
+    //     re-authentication stay at the desk.
+    let from_phone = human.auth() == AuthStrength::PairedChannel;
+    if from_phone && !paired_channel_may(action) {
+        return Decision::deny(format!(
+            "{} cannot be done from a paired phone; use the desk",
+            action.as_str()
+        ));
+    }
     // 3. Default deny.
     let Some(row) = action.row() else {
         return Decision::deny(format!("{action:?} is not a listed action"));
@@ -396,6 +406,9 @@ pub fn authorize(
     }
     // 5. Re-authentication. With no password configured (`AuthMode::Unlocked`)
     //    there is nothing to re-enter, so this step does not apply.
+    if (row.reauth || policy_reauth) && from_phone {
+        return Decision::deny(format!("{} needs the password at the desk", row.name));
+    }
     if (row.reauth || policy_reauth)
         && human.auth() == AuthStrength::Password
         && secs_between(human.last_auth_at(), now) > policy.session.reauth_window_secs
@@ -403,6 +416,19 @@ pub fn authorize(
         return Decision::RequiresReauth;
     }
     Decision::Allow
+}
+
+/// What a [`AuthStrength::PairedChannel`] actor may do: decide held
+/// actions below Critical. Stopping is handled before this is reached.
+fn paired_channel_may(action: Action) -> bool {
+    matches!(
+        action,
+        Action::ApprovalView
+            | Action::ApprovalReject
+            | Action::ApproveLow
+            | Action::ApproveMedium
+            | Action::ApproveHigh
+    )
 }
 
 fn check_scope(human: &HumanActor, row: &Row, resource: &Resource) -> Option<Decision> {

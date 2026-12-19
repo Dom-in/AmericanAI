@@ -6,6 +6,7 @@
 
 mod commands;
 mod desk_notify;
+mod desk_phone;
 mod error;
 mod events;
 mod gate;
@@ -137,6 +138,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let presence = commands::presence::start(&core, owner.is_locked());
     // Desktop toasts (v0.1.1).
     desk_notify::start(app, &core);
+    // The owner's phone link (v0.1.1).
+    desk_phone::start(app, &core);
     app.manage(log_guard);
     app.manage(AppState {
         core,
@@ -586,6 +589,7 @@ pub fn run() {
                 state.core.shutdown_mcp().await;
                 // Clears what Discord shows and closes the pipe (at most 3 s).
                 state.presence.shutdown().await;
+                desk_phone::shutdown(handle).await;
             });
         }
     });

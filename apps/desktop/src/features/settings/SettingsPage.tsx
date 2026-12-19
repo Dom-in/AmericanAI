@@ -15,6 +15,7 @@ import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPres
 import { presenceApi } from "@/lib/api-presence";
 import { AppLockPanel } from "./AppLockPanel";
 import { NotificationsPanel } from "./NotificationsPanel";
+import { PhoneLinkPanel } from "./PhoneLinkPanel";
 import { t, LOCALES, setLocale, useLocale, localizeFields, type Locale } from "@/lib/i18n";
 
 const THEMES: readonly { value: Theme; label: string }[] = [
@@ -99,6 +100,7 @@ export function SettingsPage() {
       <AppLockPanel />
       {hasBackend() && <DiscordPresenceSettings api={presenceApi} />}
       <NotificationsPanel />
+      {hasBackend() && <PhoneLinkPanel />}
 
       <Panel title={t("settings.pinnedAreas")}>
         <p className="muted settings-lead">{t("settings.pinnedLead")} {pins.length === 0 ? t("settings.nothingPinned") : t("settings.pinnedInOrder", { list: pins.map((a) => a.label).join(", ") })}</p>

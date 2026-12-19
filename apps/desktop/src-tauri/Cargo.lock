@@ -43,6 +43,7 @@ dependencies = [
  "aai-models",
  "aai-notify",
  "aai-org",
+ "aai-ownerlink",
  "aai-planner",
  "aai-projectkit",
  "aai-reposync",
@@ -494,6 +495,29 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "aai-ownerlink"
+version = "0.1.0"
+dependencies = [
+ "aai-core",
+ "aai-gateway",
+ "aai-security",
+ "aai-storage",
+ "async-trait",
+ "chrono",
+ "data-encoding",
+ "getrandom 0.4.4",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "subtle",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1011,6 +1035,7 @@ dependencies = [
  "aai-models",
  "aai-notify",
  "aai-org",
+ "aai-ownerlink",
  "aai-planner",
  "aai-presence",
  "aai-retools",

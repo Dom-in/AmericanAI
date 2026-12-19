@@ -56,6 +56,8 @@ pub mod task_cost;
 pub mod undo_hooks;
 // v0.1.1: desktop toasts.
 pub mod desktop_notify;
+// v0.1.1: the owner's phone link.
+pub mod phone_link;
 
 pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
 pub use analytics::{Bucket, UsagePoint};

@@ -38,6 +38,7 @@ use aai_core::RiskLevel;
 use serde::Serialize;
 use serde_json::json;
 
+mod owner_channel;
 mod recovery;
 
 /// Result of the first-run setup.
