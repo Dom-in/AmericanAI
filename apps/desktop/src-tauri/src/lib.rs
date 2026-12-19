@@ -442,6 +442,8 @@ pub fn run() {
             commands::budget::budget_set_allow_unpriced,
             commands::budget::budget_incidents,
             commands::budget::budget_resolve_incident,
+            commands::task_cost::task_cost_preview,
+            commands::task_cost::task_spend_meter,
             commands::grants::grants_list,
             commands::grants::grant_allow_for_run,
             commands::grants::grant_create_standing,

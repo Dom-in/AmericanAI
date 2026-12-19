@@ -35,6 +35,7 @@ mod scope;
 mod service;
 mod sql;
 pub mod stats;
+pub mod task_cost;
 pub mod workforce;
 
 pub use error::{AnalyticsError, AnalyticsResult};

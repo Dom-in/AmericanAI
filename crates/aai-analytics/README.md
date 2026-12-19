@@ -41,14 +41,14 @@ migration changes one of these, that is where it shows.
 | `departments` | `id`, `company_id`, `name` | grouping, labels |
 | `employees` | `id`, `company_id`, `department_id`, `name`, `title`, `status` | scope, grouping; company of a usage row |
 | `projects` | `id`, `company_id`, `name`, `status`, `created_at` | project reports |
-| `tasks` | `id`, `company_id`, `project_id`, `parent_id`, `department_id`, `assignee_id`, `title`, `priority`, `status`, `spec` (JSON: `estimated_effort`, `budget_usd`, `kind`), `deadline`, `created_at`, `started_at`, `completed_at`, `status_changed_at`, `status_reason` (JSON: `message`), `milestone_id` | progress, workload, cycle/lead time, risk rules, task-kind filter |
+| `tasks` | `id`, `company_id`, `project_id`, `parent_id`, `department_id`, `assignee_id`, `title`, `priority`, `status`, `spec` (JSON: `estimated_effort`, `budget_usd`, `kind`), `deadline`, `created_at`, `started_at`, `completed_at`, `status_changed_at`, `status_reason` (JSON: `message`), `milestone_id`, `category` | progress, workload, cycle/lead time, risk rules, task-kind filter, similar finished tasks (task cost) |
 | `task_status_history` | `seq`, `task_id`, `company_id`, `from_status`, `to_status`, `at`, `reason`, `failure_category` | failures, review/rework, blocked time, burn chart, incidents |
 | `task_dependencies` | `task_id`, `depends_on_id` | `broken_dependency` rule |
 | `task_dependency_overrides` | `task_id`, `depends_on_id` | overridden dependencies are not findings |
 | `task_milestones` | `id`, `project_id`, `name`, `phase`, `due_date`, `reached_at`, `first_reached_at`, `sort_order`, `created_at` | milestone status |
 | `provider_accounts` | `id`, `provider`, `display_name`, `enabled`, `priority`, `monthly_limit_usd`, `health` (JSON: `status`, `consecutive_failures`, `unavailable_until`, `last_error_kind`), `created_at` | current health, user-set monthly limit |
 | `models` | `account_id`, `model_id`, `info` (JSON: `pricing.source`), `overrides` (JSON: `pricing`) | which requests went to local models |
-| `model_usage` | `at`, `account_id`, `model_id`, `employee_id`, `task_id`, `purpose`, `input_tokens`, `output_tokens`, `cost_usd`, `latency_ms`, `success`, `error_kind` | all usage, cost, error and latency figures |
+| `model_usage` | `at`, `account_id`, `model_id`, `employee_id`, `task_id`, `purpose`, `input_tokens`, `output_tokens`, `cost_usd`, `latency_ms`, `success`, `error_kind`, `cache_read_tokens`, `cache_write_tokens` | all usage, cost, error and latency figures; one task's spend |
 | `router_model_stats` | `account_id`, `model_id`, `task_kind`, `requests`, `successes`, `total_latency_ms`, `known_cost_usd`, `verified_passes`, `verified_failures`, `updated_at` | model quality per task kind |
 | `events` | `id`, `kind`, `at`, `summary`, `payload` (JSON) | activity, incidents, health history, switches |
 | `agent_runs` | `id`, `employee_id`, `company_id`, `task_id`, `status`, `state` (JSON: `steps`, `model_switches`), `created_at`, `finished_at` | run counts, open runs, handover outcomes |

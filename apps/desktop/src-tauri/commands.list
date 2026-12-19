@@ -295,6 +295,9 @@ budget_remove_cap
 budget_set_allow_unpriced
 budget_incidents
 budget_resolve_incident
+# task cost
+task_cost_preview
+task_spend_meter
 # grants
 grants_list
 grant_allow_for_run

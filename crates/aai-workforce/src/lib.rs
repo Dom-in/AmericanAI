@@ -43,7 +43,9 @@ pub use bridge_work::{
 };
 pub use budget_models::{BUDGET_BLOCKED, BUDGET_CHECK_FAILED, BudgetedModels, CHECK_RETRY};
 pub use company_git::{CompanyGit, WORKTREES_DIR};
-pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
+pub use dispatch::{
+    Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
+};
 pub use learning::{
     LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,
     LessonRecorder, ReviewOutcome, ReviewPeriodStats, ReviewStats, SkipReason, StatsPeriod,
