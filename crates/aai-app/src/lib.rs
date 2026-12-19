@@ -17,6 +17,7 @@ mod context_shaping;
 pub mod conversations;
 pub mod extensions;
 mod grant_check;
+pub mod grant_choices;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
@@ -383,7 +384,7 @@ impl AppCore {
             grant_policy = grant_policy.with_app_data_dir(data.to_string_lossy().into_owned());
         }
         let grant_check: Arc<dyn aai_tools::GrantCheck> =
-            Arc::new(grant_check::PolicyGrants::new(grant_policy));
+            Arc::new(grant_check::PolicyGrants::new(grant_policy.clone()));
         // Tools of MCP servers that are no longer open are not offered to models.
         let run_tools = Arc::new(
             RegistryTools::new(
@@ -394,7 +395,9 @@ impl AppCore {
             )
             .with_cancellation(cancellation.clone())
             .with_offer_filter(Arc::new(mcp_tools.clone()))
-            .with_grant_check(grant_check.clone()),
+            .with_grant_check(grant_check.clone())
+            // Attendance and delegation chain of each run (see `grant_choices`).
+            .with_run_context(Arc::new(grant_choices::TaskRunContext::new(tasks.clone()))),
         );
         // The undo store is built before the engine: run tools snapshot
         // every file before they write it (see `undo_hooks`).
@@ -515,8 +518,9 @@ impl AppCore {
         let catalog = aai_models::CatalogStore::new(db.pool().clone());
         let staffing = aai_staffing::StaffingService::new(&db);
         let jobs = aai_jobs::JobLibrary::new(&db);
-        let grants = aai_security::GrantPolicy::new(security.clone())
-            .with_app_data_dir(data_dir.to_string_lossy().into_owned());
+        // The same policy the gatekeeper asks, so grants the owner makes from
+        // the Reviews card protect the same data folder.
+        let grants = grant_policy;
         let digest = aai_digest::DigestReader::new(&db);
         let bundle = aai_bundle::BundleServices::new(org.clone())
             .with_skills(skills.clone())

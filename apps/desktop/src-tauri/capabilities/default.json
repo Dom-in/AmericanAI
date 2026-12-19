@@ -299,6 +299,7 @@
     "allow-grant-revoke",
     "allow-grant-set-forbid-standing",
     "allow-grants-hard-refused",
+    "allow-grant-options",
     "allow-org-pause",
     "allow-org-resume",
     "allow-org-active-pauses",

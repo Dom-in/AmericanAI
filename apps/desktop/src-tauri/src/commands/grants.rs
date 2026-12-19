@@ -1,20 +1,20 @@
 //! Scoped approval grants (aai-security grants). The grant policy authorises
 //! and audits every change itself from the signed-in session's actor.
 //!
-//! Creating a grant from a held tool call ("Allow for this run", "Always
-//! allow") is not connected yet: it needs the held call's scope from the tool
-//! registry, which Batch D builds in aai-app (§2.5, §3.7).
+//! A grant is made from a held tool call on the Reviews card ("Allow for this
+//! run", "Always allow"): the call is approved and run once, then the grant is
+//! created for exactly that call (aai-app `grant_choices`).
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::grant_choices::{GrantDecision, GrantOptions};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{Event, EventKind};
 use aai_security::grants::{Grant, GrantId, HARD_REFUSED};
+use aai_tools::ApprovalId;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use tauri::State;
-
-const FROM_APPROVAL: &str = "Turning an approval into a grant";
 
 #[tauri::command]
 pub async fn grants_list(
@@ -31,24 +31,47 @@ pub async fn grants_list(
         .await?)
 }
 
+/// What the Reviews card may offer for a held call: the gatekeeper's note,
+/// whether a run or standing grant is possible, and a suggestion.
 #[tauri::command]
-pub async fn grant_allow_for_run(
-    _state: State<'_, AppState>,
-    _approval_id: String,
-    _note: Option<String>,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(FROM_APPROVAL))
+pub async fn grant_options(
+    state: State<'_, AppState>,
+    approval_id: ApprovalId,
+) -> ApiResult<GrantOptions> {
+    // Read through the session so a signed-out window sees nothing.
+    state.owner.current().await?;
+    Ok(state.core.grant_options(approval_id).await?)
 }
 
+/// "Allow for this run": approve and run the held call once, then allow
+/// exactly this call again in the same run without asking.
+#[tauri::command]
+pub async fn grant_allow_for_run(
+    state: State<'_, AppState>,
+    approval_id: ApprovalId,
+    note: Option<String>,
+) -> ApiResult<GrantDecision> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .grant_allow_for_run(&actor, approval_id, note)
+        .await?)
+}
+
+/// "Always allow": approve and run the held call once, then create a
+/// standing grant for exactly this call (`days`: 30 by default, at most 90).
 #[tauri::command]
 pub async fn grant_create_standing(
-    _state: State<'_, AppState>,
-    _approval_id: String,
-    _scope: Value,
-    _days: Option<u32>,
-    _note: Option<String>,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(FROM_APPROVAL))
+    state: State<'_, AppState>,
+    approval_id: ApprovalId,
+    days: Option<u32>,
+    note: Option<String>,
+) -> ApiResult<GrantDecision> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .grant_create_standing(&actor, approval_id, days, note)
+        .await?)
 }
 
 #[tauri::command]

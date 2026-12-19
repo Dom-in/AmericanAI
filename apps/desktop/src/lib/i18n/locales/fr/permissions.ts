@@ -52,4 +52,10 @@ export default {
   standingNowForbidden: "Interdites dans cette entreprise.",
   standingNowAllowed: "Autorisées dans cette entreprise (par défaut).",
   standingLoadFailed: "Le réglage actuel n'a pas pu être lu",
+  allowForRun: "Autoriser pour cette exécution",
+  alwaysAllow: "Toujours autoriser",
+  grantNote: "Aucune autorisation ne le couvrait : {note}",
+  grantNotOffered: "Seule une approbation ponctuelle est possible : {reason}",
+  grantMade: "Autorisé et mémorisé pour `{tool}`",
+  grantNotMade: "L’action a été décidée, mais aucune autorisation n’a été créée",
 };

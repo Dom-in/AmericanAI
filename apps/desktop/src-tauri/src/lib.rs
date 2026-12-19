@@ -439,6 +439,7 @@ pub fn run() {
             commands::grants::grant_revoke,
             commands::grants::grant_set_forbid_standing,
             commands::grants::grants_hard_refused,
+            commands::grants::grant_options,
             commands::pauses::org_pause,
             commands::pauses::org_resume,
             commands::pauses::org_active_pauses,

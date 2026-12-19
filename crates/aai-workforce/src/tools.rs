@@ -10,7 +10,9 @@
 //! `aai-toolkit` (git, web, research, memory, tasks, messages), registered
 //! together by [`crate::register_workforce_tools`].
 
+pub use crate::cancel::RunCancellation;
 use crate::dispatch::RunPreparer;
+use crate::run_context::{RunContextSource, RunGrantContext};
 use aai_core::id::{CompanyId, RunId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::ToolSpec;
@@ -18,14 +20,14 @@ use aai_org::OrgService;
 use aai_runtime::{ApprovalResolution, Run, ToolEffect, ToolExecutor, ToolOutput};
 use aai_toolkit::perm as tk;
 use aai_tools::{
-    ApprovalId, ApprovalStatus, CancellationToken, Effect, PermissionSet, ToolContext,
-    ToolRegistry, ToolResult, ToolStatus, Workspace, perm,
+    ApprovalId, ApprovalStatus, Attendance, Effect, PermissionSet, ToolContext, ToolRegistry,
+    ToolResult, ToolStatus, Workspace, perm,
 };
 use async_trait::async_trait;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, RwLock};
 
 /// What one run may do: fixed when the run is prepared.
 #[derive(Clone)]
@@ -33,6 +35,8 @@ struct Grant {
     permissions: PermissionSet,
     workspace: Workspace,
     policy: ApprovalPolicy,
+    /// Attendance and delegation chain, for the grant check.
+    context: RunGrantContext,
 }
 
 /// What every employee holds as soon as it has any tool grant at all: it
@@ -204,100 +208,6 @@ pub fn company_workspace(workspaces: &Path, company: Option<CompanyId>) -> PathB
     )
 }
 
-/// Cancels tool calls that are already running: the whole application's at
-/// once (the emergency stop) or one run's (Stop).
-///
-/// One app-wide token, and under it one child token per run. Every tool call
-/// of a run is given its run's token ([`ToolContext::with_cancel`]); the
-/// registry aborts a call whose token is cancelled, which drops the call and
-/// with it any process tree it started. While the emergency stop is engaged
-/// the app-wide token stays cancelled, so a token handed out then is born
-/// cancelled; [`Self::release`] puts a fresh one in place.
-#[derive(Clone, Default)]
-pub struct RunCancellation {
-    inner: Arc<Mutex<CancelState>>,
-}
-
-#[derive(Default)]
-struct CancelState {
-    app: CancellationToken,
-    runs: HashMap<RunId, CancellationToken>,
-}
-
-impl RunCancellation {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    fn state(&self) -> std::sync::MutexGuard<'_, CancelState> {
-        // A poisoned lock still holds valid tokens; stopping must keep working.
-        self.inner.lock().unwrap_or_else(|p| p.into_inner())
-    }
-
-    /// Emergency stop: cancel every running tool call of every run, and any
-    /// call started before [`Self::release`].
-    pub fn stop_all(&self) {
-        self.state().app.cancel();
-    }
-
-    /// The emergency stop was released: calls started from now on can run.
-    pub fn release(&self) {
-        let mut s = self.state();
-        if s.app.is_cancelled() {
-            s.app = CancellationToken::new();
-            // Tokens of the old generation are cancelled; drop them so the
-            // next activation of each run gets a live one.
-            s.runs.clear();
-        }
-    }
-
-    /// Whether the emergency stop is cancelling calls right now.
-    pub fn is_stopped(&self) -> bool {
-        self.state().app.is_cancelled()
-    }
-
-    /// A token for a call made outside any run (for example a person's
-    /// approved call): cancelled by the emergency stop.
-    pub fn app_token(&self) -> CancellationToken {
-        self.state().app.child_token()
-    }
-
-    /// Start a fresh token for a run's activation, replacing any earlier one.
-    pub fn begin_run(&self, run: RunId) -> CancellationToken {
-        let mut s = self.state();
-        let token = s.app.child_token();
-        s.runs.insert(run, token.clone());
-        token
-    }
-
-    /// The token a run's tool calls are given.
-    pub fn run_token(&self, run: RunId) -> CancellationToken {
-        let mut s = self.state();
-        let app = s.app.clone();
-        s.runs
-            .entry(run)
-            .or_insert_with(|| app.child_token())
-            .clone()
-    }
-
-    /// Stop: cancel the run's tool calls that are running now. Returns
-    /// whether the run had a token (that is, had been prepared).
-    pub fn cancel_run(&self, run: RunId) -> bool {
-        match self.state().runs.get(&run) {
-            Some(t) => {
-                t.cancel();
-                true
-            }
-            None => false,
-        }
-    }
-
-    /// The run's activation ended.
-    pub fn end_run(&self, run: RunId) {
-        self.state().runs.remove(&run);
-    }
-}
-
 /// [`ToolExecutor`] over the tool registry.
 pub struct RegistryTools {
     registry: Arc<ToolRegistry>,
@@ -310,6 +220,8 @@ pub struct RegistryTools {
     cancellation: RunCancellation,
     /// Standing and per-run approvals, asked before the approval policy.
     grant_check: Option<Arc<dyn aai_tools::GrantCheck>>,
+    /// Attendance and delegation of each run, for the grant check.
+    run_context: Option<Arc<dyn RunContextSource>>,
 }
 
 impl RegistryTools {
@@ -328,6 +240,7 @@ impl RegistryTools {
             offers: Vec::new(),
             cancellation: RunCancellation::new(),
             grant_check: None,
+            run_context: None,
         }
     }
 
@@ -348,6 +261,14 @@ impl RegistryTools {
     /// that would otherwise be held, and apply the hard-refused list to all.
     pub fn with_grant_check(mut self, check: Arc<dyn aai_tools::GrantCheck>) -> Self {
         self.grant_check = Some(check);
+        self
+    }
+
+    /// Read each run's attendance and delegation chain when it is prepared,
+    /// and give them to the grant check with every call. Without this, every
+    /// run counts as attended and not delegated.
+    pub fn with_run_context(mut self, source: Arc<dyn RunContextSource>) -> Self {
+        self.run_context = Some(source);
         self
     }
 
@@ -387,10 +308,23 @@ impl RunPreparer for RegistryTools {
         std::fs::create_dir_all(&root).map_err(|e| {
             CoreError::Internal(format!("cannot create workspace {}: {e}", root.display()))
         })?;
+        let context = match &self.run_context {
+            None => RunGrantContext::default(),
+            Some(source) => source.context(run).await.unwrap_or_else(|e| {
+                tracing::error!(run = %run.id, error = %e, "could not read the run's attendance; treating it as unattended");
+                RunGrantContext {
+                    attendance: Attendance::Unattended {
+                        approver_reachable: false,
+                    },
+                    delegated_by: Vec::new(),
+                }
+            }),
+        };
         let grant = Grant {
             permissions: permissions_for(&org_tools),
             workspace: Workspace::new(&root).map_err(CoreError::from)?,
             policy,
+            context,
         };
         self.grants
             .write()
@@ -457,7 +391,9 @@ impl ToolExecutor for RegistryTools {
             .with_permissions(grant.permissions)
             .with_policy(grant.policy)
             .with_emergency_stop(self.emergency_stop.clone())
-            .with_cancel(self.cancellation.run_token(run.id));
+            .with_cancel(self.cancellation.run_token(run.id))
+            .with_attendance(grant.context.attendance)
+            .with_delegated_by(grant.context.delegated_by);
         if let Some(t) = run.task_id {
             ctx = ctx.with_task(t);
         }
