@@ -219,6 +219,13 @@ impl ToolRegistry {
                 .await;
         }
 
+        // Destructive calls always wait for a person, before the network
+        // allowlist and before grants or install pre-approvals are asked: no
+        // grant can let one run unseen.
+        if vetted.destructive.is_some() {
+            return self.hold_destructive(attempt, vetted, risk, args).await;
+        }
+
         // The network allowlist of the run's third-party packages: checked in
         // code, before grants, which never widen it. A person can approve the
         // one call; with nobody to ask it is refused.
@@ -245,9 +252,6 @@ impl ToolRegistry {
 
         // Standing and run grants: checked in code, after vetting, never
         // when the policy or the emergency stop denies.
-        if vetted.destructive.is_some() {
-            return self.hold_destructive(attempt, vetted, risk, args).await;
-        }
 
         let note = match self
             .consult_grants(ctx, &vetted, risk, &args, decision)

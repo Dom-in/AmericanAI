@@ -9,7 +9,7 @@
 
 use super::attempt::Attempt;
 use super::exec::Held;
-use super::{ToolRegistry, Vetted, grant_gate};
+use super::{ToolRegistry, Vetted, grant_gate, net_gate};
 use crate::audit::AuditDecision;
 use crate::context::ToolContext;
 use crate::error::ToolError;
@@ -33,7 +33,12 @@ impl ToolRegistry {
                 .await;
         }
         let descriptor = vetted.tool.descriptor().clone();
-        let note = vetted.destructive.as_ref().map(|d| d.card_text());
+        // A call outside the network allowlist says so on the same card.
+        let network = net_gate::undeclared(ctx, &vetted, &args).map(|e| e.to_string());
+        let note = vetted.destructive.as_ref().map(|d| match &network {
+            Some(n) => format!("{}\n{n}", d.card_text()),
+            None => d.card_text(),
+        });
         let held = Held {
             descriptor: &descriptor,
             assessment: &vetted.assessment,

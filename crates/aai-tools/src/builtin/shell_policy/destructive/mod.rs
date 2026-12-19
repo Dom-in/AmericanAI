@@ -2,7 +2,8 @@
 //!
 //! Some commands do damage that is hard or impossible to take back: deleting
 //! a folder tree or many files at once, `git reset --hard`, `git clean -f`,
-//! force-pushing, dropping a database or table, formatting a disk. These
+//! force-pushing, dropping a database or table, formatting a disk,
+//! uninstalling software. These
 //! always ask a person, even when a standing or run grant would otherwise let
 //! the call run (see the gatekeeper, `registry/destructive_gate.rs`), and the
 //! approval card says what would be destroyed.
@@ -59,6 +60,9 @@ pub enum DestructiveKind {
     DropData,
     /// Formats, wipes or repartitions a disk.
     Format,
+    /// Uninstalls software through a package manager (`winget uninstall`,
+    /// `choco uninstall`, `scoop uninstall`, `apt purge`).
+    Uninstall,
     /// What would run cannot be read from the text.
     Unreadable,
 }
@@ -74,6 +78,7 @@ impl DestructiveKind {
             Self::ForcePush => "overwrites or deletes history on a remote repository",
             Self::DropData => "drops or empties a database or table",
             Self::Format => "formats, wipes or repartitions a disk",
+            Self::Uninstall => "uninstalls software from this computer",
             Self::Unreadable => "runs a command that cannot be read before it runs",
         }
     }

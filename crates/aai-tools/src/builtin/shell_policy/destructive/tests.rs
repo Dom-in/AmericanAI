@@ -284,3 +284,18 @@ fn base64_round_trips() {
         Some("git status")
     );
 }
+
+#[test]
+fn package_managers_removing_software() {
+    flags("winget uninstall --id Git.Git -e", Uninstall);
+    flags("winget.exe remove Git.Git", Uninstall);
+    flags("choco uninstall nodejs -y", Uninstall);
+    flags("scoop uninstall python", Uninstall);
+    flags("sudo apt-get purge -y nginx", Uninstall);
+    flags("pacman -Rns vim", Uninstall);
+    flags("brew uninstall node", Uninstall);
+    harmless("winget install --id Git.Git -e");
+    harmless("winget list");
+    harmless("choco upgrade all -y");
+    harmless("apt-get install -y curl");
+}

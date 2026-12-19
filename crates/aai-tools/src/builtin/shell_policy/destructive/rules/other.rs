@@ -1,4 +1,5 @@
-//! `find`, `robocopy`, `rimraf`, database and disk commands.
+//! `find`, `robocopy`, `rimraf`, database, disk and package-manager
+//! commands.
 
 use super::*;
 
@@ -12,6 +13,18 @@ pub(super) fn other(
     out: &mut Vec<DestructiveFinding>,
 ) {
     match name {
+        // Package managers removing software: not undoable from here.
+        "winget" | "choco" | "scoop" | "apt" | "apt-get" | "dnf" | "yum" | "brew" | "pacman"
+        | "zypper"
+            if lower.first().is_some_and(|verb| {
+                matches!(
+                    verb.as_str(),
+                    "uninstall" | "remove" | "rm" | "purge" | "autoremove" | "erase"
+                ) || (name == "pacman" && verb.starts_with("-r"))
+            }) =>
+        {
+            out.push(finding(DestructiveKind::Uninstall, all, vec![]));
+        }
         "find" => {
             let exec_rm = lower.windows(2).any(|w| {
                 matches!(w[0].as_str(), "-exec" | "-execdir" | "-ok")

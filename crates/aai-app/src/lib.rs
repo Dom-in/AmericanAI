@@ -330,7 +330,10 @@ impl AppCore {
         .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
         let mut registry = ToolRegistry::new(db.pool().clone())
             .with_events(bus.clone())
-            .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(undo.clone())));
+            .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(
+                undo.clone(),
+                aai_runtime::RunStore::new(&db),
+            )));
         // Employees get the file and shell builtins plus web, memory, task,
         // messaging and git tools. Each call is still gated by the employee's
         // permissions and the company's approval policy.

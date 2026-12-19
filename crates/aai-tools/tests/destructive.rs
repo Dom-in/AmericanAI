@@ -278,3 +278,55 @@ async fn a_plain_delete_is_not_destructive() {
         .await;
     assert_eq!(r.status, ToolStatus::Success, "{r:?}");
 }
+
+/// Like the install pre-approvals in front of the grant policy (aai-app
+/// `project_setup::gate`): one exact `winget` call is pre-approved and runs
+/// as a grant.
+#[derive(Default)]
+struct PreApprovedWinget {
+    asked: AtomicUsize,
+}
+
+#[async_trait]
+impl GrantCheck for PreApprovedWinget {
+    async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        if call.arguments["program"] == "winget" {
+            return Ok(GrantAnswer::Allowed {
+                grant_id: "install-preapproval:winget".into(),
+            });
+        }
+        Ok(GrantAnswer::NeedsHuman {
+            reason: "not pre-approved".into(),
+        })
+    }
+
+    fn hard_refusal(&self, _call: &GrantCall) -> Option<String> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn a_pre_approved_install_command_that_uninstalls_still_asks() {
+    let s = setup().await;
+    let install = Arc::new(PreApprovedWinget::default());
+    let as_dyn: Arc<dyn GrantCheck> = install.clone();
+    let ctx = s.ctx().with_grants(as_dyn);
+
+    let uninstall = json!({"program": "winget", "args": ["uninstall", "--id", "Git.Git", "-e"]});
+    let r = s.invoke(&ctx, "shell.run", uninstall).await;
+    assert_eq!(r.status, ToolStatus::ApprovalPending, "{r:?}");
+    let note = r.data["grant_note"].as_str().unwrap_or_default();
+    assert!(note.contains("uninstalls software"), "{note}");
+    assert_eq!(
+        install.asked.load(Ordering::SeqCst),
+        0,
+        "the pre-approval is never consulted"
+    );
+
+    // The same layer still lets an install it pre-approved through.
+    let install_call = json!({"program": "winget", "args": ["install", "--id", "Git.Git", "-e"]});
+    let r = s.invoke(&ctx, "shell.run", install_call).await;
+    assert_ne!(r.status, ToolStatus::ApprovalPending, "{r:?}");
+    assert_eq!(install.asked.load(Ordering::SeqCst), 1);
+}

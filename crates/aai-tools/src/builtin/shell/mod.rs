@@ -224,6 +224,9 @@ fn destructive_plan(
             Format => d
                 .snapshot_gaps
                 .push("a disk format cannot be snapshotted".into()),
+            Uninstall => d
+                .snapshot_gaps
+                .push("an uninstalled program cannot be snapshotted".into()),
             Unreadable => d
                 .snapshot_gaps
                 .push("which files it touches cannot be read from the command".into()),
