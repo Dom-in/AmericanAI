@@ -74,4 +74,8 @@ export default {
   bossProposalDeclined: "Inställningen avböjdes",
   bossProposalDecideFailed: "Beslutet kunde inte sparas",
   bossProposalsFailed: "Föreslagna modellinställningar kunde inte läsas in",
+  overlapLabel: "Uppgifter som skulle ändra samma filer",
+  "overlap.serialize": "Varna och kör dem efter varandra",
+  "overlap.warn": "Varna och kör dem samtidigt",
+  overlapHint: "Innan uppgifter körs parallellt förutsägs vilka filer var och en ändrar. Medan de körs hålls en andra skribent av en fil kvar eller varnas, och raderar aldrig en annan uppgifts filer.",
 };

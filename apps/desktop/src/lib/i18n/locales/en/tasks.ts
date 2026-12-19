@@ -144,4 +144,6 @@ export default {
   waitForLabel: "Task this one should wait for",
   addWaitFor: "Add a task to wait for…",
   addDependency: "Add dependency",
+  overlapHeld: "Waits: overlap",
+  overlapWarn: "Overlap",
 };

@@ -74,4 +74,8 @@ export default {
   bossProposalDeclined: "A configuração foi recusada",
   bossProposalDecideFailed: "Não foi possível salvar a decisão",
   bossProposalsFailed: "Não foi possível carregar as configurações propostas",
+  overlapLabel: "Tarefas que mudariam os mesmos arquivos",
+  "overlap.serialize": "Avisar e executá-las uma após a outra",
+  "overlap.warn": "Avisar e executá-las ao mesmo tempo",
+  overlapHint: "Antes de tarefas rodarem em paralelo, os arquivos que cada uma vai mudar são previstos. Durante a execução, um segundo escritor de um arquivo é retido ou avisado, e nunca apaga os arquivos de outra tarefa.",
 };

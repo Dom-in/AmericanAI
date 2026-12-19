@@ -144,4 +144,6 @@ export default {
   waitForLabel: "Завдання, на яке має чекати це",
   addWaitFor: "Додати завдання для очікування…",
   addDependency: "Додати залежність",
+  overlapHeld: "Чекає: перетин",
+  overlapWarn: "Перетин",
 };

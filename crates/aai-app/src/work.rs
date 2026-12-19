@@ -118,6 +118,8 @@ struct Inner {
 pub(crate) struct WorkState {
     inner: Arc<Mutex<Inner>>,
     mock: Arc<Mutex<Option<MockProvider>>>,
+    /// Overlaps between parallel tasks (see `overlap`).
+    pub(crate) overlap: crate::overlap::OverlapState,
 }
 
 impl WorkState {
@@ -253,8 +255,10 @@ impl AppCore {
     /// is engaged, when the task already has a worker, when its assignee is
     /// working on as many tasks as their wake rules allow (one by default) or
     /// held by an owner pause (see
-    /// [`crate::safety::pauses`]), and when the company is at its
-    /// concurrent-work limit.
+    /// [`crate::safety::pauses`]), when the company is at its
+    /// concurrent-work limit, and when the company runs overlapping tasks
+    /// one after the other and this one shares files with work under way
+    /// (it is started again when that work ends; see [`crate::overlap`]).
     pub async fn start_task_work(&self, task_id: TaskId) -> CoreResult<ActiveWork> {
         self.ensure_running()?;
         let task = self.tasks.get_task(task_id).await?;
@@ -280,6 +284,12 @@ impl AppCore {
         let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
         self.hold_if_paused(&task, assignee).await?;
         self.apply_scripted_mock().await;
+        // Predicted before the gate (it may index the workspace); decided
+        // and leased under it, so two starts cannot both miss each other.
+        let footprint = self.predict_footprint(&task).await;
+        let overlap_gate = self.work.overlap.gate.clone();
+        let _gate = overlap_gate.lock().await;
+        self.admit_overlap(&task, &footprint).await?;
 
         let work = ActiveWork {
             task_id,
@@ -328,8 +338,10 @@ impl AppCore {
             inner.errors.remove(&task_id);
             inner.running.insert(task_id, work.clone());
         }
+        self.lease_started(&task, &footprint).await;
         let core = self.clone();
         tokio::spawn(async move { core.drive(task_id).await });
+        self.spawn_lease_renewal(task_id);
         Ok(work)
     }
 
@@ -340,6 +352,12 @@ impl AppCore {
             task: task_id,
         };
         let ended = self.dispatcher.work_on(task_id).await;
+        // A run that is over, or could not be driven, gives up its leases; one
+        // left waiting (approval, a model, a pause) keeps them until they lapse.
+        let release_leases = match &ended {
+            Ok(o) => o.run.status.is_terminal(),
+            Err(_) => true,
+        };
         let stop_requested = match &ended {
             Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
             Err(_) => false,
@@ -400,6 +418,7 @@ impl AppCore {
                 ));
             }
         }
+        self.overlap_work_ended(task_id, release_leases).await;
     }
 
     /// Continue a run held for approval once its held call has been decided.
@@ -666,6 +685,8 @@ impl AppCore {
     /// interrupted runs unless the emergency stop is engaged.
     pub async fn recover_interrupted_work(&self) -> CoreResult<RecoveryReport> {
         let mut report = RecoveryReport::default();
+        // Leases of runs that were working when the application stopped.
+        self.clear_stale_leases().await?;
         for company in self.org.list_companies().await? {
             report.readiness_changes += self.tasks.refresh_readiness(company.id).await?.len();
         }

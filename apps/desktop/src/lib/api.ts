@@ -590,6 +590,25 @@ export interface CompanyPolicy {
   max_concurrent_working: number;
   allowed_tools: string[];
   approval_policy: ApprovalPolicy;
+  /** Tasks predicted to change the same files: one after the other, or at once with a warning. */
+  parallel_overlap: OverlapMode;
+}
+
+export type OverlapMode = "serialize" | "warn";
+
+export type OverlapKind = "held" | "warned" | "running_together" | "write_held" | "write_warned" | "delete_refused";
+
+/** Two tasks expected (or found) to change the same files or modules. */
+export interface OverlapNotice {
+  company_id: CompanyId;
+  task_id: TaskId;
+  other_task_id: TaskId;
+  other_title: string;
+  kind: OverlapKind;
+  files: string[];
+  modules: string[];
+  reason: string;
+  at: string;
 }
 
 export interface Company {
@@ -616,6 +635,8 @@ export interface CompanyPatch {
   description?: string;
   mission?: string;
   monthly_budget_usd?: number | null;
+  /** Replaces the whole policy. */
+  policy?: CompanyPolicy;
 }
 
 export interface TemplateOptions {
@@ -1613,6 +1634,7 @@ export const api = {
   workAssignAndStart: (taskId: TaskId, employeeId: EmployeeId) => call<ActiveWork>("work_assign_and_start", { taskId, employeeId }),
   workStop: (runId: RunId) => call<null>("work_stop", { runId }),
   workRunning: () => call<ActiveWork[]>("work_running"),
+  workOverlaps: (companyId: CompanyId) => call<OverlapNotice[]>("work_overlaps", { companyId }),
   workCounts: () => call<WorkCounts>("work_counts"),
   workResumeWaiting: () => call<ResumeAttempt[]>("work_resume_waiting"),
   workDismissError: (taskId: TaskId) => call<null>("work_dismiss_error", { taskId }),

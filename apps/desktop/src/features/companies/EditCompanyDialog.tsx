@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Field } from "@/components/ui";
-import { api, type Company } from "@/lib/api";
+import { api, type Company, type OverlapMode } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { parseOptionalNumber } from "@/lib/models";
 import { toast } from "@/lib/toast";
@@ -14,9 +14,18 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
   const [mission, setMission] = useState(company.mission);
   const [description, setDescription] = useState(company.description);
   const [budget, setBudget] = useState(company.monthly_budget_usd != null ? String(company.monthly_budget_usd) : "");
+  const [overlap, setOverlap] = useState<OverlapMode>(company.policy.parallel_overlap ?? "serialize");
   const parsedBudget = parseOptionalNumber(budget);
   const save = useMutation({
-    mutationFn: () => api.companyUpdate(company.id, { name: name.trim(), mission: mission.trim(), description: description.trim(), monthly_budget_usd: parsedBudget === "invalid" ? null : parsedBudget }),
+    mutationFn: () =>
+      api.companyUpdate(company.id, {
+        name: name.trim(),
+        mission: mission.trim(),
+        description: description.trim(),
+        monthly_budget_usd: parsedBudget === "invalid" ? null : parsedBudget,
+        // The policy is sent only when this setting changed: it replaces the whole policy.
+        ...(overlap !== (company.policy.parallel_overlap ?? "serialize") ? { policy: { ...company.policy, parallel_overlap: overlap } } : {}),
+      }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: queryKeys.companies });
       toast("success", tt("companies.updated"));
@@ -56,6 +65,14 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
         </Field>
         <Field label={tt("companies.budgetLabel")} optional error={parsedBudget === "invalid" ? tt("companies.budgetInvalid") : null} hint={tt("companies.budgetHint")}>
           {(p) => <input className="input" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} {...p} />}
+        </Field>
+        <Field label={tt("companies.overlapLabel")} hint={tt("companies.overlapHint")}>
+          {(p) => (
+            <select className="select" value={overlap} onChange={(e) => setOverlap(e.target.value as OverlapMode)} {...p}>
+              <option value="serialize">{tt("companies.overlap.serialize")}</option>
+              <option value="warn">{tt("companies.overlap.warn")}</option>
+            </select>
+          )}
         </Field>
         {save.error && <ErrorState compact error={save.error} title={tt("companies.saveFailed")} />}
       </form>

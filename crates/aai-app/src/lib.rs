@@ -54,6 +54,9 @@ pub mod safety;
 pub mod staffing;
 pub mod task_cost;
 pub mod undo_hooks;
+// v0.1.1 (FG-10): overlap detection for parallel tasks.
+pub mod overlap;
+mod overlap_tools;
 // v0.1.1: desktop toasts.
 pub mod desktop_notify;
 // v0.1.1: the owner's phone link.
@@ -458,10 +461,24 @@ impl AppCore {
             Arc::new(run_models),
             // A held tool call leaves its run WaitingForApproval; the engine
             // reads the owner's decision through `approval_resolution`.
-            Arc::new(undo_hooks::UndoTools::new(
-                run_tools.clone(),
+            // Outside it, file leases: a write to a file another task is
+            // working on is held or warned, never silently made (`overlap`).
+            Arc::new(overlap_tools::LeaseTools::new(
+                Arc::new(undo_hooks::UndoTools::new(
+                    run_tools.clone(),
+                    undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
+                    workspaces.clone(),
+                )),
                 undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
                 workspaces.clone(),
+                tools.clone(),
+                overlap_tools::LeaseContext {
+                    db: db.clone(),
+                    org: org.clone(),
+                    tasks: tasks.clone(),
+                    bus: bus.clone(),
+                    overlap: work.overlap.clone(),
+                },
             )),
             // Owner pauses park a run after its current step (see `safety::pauses`).
             pauses.control_after(work.control(emergency_stop.clone())),
