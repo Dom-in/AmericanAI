@@ -11,6 +11,7 @@ mod bridge_backend;
 mod bridge_models;
 mod bridge_stop;
 mod bridge_work;
+mod budget_models;
 mod company_git;
 mod dispatch;
 mod learning;
@@ -38,6 +39,7 @@ pub use bridge_work::{
     Offload, OffloadState, REMOTE_TASK_KIND, REMOTE_WORK_EMPLOYEE, RemoteEmployee,
     RemoteTaskExecutor, RemoteTaskPayload, RemoteWork, RemoteWorkConfig,
 };
+pub use budget_models::{BUDGET_BLOCKED, BUDGET_CHECK_FAILED, BudgetedModels, CHECK_RETRY};
 pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
 pub use learning::{

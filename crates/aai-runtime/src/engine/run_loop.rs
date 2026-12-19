@@ -163,6 +163,12 @@ impl Engine {
                     }
                     self.store.save(&mut run).await?;
                 }
+                // Nothing may serve this call right now (a budget cap, say): every
+                // model would be refused alike, so wait instead of switching.
+                Err(f) if f.kind == FailureKind::NoRoute => {
+                    self.wait_for_resources(&mut run, &f, &act).await?;
+                    break;
+                }
                 Err(f) if f.kind == FailureKind::Fatal => {
                     self.fail(&mut run, &format!("model request rejected: {}", f.message))
                         .await?;

@@ -3,8 +3,11 @@
 Budgets that stop spending. Caps per company and per employee, monthly and
 optionally daily, in money and/or tokens, checked before every model call.
 
-**Status: built and tested, not wired.** Nothing calls the gate yet. This
-file says where it has to be called and what each call site must do.
+**Status: checked before every model call of an agent run** (v0.1.1,
+`aai-workforce` `BudgetedModels`, tests in `crates/aai-workforce/tests/budget_gate.rs`).
+Not yet done: run reservations (section 3), the budget screen, and migrating
+`companies.monthly_budget_usd` (section 5). This file says where each call
+site goes and what it must do.
 
 ## What it does
 
