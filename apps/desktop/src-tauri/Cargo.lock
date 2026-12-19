@@ -765,6 +765,7 @@ dependencies = [
  "aai-mcp",
  "aai-memory",
  "aai-org",
+ "aai-projectkit",
  "aai-router",
  "aai-runtime",
  "aai-skills",

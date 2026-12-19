@@ -19,6 +19,7 @@ mod mcp_tools;
 mod models;
 mod org;
 mod pause;
+mod project_notes;
 mod skill_tools;
 mod tools;
 mod toolset;
@@ -59,6 +60,10 @@ pub use org::{OrgStaff, model_policy};
 pub use pause::{
     ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, check_and_record as check_pause,
     describe as describe_pause, parked_by_pause,
+};
+pub use project_notes::{
+    ProjectNotesPreparer, ProjectNotesStore, RunCheckout, RunCheckouts, RunProjectNotes,
+    TaskWorktrees, strip_project_notes, with_project_notes,
 };
 pub use skill_tools::{
     IncludedSkill, RefusedSkill, SKILLS_BEGIN, SKILLS_END, SkillContext, SkillContextConfig,
