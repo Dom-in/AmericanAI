@@ -53,8 +53,9 @@ impl UnratedOverride {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IneligibleReason {
     /// Stable code for the UI: `unknown_model`, `unknown_employee`,
-    /// `unrated_boss`, `tier_too_low`, `no_tools`, `no_structured_output`,
-    /// `no_vision`, `context_too_small`.
+    /// `unrated_boss`, `tier_too_low`, `no_tools`, `failed_tool_probe`,
+    /// `no_structured_output`, `failed_json_probe`, `no_vision`,
+    /// `context_too_small`.
     pub code: String,
     pub message: String,
 }
@@ -150,24 +151,41 @@ pub fn eligible(
         return Eligibility::NotEligible { reasons };
     };
     let c = f.capabilities;
-    if subject.uses_tools && rule.require_tools_when_used && c.tools != Support::Yes {
-        reasons.push(IneligibleReason::new(
-            "no_tools",
-            format!(
-                "{} uses tools, and the catalogue {} tool use for {key}",
-                subject.name,
-                reported(c.tools)
-            ),
-        ));
+    if subject.uses_tools && rule.require_tools_when_used && f.tools() != Support::Yes {
+        reasons.push(if f.failed_probe(|p| p.tools) {
+            IneligibleReason::new(
+                "failed_tool_probe",
+                format!(
+                    "{} uses tools, and {key} failed the tool-use probe on this computer",
+                    subject.name
+                ),
+            )
+        } else {
+            IneligibleReason::new(
+                "no_tools",
+                format!(
+                    "{} uses tools, and the catalogue {} tool use for {key}",
+                    subject.name,
+                    reported(c.tools)
+                ),
+            )
+        });
     }
-    if rule.require_structured_output && c.structured_output != Support::Yes {
-        reasons.push(IneligibleReason::new(
-            "no_structured_output",
-            format!(
-                "a {p} plans work, and the catalogue {} structured output for {key}",
-                reported(c.structured_output)
-            ),
-        ));
+    if rule.require_structured_output && f.structured_output() != Support::Yes {
+        reasons.push(if f.failed_probe(|p| p.structured_output) {
+            IneligibleReason::new(
+                "failed_json_probe",
+                format!("a {p} plans work, and {key} failed the structured-output probe"),
+            )
+        } else {
+            IneligibleReason::new(
+                "no_structured_output",
+                format!(
+                    "a {p} plans work, and the catalogue {} structured output for {key}",
+                    reported(c.structured_output)
+                ),
+            )
+        });
     }
     if subject.needs_vision && c.vision != Support::Yes {
         reasons.push(IneligibleReason::new(
@@ -180,13 +198,20 @@ pub fn eligible(
         ));
     }
     if let Some(need) = rule.min_context_window {
-        match f.context_window {
-            Some(have) if have >= need => {}
-            Some(have) => reasons.push(IneligibleReason::new(
+        let probed_limit = f.probe.and_then(|p| p.context_failed_at);
+        match (f.usable_context(), probed_limit) {
+            (Some(have), _) if have >= need => {}
+            (Some(have), Some(lost)) => reasons.push(IneligibleReason::new(
+                "context_too_small",
+                format!(
+                    "{key} lost the start of a {lost}-token prompt in the probe (usable: {have}); a {p} needs {need}"
+                ),
+            )),
+            (Some(have), None) => reasons.push(IneligibleReason::new(
                 "context_too_small",
                 format!("{key} has a {have}-token context window; a {p} needs {need}"),
             )),
-            None => reasons.push(IneligibleReason::new(
+            (None, _) => reasons.push(IneligibleReason::new(
                 "context_too_small",
                 format!("no context window is reported for {key}; a {p} needs {need} tokens"),
             )),

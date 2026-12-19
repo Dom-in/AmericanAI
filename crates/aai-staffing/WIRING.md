@@ -45,6 +45,17 @@ Include only entries with `available && settings.enabled` (and, when
 filter the list per company before calling). An unknown price must stay
 `Price::Unknown`; it is never free.
 
+### Probe results: `ModelFacts::probe`
+
+For local models the owner probed, set `facts.probe` from
+`AppCore::staffing_probe_facts()` (aai-app `model_probe.rs`, keyed like
+`ModelKey`). Measured beats reported: a failed tool check makes the model
+ineligible for any employee that uses tools (`failed_tool_probe`), a failed
+JSON check for planners (`failed_json_probe`), and a context limit seen by
+the probe caps the usable window (`context_too_small`). A check with no
+usable answer leaves the catalogue's value. A failed tool probe also caps the
+tier suggestion at Light.
+
 ### Measured reviews: `ReviewStatsSource`
 
 `fn review_stats(&self, model: &ModelKey) -> Option<ModelReviewStats>`, from

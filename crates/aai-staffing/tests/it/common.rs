@@ -45,6 +45,7 @@ pub fn model_on(account: AccountId, provider: &str, id: &str, price: Price) -> A
             capabilities: full_caps(),
             context_window: Some(200_000),
             price,
+            probe: None,
         },
     }
 }

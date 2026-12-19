@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cpu, Info, Plus, Radar } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -6,6 +6,7 @@ import { CapabilityRow, HealthStatusMark } from "@/components/domain";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { api, toAppError, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
 import { localDetectApi, type LocalFinding } from "@/lib/api-local-detect";
+import { CONTEXT_BOUNDS, modelProbeApi, PROBE_DEFAULTS } from "@/lib/api-model-probe";
 import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
 import { formatBytes, formatContext, formatRelative } from "@/lib/format";
@@ -13,6 +14,12 @@ import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
 import { canAdd, findingsFor, findingText, findingTone, otherFindings } from "./detect";
+import { isLoopbackUrl, latestByModel, notRunText, probeKey } from "./probe";
+import { ProbeCell } from "./ProbeCell";
+
+/** Context bounds offered for the probe; larger ones take longer on slow hardware. */
+const PROBE_BOUNDS = [4096, 8192, 16384, 32768].filter((b) => b >= CONTEXT_BOUNDS.min && b <= CONTEXT_BOUNDS.max);
+const PROBE_RESULTS_KEY = ["model_probe_results"] as const;
 
 /** Read an optional string field from a provider's free-form model details. */
 function detail(details: unknown, key: string): string | null {
@@ -61,10 +68,37 @@ export function LocalPage() {
   const [detection, setDetection] = useState<Detection>({ status: "idle" });
   const [adding, setAdding] = useState<string | null>(null);
   const [addedUrls, setAddedUrls] = useState<ReadonlySet<string>>(new Set());
+  const probes = useQuery({ queryKey: PROBE_RESULTS_KEY, queryFn: modelProbeApi.results });
+  const [probing, setProbing] = useState<string | null>(null);
+  const [notRun, setNotRun] = useState<Record<string, string>>({});
+  const [bound, setBound] = useState(PROBE_DEFAULTS.context_bound);
 
   const servers = useMemo(() => (catalog.data ?? []).filter((d) => d.local && d.protocol !== "mock"), [catalog.data]);
   const localAccounts = (accounts.data ?? []).filter((a) => servers.some((d) => d.kind === a.provider));
-  const localModels = (models.data ?? []).filter((m) => m.local && m.provider !== "mock");
+  /** Custom OpenAI-compatible accounts on this computer count as local servers too. */
+  const loopbackCustom = new Set((accounts.data ?? []).filter((a) => a.provider === "custom" && isLoopbackUrl(a.base_url)).map((a) => a.id));
+  const localModels = (models.data ?? []).filter((m) => (m.local || loopbackCustom.has(m.account_id)) && m.provider !== "mock");
+  const latestProbe = useMemo(() => latestByModel(probes.data ?? []), [probes.data]);
+
+  /** Run the probe for one model. The backend refuses anything not on this computer. */
+  const runProbe = async (m: ModelEntry) => {
+    const key = probeKey(m.account_id, m.info.model_id);
+    setProbing(key);
+    setNotRun(({ [key]: _gone, ...rest }) => rest);
+    try {
+      const run = await modelProbeApi.run(m.account_id, m.info.model_id, { ...PROBE_DEFAULTS, context_bound: bound });
+      if (run.status === "not_run") {
+        setNotRun((n) => ({ ...n, [key]: notRunText(run) }));
+      } else {
+        void client.invalidateQueries({ queryKey: PROBE_RESULTS_KEY });
+        toast("success", tt("localProbe.done", { model: m.info.model_id }));
+      }
+    } catch (e) {
+      toast("error", tt("localProbe.failed", { model: m.info.model_id }), toAppError(e).message);
+    } finally {
+      setProbing(null);
+    }
+  };
   const findings = detection.status === "done" ? detection.findings : [];
   const others = otherFindings(servers, findings);
   const nameOf = (kind: string) => (catalog.data ?? []).find((d) => d.kind === kind)?.name ?? kind;
@@ -217,7 +251,21 @@ export function LocalPage() {
         </span>
       </p>
 
-      <Panel title={localModels.length > 0 ? tt("local.localModelsCount", { count: localModels.length }) : tt("local.localModels")} flush>
+      <Panel
+        title={localModels.length > 0 ? tt("local.localModelsCount", { count: localModels.length }) : tt("local.localModels")}
+        flush
+        actions={
+          localModels.length > 0 && (
+            <select className="select" aria-label={tt("localProbe.bound")} title={tt("localProbe.bound")} value={bound} onChange={(e) => setBound(Number(e.target.value))}>
+              {PROBE_BOUNDS.map((b) => (
+                <option key={b} value={b}>
+                  {tt("localProbe.boundOption", { value: formatContext(b) })}
+                </option>
+              ))}
+            </select>
+          )
+        }
+      >
         {models.isPending ? (
           <Skeleton />
         ) : models.error ? (
@@ -239,6 +287,7 @@ export function LocalPage() {
                   <th scope="col" className="col-num">{tt("local.context")}</th>
                   <th scope="col">{tt("local.capabilities")}</th>
                   <th scope="col">{tt("local.lastVerified")}</th>
+                  <th scope="col">{tt("localProbe.column")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -264,6 +313,14 @@ export function LocalPage() {
                       <CapabilityRow capabilities={m.info.capabilities} only={["tools", "vision", "embeddings"]} />
                     </td>
                     <td>{m.last_verified_at ? formatRelative(m.last_verified_at) : <span className="faint">{tt("local.neverUsed")}</span>}</td>
+                    <td>
+                      <ProbeCell
+                        report={latestProbe.get(probeKey(m.account_id, m.info.model_id))}
+                        notRun={notRun[probeKey(m.account_id, m.info.model_id)] ?? null}
+                        busy={probing === probeKey(m.account_id, m.info.model_id)}
+                        onRun={() => void runProbe(m)}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -271,6 +328,10 @@ export function LocalPage() {
           </div>
         )}
       </Panel>
+      <p className="note">
+        <Info size={13} aria-hidden />
+        <span>{tt("localProbe.note")}</span>
+      </p>
     </Page>
   );
 }

@@ -23,12 +23,14 @@ use std::time::Instant;
 mod build;
 mod connection;
 mod models;
+mod probe;
 mod requests;
 
 pub use connection::{
     ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, PAID_TEST_NEEDS_CONSENT,
     TestBilling,
 };
+pub use probe::{ProbeRefusal, probe_allowed};
 
 #[derive(Debug, thiserror::Error)]
 pub enum GatewayError {

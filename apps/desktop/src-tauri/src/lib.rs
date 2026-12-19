@@ -168,6 +168,8 @@ pub fn run() {
             commands::models::local_probe,
             commands::models::local_probe_all,
             commands::models::local_detect,
+            commands::models::model_probe_run,
+            commands::models::model_probe_results,
             commands::chat::conversations_list,
             commands::chat::conversation_create,
             commands::chat::conversation_get,

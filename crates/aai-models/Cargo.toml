@@ -14,7 +14,11 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 chrono.workspace = true
-
+# Per-request timeout of the capability probe.
+tokio.workspace = true
 
 [dev-dependencies]
-tokio.workspace = true
+# The probe tests talk to a fake local OpenAI-compatible server.
+axum = "0.8"
+reqwest.workspace = true
+tokio = { workspace = true, features = ["net"] }

@@ -29,6 +29,8 @@
     "allow-local-probe",
     "allow-local-probe-all",
     "allow-local-detect",
+    "allow-model-probe-run",
+    "allow-model-probe-results",
     "allow-conversations-list",
     "allow-conversation-create",
     "allow-conversation-get",
