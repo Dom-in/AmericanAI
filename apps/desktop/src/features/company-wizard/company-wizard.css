@@ -1,0 +1,351 @@
+/*
+ * "New company" wizard. Tokens only (pnpm lint:tokens). Builds on the shared
+ * .btn, .input, .textarea, .field, .status and .empty classes; tier badges use
+ * the .fb-tier classes of fallback-blocks.css, which the chain editor imports.
+ */
+
+.cw-wizard {
+  display: grid;
+  gap: var(--s5);
+  max-width: var(--content-max);
+}
+
+/* ---- Step list ---------------------------------------------------------------------- */
+
+.cw-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cw-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  height: var(--h-md);
+  padding: 0 var(--s3) 0 var(--s1h);
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--t-13);
+  cursor: pointer;
+}
+.cw-step-btn:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+.cw-step-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cw-step-btn:not(:disabled):hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+.cw-step-btn.is-current {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+.cw-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-full);
+  font-size: var(--t-12);
+  font-variant-numeric: tabular-nums;
+}
+.cw-step-btn.is-current .cw-step-num {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cw-step-btn.is-done .cw-step-num {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+/* ---- Stage ------------------------------------------------------------------------- */
+
+.cw-stage {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.cw-head {
+  display: grid;
+  gap: var(--s1);
+}
+.cw-count {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+.cw-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-20);
+  font-weight: var(--w-strong);
+}
+.cw-title:focus-visible {
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-sm);
+}
+.cw-intro {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-14);
+}
+.cw-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.cw-warn {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--t-13);
+}
+.cw-basics,
+.cw-boss,
+.cw-team,
+.cw-chain {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.cw-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.cw-toolbar-actions {
+  display: flex;
+  gap: var(--s1);
+}
+
+/* ---- Radio cards ------------------------------------------------------------------- */
+
+.cw-fieldset {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cw-legend {
+  margin-bottom: var(--s2);
+  padding: 0;
+  color: var(--text);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+}
+.cw-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--s2);
+}
+.cw-options-modes {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cw-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cw-option:not(.is-disabled):hover {
+    border-color: var(--border-strong);
+  }
+}
+.cw-option:has(.cw-radio:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.cw-option.is-selected {
+  border-color: var(--accent);
+  background: var(--bg-selected);
+}
+.cw-option.is-disabled {
+  background: var(--bg-sunken);
+  cursor: not-allowed;
+}
+.cw-option.is-disabled .cw-option-title,
+.cw-option.is-disabled .cw-option-meta,
+.cw-option.is-disabled .cw-badges {
+  opacity: 0.6;
+}
+.cw-radio {
+  flex: none;
+  margin: var(--s0) 0 0;
+  accent-color: var(--accent);
+}
+/* The card draws the ring (above); the radio keeps the base transparent outline, which forced colours turn into Highlight. */
+.cw-radio:focus-visible {
+  box-shadow: none;
+}
+.cw-option-text {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+.cw-option-title {
+  color: var(--text);
+  font-size: var(--t-14);
+  font-weight: var(--w-medium);
+  overflow-wrap: anywhere;
+}
+.cw-option-meta {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  overflow-wrap: anywhere;
+}
+.cw-option-body {
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.cw-option-reason {
+  color: var(--text);
+  font-size: var(--t-12);
+}
+.cw-option-reason-label {
+  font-weight: var(--w-medium);
+}
+.cw-kinds-key {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.cw-kinds-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.cw-kinds-key dt {
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+.cw-kinds-key dd {
+  margin: 0;
+}
+.cw-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1h);
+}
+.cw-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  height: 18px;
+  padding: 0 var(--s1h);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  white-space: nowrap;
+}
+
+/* ---- Rules and review --------------------------------------------------------------- */
+
+.cw-rules {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-raised);
+}
+.cw-rules h3 {
+  margin: 0 0 var(--s2);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+}
+.cw-rules ul {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-left: var(--s5);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.cw-summary {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.cw-summary-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) auto;
+  gap: var(--s3);
+  align-items: start;
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--border-subtle);
+}
+.cw-summary-row:first-child {
+  border-top: 0;
+}
+.cw-summary dt {
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.cw-summary dd {
+  display: grid;
+  gap: var(--s0);
+  margin: 0;
+  min-width: 0;
+}
+.cw-summary-value {
+  color: var(--text);
+  font-size: var(--t-14);
+  overflow-wrap: anywhere;
+}
+.cw-summary-detail {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+/* ---- Footer ------------------------------------------------------------------------- */
+
+.cw-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+.cw-footer-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+.cw-problem {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}

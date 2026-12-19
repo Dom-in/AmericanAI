@@ -1,0 +1,59 @@
+/**
+ * The Today panel: what needs the owner, what is moving and what was finished
+ * today, built only from the briefing and task history. Pure, unit tested.
+ */
+import type { Briefing, IsoDateTime } from "./api";
+import { AGENT_STATUS } from "./work";
+import { t, localizeFields } from "@/lib/i18n";
+
+export type NeedKind = "approval" | "review" | "error" | "blocked" | "failed" | "waiting" | "interrupted";
+
+/** One line of "Needs you", with where to act on it. */
+export interface NeedItem {
+  key: string;
+  kind: NeedKind;
+  title: string;
+  detail: string | null;
+  to: string;
+  /** For work errors: the task whose error can be dismissed. */
+  dismissTask: string | null;
+}
+
+export const NEED_LABEL: Record<NeedKind, string> = {
+  approval: "Approve?",
+  review: "Review",
+  error: "Could not continue",
+  blocked: "Blocked",
+  failed: "Failed",
+  waiting: "Waiting",
+  interrupted: "Interrupted",
+};
+localizeFields(NEED_LABEL, "lib.need", ["approval", "review", "error", "blocked", "failed", "waiting", "interrupted"]);
+
+/** Everything in the briefing that waits on the owner, decisions first. */
+export function needsYou(b: Briefing): NeedItem[] {
+  const items: NeedItem[] = [];
+  for (const a of b.pending_approvals)
+    items.push({ key: `a-${a.request.id}`, kind: "approval", title: t("lib.wantsToUse", { name: a.employee_name ?? t("lib.anEmployee"), tool: a.request.tool }), detail: a.request.summary, to: "/reviews", dismissTask: null });
+  for (const t of b.reviewing_tasks) items.push({ key: `r-${t.id}`, kind: "review", title: t.title, detail: t.assignee_name, to: "/reviews", dismissTask: null });
+  for (const e of b.work_errors) items.push({ key: `e-${e.task_id}`, kind: "error", title: t("lib.workStoppedError"), detail: e.message, to: `/tasks/${e.task_id}`, dismissTask: e.task_id });
+  for (const t of b.blocked_tasks) items.push({ key: `b-${t.id}`, kind: "blocked", title: t.title, detail: t.status_reason?.message ?? t.assignee_name, to: `/tasks/${t.id}`, dismissTask: null });
+  for (const t of b.failed_tasks) items.push({ key: `f-${t.id}`, kind: "failed", title: t.title, detail: t.status_reason?.message ?? t.assignee_name, to: `/tasks/${t.id}`, dismissTask: null });
+  // Runs waiting for an approval are already listed as the approval itself.
+  for (const r of b.waiting_runs) {
+    if (r.status === "waiting_for_approval") continue;
+    items.push({ key: `w-${r.id}`, kind: "waiting", title: `${r.employee_name}: ${AGENT_STATUS[r.status].label.toLowerCase()}`, detail: r.status_reason ?? r.task_title, to: `/agents/${r.id}`, dismissTask: null });
+  }
+  for (const r of b.recovery?.interrupted ?? []) {
+    if (r.resumed) continue;
+    items.push({ key: `i-${r.run_id}`, kind: "interrupted", title: t("lib.interruptedOnClose", { name: r.employee_name }), detail: r.not_resumed_reason ?? t("lib.notContinued"), to: `/agents/${r.run_id}`, dismissTask: null });
+  }
+  return items;
+}
+
+/** Local midnight of `now`, as the instant the backend compares with. */
+export function startOfToday(now: Date = new Date()): IsoDateTime {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}

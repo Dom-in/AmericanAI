@@ -67,8 +67,8 @@ pub use maintain::{
     merge_texts,
 };
 pub use model::{
-    Kind, ListFilter, Memory, MemoryId, MemoryPatch, MemoryVersion, NewMemory, Page, Scope, Source,
-    SourceKind, normalise_tags,
+    Kind, ListFilter, Memory, MemoryCursor, MemoryId, MemoryPatch, MemoryVersion, NewMemory, Page,
+    Scope, Source, SourceKind, normalise_tags,
 };
 pub use policy::{
     Candidate, RejectReason, StoreDecision, StorePolicy, find_secret, should_store,

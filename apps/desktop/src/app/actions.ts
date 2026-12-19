@@ -5,9 +5,9 @@ import { useNavigate } from "react-router";
 import { api, toAppError, type ModelEntry, type ProviderAccount } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
-import { plural } from "@/lib/format";
 import { isSelectable } from "@/lib/models";
 import { toast } from "@/lib/toast";
+import { t } from "@/lib/i18n";
 
 /** Name given to the offline demo account. */
 export const MOCK_ACCOUNT_NAME = "Offline mock";
@@ -33,7 +33,7 @@ export function useAppActions() {
       await client.invalidateQueries({ queryKey: queryKeys.conversationList });
       navigate(`/workspace/${created.id}`);
     } catch (e) {
-      toast("error", "Could not start a conversation", toAppError(e).message);
+      toast("error", t("app.startConversationFailed"), toAppError(e).message);
     }
   }, [client, navigate]);
 
@@ -43,11 +43,11 @@ export function useAppActions() {
     try {
       accounts = (await client.fetchQuery({ queryKey: queryKeys.accounts, queryFn: api.accountsList })).filter((a) => a.enabled);
     } catch (e) {
-      toast("error", "Could not read accounts", toAppError(e).message);
+      toast("error", t("app.readAccountsFailed"), toAppError(e).message);
       return;
     }
     if (accounts.length === 0) {
-      toast("info", "No enabled accounts", "Add an account first, then discover its models.");
+      toast("info", t("app.noEnabledAccounts"), t("app.noEnabledAccountsDetail"));
       return;
     }
     const results = await Promise.allSettled(accounts.map((a) => api.modelsDiscover(a.id)));
@@ -57,8 +57,8 @@ export function useAppActions() {
       if (r.status === "fulfilled") found += r.value.models_found;
       else failed.push(`${accounts[i]?.display_name}: ${failureCopy(toAppError(r.reason).providerKind).title}`);
     });
-    if (failed.length === 0) toast("success", `Discovered ${plural(found, "model")}`, `Across ${plural(accounts.length, "account")}.`);
-    else toast("error", `Discovery failed on ${plural(failed.length, "account")}`, failed.join(" · "));
+    if (failed.length === 0) toast("success", t("app.discovered", { count: found }), t("app.acrossAccounts", { count: accounts.length }));
+    else toast("error", t("app.discoveryFailed", { count: failed.length }), failed.join(" · "));
   }, [client]);
 
   /** Add the in-process mock provider and list its models: a working setup with no key and no network. */
@@ -66,9 +66,9 @@ export function useAppActions() {
     try {
       const account = await api.accountAdd({ provider: "mock", display_name: MOCK_ACCOUNT_NAME });
       const report = await api.modelsDiscover(account.id);
-      toast("success", "Mock provider added", `${plural(report.models_found, "mock model")} available. Its replies are scripted echoes, not AI output.`);
+      toast("success", t("app.mockAdded"), t("app.mockAddedDetail", { count: report.models_found }));
     } catch (e) {
-      toast("error", "Could not add the mock provider", toAppError(e).message);
+      toast("error", t("app.mockAddFailed"), toAppError(e).message);
     }
   }, []);
 

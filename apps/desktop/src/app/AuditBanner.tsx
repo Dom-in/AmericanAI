@@ -1,6 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import { Link } from "react-router";
 import { useAuditIntegrity } from "@/lib/queries";
+import { useT } from "@/lib/i18n";
 
 /**
  * Shown on every screen while the last verification of the security audit
@@ -8,6 +9,7 @@ import { useAuditIntegrity } from "@/lib/queries";
  * entries), or could not run. It stays until a verification comes back clean.
  */
 export function AuditBanner() {
+  const t = useT();
   const integrity = useAuditIntegrity();
   const problems = integrity.data?.problems ?? [];
   if (problems.length === 0) return null;
@@ -15,11 +17,11 @@ export function AuditBanner() {
     <div className="audit-banner" role="alert">
       <ShieldAlert size={16} aria-hidden />
       <div className="selectable">
-        <strong>The security audit trail needs attention.</strong> {problems[0]}
-        {problems.length > 1 && ` (and ${problems.length - 1} more)`}
+        <strong>{t("app.auditAttention")}</strong> {problems[0]}
+        {problems.length > 1 && ` ${t("app.andMore", { count: problems.length - 1 })}`}
       </div>
       <Link to="/audit" className="btn btn-secondary btn-sm">
-        <span>Open the audit log</span>
+        <span>{t("app.openAuditLog")}</span>
       </Link>
     </div>
   );

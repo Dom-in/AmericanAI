@@ -159,6 +159,16 @@ pub struct ActionSpec {
     /// to a step that was interrupted by a crash: idempotent actions are
     /// repeated, others stop the run for human verification.
     pub idempotent: bool,
+    /// Whether the action wakes a model (an agent run, a generated report).
+    /// A run whose definition has such an action counts against the daily
+    /// model-run caps. Defaults to true: an action nobody described is
+    /// assumed to cost model time.
+    #[serde(default = "uses_model_default")]
+    pub uses_model: bool,
+}
+
+fn uses_model_default() -> bool {
+    true
 }
 
 impl ActionSpec {
@@ -171,6 +181,7 @@ impl ActionSpec {
             params_schema: serde_json::json!({"type": "object"}),
             risk: RiskLevel::Low,
             idempotent: false,
+            uses_model: true,
         }
     }
 
@@ -191,6 +202,12 @@ impl ActionSpec {
 
     pub fn idempotent(mut self, idempotent: bool) -> Self {
         self.idempotent = idempotent;
+        self
+    }
+
+    /// Declare whether the action wakes a model (see [`Self::uses_model`]).
+    pub fn uses_model(mut self, uses_model: bool) -> Self {
+        self.uses_model = uses_model;
         self
     }
 }
@@ -236,6 +253,11 @@ impl ActionCatalog {
     /// Unknown actions count as non-idempotent: the safe assumption.
     pub fn is_idempotent(&self, kind: &str) -> bool {
         self.get(kind).is_some_and(|s| s.idempotent)
+    }
+
+    /// Unknown actions count as using a model: the safe assumption for caps.
+    pub fn uses_model(&self, kind: &str) -> bool {
+        self.get(kind).is_none_or(|s| s.uses_model)
     }
 
     /// Check parameters against an action's schema. Returns `(location, message)` pairs.
@@ -355,85 +377,5 @@ fn check_schema(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn schema() -> Value {
-        json!({
-            "type": "object",
-            "required": ["title", "priority"],
-            "additionalProperties": false,
-            "properties": {
-                "title": {"type": "string"},
-                "priority": {"type": "string", "enum": ["low", "high"]},
-                "estimate": {"type": "number"},
-                "count": {"type": "integer"},
-                "labels": {"type": "array", "items": {"type": "string"}},
-                "assignee": {"type": ["string", "null"]},
-                "meta": {"type": "object", "required": ["source"], "properties": {"source": {"type": "string"}}}
-            }
-        })
-    }
-
-    #[test]
-    fn valid_params_pass() {
-        let p = json!({"title": "t", "priority": "high", "estimate": 3, "count": 2, "labels": ["a"], "assignee": null, "meta": {"source": "x"}});
-        assert!(ActionCatalog::check_params(&schema(), &p).is_empty());
-    }
-
-    #[test]
-    fn every_problem_is_reported_with_its_location() {
-        let p = json!({"priority": "urgent", "estimate": "big", "count": 1.5, "labels": ["a", 2], "meta": {}, "extra": 1});
-        let got = ActionCatalog::check_params(&schema(), &p);
-        let mut at: Vec<&str> = got.iter().map(|(a, _)| a.as_str()).collect();
-        at.sort_unstable();
-        assert_eq!(
-            at,
-            [
-                "$.count",
-                "$.estimate",
-                "$.extra",
-                "$.labels[1]",
-                "$.meta.source",
-                "$.priority",
-                "$.title"
-            ]
-        );
-    }
-
-    #[test]
-    fn missing_params_object_still_enforces_required() {
-        let got = ActionCatalog::check_params(&schema(), &Value::Null);
-        assert_eq!(got.len(), 2);
-        let got = ActionCatalog::check_params(&schema(), &json!("not an object"));
-        assert_eq!(
-            got,
-            vec![("$".to_string(), "expected object, found string".to_string())]
-        );
-    }
-
-    #[test]
-    fn templated_strings_satisfy_any_type() {
-        let p = json!({"title": "{{ payload.title }}", "priority": "{{ payload.p }}", "estimate": "{{ payload.n }}", "labels": "{{ payload.labels }}"});
-        assert!(ActionCatalog::check_params(&schema(), &p).is_empty());
-    }
-
-    #[test]
-    fn catalog_registers_lists_and_defaults_to_non_idempotent() {
-        let c = ActionCatalog::new();
-        c.register(ActionSpec::new("task.create", "Create a task").idempotent(true))
-            .register(ActionSpec::new("email.send", "Send mail").risk(RiskLevel::High));
-        assert_eq!(
-            c.list().iter().map(|s| s.kind.as_str()).collect::<Vec<_>>(),
-            ["email.send", "task.create"]
-        );
-        assert!(c.is_idempotent("task.create"));
-        assert!(!c.is_idempotent("email.send"));
-        assert!(!c.is_idempotent("never.registered"));
-        assert!(
-            c.clone().get("email.send").is_some(),
-            "clones share the registry"
-        );
-    }
-}
+#[path = "action_tests.rs"]
+mod tests;

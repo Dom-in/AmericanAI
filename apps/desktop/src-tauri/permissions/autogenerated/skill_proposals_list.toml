@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-proposals-list"
+description = "Enables the skill_proposals_list command without any pre-configured scope."
+commands.allow = ["skill_proposals_list"]
+
+[[permission]]
+identifier = "deny-skill-proposals-list"
+description = "Denies the skill_proposals_list command without any pre-configured scope."
+commands.deny = ["skill_proposals_list"]

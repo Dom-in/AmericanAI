@@ -1,0 +1,71 @@
+/* Scoped pauses: company panel, department and employee rows, history. */
+.pause-panel {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.pause-company {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--t-13);
+}
+.pause-subtitle {
+  margin: 0 0 var(--s2);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+  color: var(--text-muted);
+}
+.pause-list,
+.pause-history {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pause-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-width: 0;
+  min-height: 32px;
+  font-size: var(--t-13);
+}
+.pause-row-end {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  flex: none;
+  max-width: 60%;
+}
+.pause-history-item {
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.pause-history-item:last-child {
+  border-bottom: 0;
+}
+.pause-reason {
+  margin: var(--s1) 0 0;
+  font-size: var(--t-13);
+  overflow-wrap: anywhere;
+}
+.pause-form {
+  display: grid;
+  gap: var(--s3);
+}
+.pause-form p {
+  margin: 0;
+}
+.pause-form-error {
+  color: var(--danger);
+  font-size: var(--t-13);
+}
+.pause-form-error:empty {
+  display: none;
+}

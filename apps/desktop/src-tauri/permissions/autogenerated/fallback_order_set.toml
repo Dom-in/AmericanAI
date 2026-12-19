@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fallback-order-set"
+description = "Enables the fallback_order_set command without any pre-configured scope."
+commands.allow = ["fallback_order_set"]
+
+[[permission]]
+identifier = "deny-fallback-order-set"
+description = "Denies the fallback_order_set command without any pre-configured scope."
+commands.deny = ["fallback_order_set"]

@@ -1,0 +1,30 @@
+[package]
+name = "aai-retools"
+description = "AmericanAI read-only reverse-engineering tools: file identification, PE/ELF/Mach-O headers, strings, hexdump, entropy, diff and ZIP listing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+# The Tool trait, descriptors, Workspace path guard and the untrusted fence.
+aai-tools.workspace = true
+# rt: analysis runs on the blocking pool so a large file never stalls the async runtime.
+tokio = { workspace = true, features = ["rt"] }
+serde_json.workspace = true
+async-trait.workspace = true
+# File hashes for re.identify. All three are already in Cargo.lock (same digest 0.11 family as sha2).
+md-5 = "0.11"
+sha1 = "0.11"
+sha2 = "0.11"
+# NEW dependency (see README): read-only PE/ELF/Mach-O parsing. No default features: no
+# compression (flate2/ruzstd), no writing, no wasm, no archive/xcoff/goff. Only memchr, already in the tree.
+object = { version = "0.41", default-features = false, features = ["read_core", "std", "elf", "macho", "pe"] }
+# re.archive_list: reads the ZIP central directory only. Already in Cargo.lock (aai-skills);
+# no features: nothing is decompressed or extracted.
+zip = { version = "9", default-features = false }
+
+[dev-dependencies]
+aai-storage.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }

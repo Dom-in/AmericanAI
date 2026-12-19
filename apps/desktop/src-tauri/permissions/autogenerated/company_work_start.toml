@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-work-start"
+description = "Enables the company_work_start command without any pre-configured scope."
+commands.allow = ["company_work_start"]
+
+[[permission]]
+identifier = "deny-company-work-start"
+description = "Denies the company_work_start command without any pre-configured scope."
+commands.deny = ["company_work_start"]

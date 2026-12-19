@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ext-agent-save"
+description = "Enables the ext_agent_save command without any pre-configured scope."
+commands.allow = ["ext_agent_save"]
+
+[[permission]]
+identifier = "deny-ext-agent-save"
+description = "Denies the ext_agent_save command without any pre-configured scope."
+commands.deny = ["ext_agent_save"]

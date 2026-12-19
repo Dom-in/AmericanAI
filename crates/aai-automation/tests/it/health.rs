@@ -1,0 +1,296 @@
+//! Automation health: failure streaks, incidents with acknowledgement, the
+//! summary, and the per-automation model pin.
+
+use super::*;
+
+fn failed_payloads(rx: &mut tokio::sync::broadcast::Receiver<Event>) -> Vec<Value> {
+    drain(rx)
+        .into_iter()
+        .filter(|e| e.kind == EventKind::WorkflowFailed)
+        .map(|e| e.payload)
+        .collect()
+}
+
+/// Start the workflow by hand and drive it to the end.
+async fn run_once(f: &Fx, wf: &Workflow) -> WorkflowRunId {
+    f.advance(Duration::minutes(1));
+    let run = f.start(wf, json!({})).await;
+    f.tick().await;
+    run
+}
+
+#[tokio::test]
+async fn repeated_errors_are_one_incident_and_a_success_resolves_it() {
+    let f = Fx::new().await;
+    let wf = f
+        .create(manual("Fetch", vec![echo("fetch", json!({}))]))
+        .await;
+    let mut rx = f.bus.subscribe();
+    f.exec.script(
+        "fetch",
+        vec![
+            fail("HTTP 503 from https://api.example.com after 3 s", false),
+            fail("HTTP 502 from https://api.example.com after 7 s", false),
+            fail("credentials 'abc' rejected", false),
+        ],
+    );
+    for _ in 0..3 {
+        let run = run_once(&f, &wf).await;
+        assert_eq!(f.status(run).await, RunStatus::Failed);
+    }
+
+    let events = failed_payloads(&mut rx);
+    let field = |k: &str| events.iter().map(|p| p[k].clone()).collect::<Vec<_>>();
+    assert_eq!(field("failure_streak"), [json!(1), json!(2), json!(3)]);
+    assert_eq!(
+        field("incident_new"),
+        [json!(true), json!(false), json!(true)],
+        "the owner is told once per incident, not once per failure"
+    );
+    assert_eq!(
+        field("needs_attention"),
+        [json!(false), json!(false), json!(true)]
+    );
+    assert_eq!(events[0]["incident_id"], events[1]["incident_id"]);
+
+    let health = f.svc.health(wf.id).await.unwrap();
+    assert_eq!(health.failure_streak, 3);
+    assert_eq!(health.status, HealthStatus::NeedsAttention);
+    assert_eq!(
+        health.last_error.as_deref(),
+        Some("credentials 'abc' rejected")
+    );
+    assert_eq!(health.open_incidents.len(), 2);
+    let [newest, older] = &health.open_incidents[..] else {
+        panic!()
+    };
+    assert_eq!(newest.signature, "credentials '…' rejected");
+    assert_eq!(older.occurrences, 2);
+    assert_eq!(older.failed_step.as_deref(), Some("fetch"));
+    assert_eq!(
+        older.last_error,
+        "HTTP 502 from https://api.example.com after 7 s"
+    );
+    assert!(older.first_seen_at < older.last_seen_at);
+
+    let run = run_once(&f, &wf).await;
+    assert_eq!(f.status(run).await, RunStatus::Succeeded);
+    let health = f.svc.health(wf.id).await.unwrap();
+    assert_eq!(health.failure_streak, 0);
+    assert_eq!(health.status, HealthStatus::Healthy);
+    assert!(health.open_incidents.is_empty());
+    assert_eq!(health.last_success_at, Some(f.now()));
+    let all = f.svc.incidents(Some(wf.id), false, 10).await.unwrap();
+    assert_eq!(all.len(), 2);
+    assert!(all.iter().all(|i| i.resolved_at == Some(f.now())));
+
+    // The same error after the success is a new incident.
+    f.exec
+        .script("fetch", vec![fail("credentials 'xyz' rejected", false)]);
+    run_once(&f, &wf).await;
+    assert_eq!(failed_payloads(&mut rx)[0]["incident_new"], true);
+}
+
+#[tokio::test]
+async fn a_person_acknowledges_an_incident() {
+    let f = Fx::new().await;
+    let wf = f
+        .create(manual("Fetch", vec![echo("fetch", json!({}))]))
+        .await;
+    let mut rx = f.bus.subscribe();
+    f.exec
+        .script("fetch", (0..4).map(|_| fail("disk full", false)).collect());
+    for _ in 0..3 {
+        run_once(&f, &wf).await;
+    }
+    let incident = f.svc.health(wf.id).await.unwrap().open_incidents[0].clone();
+    assert_eq!(incident.occurrences, 3);
+
+    assert!(HumanActor::new("automation").is_err());
+    let dana = HumanActor::new("Dana").unwrap();
+    let acked = f
+        .svc
+        .acknowledge_incident(incident.id, &dana)
+        .await
+        .unwrap();
+    assert_eq!(acked.acknowledged_by.as_deref(), Some("Dana"));
+    assert_eq!(acked.acknowledged_at, Some(f.now()));
+    let health = f.svc.health(wf.id).await.unwrap();
+    assert_eq!(
+        health.status,
+        HealthStatus::Failing,
+        "acknowledged: still failing, no longer needs attention"
+    );
+    let summary = f.svc.health_summary(None).await.unwrap();
+    assert_eq!(
+        (
+            summary.needs_attention,
+            summary.failing,
+            summary.open_incidents,
+            summary.unacknowledged_incidents
+        ),
+        (0, 1, 1, 0)
+    );
+
+    drain(&mut rx);
+    run_once(&f, &wf).await;
+    let failed = failed_payloads(&mut rx);
+    assert_eq!(failed[0]["incident_new"], false);
+    assert_eq!(failed[0]["incident_acknowledged"], true);
+    let incident = f.svc.health(wf.id).await.unwrap().open_incidents[0].clone();
+    assert_eq!(
+        (incident.occurrences, incident.occurrences_since_ack),
+        (4, 1)
+    );
+
+    run_once(&f, &wf).await; // succeeds: resolved
+    assert!(matches!(
+        f.svc.acknowledge_incident(incident.id, &dana).await,
+        Err(AutomationError::Conflict(_))
+    ));
+    assert!(matches!(
+        f.svc.acknowledge_incident(IncidentId::new(), &dana).await,
+        Err(AutomationError::NotFound { .. })
+    ));
+}
+
+#[tokio::test]
+async fn the_summary_counts_what_needs_a_look() {
+    let f = Fx::new().await;
+    let healthy = f
+        .create(manual("Healthy", vec![echo("a", json!({}))]))
+        .await;
+    let failing = f
+        .create(manual("Failing", vec![echo("b", json!({}))]))
+        .await;
+    let mut paused = manual("Paused", vec![echo("c", json!({}))]);
+    paused.enabled = false;
+    f.create(paused).await;
+    f.create(manual("New", vec![echo("d", json!({}))])).await;
+    run_once(&f, &healthy).await;
+    f.exec.script("b", vec![fail("boom", false)]);
+    run_once(&f, &failing).await;
+
+    let summary = f.svc.health_summary(None).await.unwrap();
+    let by_name: Vec<(String, HealthStatus)> = summary
+        .automations
+        .iter()
+        .map(|a| (a.workflow_name.clone(), a.status))
+        .collect();
+    assert_eq!(
+        by_name,
+        vec![
+            ("Failing".to_string(), HealthStatus::Failing),
+            ("Healthy".to_string(), HealthStatus::Healthy),
+            ("New".to_string(), HealthStatus::New),
+            ("Paused".to_string(), HealthStatus::Paused),
+        ]
+    );
+    assert_eq!(
+        (
+            summary.needs_attention,
+            summary.failing,
+            summary.paused,
+            summary.open_incidents,
+            summary.unacknowledged_incidents
+        ),
+        (0, 1, 1, 1, 1)
+    );
+    assert!(summary.companies.is_empty());
+    let healthy = &summary.automations[1];
+    assert_eq!(healthy.model_runs.as_ref().unwrap().today, 1);
+    assert_eq!(healthy.model_runs.as_ref().unwrap().limit, Some(48));
+    assert!(healthy.check.is_none(), "no pre-check, no check health");
+    // The summary serialises for the UI.
+    let json = serde_json::to_value(&summary).unwrap();
+    assert_eq!(json["automations"][0]["status"], "failing");
+}
+
+#[tokio::test]
+async fn the_preferred_model_is_stored_and_passed_on() {
+    let f = Fx::new().await;
+    let mut spec = manual(
+        "Pinned",
+        vec![echo(
+            "work",
+            json!({"model": "{{ workflow.preferred_model }}"}),
+        )],
+    );
+    spec.preferred_model = Some("claude-opus-5-5".into());
+    let wf = f.create(spec).await;
+    run_once(&f, &wf).await;
+    assert_eq!(f.exec.calls()[0].params["model"], "claude-opus-5-5");
+    assert_eq!(
+        f.svc
+            .get(wf.id)
+            .await
+            .unwrap()
+            .spec
+            .preferred_model
+            .as_deref(),
+        Some("claude-opus-5-5")
+    );
+    assert_eq!(
+        f.svc
+            .health(wf.id)
+            .await
+            .unwrap()
+            .preferred_model
+            .as_deref(),
+        Some("claude-opus-5-5")
+    );
+    // Unpinning is a new version; the old version keeps its pin.
+    let mut edit = wf.spec.clone();
+    edit.preferred_model = None;
+    let v2 = f.svc.update(wf.id, edit).await.unwrap();
+    assert_eq!(v2.version, 2);
+    assert_eq!(
+        f.svc
+            .get_version(wf.id, 1)
+            .await
+            .unwrap()
+            .spec
+            .preferred_model
+            .as_deref(),
+        Some("claude-opus-5-5")
+    );
+    // A definition saved before the field existed still loads.
+    let mut old = serde_json::to_value(&v2.spec).unwrap();
+    let obj = old.as_object_mut().unwrap();
+    for k in ["preferred_model", "pre_check", "max_model_runs_per_day"] {
+        obj.remove(k);
+    }
+    let parsed: WorkflowSpec = serde_json::from_value(old).unwrap();
+    assert_eq!(parsed.preferred_model, None);
+}
+
+#[tokio::test]
+async fn imports_and_templates_start_paused() {
+    let f = Fx::new().await;
+    let mut spec = manual("Shared hook", vec![echo("a", json!({}))]);
+    spec.trigger = Trigger::Webhook {
+        token: "t".repeat(64),
+        secret_ref: Some("hook-secret".into()),
+    };
+    assert!(spec.enabled);
+    let imported = f.svc.import(spec).await.unwrap();
+    assert!(
+        !imported.spec.enabled,
+        "an import never arrives switched on"
+    );
+    let Trigger::Webhook { token, secret_ref } = &imported.spec.trigger else {
+        panic!()
+    };
+    assert_ne!(token, &"t".repeat(64), "someone else's URL is not reused");
+    assert_eq!(secret_ref.as_deref(), Some("hook-secret"));
+    assert!(
+        aai_automation::templates::all()
+            .iter()
+            .all(|t| !t.spec.enabled),
+        "built-in templates are paused as data, too"
+    );
+    assert_eq!(
+        f.svc.health(imported.id).await.unwrap().status,
+        HealthStatus::Paused
+    );
+}

@@ -460,6 +460,8 @@ impl AppCore {
                     .find_map(|a| a.error_kind.clone())
                     .unwrap_or_else(|| "internal".into());
                 let now = aai_core::now();
+                // Only a hint for the reply: if the account cannot be read the
+                // hint is left out; the turn's own error is what gets reported.
                 let retry_after_secs = self
                     .gateway
                     .account(chosen)
@@ -687,14 +689,16 @@ mod tests {
             1,
             "nothing was sent during the cooldown"
         );
+        // As the owner's "reset health" does: the account and its breakers.
         core.gateway.reset_health(a.id).await.unwrap();
+        core.router.clear_account_breakers(a.id).await.unwrap();
 
         // Regenerating replaces the failed row instead of stacking another one.
         let retried = core
             .run_turn(turn(c.id, a.id, "mock-fast", None), |_| {})
             .await
             .unwrap();
-        assert!(retried.error.is_none());
+        assert!(retried.error.is_none(), "{:?}", retried.error);
         let thread = core.conversation_thread(c.id).await.unwrap();
         assert_eq!(thread.messages.len(), 2);
         assert_eq!(mock.requests().last().unwrap().messages.len(), 1);

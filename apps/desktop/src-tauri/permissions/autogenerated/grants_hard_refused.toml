@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-grants-hard-refused"
+description = "Enables the grants_hard_refused command without any pre-configured scope."
+commands.allow = ["grants_hard_refused"]
+
+[[permission]]
+identifier = "deny-grants-hard-refused"
+description = "Denies the grants_hard_refused command without any pre-configured scope."
+commands.deny = ["grants_hard_refused"]

@@ -577,20 +577,31 @@ async fn clone_fetch_and_push_never_force_by_default() {
 #[tokio::test]
 async fn credentials_stay_out_of_urls_config_and_errors() {
     use axum::http::HeaderMap;
-    // A server that records what git sends and refuses access.
+    // A server that records what git sends, asks for credentials and then refuses access.
     let seen: Arc<Mutex<Vec<String>>> = Arc::default();
     let seen2 = seen.clone();
     let app = axum::Router::new().fallback(move |headers: HeaderMap| {
         let seen = seen2.clone();
         async move {
-            seen.lock().unwrap().push(
-                headers
-                    .get("authorization")
-                    .and_then(|v| v.to_str().ok())
-                    .unwrap_or_default()
-                    .to_string(),
-            );
-            (axum::http::StatusCode::FORBIDDEN, "access denied")
+            let auth = headers
+                .get("authorization")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_string();
+            seen.lock().unwrap().push(auth.clone());
+            if auth.is_empty() {
+                (
+                    axum::http::StatusCode::UNAUTHORIZED,
+                    [("www-authenticate", "Basic realm=\"git\"")],
+                    "credentials required",
+                )
+            } else {
+                (
+                    axum::http::StatusCode::FORBIDDEN,
+                    [("x-denied", "1")],
+                    "access denied",
+                )
+            }
         }
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -621,12 +632,20 @@ async fn credentials_stay_out_of_urls_config_and_errors() {
     let auth = GitAuth::token(format!("http://{addr}/"), token);
     let err = repo.fetch("origin", Some(&auth)).await.unwrap_err();
 
-    // The server received the credential as a header...
+    // The server received the credential (through the one-shot helper)...
     let basic = {
         let sent = seen.lock().unwrap().clone();
         assert!(!sent.is_empty(), "git never contacted the server: {err}");
-        assert!(sent.iter().all(|a| a.starts_with("Basic ")), "{sent:?}");
-        sent[0].trim_start_matches("Basic ").to_string()
+        let basic = sent
+            .iter()
+            .find_map(|a| a.strip_prefix("Basic "))
+            .unwrap_or_else(|| panic!("no credential was sent: {sent:?}"))
+            .to_string();
+        assert_eq!(
+            basic,
+            aai_git_base64(format!("x-access-token:{token}").as_bytes())
+        );
+        basic
     };
     // ...and it appears nowhere else.
     let shown = format!("{err} {err:?}");
@@ -643,6 +662,17 @@ async fn credentials_stay_out_of_urls_config_and_errors() {
         "{config}"
     );
     assert!(!format!("{auth:?}").contains(token));
+    // The one-shot credential file is gone once the command has finished.
+    for entry in std::fs::read_dir(std::env::temp_dir()).unwrap().flatten() {
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with("aai-git-cred-")
+        {
+            let left = std::fs::read_to_string(entry.path()).unwrap_or_default();
+            assert!(!left.contains(token), "credential file left behind");
+        }
+    }
 
     // The header is scoped: a different host prefix means it is not sent here.
     seen.lock().unwrap().clear();
@@ -684,4 +714,23 @@ async fn commands_time_out_and_fail_with_structure() {
             .await,
         Err(GitError::Command { .. })
     ));
+}
+
+/// Standard base64, for checking the Basic credential git sent.
+fn aai_git_base64(input: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in input.chunks(3) {
+        let n = (u32::from(c[0]) << 16)
+            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*c.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            if i <= c.len() {
+                out.push(T[(n >> (18 - 6 * i)) as usize & 63] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
 }

@@ -3,8 +3,8 @@
  * moves the task engine allows, and honest wording for progress. Pure, unit tested.
  */
 import type { Completion, MilestoneStatus, ProjectStatus } from "./api-projects";
-import { plural } from "./format";
 import type { WorkTone } from "./work";
+import { t as tt, localizeTable } from "@/lib/i18n";
 
 export const PROJECT_STATUS: Record<ProjectStatus, { label: string; tone: WorkTone; meaning: string }> = {
   planning: { label: "Planning", tone: "neutral", meaning: "Being scoped; its tasks are not handed out yet." },
@@ -35,10 +35,10 @@ export const MILESTONE_STATUS: Record<MilestoneStatus, { label: string; tone: Wo
  * task engine had nothing to measure (no tasks, or all cancelled).
  */
 export function describeCompletion(completion: Completion | null): string {
-  if (!completion) return "Nothing to measure yet";
-  if (completion.basis === "task_count") return `${completion.done} of ${plural(completion.total, "task")} done`;
+  if (!completion) return tt("projects.nothingToMeasure");
+  if (completion.basis === "task_count") return tt("projects.tasksDone", { done: completion.done, count: completion.total });
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-  return `${fmt(completion.done)} of ${fmt(completion.total)} estimated effort done`;
+  return tt("projects.effortDone", { done: fmt(completion.done), total: fmt(completion.total) });
 }
 
 /** Objectives typed one per line. */
@@ -48,3 +48,6 @@ export function parseObjectives(text: string): string[] {
     .map((l) => l.trim())
     .filter(Boolean);
 }
+
+localizeTable(PROJECT_STATUS, "projects.status", ["label", "meaning"]);
+localizeTable(MILESTONE_STATUS, "projects.milestoneStatus", ["label"]);

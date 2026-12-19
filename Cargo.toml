@@ -26,6 +26,28 @@ members = [
     "crates/aai-workforce",
     "crates/aai-assistant",
     "crates/aai-app",
+    "crates/aai-budget",
+    "crates/aai-undo",
+    "crates/aai-bundle",
+    "crates/aai-digest",
+    "crates/aai-runreport",
+    "crates/aai-models",
+    "crates/aai-checkup",
+    "crates/aai-staffing",
+    "crates/aai-jobs",
+    "crates/aai-retools",
+    "crates/aai-reposync",
+    "crates/aai-ciwatch",
+    "crates/aai-codeindex",
+    "crates/aai-proptests",
+    "crates/aai-projectkit",
+    "crates/aai-ownerlink",
+    "crates/aai-e2e",
+    "crates/aai-notify",
+    "crates/aai-extagent",
+    "crates/aai-researchkit",
+    "crates/aai-presence",
+    "crates/aai-context",
 ]
 exclude = ["apps/desktop/src-tauri"]
 
@@ -36,6 +58,7 @@ license = "Proprietary"
 
 [workspace.dependencies]
 aai-core = { path = "crates/aai-core" }
+aai-extagent = { path = "crates/aai-extagent" }
 aai-storage = { path = "crates/aai-storage" }
 aai-gateway = { path = "crates/aai-gateway" }
 aai-router = { path = "crates/aai-router" }
@@ -60,6 +83,25 @@ aai-browser = { path = "crates/aai-browser" }
 aai-workforce = { path = "crates/aai-workforce" }
 aai-assistant = { path = "crates/aai-assistant" }
 aai-app = { path = "crates/aai-app" }
+aai-budget = { path = "crates/aai-budget" }
+aai-undo = { path = "crates/aai-undo" }
+aai-bundle = { path = "crates/aai-bundle" }
+aai-digest = { path = "crates/aai-digest" }
+aai-runreport = { path = "crates/aai-runreport" }
+aai-models = { path = "crates/aai-models" }
+aai-checkup = { path = "crates/aai-checkup" }
+aai-staffing = { path = "crates/aai-staffing" }
+aai-jobs = { path = "crates/aai-jobs" }
+aai-retools = { path = "crates/aai-retools" }
+aai-reposync = { path = "crates/aai-reposync" }
+aai-ciwatch = { path = "crates/aai-ciwatch" }
+aai-codeindex = { path = "crates/aai-codeindex" }
+aai-projectkit = { path = "crates/aai-projectkit" }
+aai-presence = { path = "crates/aai-presence" }
+aai-context = { path = "crates/aai-context" }
+aai-ownerlink = { path = "crates/aai-ownerlink" }
+aai-notify = { path = "crates/aai-notify" }
+aai-researchkit = { path = "crates/aai-researchkit" }
 
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
 serde = { version = "1", features = ["derive"] }

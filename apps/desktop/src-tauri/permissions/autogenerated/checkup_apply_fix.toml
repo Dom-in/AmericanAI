@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-checkup-apply-fix"
+description = "Enables the checkup_apply_fix command without any pre-configured scope."
+commands.allow = ["checkup_apply_fix"]
+
+[[permission]]
+identifier = "deny-checkup-apply-fix"
+description = "Denies the checkup_apply_fix command without any pre-configured scope."
+commands.deny = ["checkup_apply_fix"]

@@ -1,0 +1,6 @@
+/* Notification preferences. Design tokens only. */
+fieldset.notify-group {
+  border: 0;
+  margin: 0;
+  padding: var(--s2) 0 0;
+}

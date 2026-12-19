@@ -1,0 +1,30 @@
+[package]
+name = "aai-bundle"
+description = "AmericanAI company bundles: export a company setup as versioned JSON and import it safely (preview, then apply)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-org.workspace = true
+aai-skills.workspace = true
+aai-automation.workspace = true
+aai-mcp.workspace = true
+# HumanActor: only a verified human session may apply an import; also the shared secret detectors.
+aai-security.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+# Recognising ids of the source installation inside automation parameters.
+uuid.workspace = true
+# Integrity digest of the canonical payload. Same version as the rest of the tree.
+sha2 = "0.11"
+
+[dev-dependencies]
+aai-storage.workspace = true
+aai-security = { workspace = true, features = ["test-support"] }
+tokio.workspace = true
+tempfile.workspace = true
+async-trait.workspace = true

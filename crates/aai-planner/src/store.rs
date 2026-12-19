@@ -208,7 +208,7 @@ impl Store {
         revision: &Revision,
         status: SessionStatus,
     ) -> PlannerResult<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = aai_storage::begin_write(self.db.pool()).await?;
         sqlx::query(
             "INSERT INTO planner_revisions (session_id, number, plan, critique, produced_by, model, attempts, warnings, notes, created_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

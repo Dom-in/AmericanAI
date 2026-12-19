@@ -17,12 +17,17 @@
 //!      context length, first retry once with a trimmed conversation.
 //!    * **Fatal** (the request itself is invalid): stop immediately. Another
 //!      model would reject it too.
-//! 4. A global attempt cap and an overall deadline bound the whole loop.
+//! 4. When a candidate is given up for availability reasons (transient
+//!    failures that outlasted their retries, credentials, quota), it is rested
+//!    in a router cooldown (see [`crate::fallback`]) and the remaining
+//!    candidates serving the *same model on another account of the same
+//!    provider* move to the front: accounts rotate before the model changes.
+//! 5. A global attempt cap and an overall deadline bound the whole loop.
 //!
 //! The same provider-neutral `ChatRequest` is sent to each candidate, so a
 //! fallback carries the entire conversation with it. The gateway persists
-//! account cooldowns, so an account that just failed is filtered out of later
-//! requests until its cooldown expires.
+//! account cooldowns and the router persists model cooldowns, so a candidate
+//! that just failed is filtered out of later requests until both expire.
 //!
 //! # Streaming
 //!
@@ -32,149 +37,30 @@
 //! Once an event has been handed to the caller the response is committed to
 //! that model, and any later error is delivered in-stream, unchanged.
 
+mod execute;
+mod outcome;
+mod types;
+
+pub(crate) use outcome::random_unit;
+use outcome::*;
+pub use types::*;
+
 use crate::clock::{Clock, Sleeper, SystemClock, TokioSleeper};
-use crate::context::{FittedRequest, fit_request};
-use crate::error::{ExhaustedReason, RouterError};
+use crate::error::RouterError;
+use crate::fallback::{AllowAll, BreakerStore, CandidateFilter, CostCatalog, StateStore};
 use crate::policy::PolicyStore;
-use crate::request::{ModelRef, Requirements, RoutingRequest};
-use crate::selection::{
-    Candidate, Exclusion, NoRoute, Selection, SelectionConfig, Snapshot, select_candidates,
-};
-use crate::stats::{ModelStats, RequestOutcome, StatsRepo};
+use crate::request::{ModelRef, RoutingRequest};
+use crate::selection::{Candidate, NoRoute, Selection, Snapshot};
+use crate::stats::{ModelStats, StatsRepo};
+use aai_core::EventBus;
 use aai_core::id::AccountId;
-use aai_core::{Event, EventBus, EventKind};
-use aai_gateway::{
-    CallContext, ChatRequest, ChatResponse, EventStream, FailureClass, Gateway, GatewayError,
-    ProviderError, StreamEvent, Usage, UsageGroup,
-};
+use aai_gateway::{ChatResponse, EventStream, Gateway, StreamEvent, UsageGroup};
 use aai_storage::Db;
-use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use chrono::{DateTime, Utc};
 use futures::StreamExt;
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-use std::collections::{HashMap, HashSet};
-use std::hash::{BuildHasher, Hasher};
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
-
-/// Limits and tunables for execution.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RouterConfig {
-    /// Hard cap on provider calls for one routed request, across all
-    /// candidates and retries.
-    pub max_attempts: u32,
-    /// Retries of the *same* candidate after a transient failure.
-    pub max_retries_per_candidate: u32,
-    /// First backoff; doubles on each retry of the same candidate.
-    pub base_backoff: Duration,
-    pub max_backoff: Duration,
-    /// Random extra wait as a fraction of the backoff (0.2 = up to +20%).
-    /// Set to 0 for a deterministic schedule.
-    pub jitter: f64,
-    /// A provider-requested `retry_after` up to this long is waited out on the
-    /// same candidate; anything longer moves on to the next candidate at once.
-    pub max_retry_after: Duration,
-    /// Overall time budget for one routed request. Checked before every
-    /// attempt and before every wait; a call already in flight is not cut off.
-    pub deadline: Duration,
-    /// When a provider reports the context as too long, the conversation is
-    /// trimmed to this fraction of its estimated size (or the model's known
-    /// window, whichever is smaller) and retried once.
-    pub context_shrink_factor: f64,
-    pub selection: SelectionConfig,
-}
-
-impl Default for RouterConfig {
-    fn default() -> Self {
-        Self {
-            max_attempts: 8,
-            max_retries_per_candidate: 2,
-            base_backoff: Duration::from_millis(500),
-            max_backoff: Duration::from_secs(8),
-            jitter: 0.2,
-            max_retry_after: Duration::from_secs(10),
-            deadline: Duration::from_secs(120),
-            context_shrink_factor: 0.75,
-            selection: SelectionConfig::default(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AttemptOutcome {
-    Success,
-    /// The provider call was made and failed.
-    Failed,
-    /// No call was made (the conversation could not be fitted to the model).
-    Skipped,
-}
-
-/// One step of the fallback chain, in the order it happened.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Attempt {
-    pub account_id: AccountId,
-    pub model_id: String,
-    pub outcome: AttemptOutcome,
-    /// Stable identifier of the failure (`ProviderError::kind`, or
-    /// `"gateway"` / `"context_cannot_fit"`). `None` on success.
-    pub error_kind: Option<String>,
-    pub error_message: Option<String>,
-    /// Wall time of the call. For a stream: time until its first event.
-    pub latency_ms: u64,
-    /// Messages trimmed from the conversation for this attempt (0 = sent in full).
-    pub omitted_messages: usize,
-    /// How long the provider asked callers to wait before retrying (a rate
-    /// limit's `retry-after`), in milliseconds. `None` when it did not say.
-    #[serde(default)]
-    pub retry_after_ms: Option<u64>,
-}
-
-impl Attempt {
-    /// The provider-requested wait before retrying, if any.
-    pub fn retry_after(&self) -> Option<Duration> {
-        self.retry_after_ms.map(Duration::from_millis)
-    }
-}
-
-/// A completed chat plus how it was routed.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RoutedResponse {
-    pub response: ChatResponse,
-    /// The account and model that produced `response`.
-    pub account_id: AccountId,
-    pub model_id: String,
-    /// Every attempt including the successful last one.
-    pub attempts: Vec<Attempt>,
-    /// Messages omitted by context fitting in the request that succeeded.
-    pub omitted_messages: usize,
-}
-
-/// A started stream plus how it was routed. See the module docs: no fallback
-/// happens after this value is returned.
-pub struct RoutedStream {
-    pub account_id: AccountId,
-    pub model_id: String,
-    /// Every attempt up to and including the one that started streaming.
-    pub attempts: Vec<Attempt>,
-    pub omitted_messages: usize,
-    /// Events from the chosen model; ends with `StreamEvent::Completed` on success.
-    pub stream: EventStream,
-}
-
-/// The routing decision for a request, without sending anything.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RoutingExplanation {
-    pub task_kind: String,
-    pub requirements: Requirements,
-    /// Ranked best first, each with its score breakdown and reasons.
-    pub candidates: Vec<Candidate>,
-    pub exclusions: Vec<Exclusion>,
-    /// The model that would be tried first.
-    pub chosen: Option<ModelRef>,
-    /// One sentence for the UI.
-    pub summary: String,
-}
+use std::time::Instant;
 
 /// The Intelligent Model Router. Cheap to clone.
 #[derive(Clone)]
@@ -182,6 +68,11 @@ pub struct Router {
     gateway: Gateway,
     stats: StatsRepo,
     policies: PolicyStore,
+    pub(crate) breakers: BreakerStore,
+    pub(crate) states: StateStore,
+    pub(crate) settings: aai_storage::Settings,
+    pub(crate) filter: Arc<dyn CandidateFilter>,
+    pub(crate) cost_catalog: Option<Arc<dyn CostCatalog>>,
     bus: EventBus,
     config: Arc<RouterConfig>,
     clock: Arc<dyn Clock>,
@@ -227,6 +118,11 @@ impl Router {
             gateway,
             stats: StatsRepo::new(db.pool().clone()),
             policies: PolicyStore::new(db.settings()),
+            breakers: BreakerStore::new(db.pool().clone()),
+            states: StateStore::new(db.pool().clone()),
+            settings: db.settings(),
+            filter: Arc::new(AllowAll),
+            cost_catalog: None,
             bus,
             config: Arc::new(RouterConfig::default()),
             clock: Arc::new(SystemClock),
@@ -257,6 +153,15 @@ impl Router {
 
     pub fn gateway(&self) -> &Gateway {
         &self.gateway
+    }
+
+    pub(crate) fn bus(&self) -> &EventBus {
+        &self.bus
+    }
+
+    /// The injected clock's current time.
+    pub(crate) fn now(&self) -> DateTime<Utc> {
+        self.clock.now()
     }
 
     /// Built-in and custom routing policies.
@@ -335,18 +240,13 @@ impl Router {
         })
     }
 
+    /// Selection with router cooldowns applied.
     async fn select(
         &self,
         request: &RoutingRequest,
         streaming: bool,
     ) -> Result<Selection, RouterError> {
-        let snapshot = self.snapshot(&request.normalized_task_kind()).await?;
-        Ok(select_candidates(
-            request,
-            streaming,
-            &snapshot,
-            &self.config.selection,
-        ))
+        Ok(self.routed_selection(request, streaming).await?.selection)
     }
 
     /// Which model would serve this request and why, without sending anything.
@@ -490,405 +390,5 @@ impl Router {
             omitted_messages,
             stream,
         })
-    }
-
-    /// The fallback loop shared by unary and streaming chat.
-    async fn execute(&self, request: &RoutingRequest, mode: Mode) -> Result<Routed, RouterError> {
-        if request.chat.messages.is_empty() {
-            return Err(RouterError::InvalidRequest(
-                "the conversation has no messages".into(),
-            ));
-        }
-        let cfg = &*self.config;
-        let selection = self.select(request, mode == Mode::Stream).await?;
-        let requirements = selection.requirements.clone();
-        let candidates = selection.into_candidates()?;
-
-        // A deadline too large to represent means "no deadline".
-        let deadline = chrono::Duration::from_std(cfg.deadline)
-            .ok()
-            .and_then(|budget| self.clock.now().checked_add_signed(budget))
-            .unwrap_or(DateTime::<Utc>::MAX_UTC);
-        let mut attempts: Vec<Attempt> = Vec::new();
-        let mut calls: u32 = 0;
-        let mut skipped_accounts: HashSet<AccountId> = HashSet::new();
-        let mut pending: Option<PendingFallback> = None;
-        let mut last_error: Option<String> = None;
-
-        for candidate in &candidates {
-            if skipped_accounts.contains(&candidate.account_id) {
-                continue;
-            }
-            let model = candidate.model_ref();
-            let original = ChatRequest {
-                model: candidate.model_id.clone(),
-                ..request.chat.clone()
-            };
-            let fail_over = |reason: &str, message: String| PendingFallback {
-                from: model.clone(),
-                from_account_name: candidate.account_name.clone(),
-                reason: reason.to_string(),
-                message,
-            };
-
-            // Trim the conversation up front when selection said it will not fit.
-            let (mut chat, mut omitted) = (original.clone(), 0usize);
-            if candidate.needs_context_fitting {
-                let budget = candidate
-                    .context_window
-                    .unwrap_or(0)
-                    .saturating_sub(requirements.reserved_output_tokens);
-                match fit_request(&original, budget, cfg.selection.fit) {
-                    Ok(FittedRequest {
-                        request,
-                        omitted_messages,
-                        ..
-                    }) => (chat, omitted) = (request, omitted_messages),
-                    Err(e) => {
-                        attempts.push(Attempt {
-                            account_id: candidate.account_id,
-                            model_id: candidate.model_id.clone(),
-                            outcome: AttemptOutcome::Skipped,
-                            error_kind: Some("context_cannot_fit".into()),
-                            error_message: Some(e.to_string()),
-                            latency_ms: 0,
-                            omitted_messages: 0,
-                            retry_after_ms: None,
-                        });
-                        last_error = Some(e.to_string());
-                        pending.get_or_insert(fail_over("context_cannot_fit", e.to_string()));
-                        continue;
-                    }
-                }
-            }
-
-            let mut retries = 0u32;
-            let mut shrunk = false;
-            loop {
-                if calls >= cfg.max_attempts {
-                    return Err(RouterError::Exhausted {
-                        reason: ExhaustedReason::AttemptCap,
-                        attempts,
-                        last_error,
-                    });
-                }
-                if self.clock.now() >= deadline {
-                    return Err(RouterError::Exhausted {
-                        reason: ExhaustedReason::Deadline,
-                        attempts,
-                        last_error,
-                    });
-                }
-                if let Some(fallback) = pending.take() {
-                    self.publish_fallback(&fallback, candidate, request);
-                }
-
-                calls += 1;
-                let started = Instant::now();
-                let result = self
-                    .send(mode, candidate.account_id, &chat, &request.ctx)
-                    .await;
-                let latency_ms = elapsed_ms(started);
-                let failed = |kind: &str, message: String, retry_after: Option<Duration>| Attempt {
-                    account_id: candidate.account_id,
-                    model_id: candidate.model_id.clone(),
-                    outcome: AttemptOutcome::Failed,
-                    error_kind: Some(kind.to_string()),
-                    error_message: Some(message),
-                    latency_ms,
-                    omitted_messages: omitted,
-                    retry_after_ms: retry_after
-                        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
-                };
-
-                let error = match result {
-                    Ok(sent) => {
-                        attempts.push(Attempt {
-                            account_id: candidate.account_id,
-                            model_id: candidate.model_id.clone(),
-                            outcome: AttemptOutcome::Success,
-                            error_kind: None,
-                            error_message: None,
-                            latency_ms,
-                            omitted_messages: omitted,
-                            retry_after_ms: None,
-                        });
-                        return Ok(Routed {
-                            sent,
-                            candidate: candidate.clone(),
-                            attempts,
-                            omitted_messages: omitted,
-                            started,
-                        });
-                    }
-                    Err(GatewayError::Provider(error)) => error,
-                    // The database is failing: no other candidate can work either.
-                    Err(GatewayError::Storage(e)) => return Err(RouterError::Storage(e)),
-                    // The account itself is unusable (removed mid-request,
-                    // credential store failure, misconfigured): leave it.
-                    Err(other) => {
-                        let message = other.to_string();
-                        attempts.push(failed("gateway", message.clone(), None));
-                        last_error = Some(message.clone());
-                        skipped_accounts.insert(candidate.account_id);
-                        pending = Some(fail_over("gateway", message));
-                        break;
-                    }
-                };
-
-                let class = error.class();
-                attempts.push(failed(error.kind(), error.to_string(), error.retry_after()));
-                last_error = Some(error.to_string());
-                if counts_against_model(class) {
-                    self.record_stats(&model, &request.task_kind, &failure_outcome(started))
-                        .await;
-                }
-
-                match class {
-                    FailureClass::Fatal => return Err(RouterError::Fatal { error, attempts }),
-                    FailureClass::Transient => {
-                        if retries < cfg.max_retries_per_candidate
-                            && let Some(wait) = self.retry_wait(&error, retries, deadline)
-                        {
-                            retries += 1;
-                            self.sleeper.sleep(wait).await;
-                            continue;
-                        }
-                        // Giving up on this candidate. If the gateway has put the
-                        // account into a cooldown, its other models go too.
-                        if !self.account_usable(candidate.account_id).await? {
-                            skipped_accounts.insert(candidate.account_id);
-                        }
-                    }
-                    FailureClass::AccountUnavailable => {
-                        skipped_accounts.insert(candidate.account_id);
-                    }
-                    FailureClass::ModelIncompatible => {
-                        if matches!(error, ProviderError::ContextTooLong(_))
-                            && !shrunk
-                            && request.allow_context_fitting
-                        {
-                            shrunk = true;
-                            if let Some(fitted) =
-                                self.shrink(&original, &chat, candidate, &requirements)
-                            {
-                                (chat, omitted) = (fitted.request, fitted.omitted_messages);
-                                continue;
-                            }
-                        }
-                    }
-                }
-                pending = Some(fail_over(error.kind(), error.to_string()));
-                break;
-            }
-        }
-        Err(RouterError::Exhausted {
-            reason: ExhaustedReason::AllCandidatesFailed,
-            attempts,
-            last_error,
-        })
-    }
-
-    /// One call through the gateway. For a stream this includes waiting for
-    /// the first event, so that an immediate failure can still fall back.
-    async fn send(
-        &self,
-        mode: Mode,
-        account: AccountId,
-        chat: &ChatRequest,
-        ctx: &CallContext,
-    ) -> Result<Sent, GatewayError> {
-        match mode {
-            Mode::Unary => Ok(Sent::Response(self.gateway.chat(account, chat, ctx).await?)),
-            Mode::Stream => {
-                let mut rest = self.gateway.chat_stream(account, chat, ctx).await?;
-                match rest.next().await {
-                    Some(Ok(first)) => Ok(Sent::Stream { first, rest }),
-                    Some(Err(e)) => Err(GatewayError::Provider(e)),
-                    None => Err(GatewayError::Provider(ProviderError::Network(
-                        "the stream closed before producing any event".into(),
-                    ))),
-                }
-            }
-        }
-    }
-
-    /// How long to wait before retrying the same candidate, or `None` to move
-    /// on (the provider asked for a long wait, or the deadline would pass).
-    fn retry_wait(
-        &self,
-        error: &ProviderError,
-        retries: u32,
-        deadline: DateTime<Utc>,
-    ) -> Option<Duration> {
-        let cfg = &*self.config;
-        let wait = match error.retry_after() {
-            Some(asked) if asked <= cfg.max_retry_after => asked,
-            Some(_) => return None,
-            None => {
-                let doubled = cfg
-                    .base_backoff
-                    .saturating_mul(2u32.saturating_pow(retries.min(16)));
-                let capped = doubled.min(cfg.max_backoff);
-                capped.mul_f64(1.0 + cfg.jitter.clamp(0.0, 1.0) * random_unit())
-            }
-        };
-        let wake = self
-            .clock
-            .now()
-            .checked_add_signed(chrono::Duration::from_std(wait).ok()?)?;
-        (wake < deadline).then_some(wait)
-    }
-
-    /// After a "context too long" rejection: trim the original conversation
-    /// below what was just sent. `None` when it cannot be trimmed further.
-    fn shrink(
-        &self,
-        original: &ChatRequest,
-        sent: &ChatRequest,
-        candidate: &Candidate,
-        requirements: &Requirements,
-    ) -> Option<FittedRequest> {
-        let cfg = &*self.config;
-        let factor = cfg.context_shrink_factor.clamp(0.1, 0.95);
-        let mut budget = (f64::from(sent.estimate_tokens()) * factor) as u32;
-        if let Some(window) = candidate.context_window {
-            budget = budget.min(window.saturating_sub(requirements.reserved_output_tokens));
-        }
-        match fit_request(original, budget, cfg.selection.fit) {
-            Ok(fitted) if fitted.estimated_tokens < sent.estimate_tokens() => Some(fitted),
-            Ok(_) => None,
-            Err(e) => {
-                tracing::debug!(model = %candidate.model_id, error = %e, "conversation cannot be trimmed further");
-                None
-            }
-        }
-    }
-
-    /// Whether the account may be used right now according to persisted health.
-    async fn account_usable(&self, id: AccountId) -> Result<bool, RouterError> {
-        match self.gateway.account(id).await {
-            Ok(account) => Ok(account.is_usable_at(self.clock.now())),
-            Err(GatewayError::AccountNotFound(_)) => Ok(false),
-            Err(e) => Err(e.into()),
-        }
-    }
-
-    fn publish_fallback(
-        &self,
-        fallback: &PendingFallback,
-        to: &Candidate,
-        request: &RoutingRequest,
-    ) {
-        self.bus.publish(Event::new(
-            EventKind::ModelFallback,
-            format!(
-                "Fell back from {} on \"{}\" to {} on \"{}\": {}",
-                fallback.from.model_id,
-                fallback.from_account_name,
-                to.model_id,
-                to.account_name,
-                fallback.reason
-            ),
-            json!({
-                "from": {"account_id": fallback.from.account_id, "model": fallback.from.model_id},
-                "to": {"account_id": to.account_id, "model": to.model_id},
-                "reason": fallback.reason,
-                "error": fallback.message,
-                "task_kind": request.normalized_task_kind(),
-                "employee_id": request.ctx.employee_id,
-                "task_id": request.ctx.task_id,
-            }),
-        ));
-    }
-
-    /// Persist one measured outcome. A failure to write statistics must not
-    /// fail (or discard) a model response the user has already paid for, so
-    /// it is reported in the log instead of being returned.
-    async fn record_stats(&self, model: &ModelRef, task_kind: &str, outcome: &RequestOutcome) {
-        if let Err(e) = self.stats.record_request(model, task_kind, outcome).await {
-            tracing::error!(account = %model.account_id, model = %model.model_id, error = %e, "failed to record routing statistics");
-        }
-    }
-}
-
-/// Failures that say something about the model's fitness for the work.
-/// Account-level failures (quota, credentials) are tracked by account health
-/// instead, and a fatal error is the request's fault, not the model's.
-fn counts_against_model(class: FailureClass) -> bool {
-    matches!(
-        class,
-        FailureClass::Transient | FailureClass::ModelIncompatible
-    )
-}
-
-fn success_outcome(candidate: &Candidate, usage: Usage, started: Instant) -> RequestOutcome {
-    RequestOutcome {
-        success: true,
-        latency_ms: elapsed_ms(started),
-        input_tokens: usage.input_tokens,
-        output_tokens: usage.output_tokens,
-        cost_usd: candidate.pricing.as_ref().and_then(|p| p.cost(usage)),
-    }
-}
-
-fn failure_outcome(started: Instant) -> RequestOutcome {
-    RequestOutcome {
-        success: false,
-        latency_ms: elapsed_ms(started),
-        ..Default::default()
-    }
-}
-
-fn elapsed_ms(started: Instant) -> u64 {
-    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
-
-/// Midnight UTC on the first day of `now`'s month.
-fn month_start(now: DateTime<Utc>) -> DateTime<Utc> {
-    NaiveDate::from_ymd_opt(now.year(), now.month(), 1)
-        .and_then(|d| d.and_hms_opt(0, 0, 0))
-        .map_or(now, |naive| naive.and_utc())
-}
-
-/// A pseudo-random number in `0.0..1.0` for backoff jitter. Jitter only needs
-/// to de-synchronise retries, so the standard library's randomly seeded hasher
-/// is enough and no RNG dependency is pulled in.
-fn random_unit() -> f64 {
-    let bits = std::collections::hash_map::RandomState::new()
-        .build_hasher()
-        .finish();
-    (bits >> 11) as f64 / (1u64 << 53) as f64
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn month_start_is_the_first_at_midnight_utc() {
-        let now = DateTime::parse_from_rfc3339("2026-12-17T15:04:05Z")
-            .unwrap()
-            .with_timezone(&Utc);
-        assert_eq!(month_start(now).to_rfc3339(), "2026-12-01T00:00:00+00:00");
-    }
-
-    #[test]
-    fn jitter_source_stays_in_unit_range_and_varies() {
-        let samples: Vec<f64> = (0..64).map(|_| random_unit()).collect();
-        assert!(samples.iter().all(|v| (0.0..1.0).contains(v)));
-        assert!(
-            samples
-                .iter()
-                .any(|v| (v - samples[0]).abs() > f64::EPSILON)
-        );
-    }
-
-    #[test]
-    fn only_model_related_failures_count_against_a_model() {
-        assert!(counts_against_model(FailureClass::Transient));
-        assert!(counts_against_model(FailureClass::ModelIncompatible));
-        assert!(!counts_against_model(FailureClass::AccountUnavailable));
-        assert!(!counts_against_model(FailureClass::Fatal));
     }
 }

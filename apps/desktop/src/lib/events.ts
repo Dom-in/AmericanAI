@@ -20,7 +20,7 @@ export const queryKeys = {
   usageBreakdown: (since: string, by: string) => ["usage", "breakdown", since, by] as const,
   usageTimeseries: (since: string, bucket: string) => ["usage", "timeseries", since, bucket] as const,
   activity: ["activity"] as const,
-  activityFeed: (kinds: readonly string[], pageSize: number) => ["activity", [...kinds].sort().join(","), pageSize] as const,
+  activityFeed: (kinds: readonly string[], pageSize: number, filters: object = {}) => ["activity", [...kinds].sort().join(","), pageSize, JSON.stringify(filters)] as const,
   // Security-relevant events are recorded in the audit trail as they happen: every event refreshes it.
   auditLog: (filters: unknown) => ["activity", "audit", JSON.stringify(filters)] as const,
   auditIntegrity: ["audit-integrity"] as const,
@@ -36,6 +36,13 @@ export const queryKeys = {
   org: ["org"] as const,
   orgView: (companyId: string, includeRetired: boolean) => ["org", "view", companyId, includeRetired] as const,
   employeeProfile: (id: string) => ["org", "profile", id] as const,
+  // Lessons and review numbers change with reviews, which are task changes: those refresh "org".
+  employeeLessons: (id: string) => ["org", "lessons", id] as const,
+  employeeReviewStats: (id: string) => ["org", "review-stats", id] as const,
+  // Pauses live under "org": work_paused / work_resumed refresh them.
+  activePauses: (companyId: string) => ["org", "pauses", companyId] as const,
+  pausedEmployees: (companyId: string) => ["org", "paused-employees", companyId] as const,
+  pauseHistory: (companyId: string, limit: number) => ["org", "pause-history", companyId, limit] as const,
   tasks: ["tasks"] as const,
   taskList: (filter: unknown) => ["tasks", "list", JSON.stringify(filter)] as const,
   taskBoard: (companyId: string) => ["tasks", "board", companyId] as const,
@@ -50,6 +57,10 @@ export const queryKeys = {
   work: ["work"] as const,
   workCounts: ["work", "counts"] as const,
   briefing: ["work", "briefing"] as const,
+  // Stop and Start change the flag and pause or start runs; run events refresh "work".
+  companyWork: (companyId: string) => ["work", "company", companyId] as const,
+  // Finishing a task is a task change, which refreshes "tasks".
+  tasksDoneSince: (since: string) => ["tasks", "done-since", since] as const,
   agentRuns: (companyId: string | null) => ["work", "runs", companyId] as const,
   run: (id: string) => ["work", "run", id] as const,
   approvals: ["approvals"] as const,
@@ -60,6 +71,43 @@ export const queryKeys = {
   notifications: ["notifications"] as const,
   notificationList: ["notifications", "list"] as const,
   notificationCount: ["notifications", "count"] as const,
+  // Backup operations publish no bus events: their mutations refresh these themselves.
+  backups: ["backups"] as const,
+  backupStatus: ["backups", "status"] as const,
+  backupList: ["backups", "list"] as const,
+  backupHistory: ["backups", "history"] as const,
+  // Reports are computed on request from many tables; the screen has a Refresh button.
+  reports: ["reports"] as const,
+  session: ["session"] as const,
+  // Automation runs announce start and end; waiting for approval is read on refresh and after decisions.
+  // MCP and skill changes are made from their screens, which refresh these after each change.
+  extensions: ["extensions"] as const,
+  mcpServers: ["extensions", "mcp"] as const,
+  skillPackages: ["extensions", "skills"] as const,
+  extensionGrants: (companyId: string, employeeId: string | null) => ["extensions", "grants", companyId, employeeId] as const,
+  automations: ["automations"] as const,
+  automationList: ["automations", "list"] as const,
+  automationTemplates: ["automations", "templates"] as const,
+  automationRuns: (workflowId: string | null) => ["automations", "runs", workflowId] as const,
+  automationRun: (runId: string) => ["automations", "run", runId] as const,
+  automationApprovals: ["automations", "approvals"] as const,
+  report: (request: unknown) => ["reports", JSON.stringify(request)] as const,
+  // AI Resources joins accounts, usage, runs and the fallback order: see RESOURCE_KINDS.
+  resources: ["resources"] as const,
+  resourcesOverview: (offsetMinutes: number) => ["resources", "overview", offsetMinutes] as const,
+  routingPreview: (order: unknown, sample: unknown) => ["resources", "preview", JSON.stringify(order), JSON.stringify(sample)] as const,
+  // Prefixes for the integration screens (docs/development/INTEGRATION_PLAN.md §4).
+  // `catalog` above is the provider catalogue; the model catalogue has its own prefix.
+  budget: ["budget"] as const,
+  grants: ["grants"] as const,
+  modelCatalog: ["model-catalog"] as const,
+  staffing: ["staffing"] as const,
+  undo: ["undo"] as const,
+  repositories: ["repositories"] as const,
+  prereqs: ["prereqs"] as const,
+  extAgents: ["ext-agents"] as const,
+  checkup: ["checkup"] as const,
+  digest: ["digest"] as const,
 };
 
 export type QueryKeyPrefix = readonly string[];
@@ -116,22 +164,58 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   // A request writes a usage row, touches account health and marks the model verified.
   model_request_completed: [K.usage, K.accounts, K.models],
   model_fallback: [K.usage, K.accounts],
-  settings_changed: [K.settings],
+  // MCP configuration changes are announced as settings changes.
+  settings_changed: [K.settings, K.extensions],
+  // Automations create tasks and notifications; their runs show on the Automations screen.
+  workflow_triggered: [K.automations],
+  workflow_completed: [K.automations, K.tasks, K.notifications],
+  workflow_failed: [K.automations, K.tasks, K.notifications],
+  notification_created: [K.notifications],
   // Stopping pauses runs in flight; releasing lets waiting ones continue.
   emergency_stop: [K.emergencyStop, K.work],
   emergency_resume: [K.emergencyStop, K.work],
+  // Integration kinds (INTEGRATION_PLAN.md §4). "home" is the digest and the
+  // briefing (under work); "agents" is the runs screen (work); "employees" and
+  // "team" are org; "reviews" are approvals.
+  budget_warning: [K.budget, K.digest, K.work],
+  budget_blocked: [K.budget, K.digest, K.work],
+  budget_incident_resolved: [K.budget, K.digest, K.work],
+  work_paused: [K.org, K.companies, K.work],
+  work_resumed: [K.org, K.companies, K.work],
+  grant_created: [K.grants, K.approvals],
+  grant_revoked: [K.grants],
+  catalog_models_added: [K.modelCatalog, K.models, K.staffing],
+  staffing_changed: [K.staffing, K.org],
+  boss_proposal_created: [K.staffing, K.digest],
+  // The assistant screen keys its queries under ["work", "assistant"].
+  staff_proposal_created: [K.work, K.digest],
+  files_restored: [K.undo, K.tasks],
+  repo_synced: [K.repositories],
+  repo_sync_conflict: [K.repositories, K.tasks],
+  ci_status_changed: [K.repositories, K.tasks],
+  project_detected: [K.repositories],
+  prereq_missing_changed: [K.prereqs],
+  prereq_install_status: [K.prereqs],
+  external_agent_status_changed: [K.accounts, K.extAgents, K.staffing],
+  owner_link_status_changed: [K.settings],
+  checkup_completed: [K.checkup, K.digest],
 };
 
 /**
  * Query-key prefixes to invalidate for one event. Every event is appended to
  * the event log, so the activity feed is always included. Kinds this build has
- * no screens for (workflows, kinds from a newer backend) only refresh the feed.
+ * no screens for (kinds from a newer backend) only refresh the feed.
  */
 export function invalidationsFor(event: Pick<AppEvent, "kind">): QueryKeyPrefix[] {
-  return [K.activity, K.system, ...(BY_KIND[event.kind as EventKind] ?? [])];
+  return [K.activity, K.system, ...(BY_KIND[event.kind as EventKind] ?? []), ...(resourceEvent(event.kind) ? [K.resources] : [])];
+}
+
+/** Events that change what AI Resources shows: accounts, models, usage, runs (who uses what) and settings (the fallback order). */
+export function resourceEvent(kind: string): boolean {
+  return kind.startsWith("account_") || kind.startsWith("model") || kind.startsWith("agent_") || kind === "settings_changed";
 }
 
 /** Everything event-driven, for when the backend reports that events were dropped. */
 export function invalidateAllPrefixes(): QueryKeyPrefix[] {
-  return [K.activity, K.system, K.accounts, K.models, K.localProbes, K.usage, K.settings, K.emergencyStop, K.conversations, K.companies, K.org, K.tasks, K.work, K.approvals, K.reviews, K.notifications];
+  return [K.activity, K.system, K.accounts, K.models, K.localProbes, K.usage, K.settings, K.emergencyStop, K.conversations, K.companies, K.org, K.tasks, K.work, K.approvals, K.reviews, K.notifications, K.backups, K.reports, K.automations, K.extensions, K.resources, K.budget, K.grants, K.modelCatalog, K.staffing, K.undo, K.repositories, K.prereqs, K.extAgents, K.checkup, K.digest];
 }

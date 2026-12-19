@@ -1,8 +1,13 @@
 //! Catalogue of supported provider kinds.
 //!
 //! This is static knowledge about *how to talk to* a provider (protocol,
-//! default endpoint, auth), never about which models exist: models are always
-//! discovered live from the account.
+//! default endpoint, regions, auth, how its key is tested), never about which
+//! models exist: models are always discovered live from the account or
+//! entered by the owner. Facts come from `docs/integrations/providers/*.md`.
+
+mod cloud;
+mod hosts;
+mod local;
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +20,10 @@ pub enum Protocol {
     AnthropicMessages,
     /// OpenAI-compatible chat plus Ollama's native model-management API.
     Ollama,
+    /// Amazon Bedrock Converse API (`providers/bedrock`).
+    Bedrock,
+    /// IBM watsonx.ai: needs an IAM token exchange and a project id. No adapter yet.
+    Watsonx,
     /// Deterministic in-process provider for tests and offline demos.
     Mock,
 }
@@ -43,6 +52,121 @@ pub enum ProviderKind {
     /// Any OpenAI-compatible endpoint the user supplies.
     Custom,
     Mock,
+    AzureFoundry,
+    Ai21,
+    Bedrock,
+    Watsonx,
+    NvidiaNim,
+    NvidiaNimSelfHosted,
+    Cerebras,
+    #[serde(rename = "deepinfra")]
+    DeepInfra,
+    Novita,
+    #[serde(rename = "sambanova")]
+    SambaNova,
+    Hyperbolic,
+    #[serde(rename = "siliconflow")]
+    SiliconFlow,
+    BaiduQianfan,
+    AlibabaModelStudio,
+    TencentHunyuan,
+    Zai,
+    Moonshot,
+    #[serde(rename = "minimax")]
+    MiniMax,
+    AimlApi,
+    VercelAiGateway,
+    #[serde(rename = "litellm")]
+    LiteLlm,
+    CloudflareWorkersAi,
+    Baseten,
+    Jan,
+    #[serde(rename = "gpt4all")]
+    Gpt4All,
+}
+
+/// One region or site of a provider. Keys usually do not cross regions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Region {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub base_url: &'static str,
+}
+
+/// An HTTP path used for discovery or a key test.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", content = "path", rename_all = "snake_case")]
+pub enum Endpoint {
+    /// Resolved against the account's base URL (`../x` climbs one segment).
+    Relative(&'static str),
+    /// A fixed URL on the provider's own host. Only used while the account
+    /// uses the provider's default address, so a saved key never goes to a
+    /// host it was not entered for.
+    Absolute(&'static str),
+}
+
+/// How "Test connection" proves the key works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "method", rename_all = "snake_case")]
+pub enum KeyTest {
+    /// The model list requires the key, so listing models proves it.
+    ModelsList,
+    /// A named authenticated GET (balance, key info, ...). Generates no
+    /// tokens; whether the provider bills it is not documented.
+    Get { endpoint: Endpoint },
+    /// No token-free authenticated call exists: a 1-token chat request. It costs
+    /// money, so the UI must label it and only run it when the owner clicks Test.
+    MinimalChat,
+    /// No way to test this kind yet (adapter not built).
+    NotAvailable,
+}
+
+impl KeyTest {
+    pub fn costs_money(self) -> bool {
+        self == Self::MinimalChat
+    }
+
+    /// Short text for the UI.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ModelsList => "Lists the account's models with the key.",
+            Self::Get { .. } => "Reads account information with the key.",
+            Self::MinimalChat => {
+                "Sends a 1-token chat request. This is billed by the provider, so it only runs when you click Test."
+            }
+            Self::NotAvailable => "Testing is not available for this provider yet.",
+        }
+    }
+}
+
+/// How the gateway learns which models an account offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "method", rename_all = "snake_case")]
+pub enum Discovery {
+    /// GET this endpoint and parse the list.
+    List { endpoint: Endpoint },
+    /// The adapter's own discovery (Ollama, Anthropic, Bedrock).
+    Native,
+    /// No usable list: the owner enters model ids (or deployment names).
+    Manual,
+}
+
+/// What the chat endpoint accepts. All `true` for most providers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ChatFeatures {
+    pub streaming: bool,
+    pub tools: bool,
+    pub images: bool,
+    pub response_format: bool,
+}
+
+impl ChatFeatures {
+    pub const FULL: Self = Self {
+        streaming: true,
+        tools: true,
+        images: true,
+        response_format: true,
+    };
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -51,14 +175,68 @@ pub struct ProviderDescriptor {
     pub name: &'static str,
     pub protocol: Protocol,
     pub default_base_url: Option<&'static str>,
+    /// Shape of the URL the owner must supply when there is no default,
+    /// e.g. `https://{resource}.openai.azure.com/openai/v1`.
+    pub base_url_template: Option<&'static str>,
+    /// Regions or sites; picking one fills in the base URL.
+    pub regions: &'static [Region],
     pub requires_api_key: bool,
     /// Runs on the user's own hardware: no per-token charge.
     pub local: bool,
+    pub key_test: KeyTest,
+    pub discovery: Discovery,
+    pub chat: ChatFeatures,
+    /// Plans or keys of this provider the app must not use; the UI shows it as a warning.
+    pub plans_not_to_use: Option<&'static str>,
+    /// An adapter exists: accounts of this kind can be added.
+    pub adapter_ready: bool,
     pub notes: &'static str,
 }
 
+const MODELS: Endpoint = Endpoint::Relative("models");
+
+impl ProviderDescriptor {
+    /// A key-protected OpenAI-compatible cloud provider whose model list needs the key.
+    pub(crate) const fn cloud(
+        kind: ProviderKind,
+        name: &'static str,
+        url: &'static str,
+        notes: &'static str,
+    ) -> Self {
+        Self {
+            kind,
+            name,
+            protocol: Protocol::OpenAiChat,
+            default_base_url: Some(url),
+            base_url_template: None,
+            regions: &[],
+            requires_api_key: true,
+            local: false,
+            key_test: KeyTest::ModelsList,
+            discovery: Discovery::List { endpoint: MODELS },
+            chat: ChatFeatures::FULL,
+            plans_not_to_use: None,
+            adapter_ready: true,
+            notes,
+        }
+    }
+
+    /// An OpenAI-compatible server on the user's machine, no key.
+    pub(crate) const fn local(
+        kind: ProviderKind,
+        name: &'static str,
+        url: &'static str,
+        notes: &'static str,
+    ) -> Self {
+        let mut d = Self::cloud(kind, name, url, notes);
+        d.requires_api_key = false;
+        d.local = true;
+        d
+    }
+}
+
 impl ProviderKind {
-    pub const ALL: [ProviderKind; 20] = [
+    pub const ALL: [ProviderKind; 45] = [
         Self::Anthropic,
         Self::OpenAi,
         Self::Gemini,
@@ -79,182 +257,38 @@ impl ProviderKind {
         Self::Vllm,
         Self::Custom,
         Self::Mock,
+        Self::AzureFoundry,
+        Self::Ai21,
+        Self::Bedrock,
+        Self::Watsonx,
+        Self::NvidiaNim,
+        Self::NvidiaNimSelfHosted,
+        Self::Cerebras,
+        Self::DeepInfra,
+        Self::Novita,
+        Self::SambaNova,
+        Self::Hyperbolic,
+        Self::SiliconFlow,
+        Self::BaiduQianfan,
+        Self::AlibabaModelStudio,
+        Self::TencentHunyuan,
+        Self::Zai,
+        Self::Moonshot,
+        Self::MiniMax,
+        Self::AimlApi,
+        Self::VercelAiGateway,
+        Self::LiteLlm,
+        Self::CloudflareWorkersAi,
+        Self::Baseten,
+        Self::Jan,
+        Self::Gpt4All,
     ];
 
     pub fn descriptor(self) -> ProviderDescriptor {
-        use Protocol::*;
-        let (name, protocol, url, key, local, notes): (_, _, Option<&'static str>, _, _, _) =
-            match self {
-                Self::Anthropic => (
-                    "Anthropic",
-                    AnthropicMessages,
-                    Some("https://api.anthropic.com"),
-                    true,
-                    false,
-                    "Claude API. A Claude.ai consumer subscription does not include API access; use a Console API key.",
-                ),
-                Self::OpenAi => (
-                    "OpenAI",
-                    OpenAiChat,
-                    Some("https://api.openai.com/v1"),
-                    true,
-                    false,
-                    "OpenAI Platform API key. A ChatGPT subscription does not include API access.",
-                ),
-                Self::Gemini => (
-                    "Google Gemini",
-                    OpenAiChat,
-                    Some("https://generativelanguage.googleapis.com/v1beta/openai"),
-                    true,
-                    false,
-                    "Gemini API key from Google AI Studio, via Google's OpenAI-compatible endpoint.",
-                ),
-                Self::Xai => (
-                    "xAI (Grok)",
-                    OpenAiChat,
-                    Some("https://api.x.ai/v1"),
-                    true,
-                    false,
-                    "xAI API key.",
-                ),
-                Self::DeepSeek => (
-                    "DeepSeek",
-                    OpenAiChat,
-                    Some("https://api.deepseek.com/v1"),
-                    true,
-                    false,
-                    "DeepSeek platform API key.",
-                ),
-                Self::Mistral => (
-                    "Mistral",
-                    OpenAiChat,
-                    Some("https://api.mistral.ai/v1"),
-                    true,
-                    false,
-                    "Mistral La Plateforme API key.",
-                ),
-                Self::OpenRouter => (
-                    "OpenRouter",
-                    OpenAiChat,
-                    Some("https://openrouter.ai/api/v1"),
-                    true,
-                    false,
-                    "Aggregator for many vendors including Meta Llama and Qwen. Reports pricing and context per model.",
-                ),
-                Self::Together => (
-                    "Together AI",
-                    OpenAiChat,
-                    Some("https://api.together.xyz/v1"),
-                    true,
-                    false,
-                    "Hosts open-weight models (Llama, Qwen, DeepSeek...).",
-                ),
-                Self::Fireworks => (
-                    "Fireworks AI",
-                    OpenAiChat,
-                    Some("https://api.fireworks.ai/inference/v1"),
-                    true,
-                    false,
-                    "Hosts open-weight models.",
-                ),
-                Self::Groq => (
-                    "Groq",
-                    OpenAiChat,
-                    Some("https://api.groq.com/openai/v1"),
-                    true,
-                    false,
-                    "Low-latency inference for open-weight models.",
-                ),
-                Self::Perplexity => (
-                    "Perplexity",
-                    OpenAiChat,
-                    Some("https://api.perplexity.ai"),
-                    true,
-                    false,
-                    "Search-grounded models. Model listing may be unavailable: add model ids manually.",
-                ),
-                Self::Cohere => (
-                    "Cohere",
-                    OpenAiChat,
-                    Some("https://api.cohere.ai/compatibility/v1"),
-                    true,
-                    false,
-                    "Via Cohere's OpenAI compatibility API.",
-                ),
-                Self::HuggingFace => (
-                    "Hugging Face",
-                    OpenAiChat,
-                    Some("https://router.huggingface.co/v1"),
-                    true,
-                    false,
-                    "Inference Providers router, using a Hugging Face access token.",
-                ),
-                Self::Ollama => (
-                    "Ollama",
-                    Ollama,
-                    Some("http://localhost:11434"),
-                    false,
-                    true,
-                    "Local models served by Ollama.",
-                ),
-                Self::LmStudio => (
-                    "LM Studio",
-                    OpenAiChat,
-                    Some("http://localhost:1234/v1"),
-                    false,
-                    true,
-                    "LM Studio local server (enable it in the Developer tab).",
-                ),
-                Self::LlamaCpp => (
-                    "llama.cpp",
-                    OpenAiChat,
-                    Some("http://localhost:8080/v1"),
-                    false,
-                    true,
-                    "llama-server from llama.cpp.",
-                ),
-                Self::LocalAi => (
-                    "LocalAI",
-                    OpenAiChat,
-                    Some("http://localhost:8080/v1"),
-                    false,
-                    true,
-                    "LocalAI server.",
-                ),
-                Self::Vllm => (
-                    "vLLM",
-                    OpenAiChat,
-                    Some("http://localhost:8000/v1"),
-                    false,
-                    true,
-                    "vLLM OpenAI-compatible server (self-hosted).",
-                ),
-                Self::Custom => (
-                    "Custom (OpenAI-compatible)",
-                    OpenAiChat,
-                    None,
-                    false,
-                    false,
-                    "Any endpoint implementing the OpenAI Chat Completions API.",
-                ),
-                Self::Mock => (
-                    "Mock (offline test provider)",
-                    Mock,
-                    None,
-                    false,
-                    true,
-                    "Deterministic in-process provider. Returns scripted or echoed responses; never contacts a network.",
-                ),
-            };
-        ProviderDescriptor {
-            kind: self,
-            name,
-            protocol,
-            default_base_url: url,
-            requires_api_key: key,
-            local,
-            notes,
-        }
+        cloud::descriptor(self)
+            .or_else(|| hosts::descriptor(self))
+            .or_else(|| local::descriptor(self))
+            .expect("every provider kind has a descriptor")
     }
 }
 
@@ -266,9 +300,43 @@ mod tests {
     fn every_kind_has_a_descriptor_and_networked_kinds_have_urls() {
         for k in ProviderKind::ALL {
             let d = k.descriptor();
-            if !matches!(k, ProviderKind::Custom | ProviderKind::Mock) {
-                assert!(d.default_base_url.is_some(), "{k:?} needs a default url");
+            assert_eq!(d.kind, k);
+            if d.protocol != Protocol::Mock && k != ProviderKind::Custom {
+                assert!(
+                    d.default_base_url.is_some()
+                        || d.base_url_template.is_some()
+                        || !d.regions.is_empty(),
+                    "{k:?} needs a default url, a template or regions"
+                );
             }
+            if let Some(u) = d.default_base_url {
+                assert!(reqwest::Url::parse(u).is_ok(), "{k:?}: {u}");
+            }
+            for r in d.regions {
+                assert!(reqwest::Url::parse(r.base_url).is_ok(), "{k:?}: {r:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn kinds_are_unique_and_serialise() {
+        let mut names: Vec<String> = ProviderKind::ALL
+            .iter()
+            .map(|k| {
+                serde_json::to_value(k)
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect();
+        let n = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), n);
+        for k in ProviderKind::ALL {
+            let s = serde_json::to_string(&k).unwrap();
+            assert_eq!(serde_json::from_str::<ProviderKind>(&s).unwrap(), k);
         }
     }
 
@@ -278,7 +346,50 @@ mod tests {
             let d = k.descriptor();
             if d.local {
                 assert!(!d.requires_api_key, "{k:?}");
+                assert!(!d.key_test.costs_money(), "{k:?}");
             }
+        }
+    }
+
+    /// GW-2/40: a public model list cannot be the key test.
+    #[test]
+    fn public_model_lists_are_not_key_tests() {
+        use ProviderKind::*;
+        for k in [
+            HuggingFace,
+            AimlApi,
+            VercelAiGateway,
+            DeepInfra,
+            Novita,
+            SambaNova,
+            NvidiaNim,
+            Ai21,
+        ] {
+            assert_ne!(k.descriptor().key_test, KeyTest::ModelsList, "{k:?}");
+        }
+        // GW-13: no models list means manual models.
+        for k in [
+            Zai,
+            AlibabaModelStudio,
+            Ai21,
+            AzureFoundry,
+            CloudflareWorkersAi,
+        ] {
+            assert_eq!(k.descriptor().discovery, Discovery::Manual, "{k:?}");
+        }
+        for k in [Zai, AlibabaModelStudio, Ai21, HuggingFace] {
+            assert!(k.descriptor().key_test.costs_money(), "{k:?}");
+        }
+    }
+
+    #[test]
+    fn plans_the_app_must_not_use_are_flagged() {
+        for k in [
+            ProviderKind::Zai,
+            ProviderKind::BaiduQianfan,
+            ProviderKind::MiniMax,
+        ] {
+            assert!(k.descriptor().plans_not_to_use.is_some(), "{k:?}");
         }
     }
 }

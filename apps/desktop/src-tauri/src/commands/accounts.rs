@@ -20,13 +20,14 @@ pub async fn accounts_list(state: State<'_, AppState>) -> ApiResult<Vec<Provider
 }
 
 /// `account.api_key` goes straight to the OS credential store. The returned
-/// account reports only `has_secret`.
+/// account reports only `has_secret`. Authorised (`account.manage`) and audited.
 #[tauri::command]
 pub async fn account_add(
     state: State<'_, AppState>,
     account: NewAccount,
 ) -> ApiResult<ProviderAccount> {
-    Ok(state.core.gateway.add_account(account).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_add_account(&actor, account).await?)
 }
 
 /// Wire form of [`AccountPatch`]: a missing field means "leave unchanged",
@@ -75,18 +76,24 @@ pub async fn account_update(
     id: AccountId,
     patch: AccountPatchInput,
 ) -> ApiResult<ProviderAccount> {
-    Ok(state.core.gateway.update_account(id, patch.into()).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .admin_update_account(&actor, id, patch.into())
+        .await?)
 }
 
 #[tauri::command]
 pub async fn account_remove(state: State<'_, AppState>, id: AccountId) -> ApiResult<()> {
-    Ok(state.core.gateway.remove_account(id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_remove_account(&actor, id).await?)
 }
 
 /// Clear a cooldown and error state, e.g. after topping up credit.
 #[tauri::command]
 pub async fn account_reset_health(state: State<'_, AppState>, id: AccountId) -> ApiResult<()> {
-    Ok(state.core.gateway.reset_health(id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.admin_reset_account_health(&actor, id).await?)
 }
 
 #[cfg(test)]

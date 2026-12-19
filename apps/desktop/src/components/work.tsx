@@ -27,6 +27,7 @@ import { useCurrentCompany } from "@/lib/company";
 import { formatRelative, formatTokens } from "@/lib/format";
 import { AGENT_STATUS, EMPLOYMENT, PRIORITY, RISK, TASK_STATUS, hueSlot, initials } from "@/lib/work";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Status, cx } from "./ui";
+import { t } from "@/lib/i18n";
 
 const AGENT_ICON: Record<string, LucideIcon> = {
   idle: Moon,
@@ -96,7 +97,7 @@ export function CompanyPicker() {
   return (
     <label className="company-picker">
       <Building2 size={14} aria-hidden />
-      <span className="sr-only">Company</span>
+      <span className="sr-only">{t("ui.company")}</span>
       <select className="select" value={company.id} onChange={(e) => select(e.target.value)}>
         {list.map((c) => (
           <option key={c.id} value={c.id}>
@@ -120,20 +121,25 @@ export function CompanyGate({ children }: { children: (companyId: string, compan
         <Skeleton />
       </div>
     );
-  if (companies.error) return <ErrorState error={companies.error} title="Companies could not be loaded" onRetry={() => void companies.refetch()} />;
+  if (companies.error) return <ErrorState error={companies.error} title={t("ui.companiesLoadFailed")} onRetry={() => void companies.refetch()} />;
   if (!company)
     return (
       <div className="panel">
         <EmptyState
           icon={Building2}
-          title="Create a company first"
+          title={t("ui.createCompanyFirst")}
           actions={
-            <Link to="/companies?new=1" className="btn btn-primary">
-              <span>Create a company</span>
-            </Link>
+            <>
+              <Link to="/companies?new=1" className="btn btn-primary">
+                <span>{t("ui.createCompany")}</span>
+              </Link>
+              <Link to="/welcome" className="btn btn-secondary">
+                <span>{t("ui.guidedSetup")}</span>
+              </Link>
+            </>
           }
         >
-          <p>Employees and tasks belong to a company. There is none yet, so there is nothing to show here.</p>
+          <p>{t("ui.noCompanyBody")}</p>
         </EmptyState>
       </div>
     );
@@ -155,10 +161,10 @@ export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (r
         <div className="run-row-sub">
           {run.task_id ? (
             <Link to={`/tasks/${run.task_id}`} className="link-btn truncate">
-              {run.task_title ?? "Task"}
+              {run.task_title ?? t("ui.task")}
             </Link>
           ) : (
-            <span className="muted">No task</span>
+            <span className="muted">{t("ui.noTask")}</span>
           )}
           {run.status_reason && <span className="muted truncate selectable">· {run.status_reason}</span>}
         </div>
@@ -166,18 +172,18 @@ export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (r
       <div className="run-row-facts">
         <AgentStatusMark status={run.status} />
         <span className="faint num">
-          {run.current_model ? <span className="mono">{run.current_model.model_id}</span> : "model not chosen yet"} · step {run.steps}
-          {run.model_switches > 0 ? ` · ${run.model_switches} model switch${run.model_switches === 1 ? "" : "es"}` : ""} · {formatTokens(run.input_tokens + run.output_tokens)} tokens ·{" "}
+          {run.current_model ? <span className="mono">{run.current_model.model_id}</span> : t("ui.modelNotChosen")} · {t("ui.step", { n: run.steps })}
+          {run.model_switches > 0 ? ` · ${t("ui.modelSwitches", { count: run.model_switches })}` : ""} · {t("ui.tokens", { n: formatTokens(run.input_tokens + run.output_tokens) })} ·{" "}
           {formatRelative(run.updated_at)}
         </span>
       </div>
       <div className="row-actions">
         <Link to={`/agents/${run.id}`} className="link-btn">
-          Details
+          {t("ui.details")}
         </Link>
         {onStop && run.executing && (
           <Button size="sm" variant="danger-quiet" onClick={() => onStop(run)} busy={stopping} disabled={run.stop_requested}>
-            {run.stop_requested ? "Stopping" : "Stop"}
+            {run.stop_requested ? t("ui.stopping") : t("app.stop")}
           </Button>
         )}
       </div>

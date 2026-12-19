@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { NAV_AREAS, ROADMAP, type NavArea } from "@/app/nav";
 import { Badge, Page } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 /**
  * The honest state of an area that is not built yet: what it will do and which
@@ -19,26 +20,24 @@ export function PlannedPage({ area }: { area: NavArea }) {
           <Icon size={20} aria-hidden />
         </div>
         <div className="planned-body">
-          <Badge tone="neutral">Planned · not in this build</Badge>
+          <Badge tone="neutral">{t("planned.badge")}</Badge>
           <p className="planned-desc">{area.description}</p>
           {phase && (
             <dl className="dl planned-dl">
-              <dt>Delivered in</dt>
-              <dd>
-                Phase {phase.number}, {phase.name}
-              </dd>
-              <dt>That phase covers</dt>
+              <dt>{t("planned.deliveredIn")}</dt>
+              <dd>{t("planned.phase", { number: phase.number, name: phase.name })}</dd>
+              <dt>{t("planned.phaseCovers")}</dt>
               <dd>{phase.summary}</dd>
               {samePhase.length > 0 && (
                 <>
-                  <dt>Arrives together with</dt>
+                  <dt>{t("planned.arrivesWith")}</dt>
                   <dd>{samePhase.map((a) => a.label).join(", ")}</dd>
                 </>
               )}
             </dl>
           )}
           <p className="muted">
-            Nothing is shown here until it works on real data. Available today:{" "}
+            {t("planned.nothingShown")}{" "}
             {live.map((a, i) => (
               <span key={a.id}>
                 {i > 0 && ", "}

@@ -197,7 +197,8 @@ impl TaskService {
         project: Option<ProjectId>,
     ) -> Result<Vec<Milestone>, TaskError> {
         let records = self.milestones().list(company, project).await?;
-        let tasks = self.tasks().list(&TaskFilter::company(company)).await?;
+        // Only tasks attached to some milestone can count for one.
+        let tasks = self.tasks().with_any_milestone(company).await?;
         Ok(records
             .into_iter()
             .map(|r| {

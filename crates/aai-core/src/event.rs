@@ -70,6 +70,34 @@ pub enum EventKind {
     /// An owner notification was recorded. The payload carries ids, kind and
     /// severity only, never the notification's title or body.
     NotificationCreated,
+    // Budgets (aai-budget)
+    BudgetWarning,
+    BudgetBlocked,
+    BudgetIncidentResolved,
+    // Pauses (aai-org)
+    WorkPaused,
+    WorkResumed,
+    // Scoped approvals (aai-security grants)
+    GrantCreated,
+    GrantRevoked,
+    // Model catalogue and staffing
+    CatalogModelsAdded,
+    StaffingChanged,
+    BossProposalCreated,
+    StaffProposalCreated,
+    // Undo
+    FilesRestored,
+    // Repositories, CI and project setup
+    RepoSynced,
+    RepoSyncConflict,
+    CiStatusChanged,
+    ProjectDetected,
+    PrereqMissingChanged,
+    PrereqInstallStatus,
+    // Integrations
+    ExternalAgentStatusChanged,
+    OwnerLinkStatusChanged,
+    CheckupCompleted,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

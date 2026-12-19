@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-grant-override"
+description = "Enables the staffing_grant_override command without any pre-configured scope."
+commands.allow = ["staffing_grant_override"]
+
+[[permission]]
+identifier = "deny-staffing-grant-override"
+description = "Denies the staffing_grant_override command without any pre-configured scope."
+commands.deny = ["staffing_grant_override"]

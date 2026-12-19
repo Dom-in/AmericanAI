@@ -1,0 +1,172 @@
+/**
+ * Automations (aai-automation model.rs, service/engine.rs, store.rs;
+ * aai-app automations/). Same mirroring rules as `api.ts`. Definition
+ * details the screen does not use (step parameters, positions) are unknown.
+ */
+import { call, type CompanyId, type IsoDateTime, type Uuid } from "./api";
+
+export type WorkflowId = Uuid;
+export type WorkflowRunId = Uuid;
+
+/** `RunStatus`. */
+export type RunStatus = "queued" | "running" | "waiting_approval" | "waiting_event" | "sleeping" | "needs_verification" | "succeeded" | "succeeded_silently" | "failed" | "cancelled";
+export type TriggerKind = "schedule" | "event" | "webhook" | "manual";
+export type StepStatus = "running" | "retrying" | "sleeping" | "waiting_event" | "waiting_approval" | "interrupted" | "succeeded" | "failed" | "timed_out" | "rejected";
+
+export interface WorkflowStep {
+  id: string;
+  name: string;
+  /** Step kind tag (`action`, `branch`, `approval`, ...). */
+  type?: string;
+  [key: string]: unknown;
+}
+
+/** `Workflow` (the spec is flattened into it). */
+export interface Workflow {
+  id: WorkflowId;
+  version: number;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+  company: CompanyId | null;
+  name: string;
+  description: string;
+  enabled: boolean;
+  trigger: unknown;
+  entry: string;
+  steps: WorkflowStep[];
+}
+
+export interface TriggerInfo {
+  kind: TriggerKind;
+  payload: unknown;
+  event: unknown;
+  actor: string | null;
+}
+
+export interface WorkflowRun {
+  id: WorkflowRunId;
+  workflow_id: WorkflowId;
+  workflow_version: number;
+  company: CompanyId | null;
+  trigger: TriggerInfo;
+  status: RunStatus;
+  current_step: string | null;
+  wake_at: IsoDateTime | null;
+  error: string | null;
+  failed_step: string | null;
+  steps_started: number;
+  attempts: number;
+  created_at: IsoDateTime;
+  started_at: IsoDateTime | null;
+  finished_at: IsoDateTime | null;
+}
+
+export interface ApprovalDecisionRecord {
+  approved: boolean;
+  by: string;
+  note: string | null;
+  at: IsoDateTime;
+}
+
+export interface ApprovalState {
+  source: "gate" | "risk" | "action";
+  reference: string | null;
+  prompt: string;
+  requested_at: IsoDateTime;
+  decision: ApprovalDecisionRecord | null;
+}
+
+export interface StepRun {
+  run_id: WorkflowRunId;
+  step_id: string;
+  seq: number;
+  status: StepStatus;
+  attempts: number;
+  interruptions: number;
+  input: unknown;
+  output: unknown;
+  error: string | null;
+  approval: ApprovalState | null;
+  wake_at: IsoDateTime | null;
+  started_at: IsoDateTime;
+  finished_at: IsoDateTime | null;
+}
+
+export interface RunDetail {
+  run: WorkflowRun;
+  steps: StepRun[];
+  workflow: Workflow | null;
+}
+
+export interface PendingApproval {
+  run: WorkflowRun;
+  workflow_name: string;
+  step_id: string;
+  approval: ApprovalState;
+}
+
+export interface WorkflowStats {
+  workflow_id: WorkflowId;
+  total: number;
+  by_status: Partial<Record<RunStatus, number>>;
+  average_duration_ms: number | null;
+  last_run_at: IsoDateTime | null;
+  last_status: RunStatus | null;
+}
+
+export interface UnavailableStep {
+  step: string;
+  action: string;
+  /** Starts with "Not available in this version". */
+  reason: string;
+}
+
+export interface Availability {
+  unavailable: UnavailableStep[];
+  trigger_note: string | null;
+  needs_company: boolean;
+}
+
+export interface AutomationTemplate {
+  key: string;
+  name: string;
+  description: string;
+  category: string;
+  trigger: string;
+  steps: string[];
+  availability: Availability;
+}
+
+export interface AutomationView {
+  workflow: Workflow;
+  company_name: string | null;
+  trigger: string;
+  availability: Availability;
+  stats: WorkflowStats;
+  next_run_at: IsoDateTime | null;
+}
+
+export interface AutomationRunView {
+  run: WorkflowRun;
+  workflow_name: string;
+}
+
+export interface RunNowOutcome {
+  run: WorkflowRun | null;
+  skipped: string | null;
+}
+
+export const automationsApi = {
+  templates: () => call<AutomationTemplate[]>("automation_templates"),
+  list: (companyId: CompanyId | null) => call<AutomationView[]>("automations_list", { companyId }),
+  create: (template: string, companyId: CompanyId | null, timezone: string | null) => call<Workflow>("automation_create", { template, companyId, timezone }),
+  setEnabled: (id: WorkflowId, enabled: boolean) => call<Workflow>("automation_set_enabled", { id, enabled }),
+  remove: (id: WorkflowId) => call<null>("automation_delete", { id }),
+  runNow: (id: WorkflowId) => call<RunNowOutcome>("automation_run_now", { id }),
+  runs: (workflowId: WorkflowId | null, limit: number) => call<AutomationRunView[]>("automation_runs", { workflowId, limit }),
+  run: (id: WorkflowRunId) => call<RunDetail>("automation_run_get", { id }),
+  approvals: () => call<PendingApproval[]>("automation_approvals"),
+  decide: (id: WorkflowRunId, approve: boolean, note: string | null) => call<WorkflowRun>("automation_decide", { id, approve, note }),
+  cancelRun: (id: WorkflowRunId) => call<WorkflowRun>("automation_cancel_run", { id }),
+  resolve: (id: WorkflowRunId, retry: boolean) => call<WorkflowRun>("automation_resolve", { id, retry }),
+} as const;

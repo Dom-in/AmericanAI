@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-accounts-list"
+description = "Enables the git_accounts_list command without any pre-configured scope."
+commands.allow = ["git_accounts_list"]
+
+[[permission]]
+identifier = "deny-git-accounts-list"
+description = "Denies the git_accounts_list command without any pre-configured scope."
+commands.deny = ["git_accounts_list"]

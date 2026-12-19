@@ -30,7 +30,8 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
-    if !s.len().is_multiple_of(2) || !s.is_ascii() {
+    // `from_str_radix` accepts a leading '+', so check every byte first.
+    if !s.len().is_multiple_of(2) || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     (0..s.len())
@@ -351,5 +352,31 @@ mod tests {
             !verify_webhook_signature(b"", body, &sign_webhook(b"", body).unwrap_or_default()),
             "empty secret never verifies"
         );
+    }
+
+    #[test]
+    fn hex_parse_rejects_sign_characters() {
+        assert_eq!(unhex("0aFF"), Some(vec![0x0a, 0xff]));
+        assert_eq!(unhex("+a"), None, "from_str_radix accepts a leading '+'");
+        assert_eq!(unhex("-a"), None);
+        assert_eq!(unhex("a "), None);
+
+        // A real signature whose byte "0x" is rewritten as "+x" parses to the
+        // same bytes under a lax parser; it must not verify.
+        let secret = b"s3cret";
+        let (body, sig, pos) = (0u32..)
+            .find_map(|n| {
+                let body = format!("payload {n}");
+                let sig = sign_webhook(secret, body.as_bytes()).unwrap();
+                let hex_part = &sig["sha256=".len()..];
+                (0..hex_part.len())
+                    .step_by(2)
+                    .find(|&i| hex_part.as_bytes()[i] == b'0')
+                    .map(|i| (body, sig, i + "sha256=".len()))
+            })
+            .unwrap();
+        let forged = format!("{}+{}", &sig[..pos], &sig[pos + 1..]);
+        let body = body.as_bytes();
+        assert!(!verify_webhook_signature(secret, body, &forged));
     }
 }

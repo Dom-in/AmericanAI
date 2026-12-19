@@ -16,7 +16,10 @@ mod companies;
 mod departments;
 mod employees;
 mod queries;
+mod run_settings;
 mod template;
+
+pub use run_settings::SettingsChange;
 
 pub use template::{InstantiatedCompany, TemplateOptions};
 

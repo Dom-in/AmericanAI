@@ -27,8 +27,10 @@ describe("invalidationsFor", () => {
     expect(prefixes("emergency_stop")).not.toContain("usage");
     expect(prefixes("emergency_stop")).toContain("work");
     expect(prefixes("employee_hired")).not.toContain("accounts");
-    // Workflow events have no screens in this build: only the feed changes.
-    expect(prefixes("workflow_completed")).toEqual(["activity", "system"]);
+    // A finished automation run refreshes the Automations screen and what it created.
+    expect(prefixes("workflow_completed")).toEqual(expect.arrayContaining(["automations", "tasks", "notifications"]));
+    expect(prefixes("workflow_triggered")).not.toContain("tasks");
+    expect(prefixes("notification_created")).toContain("notifications");
   });
 
   it("refreshes the organisation, tasks and work screens from their events", () => {
@@ -39,6 +41,17 @@ describe("invalidationsFor", () => {
     expect(prefixes("agent_blocked")).toContain("approvals");
     expect(prefixes("task_updated")).toContain("approvals");
     expect(prefixes("agent_status_changed")).not.toContain("approvals");
+  });
+
+  it("refreshes the integration screens from their kinds", () => {
+    expect(prefixes("budget_blocked")).toEqual(expect.arrayContaining(["budget", "digest", "work"]));
+    expect(prefixes("work_paused")).toEqual(expect.arrayContaining(["org", "companies", "work"]));
+    expect(prefixes("grant_created")).toEqual(expect.arrayContaining(["grants", "approvals"]));
+    // The model catalogue has its own prefix: "catalog" is the provider catalogue.
+    expect(prefixes("catalog_models_added")).toEqual(expect.arrayContaining(["model-catalog", "models", "staffing"]));
+    expect(prefixes("catalog_models_added")).not.toContain("catalog");
+    expect(prefixes("external_agent_status_changed")).toEqual(expect.arrayContaining(["accounts", "ext-agents", "staffing"]));
+    expect(prefixes("prereq_install_status")).toContain("prereqs");
   });
 
   it("never touches conversations: those are updated by the turn stream itself", () => {

@@ -34,9 +34,10 @@ pub use message::{
     References, ResearchFinding, ReviewRequest, ReviewResult, SystemNotice, TaskAssignment,
 };
 pub use notification::{
-    Delivery, EntityRefs, KindPreference, NewNotification, Notification, NotificationFilter,
-    NotificationId, NotificationKind, NotificationPreferences, NotificationService, NotifyOutcome,
-    QuietHours, Severity, SuppressReason, notification_for_event,
+    Delivery, EntityRefs, KindPreference, NewNotification, Notification, NotificationCursor,
+    NotificationFilter, NotificationId, NotificationKind, NotificationPreferences,
+    NotificationService, NotifyOutcome, QuietHours, Severity, SuppressReason,
+    notification_for_event,
 };
 pub use participant::Participant;
 pub use service::{

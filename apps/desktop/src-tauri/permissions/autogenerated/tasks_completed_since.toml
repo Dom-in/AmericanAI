@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tasks-completed-since"
+description = "Enables the tasks_completed_since command without any pre-configured scope."
+commands.allow = ["tasks_completed_since"]
+
+[[permission]]
+identifier = "deny-tasks-completed-since"
+description = "Denies the tasks_completed_since command without any pre-configured scope."
+commands.deny = ["tasks_completed_since"]

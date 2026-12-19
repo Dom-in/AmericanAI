@@ -28,9 +28,13 @@ pub fn spec(args: &[&str]) -> ProcessSpec {
     }
 }
 
+/// Options for tests. The probe timeout is generous: a freshly built test
+/// server can take well over a second to start on a loaded machine (antivirus
+/// scans of a new executable), and a probe that times out falls back to the
+/// legacy era, which makes modern-era tests fail for the wrong reason.
 pub fn fast_options() -> ClientOptions {
     ClientOptions {
-        probe_timeout: Duration::from_millis(800),
+        probe_timeout: Duration::from_secs(5),
         request_timeout: Duration::from_secs(10),
         ..ClientOptions::default()
     }

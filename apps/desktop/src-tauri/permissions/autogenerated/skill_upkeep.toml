@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-upkeep"
+description = "Enables the skill_upkeep command without any pre-configured scope."
+commands.allow = ["skill_upkeep"]
+
+[[permission]]
+identifier = "deny-skill-upkeep"
+description = "Denies the skill_upkeep command without any pre-configured scope."
+commands.deny = ["skill_upkeep"]

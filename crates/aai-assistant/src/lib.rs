@@ -19,6 +19,12 @@
 //!   delegated work and the reports.
 //! * state answers (`answer`, `today`) - built from real data only.
 //! * [`planning`] - the [`PlanningDesk`] the assistant starts plans through.
+//! * [`routing`] - why each handoff went where it went (reason, employee,
+//!   confidence), and clarifications: when unsure which company should
+//!   take a request, the assistant asks the owner instead of guessing.
+//! * [`staff`] - "chief of staff" proposals (hire, change instructions, add
+//!   an automation, raise a budget) that never apply themselves: a human
+//!   accepts, and the app carries out the returned typed action.
 //!
 //! Limits: one delegation per owner message (several become a proposal the
 //! owner confirms), a per-minute cap on owner messages, an hourly cap on
@@ -26,11 +32,15 @@
 //! automatic" switch, under which every delegation is only proposed.
 
 pub mod action;
+mod clarify;
 mod follow;
 pub mod model;
 pub mod planning;
 pub mod prompt;
+pub mod routing;
+mod routing_store;
 mod service;
+pub mod staff;
 mod state;
 mod store;
 
@@ -41,6 +51,16 @@ pub use model::{
     ProposalId, ProposalReason, ProposalStatus, Role, Today, TodayItem, TurnAction, TurnOutcome,
 };
 pub use planning::{PlanBrief, PlannerDesk, PlanningDesk};
+pub use routing::{
+    Clarification, ClarificationId, ClarificationStatus, ClarificationTopic, CompanyChoice,
+    DelegationRecord, DelegationRoute, ReasonSource, RouteConfidence, RouteDecider, RouteId,
+    fence_reason,
+};
 pub use service::{
     Assistant, AssistantBuilder, AssistantConfig, Clock, MAX_OWNER_TEXT, PAUSED_SETTING,
+};
+pub use staff::{
+    AcceptedStaffProposal, ApplyResult, StaffAction, StaffDraft, StaffDrafter, StaffFilter,
+    StaffLimits, StaffProposal, StaffProposalId, StaffProposalKind, StaffProposalStatus,
+    StaffReview,
 };

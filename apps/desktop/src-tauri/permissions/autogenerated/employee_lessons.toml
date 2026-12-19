@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-lessons"
+description = "Enables the employee_lessons command without any pre-configured scope."
+commands.allow = ["employee_lessons"]
+
+[[permission]]
+identifier = "deny-employee-lessons"
+description = "Denies the employee_lessons command without any pre-configured scope."
+commands.deny = ["employee_lessons"]

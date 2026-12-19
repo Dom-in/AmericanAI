@@ -1,0 +1,53 @@
+//! AmericanAI project kit: making work on a large, real repository easy and
+//! correct for AI employees.
+//!
+//! - [`detect`]: a [`ProjectProfile`] of a checkout (languages and
+//!   toolchains, target branch, commit convention, PR templates, CODEOWNERS,
+//!   licence per folder) from its files and read-only git facts.
+//! - [`workflow`] + [`plan`]: GitHub Actions workflows and CONTRIBUTING
+//!   commands merged into an ordered, owner-editable [`CheckPlan`]; every
+//!   step says which file and line it was derived from. Nothing is executed
+//!   here: steps become `shell.run` calls on the approval-gated command path.
+//! - [`prereq`]: are cargo/rustc, the .NET SDK, Node, pwsh and git present,
+//!   in plain words; [`install`]: the owner-requested install flow with fixed
+//!   winget recipes.
+//! - [`rules`], [`commit`], [`prbody`]: the fenced rules pack for employees,
+//!   a commit-message validator, and PR bodies with a "How I tested" section
+//!   from recorded checks.
+//! - [`buildres`]: shared build folder, concurrent-build limit and free-disk
+//!   guard for huge workspaces.
+//! - [`store`]: persistence (migration `0045_project_profiles.sql`).
+//!
+//! Repository content is untrusted throughout: it is parsed or fenced as
+//! data, never followed as instructions. See `WIRING.md` for how the app and
+//! the workforce use this crate.
+
+pub mod buildres;
+pub mod commit;
+pub mod detect;
+pub mod error;
+pub mod install;
+pub mod plan;
+pub mod prbody;
+pub mod prereq;
+pub mod profile;
+pub mod rules;
+pub mod source;
+pub mod store;
+pub mod workflow;
+
+pub use buildres::{
+    BuildGate, BuildPermit, BuildSettings, DiskSpace, SystemDiskSpace, check_free_space,
+    ensure_test_flags,
+};
+pub use commit::{CommitCheck, validate_commit_message};
+pub use detect::{Detection, DocCommand, GitFacts, detect_project, read_git_facts};
+pub use error::{KitResult, ProjectKitError};
+pub use plan::{BuildEnv, CheckPlan, CheckStep, ShellRunCall, StepKind, StepShell, Trigger};
+pub use prbody::{CheckStatus, RecordedCheck, how_i_tested, pr_body};
+pub use prereq::{PrereqReport, PrereqStatus, Prober, SystemProber, check_prerequisites};
+pub use profile::ProjectProfile;
+pub use rules::{PROJECT_RULES_BEGIN, PROJECT_RULES_END, RulesPack, render_rules_pack};
+pub use source::{HostOs, SourceRef, Sourced};
+pub use store::{PlanRecord, ProfileRecord, ProjectStore};
+pub use workflow::{CiPrereq, CiStep, PrereqKind, WorkflowReport, parse_workflow};

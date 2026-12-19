@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-profile-delete"
+description = "Enables the job_profile_delete command without any pre-configured scope."
+commands.allow = ["job_profile_delete"]
+
+[[permission]]
+identifier = "deny-job-profile-delete"
+description = "Denies the job_profile_delete command without any pre-configured scope."
+commands.deny = ["job_profile_delete"]

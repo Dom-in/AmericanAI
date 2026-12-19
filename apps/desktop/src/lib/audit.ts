@@ -1,6 +1,7 @@
 /** Presentation and query building for the audit log viewer. Pure, unit tested. */
 import type { AnchorStatus, AuditActor, AuditOutcomeKind, AuditQuery } from "./api-audit";
 import type { WorkTone } from "./work";
+import { t, localizeTable, tr } from "@/lib/i18n";
 
 export interface AuditFilters {
   actorKind: "" | AuditActor["kind"];
@@ -41,8 +42,8 @@ export const ACTOR_KIND_LABEL: Record<AuditActor["kind"], string> = {
 
 /** Who acted, with a name when one is known. Unknown ids are shown, never guessed. */
 export function actorLabel(actor: AuditActor, employeeName: (id: string) => string | undefined): string {
-  if (actor.kind === "system") return "System";
-  if (actor.kind === "employee" && actor.id) return employeeName(actor.id) ?? `AI employee ${shortId(actor.id)}`;
+  if (actor.kind === "system") return ACTOR_KIND_LABEL.system;
+  if (actor.kind === "employee" && actor.id) return employeeName(actor.id) ?? `${ACTOR_KIND_LABEL.employee} ${shortId(actor.id)}`;
   return actor.id ? `${ACTOR_KIND_LABEL[actor.kind]} ${shortId(actor.id)}` : ACTOR_KIND_LABEL[actor.kind];
 }
 
@@ -51,6 +52,12 @@ export function shortId(id: string): string {
 }
 
 export function describeAnchor(anchor: AnchorStatus): string {
-  if (typeof anchor === "object") return `${anchor.behind} newest ${anchor.behind === 1 ? "entry is" : "entries are"} not yet anchored`;
-  return { current: "Anchored", missing: "Anchor missing", empty: "No entries yet" }[anchor];
+  if (typeof anchor === "object") return t("audit.anchor.behind", { count: anchor.behind });
+  return t(`audit.anchor.${anchor}`);
+}
+
+localizeTable(OUTCOME, "audit.outcomeKind", ["label"]);
+for (const k of Object.keys(ACTOR_KIND_LABEL) as AuditActor["kind"][]) {
+  const english = ACTOR_KIND_LABEL[k];
+  Object.defineProperty(ACTOR_KIND_LABEL, k, { enumerable: true, configurable: true, get: () => tr(`audit.actor.${k}`, english) });
 }

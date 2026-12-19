@@ -134,7 +134,13 @@ pub(crate) fn spawn(
     spec: &LaunchSpec,
 ) -> Result<(Spawned, Option<ChildStdout>, Option<ChildStderr>)> {
     let mut cmd = Command::new(&spec.program);
-    cmd.args(&spec.args).envs(&spec.env).stdin(Stdio::null());
+    // Never pass the app's own environment (API keys, tokens): the program may
+    // come from a repository. Start from a cleared environment plus an allow-list.
+    cmd.args(&spec.args)
+        .env_clear()
+        .envs(crate::launch_env::launch_env(std::env::vars_os()))
+        .envs(&spec.env)
+        .stdin(Stdio::null());
     if let Some(dir) = &spec.working_dir {
         cmd.current_dir(dir);
     }

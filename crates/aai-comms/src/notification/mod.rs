@@ -12,8 +12,8 @@ mod service;
 
 pub use mapping::notification_for_event;
 pub use model::{
-    EntityRefs, NewNotification, Notification, NotificationFilter, NotificationId,
-    NotificationKind, Severity,
+    EntityRefs, NewNotification, Notification, NotificationCursor, NotificationFilter,
+    NotificationId, NotificationKind, Severity,
 };
 pub use preferences::{KindPreference, NotificationPreferences, QuietHours};
 pub use service::{Delivery, NotificationService, NotifyOutcome, PREFERENCES_KEY, SuppressReason};

@@ -4,7 +4,7 @@
 
 use crate::AppCore;
 use aai_core::CoreResult;
-use aai_security::{Actor, AnchorStatus, AuditPage, AuditQuery, ChainReport};
+use aai_security::{Actor, AnchorStatus, AuditPage, AuditQuery, BreakKind, ChainReport};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
@@ -58,18 +58,44 @@ pub fn integrity_problems(report: &ChainReport) -> Vec<String> {
     problems
 }
 
+/// After a restore, the audit trail is the one in the backup, while the
+/// anchor kept outside the database still points at the newer entries that
+/// the restore removed. Say so beside the finding instead of leaving it to
+/// read as tampering.
+pub fn restore_explanation(
+    report: &ChainReport,
+    restored_backup_made_at: DateTime<Utc>,
+) -> Option<String> {
+    let kind = report.first_break.as_ref()?.kind;
+    matches!(kind, BreakKind::Truncated | BreakKind::AnchorMismatch).then(|| {
+        format!(
+            "A backup made {} was restored at this start. Audit entries recorded after that backup are not in the restored data, which is what this finding reports.",
+            restored_backup_made_at.format("%Y-%m-%d %H:%M UTC")
+        )
+    })
+}
+
 impl AppCore {
     /// Verify the whole chain now and keep the result for [`AppCore::audit_integrity`].
     /// Never fails: a verification that cannot run is itself reported as a problem.
     pub async fn verify_audit_trail(&self) -> AuditIntegrity {
         let checked_at = aai_core::now();
         let integrity = match self.security.audit().verify_chain().await {
-            Ok(report) => AuditIntegrity {
-                checked_at,
-                problems: integrity_problems(&report),
-                report: Some(report),
-                error: None,
-            },
+            Ok(report) => {
+                let mut problems = integrity_problems(&report);
+                if let Some(note) = self
+                    .applied_restore()
+                    .and_then(|a| restore_explanation(&report, a.backup_created_at))
+                {
+                    problems.push(note);
+                }
+                AuditIntegrity {
+                    checked_at,
+                    problems,
+                    report: Some(report),
+                    error: None,
+                }
+            }
             Err(e) => AuditIntegrity {
                 checked_at,
                 report: None,
@@ -101,7 +127,7 @@ impl AppCore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aai_security::{BreakKind, ChainBreak};
+    use aai_security::ChainBreak;
 
     fn clean() -> ChainReport {
         ChainReport {
@@ -164,6 +190,31 @@ mod tests {
             ..clean()
         });
         assert_eq!(gaps, vec!["3 entries could not be written to the trail (1 recorded gap); it is incomplete there.".to_string()]);
+    }
+
+    #[test]
+    fn a_shortened_trail_after_a_restore_is_explained() {
+        let at = "2026-12-01T10:00:00Z".parse().unwrap();
+        let broken = |kind| ChainReport {
+            ok: false,
+            first_break: Some(ChainBreak {
+                seq: 4,
+                kind,
+                detail: "x".into(),
+            }),
+            ..clean()
+        };
+        assert!(
+            restore_explanation(&broken(BreakKind::Truncated), at)
+                .unwrap()
+                .contains("2026-12-01 10:00")
+        );
+        assert!(restore_explanation(&broken(BreakKind::AnchorMismatch), at).is_some());
+        assert!(
+            restore_explanation(&broken(BreakKind::HashMismatch), at).is_none(),
+            "edits are never explained away"
+        );
+        assert!(restore_explanation(&clean(), at).is_none());
     }
 
     #[tokio::test]

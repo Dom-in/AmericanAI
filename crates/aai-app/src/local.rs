@@ -295,7 +295,8 @@ mod tests {
                 .await,
             Err(CoreError::Invalid(_))
         ));
-        assert_eq!(local_server_kinds().len(), 5);
+        // Ollama, LM Studio, llama.cpp, LocalAI, vLLM, NIM (self-hosted), Jan, GPT4All.
+        assert_eq!(local_server_kinds().len(), 8);
         let llama = ProviderKind::LlamaCpp
             .descriptor()
             .default_base_url

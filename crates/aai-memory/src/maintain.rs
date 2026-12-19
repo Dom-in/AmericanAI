@@ -10,6 +10,9 @@ use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Memories read per batch by [`MemoryService::decay_unused`].
+const DECAY_BATCH: u32 = 500;
+
 /// Writes one text that preserves the knowledge of several overlapping texts.
 ///
 /// The application implements this with a model (through the gateway). The
@@ -146,19 +149,29 @@ impl MemoryService {
         }
         let grace = TimeDelta::seconds((f64::from(policy.grace_days) * 86_400.0) as i64);
         let mut changed = 0;
-        for (id, importance, created_at, decayed_at) in
-            self.store.decay_candidates(now - grace).await?
-        {
-            let from = decayed_at.map_or(created_at + grace, |d| d.max(created_at + grace));
-            let days = (now - from).num_seconds() as f32 / 86_400.0;
-            if days <= 0.0 || importance <= policy.floor {
-                continue;
+        // In batches by `seq`, so a large store is never loaded at once.
+        let mut after_seq = 0;
+        loop {
+            let (batch, last) = self
+                .store
+                .decay_candidates(now - grace, after_seq, DECAY_BATCH)
+                .await?;
+            for (id, importance, created_at, decayed_at) in batch {
+                let from = decayed_at.map_or(created_at + grace, |d| d.max(created_at + grace));
+                let days = (now - from).num_seconds() as f32 / 86_400.0;
+                if days <= 0.0 || importance <= policy.floor {
+                    continue;
+                }
+                let decayed =
+                    (importance * 0.5f32.powf(days / policy.half_life_days)).max(policy.floor);
+                if decayed < importance {
+                    self.store.set_decayed(id, decayed, now).await?;
+                    changed += 1;
+                }
             }
-            let decayed =
-                (importance * 0.5f32.powf(days / policy.half_life_days)).max(policy.floor);
-            if decayed < importance {
-                self.store.set_decayed(id, decayed, now).await?;
-                changed += 1;
+            match last {
+                Some(seq) => after_seq = seq,
+                None => break,
             }
         }
         Ok(changed)

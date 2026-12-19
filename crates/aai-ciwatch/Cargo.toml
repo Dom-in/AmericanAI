@@ -1,0 +1,33 @@
+[package]
+name = "aai-ciwatch"
+description = "AmericanAI CI watch: notices when GitHub Actions fails on an agent's pull request and hands the owning employee one bounded, fenced fix task."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# Connected repositories, accounts, token store, git_trace (which PRs agents opened).
+aai-git.workspace = true
+# Fix tasks for the employee who owns the PR.
+aai-tasks.workspace = true
+# `fence_untrusted`: CI logs reach the model only inside a fence.
+aai-tools.workspace = true
+# `redact`: secret-looking values in CI logs are removed before a task stores them.
+aai-security.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+uuid.workspace = true
+# The workspace HTTP stack (rustls), same as aai-git's GitHub client.
+reqwest.workspace = true
+
+[dev-dependencies]
+axum = "0.8"
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net"] }

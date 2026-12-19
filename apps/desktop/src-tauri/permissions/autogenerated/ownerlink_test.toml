@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ownerlink-test"
+description = "Enables the ownerlink_test command without any pre-configured scope."
+commands.allow = ["ownerlink_test"]
+
+[[permission]]
+identifier = "deny-ownerlink-test"
+description = "Denies the ownerlink_test command without any pre-configured scope."
+commands.deny = ["ownerlink_test"]

@@ -33,6 +33,7 @@ use crate::error::{BackupError, BackupResult};
 use crate::fsutil::{dir_stats, exists, sha256_file};
 use crate::layout::{DataLayout, absolute};
 use crate::manifest::{BackupKind, Manifest};
+use crate::marker_key::MarkerKey;
 use crate::paths::{EntryKind, INTERNAL_DIR_NAMES, ROOTS_PREFIX};
 use crate::schema::{
     SchemaCompatibility, applied_migrations, build_migrations, compatibility_with_build,
@@ -222,6 +223,7 @@ pub(crate) struct StageInput<'a> {
     pub layout: &'a DataLayout,
     pub safety_backup: Option<PathBuf>,
     pub limits: &'a Limits,
+    pub marker_key: &'a MarkerKey,
 }
 
 /// Extract, verify and prepare the replacement described by
@@ -469,7 +471,7 @@ async fn stage_inner(
             marker: pending_marker_path(&input.layout.db_path),
         });
     }
-    write_pending(&input.layout.db_path, &marker)?;
+    write_pending(&input.layout.db_path, input.marker_key, &marker)?;
 
     Ok(StagedRestore {
         restore_id: restore_id.to_string(),

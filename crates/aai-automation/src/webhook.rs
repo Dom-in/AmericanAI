@@ -52,6 +52,12 @@ pub enum WebhookResult {
         workflow_id: WorkflowId,
         reason: SkipReason,
     },
+    /// Authentic, but held: a daily model-run cap is reached or the
+    /// workflow's pre-check is backing off. Not recorded as delivered.
+    Held {
+        workflow_id: WorkflowId,
+        reason: String,
+    },
     /// No enabled webhook workflow has this token.
     NotFound,
     /// Missing or wrong signature, stale timestamp, or the signing secret is unavailable.
@@ -78,6 +84,7 @@ impl WebhookResult {
                 ..
             } => 503,
             WebhookResult::Skipped { .. } => 200,
+            WebhookResult::Held { .. } => 429,
             WebhookResult::NotFound => 404,
             WebhookResult::Unauthorized { .. } => 401,
             WebhookResult::Replayed => 409,

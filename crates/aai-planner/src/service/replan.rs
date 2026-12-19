@@ -2,7 +2,7 @@
 
 use super::PlannerService;
 use super::apply::{Applier, task_draft};
-use super::draft::{Contract, LoopOutcome, event_payload, system_prompt};
+use super::draft::{Contract, LoopOutcome, Prompt, event_payload, system_prompt};
 use crate::context::replan_context;
 use crate::error::{PlannerError, PlannerResult};
 use crate::graph::Graph;
@@ -84,12 +84,17 @@ impl PlannerService {
         let outcome = self
             .structured_loop(
                 model.as_ref(),
-                system_prompt(REPLAN_SYSTEM),
-                built.text,
+                Prompt {
+                    system: system_prompt(REPLAN_SYSTEM),
+                    user: built.text,
+                    // The replan context is all pinned (task, failure, history).
+                    repair_user: None,
+                },
                 Contract {
                     tool: REPLAN_TOOL,
                     description: "Submit the one proposed change.",
                     schema: replan_schema(),
+                    max_tokens: cfg.max_tokens(cfg.output_caps.replan),
                 },
                 |value| {
                     let mut replan: Replan = serde_json::from_value(value)

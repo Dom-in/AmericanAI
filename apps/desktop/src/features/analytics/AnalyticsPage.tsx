@@ -2,17 +2,19 @@ import { BarChart3, Info } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ErrorState, EmptyState, Metric, Page, Panel, Segmented, Skeleton } from "@/components/ui";
 import type { UsageBreakdown, UsageSummary } from "@/lib/api";
-import { formatCompact, formatInt, formatUsd, plural, share } from "@/lib/format";
+import { formatCompact, formatInt, formatUsd, share } from "@/lib/format";
 import { useAccounts, useUsageBreakdown, useUsageSummary, useUsageTimeseries } from "@/lib/queries";
 import { RANGES, bucketLabels, rangeStart, utcOffsetMinutes, type RangeId } from "@/lib/ranges";
 import { fillBuckets } from "@/lib/chart";
 import { UsageChart, type ChartMetric } from "./UsageChart";
+import { t as tt, localizeFields } from "@/lib/i18n";
 
 const METRICS: readonly { value: ChartMetric; label: string }[] = [
   { value: "requests", label: "Requests" },
   { value: "tokens", label: "Tokens" },
   { value: "cost", label: "Known cost" },
 ];
+for (const m of METRICS) localizeFields(m, `analytics.metric.${m.value}`, ["label"]);
 
 export function AnalyticsPage() {
   const [rangeId, setRangeId] = useState<RangeId>("7d");
@@ -33,35 +35,35 @@ export function AnalyticsPage() {
 
   return (
     <Page
-      title="Analytics"
-      description="Computed from the request log: one row per model request actually made. Costs are never estimated."
-      actions={<Segmented label="Time range" value={rangeId} options={RANGES.map((r) => ({ value: r.id, label: r.label }))} onChange={setRangeId} />}
+      title={tt("analytics.title")}
+      description={tt("analytics.description")}
+      actions={<Segmented label={tt("analytics.timeRange")} value={rangeId} options={RANGES.map((r) => ({ value: r.id, label: r.label }))} onChange={setRangeId} />}
     >
-      {error && <ErrorState error={error} title="Usage could not be loaded" onRetry={() => void summary.refetch()} />}
+      {error && <ErrorState error={error} title={tt("analytics.loadFailed")} onRetry={() => void summary.refetch()} />}
 
-      <div className="metric-strip" aria-label={`Totals, ${range.label}`}>
-        <Metric label="Requests" value={s ? formatInt(s.requests) : "…"} note={s ? (s.failures > 0 ? `${plural(s.failures, "failure")} (${Math.round(share(s.failures, s.requests) * 100)}%)` : "no failures") : undefined} tone={s && s.failures > 0 ? "danger" : undefined} />
-        <Metric label="Input tokens" value={s ? formatCompact(s.input_tokens) : "…"} note="as reported by providers" />
-        <Metric label="Output tokens" value={s ? formatCompact(s.output_tokens) : "…"} note="as reported by providers" />
-        <Metric label="Known cost" value={s ? formatUsd(s.known_cost_usd) : "…"} note={s ? `across ${plural(s.requests - s.failures - s.requests_with_unknown_cost, "priced request")}` : undefined} />
-        <Metric label="Requests with unknown cost" value={s ? formatInt(s.requests_with_unknown_cost) : "…"} note={s ? (s.requests_with_unknown_cost > 0 ? "not included in known cost" : "none: the known cost is complete") : undefined} tone={s && s.requests_with_unknown_cost > 0 ? "warn" : undefined} />
+      <div className="metric-strip" aria-label={tt("analytics.totals", { range: range.label })}>
+        <Metric label={tt("analytics.requests")} value={s ? formatInt(s.requests) : "…"} note={s ? (s.failures > 0 ? `${tt("analytics.nFailures", { count: s.failures })} (${Math.round(share(s.failures, s.requests) * 100)}%)` : tt("analytics.noFailures")) : undefined} tone={s && s.failures > 0 ? "danger" : undefined} />
+        <Metric label={tt("analytics.inputTokens")} value={s ? formatCompact(s.input_tokens) : "…"} note={tt("analytics.asReported")} />
+        <Metric label={tt("analytics.outputTokens")} value={s ? formatCompact(s.output_tokens) : "…"} note={tt("analytics.asReported")} />
+        <Metric label={tt("analytics.knownCost")} value={s ? formatUsd(s.known_cost_usd) : "…"} note={s ? tt("analytics.acrossPriced", { count: s.requests - s.failures - s.requests_with_unknown_cost }) : undefined} />
+        <Metric label={tt("analytics.unknownCostRequests")} value={s ? formatInt(s.requests_with_unknown_cost) : "…"} note={s ? (s.requests_with_unknown_cost > 0 ? tt("analytics.notIncluded") : tt("analytics.costComplete")) : undefined} tone={s && s.requests_with_unknown_cost > 0 ? "warn" : undefined} />
       </div>
 
       {s && s.requests_with_unknown_cost > 0 && (
         <p className="note note-warn">
           <Info size={13} aria-hidden />
           <span>
-            {plural(s.requests_with_unknown_cost, "successful request")} used a model with no pricing on record, or the provider reported no token counts. Their cost is unknown, so the true total is higher than the known cost. Set prices on the model in AI Models to price future requests.
+            {tt("analytics.unknownCostNote", { count: s.requests_with_unknown_cost })}
           </span>
         </p>
       )}
 
-      <Panel title={`${METRICS.find((m) => m.value === metric)?.label} per ${range.bucket}`} actions={<Segmented label="Chart metric" value={metric} options={METRICS} onChange={setMetric} />}>
+      <Panel title={tt(range.bucket === "hour" ? "analytics.perHour" : "analytics.perDay", { metric: METRICS.find((m) => m.value === metric)?.label ?? "" })} actions={<Segmented label={tt("analytics.chartMetric")} value={metric} options={METRICS} onChange={setMetric} />}>
         {series.isPending ? (
           <Skeleton lines={4} />
         ) : empty ? (
-          <EmptyState compact icon={BarChart3} title={`No requests in this range (${range.label.toLowerCase()})`}>
-            <p>Usage appears here as soon as a model request is made, for example from the AI Workspace.</p>
+          <EmptyState compact icon={BarChart3} title={tt("analytics.noRequestsRange", { range: range.label.toLowerCase() })}>
+            <p>{tt("analytics.noRequestsBody")}</p>
           </EmptyState>
         ) : (
           <UsageChart points={points} metric={metric} />
@@ -69,8 +71,8 @@ export function AnalyticsPage() {
       </Panel>
 
       <div className="analytics-grid">
-        <BreakdownTable title="By account" keyLabel="Account" rows={byAccount.data} loading={byAccount.isPending} total={s} render={(key) => accountName(key) ?? <span title={key}>Removed account <span className="mono faint">{key.slice(0, 8)}</span></span>} />
-        <BreakdownTable title="By model" keyLabel="Model" rows={byModel.data} loading={byModel.isPending} total={s} render={(key) => <span className="mono">{key}</span>} />
+        <BreakdownTable title={tt("analytics.byAccount")} keyLabel={tt("accounts.col.account")} rows={byAccount.data} loading={byAccount.isPending} total={s} render={(key) => accountName(key) ?? <span title={key}>{tt("analytics.removedAccount")} <span className="mono faint">{key.slice(0, 8)}</span></span>} />
+        <BreakdownTable title={tt("analytics.byModel")} keyLabel={tt("local.model")} rows={byModel.data} loading={byModel.isPending} total={s} render={(key) => <span className="mono">{key}</span>} />
       </div>
     </Page>
   );
@@ -91,19 +93,19 @@ function BreakdownTable({ title, keyLabel, rows, loading, total, render }: Break
       {loading ? (
         <Skeleton />
       ) : !rows || rows.length === 0 ? (
-        <EmptyState compact title="No requests in this range" />
+        <EmptyState compact title={tt("analytics.noRequests")} />
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table aria-label={title} className="table">
             <thead>
               <tr>
-                <th>{keyLabel}</th>
-                <th className="col-num">Requests</th>
-                <th className="col-num">Failed</th>
-                <th className="col-num">Tokens in / out</th>
-                <th className="col-num">Known cost</th>
-                <th className="col-num" title="Successful requests whose cost is unknown">
-                  Unknown cost
+                <th scope="col">{keyLabel}</th>
+                <th scope="col" className="col-num">{tt("analytics.requests")}</th>
+                <th scope="col" className="col-num">{tt("analytics.failed")}</th>
+                <th scope="col" className="col-num">{tt("analytics.tokensInOut")}</th>
+                <th scope="col" className="col-num">{tt("analytics.knownCost")}</th>
+                <th scope="col" className="col-num" title={tt("analytics.unknownCostHint")}>
+                  {tt("analytics.unknownCost")}
                 </th>
               </tr>
             </thead>
@@ -113,7 +115,7 @@ function BreakdownTable({ title, keyLabel, rows, loading, total, render }: Break
                   <td>
                     <div className="cell-stack">
                       <span className="truncate selectable">{render(r.key)}</span>
-                      <span className="share-bar" role="img" aria-label={`${Math.round(share(r.summary.requests, total?.requests ?? 0) * 100)}% of requests`}>
+                      <span className="share-bar" role="img" aria-label={tt("analytics.shareOfRequests", { pct: Math.round(share(r.summary.requests, total?.requests ?? 0) * 100) })}>
                         <span style={{ width: `${share(r.summary.requests, total?.requests ?? 0) * 100}%` }} />
                       </span>
                     </div>
@@ -124,7 +126,7 @@ function BreakdownTable({ title, keyLabel, rows, loading, total, render }: Break
                     {formatCompact(r.summary.input_tokens)} / {formatCompact(r.summary.output_tokens)}
                   </td>
                   <td className="col-num">{formatUsd(r.summary.known_cost_usd)}</td>
-                  <td className={`col-num${r.summary.requests_with_unknown_cost > 0 ? " tone-warn" : ""}`}>{r.summary.requests_with_unknown_cost > 0 ? plural(r.summary.requests_with_unknown_cost, "request") : "none"}</td>
+                  <td className={`col-num${r.summary.requests_with_unknown_cost > 0 ? " tone-warn" : ""}`}>{r.summary.requests_with_unknown_cost > 0 ? tt("analytics.nRequests", { count: r.summary.requests_with_unknown_cost }) : tt("reviews.noneLower")}</td>
                 </tr>
               ))}
             </tbody>

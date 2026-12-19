@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-reset-boss-retries"
+description = "Enables the staffing_reset_boss_retries command without any pre-configured scope."
+commands.allow = ["staffing_reset_boss_retries"]
+
+[[permission]]
+identifier = "deny-staffing-reset-boss-retries"
+description = "Denies the staffing_reset_boss_retries command without any pre-configured scope."
+commands.deny = ["staffing_reset_boss_retries"]

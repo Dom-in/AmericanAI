@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-catalog-reset-capability"
+description = "Enables the catalog_reset_capability command without any pre-configured scope."
+commands.allow = ["catalog_reset_capability"]
+
+[[permission]]
+identifier = "deny-catalog-reset-capability"
+description = "Denies the catalog_reset_capability command without any pre-configured scope."
+commands.deny = ["catalog_reset_capability"]

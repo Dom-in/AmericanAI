@@ -493,9 +493,16 @@ impl Repo {
         let out = self
             .cli
             .run(
-                self.cmd(["diff", "--no-ext-diff", "-M", "--name-status", "-z"])
-                    .args(&range)
-                    .arg("--"),
+                self.cmd([
+                    "diff",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "-M",
+                    "--name-status",
+                    "-z",
+                ])
+                .args(&range)
+                .arg("--"),
             )
             .await?;
         parse_name_status(&out.text())
@@ -593,14 +600,24 @@ impl Repo {
         }
         let staged = self
             .cli
-            .run(self.cmd(["diff", "--cached", "--quiet"]).allow_failure())
+            .run(
+                self.cmd(["diff", "--cached", "--quiet", "--no-ext-diff"])
+                    .allow_failure(),
+            )
             .await?;
         if staged.success() {
             return Err(GitError::invalid("nothing staged to commit"));
         }
         self.cli
             .run(with_identity(
-                self.cmd(["commit", "--quiet", "-m", message]),
+                self.cmd([
+                    "commit",
+                    "--quiet",
+                    "--no-verify",
+                    "--no-gpg-sign",
+                    "-m",
+                    message,
+                ]),
                 identity,
             ))
             .await?;
@@ -629,7 +646,16 @@ impl Repo {
     pub async fn fetch(&self, remote: &str, auth: Option<&GitAuth>) -> GitResult<()> {
         check_ref(remote, "remote")?;
         self.cli
-            .run(self.cmd(["fetch", "--quiet", "--prune", remote]).auth(auth))
+            .run(
+                self.cmd([
+                    "fetch",
+                    "--quiet",
+                    "--prune",
+                    "--no-recurse-submodules",
+                    remote,
+                ])
+                .auth(auth),
+            )
             .await?;
         Ok(())
     }
@@ -639,13 +665,46 @@ impl Repo {
     /// Never forces unless `opts.force` is set, and then only with
     /// `--force-with-lease` so work pushed by someone else is not destroyed.
     pub async fn push(&self, remote: &str, branch: &str, opts: &PushOptions) -> GitResult<()> {
+        self.push_leased(remote, branch, opts, None).await
+    }
+
+    /// Force-push `branch` only if the remote branch is still exactly at
+    /// `expected` (`--force-with-lease=refs/heads/<branch>:<expected>` plus
+    /// `--force-if-includes`). Unlike a bare `--force-with-lease`, a fetch
+    /// between deciding and pushing cannot widen the lease to commits the
+    /// caller never saw. A moved remote is [`GitError::PushRejected`].
+    pub async fn push_with_lease(
+        &self,
+        remote: &str,
+        branch: &str,
+        expected: &str,
+        opts: &PushOptions,
+    ) -> GitResult<()> {
+        let hex = expected.len() >= 40 && expected.bytes().all(|b| b.is_ascii_hexdigit());
+        if !hex {
+            return Err(GitError::invalid("the lease must be a full commit id"));
+        }
+        self.push_leased(remote, branch, opts, Some(expected)).await
+    }
+
+    async fn push_leased(
+        &self,
+        remote: &str,
+        branch: &str,
+        opts: &PushOptions,
+        lease: Option<&str>,
+    ) -> GitResult<()> {
         check_ref(remote, "remote")?;
         check_ref(branch, "branch")?;
-        let mut cmd = self.cmd(["push", "--quiet", "--porcelain"]);
+        let mut cmd = self.cmd(["push", "--quiet", "--porcelain", "--no-verify"]);
         if opts.set_upstream {
             cmd = cmd.arg("--set-upstream");
         }
-        if opts.force {
+        if let Some(expected) = lease {
+            cmd = cmd
+                .arg(format!("--force-with-lease=refs/heads/{branch}:{expected}"))
+                .arg("--force-if-includes");
+        } else if opts.force {
             cmd = cmd.arg("--force-with-lease");
         }
         cmd = cmd
@@ -661,6 +720,7 @@ impl Repo {
         if all.contains("[rejected]")
             || all.contains("[remote rejected]")
             || all.contains("non-fast-forward")
+            || all.contains("stale info")
         {
             let reason = all
                 .lines()
@@ -697,7 +757,7 @@ impl Repo {
     pub async fn merge(&self, branch: &str, opts: &MergeOptions) -> GitResult<MergeOutcome> {
         check_ref(branch, "revision")?;
         let before = self.head_commit().await?;
-        let mut cmd = self.cmd(["merge", "--quiet"]);
+        let mut cmd = self.cmd(["merge", "--quiet", "--no-verify", "--no-gpg-sign"]);
         if opts.no_ff {
             cmd = cmd.arg("--no-ff");
         }
@@ -749,7 +809,7 @@ impl Repo {
         identity.validate()?;
         let before = self.head_commit().await?;
         let cmd = self
-            .cmd(["rebase", "--quiet", onto])
+            .cmd(["rebase", "--quiet", "--no-verify", "--no-gpg-sign", onto])
             .env("GIT_COMMITTER_NAME", &identity.name)
             .env("GIT_COMMITTER_EMAIL", &identity.email)
             .allow_failure();

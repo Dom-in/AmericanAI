@@ -1,0 +1,163 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/Dialog";
+import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Status, Switch } from "@/components/ui";
+import { extensionsApi, type SkillPackageView, type SkillReview } from "@/lib/api-extensions";
+import { queryKeys } from "@/lib/events";
+import { PACKAGE_STATUS, VERSION_STATE, permissionItems } from "@/lib/extensions";
+import { useCompanies, useSkillPackages } from "@/lib/queries";
+import { toast } from "@/lib/toast";
+import { SkillAssignments } from "./SkillAssignments";
+import { SkillInstallDialog } from "./SkillInstallDialog";
+import { SkillReviewDialog } from "./SkillReviewDialog";
+import "./extensions.css";
+import { useT } from "@/lib/i18n";
+
+export function SkillsPage() {
+  const t = useT();
+  const packages = useSkillPackages();
+  const companies = useCompanies();
+  const [installing, setInstalling] = useState(false);
+  const [review, setReview] = useState<SkillReview | null>(null);
+  const names = new Map((companies.data ?? []).map((c) => [c.id, c.name] as const));
+  return (
+    <Page
+      wide
+      title={t("extensions.skillsTitle")}
+      description={t("extensions.skillsDescription")}
+      actions={
+        <Button variant="primary" icon={Plus} onClick={() => setInstalling(true)}>
+          {t("extensions.installFromComputer")}
+        </Button>
+      }
+    >
+      {packages.error && <ErrorState error={packages.error} title={t("extensions.skillsLoadFailed")} onRetry={() => void packages.refetch()} />}
+      {packages.isPending && <Skeleton lines={4} />}
+      {packages.data && packages.data.length === 0 && <EmptyState title={t("extensions.noPackages")} />}
+      {packages.data?.map((p) => (
+        <PackagePanel key={p.package.id} view={p} names={names} onReview={setReview} />
+      ))}
+      <SkillInstallDialog
+        open={installing}
+        onClose={() => setInstalling(false)}
+        onStaged={(r) => {
+          setInstalling(false);
+          void packages.refetch();
+          setReview(r);
+        }}
+      />
+      <SkillReviewDialog review={review} onClose={() => setReview(null)} />
+    </Page>
+  );
+}
+
+function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names: ReadonlyMap<string, string>; onReview: (r: SkillReview) => void }) {
+  const t = useT();
+  const client = useQueryClient();
+  const p = view.package;
+  const status = PACKAGE_STATUS[p.status] ?? { label: p.status, tone: "neutral" as const };
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extensions });
+  const toggle = useMutation({
+    mutationFn: (on: boolean) => extensionsApi.skillPackageSetEnabled(p.id, on),
+    onSuccess: (pkg) => {
+      refresh();
+      toast("success", t(pkg.enabled ? "extensions.packageIsOn" : "extensions.packageIsOff", { name: pkg.name }));
+    },
+    onError: (err) => toast("error", t("extensions.packageNotChanged"), err.message),
+  });
+  const open = useMutation({
+    mutationFn: (version: string) => extensionsApi.skillReview(p.id, version),
+    onSuccess: onReview,
+    onError: (err) => toast("error", t("extensions.reviewNotOpened"), err.message),
+  });
+  const remove = useMutation({
+    mutationFn: () => extensionsApi.skillUninstall(p.id),
+    onSuccess: () => {
+      setConfirmRemove(false);
+      refresh();
+      toast("success", t("extensions.uninstalled", { name: p.name }));
+    },
+    onError: (err) => {
+      setConfirmRemove(false);
+      toast("error", t("extensions.uninstallFailed"), err.message);
+    },
+  });
+  const granted = permissionItems(view.granted);
+  const waiting = view.other_versions.filter((v) => v.state === "pending_review");
+  const older = view.other_versions.filter((v) => v.state !== "pending_review");
+
+  return (
+    <Panel
+      title={
+        <>
+          {p.name} {p.first_party ? <Badge>{t("extensions.builtIn")}</Badge> : <Badge tone="warn">{t("extensions.fromPublisher", { publisher: p.publisher || t("extensions.unknownPublisher") })}</Badge>} <Status tone={status.tone}>{status.label}</Status>
+        </>
+      }
+      flush
+      actions={
+        <>
+          <Switch label={t("extensions.packageOn")} checked={p.enabled} disabled={toggle.isPending || p.active_version === null} onChange={(on) => toggle.mutate(on)} />
+          {!p.first_party && <IconButton icon={Trash2} label={t("extensions.uninstallLabel", { name: p.name })} onClick={() => setConfirmRemove(true)} />}
+        </>
+      }
+    >
+      <div className="panel-body">
+        <p className="muted">
+          {p.active_version ? t("extensions.versionInstalled", { version: p.active_version }) : t("extensions.noVersion")}{" "}
+          {p.active_version && (granted.length === 0 ? t("extensions.grantedNothing") : t("extensions.grantedList", { items: granted.map((g) => g.label).join("; ") }))}
+        </p>
+        {waiting.length > 0 && (
+          <div className="row-actions">
+            {waiting.map((v) => (
+              <Button key={v.version} size="sm" variant="primary" busy={open.isPending} onClick={() => open.mutate(v.version)}>
+                {t("extensions.reviewVersion", { version: v.version })}
+              </Button>
+            ))}
+          </div>
+        )}
+        {older.length > 0 && (
+          <p className="faint">
+            {t("extensions.otherVersions")}{" "}
+            {older.map((v, n) => (
+              <span key={v.version}>
+                {n > 0 && ", "}
+                <button type="button" className="link-btn" onClick={() => open.mutate(v.version)}>
+                  {v.version}
+                </button>{" "}
+                ({VERSION_STATE[v.state]?.label.toLowerCase() ?? v.state}
+                {v.reason ? `: ${v.reason}` : ""})
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+      {view.skills.length === 0 ? (
+        p.active_version && <EmptyState compact title={t("extensions.noSkillsInstalled")} />
+      ) : (
+        <ul className="fact-list">
+          {view.skills.map((s) => (
+            <li key={s.skill.name}>
+              <span>
+                <strong>{s.skill.name}</strong> <span className="mono faint">{`skill.${p.id}/${s.skill.name}`}</span>
+                <br />
+                <span className="muted selectable">{s.description}</span>
+                {s.allowed_tools.length > 0 && (
+                  <>
+                    <br />
+                    <span className="faint">{t("extensions.namesTools", { tools: s.allowed_tools.join(", ") })}</span>
+                  </>
+                )}
+              </span>
+              <SkillAssignments packageId={p.id} name={s.skill.name} assignments={view.assignments.filter((a) => a.skill.name === s.skill.name)} names={names} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog open={confirmRemove} onClose={() => setConfirmRemove(false)} onConfirm={() => remove.mutate()} title={t("extensions.uninstallTitle", { name: p.name })} confirmLabel={t("extensions.uninstall")} danger busy={remove.isPending}>
+        <p>{t("extensions.uninstallBody")}</p>
+      </ConfirmDialog>
+    </Panel>
+  );
+}

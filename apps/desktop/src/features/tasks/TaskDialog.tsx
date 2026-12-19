@@ -9,6 +9,7 @@ import { humanize } from "@/lib/format";
 import { useOrgView, useTasks } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { PRIORITY, isOpenTask } from "@/lib/work";
+import { t as tt, tr } from "@/lib/i18n";
 
 interface Props {
   companyId: string;
@@ -85,7 +86,7 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
     },
     onSuccess: (saved) => {
       void client.invalidateQueries({ queryKey: queryKeys.tasks });
-      toast("success", task ? "Task updated" : "Task created", saved.title);
+      toast("success", task ? tt("tasks.updated") : tt("tasks.created"), saved.title);
       onSaved?.(saved);
       onClose();
     },
@@ -103,29 +104,29 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
     <Dialog
       open
       onClose={onClose}
-      title={task ? "Edit task" : "New task"}
-      description={!task && project ? `In project ${project.name}` : undefined}
+      title={task ? tt("tasks.editTask") : tt("tasks.newTask")}
+      description={!task && project ? tt("tasks.inProject", { name: project.name }) : undefined}
       size="lg"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tt("common.cancel")}
           </Button>
           <Button variant="primary" type="submit" form="task-form" busy={save.isPending}>
-            {task ? "Save" : "Create task"}
+            {task ? tt("common.save") : tt("tasks.createTask")}
           </Button>
         </>
       }
     >
       <form id="task-form" className="form" onSubmit={submit}>
-        <Field label="Title" error={submitted && !title.trim() ? "Say what needs doing." : null}>
+        <Field label={tt("tasks.fieldTitle")} error={submitted && !title.trim() ? tt("tasks.titleRequired") : null}>
           {(p) => <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus {...p} />}
         </Field>
-        <Field label="Description" optional hint="Everything the employee needs to know. This is what they are given.">
+        <Field label={tt("tasks.fieldDescription")} optional hint={tt("tasks.descriptionHint")}>
           {(p) => <textarea className="textarea" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} {...p} />}
         </Field>
         <div className="form-row form-row-3">
-          <Field label="Priority">
+          <Field label={tt("tasks.col.priority.label")}>
             {(p) => (
               <select className="select" value={priority} onChange={(e) => setPriority(e.target.value as Priority)} {...p}>
                 {PRIORITIES.map((v) => (
@@ -136,26 +137,26 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
               </select>
             )}
           </Field>
-          <Field label="Kind of work">
+          <Field label={tt("tasks.kindOfWork")}>
             {(p) => (
               <select className="select" value={category} onChange={(e) => setCategory(e.target.value as TaskCategory)} {...p}>
                 {TASK_CATEGORIES.map((v) => (
                   <option key={v} value={v}>
-                    {humanize(v)}
+                    {tr(`tasks.category.${v}`, humanize(v))}
                   </option>
                 ))}
               </select>
             )}
           </Field>
-          <Field label="Due" optional>
+          <Field label={tt("tasks.col.deadline.label")} optional>
             {(p) => <input className="input" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} {...p} />}
           </Field>
         </div>
         {!task && (
-          <Field label="Assign to" optional hint="You can also assign later, or take a suggestion from the task list.">
+          <Field label={tt("tasks.assignTo")} optional hint={tt("tasks.assignToHint")}>
             {(p) => (
               <select className="select" value={assignee} onChange={(e) => setAssignee(e.target.value)} {...p}>
-                <option value="">Nobody yet</option>
+                <option value="">{tt("tasks.nobodyYet")}</option>
                 {(org.data?.employees ?? [])
                   .filter((r) => r.employee.status !== "retired")
                   .map((r) => (
@@ -169,10 +170,10 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
         )}
 
         {!task && project && project.milestones.length > 0 && (
-          <Field label="Milestone" optional hint="The milestone this task counts towards.">
+          <Field label={tt("tasks.milestone")} optional hint={tt("tasks.milestoneHint")}>
             {(p) => (
               <select className="select" value={milestone} onChange={(e) => setMilestone(e.target.value)} {...p}>
-                <option value="">None</option>
+                <option value="">{tt("tasks.none")}</option>
                 {project.milestones.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
@@ -184,30 +185,30 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
         )}
 
         <fieldset className="fieldset">
-          <legend>Acceptance criteria</legend>
-          <p className="field-hint">What must be true for the task to count as done. Each one needs passing evidence, or your sign-off in review, before the task can be completed.</p>
+          <legend>{tt("tasks.criteria")}</legend>
+          <p className="field-hint">{tt("tasks.criteriaHint")}</p>
           <ul className="criteria-edit">
             {criteria.map((c, i) => (
               <li key={i}>
                 <span className="faint num">{i + 1}</span>
-                <input className="input" aria-label={`Criterion ${i + 1}`} value={c} onChange={(e) => setCriterion(i, e.target.value)} placeholder="For example: the report lists three competitors" />
-                <IconButton icon={X} label={`Remove criterion ${i + 1}`} onClick={() => setCriteria((list) => (list.length === 1 ? [""] : list.filter((_, j) => j !== i)))} />
+                <input className="input" aria-label={tt("tasks.criterionN", { n: i + 1 })} value={c} onChange={(e) => setCriterion(i, e.target.value)} placeholder={tt("tasks.criterionPlaceholder")} />
+                <IconButton icon={X} label={tt("tasks.removeCriterion", { n: i + 1 })} onClick={() => setCriteria((list) => (list.length === 1 ? [""] : list.filter((_, j) => j !== i)))} />
               </li>
             ))}
           </ul>
           <Button size="sm" icon={Plus} onClick={() => setCriteria((list) => [...list, ""])}>
-            Add criterion
+            {tt("tasks.addCriterion")}
           </Button>
         </fieldset>
 
-        <Field label="Skills needed" optional hint="Separated by commas. Used to suggest who should take the task.">
+        <Field label={tt("tasks.skillsNeeded")} optional hint={tt("tasks.skillsHint")}>
           {(p) => <input className="input" value={skills} onChange={(e) => setSkills(e.target.value)} {...p} />}
         </Field>
 
         {!task && candidates.length > 0 && (
           <fieldset className="fieldset">
-            <legend>Depends on</legend>
-            <p className="field-hint">This task waits until the ones you tick are completed.</p>
+            <legend>{tt("tasks.dependsOn")}</legend>
+            <p className="field-hint">{tt("tasks.dependsOnHint")}</p>
             <ul className="check-list">
               {candidates.map((t) => (
                 <li key={t.id}>
@@ -231,7 +232,7 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
             </ul>
           </fieldset>
         )}
-        {save.error && <ErrorState compact error={save.error} title={task ? "The task could not be saved" : "The task could not be created"} />}
+        {save.error && <ErrorState compact error={save.error} title={task ? tt("tasks.saveFailed") : tt("tasks.createFailed")} />}
       </form>
     </Dialog>
   );

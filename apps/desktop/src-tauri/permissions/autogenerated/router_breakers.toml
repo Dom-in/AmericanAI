@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-router-breakers"
+description = "Enables the router_breakers command without any pre-configured scope."
+commands.allow = ["router_breakers"]
+
+[[permission]]
+identifier = "deny-router-breakers"
+description = "Denies the router_breakers command without any pre-configured scope."
+commands.deny = ["router_breakers"]

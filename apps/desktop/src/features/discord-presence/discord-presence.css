@@ -1,0 +1,140 @@
+/* Settings > Discord. Tokens only (pnpm lint:tokens). The preview card follows
+   the layout of Discord's profile activity, in this app's own colours. */
+
+.dp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  gap: var(--s6);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .dp-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dp-status {
+  margin: var(--s2) 0 0;
+  font-size: var(--t-13);
+}
+
+.dp-switches {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+}
+
+.dp-error {
+  margin-top: var(--s3);
+}
+
+/* Preview */
+.dp-preview-label {
+  margin: 0 0 var(--s2);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+}
+
+.dp-card {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-sunken);
+  box-shadow: var(--shadow-1);
+}
+.dp-card-empty {
+  min-height: var(--s12);
+  place-items: center;
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.dp-card-empty p {
+  margin: 0;
+}
+
+.dp-card-kicker {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+}
+
+.dp-card-row {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  min-width: 0;
+}
+
+.dp-art {
+  position: relative;
+  flex: none;
+  line-height: 0;
+}
+.dp-art svg {
+  border-radius: var(--r-lg);
+}
+
+/* The small status image sits on the large one's bottom-right corner. */
+.dp-badge {
+  position: absolute;
+  right: calc(-1 * var(--s1));
+  bottom: calc(-1 * var(--s1));
+  display: grid;
+  place-items: center;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  border: 3px solid var(--bg-sunken);
+  border-radius: var(--r-full);
+  color: var(--on-accent);
+}
+.dp-badge-working {
+  background: var(--accent);
+}
+.dp-badge-idle {
+  background: var(--border-strong);
+  color: var(--text);
+}
+
+.dp-lines {
+  display: grid;
+  gap: var(--s0);
+  min-width: 0;
+  font-size: var(--t-13);
+}
+.dp-name {
+  font-size: var(--t-14);
+  font-weight: var(--w-strong);
+}
+.dp-line {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dp-elapsed {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A picture of Discord's activity button, not a control. */
+.dp-button {
+  display: block;
+  padding: var(--s1h) var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+  text-align: center;
+  user-select: none;
+}
+
+.dp-badge-text {
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}

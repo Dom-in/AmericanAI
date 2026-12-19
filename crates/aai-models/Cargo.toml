@@ -1,0 +1,20 @@
+[package]
+name = "aai-models"
+description = "AmericanAI universal model catalogue: discovered and manual models, capabilities, prices, access tiers and owner settings."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+aai-gateway.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+
+
+[dev-dependencies]
+tokio.workspace = true

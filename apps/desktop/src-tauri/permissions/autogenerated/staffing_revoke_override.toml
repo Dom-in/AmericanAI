@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-staffing-revoke-override"
+description = "Enables the staffing_revoke_override command without any pre-configured scope."
+commands.allow = ["staffing_revoke_override"]
+
+[[permission]]
+identifier = "deny-staffing-revoke-override"
+description = "Denies the staffing_revoke_override command without any pre-configured scope."
+commands.deny = ["staffing_revoke_override"]

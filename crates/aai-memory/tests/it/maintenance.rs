@@ -293,3 +293,38 @@ async fn importance_decays_only_for_never_accessed_memories() {
     ));
     assert_eq!(count(&db, "SELECT COUNT(*) FROM memories").await, 3);
 }
+
+/// Decay reads its candidates in batches; a store larger than one batch is
+/// still decayed in full, each memory once.
+#[tokio::test]
+async fn decay_covers_stores_larger_than_one_batch() {
+    let (db, svc) = service().await;
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 1199)
+         INSERT INTO memories (id, scope_level, scope_id, kind, title, content, importance, confidence, source,
+                               content_hash, created_at, updated_at)
+         SELECT '00000000-0000-7000-8000-' || printf('%012d', i), 'employee', 'e1', 'fact', 'Title ' || i,
+                'words ' || i, 0.8, 0.5, '{}', 'h' || i, '2026-01-01T00:00:00.000000Z', '2026-01-01T00:00:00.000000Z'
+         FROM n",
+    )
+    .execute(db.pool())
+    .await
+    .unwrap();
+    let policy = DecayPolicy {
+        grace_days: 0.0,
+        half_life_days: 30.0,
+        floor: 0.1,
+    };
+    let at = chrono::DateTime::parse_from_rfc3339("2026-03-01T00:00:00Z")
+        .unwrap()
+        .with_timezone(&chrono::Utc);
+    assert_eq!(svc.decay_unused(at, policy).await.unwrap(), 1200);
+    let undecayed: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM memories WHERE decayed_at IS NULL")
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+    assert_eq!(undecayed, 0);
+    // Applied once each: a second run at the same instant changes nothing.
+    assert_eq!(svc.decay_unused(at, policy).await.unwrap(), 0);
+}

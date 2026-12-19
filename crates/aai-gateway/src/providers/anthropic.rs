@@ -1,13 +1,19 @@
 //! Anthropic Messages API adapter.
 
+mod sampling;
+mod stream;
+
+use crate::catalog::ProviderKind;
 use crate::error::ProviderError;
 use crate::http;
+use crate::profiles;
 use crate::provider::{EventStream, ModelProvider, ProviderResult};
-use crate::sse::sse_events;
 use crate::types::*;
 use async_trait::async_trait;
-use futures::StreamExt;
 use serde_json::{Value, json};
+use stream::Accumulator;
+
+const KIND: Option<ProviderKind> = Some(ProviderKind::Anthropic);
 
 const API_VERSION: &str = "2023-06-01";
 /// Anthropic requires max_tokens; used when the caller sets none.
@@ -83,7 +89,10 @@ impl AnthropicProvider {
         if !system.trim().is_empty() {
             body["system"] = json!(system.trim());
         }
-        if let Some(t) = req.temperature {
+        // GW-22: Claude 4.7+ and Mythos reject sampling parameters.
+        if let Some(t) = req.temperature
+            && sampling::accepts_sampling(&req.model)
+        {
             body["temperature"] = json!(t);
         }
         if !req.tools.is_empty() {
@@ -94,6 +103,7 @@ impl AnthropicProvider {
         if stream {
             body["stream"] = json!(true);
         }
+        profiles::adjust_request(KIND, &req.model, &mut body);
         body
     }
 
@@ -162,7 +172,7 @@ impl AnthropicProvider {
     }
 }
 
-fn stop_reason(s: Option<&str>) -> StopReason {
+pub(crate) fn stop_reason(s: Option<&str>) -> StopReason {
     match s {
         Some("end_turn") | Some("stop_sequence") => StopReason::EndTurn,
         Some("max_tokens") => StopReason::MaxTokens,
@@ -172,177 +182,71 @@ fn stop_reason(s: Option<&str>) -> StopReason {
     }
 }
 
+impl AnthropicProvider {
+    /// POST a Messages request. A 400 that names a sampling parameter the
+    /// body carries is retried once without sampling parameters (GW-22
+    /// safety net for model ids the version rule cannot read).
+    async fn post(&self, mut body: Value) -> ProviderResult<reqwest::Response> {
+        let send = |b: &Value| {
+            http::send(
+                KIND,
+                self.req(
+                    self.client
+                        .post(format!("{}/v1/messages", self.base_url))
+                        .json(b),
+                ),
+            )
+        };
+        match send(&body).await {
+            Err(e) if sampling::names_rejected_sampling(&e, &body) => {
+                tracing::info!(
+                    model = body["model"].as_str().unwrap_or_default(),
+                    "model rejected sampling parameters; retrying without them"
+                );
+                sampling::strip(&mut body);
+                send(&body).await
+            }
+            other => other,
+        }
+    }
+}
+
 #[async_trait]
 impl ModelProvider for AnthropicProvider {
     async fn list_models(&self) -> ProviderResult<Vec<ModelInfo>> {
         let v = http::json(
+            KIND,
             self.req(
                 self.client
                     .get(format!("{}/v1/models?limit=1000", self.base_url)),
             ),
         )
         .await?;
+        if let Some(parsed) = profiles::parse_models(KIND, &v) {
+            return parsed;
+        }
         Ok(Self::parse_models(&v))
     }
 
     async fn chat(&self, req: &ChatRequest) -> ProviderResult<ChatResponse> {
-        let v = http::json(
-            self.req(
-                self.client
-                    .post(format!("{}/v1/messages", self.base_url))
-                    .json(&Self::encode(req, false)),
-            ),
-        )
-        .await?;
+        let resp = self.post(Self::encode(req, false)).await?;
+        let v: Value = resp
+            .json()
+            .await
+            .map_err(|e| ProviderError::Decode(e.to_string()))?;
         Self::decode(&v)
     }
 
     async fn chat_stream(&self, req: &ChatRequest) -> ProviderResult<EventStream> {
-        let resp = http::send(
-            self.req(
-                self.client
-                    .post(format!("{}/v1/messages", self.base_url))
-                    .json(&Self::encode(req, true)),
-            ),
-        )
-        .await?;
-        let mut acc = Accumulator::new(req.model.clone());
-        Ok(sse_events(resp.bytes_stream())
-            .map(move |ev| match ev {
-                Err(e) => vec![Err(e)],
-                Ok(ev) => acc.feed(&ev.data),
-            })
-            .flat_map(futures::stream::iter)
-            .boxed())
-    }
-}
-
-enum Block {
-    Text(String),
-    Tool {
-        id: String,
-        name: String,
-        json: String,
-    },
-}
-
-struct Accumulator {
-    model: String,
-    blocks: Vec<Block>,
-    usage: Usage,
-    stop: StopReason,
-    done: bool,
-}
-
-impl Accumulator {
-    fn new(model: String) -> Self {
-        Self {
-            model,
-            blocks: vec![],
-            usage: Usage::default(),
-            stop: StopReason::Other,
-            done: false,
-        }
+        let resp = self.post(Self::encode(req, true)).await?;
+        Ok(crate::sse::drive(
+            resp.bytes_stream(),
+            Accumulator::new(req.model.clone()),
+        ))
     }
 
-    fn feed(&mut self, data: &str) -> Vec<ProviderResult<StreamEvent>> {
-        if self.done {
-            return vec![];
-        }
-        let v: Value = match serde_json::from_str(data) {
-            Ok(v) => v,
-            Err(e) => return vec![Err(ProviderError::Decode(format!("stream event: {e}")))],
-        };
-        match v["type"].as_str().unwrap_or_default() {
-            "message_start" => {
-                if let Some(m) = v["message"]["model"].as_str() {
-                    self.model = m.to_string();
-                }
-                self.usage.input_tokens = v["message"]["usage"]["input_tokens"]
-                    .as_u64()
-                    .map(|n| n as u32);
-            }
-            "content_block_start" => {
-                let b = &v["content_block"];
-                self.blocks.push(match b["type"].as_str() {
-                    Some("tool_use") => Block::Tool {
-                        id: b["id"].as_str().unwrap_or_default().into(),
-                        name: b["name"].as_str().unwrap_or_default().into(),
-                        json: String::new(),
-                    },
-                    _ => Block::Text(String::new()),
-                });
-            }
-            "content_block_delta" => {
-                let d = &v["delta"];
-                match (d["type"].as_str(), self.blocks.last_mut()) {
-                    (Some("text_delta"), Some(Block::Text(t))) => {
-                        let s = d["text"].as_str().unwrap_or_default();
-                        t.push_str(s);
-                        return vec![Ok(StreamEvent::TextDelta {
-                            text: s.to_string(),
-                        })];
-                    }
-                    (Some("input_json_delta"), Some(Block::Tool { json, .. })) => {
-                        json.push_str(d["partial_json"].as_str().unwrap_or_default())
-                    }
-                    _ => {}
-                }
-            }
-            "message_delta" => {
-                self.stop = stop_reason(v["delta"]["stop_reason"].as_str());
-                if let Some(n) = v["usage"]["output_tokens"].as_u64() {
-                    self.usage.output_tokens = Some(n as u32);
-                }
-            }
-            "message_stop" => {
-                self.done = true;
-                let content = self
-                    .blocks
-                    .drain(..)
-                    .filter_map(|b| match b {
-                        Block::Text(t) if t.is_empty() => None,
-                        Block::Text(text) => Some(ContentPart::Text { text }),
-                        Block::Tool { id, name, json } => Some(ContentPart::ToolCall {
-                            id,
-                            name,
-                            arguments: if json.is_empty() {
-                                json!({})
-                            } else {
-                                serde_json::from_str(&json).unwrap_or(json!({"_raw": json}))
-                            },
-                        }),
-                    })
-                    .collect();
-                return vec![Ok(StreamEvent::Completed {
-                    response: ChatResponse {
-                        model: self.model.clone(),
-                        message: Message {
-                            role: Role::Assistant,
-                            content,
-                        },
-                        stop_reason: self.stop,
-                        usage: self.usage,
-                    },
-                })];
-            }
-            "error" => {
-                self.done = true;
-                let kind = v["error"]["type"].as_str().unwrap_or_default();
-                let status = match kind {
-                    "overloaded_error" => 529,
-                    "rate_limit_error" => 429,
-                    _ => 500,
-                };
-                return vec![Err(ProviderError::from_http(
-                    status,
-                    &v["error"].to_string(),
-                    None,
-                ))];
-            }
-            _ => {}
-        }
-        vec![]
+    async fn authenticated_get(&self, url: &str) -> ProviderResult<Value> {
+        http::json(KIND, self.req(self.client.get(url))).await
     }
 }
 
@@ -381,42 +285,18 @@ mod tests {
         assert_eq!(b["max_tokens"], DEFAULT_MAX_TOKENS);
     }
 
+    /// GW-22: no temperature for models that reject it.
     #[test]
-    fn stream_accumulates_text_and_tool_input() {
-        let mut a = Accumulator::new("m".into());
-        for e in [
-            r#"{"type":"message_start","message":{"model":"claude-x","usage":{"input_tokens":12}}}"#,
-            r#"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
-            r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}"#,
-            r#"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"tu","name":"f","input":{}}}"#,
-            r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"a\":"}}"#,
-            r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"2}"}}"#,
-            r#"{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":7}}"#,
-        ] {
-            a.feed(e);
-        }
-        let out = a.feed(r#"{"type":"message_stop"}"#);
-        let StreamEvent::Completed { response } = out[0].clone().unwrap() else {
-            panic!()
+    fn omits_temperature_for_models_that_reject_it() {
+        let ask = |model: &str| ChatRequest {
+            model: model.into(),
+            messages: vec![Message::user("q")],
+            temperature: Some(0.3),
+            ..Default::default()
         };
-        assert_eq!(response.model, "claude-x");
-        assert_eq!(response.text(), "Hi");
-        assert_eq!(response.tool_calls().next().unwrap().2["a"], 2);
-        assert_eq!(
-            response.usage,
-            Usage {
-                input_tokens: Some(12),
-                output_tokens: Some(7)
-            }
-        );
-    }
-
-    #[test]
-    fn overloaded_stream_error_is_transient() {
-        let mut a = Accumulator::new("m".into());
-        let out = a
-            .feed(r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#);
-        let err = out[0].clone().unwrap_err();
-        assert_eq!(err.class(), crate::error::FailureClass::Transient);
+        let old = AnthropicProvider::encode(&ask("claude-sonnet-4-5-20250929"), false);
+        assert!((old["temperature"].as_f64().unwrap() - 0.3).abs() < 1e-6);
+        let new = AnthropicProvider::encode(&ask("claude-opus-4-7"), false);
+        assert!(new.get("temperature").is_none());
     }
 }

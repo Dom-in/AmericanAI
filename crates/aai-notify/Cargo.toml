@@ -1,0 +1,16 @@
+[package]
+name = "aai-notify"
+description = "AmericanAI OS notification policy: which waiting-on-you items raise a desktop toast, when, how they are worded, and the taskbar badge. Pure policy plus a sink trait; the toast itself comes from the app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

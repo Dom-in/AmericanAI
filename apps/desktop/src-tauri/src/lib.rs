@@ -7,9 +7,11 @@
 mod commands;
 mod error;
 mod events;
+mod gate;
 mod logging;
 mod startup;
 mod state;
+mod updater;
 
 use aai_app::AppCore;
 use state::AppState;
@@ -60,23 +62,24 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     events::forward(app.handle().clone(), &core.bus);
     events::forward_notifications(app.handle().clone(), &core.notifications);
+    events::forward_assistant(app.handle().clone(), &core.assistant);
 
     tauri::async_runtime::block_on(async {
-        if cfg!(debug_assertions) {
-            if let Some(path) = std::env::var_os(MOCK_SCRIPT_ENV).filter(|v| !v.is_empty()) {
-                match std::fs::read_to_string(&path)
-                    .map_err(|e| e.to_string())
-                    .and_then(|t| aai_app::mock_script_from_json(&t).map_err(|e| e.to_string()))
-                {
-                    Ok(steps) => {
-                        tracing::warn!(
-                            steps = steps.len(),
-                            "mock accounts will answer from a script (development only)"
-                        );
-                        core.install_scripted_mock(steps).await;
-                    }
-                    Err(e) => tracing::error!(error = %e, "the mock script could not be loaded"),
+        if cfg!(debug_assertions)
+            && let Some(path) = std::env::var_os(MOCK_SCRIPT_ENV).filter(|v| !v.is_empty())
+        {
+            match std::fs::read_to_string(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|t| aai_app::mock_script_from_json(&t).map_err(|e| e.to_string()))
+            {
+                Ok(steps) => {
+                    tracing::warn!(
+                        steps = steps.len(),
+                        "mock accounts will answer from a script (development only)"
+                    );
+                    core.install_scripted_mock(steps).await;
                 }
+                Err(e) => tracing::error!(error = %e, "the mock script could not be loaded"),
             }
         }
         // Runs that were mid-work when the application last stopped are
@@ -96,7 +99,31 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 tracing::error!(error = %e, "startup recovery failed; interrupted runs were not resumed")
             }
         }
-        core.spawn_resource_watch(RESOURCE_WATCH);
+    });
+    // Automations start after interrupted work is reconciled, so a run they
+    // trigger never races startup recovery.
+    let automation = match tauri::async_runtime::block_on(core.start_automation()) {
+        Ok(handle) => {
+            let r = handle.recovery();
+            tracing::info!(
+                requeued = r.requeued.len(),
+                needs_verification = r.needs_verification.len(),
+                failed = r.failed.len(),
+                "automation engine started"
+            );
+            Some(handle)
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "the automation engine could not start; automations will not run this session");
+            None
+        }
+    };
+    // Every background tick (resource watch, housekeeping, ...): see aai_app::background.
+    tauri::async_runtime::block_on(async {
+        core.spawn_background(aai_app::background::BackgroundConfig {
+            resource_watch: RESOURCE_WATCH,
+            ..Default::default()
+        })
     });
     let owner = tauri::async_runtime::block_on(async {
         let owner = state::OwnerSession::start(&core).await;
@@ -105,21 +132,23 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         owner
     });
 
+    owner.attach(app.handle().clone());
     app.manage(log_guard);
     app.manage(AppState {
         core,
         data_dir,
         log_dir,
         owner,
+        automation: tokio::sync::Mutex::new(automation),
+        bundle_plans: tokio::sync::Mutex::default(),
     });
     tracing::info!("backend initialised");
     Ok(())
 }
 
 pub fn run() {
-    let result = tauri::Builder::default()
-        .setup(setup)
-        .invoke_handler(tauri::generate_handler![
+    let handler: Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync> =
+        Box::new(tauri::generate_handler![
             commands::accounts::provider_catalog,
             commands::accounts::accounts_list,
             commands::accounts::account_add,
@@ -144,6 +173,10 @@ pub fn run() {
             commands::usage::usage_breakdown,
             commands::usage::usage_timeseries,
             commands::activity::activity_list,
+            commands::resources::resources_overview,
+            commands::resources::fallback_order_set,
+            commands::resources::routing_preview,
+            commands::search::global_search,
             commands::settings::settings_get,
             commands::settings::settings_set,
             commands::system::emergency_stop_get,
@@ -194,6 +227,47 @@ pub fn run() {
             commands::reviews::reviews_pending,
             commands::reviews::review_complete,
             commands::reviews::review_send_back,
+            commands::learning::employee_lessons,
+            commands::learning::employee_review_stats,
+            commands::learning::lesson_delete,
+            commands::learning::learning_set_enabled,
+            commands::automations::automation_templates,
+            commands::automations::automations_list,
+            commands::automations::automation_create,
+            commands::automations::automation_set_enabled,
+            commands::automations::automation_delete,
+            commands::automations::automation_run_now,
+            commands::automations::automation_runs,
+            commands::automations::automation_run_get,
+            commands::automations::automation_approvals,
+            commands::automations::automation_decide,
+            commands::automations::automation_cancel_run,
+            commands::automations::automation_resolve,
+            commands::extensions::mcp_servers,
+            commands::extensions::mcp_server_add,
+            commands::extensions::mcp_approve_launch,
+            commands::extensions::mcp_refresh_tools,
+            commands::extensions::mcp_set_tool,
+            commands::extensions::mcp_update_server,
+            commands::extensions::mcp_server_remove,
+            commands::extensions::mcp_approve_for_employees,
+            commands::extensions::mcp_revoke_for_employees,
+            commands::extensions::skill_packages,
+            commands::extensions::skill_package_set_enabled,
+            commands::extensions::extension_grants,
+            commands::extensions::extension_grant_set,
+            commands::extensions::mcp_set_tool_approval,
+            commands::extensions::skill_review,
+            commands::extensions::skill_stage,
+            commands::extensions::skill_approve,
+            commands::extensions::skill_reject,
+            commands::extensions::skill_uninstall,
+            commands::extensions::skill_assign,
+            commands::extensions::skill_unassign,
+            commands::team::company_work_state,
+            commands::team::company_work_start,
+            commands::team::company_work_stop,
+            commands::team::tasks_completed_since,
             commands::projects::projects_list,
             commands::projects::project_get,
             commands::projects::project_create,
@@ -207,20 +281,258 @@ pub fn run() {
             commands::planning::plan_retry,
             commands::planning::plan_approve,
             commands::planning::plan_reject,
+            commands::assistant::assistant_conversation,
+            commands::assistant::assistant_delegations,
+            commands::assistant::assistant_proposals,
+            commands::assistant::assistant_send,
+            commands::assistant::assistant_set_pause,
+            commands::assistant::assistant_confirm_proposal,
+            commands::assistant::assistant_dismiss_proposal,
+            commands::assistant::assistant_today,
             commands::audit::audit_list,
             commands::audit::audit_integrity,
             commands::audit::audit_verify,
+            commands::backups::backup_status,
+            commands::backups::backups_list,
+            commands::backups::backup_history,
+            commands::backups::backup_create,
+            commands::backups::backup_cancel,
+            commands::backups::backup_export,
+            commands::backups::restore_plan,
+            commands::backups::restore_stage,
+            commands::backups::restore_cancel_staged,
+            commands::backups::restore_discard_previous,
+            commands::backups::restore_restart,
+            commands::reports::report_build,
+            commands::session::session_state,
+            commands::session::session_unlock,
+            commands::session::session_recover,
+            commands::session::session_lock,
+            commands::session::session_reauthenticate,
+            commands::session::lock_enable,
+            commands::session::lock_disable,
             commands::notifications::notifications_list,
             commands::notifications::notifications_unread_count,
             commands::notifications::notification_mark_read,
             commands::notifications::notifications_mark_all_read,
-        ])
-        .run(tauri::generate_context!());
-    if let Err(e) = result {
-        tracing::error!(error = %e, "AmericanAI stopped with an error");
-        eprintln!("AmericanAI could not start: {e}");
-        std::process::exit(1);
-    }
+            commands::updates::update_status,
+            commands::updates::update_check,
+            commands::updates::update_download,
+            commands::updates::update_install,
+            // Integration (INTEGRATION_PLAN.md §3), in commands.list order.
+            commands::model_catalog::catalog_search,
+            commands::model_catalog::catalog_get,
+            commands::model_catalog::catalog_listing_status,
+            commands::model_catalog::catalog_refresh,
+            commands::model_catalog::catalog_add_manual,
+            commands::model_catalog::catalog_edit,
+            commands::model_catalog::catalog_reset_capability,
+            commands::model_catalog::catalog_remove_manual,
+            commands::model_catalog::catalog_set_settings,
+            commands::model_catalog::catalog_set_price,
+            commands::model_catalog::catalog_set_tier,
+            commands::ext_agents::ext_agents_list,
+            commands::ext_agents::ext_agent_save,
+            commands::ext_agents::ext_agent_set_enabled,
+            commands::ext_agents::ext_agent_remove,
+            commands::ext_agents::ext_agent_status,
+            commands::ext_agents::ext_agent_open_login,
+            commands::ext_agents::ext_agent_approvals,
+            commands::ext_agents::ext_agent_decide,
+            commands::staffing::staffing_get_chain,
+            commands::staffing::staffing_save_chain,
+            commands::staffing::staffing_propose_chain,
+            commands::staffing::staffing_check_chain,
+            commands::staffing::staffing_model_options,
+            commands::staffing::staffing_chain_history,
+            commands::staffing::staffing_revert_chain,
+            commands::staffing::staffing_eligibility,
+            commands::staffing::staffing_list_tiers,
+            commands::staffing::staffing_set_tier,
+            commands::staffing::staffing_tier_history,
+            commands::staffing::staffing_suggest_tiers,
+            commands::staffing::staffing_get_requirements,
+            commands::staffing::staffing_set_requirements,
+            commands::staffing::staffing_get_family_hints,
+            commands::staffing::staffing_set_family_hints,
+            commands::staffing::staffing_get_suggest_rules,
+            commands::staffing::staffing_set_suggest_rules,
+            commands::staffing::staffing_grant_override,
+            commands::staffing::staffing_revoke_override,
+            commands::staffing::staffing_list_overrides,
+            commands::staffing::staffing_connected_pool,
+            commands::staffing::staffing_check_draft_chain,
+            commands::staffing::staffing_propose_draft_chain,
+            commands::staffing::staffing_get_boss_setup,
+            commands::staffing::staffing_set_boss_setup,
+            commands::staffing::staffing_list_boss_proposals,
+            commands::staffing::staffing_decide_boss_proposal,
+            commands::staffing::staffing_reset_boss_retries,
+            commands::staffing::company_create_with_boss,
+            commands::router::router_fallback_status,
+            commands::router::router_breakers,
+            commands::router::router_default_chain_get,
+            commands::router::router_default_chain_set,
+            commands::jobs::job_profiles_list,
+            commands::jobs::job_profile_get,
+            commands::jobs::job_profile_check,
+            commands::jobs::job_profile_create,
+            commands::jobs::job_profile_clone,
+            commands::jobs::job_profile_update,
+            commands::jobs::job_profile_delete,
+            commands::jobs::job_known_tools,
+            commands::jobs::job_hire_models,
+            commands::jobs::job_hire_preview,
+            commands::jobs::job_hire_confirm,
+            commands::jobs::job_hire_proposals_list,
+            commands::jobs::job_hire_proposal_decide,
+            commands::git::git_accounts_list,
+            commands::git::git_connect_repository,
+            commands::repo_sync::repo_sync_list,
+            commands::repo_sync::repo_sync_remote_branches,
+            commands::repo_sync::repo_sync_work_branch_preview,
+            commands::repo_sync::repo_sync_settings_set,
+            commands::repo_sync::repo_sync_confirm_retarget,
+            commands::repo_sync::repo_sync_agent_branches,
+            commands::repo_sync::repo_sync_stale_branches,
+            commands::repo_sync::repo_sync_preview,
+            commands::repo_sync::repo_sync_now,
+            commands::repo_sync::repo_sync_history,
+            commands::repo_sync::repo_sync_assign_branch,
+            commands::repo_sync::repo_sync_release_branch,
+            commands::ci_watch::ci_watch_status,
+            commands::ci_watch::ci_watch_pr_status,
+            commands::ci_watch::ci_watch_settings_get,
+            commands::ci_watch::ci_watch_settings_set,
+            commands::project_setup::project_setup_get,
+            commands::project_setup::project_setup_detect,
+            commands::project_setup::project_plan_save,
+            commands::project_setup::project_plan_reset,
+            commands::project_setup::project_build_settings_set,
+            commands::project_setup::project_prereqs_check,
+            commands::project_setup::project_preview_rules,
+            commands::prereqs::prereqs_list_missing,
+            commands::prereqs::prereqs_request_install,
+            commands::prereqs::prereqs_install_status,
+            commands::prereqs::prereqs_cancel_install,
+            commands::prereqs::prereqs_dismiss,
+            commands::prereqs::prereqs_list_assignees,
+            commands::prereqs::prereqs_open_download_page,
+            commands::budget::budget_caps,
+            commands::budget::budget_status,
+            commands::budget::budget_set_cap,
+            commands::budget::budget_remove_cap,
+            commands::budget::budget_set_allow_unpriced,
+            commands::budget::budget_incidents,
+            commands::budget::budget_resolve_incident,
+            commands::grants::grants_list,
+            commands::grants::grant_allow_for_run,
+            commands::grants::grant_create_standing,
+            commands::grants::grant_revoke,
+            commands::grants::grant_set_forbid_standing,
+            commands::grants::grants_hard_refused,
+            commands::pauses::org_pause,
+            commands::pauses::org_resume,
+            commands::pauses::org_active_pauses,
+            commands::pauses::org_paused_employees,
+            commands::pauses::org_pause_history,
+            commands::pauses::employee_wake_rules,
+            commands::pauses::employee_wake_rules_set,
+            commands::pauses::company_quiet_thresholds,
+            commands::pauses::company_quiet_thresholds_set,
+            commands::automations::automation_health_summary,
+            commands::automations::automation_health,
+            commands::automations::automation_incidents,
+            commands::automations::automation_acknowledge_incident,
+            commands::automations::automation_company_model_cap,
+            commands::automations::automation_company_model_cap_set,
+            commands::skill_proposals::skill_proposals_list,
+            commands::skill_proposals::skill_proposal_get,
+            commands::skill_proposals::skill_proposal_edit,
+            commands::skill_proposals::skill_proposal_approve,
+            commands::skill_proposals::skill_proposal_reject,
+            commands::skill_proposals::skill_save_run,
+            commands::skill_proposals::skill_curator_plan,
+            commands::skill_proposals::skill_curator_apply,
+            commands::skill_proposals::skill_upkeep,
+            commands::skill_proposals::skill_requirements,
+            commands::assistant::assistant_delegation_history,
+            commands::assistant::assistant_clarifications,
+            commands::assistant::assistant_choose_company,
+            commands::assistant::assistant_dismiss_clarification,
+            commands::assistant::assistant_review_company,
+            commands::assistant::assistant_staff_proposals,
+            commands::assistant::assistant_accept_staff_proposal,
+            commands::assistant::assistant_reject_staff_proposal,
+            commands::checkup::checkup_run,
+            commands::checkup::checkup_apply_fix,
+            commands::undo::undo_recent_runs,
+            commands::undo::undo_changes,
+            commands::undo::undo_restore_run,
+            commands::undo::undo_restore_file,
+            commands::undo::undo_set_kept,
+            commands::bundle::bundle_export,
+            commands::bundle::bundle_preview,
+            commands::bundle::bundle_set_value,
+            commands::bundle::bundle_exclude,
+            commands::bundle::bundle_rename,
+            commands::bundle::bundle_apply,
+            commands::digest::digest_needs_attention,
+            commands::digest::digest_badges,
+            commands::digest::digest_today,
+            commands::runs::run_report,
+            commands::notify::notify_prefs_get,
+            commands::notify::notify_prefs_set,
+            commands::notify::notify_focus,
+            commands::ownerlink::ownerlink_status,
+            commands::ownerlink::ownerlink_setup,
+            commands::ownerlink::ownerlink_pair,
+            commands::ownerlink::ownerlink_cancel_pairing,
+            commands::ownerlink::ownerlink_unpair,
+            commands::ownerlink::ownerlink_pause,
+            commands::ownerlink::ownerlink_resume,
+            commands::ownerlink::ownerlink_test,
+            commands::ownerlink::ownerlink_disable,
+            commands::ownerlink::ownerlink_events,
+        ]);
+    let result = tauri::Builder::default()
+        // Signed self-update; off until tauri.conf.json carries a key and endpoint (updater.rs).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::UpdaterState::default())
+        .setup(setup)
+        .invoke_handler(move |invoke| {
+            // The lock gate runs before any handler (see gate.rs). It also
+            // refuses once the session has expired (OwnerSession::admits).
+            let command = invoke.message.command();
+            if !gate::allowed_while_locked(command)
+                && let Some(state) = invoke.message.webview().try_state::<AppState>()
+                && !state.owner.admits(command)
+            {
+                invoke.resolver.reject(state::locked_error());
+                return true;
+            }
+            handler(invoke)
+        })
+        .build(tauri::generate_context!());
+    let app = match result {
+        Ok(app) => app,
+        Err(e) => {
+            tracing::error!(error = %e, "AmericanAI stopped with an error");
+            eprintln!("AmericanAI could not start: {e}");
+            std::process::exit(1);
+        }
+    };
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event
+            && let Some(state) = handle.try_state::<AppState>()
+        {
+            tauri::async_runtime::block_on(async {
+                state.stop_automation().await;
+                // MCP server programs started this session end with the app.
+                state.core.shutdown_mcp().await;
+            });
+        }
+    });
 }
 
 #[cfg(test)]
@@ -265,6 +577,86 @@ mod tests {
             listed.len(),
             "every registered command must be in commands.list"
         );
+    }
+
+    #[test]
+    fn frontend_assistant_commands_match_the_command_list() {
+        // The assistant screen lists every command it calls; each must be
+        // granted. (Other screens may call further `assistant_*` commands.)
+        let listed: std::collections::BTreeSet<&str> = include_str!("../commands.list")
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.starts_with("assistant_"))
+            .collect();
+        let ts = include_str!("../../src/lib/api-assistant.ts");
+        let frontend: std::collections::BTreeSet<&str> = ts
+            .split("export const ASSISTANT_COMMANDS = [")
+            .nth(1)
+            .expect("ASSISTANT_COMMANDS")
+            .split("] as const")
+            .next()
+            .unwrap()
+            .split(',')
+            .map(|s| s.trim().trim_matches('"'))
+            .filter(|s| !s.is_empty())
+            .collect();
+        assert!(frontend.len() >= 8, "{frontend:?}");
+        let missing: Vec<_> = frontend.difference(&listed).collect();
+        assert!(missing.is_empty(), "not in commands.list: {missing:?}");
+        // The webview event the screen listens to is the one forwarded.
+        assert!(ts.contains(&format!("\"{}\"", crate::events::ASSISTANT_MESSAGE)));
+    }
+
+    #[test]
+    fn assistant_wire_shapes_match_the_frontend() {
+        use aai_assistant::{DelegationOutcome, LinkKind, MessageKind, TurnAction};
+        let ts = include_str!("../../src/lib/api-assistant.ts");
+        let word = |v: serde_json::Value| v.as_str().unwrap().to_string();
+        for v in [
+            DelegationOutcome::Completed,
+            DelegationOutcome::Failed,
+            DelegationOutcome::Cancelled,
+            DelegationOutcome::Rejected,
+            DelegationOutcome::Applied,
+            DelegationOutcome::Removed,
+        ] {
+            let w = word(serde_json::to_value(v).unwrap());
+            assert!(
+                ts.contains(&format!("\"{w}\"")),
+                "DelegationOutcome {w} missing in api-assistant.ts"
+            );
+        }
+        for v in [
+            MessageKind::Owner,
+            MessageKind::Confirmation,
+            MessageKind::Report,
+            MessageKind::Answer,
+            MessageKind::Clarify,
+            MessageKind::Proposal,
+            MessageKind::Refusal,
+            MessageKind::Notice,
+        ] {
+            let w = word(serde_json::to_value(v).unwrap());
+            assert!(ts.contains(&format!("\"{w}\"")), "MessageKind {w} missing");
+        }
+        for v in [
+            LinkKind::Task,
+            LinkKind::Project,
+            LinkKind::PlanSession,
+            LinkKind::Company,
+            LinkKind::Proposal,
+            LinkKind::File,
+            LinkKind::Commit,
+            LinkKind::PullRequest,
+            LinkKind::Url,
+            LinkKind::Run,
+        ] {
+            let w = word(serde_json::to_value(v).unwrap());
+            assert!(ts.contains(&format!("\"{w}\"")), "LinkKind {w} missing");
+        }
+        let tagged = serde_json::to_value(TurnAction::Clarified).unwrap();
+        assert_eq!(tagged, serde_json::json!({ "type": "clarified" }));
+        assert!(ts.contains("{ type: \"clarified\" }"));
     }
 
     /// `EVENT_KINDS` in the frontend's api.ts must list exactly the variants of

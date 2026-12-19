@@ -24,7 +24,8 @@ struct Harness {
 
 fn test_config() -> McpConfig {
     McpConfig {
-        probe_timeout: Duration::from_millis(800),
+        // Generous, so a slow-starting test server is not taken for a legacy one.
+        probe_timeout: Duration::from_secs(5),
         request_timeout: Duration::from_secs(10),
         call_timeout: Duration::from_secs(10),
         backoff_base: Duration::from_millis(600),
@@ -208,7 +209,7 @@ async fn approved_tools_are_exposed_namespaced_and_sanitised() {
     assert!(
         specs[0]
             .description
-            .starts_with("[External tool from MCP server \"My Tools (local)\".")
+            .starts_with("[MCP \"My Tools (local)\"; unverified third-party text] ")
     );
     assert!(specs[0].description.ends_with("Echo the text back."));
     assert_eq!(specs[0].input_schema["required"], json!(["text"]));

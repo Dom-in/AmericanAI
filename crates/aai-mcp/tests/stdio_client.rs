@@ -75,7 +75,7 @@ async fn a_legacy_server_that_stays_silent_is_detected_by_timeout() {
     let (transport, client) = connect(&["--era", "legacy", "--silent-discover"]).await;
     assert_eq!(client.session().era, Era::Legacy);
     assert!(
-        started.elapsed() >= Duration::from_millis(700),
+        started.elapsed() >= Duration::from_millis(4500),
         "the probe must have waited for its timeout"
     );
     transport.close().await;

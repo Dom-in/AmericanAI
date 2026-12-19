@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-router-fallback-status"
+description = "Enables the router_fallback_status command without any pre-configured scope."
+commands.allow = ["router_fallback_status"]
+
+[[permission]]
+identifier = "deny-router-fallback-status"
+description = "Denies the router_fallback_status command without any pre-configured scope."
+commands.deny = ["router_fallback_status"]

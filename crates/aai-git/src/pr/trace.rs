@@ -106,7 +106,7 @@ impl TraceStore {
         branch: &str,
         commit: &str,
     ) -> Result<(), StorageError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         let now = ts(aai_core::now());
         sqlx::query("INSERT INTO git_trace (id, repository_id, branch, created_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT (repository_id, branch) DO NOTHING")
             .bind(TraceId::new().to_string())

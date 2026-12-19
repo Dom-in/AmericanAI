@@ -1,0 +1,102 @@
+/**
+ * Importing a company setup from a bundle file (aai-bundle plan.rs,
+ * permissions.rs, import/apply.rs; src-tauri commands/bundle.rs). Same
+ * mirroring rules as `api.ts`.
+ *
+ * Import is two steps: `bundle_preview` reads the file and returns a plan the
+ * backend keeps; the screen adjusts it by `plan_id` and `bundle_apply` creates
+ * the company. Everything imported starts paused, disabled or offline.
+ */
+import { call, type Uuid } from "./api";
+
+/** `ItemKind`. */
+export type BundleItemKind = "company" | "department" | "employee" | "skill" | "automation" | "mcp_server";
+
+/** `PlannedAction` (serde tag "action", content "reason"). */
+export type PlannedAction =
+  | { action: "create" }
+  | { action: "create_offline" }
+  | { action: "assign_inactive" }
+  | { action: "create_paused" }
+  | { action: "create_unapproved" }
+  | { action: "skip"; reason: string };
+
+/** `PlanItem`. */
+export interface BundlePlanItem {
+  /** Bundle key; for skills `package/skill@scope`. */
+  key: string;
+  kind: BundleItemKind;
+  label: string;
+  action: PlannedAction;
+}
+
+/** `PermissionChange`: a setting looser than this installation's defaults. */
+export interface PermissionChange {
+  id: string;
+  subject: string;
+  subject_label: string;
+  setting: string;
+  requested: string;
+  default: string;
+  accepted: boolean;
+}
+
+/** `TextOrigin`: where a piece of text in the plan came from. */
+export type TextOrigin = "bundle";
+
+/**
+ * `EmployeeInstructions`: an imported employee's standing instructions,
+ * exactly as the bundle states them. Untrusted: show as plain text only.
+ */
+export interface EmployeeInstructions {
+  key: string;
+  name: string;
+  title: string;
+  origin: TextOrigin;
+  description: string;
+  responsibilities: string[];
+  communication_style: string;
+  traits: string[];
+}
+
+/** `ImportPlan` as serialised (the bundle itself and supplied values stay in the backend). */
+export interface ImportPlan {
+  company_name: string;
+  items: BundlePlanItem[];
+  permission_changes: PermissionChange[];
+  /** Plain-language warnings from the backend, shown as written. */
+  warnings: string[];
+  employee_instructions: EmployeeInstructions[];
+  /** The bundle carried an integrity digest, and it matched. */
+  integrity_verified: boolean;
+  /** Keys the owner left out. */
+  excluded: string[];
+}
+
+/** src-tauri `PlanView`. */
+export interface PlanView {
+  plan_id: number;
+  plan: ImportPlan;
+}
+
+/** `ImportReport`. Maps are bundle key -> new id. */
+export interface ImportReport {
+  company_id: Uuid;
+  departments: Record<string, Uuid>;
+  employees: Record<string, Uuid>;
+  automations: Record<string, Uuid>;
+  mcp_servers: Record<string, Uuid>;
+  skills_assigned: number;
+  skipped: string[];
+  applied_by: Uuid;
+}
+
+export const bundleApi = {
+  /** Reads and checks the file; writes nothing. */
+  preview: (json: string) => call<PlanView>("bundle_preview", { json }),
+  /** Leaves out an automation or MCP server. */
+  exclude: (planId: number, key: string) => call<PlanView>("bundle_exclude", { planId, key }),
+  rename: (planId: number, name: string) => call<PlanView>("bundle_rename", { planId, name }),
+  /** Creates the company. The plan is used up either way. */
+  apply: (planId: number) => call<ImportReport>("bundle_apply", { planId }),
+};

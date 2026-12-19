@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-cancel-run"
+description = "Enables the automation_cancel_run command without any pre-configured scope."
+commands.allow = ["automation_cancel_run"]
+
+[[permission]]
+identifier = "deny-automation-cancel-run"
+description = "Denies the automation_cancel_run command without any pre-configured scope."
+commands.deny = ["automation_cancel_run"]

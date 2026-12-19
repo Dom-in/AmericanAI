@@ -16,7 +16,7 @@ use crate::model::{
 };
 use serde_json::json;
 
-fn validate_scope(scope: &Scope) -> SkillResult<()> {
+pub(crate) fn validate_scope(scope: &Scope) -> SkillResult<()> {
     let id = scope.id();
     if !matches!(scope, Scope::Global)
         && (id.trim().is_empty() || id.len() > 200 || id.chars().any(char::is_control))
@@ -31,7 +31,7 @@ fn validate_scope(scope: &Scope) -> SkillResult<()> {
 
 impl SkillService {
     /// Check that a skill belongs to the approved, installed version of its package.
-    async fn require_installed_skill(&self, skill: &SkillRef) -> SkillResult<()> {
+    pub(crate) async fn require_installed_skill(&self, skill: &SkillRef) -> SkillResult<()> {
         let package = self.package_row(&skill.package_id).await?;
         let Some(active) = package.active_version else {
             return Err(SkillError::NotAvailable(format!(

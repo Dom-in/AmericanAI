@@ -54,6 +54,9 @@ impl WorkflowTemplate {
 fn template(key: &str, category: &str, description: &str, spec: WorkflowSpec) -> WorkflowTemplate {
     let mut spec = spec;
     spec.description = description.to_string();
+    // A template is never live on arrival: whoever adds it switches it on
+    // after looking at it.
+    spec.enabled = false;
     WorkflowTemplate {
         key: key.to_string(),
         name: spec.name.clone(),
@@ -271,9 +274,11 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
             .risk(RiskLevel::Medium),
         ActionSpec::new("notify.owner", "Send a notification to the company owner.")
             .title("Notify the owner")
+            .uses_model(false)
             .schema(json!({"type": "object", "required": ["title"], "properties": {"title": text(), "body": {"type": ["string", "null"]}, "report_id": {"type": ["string", "null"]}}})),
         ActionSpec::new("notify.role", "Send a notification to whoever holds a role (e.g. development_manager).")
             .title("Notify a role")
+            .uses_model(false)
             .schema(json!({
                 "type": "object",
                 "required": ["role", "title"],
@@ -285,6 +290,7 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
             .idempotent(true),
         ActionSpec::new("task.create", "Create a task. Returns {task_id}.")
             .title("Create a task")
+            .uses_model(false)
             .schema(json!({
                 "type": "object",
                 "required": ["title"],
@@ -293,6 +299,7 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
             .risk(RiskLevel::Medium),
         ActionSpec::new("employee.assign", "Assign an employee to a task.")
             .title("Assign an employee")
+            .uses_model(false)
             .schema(json!({"type": "object", "required": ["task_id"], "properties": {"task_id": text(), "employee_id": text(), "strategy": text()}}))
             .risk(RiskLevel::Medium)
             .idempotent(true),
@@ -306,11 +313,13 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
             .risk(RiskLevel::Medium),
         ActionSpec::new("tasks.resume_eligible", "Resume tasks that were waiting for a device. Returns {resumed}.")
             .title("Resume eligible tasks")
+            .uses_model(false)
             .schema(json!({"type": "object", "required": ["device_id"], "properties": {"device_id": text()}}))
             .risk(RiskLevel::Medium)
             .idempotent(true),
         ActionSpec::new("tasks.retry_queued", "Retry work queued for lack of an available model. Returns {retried}.")
             .title("Retry queued work")
+            .uses_model(false)
             .schema(json!({"type": "object", "properties": {"account_id": {"type": ["string", "null"]}}}))
             .risk(RiskLevel::Medium)
             .idempotent(true),
@@ -318,91 +327,5 @@ pub fn suggested_actions() -> Vec<ActionSpec> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::action::ActionCatalog;
-    use crate::validate::{Severity, is_acceptable, validate};
-
-    fn full_catalog() -> ActionCatalog {
-        let c = ActionCatalog::new();
-        for a in suggested_actions() {
-            c.register(a);
-        }
-        c
-    }
-
-    #[test]
-    fn the_brief_is_covered_and_keys_are_unique() {
-        let keys: Vec<String> = all().into_iter().map(|t| t.key).collect();
-        assert_eq!(
-            keys,
-            [
-                "morning-industry-research",
-                "evening-project-report",
-                "github-issue-to-task",
-                "pr-opened-request-review",
-                "build-failed-notify-manager",
-                "computer-reconnected-resume-tasks",
-                "model-available-retry-queued",
-                "project-completed-release-report",
-            ]
-        );
-        assert!(get("github-issue-to-task").is_some());
-        assert!(get("nope").is_none());
-    }
-
-    #[test]
-    fn every_template_is_valid_against_the_suggested_actions() {
-        let catalog = full_catalog();
-        for t in all() {
-            let problems = validate(&t.spec, &catalog);
-            assert!(problems.is_empty(), "{}: {problems:#?}", t.key);
-        }
-    }
-
-    #[test]
-    fn a_missing_action_is_a_clear_validation_error() {
-        let catalog = ActionCatalog::new();
-        for a in suggested_actions()
-            .into_iter()
-            .filter(|a| a.kind != "employee.assign")
-        {
-            catalog.register(a);
-        }
-        let t = get("github-issue-to-task").unwrap();
-        let problems = validate(&t.spec, &catalog);
-        assert!(!is_acceptable(&problems));
-        let errors: Vec<_> = problems
-            .iter()
-            .filter(|p| p.severity == Severity::Error)
-            .collect();
-        assert_eq!(errors.len(), 1);
-        assert_eq!(errors[0].code, "unknown_action");
-        assert_eq!(errors[0].path, "steps[assign].action.kind");
-        assert!(errors[0].message.contains("employee.assign"));
-    }
-
-    #[test]
-    fn required_actions_lists_what_a_template_needs() {
-        let t = get("project-completed-release-report").unwrap();
-        assert_eq!(
-            t.required_actions().into_iter().collect::<Vec<_>>(),
-            ["notify.owner", "report.generate"]
-        );
-        let used: BTreeSet<String> = all().iter().flat_map(|t| t.required_actions()).collect();
-        let suggested: BTreeSet<String> = suggested_actions().into_iter().map(|a| a.kind).collect();
-        assert_eq!(
-            used, suggested,
-            "suggested_actions() must match what the templates use"
-        );
-    }
-
-    #[test]
-    fn templates_survive_a_json_round_trip() {
-        for t in all() {
-            let json = serde_json::to_string(&t).unwrap();
-            let back: WorkflowTemplate = serde_json::from_str(&json).unwrap();
-            assert_eq!(back, t, "{}", t.key);
-        }
-    }
-}
+#[path = "templates_tests.rs"]
+mod tests;

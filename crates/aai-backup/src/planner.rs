@@ -22,6 +22,7 @@ use crate::error::{BackupError, BackupResult};
 use crate::fsutil::{exists, finish_hex};
 use crate::layout::DataLayout;
 use crate::manifest::BackupKind;
+use crate::marker_key::MarkerKey;
 use crate::restore::{
     RestoreDescription, StageInput, StagedRestore, describe_restore, stage_restore,
 };
@@ -37,13 +38,16 @@ pub struct BackupConfig {
     pub limits: Limits,
     /// How long a restore plan's confirmation token stays valid.
     pub plan_ttl: Duration,
+    /// Signs the restore marker written when a restore is staged; the same
+    /// key must be passed to [`crate::apply_staged_at_startup`].
+    pub marker_key: MarkerKey,
 }
 
 impl BackupConfig {
     /// Defaults: safety backups in `<database folder>/safety-backups`,
     /// scratch space in `<database folder>/.aai-backup-work`, plans valid for
     /// fifteen minutes.
-    pub fn new(layout: DataLayout) -> BackupResult<Self> {
+    pub fn new(layout: DataLayout, marker_key: MarkerKey) -> BackupResult<Self> {
         layout.validate()?;
         let db_dir = layout.db_dir()?.to_path_buf();
         Ok(Self {
@@ -51,6 +55,7 @@ impl BackupConfig {
             work_dir: work_dir_for(&db_dir),
             limits: Limits::default(),
             plan_ttl: Duration::minutes(15),
+            marker_key,
             layout,
         })
     }
@@ -218,6 +223,7 @@ impl RestoreManager {
             description: &planned.description,
             passphrase,
             layout,
+            marker_key: &self.config.marker_key,
             safety_backup: safety,
             limits: &self.config.limits,
         };
@@ -265,12 +271,12 @@ impl RestoreManager {
 
     /// The staged restore waiting for the next start, if any.
     pub fn pending_restore(&self) -> BackupResult<Option<PendingRestore>> {
-        read_pending(&self.config.layout.db_path)
+        read_pending(&self.config.layout.db_path, &self.config.marker_key)
     }
 
     /// Drop a staged restore that has not been applied.
     pub fn cancel_staged_restore(&self) -> BackupResult<()> {
-        crate::apply::cancel_staged_restore(&self.config.layout.db_path)
+        crate::apply::cancel_staged_restore(&self.config.layout.db_path, &self.config.marker_key)
     }
 }
 

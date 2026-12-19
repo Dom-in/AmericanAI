@@ -1,14 +1,20 @@
-import { useEffect } from "react";
-import { Route, Routes } from "react-router";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { Route, Routes, useNavigate } from "react-router";
 import { ErrorState } from "@/components/ui";
 import { hasBackend } from "@/lib/api";
-import { useBackendEvents, usePreferences } from "@/lib/queries";
+import { useBackendEvents, useCompanies, usePreferences, useSessionState } from "@/lib/queries";
+import { firstRunDone, shouldShowFirstRun } from "@/features/first-run/gate";
+import { LockScreen } from "./LockScreen";
 import { AppShell } from "./AppShell";
 import { applyAppearance } from "./appearance";
 import { NAV_AREAS } from "./nav";
 import { LIVE_ROUTES } from "./routes";
 import { PlannedPage } from "@/features/planned/PlannedPage";
 import { Monogram, Wordmark } from "@/components/Logo";
+import { t, useLocale } from "@/lib/i18n";
+
+// Shown once, on first launch: loaded only then, so it stays out of the startup bundle.
+const FirstRunScreen = lazy(() => import("@/features/first-run/FirstRunScreen").then((m) => ({ default: m.FirstRunScreen })));
 
 export function App() {
   if (!hasBackend()) return <NoBackend />;
@@ -16,8 +22,19 @@ export function App() {
 }
 
 function ConnectedApp() {
+  // A language change remounts the screens so every text, memoised or not, is read again.
+  const locale = useLocale();
   useBackendEvents();
   const preferences = usePreferences();
+  const session = useSessionState();
+  const companies = useCompanies();
+  const navigate = useNavigate();
+  // Decided once, when the companies first load, so creating a company during setup does not end it.
+  const [firstRun, setFirstRun] = useState<boolean | null>(null);
+  const companyCount = companies.data?.length;
+  useEffect(() => {
+    if (firstRun === null && companyCount !== undefined) setFirstRun(shouldShowFirstRun(firstRunDone(), companyCount));
+  }, [firstRun, companyCount]);
   const theme = preferences.data?.theme;
   const accent = preferences.data?.accent;
 
@@ -31,11 +48,32 @@ function ConnectedApp() {
     return () => media.removeEventListener("change", onChange);
   }, [theme, accent]);
 
+  // While locked the backend refuses everything but signing in; show the lock screen instead of the app.
+  if (session.data?.locked) return <LockScreen key={locale} state={session.data} />;
+
   return (
-    <Routes>
+    <Routes key={locale}>
       <Route element={<AppShell />}>
         {LIVE_ROUTES.map((r) => (
-          <Route key={r.path} path={r.path} element={r.element} />
+          <Route
+            key={r.path}
+            path={r.path}
+            element={
+              // First launch with no company: the home screen is the setup flow until it is finished.
+              r.path === "/" && firstRun ? (
+                <Suspense fallback={null}>
+                  <FirstRunScreen
+                    onFinish={() => {
+                      setFirstRun(false);
+                      void navigate("/");
+                    }}
+                  />
+                </Suspense>
+              ) : (
+                r.element
+              )
+            }
+          />
         ))}
         {NAV_AREAS.filter((a) => a.status === "planned").map((a) => (
           <Route key={a.id} path={a.path} element={<PlannedPage area={a} />} />
@@ -50,7 +88,7 @@ function NotFound() {
   return (
     <div className="page-scroll">
       <div className="page">
-        <ErrorState error={new Error("This address does not match any area of the app.")} title="Page not found" />
+        <ErrorState error={new Error(t("app.notFoundDetail"))} title={t("app.notFound")} />
       </div>
     </div>
   );
@@ -64,9 +102,9 @@ function NoBackend() {
         <Monogram size={28} />
         <Wordmark />
       </div>
-      <h1>This interface runs inside the AmericanAI desktop app</h1>
+      <h1>{t("app.noBackendTitle")}</h1>
       <p className="muted">
-        It has no data of its own. Start the app with <span className="mono">pnpm tauri dev</span> from <span className="mono">apps/desktop</span>.
+        {t("app.noBackendStart")} <span className="mono">pnpm tauri dev</span> {t("app.noBackendFrom")} <span className="mono">apps/desktop</span>.
       </p>
     </div>
   );

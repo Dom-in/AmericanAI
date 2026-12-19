@@ -1,6 +1,7 @@
 //! Per-invocation context handed to the gatekeeper and to tools.
 
 use crate::descriptor::PermissionSet;
+use crate::grants::{Attendance, GrantCheck};
 use crate::workspace::Workspace;
 use aai_core::ApprovalPolicy;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
@@ -14,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 /// The context is built by the runtime from stored state (the employee's
 /// granted permissions, the company's policy). Nothing in it is ever derived
 /// from model output.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ToolContext {
     pub run_id: RunId,
     pub employee_id: EmployeeId,
@@ -32,6 +33,33 @@ pub struct ToolContext {
     pub cancel: CancellationToken,
     /// Optional tighter bound than the tool's declared timeout.
     pub timeout: Option<Duration>,
+    /// Standing and run grants. `None`: no grant ever applies, and the
+    /// approval policy alone decides.
+    pub grants: Option<Arc<dyn GrantCheck>>,
+    /// Whether a person can answer an approval request for this run.
+    pub attendance: Attendance,
+    /// Who delegated this work, nearest first. Empty when not delegated.
+    pub delegated_by: Vec<EmployeeId>,
+}
+
+impl std::fmt::Debug for ToolContext {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ToolContext")
+            .field("run_id", &self.run_id)
+            .field("employee_id", &self.employee_id)
+            .field("task_id", &self.task_id)
+            .field("company_id", &self.company_id)
+            .field("workspace", &self.workspace)
+            .field("permissions", &self.permissions)
+            .field("approval_policy", &self.approval_policy)
+            .field("emergency_stop", &self.emergency_stop)
+            .field("cancel", &self.cancel)
+            .field("timeout", &self.timeout)
+            .field("grants", &self.grants.is_some())
+            .field("attendance", &self.attendance)
+            .field("delegated_by", &self.delegated_by)
+            .finish()
+    }
 }
 
 impl ToolContext {
@@ -48,6 +76,9 @@ impl ToolContext {
             emergency_stop: Arc::new(AtomicBool::new(false)),
             cancel: CancellationToken::new(),
             timeout: None,
+            grants: None,
+            attendance: Attendance::Attended,
+            delegated_by: Vec::new(),
         }
     }
 
@@ -84,6 +115,23 @@ impl ToolContext {
 
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
+        self
+    }
+
+    /// Consult standing and run grants before the approval policy.
+    pub fn with_grants(mut self, grants: Arc<dyn GrantCheck>) -> Self {
+        self.grants = Some(grants);
+        self
+    }
+
+    pub fn with_attendance(mut self, attendance: Attendance) -> Self {
+        self.attendance = attendance;
+        self
+    }
+
+    /// The delegation chain, nearest delegator first.
+    pub fn with_delegated_by(mut self, chain: Vec<EmployeeId>) -> Self {
+        self.delegated_by = chain;
         self
     }
 

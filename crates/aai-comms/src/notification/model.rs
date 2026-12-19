@@ -241,5 +241,31 @@ pub struct NotificationFilter {
     pub account: Option<AccountId>,
     /// Clamped to 1..=500; `0` means 50.
     pub limit: u32,
+    /// Rows to skip. Kept for compatibility: SQLite still reads every
+    /// skipped row, so deep pages get slower. Prefer `after`.
     pub offset: u32,
+    /// Continue after this notification (keyset paging): pass
+    /// [`NotificationCursor::after`] of the last one of the previous page.
+    /// Any `offset` is applied after the cursor.
+    pub after: Option<NotificationCursor>,
+}
+
+/// Where a page of [`NotificationFilter`] results resumes, in the listing
+/// order (unread first, then newest first).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotificationCursor {
+    pub read: bool,
+    pub created_at: DateTime<Utc>,
+    pub id: NotificationId,
+}
+
+impl NotificationCursor {
+    /// The cursor that continues after `n`.
+    pub fn after(n: &Notification) -> Self {
+        Self {
+            read: n.read_at.is_some(),
+            created_at: n.created_at,
+            id: n.id,
+        }
+    }
 }

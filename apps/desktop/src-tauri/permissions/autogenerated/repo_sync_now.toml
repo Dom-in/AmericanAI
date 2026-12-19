@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repo-sync-now"
+description = "Enables the repo_sync_now command without any pre-configured scope."
+commands.allow = ["repo_sync_now"]
+
+[[permission]]
+identifier = "deny-repo-sync-now"
+description = "Denies the repo_sync_now command without any pre-configured scope."
+commands.deny = ["repo_sync_now"]

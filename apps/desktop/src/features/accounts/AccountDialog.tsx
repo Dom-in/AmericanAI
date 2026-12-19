@@ -1,12 +1,16 @@
 import { useMutation } from "@tanstack/react-query";
 import { Info, Lock, Search } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
 import { ProviderMark } from "@/components/domain";
 import { Button, Field, cx } from "@/components/ui";
 import { api, type AccountPatch, type ModelEntry, type NewAccount, type ProviderAccount, type ProviderDescriptor, type ProviderKind } from "@/lib/api";
+import { listingTestBilling, testBillingText } from "@/lib/api-connection";
+import { debouncedAnnouncer, resultCountText } from "@/lib/announce";
 import { parseOptionalNumber } from "@/lib/models";
+import { cycleIndex } from "@/lib/palette";
 import { toast } from "@/lib/toast";
+import { t as tt } from "@/lib/i18n";
 
 interface Props {
   catalog: readonly ProviderDescriptor[];
@@ -32,13 +36,13 @@ type Errors = Partial<Record<keyof FormState, string>>;
 
 export function validateAccountForm(form: FormState, descriptor: ProviderDescriptor, editing: ProviderAccount | null): Errors {
   const errors: Errors = {};
-  if (!form.displayName.trim()) errors.displayName = "Give the account a name.";
-  if (descriptor.requires_api_key && !editing && !form.apiKey.trim()) errors.apiKey = `${descriptor.name} requires an API key.`;
+  if (!form.displayName.trim()) errors.displayName = tt("accounts.nameRequired");
+  if (descriptor.requires_api_key && !editing && !form.apiKey.trim()) errors.apiKey = tt("accounts.requiresKey", { name: descriptor.name });
   const url = form.baseUrl.trim();
-  if (url && !/^https?:\/\/\S+$/i.test(url)) errors.baseUrl = "Enter an http:// or https:// URL.";
-  if (!url && !descriptor.default_base_url && descriptor.protocol !== "mock") errors.baseUrl = "This provider has no default address; enter the endpoint URL.";
-  if (form.priority.trim() && !/^-?\d+$/.test(form.priority.trim())) errors.priority = "Priority is a whole number.";
-  if (parseOptionalNumber(form.monthlyLimit) === "invalid") errors.monthlyLimit = "Enter an amount in US dollars, or leave it empty.";
+  if (url && !/^https?:\/\/\S+$/i.test(url)) errors.baseUrl = tt("accounts.urlInvalid");
+  if (!url && !descriptor.default_base_url && descriptor.protocol !== "mock") errors.baseUrl = tt("accounts.urlRequired");
+  if (form.priority.trim() && !/^-?\d+$/.test(form.priority.trim())) errors.priority = tt("accounts.priorityInvalid");
+  if (parseOptionalNumber(form.monthlyLimit) === "invalid") errors.monthlyLimit = tt("companies.budgetInvalid");
   return errors;
 }
 
@@ -64,7 +68,7 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
 
   const save = useMutation({
     mutationFn: async (): Promise<{ account: ProviderAccount; added: boolean }> => {
-      if (!descriptor) throw new Error("Choose a provider");
+      if (!descriptor) throw new Error(tt("accounts.chooseProvider"));
       const limit = parseOptionalNumber(form.monthlyLimit);
       const monthly = limit === "invalid" ? null : limit;
       const priority = form.priority.trim() ? Number(form.priority.trim()) : 100;
@@ -95,7 +99,7 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
     onSuccess: ({ account: saved, added }) => {
       onClose();
       if (added) onAdded(saved);
-      else toast("success", "Account updated");
+      else toast("success", tt("accounts.updated"));
     },
   });
 
@@ -114,28 +118,43 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
 
   const visible = catalog.filter((d) => `${d.name} ${d.notes}`.toLowerCase().includes(filter.trim().toLowerCase()));
   const groups: { label: string; items: ProviderDescriptor[] }[] = [
-    { label: "Cloud APIs", items: visible.filter((d) => !d.local && d.kind !== "custom") },
-    { label: "On this machine", items: visible.filter((d) => d.local && d.kind !== "mock") },
-    { label: "Other", items: visible.filter((d) => d.kind === "custom" || d.kind === "mock") },
+    { label: tt("accounts.group.cloud"), items: visible.filter((d) => !d.local && d.kind !== "custom") },
+    { label: tt("accounts.group.local"), items: visible.filter((d) => d.local && d.kind !== "mock") },
+    { label: tt("accounts.group.other"), items: visible.filter((d) => d.kind === "custom" || d.kind === "mock") },
   ].filter((g) => g.items.length > 0);
+
+  // The filter box is a combobox over the provider list: arrows move, Enter chooses.
+  const ordered = groups.flatMap((g) => g.items);
+  const [active, setActive] = useState(-1);
+  useEffect(() => setActive(-1), [filter]);
+  const activeIndex = active >= 0 ? active : Math.max(0, ordered.findIndex((d) => d.kind === kind));
+  const activeProvider = ordered[activeIndex];
+  const listId = useId();
+  const optionId = (k: string) => `${listId}-${k}`.replace(/[^\w-]/g, "_");
+  const [countAnnouncer] = useState(() => debouncedAnnouncer(400));
+  useEffect(() => {
+    if (filter.trim() === "") return countAnnouncer.cancel();
+    countAnnouncer.push(resultCountText(ordered.length, "provider"));
+  }, [filter, ordered.length, countAnnouncer]);
+  useEffect(() => () => countAnnouncer.cancel(), [countAnnouncer]);
 
   const formId = "account-form";
   return (
     <Dialog
       open
       onClose={onClose}
-      title={editing ? `Edit ${editing.display_name}` : "Add an AI account"}
-      description={editing ? descriptor?.name : "Choose how to reach models, then enter the connection details."}
+      title={editing ? tt("org.editEmployee", { name: editing.display_name }) : tt("accounts.addTitle")}
+      description={editing ? descriptor?.name : tt("accounts.addDesc")}
       size={editing ? "md" : "lg"}
       footer={
         descriptor && (
           <>
-            {!editing && <span className="dialog-foot-spread faint">The connection is tested as soon as the account is saved.</span>}
+            {!editing && <span className="dialog-foot-spread faint">{`${tt("accounts.testedOnSave")} ${testBillingText(listingTestBilling(descriptor))}.`}</span>}
             <Button variant="ghost" onClick={onClose}>
-              Cancel
+              {tt("common.cancel")}
             </Button>
             <Button variant="primary" type="submit" form={formId} busy={save.isPending}>
-              {editing ? "Save changes" : "Add and test"}
+              {editing ? tt("accounts.saveChanges") : tt("accounts.addAndTest")}
             </Button>
           </>
         )
@@ -146,21 +165,62 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
           <div className="provider-picker">
             <div className="search">
               <Search size={14} aria-hidden />
-              <input className="input" placeholder="Filter providers" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter providers" autoFocus />
+              <input
+                className="input"
+                placeholder={tt("accounts.filterProviders")}
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                aria-label={tt("accounts.provider")}
+                role="combobox"
+                aria-expanded
+                aria-autocomplete="list"
+                aria-controls={listId}
+                aria-activedescendant={activeProvider ? optionId(activeProvider.kind) : undefined}
+                autoFocus
+                spellCheck={false}
+                onKeyDown={(e) => {
+                  if (ordered.length === 0) return;
+                  const step = (to: number) => {
+                    e.preventDefault();
+                    setActive(to);
+                  };
+                  if (e.key === "ArrowDown") step(cycleIndex(activeIndex, 1, ordered.length));
+                  else if (e.key === "ArrowUp") step(cycleIndex(activeIndex, -1, ordered.length));
+                  else if (e.key === "Home" && (e.ctrlKey || filter === "")) step(0);
+                  else if (e.key === "End" && (e.ctrlKey || filter === "")) step(ordered.length - 1);
+                  else if (e.key === "Enter" && activeProvider) {
+                    e.preventDefault();
+                    choose(activeProvider);
+                  }
+                }}
+              />
             </div>
-            <div className="provider-list" role="listbox" aria-label="Provider">
+            <div className="provider-list" id={listId} role="listbox" aria-label={tt("accounts.providers")}>
               {groups.map((g) => (
                 <div key={g.label} role="group" aria-label={g.label}>
-                  <div className="provider-list-label">{g.label}</div>
+                  <div className="provider-list-label" aria-hidden>
+                    {g.label}
+                  </div>
                   {g.items.map((d) => (
-                    <button key={d.kind} type="button" role="option" aria-selected={d.kind === kind} className={cx("provider-option", d.kind === kind && "is-selected")} onClick={() => choose(d)}>
+                    <div
+                      key={d.kind}
+                      id={optionId(d.kind)}
+                      role="option"
+                      aria-selected={d.kind === kind}
+                      className={cx("provider-option", d.kind === kind && "is-selected", d === activeProvider && "is-active")}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setActive(ordered.indexOf(d));
+                        choose(d);
+                      }}
+                    >
                       {d.name}
-                    </button>
+                    </div>
                   ))}
                 </div>
               ))}
-              {groups.length === 0 && <p className="faint provider-list-empty">No provider matches.</p>}
             </div>
+            {groups.length === 0 && <p className="faint provider-list-empty">{tt("accounts.noProviderMatch")}</p>}
           </div>
         )}
 
@@ -177,58 +237,58 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
               </p>
             </div>
 
-            <Field label="Account name" error={shown.displayName} hint="How this account appears across the app. Use it to tell several accounts of one provider apart.">
+            <Field label={tt("accounts.accountName")} error={shown.displayName} hint={tt("accounts.accountNameHint")}>
               {(p) => <input className="input" value={form.displayName} onChange={set("displayName")} {...p} />}
             </Field>
 
             {(descriptor.requires_api_key || descriptor.protocol === "open_ai_chat") && descriptor.kind !== "mock" && (
               <Field
-                label="API key"
+                label={tt("accounts.apiKey")}
                 optional={!descriptor.requires_api_key || !!editing}
                 error={shown.apiKey}
                 hint={
                   <span className="key-hint">
                     <Lock size={11} aria-hidden />
                     {editing?.has_secret
-                      ? "A key is stored. It cannot be displayed; enter a new one only to replace it."
-                      : "Saved to the operating system's credential store. It is never written to the database and cannot be read back in the app."}
+                      ? tt("accounts.keyStoredHint")
+                      : tt("accounts.keySaveHint")}
                   </span>
                 }
               >
                 {(p) => (
-                  <input className="input mono" type="password" autoComplete="off" spellCheck={false} placeholder={editing?.has_secret ? "•••••••• stored" : descriptor.requires_api_key ? "" : "Only if the server requires one"} value={form.apiKey} onChange={set("apiKey")} {...p} />
+                  <input className="input mono" type="password" autoComplete="off" spellCheck={false} placeholder={editing?.has_secret ? `•••••••• ${tt("accounts.stored")}` : descriptor.requires_api_key ? "" : tt("accounts.onlyIfRequired")} value={form.apiKey} onChange={set("apiKey")} {...p} />
                 )}
               </Field>
             )}
 
             {descriptor.protocol !== "mock" && (
               <Field
-                label="Base URL"
+                label={tt("accounts.baseUrl")}
                 optional={!!descriptor.default_base_url}
                 error={shown.baseUrl}
-                hint={descriptor.default_base_url ? `Leave empty to use the default: ${descriptor.default_base_url}` : "The endpoint that serves the OpenAI Chat Completions API, usually ending in /v1."}
+                hint={descriptor.default_base_url ? tt("accounts.baseUrlDefault", { url: descriptor.default_base_url }) : tt("accounts.baseUrlHint")}
               >
                 {(p) => <input className="input mono" spellCheck={false} placeholder={descriptor.default_base_url ?? "https://"} value={form.baseUrl} onChange={set("baseUrl")} {...p} />}
               </Field>
             )}
 
             <div className="form-row form-row-3">
-              <Field label="Group" optional hint="A label for related accounts, e.g. a team or billing owner. Routing does not use it yet.">
+              <Field label={tt("accounts.group")} optional hint={tt("accounts.groupHint")}>
                 {(p) => <input className="input" value={form.group} onChange={set("group")} {...p} />}
               </Field>
-              <Field label="Priority" error={shown.priority} hint="Lower is tried first when the router chooses an account or falls back. Default 100.">
+              <Field label={tt("accounts.priority")} error={shown.priority} hint={tt("accounts.priorityHint")}>
                 {(p) => <input className="input num" inputMode="numeric" value={form.priority} onChange={set("priority")} {...p} />}
               </Field>
-              <Field label="Monthly limit (USD)" optional error={shown.monthlyLimit} hint="Once this month's recorded cost reaches it, the router stops using this account.">
-                {(p) => <input className="input num" inputMode="decimal" placeholder="none" value={form.monthlyLimit} onChange={set("monthlyLimit")} {...p} />}
+              <Field label={tt("accounts.monthlyLimit")} optional error={shown.monthlyLimit} hint={tt("accounts.monthlyLimitHint")}>
+                {(p) => <input className="input num" inputMode="decimal" placeholder={tt("reviews.noneLower")} value={form.monthlyLimit} onChange={set("monthlyLimit")} {...p} />}
               </Field>
             </div>
 
             {editing && (
-              <Field label="Preferred model" optional hint={models.length === 0 ? "No models are registered for this account yet. Test the connection to list them." : "Automatic lets the router choose among this account's models for each request."}>
+              <Field label={tt("accounts.preferredModel")} optional hint={models.length === 0 ? tt("accounts.noModelsYet") : tt("accounts.automaticHint")}>
                 {(p) => (
                   <select className="select" value={form.defaultModel} onChange={set("defaultModel")} disabled={models.length === 0 && !form.defaultModel} {...p}>
-                    <option value="">Automatic</option>
+                    <option value="">{tt("accounts.automatic")}</option>
                     {form.defaultModel && !models.some((m) => m.info.model_id === form.defaultModel) && <option value={form.defaultModel}>{form.defaultModel} (not in the current listing)</option>}
                     {models.map((m) => (
                       <option key={m.info.model_id} value={m.info.model_id}>
@@ -248,8 +308,8 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
           </form>
         ) : (
           <div className="provider-empty">
-            <p className="muted">Choose a provider on the left.</p>
-            <p className="faint">Cloud APIs need a key issued by the provider. Local servers and the mock provider need none.</p>
+            <p className="muted">{tt("accounts.chooseOnLeft")}</p>
+            <p className="faint">{tt("accounts.keyNeedNote")}</p>
           </div>
         )}
       </div>

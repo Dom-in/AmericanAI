@@ -44,6 +44,7 @@ pub mod capture;
 pub mod error;
 pub mod evidence;
 pub mod input;
+mod launch_env;
 pub mod logs;
 pub mod monitor;
 pub mod process;

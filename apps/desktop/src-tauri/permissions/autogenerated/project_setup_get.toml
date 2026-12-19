@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-setup-get"
+description = "Enables the project_setup_get command without any pre-configured scope."
+commands.allow = ["project_setup_get"]
+
+[[permission]]
+identifier = "deny-project-setup-get"
+description = "Denies the project_setup_get command without any pre-configured scope."
+commands.deny = ["project_setup_get"]

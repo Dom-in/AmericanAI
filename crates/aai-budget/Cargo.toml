@@ -1,0 +1,22 @@
+[package]
+name = "aai-budget"
+description = "AmericanAI budgets that stop spending: per-company and per-employee caps, a gate before every model call, reservations and incidents."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aai-core.workspace = true
+aai-storage.workspace = true
+# Budget changes take an `Actor`; only a verified `Actor::Human` can pass.
+aai-security.workspace = true
+sqlx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+aai-security = { workspace = true, features = ["test-support"] }

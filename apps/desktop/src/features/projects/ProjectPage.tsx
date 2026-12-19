@@ -7,12 +7,13 @@ import { PriorityMark, TaskStatusMark } from "@/components/work";
 import { Badge, Button, EmptyState, ErrorState, Metric, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { projectsApi, type ProjectStatus, type ProjectView } from "@/lib/api-projects";
 import { queryKeys } from "@/lib/events";
-import { formatDateTime, formatRelative, plural } from "@/lib/format";
+import { formatDateTime, formatRelative } from "@/lib/format";
 import { MILESTONE_STATUS, PROJECT_NEXT, PROJECT_STATUS, describeCompletion } from "@/lib/projects";
 import { useOrgView, useProject } from "@/lib/queries";
 import { TASK_STATUS } from "@/lib/work";
 import { TaskDialog } from "@/features/tasks/TaskDialog";
 import { MilestoneDialog, ProjectDialog } from "./ProjectDialogs";
+import { t as tt } from "@/lib/i18n";
 
 export function ProjectPage() {
   const { projectId } = useParams();
@@ -21,16 +22,16 @@ export function ProjectPage() {
   return (
     <Page
       wide
-      title={v ? v.dashboard.project.name : "Project"}
+      title={v ? v.dashboard.project.name : tt("projects.project")}
       description={v ? `Created ${formatRelative(v.dashboard.project.created_at)} · updated ${formatRelative(v.dashboard.project.updated_at)}` : undefined}
       actions={
         <Link to="/projects" className="btn btn-ghost">
           <ArrowLeft size={14} aria-hidden />
-          <span>All projects</span>
+          <span>{tt("projects.allProjects")}</span>
         </Link>
       }
     >
-      {project.error && <ErrorState error={project.error} title="This project could not be loaded" onRetry={() => void project.refetch()} />}
+      {project.error && <ErrorState error={project.error} title={tt("projects.loadFailed")} onRetry={() => void project.refetch()} />}
       {project.isPending && (
         <div className="panel">
           <Skeleton lines={6} />
@@ -68,7 +69,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
 
   return (
     <>
-      {setStatus.error && <ErrorState error={setStatus.error} title="The status change was refused" />}
+      {setStatus.error && <ErrorState error={setStatus.error} title={tt("projects.statusRefused")} />}
       <section className="panel">
         <div className="panel-body task-head">
           <div className="task-head-marks">
@@ -79,7 +80,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
             {next.length > 0 && (
               <select
                 className="select"
-                aria-label="Change status"
+                aria-label={tt("projects.changeStatus")}
                 value=""
                 disabled={setStatus.isPending}
                 onChange={(e) => {
@@ -88,7 +89,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
                   if (status) changeStatus(status);
                 }}
               >
-                <option value="">Change status…</option>
+                <option value="">{tt("projects.changeStatusEllipsis")}</option>
                 {next.map((s) => (
                   <option key={s} value={s}>
                     {PROJECT_STATUS[s].label}
@@ -97,7 +98,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
               </select>
             )}
             <Button icon={Pencil} onClick={() => setEditing(true)} disabled={project.status === "cancelled"}>
-              Edit
+              {tt("common.edit")}
             </Button>
           </div>
         </div>
@@ -106,7 +107,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
             {project.description && <p className="selectable prose">{project.description}</p>}
             {project.objectives.length > 0 && (
               <>
-                <h3 className="list-label list-label-flush">Objectives</h3>
+                <h3 className="list-label list-label-flush">{tt("projects.objectives")}</h3>
                 <ul className="plain-list selectable">
                   {project.objectives.map((o, i) => (
                     <li key={i}>{o}</li>
@@ -118,23 +119,23 @@ function ProjectBody({ view }: { view: ProjectView }) {
         )}
       </section>
 
-      <div className="metric-strip" aria-label="Progress">
-        <Metric label="Progress" value={describeCompletion(progress.completion)} note={progress.completion?.basis === "effort" ? "weighted by estimated effort" : "counted in tasks; cancelled tasks are left out"} />
-        <Metric label="Open tasks" value={String(c.remaining)} note={view.dashboard.unassigned_open > 0 ? `${view.dashboard.unassigned_open} with nobody assigned` : "all assigned"} tone={view.dashboard.unassigned_open > 0 ? "warn" : undefined} />
-        <Metric label="In flight" value={String(c.in_flight)} />
-        <Metric label="Blocked or failed" value={String(c.blocked + c.failed)} tone={c.blocked + c.failed > 0 ? "danger" : undefined} />
-        <Metric label="Overdue" value={String(c.overdue)} tone={c.overdue > 0 ? "warn" : undefined} />
+      <div className="metric-strip" aria-label={tt("projects.progress")}>
+        <Metric label={tt("projects.progress")} value={describeCompletion(progress.completion)} note={progress.completion?.basis === "effort" ? tt("projects.weightedByEffort") : tt("projects.countedInTasks")} />
+        <Metric label={tt("companies.openTasks")} value={String(c.remaining)} note={view.dashboard.unassigned_open > 0 ? tt("projects.nUnassigned", { count: view.dashboard.unassigned_open }) : tt("projects.allAssigned")} tone={view.dashboard.unassigned_open > 0 ? "warn" : undefined} />
+        <Metric label={tt("projects.inFlight")} value={String(c.in_flight)} />
+        <Metric label={tt("projects.blockedOrFailed")} value={String(c.blocked + c.failed)} tone={c.blocked + c.failed > 0 ? "danger" : undefined} />
+        <Metric label={tt("projects.overdue")} value={String(c.overdue)} tone={c.overdue > 0 ? "warn" : undefined} />
       </div>
 
       {progress.risks.length > 0 && (
-        <Panel title={`Risks (${progress.risks.length})`} flush>
+        <Panel title={tt("projects.risksCount", { count: progress.risks.length })} flush>
           <ul className="fact-list">
             {progress.risks.map((r, i) => (
               <li key={`${r.task}-${i}`}>
                 <span className="truncate">
                   <AlertTriangle size={13} aria-hidden className={r.severity === "high" ? "text-danger" : "text-warn"} />{" "}
                   <Link to={`/tasks/${r.task}`} className="strong-link">
-                    {titles.get(r.task) ?? "Task"}
+                    {titles.get(r.task) ?? tt("projects.task")}
                   </Link>{" "}
                   <span className="muted selectable">{r.message}</span>
                 </span>
@@ -146,17 +147,17 @@ function ProjectBody({ view }: { view: ProjectView }) {
       )}
 
       <Panel
-        title="Milestones"
+        title={tt("projects.milestones")}
         flush
         actions={
           <Button size="sm" icon={Plus} onClick={() => setAddingMilestone(true)} disabled={project.status === "cancelled"}>
-            Add milestone
+            {tt("projects.addMilestone")}
           </Button>
         }
       >
         {milestones.length === 0 ? (
-          <EmptyState compact icon={Flag} title="No milestones">
-            <p>Milestones mark the way: each one is reached when all of its tasks are completed.</p>
+          <EmptyState compact icon={Flag} title={tt("projects.noMilestones")}>
+            <p>{tt("projects.noMilestonesBody")}</p>
           </EmptyState>
         ) : (
           <ul className="fact-list">
@@ -166,11 +167,11 @@ function ProjectBody({ view }: { view: ProjectView }) {
                   <strong className="truncate">{m.milestone.name}</strong>
                   <small className="muted">
                     {describeCompletion(m.completion)}
-                    {m.milestone.due_date ? ` · due ${formatDateTime(m.milestone.due_date)}` : ""}
+                    {m.milestone.due_date ? ` · ${tt("projects.dueOn", { date: formatDateTime(m.milestone.due_date) })}` : ""}
                   </small>
                 </span>
                 <span className="link-row-end">
-                  {m.overdue && <Badge tone="warn">Overdue</Badge>}
+                  {m.overdue && <Badge tone="warn">{tt("projects.overdue")}</Badge>}
                   <Status tone={MILESTONE_STATUS[m.milestone.status].tone}>{MILESTONE_STATUS[m.milestone.status].label}</Status>
                 </span>
               </li>
@@ -180,27 +181,27 @@ function ProjectBody({ view }: { view: ProjectView }) {
       </Panel>
 
       <Panel
-        title={`Tasks (${view.tasks.length})`}
+        title={tt("projects.tasksCount", { count: view.tasks.length })}
         flush
         actions={
           <Button size="sm" variant="primary" icon={Plus} onClick={() => setAddingTask(true)} disabled={project.status === "cancelled" || project.status === "completed"}>
-            New task
+            {tt("projects.newTask")}
           </Button>
         }
       >
         {view.tasks.length === 0 ? (
-          <EmptyState compact icon={ListChecks} title="No tasks in this project yet" />
+          <EmptyState compact icon={ListChecks} title={tt("projects.noTasksYet")} />
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table aria-label={tt("projects.projectTasks")} className="table">
               <thead>
                 <tr>
-                  <th>Task</th>
-                  <th>Status</th>
-                  <th>Priority</th>
-                  <th>Milestone</th>
-                  <th>Assigned to</th>
-                  <th>Updated</th>
+                  <th scope="col">{tt("projects.task")}</th>
+                  <th scope="col">{tt("projects.col.status")}</th>
+                  <th scope="col">{tt("projects.col.priority")}</th>
+                  <th scope="col">{tt("projects.col.milestone")}</th>
+                  <th scope="col">{tt("projects.col.assignedTo")}</th>
+                  <th scope="col">{tt("projects.col.updated")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -217,8 +218,8 @@ function ProjectBody({ view }: { view: ProjectView }) {
                     <td>
                       <PriorityMark priority={t.priority} />
                     </td>
-                    <td>{t.milestone ? (milestoneName.get(t.milestone) ?? "Other milestone") : <span className="muted">None</span>}</td>
-                    <td>{t.assignee ? (names.get(t.assignee) ?? "Unknown") : <span className="muted">Unassigned</span>}</td>
+                    <td>{t.milestone ? (milestoneName.get(t.milestone) ?? tt("projects.otherMilestone")) : <span className="muted">{tt("tasks.none")}</span>}</td>
+                    <td>{t.assignee ? (names.get(t.assignee) ?? tt("projects.unknown")) : <span className="muted">{tt("tasks.unassigned")}</span>}</td>
                     <td className="faint">{formatRelative(t.updated_at)}</td>
                   </tr>
                 ))}
@@ -229,13 +230,13 @@ function ProjectBody({ view }: { view: ProjectView }) {
       </Panel>
 
       {view.dashboard.recent_changes.length > 0 && (
-        <Panel title="Recent changes" flush>
+        <Panel title={tt("projects.recentChanges")} flush>
           <ul className="fact-list">
             {view.dashboard.recent_changes.map((h) => (
               <li key={h.seq}>
                 <span className="truncate">
                   <Link to={`/tasks/${h.task}`} className="strong-link">
-                    {titles.get(h.task) ?? "Task"}
+                    {titles.get(h.task) ?? tt("projects.task")}
                   </Link>{" "}
                   <span className="muted">
                     {h.from ? `${TASK_STATUS[h.from].label} → ` : ""}
@@ -262,10 +263,8 @@ function ProjectBody({ view }: { view: ProjectView }) {
           onClose={() => setAddingTask(false)}
         />
       )}
-      <ConfirmDialog open={confirmCancel} onClose={() => setConfirmCancel(false)} onConfirm={() => setStatus.mutate("cancelled")} title="Cancel this project?" confirmLabel="Cancel project" danger busy={setStatus.isPending}>
-        <p>
-          A cancelled project cannot be reopened. Its {plural(c.remaining, "open task")} stay as they are; cancel or move them separately if they should stop.
-        </p>
+      <ConfirmDialog open={confirmCancel} onClose={() => setConfirmCancel(false)} onConfirm={() => setStatus.mutate("cancelled")} title={tt("projects.cancelTitle")} confirmLabel={tt("projects.cancelProject")} danger busy={setStatus.isPending}>
+        <p>{tt("projects.cancelBody", { count: c.remaining })}</p>
       </ConfirmDialog>
     </>
   );

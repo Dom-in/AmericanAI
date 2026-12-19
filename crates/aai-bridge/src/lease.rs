@@ -366,7 +366,7 @@ impl LeaseRepo {
         device: DeviceId,
         now: DateTime<Utc>,
     ) -> BridgeResult<(Lease, BridgeTask)> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE bridge_tasks SET fencing_token = fencing_token + 1, state = 'leased', updated_at = ?
              WHERE task_id = ? AND state = 'pending' RETURNING {TASK_COLS}"
@@ -556,7 +556,7 @@ impl LeaseRepo {
             TaskOutcomeStatus::Failed => (LeaseState::Failed, BridgeTaskState::Failed),
             TaskOutcomeStatus::Canceled => (LeaseState::Canceled, BridgeTaskState::Cancelled),
         };
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         let row = sqlx::query(
             "UPDATE bridge_leases SET state = ?1, ended_at = ?2, end_reason = ?6
              WHERE lease_id = ?3 AND device_id = ?4 AND fencing_token = ?5 AND state = 'active'
@@ -620,7 +620,7 @@ impl LeaseRepo {
                 "a lease cannot be ended into a live state".into(),
             ));
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE bridge_leases SET state = ?1, ended_at = ?2, end_reason = ?3
              WHERE lease_id = ?4 AND state IN ('offered', 'active') AND (?5 IS NULL OR device_id = ?5)
@@ -649,7 +649,7 @@ impl LeaseRepo {
     /// Expire every live lease whose deadline has passed; their tasks return
     /// to `pending`.
     pub async fn expire_due(&self, now: DateTime<Utc>) -> BridgeResult<Vec<Lease>> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE bridge_leases SET state = 'expired', ended_at = ?1, end_reason = 'lease expired'
              WHERE state IN ('offered', 'active') AND expires_at IS NOT NULL AND expires_at <= ?1
@@ -677,7 +677,7 @@ impl LeaseRepo {
         task: TaskId,
         now: DateTime<Utc>,
     ) -> BridgeResult<Option<Lease>> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = aai_storage::begin_write(&self.pool).await?;
         let updated = sqlx::query("UPDATE bridge_tasks SET state = 'cancelled', updated_at = ? WHERE task_id = ? AND state IN ('pending', 'leased')")
             .bind(ts(now))
             .bind(task.to_string())

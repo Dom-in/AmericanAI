@@ -8,6 +8,10 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+# Human actors for proposal approval and skill upkeep decisions (unforgeable outside aai-security).
+aai-security.workspace = true
+# Fence helpers (`defuse_tags`) for untrusted run text in skill proposals.
+aai-tools.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 serde.workspace = true
@@ -37,3 +41,4 @@ ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] 
 
 [dev-dependencies]
 tempfile.workspace = true
+aai-security = { workspace = true, features = ["test-support"] }

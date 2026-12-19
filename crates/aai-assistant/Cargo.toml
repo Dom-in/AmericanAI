@@ -15,6 +15,8 @@ aai-router.workspace = true
 aai-tasks.workspace = true
 aai-org.workspace = true
 aai-planner.workspace = true
+# Human actors: only a verified session may accept or reject a staff proposal.
+aai-security.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -25,4 +27,5 @@ async-trait.workspace = true
 sqlx.workspace = true
 
 [dev-dependencies]
+aai-security = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true

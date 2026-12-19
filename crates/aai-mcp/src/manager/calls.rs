@@ -6,9 +6,10 @@ use crate::client::CallOptions;
 use crate::config::{CallScope, McpServer, McpServerId, TrustLevel};
 use crate::error::{McpError, McpResult};
 use crate::hash::hash_json;
+use crate::model_view::check_arguments;
 use crate::policy::{ApprovalState, SideEffectClass};
 use crate::protocol::types::{Progress, RawContent, RawToolResult, ResourceInfo};
-use crate::result::McpToolResult;
+use crate::result::{McpToolResult, ResultLimits};
 use crate::sanitize::sanitize_line;
 use crate::store::{CallOutcome, McpCallRecord, StoredTool};
 use aai_core::RiskLevel;
@@ -330,6 +331,11 @@ impl McpManager {
             self.check_workforce(server).await?;
         }
 
+        // Models see a compact schema; calls are checked against the full one.
+        check_arguments(&current.tool.input_schema, &current.arguments).map_err(|reason| {
+            McpError::Invalid(format!("{}: {reason}", current.tool.exposed_name))
+        })?;
+
         let options = CallOptions {
             timeout: request.timeout.unwrap_or(self.inner.config.call_timeout),
             cancel: request.cancel.clone(),
@@ -353,11 +359,18 @@ impl McpManager {
         match raw {
             Ok(raw) => {
                 slot.mark_healthy();
+                let hard = self.inner.config.result_limits;
+                let limits = ResultLimits {
+                    max_text_bytes: hard
+                        .max_text_bytes
+                        .min(self.token_caps_for(&server.slug).result_text_bytes),
+                    ..hard
+                };
                 Ok(McpToolResult::from_raw(
                     &current.tool.exposed_name,
                     &server.slug,
                     raw,
-                    &self.inner.config.result_limits,
+                    &limits,
                     started.elapsed().as_millis() as u64,
                 ))
             }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatCompact, formatCost, formatLatency, formatPricing, formatRelative, formatTokens, formatUntil, formatUsd, humanize, share } from "./format";
+import { formatBytes, formatCompact, formatCost, formatDate, formatLatency, formatPricing, formatRelative, formatTokens, formatUntil, formatUsd, humanize, share } from "./format";
 
 describe("formatCompact", () => {
   it("keeps small numbers exact and abbreviates large ones", () => {
@@ -30,9 +30,9 @@ describe("costs", () => {
     expect(formatUsd(0.00042)).toBe("$0.00042");
     expect(formatUsd(0.000003)).toBe("$0.0000030");
   });
-  it("distinguishes free from unknown pricing", () => {
+  it("shows a zero price as money, never as free, and tells it apart from unknown", () => {
     expect(formatPricing(null)).toBe("Unknown");
-    expect(formatPricing({ input_per_mtok: 0, output_per_mtok: 0, source: "local" })).toBe("Free");
+    expect(formatPricing({ input_per_mtok: 0, output_per_mtok: 0, source: "local" })).toBe("$0 / $0");
     expect(formatPricing({ input_per_mtok: 3, output_per_mtok: 15, source: "provider" })).toBe("$3 / $15");
     expect(formatPricing({ input_per_mtok: 0.15, output_per_mtok: 0.6, source: "user" })).toBe("$0.15 / $0.6");
   });
@@ -81,5 +81,13 @@ describe("misc", () => {
     expect(share(1, 0)).toBe(0);
     expect(share(1, 4)).toBe(0.25);
     expect(share(9, 4)).toBe(1);
+  });
+});
+
+describe("formatDate", () => {
+  it("matches toLocaleDateString and marks bad input", () => {
+    const iso = "2026-03-04T12:00:00Z";
+    expect(formatDate(iso)).toBe(new Date(iso).toLocaleDateString());
+    expect(formatDate("not a date")).toBe("—");
   });
 });

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-proposals"
+description = "Enables the assistant_proposals command without any pre-configured scope."
+commands.allow = ["assistant_proposals"]
+
+[[permission]]
+identifier = "deny-assistant-proposals"
+description = "Denies the assistant_proposals command without any pre-configured scope."
+commands.deny = ["assistant_proposals"]

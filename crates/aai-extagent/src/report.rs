@@ -1,0 +1,213 @@
+//! The report of a finished run: parsed events, the change set, key-leak
+//! scan, repository-config warnings, handover on limits, fenced summary.
+
+use crate::diff::{ChangeSet, change_set, is_repo_config_path};
+use crate::error::ExtResult;
+use crate::launch::{ExitKind, LaunchOutcome, LineWatch};
+use crate::parse::{
+    AgentEvent, LimitNotice, Usage, cut, fence_for_model, final_text, first_limit, limit_in_line,
+    parse_output, total_usage,
+};
+use crate::paths::Worktree;
+use crate::spec::ExternalAgentSpec;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use std::time::Duration;
+
+/// Bytes of stderr kept for diagnostics.
+pub(crate) const STDERR_KEEP: usize = 64 * 1024;
+/// The run stopped on a limit and is handed over; it is never retried and
+/// the account is never switched.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Handover {
+    pub notice: LimitNotice,
+    /// Owner-facing ("Claude subscription limit reached until ...").
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExternalRunReport {
+    pub agent_id: String,
+    /// `--version` of the binary that ran, when it could be read.
+    pub cli_version: Option<String>,
+    /// `None` when the process was killed.
+    pub exit_code: Option<i32>,
+    pub timed_out: bool,
+    pub duration: Duration,
+    pub events: Vec<AgentEvent>,
+    /// Untrusted. Use `fenced_summary` to show it to a model.
+    pub final_text: Option<String>,
+    pub final_is_error: bool,
+    pub usage: Option<Usage>,
+    pub handover: Option<Handover>,
+    pub stdout_truncated: bool,
+    /// Last part of stderr, untrusted, for the owner's diagnostics.
+    pub stderr_tail: String,
+    /// What the run changed according to git: this goes to review.
+    pub change_set: ChangeSet,
+    /// Owner-facing warnings (agent config changed on the branch, ...).
+    pub warnings: Vec<String>,
+    /// Final text and changed files inside the untrusted-content fence.
+    pub fenced_summary: String,
+}
+
+pub(crate) async fn build_report(
+    spec: &ExternalAgentSpec,
+    worktree: &Worktree,
+    out: LaunchOutcome,
+    cli_version: Option<String>,
+    mut warnings: Vec<String>,
+    key: Option<&str>,
+) -> ExtResult<ExternalRunReport> {
+    let mut out = out;
+    let mut leaked: Vec<&str> = Vec::new();
+    if let Some(k) = key {
+        if redact(&mut out.stdout, k) {
+            leaked.push("output");
+        }
+        if redact(&mut out.stderr, k) {
+            leaked.push("error output");
+        }
+    }
+    let events = parse_output(spec.output_format, &out.stdout);
+    let (final_text, final_is_error) = match final_text(&events) {
+        Some((t, e)) => (Some(t), e),
+        None => (None, false),
+    };
+    let max_diff = usize::try_from(spec.max_output_bytes).unwrap_or(usize::MAX);
+    let mut changes = change_set(worktree, max_diff).await?;
+    if let Some(k) = key {
+        if redact(&mut changes.diff, k) {
+            leaked.push("the diff");
+        }
+        if files_contain(worktree, &changes, k) {
+            leaked.push("a changed file");
+        }
+    }
+    if !leaked.is_empty() {
+        warnings.push(format!(
+            "the API key appeared in {}; it was redacted here, but rotate the key and do not \
+             merge this branch until it is removed",
+            leaked.join(", ")
+        ));
+    }
+    let touched: Vec<&str> = changes
+        .files
+        .iter()
+        .map(|f| f.path.as_str())
+        .filter(|p| is_repo_config_path(p))
+        .collect();
+    if !touched.is_empty() {
+        warnings.push(format!(
+            "the agent changed agent configuration; review before trusting this branch: {}",
+            touched.join(", ")
+        ));
+    }
+    let handover = first_limit(&events).map(|notice| Handover {
+        message: notice.describe(&spec.display_name),
+        notice,
+    });
+    let (exit_code, timed_out) = match &out.exit {
+        ExitKind::Exited(c) => (*c, false),
+        ExitKind::TimedOut => (None, true),
+        ExitKind::Stopped { .. } => (None, false),
+    };
+    let summary = summary(&final_text, &changes, timed_out, handover.as_ref());
+    Ok(ExternalRunReport {
+        agent_id: spec.id.clone(),
+        cli_version,
+        exit_code,
+        timed_out,
+        duration: out.duration,
+        usage: total_usage(&events),
+        events,
+        final_text,
+        final_is_error,
+        handover,
+        stdout_truncated: out.stdout_truncated,
+        stderr_tail: tail(&out.stderr, STDERR_KEEP / 4),
+        change_set: changes,
+        warnings,
+        fenced_summary: fence_for_model(&spec.id, &summary),
+    })
+}
+
+/// Stop the run at the first usage-limit / billing / sign-in event, so the
+/// CLI does not keep retrying against the limit.
+pub(crate) fn limit_watch(spec: &ExternalAgentSpec) -> Option<LineWatch> {
+    let format = spec.output_format;
+    let name = spec.display_name.clone();
+    Some(Arc::new(move |line: &str| {
+        limit_in_line(format, line).map(|n| n.describe(&name))
+    }))
+}
+
+fn summary(
+    final_text: &Option<String>,
+    changes: &ChangeSet,
+    timed_out: bool,
+    handover: Option<&Handover>,
+) -> String {
+    let mut s = String::new();
+    if timed_out {
+        s.push_str("The external agent hit its time limit and was stopped.\n");
+    }
+    if let Some(h) = handover {
+        s.push_str(&format!("Stopped and handed over: {}.\n", h.message));
+    }
+    s.push_str("Final message (reported by the external agent):\n");
+    s.push_str(final_text.as_deref().unwrap_or("(none)"));
+    s.push_str("\n\nChanged files (from git):\n");
+    if changes.files.is_empty() {
+        s.push_str("(none)\n");
+    }
+    for f in &changes.files {
+        s.push_str(&format!("{} {}\n", f.status, f.path));
+    }
+    cut(&s)
+}
+
+/// Replace every occurrence of `key` (if at least 8 characters).
+fn redact(text: &mut String, key: &str) -> bool {
+    if key.len() < 8 || !text.contains(key) {
+        return false;
+    }
+    *text = text.replace(key, "[REDACTED API KEY]");
+    true
+}
+
+/// Whether any changed file (up to 4 MiB each) contains the key.
+fn files_contain(worktree: &Worktree, changes: &ChangeSet, key: &str) -> bool {
+    const MAX_SCAN: u64 = 4 * 1024 * 1024;
+    if key.len() < 8 {
+        return false;
+    }
+    changes.files.iter().any(|f| {
+        let path = worktree.path().join(&f.path);
+        match std::fs::metadata(&path) {
+            Ok(m) if m.is_file() && m.len() <= MAX_SCAN => match std::fs::read(&path) {
+                Ok(bytes) => bytes.windows(key.len()).any(|w| w == key.as_bytes()),
+                Err(e) => {
+                    tracing::warn!(path = %path.display(), error = %e, "changed file not scanned for the key");
+                    false
+                }
+            },
+            Ok(_) => false,
+            Err(e) => {
+                tracing::debug!(path = %path.display(), error = %e, "changed file not present");
+                false
+            }
+        }
+    })
+}
+
+fn tail(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_string();
+    }
+    let mut start = s.len() - max;
+    while !s.is_char_boundary(start) {
+        start += 1;
+    }
+    s[start..].to_string()
+}

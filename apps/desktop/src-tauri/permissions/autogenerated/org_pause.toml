@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-org-pause"
+description = "Enables the org_pause command without any pre-configured scope."
+commands.allow = ["org_pause"]
+
+[[permission]]
+identifier = "deny-org-pause"
+description = "Denies the org_pause command without any pre-configured scope."
+commands.deny = ["org_pause"]

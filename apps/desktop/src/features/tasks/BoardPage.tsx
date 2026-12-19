@@ -4,13 +4,14 @@ import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } fro
 import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/work";
-import { Button, EmptyState, ErrorState, IconButton, Skeleton, cx } from "@/components/ui";
+import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, cx } from "@/components/ui";
 import { api, type BoardLane, type ColumnKey, type MoveOutcome, type Task } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { useAgentRuns, useBoard, useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { TASK_STATUS, columnKeyId } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
+import { t as tt } from "@/lib/i18n";
 
 export function BoardPage() {
   const [creating, setCreating] = useState(false);
@@ -18,16 +19,16 @@ export function BoardPage() {
     <div className="board-page">
       <header className="page-head board-head">
         <div className="page-head-text">
-          <h1>Task Board</h1>
-          <p className="page-desc">Drag a card to change its status, or use the Move menu on the card. Moves the task rules do not allow are refused with the reason.</p>
+          <h1>{tt("tasks.boardTitle")}</h1>
+          <p className="page-desc">{tt("tasks.boardDesc")}</p>
         </div>
         <div className="page-actions">
           <CompanyPicker />
           <Link to="/tasks" className="btn btn-secondary">
-            <span>List view</span>
+            <span>{tt("tasks.listView")}</span>
           </Link>
           <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
-            New task
+            {tt("tasks.newTask")}
           </Button>
         </div>
       </header>
@@ -52,12 +53,12 @@ interface DragState {
 
 function refusalOf(task: Task, outcome: Extract<MoveOutcome, { outcome: "refused" }>): Refusal {
   const details: string[] = [];
-  if (outcome.blocking_tasks.length > 0) details.push(`Waiting on: ${outcome.blocking_tasks.map((t) => t.title).join(", ")}`);
-  if (outcome.unverified_criteria.length > 0) details.push(`Without passing evidence: ${outcome.unverified_criteria.map((c) => c.criterion).join("; ")}`);
-  if (outcome.open_subtasks.length > 0) details.push(`Open subtasks: ${outcome.open_subtasks.map((t) => t.title).join(", ")}`);
+  if (outcome.blocking_tasks.length > 0) details.push(tt("tasks.waitingOn", { list: outcome.blocking_tasks.map((b) => b.title).join(", ") }));
+  if (outcome.unverified_criteria.length > 0) details.push(tt("tasks.withoutEvidence", { list: outcome.unverified_criteria.map((c) => c.criterion).join("; ") }));
+  if (outcome.open_subtasks.length > 0) details.push(tt("tasks.openSubtasks", { list: outcome.open_subtasks.map((s) => s.title).join(", ") }));
   // The message already names the allowed moves when the transition itself is the problem.
-  if (outcome.kind !== "invalid_transition" && outcome.allowed.length > 0) details.push(`From ${TASK_STATUS[outcome.from].label} it can go to: ${outcome.allowed.map((s) => TASK_STATUS[s].label).join(", ")}`);
-  return { title: `"${task.title}" was not moved`, message: outcome.message, details };
+  if (outcome.kind !== "invalid_transition" && outcome.allowed.length > 0) details.push(tt("tasks.canGoTo", { from: TASK_STATUS[outcome.from].label, list: outcome.allowed.map((s) => TASK_STATUS[s].label).join(", ") }));
+  return { title: tt("tasks.notMoved", { title: task.title }), message: outcome.message, details };
 }
 
 function Board({ companyId, creating, onCreatingChange }: { companyId: string; creating: boolean; onCreatingChange: (open: boolean) => void }) {
@@ -87,13 +88,13 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
         setInterrupt({ task, column, columnName });
       } else {
         setRefusal(null);
-        if (outcome.outcome === "moved" && outcome.side_effects.length > 0) toast("info", `Moved to ${columnName}`, `${outcome.side_effects.length} related task${outcome.side_effects.length === 1 ? "" : "s"} changed status as a result.`);
+        if (outcome.outcome === "moved" && outcome.side_effects.length > 0) toast("info", tt("tasks.movedTo", { column: columnName }), tt("tasks.sideEffects", { count: outcome.side_effects.length }));
       }
       void client.invalidateQueries({ queryKey: queryKeys.tasks });
     },
     onError: (e, { task }) => {
       setInterrupt(null);
-      setRefusal({ title: `"${task.title}" was not moved`, message: e.message, details: [] });
+      setRefusal({ title: tt("tasks.notMoved", { title: task.title }), message: e.message, details: [] });
     },
   });
 
@@ -137,7 +138,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
 
   return (
     <>
-      {board.error && <ErrorState error={board.error} title="The board could not be loaded" onRetry={() => void board.refetch()} />}
+      {board.error && <ErrorState error={board.error} title={tt("tasks.boardLoadFailed")} onRetry={() => void board.refetch()} />}
       {refusal && (
         <div className="board-refusal" role="alert">
           <AlertTriangle size={16} aria-hidden />
@@ -150,7 +151,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
               </p>
             ))}
           </div>
-          <IconButton icon={X} label="Dismiss" onClick={() => setRefusal(null)} />
+          <IconButton icon={X} label={tt("ui.dismiss")} onClick={() => setRefusal(null)} />
         </div>
       )}
       {board.isPending && (
@@ -162,14 +163,14 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
         <div className="panel">
           <EmptyState
             icon={ClipboardCheck}
-            title="The board is empty"
+            title={tt("tasks.boardEmpty")}
             actions={
               <Button variant="primary" icon={Plus} onClick={() => onCreatingChange(true)}>
-                Create a task
+                {tt("tasks.createTask")}
               </Button>
             }
           >
-            <p>Tasks appear here as cards, one column per status.</p>
+            <p>{tt("tasks.boardEmptyBody")}</p>
           </EmptyState>
         </div>
       )}
@@ -178,7 +179,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
           {lanes.map((lane) => {
             const laneId = columnKeyId(lane.column.key);
             return (
-              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${lane.column.name}, ${lane.tasks.length} tasks`}>
+              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${lane.column.name}, ${tt("tasks.nTasks", { count: lane.tasks.length })}`}>
                 <header className="board-lane-head">
                   <h2>{lane.column.name}</h2>
                   <span className="faint num">{lane.tasks.length}</span>
@@ -208,12 +209,15 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           </Link>
                           <div className="board-card-meta">
                             <PriorityMark priority={task.priority} />
-                            {working && <span className="agent-status agent-status-accent">Being worked on</span>}
+                            {working && <span className="agent-status agent-status-accent">{tt("tasks.beingWorkedOn")}</span>}
                             {criteria > 0 && (
-                              <span className={cx("evidence-mark", evidenced === criteria && "is-complete")} title={`${evidenced} of ${criteria} acceptance criteria have passing evidence`}>
+                              <span className={cx("evidence-mark", evidenced === criteria && "is-complete")} title={tt("tasks.evidenceOf", { done: evidenced, total: criteria })}>
                                 <ClipboardCheck size={12} aria-hidden />
-                                <span className="num">
+                                <span className="num" aria-hidden>
                                   {evidenced}/{criteria}
+                                </span>
+                                <span className="sr-only">
+                                  {tt("tasks.evidenceOf", { done: evidenced, total: criteria })}
                                 </span>
                               </span>
                             )}
@@ -222,22 +226,23 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                             {task.assignee ? (
                               <span className="board-card-person">
                                 <Avatar name={names.get(task.assignee) ?? "?"} size="sm" />
-                                <span className="truncate">{names.get(task.assignee) ?? "Unknown"}</span>
+                                <span className="truncate">{names.get(task.assignee) ?? tt("tasks.unknown")}</span>
                               </span>
                             ) : (
-                              <span className="muted">Unassigned</span>
+                              <span className="muted">{tt("tasks.unassigned")}</span>
                             )}
-                            <select
+                            <ApplySelect
                               className="board-move"
-                              aria-label={`Move "${task.title}" to another column`}
+                              label={tt("tasks.moveLabel", { title: task.title })}
+                              applyLabel={tt("tasks.move")}
                               value=""
                               disabled={move.isPending}
-                              onChange={(e) => {
-                                const target = laneById.get(e.target.value);
+                              onApply={(value) => {
+                                const target = laneById.get(value);
                                 if (target) requestMove(task, target);
                               }}
                             >
-                              <option value="">Move…</option>
+                              <option value="">{tt("tasks.moveEllipsis")}</option>
                               {lanes
                                 .filter((l) => columnKeyId(l.column.key) !== laneId)
                                 .map((l) => (
@@ -245,7 +250,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                                     {l.column.name}
                                   </option>
                                 ))}
-                            </select>
+                            </ApplySelect>
                           </div>
                         </article>
                       </li>
@@ -266,13 +271,13 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
         open={interrupt !== null}
         onClose={() => setInterrupt(null)}
         onConfirm={() => interrupt && move.mutate({ ...interrupt, confirmed: true })}
-        title="Stop the work in progress?"
-        confirmLabel={`Stop and move to ${interrupt?.columnName ?? ""}`}
+        title={tt("tasks.stopWorkTitle")}
+        confirmLabel={tt("tasks.stopAndMove", { column: interrupt?.columnName ?? "" })}
         danger
         busy={move.isPending}
       >
         <p>
-          {interrupt?.task.assignee ? (names.get(interrupt.task.assignee) ?? "An employee") : "An employee"} is working on "{interrupt?.task.title}" right now. Moving it to {interrupt?.columnName} stops that run at its next step. What has been done so far is kept.
+          {tt("tasks.stopWorkBody", { name: interrupt?.task.assignee ? (names.get(interrupt.task.assignee) ?? tt("lib.anEmployee")) : tt("lib.anEmployee"), title: interrupt?.task.title ?? "", column: interrupt?.columnName ?? "" })}
         </p>
       </ConfirmDialog>
       {creating && <TaskDialog companyId={companyId} task={null} onClose={() => onCreatingChange(false)} />}

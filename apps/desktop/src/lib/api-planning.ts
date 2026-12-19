@@ -94,7 +94,9 @@ export interface Finding {
 export type CritiqueOutcome =
   | { outcome: "not_requested" }
   | { outcome: "completed"; critique: { findings: Finding[]; verdict: "accept" | "revise" }; model: string | null }
-  | { outcome: "unavailable"; reason: string };
+  | { outcome: "unavailable"; reason: string }
+  // Not run for this revision (e.g. blocking questions are still open); it runs on the one that answers them.
+  | { outcome: "skipped"; reason: string };
 
 export interface ValidationIssue {
   code: string;

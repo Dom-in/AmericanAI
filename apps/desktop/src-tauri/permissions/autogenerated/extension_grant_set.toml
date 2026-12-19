@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-extension-grant-set"
+description = "Enables the extension_grant_set command without any pre-configured scope."
+commands.allow = ["extension_grant_set"]
+
+[[permission]]
+identifier = "deny-extension-grant-set"
+description = "Denies the extension_grant_set command without any pre-configured scope."
+commands.deny = ["extension_grant_set"]

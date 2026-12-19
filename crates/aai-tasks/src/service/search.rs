@@ -83,8 +83,8 @@ pub(crate) fn fts_expression(query: &str) -> Option<String> {
 
 impl TaskService {
     /// Which search backend this database supports. Decided once, on first
-    /// use: the FTS5 index is created (and filled from existing tasks) if the
-    /// SQLite build has FTS5; otherwise search uses substring matching.
+    /// use: FTS5 when the index (created by migration 0032) is present,
+    /// otherwise substring matching.
     pub async fn search_backend(&self) -> Result<SearchBackend, TaskError> {
         let available = self
             .fts_cell()

@@ -5,6 +5,7 @@
 
 mod common;
 mod e2e;
+mod halt;
 mod leases;
 mod pairing;
 mod services;

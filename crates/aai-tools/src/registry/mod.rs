@@ -1,0 +1,325 @@
+//! The tool registry and the gatekeeper.
+//!
+//! [`ToolRegistry::invoke`] is the single door through which a model's tool
+//! request becomes an action. Every check on that path runs in code: a model
+//! can ask for anything, but existence, permission, argument validity, the
+//! approval policy and the emergency stop are decided here, and every attempt
+//! is written to the audit log.
+
+mod attempt;
+mod exec;
+mod grant_gate;
+
+use crate::approval::{ApprovalId, ApprovalStore};
+use crate::audit::{AuditDecision, AuditLog};
+use crate::context::ToolContext;
+use crate::descriptor::{PermissionSet, ToolDescriptor};
+use crate::error::ToolError;
+use crate::output::{ToolResult, ToolStatus};
+use crate::schema;
+use crate::tool::{CallAssessment, Tool};
+use aai_core::{ApprovalDecision, EventBus};
+use aai_gateway::ToolSpec;
+use attempt::{Attempt, check_approval_usable, validate_against};
+use exec::Held;
+use grant_gate::GrantStep;
+use serde_json::Value;
+use sqlx::SqlitePool;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+/// Registry of tools plus the stores the gatekeeper writes to.
+///
+/// Build it once at startup (`new`, then `register` / `register_builtins`),
+/// wrap it in an `Arc` and share it.
+pub struct ToolRegistry {
+    tools: BTreeMap<String, Arc<dyn Tool>>,
+    /// Model-facing name (`fs_read`) -> tool id (`fs.read`).
+    model_names: HashMap<String, String>,
+    approvals: ApprovalStore,
+    audit: AuditLog,
+    events: Option<EventBus>,
+}
+
+/// A call that passed existence, permission, argument and assessment checks.
+struct Vetted {
+    tool: Arc<dyn Tool>,
+    assessment: CallAssessment,
+    /// The tool demands a person's approval for this call whatever the policy.
+    requires_approval: bool,
+}
+
+impl ToolRegistry {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self {
+            tools: BTreeMap::new(),
+            model_names: HashMap::new(),
+            approvals: ApprovalStore::new(pool.clone()),
+            audit: AuditLog::new(pool),
+            events: None,
+        }
+    }
+
+    /// Publish an event when a call is held for approval.
+    pub fn with_events(mut self, events: EventBus) -> Self {
+        self.events = Some(events);
+        self
+    }
+
+    /// Register a tool. Fails on a malformed descriptor, an input schema that
+    /// uses unsupported keywords, or an id/model-name collision.
+    pub fn register(&mut self, tool: impl Tool) -> Result<(), ToolError> {
+        self.register_arc(Arc::new(tool))
+    }
+
+    pub fn register_arc(&mut self, tool: Arc<dyn Tool>) -> Result<(), ToolError> {
+        let d = tool.descriptor();
+        let id_ok = !d.id.is_empty()
+            && d.id.len() <= 64
+            && d.id
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.')
+            && !d.id.starts_with('.')
+            && !d.id.ends_with('.');
+        if !id_ok {
+            return Err(ToolError::Registration(format!(
+                "invalid tool id {:?}: use lowercase [a-z0-9_.], at most 64 chars",
+                d.id
+            )));
+        }
+        if d.permission.trim().is_empty() {
+            return Err(ToolError::Registration(format!(
+                "tool {} must declare a required permission",
+                d.id
+            )));
+        }
+        if d.timeout.is_zero() {
+            return Err(ToolError::Registration(format!(
+                "tool {} must declare a non-zero timeout",
+                d.id
+            )));
+        }
+        schema::check_schema(&d.input_schema)
+            .map_err(|e| ToolError::Registration(format!("tool {}: {e}", d.id)))?;
+        let model_name = d.model_name();
+        if self.tools.contains_key(&d.id) || self.model_names.contains_key(&model_name) {
+            return Err(ToolError::Registration(format!(
+                "tool {} (model name {model_name}) is already registered",
+                d.id
+            )));
+        }
+        self.model_names.insert(model_name, d.id.clone());
+        self.tools.insert(d.id.clone(), tool);
+        Ok(())
+    }
+
+    /// Look a tool up by id (`fs.read`) or model-facing name (`fs_read`).
+    pub fn get(&self, name: &str) -> Option<&Arc<dyn Tool>> {
+        self.tools
+            .get(name)
+            .or_else(|| self.model_names.get(name).and_then(|id| self.tools.get(id)))
+    }
+
+    /// Every registered tool, ordered by id.
+    pub fn descriptors(&self) -> Vec<&ToolDescriptor> {
+        self.tools.values().map(|t| t.descriptor()).collect()
+    }
+
+    /// Tools whose required permission the employee holds.
+    pub fn descriptors_for(&self, permissions: &PermissionSet) -> Vec<&ToolDescriptor> {
+        self.descriptors()
+            .into_iter()
+            .filter(|d| permissions.has(&d.permission))
+            .collect()
+    }
+
+    /// The tool list to show a model acting for an employee with these permissions.
+    pub fn specs_for(&self, permissions: &PermissionSet) -> Vec<ToolSpec> {
+        self.descriptors_for(permissions)
+            .into_iter()
+            .map(ToolDescriptor::to_spec)
+            .collect()
+    }
+
+    /// Validate arguments against a tool's declared schema without invoking it.
+    pub fn validate_args(&self, tool: &str, args: &Value) -> Result<(), ToolError> {
+        let tool = self
+            .get(tool)
+            .ok_or_else(|| ToolError::UnknownTool(tool.to_string()))?;
+        validate_against(tool.descriptor(), args)
+    }
+
+    /// Human approval API: list, approve and reject held calls.
+    pub fn approvals(&self) -> &ApprovalStore {
+        &self.approvals
+    }
+
+    pub fn audit(&self) -> &AuditLog {
+        &self.audit
+    }
+
+    /// The gatekeeper. In order: the tool must exist; the employee must hold
+    /// its permission; the arguments must satisfy its schema; the tool's own
+    /// assessment may raise the risk or demand further permissions; then the
+    /// company's approval policy decides between deny (always, under emergency
+    /// stop), hold for approval, or run with a timeout. When the policy does
+    /// not deny, the context's [`crate::GrantCheck`] is asked first: a hard
+    /// refusal refuses, a matching grant runs the call (recorded on the audit
+    /// row), anything else leaves the decision to the policy. Every outcome is
+    /// audited and returned as a [`ToolResult`]; nothing here panics.
+    pub async fn invoke(&self, ctx: &ToolContext, tool: &str, args: Value) -> ToolResult {
+        let mut attempt = Attempt::new(ctx, tool, &args);
+        let vetted = match self.vet(ctx, tool, &args, &mut attempt) {
+            Ok(v) => v,
+            Err((decision, error)) => return self.refuse(attempt, decision, error).await,
+        };
+        let descriptor = vetted.tool.descriptor().clone();
+        let risk = vetted.assessment.risk.max(descriptor.risk);
+
+        // The tool's own demand for a person can only tighten the policy.
+        let decision = match ctx.approval_policy.decide(risk, ctx.emergency_stopped()) {
+            ApprovalDecision::Allow if vetted.requires_approval => {
+                ApprovalDecision::RequireApproval
+            }
+            other => other,
+        };
+        if matches!(decision, ApprovalDecision::Deny) {
+            let reason = if ctx.emergency_stopped() {
+                "emergency stop is engaged; no tools may run until it is lifted".to_string()
+            } else {
+                format!("the approval policy does not permit {risk:?}-risk actions")
+            };
+            return self
+                .refuse(
+                    attempt,
+                    AuditDecision::DeniedPolicy,
+                    ToolError::PolicyDenied(reason),
+                )
+                .await;
+        }
+
+        // Standing and run grants: checked in code, after vetting, never
+        // when the policy or the emergency stop denies.
+        let note = match self
+            .consult_grants(ctx, &vetted, risk, &args, decision)
+            .await
+        {
+            GrantStep::Run { grant_id } => {
+                attempt.grant_id = Some(grant_id);
+                return self
+                    .run(attempt, vetted.tool, args, AuditDecision::Allowed)
+                    .await;
+            }
+            GrantStep::Refuse(error) => {
+                return self
+                    .refuse(attempt, AuditDecision::DeniedPolicy, error)
+                    .await;
+            }
+            GrantStep::Policy { note } => note,
+        };
+
+        if matches!(decision, ApprovalDecision::RequireApproval) {
+            let held = Held {
+                descriptor: &descriptor,
+                assessment: &vetted.assessment,
+                risk,
+                note,
+            };
+            self.hold_for_approval(attempt, held, args).await
+        } else {
+            self.run(attempt, vetted.tool, args, AuditDecision::Allowed)
+                .await
+        }
+    }
+
+    /// Execute a request a human approved. Works exactly once per approval:
+    /// the request is claimed atomically before the tool starts, so a second
+    /// call (or a concurrent one) is refused. Permissions, argument validity,
+    /// the emergency stop, the calling employee and the workspace are all
+    /// re-checked at execution time; a failed check leaves the approval unused.
+    pub async fn invoke_approved(&self, ctx: &ToolContext, approval_id: ApprovalId) -> ToolResult {
+        let request = match self.approvals.get(approval_id).await {
+            Ok(Some(r)) => r,
+            Ok(None) => {
+                let mut attempt = Attempt::new(ctx, "(unknown approval)", &Value::Null);
+                attempt.approval_id = Some(approval_id);
+                let error = ToolError::NotFound {
+                    entity: "approval request",
+                    id: approval_id.to_string(),
+                };
+                return self
+                    .refuse(attempt, AuditDecision::DeniedApproval, error)
+                    .await;
+            }
+            Err(e) => {
+                let attempt = Attempt::new(ctx, "(unknown approval)", &Value::Null);
+                return self.refuse(attempt, AuditDecision::DeniedApproval, e).await;
+            }
+        };
+
+        let mut attempt = Attempt::new(ctx, &request.tool, &request.arguments);
+        attempt.approval_id = Some(approval_id);
+
+        if let Err(error) = check_approval_usable(ctx, &request) {
+            return self
+                .refuse(attempt, AuditDecision::DeniedApproval, error)
+                .await;
+        }
+        if ctx.emergency_stopped() {
+            let error = ToolError::PolicyDenied(
+                "emergency stop is engaged; the approved action was not run and remains approved"
+                    .into(),
+            );
+            return self
+                .refuse(attempt, AuditDecision::DeniedPolicy, error)
+                .await;
+        }
+        let vetted = match self.vet(ctx, &request.tool, &request.arguments, &mut attempt) {
+            Ok(v) => v,
+            Err((decision, error)) => return self.refuse(attempt, decision, error).await,
+        };
+        let risk = vetted.assessment.risk.max(vetted.tool.descriptor().risk);
+        if let Some(error) = grant_gate::hard_refused(ctx, &vetted, risk, &request.arguments) {
+            // Refused before the claim: the approval stays unused.
+            return self
+                .refuse(attempt, AuditDecision::DeniedPolicy, error)
+                .await;
+        }
+
+        match self.approvals.claim(approval_id).await {
+            Ok(true) => {}
+            Ok(false) => {
+                let error = ToolError::ApprovalState(format!(
+                    "approval {approval_id} is no longer available (already used or withdrawn)"
+                ));
+                return self
+                    .refuse(attempt, AuditDecision::DeniedApproval, error)
+                    .await;
+            }
+            Err(e) => return self.refuse(attempt, AuditDecision::DeniedApproval, e).await,
+        }
+
+        let result = self
+            .run(
+                attempt,
+                vetted.tool,
+                request.arguments.clone(),
+                AuditDecision::Approved,
+            )
+            .await;
+        let outcome = match result.status {
+            ToolStatus::Success => "success".to_string(),
+            _ => result
+                .error
+                .as_ref()
+                .map(|e| e.code.clone())
+                .unwrap_or_else(|| "error".to_string()),
+        };
+        if let Err(e) = self.approvals.record_outcome(approval_id, &outcome).await {
+            // The action already ran and its audit row is authoritative; the
+            // approval row keeps status `executed` with no outcome.
+            tracing::error!(approval = %approval_id, error = %e, "failed to record approval outcome");
+        }
+        result
+    }
+}

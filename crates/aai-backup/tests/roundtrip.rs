@@ -167,7 +167,10 @@ async fn backup_verify_restore_roundtrip_restores_database_and_files_exactly() {
     drop(events);
     drop(service);
     db.close().await;
-    let ApplyOutcome::Applied(applied) = apply_staged_at_startup(env.db_path()).await.unwrap()
+    let ApplyOutcome::Applied(applied) =
+        apply_staged_at_startup(env.db_path(), &common::marker_key())
+            .await
+            .unwrap()
     else {
         panic!("restore was pending")
     };

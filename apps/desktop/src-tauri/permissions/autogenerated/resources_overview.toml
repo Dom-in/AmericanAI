@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-resources-overview"
+description = "Enables the resources_overview command without any pre-configured scope."
+commands.allow = ["resources_overview"]
+
+[[permission]]
+identifier = "deny-resources-overview"
+description = "Denies the resources_overview command without any pre-configured scope."
+commands.deny = ["resources_overview"]

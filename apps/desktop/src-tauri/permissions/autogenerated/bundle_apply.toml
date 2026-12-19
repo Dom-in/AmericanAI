@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bundle-apply"
+description = "Enables the bundle_apply command without any pre-configured scope."
+commands.allow = ["bundle_apply"]
+
+[[permission]]
+identifier = "deny-bundle-apply"
+description = "Denies the bundle_apply command without any pre-configured scope."
+commands.deny = ["bundle_apply"]

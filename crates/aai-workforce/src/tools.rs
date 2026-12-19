@@ -18,14 +18,14 @@ use aai_org::OrgService;
 use aai_runtime::{ApprovalResolution, Run, ToolEffect, ToolExecutor, ToolOutput};
 use aai_toolkit::perm as tk;
 use aai_tools::{
-    ApprovalId, ApprovalStatus, Effect, PermissionSet, ToolContext, ToolRegistry, ToolResult,
-    ToolStatus, Workspace, perm,
+    ApprovalId, ApprovalStatus, CancellationToken, Effect, PermissionSet, ToolContext,
+    ToolRegistry, ToolResult, ToolStatus, Workspace, perm,
 };
 use async_trait::async_trait;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 /// What one run may do: fixed when the run is prepared.
 #[derive(Clone)]
@@ -67,6 +67,12 @@ fn role_permissions(org_tool: &str) -> &'static [&'static str] {
         "web.fetch" => &[tk::WEB_FETCH, perm::HTTP_FETCH],
         "task.manage" => &[tk::TASK_PROPOSE],
         "message.send" => &[tk::MESSAGE_SEND],
+        // Read-only reverse-engineering tools (aai-retools, `re.*`). The grant
+        // and the registry permission are the same id (`aai_retools::perm::RE_ANALYZE`).
+        "re.analyze" => &["re.analyze"],
+        // Testing real Windows applications (crate::WintestToolset). Not in the
+        // standard set: the owner allows it per company and grants it per employee.
+        crate::wintest_tools::APP_TEST_GRANT => &crate::wintest_tools::APP_TEST_PERMISSIONS,
         _ => &[],
     }
 }
@@ -175,6 +181,17 @@ pub fn unbacked_tools_in(registry: &ToolRegistry, org_tools: &[String]) -> Vec<S
 /// and a tool that refuses at call time should also be withheld here.
 pub trait ToolOffer: Send + Sync {
     fn offered(&self, run: &Run, tool: &aai_tools::ToolDescriptor) -> bool;
+
+    /// The same decision knowing the run's granted permissions (what
+    /// [`RegistryTools`] calls). Defaults to [`Self::offered`].
+    fn offered_with(
+        &self,
+        run: &Run,
+        tool: &aai_tools::ToolDescriptor,
+        _granted: &PermissionSet,
+    ) -> bool {
+        self.offered(run, tool)
+    }
 }
 
 /// The folder a company's employees work in: `<workspaces>/<company id>`.
@@ -187,6 +204,100 @@ pub fn company_workspace(workspaces: &Path, company: Option<CompanyId>) -> PathB
     )
 }
 
+/// Cancels tool calls that are already running: the whole application's at
+/// once (the emergency stop) or one run's (Stop).
+///
+/// One app-wide token, and under it one child token per run. Every tool call
+/// of a run is given its run's token ([`ToolContext::with_cancel`]); the
+/// registry aborts a call whose token is cancelled, which drops the call and
+/// with it any process tree it started. While the emergency stop is engaged
+/// the app-wide token stays cancelled, so a token handed out then is born
+/// cancelled; [`Self::release`] puts a fresh one in place.
+#[derive(Clone, Default)]
+pub struct RunCancellation {
+    inner: Arc<Mutex<CancelState>>,
+}
+
+#[derive(Default)]
+struct CancelState {
+    app: CancellationToken,
+    runs: HashMap<RunId, CancellationToken>,
+}
+
+impl RunCancellation {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, CancelState> {
+        // A poisoned lock still holds valid tokens; stopping must keep working.
+        self.inner.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Emergency stop: cancel every running tool call of every run, and any
+    /// call started before [`Self::release`].
+    pub fn stop_all(&self) {
+        self.state().app.cancel();
+    }
+
+    /// The emergency stop was released: calls started from now on can run.
+    pub fn release(&self) {
+        let mut s = self.state();
+        if s.app.is_cancelled() {
+            s.app = CancellationToken::new();
+            // Tokens of the old generation are cancelled; drop them so the
+            // next activation of each run gets a live one.
+            s.runs.clear();
+        }
+    }
+
+    /// Whether the emergency stop is cancelling calls right now.
+    pub fn is_stopped(&self) -> bool {
+        self.state().app.is_cancelled()
+    }
+
+    /// A token for a call made outside any run (for example a person's
+    /// approved call): cancelled by the emergency stop.
+    pub fn app_token(&self) -> CancellationToken {
+        self.state().app.child_token()
+    }
+
+    /// Start a fresh token for a run's activation, replacing any earlier one.
+    pub fn begin_run(&self, run: RunId) -> CancellationToken {
+        let mut s = self.state();
+        let token = s.app.child_token();
+        s.runs.insert(run, token.clone());
+        token
+    }
+
+    /// The token a run's tool calls are given.
+    pub fn run_token(&self, run: RunId) -> CancellationToken {
+        let mut s = self.state();
+        let app = s.app.clone();
+        s.runs
+            .entry(run)
+            .or_insert_with(|| app.child_token())
+            .clone()
+    }
+
+    /// Stop: cancel the run's tool calls that are running now. Returns
+    /// whether the run had a token (that is, had been prepared).
+    pub fn cancel_run(&self, run: RunId) -> bool {
+        match self.state().runs.get(&run) {
+            Some(t) => {
+                t.cancel();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The run's activation ended.
+    pub fn end_run(&self, run: RunId) {
+        self.state().runs.remove(&run);
+    }
+}
+
 /// [`ToolExecutor`] over the tool registry.
 pub struct RegistryTools {
     registry: Arc<ToolRegistry>,
@@ -196,6 +307,7 @@ pub struct RegistryTools {
     emergency_stop: Arc<AtomicBool>,
     grants: RwLock<HashMap<RunId, Grant>>,
     offers: Vec<Arc<dyn ToolOffer>>,
+    cancellation: RunCancellation,
 }
 
 impl RegistryTools {
@@ -212,7 +324,21 @@ impl RegistryTools {
             emergency_stop,
             grants: RwLock::new(HashMap::new()),
             offers: Vec::new(),
+            cancellation: RunCancellation::new(),
         }
+    }
+
+    /// Cancel running calls through `cancellation` (shared with whatever
+    /// engages the emergency stop and stops runs). Without this, each
+    /// instance has its own, reachable through [`Self::cancellation`].
+    pub fn with_cancellation(mut self, cancellation: RunCancellation) -> Self {
+        self.cancellation = cancellation;
+        self
+    }
+
+    /// What cancels this executor's running calls.
+    pub fn cancellation(&self) -> &RunCancellation {
+        &self.cancellation
     }
 
     /// Offer a run's model only the granted tools every filter accepts.
@@ -260,6 +386,8 @@ impl RunPreparer for RegistryTools {
             .write()
             .map_err(|_| CoreError::Internal("tool grants lock poisoned".into()))?
             .insert(run.id, grant);
+        // A Stop of an earlier activation does not carry over to this one.
+        self.cancellation.begin_run(run.id);
         Ok(())
     }
 
@@ -267,6 +395,7 @@ impl RunPreparer for RegistryTools {
         if let Ok(mut g) = self.grants.write() {
             g.remove(&run.id);
         }
+        self.cancellation.end_run(run.id);
     }
 }
 
@@ -282,7 +411,11 @@ impl ToolExecutor for RegistryTools {
         self.registry
             .descriptors_for(&grant.permissions)
             .into_iter()
-            .filter(|d| self.offers.iter().all(|o| o.offered(run, d)))
+            .filter(|d| {
+                self.offers
+                    .iter()
+                    .all(|o| o.offered_with(run, d, &grant.permissions))
+            })
             .map(aai_tools::ToolDescriptor::to_spec)
             .collect()
     }
@@ -305,7 +438,8 @@ impl ToolExecutor for RegistryTools {
         let mut ctx = ToolContext::new(run.id, run.employee_id, grant.workspace)
             .with_permissions(grant.permissions)
             .with_policy(grant.policy)
-            .with_emergency_stop(self.emergency_stop.clone());
+            .with_emergency_stop(self.emergency_stop.clone())
+            .with_cancel(self.cancellation.run_token(run.id));
         if let Some(t) = run.task_id {
             ctx = ctx.with_task(t);
         }
@@ -382,11 +516,24 @@ pub fn tool_output(result: &ToolResult) -> ToolOutput {
             "NOT RUN: this action needs approval from a person, but no approval request could be recorded. {}",
             result.render_for_model()
         )),
+        (ToolStatus::Error, _)
+            if result
+                .error
+                .as_ref()
+                .is_some_and(|e| e.code == aai_tools::ToolError::Cancelled.code()) =>
+        {
+            ToolOutput::cancelled(format!(
+                "CANCELLED: `{}` was stopped by a person (emergency stop or Stop) before it finished. \
+                 It may have partly taken effect. Inspect the current state before deciding whether to run it again.",
+                result.tool
+            ))
+        }
         _ => ToolOutput {
             content: result.render_for_model(),
             is_error: result.status != ToolStatus::Success,
             files_modified: result.files_modified.clone(),
             held_for_approval: None,
+            cancelled: false,
         },
     }
 }

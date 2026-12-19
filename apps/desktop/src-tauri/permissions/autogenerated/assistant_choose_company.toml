@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-choose-company"
+description = "Enables the assistant_choose_company command without any pre-configured scope."
+commands.allow = ["assistant_choose_company"]
+
+[[permission]]
+identifier = "deny-assistant-choose-company"
+description = "Denies the assistant_choose_company command without any pre-configured scope."
+commands.deny = ["assistant_choose_company"]

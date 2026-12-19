@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-session-reauthenticate"
+description = "Enables the session_reauthenticate command without any pre-configured scope."
+commands.allow = ["session_reauthenticate"]
+
+[[permission]]
+identifier = "deny-session-reauthenticate"
+description = "Denies the session_reauthenticate command without any pre-configured scope."
+commands.deny = ["session_reauthenticate"]

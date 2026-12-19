@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-curator-plan"
+description = "Enables the skill_curator_plan command without any pre-configured scope."
+commands.allow = ["skill_curator_plan"]
+
+[[permission]]
+identifier = "deny-skill-curator-plan"
+description = "Denies the skill_curator_plan command without any pre-configured scope."
+commands.deny = ["skill_curator_plan"]

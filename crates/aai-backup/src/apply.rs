@@ -36,6 +36,7 @@ use crate::fsutil::{
     sync_dir, write_atomic,
 };
 use crate::layout::{absolute, is_within};
+use crate::marker_key::{MarkerKey, SignedMarker};
 use crate::paths::INTERNAL_DIR_NAMES;
 use crate::secrets::SecretReference;
 
@@ -146,19 +147,29 @@ pub enum ApplyOutcome {
 }
 
 /// Read the marker, if there is one.
-pub fn read_pending(db_path: &Path) -> BackupResult<Option<PendingRestore>> {
+///
+/// The marker must carry a valid MAC under `key` (see [`MarkerKey`]); an
+/// unsigned, edited or foreign marker is reported as
+/// [`BackupError::StagedRestoreUnusable`] and none of its content is trusted.
+pub fn read_pending(db_path: &Path, key: &MarkerKey) -> BackupResult<Option<PendingRestore>> {
     let path = pending_marker_path(db_path);
     let bytes = match fs::read(&path) {
         Ok(b) => b,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(BackupError::io_at("read", &path, e)),
     };
-    let marker: PendingRestore = serde_json::from_slice(&bytes).map_err(|e| {
-        BackupError::StagedRestoreUnusable(format!(
-            "{} is not a valid restore marker: {e}",
-            path.display()
-        ))
+    let unusable =
+        |what: String| BackupError::StagedRestoreUnusable(format!("{} {what}", path.display()));
+    let sealed: SignedMarker = serde_json::from_slice(&bytes)
+        .map_err(|e| unusable(format!("is not a signed restore marker: {e}")))?;
+    let payload = sealed.open(key).ok_or_else(|| {
+        unusable(
+            "has an invalid signature: it was not written by this installation or was changed"
+                .into(),
+        )
     })?;
+    let marker: PendingRestore = serde_json::from_str(payload)
+        .map_err(|e| unusable(format!("is not a valid restore marker: {e}")))?;
     if marker.version != MARKER_VERSION {
         return Err(BackupError::StagedRestoreUnusable(format!(
             "restore marker version {} is not supported",
@@ -168,10 +179,15 @@ pub fn read_pending(db_path: &Path) -> BackupResult<Option<PendingRestore>> {
     Ok(Some(marker))
 }
 
-pub(crate) fn write_pending(db_path: &Path, marker: &PendingRestore) -> BackupResult<()> {
+pub(crate) fn write_pending(
+    db_path: &Path,
+    key: &MarkerKey,
+    marker: &PendingRestore,
+) -> BackupResult<()> {
+    let sealed = SignedMarker::seal(key, serde_json::to_string(marker)?);
     write_atomic(
         &pending_marker_path(db_path),
-        &serde_json::to_vec_pretty(marker)?,
+        &serde_json::to_vec_pretty(&sealed)?,
     )
 }
 
@@ -199,18 +215,22 @@ pub(crate) fn write_pending(db_path: &Path, marker: &PendingRestore) -> BackupRe
 /// - `Err(BackupError::StagedRestoreUnusable(_))`: the marker or the staged
 ///   data is damaged; the live data was not touched. Call
 ///   [`cancel_staged_restore`] to drop the restore, then open the database.
-pub async fn apply_staged_at_startup(db_path: &Path) -> BackupResult<ApplyOutcome> {
-    let db_path = db_path.to_path_buf();
-    crate::verify::run_blocking(move || apply_blocking(&db_path, &|_| Ok(()))).await
+pub async fn apply_staged_at_startup(
+    db_path: &Path,
+    key: &MarkerKey,
+) -> BackupResult<ApplyOutcome> {
+    let (db_path, key) = (db_path.to_path_buf(), key.clone());
+    crate::verify::run_blocking(move || apply_blocking(&db_path, &key, &|_| Ok(()))).await
 }
 
 /// `hook` is called with a step name before every state-changing step; tests
 /// use it to inject failures and simulated crashes.
 pub(crate) fn apply_blocking(
     db_path: &Path,
+    key: &MarkerKey,
     hook: &dyn Fn(&str) -> io::Result<()>,
 ) -> BackupResult<ApplyOutcome> {
-    let Some(mut marker) = read_pending(db_path)? else {
+    let Some(mut marker) = read_pending(db_path, key)? else {
         return Ok(ApplyOutcome::NothingPending);
     };
     validate_marker(db_path, &marker)?;
@@ -243,7 +263,7 @@ pub(crate) fn apply_blocking(
         }
         marker.state = PendingState::Swapping;
         hook("commit").map_err(|e| BackupError::io("begin restore", e))?;
-        write_pending(db_path, &marker)?;
+        write_pending(db_path, key, &marker)?;
     }
 
     // Swap (or continue an interrupted swap).
@@ -547,9 +567,9 @@ pub(crate) fn remove_restore_dir(dir: &Path) -> BackupResult<()> {
 /// data and the marker. The live data is untouched. Fails with
 /// [`BackupError::ApplyFailed`] if the swap has already begun (it must then
 /// be completed with [`apply_staged_at_startup`]).
-pub fn cancel_staged_restore(db_path: &Path) -> BackupResult<()> {
+pub fn cancel_staged_restore(db_path: &Path, key: &MarkerKey) -> BackupResult<()> {
     let marker_path = pending_marker_path(db_path);
-    let marker = match read_pending(db_path) {
+    let marker = match read_pending(db_path, key) {
         Ok(Some(m)) => m,
         Ok(None) => return Err(BackupError::NoPendingRestore),
         Err(BackupError::StagedRestoreUnusable(reason)) => {
@@ -613,6 +633,10 @@ mod tests {
     use super::*;
     use crate::fsutil::sha256_hex;
     use std::cell::Cell;
+
+    fn key() -> MarkerKey {
+        MarkerKey::derive(b"test restore marker secret").unwrap()
+    }
 
     /// A staged restore built by hand: a "database" file with companions and
     /// one data root, both with current content, plus the marker.
@@ -683,7 +707,7 @@ mod tests {
             migrated: vec![],
             secret_refs: vec![],
         };
-        write_pending(&db, &marker).unwrap();
+        write_pending(&db, &key(), &marker).unwrap();
         Fixture {
             _dir: dir,
             db,
@@ -733,12 +757,12 @@ mod tests {
         let db = dir.path().join("americanai.db");
         fs::write(&db, OLD_DB).unwrap();
         assert_eq!(
-            apply_blocking(&db, &no_hook).unwrap(),
+            apply_blocking(&db, &key(), &no_hook).unwrap(),
             ApplyOutcome::NothingPending
         );
         assert_eq!(fs::read(&db).unwrap(), OLD_DB);
         assert!(matches!(
-            cancel_staged_restore(&db),
+            cancel_staged_restore(&db, &key()),
             Err(BackupError::NoPendingRestore)
         ));
     }
@@ -746,7 +770,8 @@ mod tests {
     #[test]
     fn apply_swaps_everything_and_keeps_the_previous_state() {
         let f = fixture(true);
-        let ApplyOutcome::Applied(applied) = apply_blocking(&f.db, &no_hook).unwrap() else {
+        let ApplyOutcome::Applied(applied) = apply_blocking(&f.db, &key(), &no_hook).unwrap()
+        else {
             panic!("expected a restore")
         };
         assert_new_state(&f);
@@ -775,7 +800,7 @@ mod tests {
 
         // Applying again finds nothing to do.
         assert_eq!(
-            apply_blocking(&f.db, &no_hook).unwrap(),
+            apply_blocking(&f.db, &key(), &no_hook).unwrap(),
             ApplyOutcome::NothingPending
         );
     }
@@ -784,7 +809,7 @@ mod tests {
     fn apply_into_an_empty_location_works() {
         let f = fixture(false);
         assert!(matches!(
-            apply_blocking(&f.db, &no_hook).unwrap(),
+            apply_blocking(&f.db, &key(), &no_hook).unwrap(),
             ApplyOutcome::Applied(_)
         ));
         assert_new_state(&f);
@@ -808,7 +833,7 @@ mod tests {
             let f = fixture(true);
             // A crash: the process stops at `step`; nothing after it runs, nothing is undone.
             let crashed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                apply_blocking(&f.db, &|s| {
+                apply_blocking(&f.db, &key(), &|s| {
                     if s == step {
                         panic!("simulated crash at {s}")
                     } else {
@@ -821,18 +846,18 @@ mod tests {
                 // The swap had not begun: the old state is fully intact.
                 assert_old_state(&f);
                 assert_eq!(
-                    read_pending(&f.db).unwrap().unwrap().state,
+                    read_pending(&f.db, &key()).unwrap().unwrap().state,
                     PendingState::Staged
                 );
             } else {
                 assert_eq!(
-                    read_pending(&f.db).unwrap().unwrap().state,
+                    read_pending(&f.db, &key()).unwrap().unwrap().state,
                     PendingState::Swapping,
                     "{step}"
                 );
             }
             // Next start.
-            let outcome = apply_blocking(&f.db, &no_hook).unwrap();
+            let outcome = apply_blocking(&f.db, &key(), &no_hook).unwrap();
             assert!(matches!(outcome, ApplyOutcome::Applied(_)), "{step}");
             assert_new_state(&f);
             assert!(!exists(&pending_marker_path(&f.db)));
@@ -848,7 +873,7 @@ mod tests {
     fn a_failure_at_any_step_puts_the_previous_state_back() {
         for step in STEPS {
             let f = fixture(true);
-            let result = apply_blocking(&f.db, &|s| {
+            let result = apply_blocking(&f.db, &key(), &|s| {
                 if s == step {
                     Err(io::Error::other("injected failure"))
                 } else {
@@ -888,7 +913,7 @@ mod tests {
             );
             assert_eq!(read_restore_result(&f.db).unwrap(), None);
             assert_eq!(
-                apply_blocking(&f.db, &no_hook).unwrap(),
+                apply_blocking(&f.db, &key(), &no_hook).unwrap(),
                 ApplyOutcome::NothingPending
             );
         }
@@ -897,7 +922,7 @@ mod tests {
     #[test]
     fn a_failure_while_restoring_into_an_empty_location_removes_what_was_moved_in() {
         let f = fixture(false);
-        let result = apply_blocking(&f.db, &|s| {
+        let result = apply_blocking(&f.db, &key(), &|s| {
             if s == "finalize" {
                 Err(io::Error::other("injected failure"))
             } else {
@@ -920,7 +945,7 @@ mod tests {
         let f = fixture(true);
         fs::write(&f.marker.items[0].staged, b"tampered staged database").unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &no_hook),
+            apply_blocking(&f.db, &key(), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
         assert_old_state(&f);
@@ -928,12 +953,12 @@ mod tests {
         let f = fixture(true);
         fs::remove_dir_all(&f.marker.items[1].staged).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &no_hook),
+            apply_blocking(&f.db, &key(), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
         assert_old_state(&f);
         // The documented way out: drop the restore and carry on with the current data.
-        cancel_staged_restore(&f.db).unwrap();
+        cancel_staged_restore(&f.db, &key()).unwrap();
         assert!(!exists(&pending_marker_path(&f.db)));
         assert_old_state(&f);
     }
@@ -943,7 +968,7 @@ mod tests {
         let f = fixture(true);
         let fired = Cell::new(false);
         // After the old database was moved out, "the application" wrongly creates a new one.
-        let result = apply_blocking(&f.db, &|s| {
+        let result = apply_blocking(&f.db, &key(), &|s| {
             if s == "move-in:database" && !fired.replace(true) {
                 fs::write(&f.db, b"created by a process that ignored the contract")?;
             }
@@ -978,40 +1003,40 @@ mod tests {
 
         let mut marker = f.marker.clone();
         marker.items[1].previous = outside.clone();
-        write_pending(&f.db, &marker).unwrap();
+        write_pending(&f.db, &key(), &marker).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &no_hook),
+            apply_blocking(&f.db, &key(), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
 
         let mut marker = f.marker.clone();
         marker.items[0].target = f.db.with_file_name("other.db");
-        write_pending(&f.db, &marker).unwrap();
+        write_pending(&f.db, &key(), &marker).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &no_hook),
+            apply_blocking(&f.db, &key(), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
 
         let mut marker = f.marker.clone();
         marker.staging_dirs = vec![f.db.parent().unwrap().to_path_buf()];
-        write_pending(&f.db, &marker).unwrap();
+        write_pending(&f.db, &key(), &marker).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &no_hook),
+            apply_blocking(&f.db, &key(), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
 
         fs::write(pending_marker_path(&f.db), b"{ not json").unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &no_hook),
+            apply_blocking(&f.db, &key(), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
         assert_old_state(&f);
         assert_eq!(fs::read(&outside).unwrap(), b"unrelated");
         // An unreadable marker is set aside, not deleted.
-        cancel_staged_restore(&f.db).unwrap();
+        cancel_staged_restore(&f.db, &key()).unwrap();
         assert!(!exists(&pending_marker_path(&f.db)));
         assert_eq!(
-            apply_blocking(&f.db, &no_hook).unwrap(),
+            apply_blocking(&f.db, &key(), &no_hook).unwrap(),
             ApplyOutcome::NothingPending
         );
     }
@@ -1019,7 +1044,7 @@ mod tests {
     #[test]
     fn cancelling_removes_staged_data_but_not_once_the_swap_has_begun() {
         let f = fixture(true);
-        cancel_staged_restore(&f.db).unwrap();
+        cancel_staged_restore(&f.db, &key()).unwrap();
         assert!(!exists(&f.marker.staging_dirs[0]));
         assert_old_state(&f);
 
@@ -1030,12 +1055,59 @@ mod tests {
             .items
             .iter_mut()
             .for_each(|i| i.original_present = Some(true));
-        write_pending(&f.db, &marker).unwrap();
+        write_pending(&f.db, &key(), &marker).unwrap();
         assert!(matches!(
-            cancel_staged_restore(&f.db),
+            cancel_staged_restore(&f.db, &key()),
             Err(BackupError::ApplyFailed { .. })
         ));
         assert!(exists(&f.marker.staging_dirs[0]));
+    }
+
+    #[test]
+    fn unsigned_tampered_or_foreign_markers_are_refused_and_set_aside() {
+        let f = fixture(true);
+        let outside = f.db.with_file_name("victim.txt");
+        fs::write(&outside, b"unrelated").unwrap();
+        let path = pending_marker_path(&f.db);
+
+        // A plain (unsigned) marker, as a planting process would write it.
+        fs::write(&path, serde_json::to_vec(&f.marker).unwrap()).unwrap();
+        assert!(matches!(
+            apply_blocking(&f.db, &key(), &no_hook),
+            Err(BackupError::StagedRestoreUnusable(_))
+        ));
+
+        // A correctly signed marker whose payload was then edited.
+        write_pending(&f.db, &key(), &f.marker).unwrap();
+        let mut sealed: SignedMarker = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let mut marker: PendingRestore = serde_json::from_str(&sealed.payload).unwrap();
+        marker.items[1].target = outside.clone();
+        sealed.payload = serde_json::to_string(&marker).unwrap();
+        fs::write(&path, serde_json::to_vec(&sealed).unwrap()).unwrap();
+        assert!(matches!(
+            apply_blocking(&f.db, &key(), &no_hook),
+            Err(BackupError::StagedRestoreUnusable(_))
+        ));
+
+        // A marker signed by another installation's key.
+        let other = MarkerKey::derive(b"some other installation secret").unwrap();
+        write_pending(&f.db, &other, &f.marker).unwrap();
+        assert!(matches!(
+            apply_blocking(&f.db, &key(), &no_hook),
+            Err(BackupError::StagedRestoreUnusable(_))
+        ));
+        assert!(matches!(
+            read_pending(&f.db, &key()),
+            Err(BackupError::StagedRestoreUnusable(_))
+        ));
+
+        // Nothing was touched, and cancelling sets the marker aside without
+        // acting on the paths it names (the staged data is left alone).
+        assert_old_state(&f);
+        cancel_staged_restore(&f.db, &key()).unwrap();
+        assert!(!exists(&path));
+        assert!(exists(&f.marker.staging_dirs[0]));
+        assert_eq!(fs::read(&outside).unwrap(), b"unrelated");
     }
 
     #[test]
