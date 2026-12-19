@@ -9,5 +9,6 @@ mod projects;
 mod reports;
 mod resources;
 mod seed;
+mod task_cost;
 mod usage;
 mod workforce;

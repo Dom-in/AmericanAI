@@ -45,6 +45,7 @@ const CONTRACT: &[(&str, &[&str])] = &[
             "milestone_id",
             "started_at",
             "status_changed_at",
+            "category",
         ],
     ),
     (
@@ -105,6 +106,8 @@ const CONTRACT: &[(&str, &[&str])] = &[
             "latency_ms",
             "success",
             "error_kind",
+            "cache_read_tokens",
+            "cache_write_tokens",
         ],
     ),
     (

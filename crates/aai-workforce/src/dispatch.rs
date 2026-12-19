@@ -339,8 +339,9 @@ impl Dispatcher {
     }
 }
 
-/// The objective given to the agent: the task as written, with its acceptance criteria.
-fn objective(task: &Task) -> String {
+/// The objective given to the agent: the task as written, with its acceptance
+/// criteria. The cost preview estimates a run's prompt from it.
+pub fn objective(task: &Task) -> String {
     let mut s = task.title.clone();
     if !task.description.trim().is_empty() {
         s.push_str("\n\n");

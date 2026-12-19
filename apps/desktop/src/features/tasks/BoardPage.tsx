@@ -11,6 +11,7 @@ import { useAgentRuns, useBoard, useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { TASK_STATUS, columnKeyId } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
+import { SpendChip } from "./TaskCost";
 import { t as tt } from "@/lib/i18n";
 
 export function BoardPage() {
@@ -210,6 +211,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           <div className="board-card-meta">
                             <PriorityMark priority={task.priority} />
                             {working && <span className="agent-status agent-status-accent">{tt("tasks.beingWorkedOn")}</span>}
+                            {working && <SpendChip taskId={task.id} />}
                             {criteria > 0 && (
                               <span className={cx("evidence-mark", evidenced === criteria && "is-complete")} title={tt("tasks.evidenceOf", { done: evidenced, total: criteria })}>
                                 <ClipboardCheck size={12} aria-hidden />
