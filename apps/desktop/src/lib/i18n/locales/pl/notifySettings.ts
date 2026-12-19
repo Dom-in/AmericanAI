@@ -10,6 +10,8 @@ export default {
   quietTo: "Do",
   quietHint: "Powiadomienia czekają do końca godzin ciszy; żadne nie przepada.",
   quietSame: "Początek i koniec muszą się różnić.",
+  reset: "Przywróć domyślne",
+  resetHint: "Nie udało się odczytać zapisanych ustawień powiadomień, więc powiadomienia są wyłączone. Przywróć ustawienia domyślne, aby je ponownie włączyć.",
   criticalBypass: "Krytyczne alerty w godzinach ciszy",
   criticalHint: "Za krytyczne uznaje się tylko zatrzymanie awaryjne i nieudane logowanie wszystkich kont.",
   "group.waiting_on_you": "Czeka na ciebie",

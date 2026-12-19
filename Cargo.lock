@@ -42,6 +42,7 @@ dependencies = [
  "aai-mcp",
  "aai-memory",
  "aai-models",
+ "aai-notify",
  "aai-org",
  "aai-planner",
  "aai-projectkit",

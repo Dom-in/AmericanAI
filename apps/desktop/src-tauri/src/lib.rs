@@ -5,6 +5,7 @@
 //! Behaviour lives in the `aai-*` crates.
 
 mod commands;
+mod desk_notify;
 mod error;
 mod events;
 mod gate;
@@ -134,6 +135,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     owner.attach(app.handle().clone());
     let presence = commands::presence::start(&core, owner.is_locked());
+    // Desktop toasts (v0.1.1).
+    desk_notify::start(app, &core);
     app.manage(log_guard);
     app.manage(AppState {
         core,
@@ -519,6 +522,13 @@ pub fn run() {
     let result = tauri::Builder::default()
         // Signed self-update; off until tauri.conf.json carries a key and endpoint (updater.rs).
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // OS toasts, raised from Rust only (desk_notify.rs).
+        .plugin(tauri_plugin_notification::init())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(focused) = event {
+                desk_notify::window_focused(window.app_handle(), *focused);
+            }
+        })
         .manage(updater::UpdaterState::default())
         .setup(setup)
         .invoke_handler(move |invoke| {

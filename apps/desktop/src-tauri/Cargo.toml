@@ -53,10 +53,14 @@ aai-jobs = { path = "../../../crates/aai-jobs" }
 aai-retools = { path = "../../../crates/aai-retools" }
 # Discord Rich Presence (state.rs `presence`, commands/presence.rs).
 aai-presence = { path = "../../../crates/aai-presence" }
+# v0.1.1: desktop toasts.
+aai-notify = { path = "../../../crates/aai-notify" }
 
 tauri = { version = "2", features = [] }
 # Signed self-update (see src/updater.rs and docs/development/RELEASE.md).
 tauri-plugin-updater = "2"
+# OS toasts, raised from Rust only (no webview permission; see crates/aai-notify/WIRING.md).
+tauri-plugin-notification = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }

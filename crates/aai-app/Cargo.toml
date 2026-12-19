@@ -51,6 +51,8 @@ aai-ciwatch.workspace = true
 aai-projectkit.workspace = true
 # v0.1.1: external agent CLIs.
 aai-extagent.workspace = true
+# Desktop toasts (policy; the app shows them).
+aai-notify.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
