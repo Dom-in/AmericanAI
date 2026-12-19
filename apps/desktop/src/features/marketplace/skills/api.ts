@@ -63,7 +63,8 @@ export interface MarketItem {
   trust: TrustState;
   state: MarketState;
   update: MarketUpdate | null;
-  pending_diff: (SkillPackageDiff & { skill_hosts_added?: string[] }) | null;
+  /** Requested network hosts are in `permissions_added.network_hosts`. */
+  pending_diff: SkillPackageDiff | null;
 }
 
 export interface EssentialsPack {

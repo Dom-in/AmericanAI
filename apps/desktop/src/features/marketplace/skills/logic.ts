@@ -49,7 +49,7 @@ export function widens(item: MarketItem): boolean {
   const u = item.update;
   const fromUpdate = !!u && (u.hosts_added.length > 0 || !isEmptyPermissions(u.permissions_added));
   const d = item.pending_diff;
-  const fromDiff = !!d && (!isEmptyPermissions(d.permissions_added) || (d.skill_hosts_added?.length ?? 0) > 0);
+  const fromDiff = !!d && !isEmptyPermissions(d.permissions_added);
   return fromUpdate || fromDiff;
 }
 

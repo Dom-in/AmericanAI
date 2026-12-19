@@ -165,7 +165,7 @@ function UpdateSection({ item, onReview }: { item: MarketItem; onReview: (packag
   const u = item.update;
   const d = item.pending_diff;
   const newPerms = [...(u?.permissions_added && !isEmptyPermissions(u.permissions_added) ? permissionItems(u.permissions_added) : []), ...(d && !isEmptyPermissions(d.permissions_added) ? permissionItems(d.permissions_added) : [])];
-  const newHosts = [...new Set([...(u?.hosts_added ?? []), ...(d?.skill_hosts_added ?? [])])];
+  const newHosts = [...new Set(u?.hosts_added ?? [])];
   return (
     <DetailSection title={t("marketplaceSkills.update", { version: u?.version ?? d?.to_version ?? "" })}>
       {widens(item) ? (
