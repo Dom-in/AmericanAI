@@ -365,6 +365,9 @@ impl AppCore {
             CoreError::Internal(format!("could not create the workspaces folder: {e}"))
         })?;
         aai_retools::register_re_tools(&mut registry, std::slice::from_ref(&workspaces))?;
+        // Bosses set up their hires' models through the staffing rules.
+        let staffing = aai_staffing::StaffingService::new(&db);
+        staffing::register_boss_tools(&mut registry, &db, &gateway, &staffing)?;
         let tools = Arc::new(registry);
         let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
@@ -507,7 +510,6 @@ impl AppCore {
         // Integration services (INTEGRATION_PLAN.md §2). Each is built over the
         // same database; none starts work by itself.
         let catalog = aai_models::CatalogStore::new(db.pool().clone());
-        let staffing = aai_staffing::StaffingService::new(&db);
         let jobs = aai_jobs::JobLibrary::new(&db);
         let grants = aai_security::GrantPolicy::new(security.clone())
             .with_app_data_dir(data_dir.to_string_lossy().into_owned());
