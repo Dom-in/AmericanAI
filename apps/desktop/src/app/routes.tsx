@@ -39,6 +39,7 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/workspace/:conversationId", element: lazyPage(workspace, (m) => m.WorkspacePage) },
   { path: "/assistant", element: lazyPage(() => import("@/features/assistant/AssistantPage"), (m) => m.AssistantPage) },
   { path: "/companies", element: lazyPage(() => import("@/features/companies/CompaniesPage"), (m) => m.CompaniesPage) },
+  { path: "/companies/new", element: lazyPage(() => import("@/features/company-wizard/NewCompanyPage"), (m) => m.NewCompanyPage) },
   { path: "/departments", element: lazyPage(org, (m) => m.DepartmentsPage) },
   { path: "/employees", element: lazyPage(org, (m) => m.OrgPage) },
   { path: "/employees/:employeeId", element: lazyPage(() => import("@/features/organisation/EmployeePage"), (m) => m.EmployeePage) },

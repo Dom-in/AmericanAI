@@ -1,7 +1,7 @@
 import { GuideLink } from "@/features/onboarding/GuideEntry";
-import { Building2, FileUp, Plus } from "lucide-react";
+import { Building2, FileUp, Plus, UserCog } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Avatar } from "@/components/work";
 import { Button, EmptyState, ErrorState, Page, Skeleton, cx } from "@/components/ui";
 import type { Company } from "@/lib/api";
@@ -22,6 +22,7 @@ export function CompaniesPage() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Company | null>(null);
   const [importing, setImporting] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (params.get("new") === "1") {
@@ -40,6 +41,9 @@ export function CompaniesPage() {
         <>
           <Button icon={FileUp} onClick={() => setImporting(true)}>
             {tt("bundleImport.open")}
+          </Button>
+          <Button icon={UserCog} onClick={() => void navigate("/companies/new")}>
+            {tt("companies.withBoss")}
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
             {tt("companies.newCompany")}

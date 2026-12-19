@@ -11,6 +11,7 @@ import { formatInt, formatUsd } from "@/lib/format";
 import { useCompanyOverview } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { BossProposalsPanel } from "./BossProposalsPanel";
 import { TaskBriefRow } from "./TaskBriefRow";
 
 export function CompanyOverviewPanel({ company, onEdit }: { company: Company; onEdit: () => void }) {
@@ -126,6 +127,7 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
         </>
       )}
 
+      <BossProposalsPanel companyId={company.id} />
       <CompanyPausePanel company={company} />
     </div>
   );
