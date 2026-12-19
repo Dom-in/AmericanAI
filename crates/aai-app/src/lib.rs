@@ -15,6 +15,7 @@ pub mod backups;
 pub mod chat;
 pub mod conversations;
 pub mod extensions;
+mod grant_check;
 pub mod learning;
 pub mod local;
 pub mod models;
@@ -144,6 +145,9 @@ pub struct AppCore {
     /// Cancels employees' tool calls that are already running: all of them on
     /// the emergency stop, one run's on Stop.
     cancellation: aai_workforce::RunCancellation,
+    /// Grant check for tool calls: runs get it through `RegistryTools`, and an
+    /// owner-approved call still meets its hard-refused list.
+    grant_check: Arc<dyn aai_tools::GrantCheck>,
     turns: chat::TurnRegistry,
     work: work::WorkState,
     /// Backups of the data folder; `None` for in-memory instances.
@@ -352,6 +356,17 @@ impl AppCore {
         aai_retools::register_re_tools(&mut registry, std::slice::from_ref(&workspaces))?;
         let tools = Arc::new(registry);
         // The tool layer and the run loop share the emergency-stop flag with chat.
+        // Standing and per-run approvals are asked before a call is held, and the
+        // hard-refused list applies to every call (grants/WIRING.md). The same
+        // data folder as `grants` below, so its protection matches.
+        let grant_data_dir = workspaces
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(std::env::temp_dir);
+        let grant_check: Arc<dyn aai_tools::GrantCheck> = Arc::new(grant_check::PolicyGrants::new(
+            aai_security::GrantPolicy::new(security.clone())
+                .with_app_data_dir(grant_data_dir.to_string_lossy().into_owned()),
+        ));
         // Tools of MCP servers that are no longer open are not offered to models.
         let run_tools = Arc::new(
             RegistryTools::new(
@@ -361,7 +376,8 @@ impl AppCore {
                 emergency_stop.clone(),
             )
             .with_cancellation(cancellation.clone())
-            .with_offer_filter(Arc::new(mcp_tools.clone())),
+            .with_offer_filter(Arc::new(mcp_tools.clone()))
+            .with_grant_check(grant_check.clone()),
         );
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
@@ -486,6 +502,7 @@ impl AppCore {
             workspaces,
             emergency_stop,
             cancellation,
+            grant_check,
             turns: chat::TurnRegistry::default(),
             work,
             backups: None,

@@ -125,4 +125,8 @@ pub trait GrantCheck: Send + Sync {
     /// The fixed hard-refused list alone, without consulting any grant. Used
     /// as a second line when a person-approved call is executed.
     fn hard_refusal(&self, call: &GrantCall) -> Option<String>;
+
+    /// The run has finished, failed or been cancelled: grants made "for this
+    /// run" end now. Errors are the implementation's to log.
+    async fn run_ended(&self, _run: RunId) {}
 }

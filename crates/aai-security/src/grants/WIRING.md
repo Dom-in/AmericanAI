@@ -3,8 +3,15 @@
 `aai-tools` does not depend on `aai-security` (see the "decided_by: &str"
 note in `approvals.rs`), and should not start to. So the gatekeeper asks
 through a small trait it owns, and the application (`aai-app`) implements it
-with `aai_security::GrantPolicy`. Nothing below is implemented in `aai-tools`
-yet.
+with `aai_security::GrantPolicy`.
+
+**Status (v0.1.1):** sections 1 to 3 are done. The hook is `aai_tools::GrantCheck`,
+and `aai-app`'s `PolicyGrants` (`crates/aai-app/src/grant_check.rs`) implements it.
+`RegistryTools::with_grant_check` gives it to every run's tool calls, and the
+approved-call context has it too. Run grants end when a run completes or fails.
+Still to do: section 4 (Reviews and settings screens), and from section 5,
+unattended attendance and the delegation chain (runs are passed as attended
+with no chain today).
 
 ## 1. A hook trait in `aai-tools`
 

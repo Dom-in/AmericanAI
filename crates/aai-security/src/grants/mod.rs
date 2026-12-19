@@ -100,6 +100,12 @@ impl GrantPolicy {
         self
     }
 
+    /// The data folder passed to [`Self::with_app_data_dir`], for callers that
+    /// apply [`hard_refusal`] themselves.
+    pub fn app_data_dir(&self) -> Option<&str> {
+        self.app_data_dir.as_deref()
+    }
+
     /// Identical one-time approvals before a grant is proposed. Values below
     /// 2 are raised to 2: one approval is not a pattern.
     pub fn with_suggest_after(mut self, n: u32) -> Self {

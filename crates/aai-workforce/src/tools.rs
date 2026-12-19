@@ -308,6 +308,8 @@ pub struct RegistryTools {
     grants: RwLock<HashMap<RunId, Grant>>,
     offers: Vec<Arc<dyn ToolOffer>>,
     cancellation: RunCancellation,
+    /// Standing and per-run approvals, asked before the approval policy.
+    grant_check: Option<Arc<dyn aai_tools::GrantCheck>>,
 }
 
 impl RegistryTools {
@@ -325,6 +327,7 @@ impl RegistryTools {
             grants: RwLock::new(HashMap::new()),
             offers: Vec::new(),
             cancellation: RunCancellation::new(),
+            grant_check: None,
         }
     }
 
@@ -339,6 +342,13 @@ impl RegistryTools {
     /// What cancels this executor's running calls.
     pub fn cancellation(&self) -> &RunCancellation {
         &self.cancellation
+    }
+
+    /// Let standing and per-run approvals (`aai-security` grants) cover calls
+    /// that would otherwise be held, and apply the hard-refused list to all.
+    pub fn with_grant_check(mut self, check: Arc<dyn aai_tools::GrantCheck>) -> Self {
+        self.grant_check = Some(check);
+        self
     }
 
     /// Offer a run's model only the granted tools every filter accepts.
@@ -395,6 +405,14 @@ impl RunPreparer for RegistryTools {
         if let Ok(mut g) = self.grants.write() {
             g.remove(&run.id);
         }
+        // This is called after every activation; "for this run" grants end
+        // only when the run itself has ended (a run waiting for approval or
+        // resources continues later with them).
+        if run.status.is_terminal()
+            && let Some(g) = &self.grant_check
+        {
+            g.run_ended(run.id).await;
+        }
         self.cancellation.end_run(run.id);
     }
 }
@@ -442,6 +460,9 @@ impl ToolExecutor for RegistryTools {
             .with_cancel(self.cancellation.run_token(run.id));
         if let Some(t) = run.task_id {
             ctx = ctx.with_task(t);
+        }
+        if let Some(g) = &self.grant_check {
+            ctx = ctx.with_grants(g.clone());
         }
         if let Some(c) = run.company_id {
             ctx = ctx.with_company(c);
