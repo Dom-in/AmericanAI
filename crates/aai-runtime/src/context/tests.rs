@@ -96,7 +96,7 @@ fn small_window_drops_oldest_turns_but_keeps_instruction_and_tool_pairs() {
 }
 
 #[test]
-fn notes_and_handover_are_in_the_system_prompt_regardless_of_trimming() {
+fn notes_and_handover_are_sent_regardless_of_trimming() {
     let mut r = run(Some(1_200));
     r.state.notes.decisions.push("Use nom for parsing".into());
     r.state.notes.next_action = Some("Write the tokenizer tests".into());
@@ -114,10 +114,66 @@ fn notes_and_handover_are_in_the_system_prompt_regardless_of_trimming() {
     }
     let (req, omitted) = build_request(&r, &t, vec![], Some(&h), ContextBudget::default());
     assert!(omitted > 30);
+    // The notes are the last message, after the newest kept turn.
+    let last = req.messages.last().unwrap();
+    assert_eq!(last.role, Role::User);
+    assert!(last.text().contains("Use nom for parsing"));
+    assert!(last.text().contains("Write the tokenizer tests"));
+    assert_eq!(req.messages[req.messages.len() - 2], t[t.len() - 1]);
+    assert_eq!(trailing_progress(&req.messages), 1);
+    assert!(req.estimate_tokens() <= 1_200, "{}", req.estimate_tokens());
     let sys = req.system.unwrap();
-    assert!(sys.contains("Use nom for parsing"));
-    assert!(sys.contains("Write the tokenizer tests"));
     assert!(sys.contains("Handover report") && sys.contains("usage limit reached"));
+    assert!(
+        !sys.contains("Use nom for parsing"),
+        "notes are not in the system prompt"
+    );
+}
+
+#[test]
+fn recording_progress_leaves_the_system_prompt_unchanged() {
+    let mut r = run(Some(200_000));
+    let t = vec![Message::user("Begin."), Message::assistant("Looking.")];
+    let (before, _) = build_request(&r, &t, vec![], None, ContextBudget::default());
+    assert_eq!(before.messages, t, "no notes: no extra message");
+    assert_eq!(trailing_progress(&before.messages), 0);
+    r.state.notes.completed.push("Read the grammar".into());
+    let (first, _) = build_request(&r, &t, vec![], None, ContextBudget::default());
+    r.state.notes.completed.push("Wrote the lexer".into());
+    r.state.notes.next_action = Some("Write the parser".into());
+    let (second, _) = build_request(&r, &t, vec![], None, ContextBudget::default());
+    // The cacheable prefix (system prompt and transcript) is byte-identical;
+    // only the trailing notes differ.
+    assert_eq!(before.system, first.system);
+    assert_eq!(first.system, second.system);
+    assert_eq!(first.messages[..t.len()], t[..]);
+    assert_eq!(second.messages[..t.len()], t[..]);
+    assert_eq!(
+        (
+            trailing_progress(&first.messages),
+            trailing_progress(&second.messages)
+        ),
+        (1, 1)
+    );
+    assert_ne!(first.messages.last(), second.messages.last());
+    assert!(
+        second
+            .messages
+            .last()
+            .unwrap()
+            .text()
+            .contains("Wrote the lexer")
+    );
+    // The transcript's own user messages are never taken for the notes.
+    let plain = build_request(
+        &run(None),
+        &[Message::user("Begin.")],
+        vec![],
+        None,
+        ContextBudget::default(),
+    )
+    .0;
+    assert_eq!(trailing_progress(&plain.messages), 0);
 }
 
 /// The text between the first `<tag>` line and the first `</tag>` line.
@@ -174,11 +230,16 @@ fn injected_progress_notes_stay_inside_their_fence() {
     r.state.notes.findings.push(attack(NOTES_TAG));
     r.state.notes.next_action = Some(attack(OBJECTIVE_TAG));
     let (req, _) = build_request(&r, &[], vec![], None, ContextBudget::default());
+    let notes = req.messages.last().unwrap().text();
+    assert!(notes.starts_with(PROGRESS_HEADER));
+    assert_contained(&notes, NOTES_TAG);
+    // A note cannot fake the objective's fence either: no working closing
+    // tag in the notes, and the system prompt keeps exactly its own.
+    assert_eq!(notes.matches(&format!("</{OBJECTIVE_TAG}>")).count(), 0);
     let sys = req.system.unwrap();
-    assert_contained(&sys, NOTES_TAG);
-    // A note cannot fake the objective's fence either.
     assert_eq!(sys.matches(&format!("</{OBJECTIVE_TAG}>")).count(), 1);
-    assert!(inside(&sys, NOTES_TAG).contains("Next action:"));
+    assert!(!sys.contains("Owner instructions"));
+    assert!(inside(&notes, NOTES_TAG).contains("Next action:"));
 }
 
 #[test]

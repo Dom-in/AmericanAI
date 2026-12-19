@@ -21,7 +21,7 @@ mod status;
 mod store;
 mod tools;
 
-pub use context::{ContextBudget, build_request};
+pub use context::{ContextBudget, build_request, trailing_progress};
 pub use engine::{
     Engine, EngineConfig, LoopGuardConfig, LoopGuardState, RunControl, RunReport, StartRun,
 };

@@ -2,10 +2,9 @@
 //! built on `aai-context` (see `crates/aai-context/WIRING.md`).
 //!
 //! Per request, each step guarded by its [`ContextPolicy`] flag:
-//! 1. cargo and git output loses its progress and passing-test noise (every
-//!    error, warning and failure line kept); long tool outputs are cut to
-//!    head + tail with a note, and the rest is one `tools_fetch_output`
-//!    call away (the full output stays in the run store);
+//! 1. long tool outputs are cut to head + tail with a note, and the rest is
+//!    one `tools_fetch_output` call away (the full output stays in the run
+//!    store);
 //! 2. history over budget is compacted into one fenced summary (the stored
 //!    transcript is never changed);
 //! 3. a repeated tool result identical to an earlier one becomes a short
@@ -21,12 +20,14 @@ use aai_context::{
     CacheCapability, CacheInput, ContextPolicy, DigestSummariser, Entry, EntryKind,
     FETCH_TOOL_NAME, HeuristicCounter, MORE_TOOL_NAME, ReadOutcome, ReadTracker, ToolEntry,
     ToolNeeds, compact, fetch_slice, plan_cache, resolve_more_request, select_tools,
-    shape_tool_output, truncate_output,
+    shape_tool_output, step_caps, truncate_output,
 };
 use aai_core::id::RunId;
-use aai_gateway::{ChatRequest, ContentPart, Message, Role, ToolSpec, anthropic_min_cache_tokens};
-use aai_runtime::{RequestShaper, Run};
-use serde_json::{Value, json};
+use aai_gateway::{
+    ChatRequest, ContentPart, Message, ModelInfo, Role, ToolSpec, anthropic_min_cache_tokens,
+};
+use aai_runtime::{RequestShaper, Run, trailing_progress};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -94,36 +95,6 @@ fn calls(transcript: &[Message]) -> HashMap<&str, (&str, &Value)> {
 /// The group of a tool: its name up to the first `_` or `.`.
 fn group(name: &str) -> String {
     name.split(['_', '.']).next().unwrap_or(name).to_string()
-}
-
-fn fetch_spec() -> ToolSpec {
-    ToolSpec {
-        name: FETCH_TOOL_NAME.into(),
-        description: "Read more of a tool output that was cut short. Use the id and offset given in the cut-off note.".into(),
-        input_schema: json!({
-            "type": "object",
-            "properties": {
-                "id": {"type": "string"},
-                "offset": {"type": "integer", "minimum": 0},
-                "max_bytes": {"type": "integer", "minimum": 1}
-            },
-            "required": ["id", "offset"]
-        }),
-    }
-}
-
-fn more_spec() -> ToolSpec {
-    ToolSpec {
-        name: MORE_TOOL_NAME.into(),
-        description: "Load more of your allowed tools for the next turn.".into(),
-        input_schema: json!({
-            "type": "object",
-            "properties": {
-                "groups": {"type": "array", "items": {"type": "string"}},
-                "names": {"type": "array", "items": {"type": "string"}}
-            }
-        }),
-    }
 }
 
 impl ContextShaper {
@@ -283,12 +254,16 @@ impl RequestShaper for ContextShaper {
                 max_breakpoints: 4,
                 min_tokens: anthropic_min_cache_tokens(&req.model),
             };
+            // The runtime's progress notes change every step: cache marks
+            // go before them, and they stay last.
+            let mut history = std::mem::take(&mut req.messages);
+            let notes = history.split_off(history.len() - trailing_progress(&history));
             let plan = plan_cache(
                 &CacheInput {
                     system: req.system.take(),
                     tools: std::mem::take(&mut req.tools),
                     pinned: vec![],
-                    history: std::mem::take(&mut req.messages),
+                    history,
                 },
                 cap,
                 &HeuristicCounter,
@@ -296,7 +271,11 @@ impl RequestShaper for ContextShaper {
             req.system = plan.system;
             req.tools = plan.tools;
             req.messages = plan.messages;
+            req.messages.extend(notes);
             req.cache_breakpoints = plan.breakpoints.iter().map(|b| b.at).collect();
+        }
+        if self.policy.cap_outputs && req.max_tokens.is_none() {
+            req.max_tokens = output_cap(&self.policy, run, &req);
         }
         req
     }
@@ -336,6 +315,27 @@ impl RequestShaper for ContextShaper {
             _ => None,
         }
     }
+}
+
+/// Step 6: `max_tokens` for the run's purpose. A request that offers tools
+/// gets at least the tool-step cap, so a tool call's arguments are not cut
+/// off. Clamped to the room left in the model's context window when known.
+fn output_cap(policy: &ContextPolicy, run: &Run, req: &ChatRequest) -> Option<u32> {
+    let mut model = ModelInfo::basic(req.model.clone());
+    model.context_window = run
+        .state
+        .current_model
+        .as_ref()
+        .and_then(|m| m.context_window);
+    let purpose = run.state.needs.task_kind.as_deref();
+    step_caps(
+        purpose,
+        !req.tools.is_empty(),
+        &policy.output_caps,
+        &model,
+        Some(req.estimate_tokens()),
+    )
+    .map(|c| c.max_tokens)
 }
 
 /// Recently used tools (most recent first), their groups, and the tools the
@@ -390,6 +390,10 @@ fn fetch(policy: &ContextPolicy, transcript: &[Message], args: &Value) -> String
     let offset = args["offset"].as_u64().unwrap_or(0) as usize;
     fetch_slice(id, stored, offset, max).text
 }
+
+#[path = "context_shaping_specs.rs"]
+mod specs;
+use specs::{fetch_spec, more_spec};
 
 #[cfg(test)]
 #[path = "context_shaping_tests.rs"]

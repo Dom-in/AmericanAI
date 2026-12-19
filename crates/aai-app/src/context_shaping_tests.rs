@@ -8,6 +8,7 @@
 use super::*;
 use aai_core::id::{EmployeeId, RunId};
 use aai_runtime::{AgentIdentity, AgentStatus, ContextBudget, ModelRef, RunState, build_request};
+use serde_json::json;
 use std::collections::HashSet;
 
 fn run() -> Run {

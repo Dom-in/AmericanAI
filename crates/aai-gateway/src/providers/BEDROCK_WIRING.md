@@ -118,3 +118,5 @@ The API key never appears in errors:
 ## 6. Usage
 
 `Usage.input_tokens` is Converse `inputTokens` and `output_tokens` is `outputTokens`. Bedrock also reports `cacheReadInputTokens` and `cacheWriteInputTokens`; they go to `Usage::cache_read_tokens` / `cache_write_tokens` (`Usage::from_split`).
+
+Prompt caching: `ChatRequest::cache_breakpoints` become Converse `cachePoint` blocks (`{"cachePoint": {"type": "default"}}`) after the system text, after the last tool, and after the last block of a message, as documented in the Bedrock user guide ("Prompt caching for faster model inference"). Only models in its table get them: Claude models (system, messages, tools) and Nova Pro/Lite/Micro and Nova 2 Lite (system and messages). See `bedrock/cache.rs`.

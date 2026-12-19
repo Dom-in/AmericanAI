@@ -13,6 +13,7 @@
 //! Credentials are passed in by the caller; this module never logs them and
 //! redacts them from error text.
 
+pub(crate) mod cache;
 mod convert;
 mod errors;
 pub mod eventstream;

@@ -24,6 +24,8 @@ const BIG: usize = 5_000;
 struct Model {
     script: Mutex<VecDeque<(&'static str, &'static str)>>,
     seen: Mutex<Vec<ChatRequest>>,
+    /// The next tool-calling reply stops at its output limit.
+    cut_next: Mutex<bool>,
 }
 
 #[async_trait]
@@ -60,7 +62,11 @@ impl ModelClient for Model {
             }],
         };
         let stop = if matches!(content[0], ContentPart::ToolCall { .. }) {
-            StopReason::ToolUse
+            if std::mem::take(&mut *self.cut_next.lock()) {
+                StopReason::MaxTokens
+            } else {
+                StopReason::ToolUse
+            }
         } else {
             StopReason::EndTurn
         };
@@ -213,4 +219,61 @@ async fn the_engine_sends_the_shaped_request_and_keeps_the_full_record() {
             _ => None,
         });
     assert_eq!(answer, Some(("4 stored messages".to_string(), false)));
+}
+
+#[tokio::test]
+async fn tool_calls_of_a_cut_off_reply_are_not_run() {
+    let db = Db::open_in_memory().await.unwrap();
+    let model = Arc::new(Model::default());
+    model.script.lock().extend([("c1", "read"), ("c2", "read")]);
+    *model.cut_next.lock() = true;
+    let tools = Arc::new(Tools {
+        executed: Mutex::new(vec![]),
+    });
+    let engine = Engine::new(
+        &db,
+        EventBus::new(64),
+        model.clone(),
+        tools.clone(),
+        Arc::new(|_: &Run| None),
+        EngineConfig::default(),
+    );
+    let run = engine
+        .start(StartRun {
+            employee_id: EmployeeId::new(),
+            company_id: None,
+            task_id: None,
+            objective: "Read it".into(),
+            identity: AgentIdentity::default(),
+            needs: ModelNeeds {
+                tools: true,
+                ..Default::default()
+            },
+        })
+        .await
+        .unwrap();
+    let rep = engine.run(run.id).await.unwrap();
+    assert_eq!(rep.run.status, AgentStatus::Completed);
+    // Only the second, complete call ran.
+    assert_eq!(*tools.executed.lock(), vec!["read".to_string()]);
+    let stored = engine.store().messages(run.id).await.unwrap();
+    let result = |id: &str| {
+        stored
+            .iter()
+            .flat_map(|m| &m.content)
+            .find_map(|p| match p {
+                ContentPart::ToolResult {
+                    call_id,
+                    content,
+                    is_error,
+                } if call_id == id => Some((content.clone(), *is_error)),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let (text, is_error) = result("c1");
+    assert!(is_error && text.starts_with("Not run: your reply reached its output limit"));
+    assert_eq!(result("c2").0.len(), BIG);
+    // The model was told before it was asked again.
+    assert_eq!(model.seen.lock().len(), 3);
 }
