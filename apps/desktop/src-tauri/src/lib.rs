@@ -456,6 +456,7 @@ pub fn run() {
             commands::pauses::employee_wake_rules_set,
             commands::pauses::company_quiet_thresholds,
             commands::pauses::company_quiet_thresholds_set,
+            commands::pauses::company_quiet_runs,
             commands::automations::automation_health_summary,
             commands::automations::automation_health,
             commands::automations::automation_incidents,

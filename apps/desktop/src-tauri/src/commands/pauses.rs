@@ -5,11 +5,13 @@
 //!
 //! At run time a pause holds work at pick-up and parks running work after its
 //! current step; resuming starts the held work again (aai-app `safety::pauses`).
+//! Wake rules apply in `safety::wakes`; the quiet-run levels of running work
+//! (`company_quiet_runs`, display only) come from `safety::quiet`.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
-use aai_app::safety::HeldWork;
+use aai_app::safety::{HeldWork, QuietRuns};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{Event, EventKind};
 use aai_org::{PauseReason, PauseRecord, PauseScope, QuietThresholds, SettingsChange, WakeRules};
@@ -175,4 +177,14 @@ pub async fn company_quiet_thresholds_set(
         )
         .await;
     Ok(change)
+}
+
+/// Running work of the company with how long each has gone without progress.
+/// Display only: nothing acts on the level.
+#[tauri::command]
+pub async fn company_quiet_runs(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<QuietRuns> {
+    Ok(state.core.quiet_runs(company_id, aai_core::now()).await?)
 }

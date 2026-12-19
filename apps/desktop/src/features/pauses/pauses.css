@@ -69,3 +69,18 @@
 .pause-form-error:empty {
   display: none;
 }
+/* Wake rules and quiet-run thresholds. */
+.wake-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+}
+.wake-num {
+  width: 9rem;
+}
+.wake-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
