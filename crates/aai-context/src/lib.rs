@@ -36,7 +36,7 @@ pub mod truncate;
 mod testutil;
 
 pub use cache::{Breakpoint, BreakpointAt, CacheCapability, CacheInput, CachePlan, plan_cache};
-pub use caps::{CapSuggestion, OutputCap, TaskKind, default_caps, suggest_caps};
+pub use caps::{CapSuggestion, OutputCap, TaskKind, default_caps, step_caps, suggest_caps};
 pub use cmdout::{CommandKind, Filtered, detect_command, filter_command_output, shape_tool_output};
 pub use compact::{
     Compacted, CompactionPlan, CompactionSettings, DigestSummariser, Entry, EntryKind, Summariser,

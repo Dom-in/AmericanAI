@@ -1,8 +1,9 @@
-//! Command-output filtering in the shaper.
+//! Command-output filtering, trailing progress notes and output caps in
+//! the shaper.
 
 use super::*;
 use aai_core::id::{AccountId, EmployeeId, RunId};
-use aai_runtime::{AgentIdentity, AgentStatus, ModelRef, RunState};
+use aai_runtime::{AgentIdentity, AgentStatus, ContextBudget, ModelRef, RunState, build_request};
 use serde_json::json;
 
 fn run() -> Run {
@@ -126,4 +127,71 @@ fn cargo_output_is_filtered_and_the_raw_output_stays_fetchable() {
         ..ContextPolicy::default()
     });
     assert_eq!(result_of(&off.transcript(&run, &t), "call_1"), raw);
+}
+
+fn tool(name: &str) -> ToolSpec {
+    ToolSpec {
+        name: name.into(),
+        description: format!("{name} tool. ").repeat(60),
+        input_schema: json!({"type": "object"}),
+    }
+}
+
+#[test]
+fn progress_notes_stay_last_and_after_every_cache_mark() {
+    let mut run = run();
+    run.state.notes.completed.push("Ran the tests".into());
+    run.state.notes.next_action = Some("Fix parse".into());
+    let t = transcript(&"x".repeat(9_000));
+    let shaper = ContextShaper::new(ContextPolicy::default());
+    let view = shaper.transcript(&run, &t);
+    let tools = vec![tool("shell_run"), tool("record_progress")];
+    let built = build_request(&run, &view, tools, None, ContextBudget::default()).0;
+    let req = shaper.request(&run, &t, built);
+    let last = req.messages.last().unwrap();
+    assert!(last.text().contains("Fix parse"));
+    assert_eq!(trailing_progress(&req.messages), 1);
+    let notes_index = req.messages.len() - 1;
+    assert!(!req.cache_breakpoints.is_empty());
+    for b in &req.cache_breakpoints {
+        if let aai_context::BreakpointAt::Message { index } = b {
+            assert!(*index < notes_index, "{b:?}");
+        }
+    }
+    assert!(
+        req.cache_breakpoints
+            .contains(&aai_context::BreakpointAt::Message {
+                index: notes_index - 1
+            })
+    );
+}
+
+#[test]
+fn tool_steps_get_room_for_tool_arguments() {
+    let run = run();
+    let t = transcript("ok");
+    let shaper = ContextShaper::new(ContextPolicy::default());
+    let shape = |tools: Vec<ToolSpec>, max_tokens: Option<u32>| {
+        let mut req = build_request(&run, &t, tools, None, ContextBudget::default()).0;
+        req.max_tokens = max_tokens;
+        shaper.request(&run, &t, req).max_tokens
+    };
+    assert_eq!(shape(vec![tool("shell_run")], None), Some(8_192));
+    // A caller's explicit cap wins.
+    assert_eq!(shape(vec![tool("shell_run")], Some(300)), Some(300));
+    // No tools and no known purpose: the provider's default applies.
+    assert_eq!(shape(vec![], None), None);
+    let capped = ContextShaper::new(ContextPolicy {
+        cap_outputs: false,
+        ..ContextPolicy::default()
+    });
+    let req = build_request(
+        &run,
+        &t,
+        vec![tool("shell_run")],
+        None,
+        ContextBudget::default(),
+    )
+    .0;
+    assert_eq!(capped.request(&run, &t, req).max_tokens, None);
 }

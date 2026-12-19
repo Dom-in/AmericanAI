@@ -128,6 +128,7 @@ pub(crate) fn encode(req: &ChatRequest) -> ProviderResult<Value> {
     if !tools.is_empty() {
         body["toolConfig"] = json!({ "tools": tools });
     }
+    super::cache::apply(req, &mut body);
     Ok(body)
 }
 

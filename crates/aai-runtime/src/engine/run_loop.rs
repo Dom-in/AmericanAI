@@ -1,6 +1,11 @@
 //! The step loop that drives one activation of a run.
 
 use super::*;
+use aai_gateway::StopReason;
+
+/// The result given to a tool call from a reply that hit its output limit.
+pub(crate) const CUT_OFF_CALL: &str = "Not run: your reply reached its output limit (max_tokens) before this call was complete, \
+     so its arguments may be cut off. Make the call again; if it carries a lot of content, split it into smaller calls.";
 
 impl Engine {
     /// Drive a run until it completes, fails, blocks, pauses or has to wait.
@@ -163,6 +168,19 @@ impl Engine {
                     run.state.pending_handover = false;
                     run.state.input_tokens += u64::from(resp.usage.input_tokens.unwrap_or(0));
                     run.state.output_tokens += u64::from(resp.usage.output_tokens.unwrap_or(0));
+                    if resp.stop_reason == StopReason::MaxTokens
+                        && resp.tool_calls().next().is_some()
+                    {
+                        // The reply was cut off: its tool calls' arguments may
+                        // be incomplete (half a file, half a command). None of
+                        // them runs; the model is told to make them again.
+                        for (id, ..) in resp.tool_calls() {
+                            let note = Message::tool_result(id, CUT_OFF_CALL, true);
+                            self.store.append_message(run.id, &note).await?;
+                        }
+                        self.store.save(&mut run).await?;
+                        continue;
+                    }
                     if resp.tool_calls().next().is_none() {
                         run.state.result = Some(resp.text());
                         run.state.last_completed_action = Some("Delivered the final result".into());

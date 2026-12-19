@@ -9,6 +9,8 @@
 //!   cached part is reported as `prompt_tokens_details.cached_tokens`.
 //! - DeepSeek: context caching is automatic, in 64-token units; the hit is
 //!   reported as `prompt_cache_hit_tokens`.
+//! - Amazon Bedrock (Converse): `cachePoint` checkpoints, at most 4, for
+//!   the models in its documented table (see `providers/bedrock/cache.rs`).
 //!
 //! Every other provider is `None` (not known), never a guess.
 
@@ -86,6 +88,14 @@ pub fn cache_capability(kind: ProviderKind, model: &str) -> CacheCapability {
         ProviderKind::DeepSeek => CacheCapability::AutomaticPrefix {
             min_prefix_tokens: 64,
         },
+        ProviderKind::Bedrock => {
+            crate::providers::bedrock::cache::support(model).map_or(CacheCapability::None, |s| {
+                CacheCapability::ExplicitBreakpoints {
+                    max_breakpoints: 4,
+                    min_tokens: s.min_tokens,
+                }
+            })
+        }
         _ => CacheCapability::None,
     }
 }
@@ -110,6 +120,17 @@ mod tests {
         assert_eq!(
             cache_capability(ProviderKind::Mistral, "m"),
             CacheCapability::None
+        );
+        assert_eq!(
+            cache_capability(ProviderKind::Bedrock, "meta.llama3-70b-instruct-v1:0"),
+            CacheCapability::None
+        );
+        assert_eq!(
+            cache_capability(ProviderKind::Bedrock, "us.anthropic.claude-opus-4-7"),
+            CacheCapability::ExplicitBreakpoints {
+                max_breakpoints: 4,
+                min_tokens: 4096
+            }
         );
         assert!(matches!(
             cache_capability(ProviderKind::Anthropic, "claude-opus-5-5"),

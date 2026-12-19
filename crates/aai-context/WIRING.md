@@ -12,13 +12,22 @@ Wired: `aai-runtime` has a `RequestShaper` hook (`Engine::with_shaper`);
 `context.policy` setting): cargo/git output filters (`cmdout`,
 `policy.filter_commands`) before output truncation + `tools_fetch_output`,
 compaction with `DigestSummariser`, repeat-result notes through
-`ReadTracker`, `select_tools` + `tools_more`, `plan_cache`. The gateway owns
-`CacheCapability` / `BreakpointAt` (re-exported here), takes
-`ChatRequest::cache_breakpoints`, encodes Anthropic `cache_control`, and
-reports `Usage::cache_read_tokens` / `cache_write_tokens` (stored in
-`model_usage`, migration 0059). Not wired yet: output caps (step 6; the
-`ToolStep` cap of 2048 can cut tool-call arguments), a cheap-model
-summariser, and the savings report (step 8).
+`ReadTracker`, `select_tools` + `tools_more`, `plan_cache`, and output caps
+(`step_caps`: a request that offers tools gets at least the `ToolStep` cap,
+8192, so tool-call arguments are not cut; an explicit `max_tokens` wins).
+The runtime sends the progress notes as one trailing user message
+(`aai_runtime::trailing_progress`), not in the system prompt, so the system
+prompt and history stay a stable cache prefix; the shaper puts cache marks
+before that message. A reply that stops at `max_tokens` with tool calls has
+none of them run (they get an error result asking for the call again). The
+gateway owns `CacheCapability` / `BreakpointAt` (re-exported here), takes
+`ChatRequest::cache_breakpoints`, encodes Anthropic `cache_control` and
+Bedrock Converse `cachePoint` (documented models only), and reports
+`Usage::cache_read_tokens` / `cache_write_tokens` (stored in `model_usage`,
+migration 0059). Not wired yet: real model output limits in the runtime
+(caps use the policy table and the context window only), thinking budgets
+(no gateway parameter), a cheap-model summariser, and the savings report
+(step 8).
 
 ## Where the policy comes from
 
