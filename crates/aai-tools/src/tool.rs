@@ -73,6 +73,21 @@ pub trait Tool: Send + Sync + 'static {
         }
     }
 
+    /// Whether this call is destructive (deletes a folder tree or many files,
+    /// discards uncommitted work, force-pushes, drops data, formats). Such a
+    /// call always waits for a person's one-time approval, even when a
+    /// standing or run grant or the approval policy would let it run, and the
+    /// files it names are snapshotted before it runs ([`crate::destructive`]).
+    /// It can only make a call stricter. Called after [`Tool::assess`]
+    /// succeeded; must be cheap and free of side effects.
+    fn destructive(
+        &self,
+        _ctx: &ToolContext,
+        _args: &serde_json::Value,
+    ) -> Option<crate::destructive::Destructive> {
+        None
+    }
+
     /// Do the work. Arguments have been validated against the descriptor's schema.
     async fn execute(
         &self,

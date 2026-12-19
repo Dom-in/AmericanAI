@@ -11,10 +11,11 @@
 //! process tree, and the Job Object restrictions described in
 //! [`crate::process`].
 
-use super::shell_policy::{CommandClass, ProjectFacts, ShellPolicy, simple_command};
+use super::shell_policy::{CommandClass, ProjectFacts, ShellPolicy, destructive, simple_command};
 use super::{describe, opt_str, opt_u64, str_list};
 use crate::context::ToolContext;
 use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
+use crate::destructive::{Destructive, expand_glob};
 use crate::error::ToolError;
 use crate::output::ToolOutput;
 use crate::process::{ProcessOutput, ProcessSpec, find_program, run_process, tool_env};
@@ -200,6 +201,79 @@ fn script_host() -> Result<(PathBuf, Vec<String>), ToolError> {
         .ok_or_else(|| ToolError::Execution("no shell (pwsh or sh) found on PATH".into()))
 }
 
+/// The approval card text and the files to snapshot for destructive findings.
+fn destructive_plan(
+    root: &Path,
+    cwd: &Path,
+    findings: &[destructive::DestructiveFinding],
+) -> Destructive {
+    use destructive::DestructiveKind::*;
+    let mut d = Destructive {
+        summary: findings.iter().map(|f| f.summary()).collect(),
+        ..Destructive::default()
+    };
+    for f in findings {
+        if f.whole_tree {
+            d.capture(root, cwd, ".");
+            continue;
+        }
+        match f.kind {
+            ForcePush => d
+                .snapshot_gaps
+                .push("a push changes the remote, not files here".into()),
+            Format => d
+                .snapshot_gaps
+                .push("a disk format cannot be snapshotted".into()),
+            Uninstall => d
+                .snapshot_gaps
+                .push("an uninstalled program cannot be snapshotted".into()),
+            Unreadable => d
+                .snapshot_gaps
+                .push("which files it touches cannot be read from the command".into()),
+            _ if f.targets.is_empty() => d
+                .snapshot_gaps
+                .push(format!("`{}` names no files to snapshot", f.command)),
+            _ => {
+                for t in &f.targets {
+                    if t.contains(['$', '%']) {
+                        d.snapshot_gaps
+                            .push(format!("`{t}` is only known when it runs"));
+                    } else if t.contains(['*', '?']) {
+                        for p in expand_glob(cwd, t) {
+                            d.capture(root, &p, t);
+                        }
+                    } else {
+                        let p = Path::new(t);
+                        let p = if p.is_absolute() {
+                            p.to_path_buf()
+                        } else {
+                            cwd.join(p)
+                        };
+                        d.capture(root, &lexical(&p), t);
+                    }
+                }
+            }
+        }
+    }
+    d
+}
+
+/// `a/b/../c` -> `a/c` without touching the file system, so `..` cannot
+/// make a path outside the workspace look inside it.
+fn lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            std::path::Component::CurDir => {}
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// Shared rendering of a finished process for the model.
 pub(crate) fn render_process_output(out: &ProcessOutput) -> String {
     let mut text = match out.exit_code {
@@ -263,6 +337,20 @@ impl Tool for ShellRun {
                 ),
             }),
         }
+    }
+
+    fn destructive(&self, ctx: &ToolContext, args: &Value) -> Option<Destructive> {
+        let invocation = Invocation::parse(args).ok()?;
+        let findings = match &invocation {
+            Invocation::Script(script) => destructive::in_script(script),
+            Invocation::Direct { program, args } => destructive::in_direct(program, args),
+        };
+        if findings.is_empty() {
+            return None;
+        }
+        // A cwd that does not resolve is refused by `assess` before this runs.
+        let cwd = Self::working_dir(ctx, args).ok()?;
+        Some(destructive_plan(ctx.workspace.root(), &cwd, &findings))
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {

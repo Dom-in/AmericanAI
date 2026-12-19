@@ -59,6 +59,31 @@ impl Tool for DeleteFile {
         Ok(a)
     }
 
+    /// A recursive delete of a folder is destructive: it always asks, and the
+    /// folder's files are snapshotted first.
+    fn destructive(&self, ctx: &ToolContext, args: &Value) -> Option<Destructive> {
+        if !opt_bool(args, "recursive", false) {
+            return None;
+        }
+        let raw = opt_str(args, "path")?;
+        let path = resolve(ctx, raw, Access::Write).ok()?;
+        // The workspace root is refused outright when the call runs; a link
+        // is removed as itself. Neither is a folder delete to snapshot.
+        let is_dir = std::fs::symlink_metadata(path.abs()).is_ok_and(|m| m.is_dir());
+        if path.is_root() || !is_dir {
+            return None;
+        }
+        let mut d = Destructive {
+            summary: vec![format!(
+                "deletes the folder `{}` and everything in it",
+                path.display()
+            )],
+            ..Destructive::default()
+        };
+        d.capture(ctx.workspace.root(), path.abs(), raw);
+        Some(d)
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let path = resolve(ctx, str_arg(&args, "path")?, Access::Write)?;
         let recursive = opt_bool(&args, "recursive", false);
