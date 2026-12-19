@@ -123,7 +123,7 @@ async fn fast_forward(
     }
     let head = clone.head_commit().await?;
     if push_to_fork {
-        git.push(repo, clone.dir(), work, false).await?;
+        git.push_onto(repo, clone.dir(), work, work, false).await?;
     }
     Ok(Outcome::Updated {
         how: UpdateKind::FastForward,

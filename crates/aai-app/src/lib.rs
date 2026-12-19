@@ -231,6 +231,8 @@ pub struct AppCore {
     pub project_setup: project_setup::ProjectSetup,
     /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).
     pub ext_agents: ext_agents::ExtAgents,
+    /// Repository sync, CI watch and their approval queue (see `repos`).
+    pub repos: repos::RepoServices,
 }
 
 impl AppCore {
@@ -607,6 +609,16 @@ impl AppCore {
         let ext_agents =
             ext_agents::ExtAgents::new(&db, org.clone(), emergency_stop.clone(), secrets.clone());
 
+        let repos = repos::RepoServices::new(repos::RepoParts {
+            db: &db,
+            git: git.clone(),
+            tasks: tasks.clone(),
+            org: org.clone(),
+            runs: engine.store().clone(),
+            notifications: notifications.clone(),
+            emergency_stop: emergency_stop.clone(),
+        });
+
         let core = Self {
             db,
             bus,
@@ -655,6 +667,7 @@ impl AppCore {
             bundle,
             project_setup,
             ext_agents,
+            repos,
         };
         automation_starter.bind(core.clone());
         ext_work.bind(core.clone());

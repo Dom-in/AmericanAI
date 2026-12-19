@@ -163,7 +163,7 @@ export const NAV_AREAS: readonly NavArea[] = [
   { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "resources", status: "planned", phase: 6,
     description: "Link your own devices so a company can use models and tools running on another machine you control.", keywords: "devices remote" },
 
-  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "build", status: "planned", phase: 4,
+  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "build", status: "live", phase: 4,
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },
   { id: "development", path: "/development", label: "Development", icon: Code2, hub: "build", status: "planned", phase: 4,
     description: "Sandboxed development workspaces where employees edit, build and run code under your approval policy." },

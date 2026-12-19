@@ -36,3 +36,8 @@ pub use repo::{
     Repo, WorktreeInfo,
 };
 pub use status::{BranchStatus, EntryKind, FileState, Status, StatusEntry, parse_porcelain_v2};
+
+/// Refuse names git would read as an option, a range or several arguments.
+pub(crate) fn check_branch_name(name: &str) -> crate::error::GitResult<()> {
+    cli::check_ref(name, "branch")
+}

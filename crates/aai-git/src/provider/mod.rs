@@ -80,6 +80,14 @@ pub trait GitProvider: Send + Sync {
         repo: &RepoRef,
         new: &NewPullRequest,
     ) -> GitResult<PullRequest>;
+    /// Change the branch an open pull request targets (`base`). Used only
+    /// for retargets the owner confirmed.
+    async fn update_pull_request_base(
+        &self,
+        repo: &RepoRef,
+        number: u64,
+        base: &str,
+    ) -> GitResult<PullRequest>;
     /// Commit statuses and check runs for a commit (normally a PR's head).
     async fn pull_request_checks(&self, repo: &RepoRef, head_sha: &str)
     -> GitResult<ChecksSummary>;

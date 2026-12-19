@@ -288,6 +288,10 @@ repo_sync_now
 repo_sync_history
 repo_sync_assign_branch
 repo_sync_release_branch
+repo_sync_request_cleanup
+repo_sync_execute_cleanup
+repo_sync_approvals
+repo_sync_approval_decide
 # ci watch
 ci_watch_status
 ci_watch_pr_status

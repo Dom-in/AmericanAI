@@ -72,8 +72,27 @@ async fn agent_branches_and_approved_cleanup_of_stale_branches() {
         .execute_branch_cleanup(&req.request_id, &fx.owner)
         .await
         .unwrap();
-    assert!(result.branches[0].local_deleted && result.branches[0].remote_left);
+    let b = &result.branches[0];
+    assert!(
+        b.local_deleted && b.remote_deleted && !b.remote_left,
+        "{b:?}"
+    );
     assert!(!fx.clone.branch_exists(&done.branch).await.unwrap());
+    fx.outsider.fetch("origin", None).await.unwrap();
+    assert!(
+        fx.outsider
+            .rev_parse(&format!("refs/remotes/origin/{}", done.branch))
+            .await
+            .is_err(),
+        "the remote branch is gone"
+    );
+    assert!(
+        fx.outsider
+            .rev_parse(&format!("refs/remotes/origin/{}", live.branch))
+            .await
+            .is_ok(),
+        "other branches stay"
+    );
     assert!(
         fx.sync
             .execute_branch_cleanup(&req.request_id, &fx.owner)

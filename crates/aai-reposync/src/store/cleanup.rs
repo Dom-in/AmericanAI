@@ -41,6 +41,20 @@ impl Store {
         Ok(())
     }
 
+    /// The newest request filed under `approval_id` that was not carried out yet.
+    pub(crate) async fn open_cleanup_for_approval(
+        &self,
+        approval_id: &str,
+    ) -> SyncResult<Option<String>> {
+        Ok(sqlx::query_scalar(
+            "SELECT id FROM repo_sync_cleanups WHERE approval_id=? AND executed_at IS NULL
+             ORDER BY requested_at DESC LIMIT 1",
+        )
+        .bind(approval_id)
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
     pub(crate) async fn cleanup(&self, id: uuid::Uuid) -> SyncResult<StoredCleanup> {
         let r = sqlx::query(
             "SELECT repository_id, branches, approval_id, executed_at FROM repo_sync_cleanups WHERE id=?",
