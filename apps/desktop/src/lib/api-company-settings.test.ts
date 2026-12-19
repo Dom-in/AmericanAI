@@ -4,6 +4,7 @@ const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => true, Channel: class {} }));
 
 import { AppError, toAppError } from "./api";
+import { bundleApi } from "./api-bundle";
 import { companySettingsApi } from "./api-company-settings";
 import { errorText } from "./i18n/errors";
 
@@ -13,6 +14,13 @@ describe("company safety settings and keyed errors", () => {
   it("sends the argument names the Rust command takes", async () => {
     await companySettingsApi.safety("c1");
     expect(invoke).toHaveBeenLastCalledWith("company_safety_settings_get", { companyId: "c1" });
+  });
+
+  it("sends the argument names the import commands take", async () => {
+    await bundleApi.setValue(3, "m1.p1", "C:/work");
+    expect(invoke).toHaveBeenLastCalledWith("bundle_set_value", { planId: 3, key: "m1.p1", value: "C:/work" });
+    await bundleApi.acceptPermission(3, "company.approval_policy");
+    expect(invoke).toHaveBeenLastCalledWith("bundle_accept_permission", { planId: 3, changeId: "company.approval_policy" });
   });
 
   it("keeps the backend's translation key and params on the error", () => {

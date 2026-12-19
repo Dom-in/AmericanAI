@@ -478,6 +478,7 @@ pub fn run() {
             commands::bundle::bundle_exclude,
             commands::bundle::bundle_rename,
             commands::bundle::bundle_apply,
+            commands::bundle::bundle_accept_permission,
             commands::digest::digest_needs_attention,
             commands::digest::digest_badges,
             commands::digest::digest_today,

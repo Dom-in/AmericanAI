@@ -346,6 +346,7 @@ bundle_set_value
 bundle_exclude
 bundle_rename
 bundle_apply
+bundle_accept_permission
 # digest
 digest_needs_attention
 digest_badges
