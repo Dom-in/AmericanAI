@@ -115,7 +115,9 @@ impl RoutedModels {
         Ok(policy)
     }
 
-    async fn routing_request(
+    /// The routing request for a run's needs under `policy` (also used by
+    /// the application's employee-aware chooser).
+    pub async fn routing_request(
         &self,
         needs: &ModelNeeds,
         policy: &AgentModelPolicy,

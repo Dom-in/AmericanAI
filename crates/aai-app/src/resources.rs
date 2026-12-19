@@ -469,6 +469,10 @@ impl AppCore {
             )
             .await?;
         set_default_fallback_order(&self.db, &order).await?;
+        // Employee runs choose through the router's chain: keep it the same.
+        self.router
+            .set_default_fallback_chain(&crate::run_hooks::to_chain(&order, false))
+            .await?;
         let summary = if names.is_empty() {
             "Default fallback order cleared: the router's ranking applies".to_string()
         } else {

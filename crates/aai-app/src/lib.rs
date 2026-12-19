@@ -41,6 +41,7 @@ pub mod ext_agents;
 pub mod jobs;
 pub mod project_setup;
 pub mod repos;
+pub mod run_hooks;
 pub mod safety;
 pub mod staffing;
 
@@ -89,7 +90,7 @@ use aai_toolkit::ToolkitServices;
 use aai_tools::{BuiltinConfig, ToolRegistry};
 use aai_workforce::{
     CompanyGit, Dispatcher, LearningPreparer, LessonRecorder, McpRegistration, McpToolset,
-    OrgStaff, RegistryTools, RoutedModels, SkillPreparer, WorkforceActions, WorkforceToolServices,
+    OrgStaff, RegistryTools, SkillPreparer, WorkforceActions, WorkforceToolServices,
     automation_service, register_workforce_tools,
 };
 use std::path::{Path, PathBuf};
@@ -389,7 +390,8 @@ impl AppCore {
         let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
         // Every model call of a run is checked against the spending caps first.
         let run_models = aai_workforce::BudgetedModels::new(
-            Arc::new(RoutedModels::new(&db, router.clone())),
+            // Each employee's model comes from the router's fallback chain.
+            Arc::new(run_hooks::FallbackModels::new(&db, router.clone())),
             budget.clone(),
             gateway.clone(),
             &db,
@@ -406,7 +408,9 @@ impl AppCore {
             EngineConfig::default(),
         );
         let staff = OrgStaff::new(org.clone());
-        let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), Arc::new(staff.clone()))
+        // Runs carry their employee in the model policy (see `run_hooks`).
+        let directory = Arc::new(run_hooks::ContextDirectory::new(Arc::new(staff.clone())));
+        let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             // Each activation gets the employee's granted skills, its current
             // lessons, then its tool grants.
             .with_preparer(Arc::new(
