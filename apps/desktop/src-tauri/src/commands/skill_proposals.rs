@@ -3,17 +3,18 @@
 //! so it is authorised and recorded as a package install first, like any
 //! other skill install.
 //!
-//! `skill_save_run` (turning one run into a proposal) is not connected yet:
-//! it needs the run's transcript gathered in aai-app (Batch D, §2.8).
+//! `skill_save_run` drafts a proposal from one finished run's recorded tool
+//! calls and its task's evidence (`AppCore::skill_save_run`); it installs
+//! nothing until the owner approves the proposal.
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
 use aai_skills::{
     CuratorConfig, CuratorOutcome, CuratorPlan, ProposalApproval, ProposalInstalled, ProposalState,
-    RequirementReport, ScopeSet, SkillProposal, SkillRef, SkillUpkeep, SystemHost,
+    ProposeResult, RequirementReport, ScopeSet, SkillProposal, SkillRef, SkillUpkeep, SystemHost,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 use tauri::State;
 
 #[tauri::command]
@@ -105,11 +106,27 @@ pub async fn skill_proposal_reject(
 
 #[tauri::command]
 pub async fn skill_save_run(
-    _state: State<'_, AppState>,
-    _run_id: String,
-    _suggested_name: String,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected("Saving a run as a skill"))
+    state: State<'_, AppState>,
+    run_id: aai_core::id::RunId,
+    suggested_name: String,
+) -> ApiResult<ProposeResult> {
+    let actor = state.owner.current().await?.actor();
+    let result = state
+        .core
+        .skill_save_run(&actor, run_id, &suggested_name)
+        .await?;
+    if result.created {
+        state
+            .core
+            .record_change(
+                &actor,
+                ChangeRecord::new("skill.proposal.save_run", "skill_proposal")
+                    .id(&result.proposal.id)
+                    .details(json!({ "run_id": run_id.to_string() })),
+            )
+            .await;
+    }
+    Ok(result)
 }
 
 /// What skill upkeep would change now (dry run; nothing is applied).
