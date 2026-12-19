@@ -63,7 +63,9 @@ if ($env:AMERICANAI_SIGN_THUMBPRINT -or $env:AMERICANAI_TRUSTED_SIGNING_ENDPOINT
 }
 
 if ($WebView2 -eq 'skip') {
-    $overlay.bundle.windows.webviewInstallMode = @{ type = 'skip' }
+    # Tauri merges --config into tauri.conf.json (JSON merge patch), so the base
+    # file's "silent": true would survive and 'skip' does not accept it: null removes it.
+    $overlay.bundle.windows.webviewInstallMode = @{ type = 'skip'; silent = $null }
 }
 
 if ($UpdaterArtifacts) {
