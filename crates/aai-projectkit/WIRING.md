@@ -1,6 +1,18 @@
 # aai-projectkit: wiring
 
-How the app and the workforce use this crate. Nothing here is wired yet.
+How the app and the workforce use this crate.
+
+**Status (v0.1.1).** §1 detection, §4 app commands (`aai_app::project_setup`,
+Tauri `commands/project_setup.rs` and `commands/prereqs.rs`), the
+`AssigneeDirectory` / `InstallTaskSink` / `InstallNotifier` adapters, the
+session `DismissalBook`, the PATH refresh from the registry before the
+verify probe (`AppCore::install_complete`) and the mounted missing-tool popup
+are connected. Download is authorised and audited as `PackageInstall` before
+the request is recorded. `AppCore::install_preapproval` and
+`AppCore::install_complete` are ready for the gatekeeper hook, but the hook
+itself (aai-tools/aai-workforce: consult before holding a `shell.run`, then
+report its exit code) is not wired, so an approved install stays `waiting`
+until it is. §2 rules pack and §3 pre-push checks are not wired either.
 This crate edits no other crate. The owners of `aai-workforce`, `aai-tools`,
 `aai-app` and the desktop make the changes below.
 

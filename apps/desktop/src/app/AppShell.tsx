@@ -4,6 +4,8 @@ import { Outlet, useNavigate } from "react-router";
 import { Announcer } from "@/components/Announcer";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Toasts } from "@/components/Toasts";
+import { PrereqPopup } from "@/features/prereq-popup/PrereqPopup";
+import { prereqApi } from "@/lib/api-prereqs";
 import { Button } from "@/components/ui";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { useEmergencyStop, usePreferenceState, useSetEmergencyStop } from "@/lib/queries";
@@ -108,6 +110,7 @@ export function AppShell() {
         <p>{t("app.releaseStopBody")}</p>
       </ConfirmDialog>
       <Toasts />
+      <PrereqPopup api={prereqApi} onError={(e) => console.warn("prereq popup", e)} />
       <Announcer />
     </div>
   );

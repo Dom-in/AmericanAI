@@ -41,6 +41,7 @@ dependencies = [
  "aai-models",
  "aai-org",
  "aai-planner",
+ "aai-projectkit",
  "aai-reposync",
  "aai-retools",
  "aai-router",
