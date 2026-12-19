@@ -14,8 +14,11 @@ use aai_projectkit::install::{
 use aai_tasks::{NewTask, TaskService};
 use async_trait::async_trait;
 
-/// The permission an employee needs to run the install command.
+/// The permissions an employee needs to run the install command: winget is
+/// not on the command allowlist, so the gatekeeper also asks for
+/// `shell.unrestricted`. A pre-approval never stands in for a permission.
 const SHELL_RUN: &str = "shell.run";
+const SHELL_UNRESTRICTED: &str = "shell.unrestricted";
 
 fn kit_err(e: impl std::fmt::Display) -> ProjectKitError {
     ProjectKitError::Invalid(e.to_string())
@@ -38,7 +41,8 @@ impl AssigneeDirectory for OrgAssignees {
             out.push(AssigneeCandidate {
                 is_boss: e.role_kind == RoleKind::Ceo && e.manager_id.is_none(),
                 active: e.is_employed() && e.status != EmploymentStatus::Suspended,
-                can_run_commands: tools.iter().any(|p| p == SHELL_RUN),
+                can_run_commands: tools.iter().any(|p| p == SHELL_RUN)
+                    && tools.iter().any(|p| p == SHELL_UNRESTRICTED),
                 employee_id: e.id,
                 role_label: e.title,
                 name: e.name,

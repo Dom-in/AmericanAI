@@ -8,6 +8,9 @@
 //! [`install`]).
 
 mod adapters;
+pub mod gate;
+#[cfg(test)]
+mod gate_tests;
 pub mod install;
 mod path_refresh;
 
@@ -19,9 +22,9 @@ use aai_org::OrgService;
 use aai_projectkit::install::{DismissalBook, InstallService};
 use aai_projectkit::rules::DEFAULT_RULES_BUDGET;
 use aai_projectkit::{
-    BuildSettings, CheckPlan, HostOs, PlanRecord, PrereqReport, Prober, ProjectProfile,
-    ProjectStore, RulesPack, SystemDiskSpace, SystemProber, check_prerequisites, detect_project,
-    read_git_facts, render_rules_pack,
+    BuildSettings, CheckPlan, HostOs, PlanRecord, PrereqReport, ProjectProfile, ProjectStore,
+    RulesPack, SystemDiskSpace, SystemProber, check_prerequisites, detect_project, read_git_facts,
+    render_rules_pack,
 };
 use aai_security::{Action, Actor, Resource};
 use aai_storage::Db;
@@ -47,10 +50,19 @@ pub struct ProjectSetup {
     pub install: InstallService,
     /// "Remind me later", in memory for this session only.
     pub dismissals: DismissalBook,
-    /// Runs the fixed prerequisite probes. Tests replace it with a scripted one.
-    pub prober: Arc<dyn Prober>,
+    /// Runs the fixed prerequisite probes, here and in the gatekeeper.
+    /// Tests replace it with a scripted one through [`gate::ProberSlot::set`].
+    pub prober: Arc<gate::ProberSlot>,
     /// Which company owns the repository a tool was reported missing for.
     missing_owner: Arc<Mutex<HashMap<String, CompanyId>>>,
+}
+
+/// The gatekeeper's grant check with install pre-approvals in front of `inner`.
+pub(crate) fn install_grants(
+    setup: &ProjectSetup,
+    inner: Arc<dyn aai_tools::GrantCheck>,
+) -> gate::InstallGrants {
+    gate::InstallGrants::new(inner, setup.install.clone(), setup.prober.clone())
 }
 
 impl ProjectSetup {
@@ -69,7 +81,7 @@ impl ProjectSetup {
                 Arc::new(adapters::Notifier(notifications)),
             ),
             dismissals: DismissalBook::new(),
-            prober: Arc::new(SystemProber::default()),
+            prober: Arc::new(gate::ProberSlot::new(Arc::new(SystemProber::default()))),
             missing_owner: Arc::default(),
         }
     }

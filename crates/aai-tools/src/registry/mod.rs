@@ -233,10 +233,14 @@ impl ToolRegistry {
             .await
         {
             GrantStep::Run { grant_id } => {
-                attempt.grant_id = Some(grant_id);
-                return self
+                attempt.grant_id = Some(grant_id.clone());
+                let result = self
                     .run(attempt, vetted.tool, args, AuditDecision::Allowed)
                     .await;
+                if let Some(grants) = &ctx.grants {
+                    grants.call_finished(&grant_id, &result).await;
+                }
+                return result;
             }
             GrantStep::Refuse(error) => {
                 return self
