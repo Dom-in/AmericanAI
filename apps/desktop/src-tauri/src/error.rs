@@ -9,7 +9,7 @@ use std::borrow::Cow;
 #[derive(Debug, Clone, Serialize)]
 pub struct ApiError {
     /// `CoreError::code()`: not_found | invalid | conflict | permission_denied |
-    /// approval_required | storage | provider | internal | not_connected.
+    /// approval_required | storage | provider | internal.
     pub code: &'static str,
     pub message: String,
     /// For `provider` errors: the classified failure (`rate_limited`, `auth`, `quota_exhausted`, ...).
@@ -212,13 +212,6 @@ impl ApiError {
     pub fn param(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.params.insert(name.to_owned(), value.into());
         self
-    }
-
-    /// The command exists with its final name, but the subsystem behind it is
-    /// not connected in this build. The UI must not present it as working.
-    /// (The UI maps the English feature name to its translation.)
-    pub fn not_connected(feature: &str) -> Self {
-        Self::new("not_connected", format!("{feature} is not connected yet."))
     }
 
     /// A `CoreError` with a translation key, e.g. a command-level refusal.
