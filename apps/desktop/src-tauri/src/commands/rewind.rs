@@ -29,6 +29,9 @@ pub async fn run_rewind(
 
 /// What earlier rewinds of the run cut off, oldest first.
 #[tauri::command]
-pub async fn run_rewinds(state: State<'_, AppState>, run_id: RunId) -> ApiResult<Vec<RewindBranch>> {
+pub async fn run_rewinds(
+    state: State<'_, AppState>,
+    run_id: RunId,
+) -> ApiResult<Vec<RewindBranch>> {
     Ok(state.core.run_rewinds(run_id).await?)
 }
