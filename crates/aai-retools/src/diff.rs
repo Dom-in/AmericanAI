@@ -127,9 +127,10 @@ impl Tool for ReDiff {
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
-        let (first, second) =
-            self.guard
-                .target_pair(ctx, str_arg(&args, "path")?, str_arg(&args, "other")?)?;
+        let (first, second) = self
+            .guard
+            .target_pair(ctx, str_arg(&args, "path")?, str_arg(&args, "other")?)
+            .await?;
         let guard = self.guard.clone();
         blocking(move || {
             let a = guard.read_all(&first)?;

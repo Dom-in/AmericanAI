@@ -360,12 +360,16 @@ impl AppCore {
             SkillService::new(db.clone(), bus.clone(), extensions::skills_dir(&workspaces))?;
         skills.install_builtin_skills().await?;
         // Read-only reverse-engineering tools (`re.*`, permission `re.analyze`),
-        // confined to the company workspaces. aai-codeindex and aai-researchkit
-        // register here once they are connected (INTEGRATION_PLAN.md §2.16).
+        // confined to the company workspaces and to the files the owner
+        // authorised for the run's task; the research notebook and the code
+        // index (see `jobs::register_job_tools`).
         std::fs::create_dir_all(&workspaces).map_err(|e| {
             CoreError::Internal(format!("could not create the workspaces folder: {e}"))
         })?;
-        aai_retools::register_re_tools(&mut registry, std::slice::from_ref(&workspaces))?;
+        jobs::register_job_tools(&mut registry, &db, &workspaces)?;
+        // Bosses set up their hires' models through the staffing rules.
+        let staffing = aai_staffing::StaffingService::new(&db);
+        staffing::register_boss_tools(&mut registry, &db, &gateway, &staffing)?;
         let tools = Arc::new(registry);
         let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
@@ -513,7 +517,6 @@ impl AppCore {
         // Integration services (INTEGRATION_PLAN.md §2). Each is built over the
         // same database; none starts work by itself.
         let catalog = aai_models::CatalogStore::new(db.pool().clone());
-        let staffing = aai_staffing::StaffingService::new(&db);
         let jobs = aai_jobs::JobLibrary::new(&db);
         let grants = aai_security::GrantPolicy::new(security.clone())
             .with_app_data_dir(data_dir.to_string_lossy().into_owned());

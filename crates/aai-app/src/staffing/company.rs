@@ -1,0 +1,206 @@
+//! "New company" wizard: create the company, hire its CEO on the boss model
+//! the owner picked, save the boss's fallback chain and the "boss sets up
+//! models and fallbacks" setting.
+//!
+//! Everything is checked before anything is created: the boss model must be
+//! ready in the connected pool and eligible for a CEO, and the chain must
+//! pass the staffing rules for a new CEO. The steps after the company exists
+//! (model preference, chain, setting) are separate writes; if one fails the
+//! error says the company was created and what is left to set.
+
+use super::draft::{BossChoice, staffing_err};
+use crate::AppCore;
+use crate::change_audit::ChangeRecord;
+use aai_core::id::{CompanyId, EmployeeId};
+use aai_core::{CoreError, CoreResult};
+use aai_org::{Employee, NewCompany, NewEmployee, RoleKind, TemplateOptions};
+use aai_security::Actor;
+use aai_staffing::{BossSetupMode, Chain, ChainStep, ModelCatalogue, Position, StaffingError};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompanyBasics {
+    pub name: String,
+    #[serde(default)]
+    pub mission: String,
+    /// `None` for a blank company.
+    #[serde(default)]
+    pub template_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CreateCompanyRequest {
+    pub basics: CompanyBasics,
+    pub boss: BossChoice,
+    /// Its `employee_id` is the draft id; the new CEO's id replaces it.
+    pub boss_chain: Chain,
+    #[serde(default)]
+    pub boss_staffing_mode: BossSetupMode,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreatedCompany {
+    pub company_id: CompanyId,
+    pub name: String,
+    /// Employees hired, the CEO included.
+    pub hired: usize,
+    pub ceo_id: EmployeeId,
+}
+
+fn after_create(company: &str, what: &str, e: CoreError) -> CoreError {
+    CoreError::Internal(format!(
+        "the company \"{company}\" was created, but {what} failed: {e}; set it on the CEO's page"
+    ))
+}
+
+impl AppCore {
+    /// Everything the wizard collected must pass before a company is created.
+    async fn check_boss_request(&self, req: &CreateCompanyRequest) -> CoreResult<()> {
+        if req.basics.name.trim().is_empty() {
+            return Err(CoreError::Invalid("the company needs a name".into()));
+        }
+        let pool = self.connected_pool().await?;
+        let listed = pool.available_models().into_iter().any(|m| {
+            m.account_id == req.boss.account_id && m.facts.key.model_id == req.boss.model_id
+        });
+        if !listed {
+            return Err(CoreError::Invalid(format!(
+                "{} is not ready on that connection; choose another boss",
+                req.boss.model_id
+            )));
+        }
+        let boss_first = req.boss_chain.steps.first().and_then(ChainStep::as_try);
+        if !boss_first.is_some_and(|t| {
+            t.target.account_id() == Some(req.boss.account_id)
+                && t.target.model_id() == req.boss.model_id
+        }) {
+            return Err(CoreError::Invalid(
+                "the boss's chain must start with the boss model".into(),
+            ));
+        }
+        let problems: Vec<String> = self
+            .staffing_draft_problems(Position::Ceo, &req.boss_chain)
+            .await?
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        if !problems.is_empty() {
+            return Err(staffing_err(StaffingError::Invalid(format!(
+                "the boss's chain does not meet the rules for a CEO: {}",
+                problems.join("; ")
+            ))));
+        }
+        Ok(())
+    }
+
+    /// Create the company with its template (or blank with a CEO) and the CEO.
+    async fn create_with_ceo(
+        &self,
+        actor: &Actor,
+        req: &CreateCompanyRequest,
+    ) -> CoreResult<(CompanyId, String, Vec<Employee>)> {
+        let name = req.basics.name.trim().to_string();
+        let mission = req.basics.mission.trim().to_string();
+        if let Some(template) = &req.basics.template_id {
+            let made = self
+                .admin_create_company_from_template(
+                    actor,
+                    template,
+                    TemplateOptions {
+                        name: Some(name),
+                        mission: (!mission.is_empty()).then_some(mission),
+                        ..Default::default()
+                    },
+                )
+                .await?;
+            return Ok((made.company.id, made.company.name, made.employees));
+        }
+        let company = self
+            .admin_create_company(
+                actor,
+                NewCompany {
+                    name,
+                    mission,
+                    ..Default::default()
+                },
+            )
+            .await?;
+        let mut ceo = NewEmployee::new(company.id, "CEO", "Chief Executive Officer", RoleKind::Ceo);
+        ceo.profile.model_policy.preferred_models = vec![req.boss.model_id.clone()];
+        let ceo = self.admin_hire_employee(actor, ceo).await?;
+        Ok((company.id, company.name, vec![ceo]))
+    }
+
+    /// The wizard's "Create company". See the module documentation.
+    pub async fn create_company_with_boss(
+        &self,
+        actor: &Actor,
+        req: &CreateCompanyRequest,
+    ) -> CoreResult<CreatedCompany> {
+        self.check_boss_request(req).await?;
+        let (company_id, name, hired) = self.create_with_ceo(actor, req).await?;
+        let ceo = hired
+            .iter()
+            .find(|e| e.role_kind == RoleKind::Ceo)
+            .cloned()
+            .ok_or_else(|| {
+                after_create(
+                    &name,
+                    "finding its CEO",
+                    CoreError::not_found("CEO", company_id),
+                )
+            })?;
+        if ceo.profile.model_policy.preferred_models != [req.boss.model_id.clone()] {
+            let mut profile = ceo.profile.clone();
+            profile.model_policy.preferred_models = vec![req.boss.model_id.clone()];
+            self.org
+                .update_profile(ceo.id, profile)
+                .await
+                .map_err(|e| after_create(&name, "setting the CEO's model", e.into()))?;
+        }
+        let chain = Chain {
+            employee_id: ceo.id,
+            ..req.boss_chain.clone()
+        };
+        let pool = self.connected_pool().await?;
+        self.staffing
+            .save_chain(
+                actor,
+                ceo.id,
+                &chain,
+                None,
+                "set up with the new company",
+                &pool,
+            )
+            .await
+            .map_err(|e| {
+                after_create(&name, "saving the boss's fallback chain", staffing_err(e))
+            })?;
+        self.staffing
+            .set_boss_setup_mode(actor, company_id, req.boss_staffing_mode)
+            .await
+            .map_err(|e| {
+                after_create(&name, "saving how the boss sets up hires", staffing_err(e))
+            })?;
+        self.record_change(
+            actor,
+            ChangeRecord::new("staffing.company_with_boss", "company")
+                .id(company_id)
+                .company(company_id)
+                .details(json!({
+                    "ceo_id": ceo.id,
+                    "boss": { "account_id": req.boss.account_id, "model_id": req.boss.model_id },
+                    "boss_staffing_mode": req.boss_staffing_mode,
+                    "template_id": req.basics.template_id,
+                })),
+        )
+        .await;
+        Ok(CreatedCompany {
+            company_id,
+            name,
+            hired: hired.len(),
+            ceo_id: ceo.id,
+        })
+    }
+}

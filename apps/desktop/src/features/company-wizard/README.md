@@ -10,9 +10,11 @@ from them, then let the boss staff the company within the app's rules.
 4. **How the boss runs the team**: "Boss sets up models and fallbacks": Ask me (default) / Automatically, within the rules / I'll do it myself, each explained, plus the rules the app enforces whatever is chosen.
 5. **Review and create**: a summary with a Change button per row, then Create company.
 
-Not mounted anywhere yet. It never calls Tauri: everything goes through the
-`CompanyWizardApi` prop, and only loading and error states are shown until the
-adapter answers.
+Mounted at `/companies/new` (`NewCompanyPage.tsx`, the "New company with a
+boss" button on the Companies page) with `companyWizardApi` from
+`lib/api-staffing.ts`. The wizard itself never calls Tauri: everything goes
+through the `CompanyWizardApi` prop, and only loading and error states are
+shown until the adapter answers.
 
 ## Files
 

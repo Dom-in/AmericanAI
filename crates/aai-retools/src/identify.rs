@@ -198,7 +198,7 @@ impl Tool for ReIdentify {
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
-        let target = self.guard.target(ctx, str_arg(&args, "path")?)?;
+        let target = self.guard.target(ctx, str_arg(&args, "path")?).await?;
         let guard = self.guard.clone();
         blocking(move || {
             let data = guard.read_all(&target)?;

@@ -77,7 +77,7 @@ impl Tool for ReHexdump {
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let offset = u64_arg(&args, "offset", 0, 0, u64::MAX)?;
         let length = u64_arg(&args, "length", 256, 1, MAX_LENGTH)?;
-        let target = self.guard.target(ctx, str_arg(&args, "path")?)?;
+        let target = self.guard.target(ctx, str_arg(&args, "path")?).await?;
         if offset >= target.len && !(offset == 0 && target.len == 0) {
             return Err(ToolError::InvalidArguments(format!(
                 "offset {offset} is past the end of {} ({} bytes)",

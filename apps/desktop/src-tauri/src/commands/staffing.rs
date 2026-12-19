@@ -1,29 +1,28 @@
 //! Staffing (aai-staffing): tiers, requirements, overrides, chains and boss
-//! setup. Reading is open to the webview; every change is made as the
-//! signed-in session (the crate authorises it), recorded in the audit trail
-//! and announced as `StaffingChanged`.
-//!
-//! Not connected yet (they need the connected model pool, the review-stats
-//! source or the company wizard that Batch B builds in aai-app, §2.2/§3.3):
-//! saving, checking, proposing and reverting chains, model options,
-//! eligibility, tier suggestions, the connected pool, the draft-chain checks,
-//! deciding boss proposals and `company_create_with_boss`.
+//! setup over the owner's connected pool (`AppCore::connected_pool`).
+//! Reading is open to the webview; every change is made as the signed-in
+//! session (the crate authorises it), recorded in the audit trail and
+//! announced as `StaffingChanged`. The "New company" wizard's pool, draft
+//! checks and create are in `setup`; the block editor's chain commands in
+//! `chains`.
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{Event, EventKind};
 use aai_security::Actor;
 use aai_staffing::{
-    BossProposal, BossSetupMode, Chain, FamilyHint, ModelKey, Requirements, StoredChain,
-    SuggestRules, Tier, TierAssignment, TierChange, UnratedOverride,
+    BossProposal, BossSetupMode, FamilyHint, ModelKey, Requirements, SuggestRules, SuggestionRow,
+    Tier, TierAssignment, TierChange, UnratedOverride,
 };
-use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::State;
 
-const POOL: &str = "Staffing with the connected model pool";
+mod chains;
+mod setup;
+pub use chains::*;
+pub use setup::*;
 
 /// Record a staffing change and tell the UI.
 async fn changed(state: &AppState, actor: &Actor, action: &str, summary: String, details: Value) {
@@ -39,98 +38,6 @@ async fn changed(state: &AppState, actor: &Actor, action: &str, summary: String,
         summary,
         json!({ "change": action, "details": details }),
     ));
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct ChainEmployee {
-    pub id: EmployeeId,
-    pub name: String,
-    pub role_label: String,
-}
-
-/// An employee's saved chain, with the version to send back on save.
-#[derive(Debug, Clone, Serialize)]
-pub struct ChainContext {
-    pub employee: ChainEmployee,
-    pub chain: Option<Chain>,
-    pub version: Option<i64>,
-}
-
-#[tauri::command]
-pub async fn staffing_get_chain(
-    state: State<'_, AppState>,
-    employee_id: EmployeeId,
-) -> ApiResult<ChainContext> {
-    let e = state.core.org.get_employee(employee_id).await?;
-    let stored = state.core.staffing.chain(employee_id).await?;
-    Ok(ChainContext {
-        employee: ChainEmployee {
-            id: e.id,
-            name: e.name,
-            role_label: e.title,
-        },
-        version: stored.as_ref().map(|s| s.version),
-        chain: stored.map(|s| s.chain),
-    })
-}
-
-#[tauri::command]
-pub async fn staffing_save_chain(
-    _state: State<'_, AppState>,
-    _employee_id: EmployeeId,
-    _chain: Value,
-    _scope: String,
-    _expected_version: Option<i64>,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
-}
-
-#[tauri::command]
-pub async fn staffing_propose_chain(
-    _state: State<'_, AppState>,
-    _employee_id: EmployeeId,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
-}
-
-#[tauri::command]
-pub async fn staffing_check_chain(
-    _state: State<'_, AppState>,
-    _employee_id: EmployeeId,
-    _chain: Value,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
-}
-
-#[tauri::command]
-pub async fn staffing_model_options(_state: State<'_, AppState>) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
-}
-
-#[tauri::command]
-pub async fn staffing_chain_history(
-    state: State<'_, AppState>,
-    employee_id: EmployeeId,
-) -> ApiResult<Vec<StoredChain>> {
-    Ok(state.core.staffing.chain_history(employee_id).await?)
-}
-
-#[tauri::command]
-pub async fn staffing_revert_chain(
-    _state: State<'_, AppState>,
-    _employee_id: EmployeeId,
-    _to_version: i64,
-    _expected_version: Option<i64>,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
-}
-
-#[tauri::command]
-pub async fn staffing_eligibility(
-    _state: State<'_, AppState>,
-    _employee_id: EmployeeId,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
 }
 
 #[tauri::command]
@@ -174,9 +81,12 @@ pub async fn staffing_tier_history(
     Ok(state.core.staffing.tier_history(&key).await?)
 }
 
+/// A tier suggestion for every connected model; nothing is applied.
 #[tauri::command]
-pub async fn staffing_suggest_tiers(_state: State<'_, AppState>) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
+pub async fn staffing_suggest_tiers(state: State<'_, AppState>) -> ApiResult<Vec<SuggestionRow>> {
+    let pool = state.core.connected_pool().await?;
+    let stats = state.core.staffing_review_stats().await?;
+    Ok(state.core.staffing.suggest_tiers(&pool, &stats).await?)
 }
 
 #[tauri::command]
@@ -315,29 +225,6 @@ pub async fn staffing_list_overrides(
 }
 
 #[tauri::command]
-pub async fn staffing_connected_pool(_state: State<'_, AppState>) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
-}
-
-#[tauri::command]
-pub async fn staffing_check_draft_chain(
-    _state: State<'_, AppState>,
-    _position: Value,
-    _chain: Value,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
-}
-
-#[tauri::command]
-pub async fn staffing_propose_draft_chain(
-    _state: State<'_, AppState>,
-    _position: Value,
-    _boss: Value,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
-}
-
-#[tauri::command]
 pub async fn staffing_get_boss_setup(
     state: State<'_, AppState>,
     company_id: CompanyId,
@@ -376,14 +263,38 @@ pub async fn staffing_list_boss_proposals(
     Ok(state.core.staffing.boss_proposals(company_id).await?)
 }
 
+/// Approve or decline a boss's proposed model set-up for a hire.
 #[tauri::command]
 pub async fn staffing_decide_boss_proposal(
-    _state: State<'_, AppState>,
-    _proposal_id: String,
-    _approve: bool,
-    _note: String,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(POOL))
+    state: State<'_, AppState>,
+    proposal_id: String,
+    approve: bool,
+    note: String,
+) -> ApiResult<BossProposal> {
+    let actor = state.owner.current().await?.actor();
+    let pool = state.core.connected_pool().await?;
+    let decided = state
+        .core
+        .staffing
+        .decide_boss_proposal(&actor, &proposal_id, approve, &note, &pool)
+        .await?;
+    changed(
+        &state,
+        &actor,
+        if approve {
+            "staffing.boss_proposal.approve"
+        } else {
+            "staffing.boss_proposal.decline"
+        },
+        if approve {
+            "A boss's model set-up for a hire was approved".into()
+        } else {
+            "A boss's model set-up for a hire was declined".into()
+        },
+        json!({ "proposal_id": proposal_id, "note": note }),
+    )
+    .await;
+    Ok(decided)
 }
 
 #[tauri::command]
@@ -406,14 +317,4 @@ pub async fn staffing_reset_boss_retries(
     )
     .await;
     Ok(())
-}
-
-#[tauri::command]
-pub async fn company_create_with_boss(
-    _state: State<'_, AppState>,
-    _request: Value,
-) -> ApiResult<Value> {
-    Err(ApiError::not_connected(
-        "Creating a company with the wizard",
-    ))
 }
