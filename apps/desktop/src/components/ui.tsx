@@ -2,9 +2,10 @@
  * UI primitives. Hand-written, token-driven, keyboard accessible.
  * Screens compose these; they do not style raw elements themselves.
  */
-import { AlertTriangle, Copy, LoaderCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Copy, LoaderCircle, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { useEffect, useId, useState } from "react";
+import { Link } from "react-router";
 import { AppError } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { errorReference, errorReport, failureCopy } from "@/lib/failures";
@@ -268,16 +269,42 @@ interface EmptyStateProps {
   children?: ReactNode;
   actions?: ReactNode;
   compact?: boolean;
+  /** Teaches the key that does the first step here, e.g. `{ keys: "C", label: "to create a task" }`. */
+  shortcut?: { keys: string; label: string };
+  /** In-app route that explains this area further. */
+  learnHref?: string;
+  /** Text of the learn link; defaults to "Learn more". */
+  learnLabel?: string;
 }
 
-export function EmptyState({ icon: Icon, title, children, actions, compact }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, children, actions, compact, shortcut, learnHref, learnLabel }: EmptyStateProps) {
   return (
     <div className={cx("empty", compact && "empty-compact")}>
       {Icon && <Icon size={compact ? 18 : 22} aria-hidden className="empty-icon" />}
       <h3 className="empty-title">{title}</h3>
       {children && <div className="empty-body">{children}</div>}
-      {actions && <div className="empty-actions">{actions}</div>}
+      {shortcut && <KeyHint keys={shortcut.keys} label={shortcut.label} className="empty-shortcut" />}
+      {(actions || learnHref) && (
+        <div className="empty-actions">
+          {actions}
+          {learnHref && (
+            <Link to={learnHref} className="link-btn empty-learn">
+              {learnLabel ?? t("ui.learnMore")}
+            </Link>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** A key combination with what it does: "[Ctrl] [K] to search". Kbd alone is for the keys only. */
+export function KeyHint({ keys, label, className }: { keys: string; label: string; className?: string }) {
+  return (
+    <span className={cx("key-hint", className)}>
+      <Kbd>{keys}</Kbd>
+      <span>{label}</span>
+    </span>
   );
 }
 
@@ -315,9 +342,17 @@ export function ErrorReference({ reference, message }: { reference: string; mess
   );
 }
 
-export function Panel({ title, actions, children, flush, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; className?: string }) {
+/**
+ * How a panel sits on the page:
+ * - `card` (default): bordered surface, for a thing you can pick up or act on as a unit;
+ * - `plain`: no border or fill, only the heading; for ordinary page sections;
+ * - `inset`: sunken, for code, output and other read-only material.
+ */
+export type PanelVariant = "card" | "plain" | "inset";
+
+export function Panel({ title, actions, children, flush, className, variant = "card" }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; className?: string; variant?: PanelVariant }) {
   return (
-    <section className={cx("panel", className)}>
+    <section className={cx("panel", variant !== "card" && `panel-${variant}`, className)}>
       {(title || actions) && (
         <header className="panel-head">
           {title && <h2>{title}</h2>}
@@ -344,6 +379,52 @@ export function Page({ title, description, actions, children, wide }: { title: s
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * A page section: a heading row (with an optional count and actions) above its content, with no
+ * box around it. Use it instead of a bordered Panel for the ordinary parts of a page.
+ */
+export function Section({ title, count, description, actions, children, className, headingLevel = 2 }: { title: ReactNode; count?: number; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; headingLevel?: 2 | 3 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  return (
+    <section className={cx("section", className)}>
+      <header className="section-head">
+        <Heading className="section-title">
+          {title}
+          {count !== undefined && <span className="section-count num">{count}</span>}
+        </Heading>
+        {actions && <div className="section-actions">{actions}</div>}
+      </header>
+      {description && <p className="section-desc">{description}</p>}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * One figure that opens the list it summarises. `value: null` means the figure is not recorded
+ * and is shown as such; never pass a made-up number to fill the tile.
+ */
+export function StatTile({ label, value, note, tone, to, icon: Icon }: { label: string; value: ReactNode | null; note?: ReactNode; tone?: Tone; to?: string; icon?: LucideIcon }) {
+  const body = (
+    <>
+      <span className="stat-label">
+        {Icon && <Icon size={14} aria-hidden />}
+        {label}
+        {to && <ArrowUpRight size={12} aria-hidden className="stat-go" />}
+      </span>
+      {value === null ? <span className="stat-value stat-unknown">{t("ui.notRecorded")}</span> : <span className={cx("stat-value num", tone && `tone-${tone}`)}>{value}</span>}
+      {note && <span className="stat-note">{note}</span>}
+    </>
+  );
+  return to ? (
+    <Link to={to} className="stat-tile is-link">
+      {body}
+    </Link>
+  ) : (
+    <div className="stat-tile">{body}</div>
   );
 }
 

@@ -1,0 +1,378 @@
+/*
+ * Layout primitives from components/ui.tsx, ListRow.tsx, SplitView.tsx and Tooltip.tsx:
+ * panel variants, Section, StatTile, KeyHint, List/ListRow, SplitView and Tooltip.
+ * Screens use the components; they do not restyle these classes.
+ */
+
+/* ---- Panel variants ------------------------------------------------------- */
+
+/* plain: a section heading over content, no box. */
+.panel-plain {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.panel-plain > .panel-head {
+  min-height: 0;
+  padding: 0 0 var(--s2);
+  border-bottom: 0;
+}
+.panel-plain > .panel-body {
+  padding: 0;
+}
+/* inset: sunken, for code, output and other read-only material. */
+.panel-inset {
+  border-color: var(--border-subtle);
+  background: var(--bg-sunken);
+}
+.panel-inset > .panel-head {
+  border-bottom-color: var(--border-subtle);
+}
+
+/* ---- Section ---------------------------------------------------------------- */
+
+.section {
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+  min-width: 0;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-height: var(--h-sm);
+}
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  min-width: 0;
+}
+.section-count {
+  color: var(--text-faint);
+  font-weight: var(--w-regular);
+}
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.section-desc {
+  margin-top: calc(-1 * var(--s2));
+  max-width: 76ch;
+  color: var(--text-muted);
+}
+
+/* ---- StatTile ----------------------------------------------------------------- */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s3);
+}
+.stat-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  color: var(--text);
+  text-decoration: none;
+}
+.stat-tile.is-link:focus-visible {
+  border-radius: var(--r-lg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .stat-tile.is-link:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-raised);
+    text-decoration: none;
+  }
+  .stat-tile.is-link:hover .stat-go {
+    color: var(--text);
+  }
+}
+.stat-label {
+  display: flex;
+  align-items: center;
+  gap: var(--s1h);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.stat-go {
+  margin-left: auto;
+  color: var(--text-faint);
+}
+.stat-value {
+  font-family: var(--font-display);
+  font-size: var(--t-20);
+  font-weight: var(--w-strong);
+  letter-spacing: -0.01em;
+}
+.stat-unknown {
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: var(--t-13);
+  font-weight: var(--w-regular);
+  letter-spacing: 0;
+}
+.stat-note {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+/* ---- KeyHint and teaching empty states ----------------------------------------- */
+
+.key-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1h);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.empty-shortcut {
+  margin-top: var(--s1);
+}
+.empty-learn {
+  align-self: center;
+}
+
+/* ErrorState in a narrow column (side panels): the retry button goes under the text. */
+.error-state {
+  flex-wrap: wrap;
+}
+.error-state-body {
+  flex-basis: 180px;
+}
+
+/* ---- List and ListRow ---------------------------------------------------------- */
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.list-divided > .list-row + .list-row {
+  border-top: 1px solid var(--border-subtle);
+}
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.list-row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--s2) var(--s3);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+a.list-row-main:hover {
+  text-decoration: none;
+}
+.list-row-main:focus-visible {
+  border-radius: var(--r-md);
+}
+@media (hover: hover) and (pointer: fine) {
+  .list-row.is-interactive:hover {
+    background: var(--bg-hover);
+  }
+}
+.list-row.is-selected {
+  background: var(--bg-selected);
+}
+.list-row.is-selected .list-row-title {
+  font-weight: var(--w-strong);
+}
+.list-row.is-dim .list-row-title {
+  color: var(--text-faint);
+}
+.list-row-leading {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--text-muted);
+}
+.list-row-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.list-row-title,
+.list-row-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-row-meta {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.list-row-trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-variant-numeric: tabular-nums;
+}
+.list-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: none;
+  padding-right: var(--s2);
+}
+/* Actions appear on hover and keyboard focus where a pointer can hover; always on touch. */
+@media (hover: hover) and (pointer: fine) {
+  .list-row-actions {
+    opacity: 0;
+  }
+  .list-row:hover .list-row-actions,
+  .list-row:focus-within .list-row-actions {
+    opacity: 1;
+  }
+}
+/* A 2px tone mark at the leading edge, for rows that need attention (not a decorative stripe). */
+.list-row-ok::before,
+.list-row-warn::before,
+.list-row-danger::before,
+.list-row-accent::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--s2);
+  bottom: var(--s2);
+  width: 2px;
+  border-radius: var(--r-full);
+}
+.list-row-ok::before {
+  background: var(--ok);
+}
+.list-row-warn::before {
+  background: var(--warn);
+}
+.list-row-danger::before {
+  background: var(--danger);
+}
+.list-row-accent::before {
+  background: var(--info);
+}
+
+/* ---- SplitView ------------------------------------------------------------------- */
+
+.split {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: var(--split-w, 360px) auto minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+}
+.split-list,
+.split-detail {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.split-divider {
+  position: relative;
+  width: 9px;
+  margin: 0 -4px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+}
+.split-divider::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: var(--border);
+}
+@media (hover: hover) and (pointer: fine) {
+  .split-divider:hover::after {
+    background: var(--accent-line);
+  }
+}
+.split-divider:focus-visible {
+  box-shadow: none;
+}
+.split-divider:focus-visible::after {
+  left: 3px;
+  width: 3px;
+  background: var(--accent-text);
+}
+@container (max-width: 720px) {
+  .split-list,
+  .split-detail {
+    grid-column: 1 / -1;
+  }
+  .split-divider {
+    display: none;
+  }
+}
+
+/* ---- Tooltip ------------------------------------------------------------------------ */
+
+.tooltip-anchor {
+  display: inline-flex;
+}
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-tooltip);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 280px;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+  font-size: var(--t-12);
+  white-space: nowrap;
+  /* Measured first, then placed: hidden until the position is known. */
+  visibility: hidden;
+}
+.tooltip.is-placed {
+  visibility: visible;
+  animation: tooltip-in var(--d-fast) var(--ease-out);
+}
+/* Bridges the gap to the anchor so the pointer can move onto the tooltip (WCAG 1.4.13). */
+.tooltip::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (forced-colors: active) {
+  .tooltip {
+    border-color: CanvasText;
+  }
+}

@@ -50,4 +50,7 @@ export default {
   tokens: "{n} Token",
   details: "Details",
   stopping: "Wird gestoppt",
+  learnMore: "Mehr erfahren",
+  notRecorded: "Nicht erfasst",
+  resizeList: "Listenbreite ändern",
 };

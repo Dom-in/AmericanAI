@@ -50,4 +50,7 @@ export default {
   tokens: "{n} токенів",
   details: "Подробиці",
   stopping: "Зупинка",
+  learnMore: "Докладніше",
+  notRecorded: "Не записано",
+  resizeList: "Змінити ширину списку",
 };

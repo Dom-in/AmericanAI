@@ -50,4 +50,7 @@ export default {
   tokens: "{n} tokens",
   details: "Detaljer",
   stopping: "Stoppar",
+  learnMore: "Läs mer",
+  notRecorded: "Inte registrerat",
+  resizeList: "Ändra listans bredd",
 };
