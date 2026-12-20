@@ -64,7 +64,8 @@
 }
 .recovery-list li {
   display: grid;
-  grid-template-columns: 2fr 1.5fr auto;
+  grid-template-columns: 2fr 1.5fr 1fr auto;
+  align-items: center;
   gap: var(--s3);
   padding-block: var(--s1);
 }

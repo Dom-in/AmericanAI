@@ -1,10 +1,10 @@
 //! What the recovery window can do while the database is closed.
 //!
 //! After several starts in a row that did not finish ([`starts`]), the desktop
-//! opens a small window instead of the app. Everything here reads files only:
-//! no [`crate::AppCore`], no database and no credential store, because any of
-//! them may be what is broken.
+//! opens a small window instead of the app. What is here works without an
+//! [`crate::AppCore`] or an open database, because those may be what is broken.
 
+pub mod restore;
 pub mod starts;
 
 use crate::backups::{self, BackupEntry};

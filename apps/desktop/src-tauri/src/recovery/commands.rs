@@ -1,11 +1,13 @@
 //! Commands of the recovery window. They read files and note choices for the
-//! next start; none deletes anything.
+//! next start; none deletes anything. A restore is only prepared here: the
+//! next start applies it and keeps what it replaced.
 
 use super::RecoveryState;
 use crate::error::{ApiError, ApiResult};
 use aai_app::BackupEntry;
 use aai_app::recovery::starts::{StartMode, Starts};
 use aai_app::recovery::{self, LogTail};
+use aai_backup::{RestorePlan, StagedRestore};
 use aai_core::CoreError;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -19,6 +21,8 @@ pub struct RecoveryOverview {
     pub app_version: &'static str,
     pub data_dir: PathBuf,
     pub layout_reset_asked: bool,
+    /// The last start could not open the database, so backups can be restored here.
+    pub can_restore: bool,
 }
 
 #[tauri::command]
@@ -32,6 +36,7 @@ pub fn recovery_overview(
         app_version: env!("CARGO_PKG_VERSION"),
         data_dir: state.data_dir.clone(),
         layout_reset_asked: starts.layout_reset_asked(),
+        can_restore: starts.reason().is_some(),
     }
 }
 
@@ -89,6 +94,49 @@ pub fn recovery_reset_layout(starts: State<'_, Starts>) -> ApiResult<()> {
     starts
         .set_layout_reset(true)
         .map_err(|e| file_error("the choice could not be saved", &e))
+}
+
+/// Restoring from here is only for a database that could not be opened. In
+/// every other case the app's own restore does it, behind the owner's sign-in.
+fn require_failed_open(starts: &Starts) -> ApiResult<()> {
+    if starts.reason().is_some() {
+        return Ok(());
+    }
+    Err(CoreError::PermissionDenied(
+        "the app can still be opened; start safely and restore the backup in Backups".into(),
+    )
+    .into())
+}
+
+/// Restore step 1: verify a listed backup and describe what it would replace.
+#[tauri::command]
+pub async fn recovery_restore_plan(
+    starts: State<'_, Starts>,
+    state: State<'_, RecoveryState>,
+    path: PathBuf,
+    passphrase: Option<String>,
+) -> ApiResult<RestorePlan> {
+    require_failed_open(&starts)?;
+    Ok(state.restore()?.plan(&path, passphrase).await?)
+}
+
+/// Restore step 2: with the plan's token, prepare the replacement. It is
+/// applied by the next start (`recovery_start`).
+#[tauri::command]
+pub async fn recovery_restore_stage(
+    starts: State<'_, Starts>,
+    state: State<'_, RecoveryState>,
+    confirmation_token: String,
+    passphrase: Option<String>,
+    allow_without_safety_backup: bool,
+) -> ApiResult<StagedRestore> {
+    require_failed_open(&starts)?;
+    let staged = state
+        .restore()?
+        .stage(&confirmation_token, passphrase, allow_without_safety_backup)
+        .await?;
+    tracing::warn!(restore = %staged.restore_id, safety_backup = ?staged.safety_backup, "a restore was staged from the recovery window");
+    Ok(staged)
 }
 
 fn file_error(what: &str, e: &std::io::Error) -> ApiError {

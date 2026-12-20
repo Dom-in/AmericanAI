@@ -1,6 +1,6 @@
 /** The recovery window and safe mode (src-tauri: recovery/commands.rs, commands/safe_mode.rs; aai-app: recovery). */
 import { call } from "@/lib/api";
-import type { BackupEntry } from "@/lib/api-backups";
+import type { BackupEntry, RestorePlan, StagedRestore } from "@/lib/api-backups";
 
 export interface RecoveryOverview {
   failed_starts: number;
@@ -8,6 +8,8 @@ export interface RecoveryOverview {
   app_version: string;
   data_dir: string;
   layout_reset_asked: boolean;
+  /** The last start could not open the database, so a backup can be restored from here. */
+  can_restore: boolean;
 }
 
 export interface LogTail {
@@ -24,6 +26,9 @@ export const recoveryApi = {
   openFolder: (folder: "logs" | "data") => call<void>("recovery_open_folder", { folder }),
   start: (safe: boolean) => call<void>("recovery_start", { safe }),
   resetLayout: () => call<void>("recovery_reset_layout"),
+  restorePlan: (path: string, passphrase: string | null) => call<RestorePlan>("recovery_restore_plan", { path, passphrase }),
+  restoreStage: (confirmationToken: string, passphrase: string | null, allowWithoutSafetyBackup: boolean) =>
+    call<StagedRestore>("recovery_restore_stage", { confirmationToken, passphrase, allowWithoutSafetyBackup }),
 } as const;
 
 /** Only the app's own window may call these. */

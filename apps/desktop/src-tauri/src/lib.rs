@@ -51,7 +51,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // recovery window and nothing else.
     let starts = recovery::begin(&data_dir);
     if starts.mode() == StartMode::Recovery {
-        let state = recovery::RecoveryState { data_dir, log_dir };
+        let state = recovery::RecoveryState::new(data_dir, log_dir);
         return recovery::open(app, starts, state, log_guard);
     }
     recovery::open_main_window(app)?;
@@ -255,6 +255,8 @@ pub fn run() {
             recovery::commands::recovery_open_folder,
             recovery::commands::recovery_start,
             recovery::commands::recovery_reset_layout,
+            recovery::commands::recovery_restore_plan,
+            recovery::commands::recovery_restore_stage,
             commands::companies::company_templates,
             commands::companies::company_template,
             commands::companies::companies_list,

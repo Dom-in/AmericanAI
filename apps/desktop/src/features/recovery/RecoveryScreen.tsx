@@ -7,7 +7,9 @@ import { copyText } from "@/lib/clipboard";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { plural, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import type { BackupEntry } from "@/lib/api-backups";
 import { recoveryApi, type RecoveryOverview } from "./api";
+import { BringBackDialog } from "./BringBackDialog";
 import { clearStoredLayout } from "./layoutReset";
 
 const BACKUPS_SHOWN = 5;
@@ -60,7 +62,7 @@ export function RecoveryScreen() {
       </header>
       {overview.state === "failed" && <ErrorState compact error={overview.error} title={t("recovery.loadFailed")} onRetry={reload} />}
       <LogSection />
-      <BackupsSection />
+      <BackupsSection canRestore={overview.state === "ready" && overview.value.can_restore} />
       <LayoutSection asked={overview.state === "ready" && overview.value.layout_reset_asked} />
       {overview.state === "ready" && (
         <footer className="recovery-foot muted selectable">
@@ -156,8 +158,10 @@ function LogSection() {
   );
 }
 
-function BackupsSection() {
+function BackupsSection({ canRestore }: { canRestore: boolean }) {
   const t = useT();
+  const [chosen, setChosen] = useState<BackupEntry | null>(null);
+  const [all, setAll] = useState(false);
   const [backups, reload] = useLoad(recoveryApi.backups);
   const list = backups.state === "ready" ? backups.value : [];
   return (
@@ -178,16 +182,28 @@ function BackupsSection() {
       ) : (
         <>
           <ul className="recovery-list">
-            {list.slice(0, BACKUPS_SHOWN).map((b) => (
+            {(all ? list : list.slice(0, BACKUPS_SHOWN)).map((b) => (
               <li key={b.path}>
                 <span>{formatDateTime(b.created_at)}</span>
                 <span className="muted">{BACKUP_KIND[b.kind].label}</span>
                 <span className="muted">{formatBytes(b.size_bytes)}</span>
+                {canRestore && (
+                  <Button size="sm" onClick={() => setChosen(b)}>
+                    {t("recovery.bringBack")}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
-          {list.length > BACKUPS_SHOWN && <p className="muted">{plural("recovery.moreBackups", list.length - BACKUPS_SHOWN)}</p>}
-          <p className="muted">{t("recovery.howToRestore")}</p>
+          {!all && list.length > BACKUPS_SHOWN && (
+            <div>
+              <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
+                {plural("recovery.moreBackups", list.length - BACKUPS_SHOWN)}
+              </Button>
+            </div>
+          )}
+          <p className="muted">{t(canRestore ? "recovery.howToBringBack" : "recovery.howToRestore")}</p>
+          {chosen && <BringBackDialog backup={chosen} onClose={() => setChosen(null)} />}
         </>
       )}
     </Block>

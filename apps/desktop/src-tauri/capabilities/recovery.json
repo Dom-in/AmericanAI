@@ -11,6 +11,8 @@
     "allow-recovery-log",
     "allow-recovery-open-folder",
     "allow-recovery-start",
-    "allow-recovery-reset-layout"
+    "allow-recovery-reset-layout",
+    "allow-recovery-restore-plan",
+    "allow-recovery-restore-stage"
   ]
 }

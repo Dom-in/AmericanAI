@@ -6,3 +6,5 @@ recovery_log
 recovery_open_folder
 recovery_start
 recovery_reset_layout
+recovery_restore_plan
+recovery_restore_stage
