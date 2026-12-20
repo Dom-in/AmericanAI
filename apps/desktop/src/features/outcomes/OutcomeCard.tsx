@@ -148,7 +148,9 @@ function Rules({ job }: { job: OutcomeView }) {
     <div className="outcome-rules">
       <p>{asks.length > 0 ? t("outcomes.asksFirst", { list: formatList(asks) }) : t("outcomes.asksNothing")}</p>
       <p>{t("outcomes.alone")}</p>
-      <p>{job.check_in_hours === null ? t("outcomes.checkIn.none") : t("outcomes.checkIn.every", { hours: job.check_in_hours })}</p>
+      <p>
+        {t("outcomes.field.checkIn")}: {job.check_in_hours === null ? t("outcomes.checkIn.none") : t("outcomes.checkIn.every", { hours: job.check_in_hours })}
+      </p>
       {job.check_ins.length > 0 && (
         <>
           <h4 className="field-label">{t("outcomes.checkIns")}</h4>
