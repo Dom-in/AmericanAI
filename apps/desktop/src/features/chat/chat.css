@@ -1088,3 +1088,38 @@
     background: var(--bg-hover);
   }
 }
+
+/* ---- Messages waiting to be sent ----------------------------------------------------------- */
+
+.follow-ups {
+  margin-bottom: var(--s2);
+  padding: var(--s2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-xl);
+}
+.follow-ups-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1h);
+  padding: 0 var(--s2) var(--s1);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+.follow-ups ul {
+  max-height: 148px;
+  overflow-y: auto;
+}
+.follow-ups li {
+  display: flex;
+  align-items: center;
+  min-height: var(--h-row);
+  padding-left: var(--s2);
+}
+.follow-up-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.follow-up-text > .tone-danger {
+  font-size: var(--t-12);
+}
