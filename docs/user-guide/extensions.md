@@ -91,6 +91,37 @@ it away from everybody and delete the download.
 keep it, and you get a notification about the change. If the app cannot find its copy, the
 notification asks you to download the skill again.
 
+## Post project news to Discord
+
+**Marketplace > Apps > GitHub updates in Discord** posts short messages about your
+GitHub projects to one Discord channel. It only posts. It reads nothing from Discord and
+takes no orders from it.
+
+1. In Discord, open Server Settings, then Integrations, and make a webhook for the
+   channel. Copy its URL. ([Discord's guide](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks))
+2. In AmericanAI, press **Connect a channel** and paste the address.
+3. Choose repositories and what to post: pull requests opened or merged, checks
+   failed or fixed, releases, new issues. You can add work from one company: tasks
+   finished and things that need you.
+4. Press **Connect a channel**. It starts switched off. Press **Send a test**, look in
+   the channel, then switch **Posting** on.
+
+Good to know:
+
+- Treat the address like a password: anyone who has it can post to your channel. It
+  is kept in your computer's protected password store and is never shown again.
+- A private repository needs a separate yes, because everyone in the channel can
+  read the messages. If a public repository becomes private later, posting from it
+  stops until you say yes.
+- GitHub is checked every few minutes while AmericanAI is open. Only news from the
+  moment you switch it on is posted, gathered into as few messages as possible.
+- Quiet hours and the emergency stop hold posts back. News older than two days is
+  not posted.
+- If Discord gives no answer, the message is not sent again, so that nothing appears
+  twice. **Recent updates** marks it.
+- "Checks" are GitHub Actions runs. Runs from forks are left out.
+- Posts are written in English and never ping anyone.
+
 ## Grant to a company and an employee
 
 1. Open the company on **Company > Companies**. In **MCP servers and skills**,

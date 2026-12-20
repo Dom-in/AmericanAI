@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { Badge, Button, ErrorState, Skeleton } from "@/components/ui";
 import type { AppCard } from "@/lib/api-apps";
 import { t, useT } from "@/lib/i18n";
+import { UPDATES_APP_ID } from "../../update-posts/model";
+import { UpdatesAppDetail } from "../../update-posts/UpdatesAppDetail";
 import { DetailHeader, DetailLayout, DetailSection, InfoBlock, type InfoRow } from "../components";
 import { marketplacePath, type MarketplaceDetailProps } from "../registry";
 import { AppLogo } from "./AppLogo";
@@ -21,6 +23,8 @@ export function AppDetail({ itemId }: MarketplaceDetailProps) {
   if (!apps.data) return <Skeleton lines={6} />;
   const card = apps.data.apps.find((c) => c.app.id === itemId);
   if (!card) return <ErrorState error={new Error(t("marketplaceApps.notInList", { id: itemId }))} title={t("marketplaceApps.notFound")} />;
+  // Not a set of tools for employees: it has a page of its own.
+  if (card.app.id === UPDATES_APP_ID) return <UpdatesAppDetail app={card.app} backTo={back} />;
   return (
     <>
       <AppDetailView card={card} backTo={back} onConnect={() => setConnecting(true)} />
