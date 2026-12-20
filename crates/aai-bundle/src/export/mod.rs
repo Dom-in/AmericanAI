@@ -112,10 +112,22 @@ impl BundleServices {
             .iter()
             .map(|d| department_def(&mut ctx, d))
             .collect();
-        let employee_defs = employees
-            .iter()
-            .map(|e| employee_def(&mut ctx, e))
-            .collect();
+        let mut employee_defs = Vec::with_capacity(employees.len());
+        for e in &employees {
+            let mut def = employee_def(&mut ctx, e);
+            def.origin = match &self.origins {
+                Some(origins) => origins.origin_of(e.id).await?,
+                None => None,
+            };
+            if def.origin.is_none() {
+                ctx.notes.push(format!(
+                    "employee {}: it is not known whether they came from a package; an import \
+                     keeps them off the network unless that is accepted",
+                    def.key
+                ));
+            }
+            employee_defs.push(def);
+        }
         let skills = self.export_skills(&mut ctx).await?;
         let automations = self.export_automations(&mut ctx, id).await?;
         let mcp_servers = self.export_mcp(&mut ctx).await?;
@@ -251,6 +263,7 @@ fn employee_def(ctx: &mut Ctx, e: &Employee) -> EmployeeDef {
             max_cost_per_task_usd: p.model_policy.max_cost_per_task_usd,
             allow_local_only: p.model_policy.allow_local_only,
         },
+        origin: None,
         key,
     }
 }

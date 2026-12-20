@@ -835,3 +835,59 @@ fn parse_csv(text: &str) -> Vec<Vec<String>> {
     );
     records
 }
+
+/// Which package an employee was hired from limits their network access. A
+/// bundle carries it; one that does not say must not lift it.
+#[tokio::test]
+async fn the_package_an_employee_came_from_is_kept_or_the_network_is_closed() {
+    let env = Env::new();
+    let db = env.open_db().await;
+    let acme = seed_company(db.pool(), "Acme").await;
+    sqlx::query("INSERT INTO employee_package_origins (employee_id, package_id, package_version, content_path, content_hash, hired_at) VALUES (?, 'acme.agents', '1.0.0', 'agents/a.json', 'ab12', ?)")
+        .bind(&acme.employees[0]).bind(T).execute(db.pool()).await.unwrap();
+    let service = env.service(&db);
+    let path = env.dir.path().join("acme.json");
+    service
+        .export_company(&acme.id, &path, &Control::new())
+        .await
+        .unwrap();
+    let origins = |company: String| {
+        let pool = db.pool().clone();
+        async move {
+            sqlx::query_scalar::<_, String>(
+                "SELECT package_id FROM employee_package_origins o \
+                 JOIN employees e ON e.id = o.employee_id WHERE e.company_id = ?",
+            )
+            .bind(company)
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        }
+    };
+
+    let kept = service
+        .import_company(&path, &ImportOptions::default(), &Control::new())
+        .await
+        .unwrap();
+    assert_eq!(origins(kept.company_id).await, vec!["acme.agents"]);
+    assert!(kept.warnings.iter().all(|w| !w.contains("website")));
+
+    // From before the table was carried, or with it cut out.
+    let mut bundle = read_json(&path);
+    bundle["tables"]
+        .as_object_mut()
+        .unwrap()
+        .remove("employee_package_origins")
+        .unwrap();
+    let cut = write_bundle(env.dir.path(), "cut.json", &bundle);
+    let closed = service
+        .import_company(&cut, &ImportOptions::default(), &Control::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        origins(closed.company_id).await,
+        vec![aai_backup::export::UNKNOWN_PACKAGE; acme.employees.len()]
+    );
+    assert!(closed.warnings.iter().any(|w| w.contains("any website")));
+    db.close().await;
+}

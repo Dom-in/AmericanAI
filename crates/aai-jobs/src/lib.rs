@@ -55,6 +55,7 @@ pub use hire::{
 };
 pub use hiring::{
     HiringOptionRow, HiringOptions, HiringOrigin, PACKAGE_SOURCE_PREFIX, PackageSource,
+    UNKNOWN_PACKAGE,
 };
 pub use market::{
     AGENT_CATEGORIES, AgentMeta, PackageAgent, WithheldReason, WithheldTool, builtin_meta,

@@ -45,14 +45,14 @@ pub use export::{
 pub use import::ImportReport;
 pub use limits::Limits;
 pub use model::{
-    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, Payload, Placeholder, PlaceholderKind,
+    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, OriginDef, Payload, Placeholder, PlaceholderKind,
 };
 pub use parse::{parse_bundle, validate_payload};
 pub use permissions::PermissionChange;
 pub use plan::{
     EmployeeInstructions, ImportPlan, InputRequest, ItemKind, PlanItem, PlannedAction, TextOrigin,
 };
-pub use services::BundleServices;
+pub use services::{BundleServices, EmployeeOrigins};
 
 /// Serialize a bundle as pretty JSON, the form written to a `.json` file.
 pub fn to_json(bundle: &Bundle) -> BundleResult<String> {
