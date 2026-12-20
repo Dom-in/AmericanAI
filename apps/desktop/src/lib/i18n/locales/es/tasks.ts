@@ -162,4 +162,6 @@ export default {
   viewList: "Lista",
   viewBoard: "Tablero",
   newTaskKey: "Nueva tarea (C)",
+  reviewBacklogHeld: "En espera: revisiones pendientes",
+  reviewBacklogReason: "Tu cola de revisión tiene {count} elemento(s) y esta empresa detiene el trabajo nuevo a partir de {limit}. Empieza cuando la cola baje de {limit}.",
 };

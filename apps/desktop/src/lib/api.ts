@@ -592,6 +592,22 @@ export interface CompanyPolicy {
   approval_policy: ApprovalPolicy;
   /** Tasks predicted to change the same files: one after the other, or at once with a warning. */
   parallel_overlap: OverlapMode;
+  /** Hold new task starts while this many items (1 to 50) wait for review; null = off (the default). */
+  review_backlog_limit?: number | null;
+}
+
+/** Largest review-backlog limit (aai-org `MAX_REVIEW_BACKLOG_LIMIT`). */
+export const MAX_REVIEW_BACKLOG_LIMIT = 50;
+
+/** `ReviewWait`: a task whose start waits because the owner's review queue is at the company's limit. */
+export interface ReviewWait {
+  task_id: TaskId;
+  task_title: string;
+  company_id: CompanyId;
+  limit: number;
+  waiting_for_review: number;
+  reason: string;
+  since: IsoDateTime;
 }
 
 export type OverlapMode = "serialize" | "warn";
@@ -1672,6 +1688,7 @@ export const api = {
   workStop: (runId: RunId) => call<null>("work_stop", { runId }),
   workRunning: () => call<ActiveWork[]>("work_running"),
   workOverlaps: (companyId: CompanyId) => call<OverlapNotice[]>("work_overlaps", { companyId }),
+  workReviewWaits: (companyId: CompanyId) => call<ReviewWait[]>("work_review_waits", { companyId }),
   workCounts: () => call<WorkCounts>("work_counts"),
   workResumeWaiting: () => call<ResumeAttempt[]>("work_resume_waiting"),
   workDismissError: (taskId: TaskId) => call<null>("work_dismiss_error", { taskId }),

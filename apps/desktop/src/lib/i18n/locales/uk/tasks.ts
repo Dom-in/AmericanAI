@@ -162,4 +162,6 @@ export default {
   viewList: "Список",
   viewBoard: "Дошка",
   newTaskKey: "Нове завдання (C)",
+  reviewBacklogHeld: "Чекає: черга перевірок",
+  reviewBacklogReason: "У твоїй черзі перевірки {count} елемент(ів), а ця компанія затримує нову роботу від {limit}. Вона почнеться, коли черга стане меншою за {limit}.",
 };

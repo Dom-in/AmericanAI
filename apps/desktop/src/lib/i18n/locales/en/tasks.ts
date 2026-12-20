@@ -162,4 +162,6 @@ export default {
   viewList: "List",
   viewBoard: "Board",
   newTaskKey: "New task (C)",
+  reviewBacklogHeld: "Waits: review backlog",
+  reviewBacklogReason: "Your review queue has {count} item(s) and this company holds new work at {limit}. It starts when the queue is below {limit}.",
 };

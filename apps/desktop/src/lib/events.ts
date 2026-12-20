@@ -50,6 +50,7 @@ export const queryKeys = {
   taskDetail: (id: string) => ["tasks", "detail", id] as const,
   taskProposals: (companyId: string) => ["tasks", "proposals", companyId] as const,
   taskOverlaps: (companyId: string) => ["tasks", "overlaps", companyId] as const,
+  taskReviewWaits: (companyId: string) => ["tasks", "review-waits", companyId] as const,
   // Projects are made of tasks: they live under the tasks prefix, so every task change refreshes them.
   projectList: (companyId: string) => ["tasks", "projects", companyId] as const,
   projectDetail: (id: string) => ["tasks", "project", id] as const,

@@ -162,4 +162,6 @@ export default {
   viewList: "Lista",
   viewBoard: "Tavla",
   newTaskKey: "Ny uppgift (C)",
+  reviewBacklogHeld: "Väntar: granskningskö",
+  reviewBacklogReason: "Din granskningskö har {count} objekt och det här företaget håller nytt arbete vid {limit}. Det startar när kön är under {limit}.",
 };

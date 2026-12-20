@@ -162,4 +162,6 @@ export default {
   viewList: "Liste",
   viewBoard: "Tableau",
   newTaskKey: "Nouvelle tâche (C)",
+  reviewBacklogHeld: "En attente : revues en retard",
+  reviewBacklogReason: "Ta file de revue contient {count} élément(s) et cette entreprise retient le nouveau travail à partir de {limit}. Il démarre quand la file passe sous {limit}.",
 };

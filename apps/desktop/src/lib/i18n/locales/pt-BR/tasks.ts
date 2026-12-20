@@ -162,4 +162,6 @@ export default {
   viewList: "Lista",
   viewBoard: "Quadro",
   newTaskKey: "Nova tarefa (C)",
+  reviewBacklogHeld: "Aguardando: revisões acumuladas",
+  reviewBacklogReason: "Sua fila de revisão tem {count} item(ns) e esta empresa retém trabalho novo a partir de {limit}. Ele começa quando a fila ficar abaixo de {limit}.",
 };

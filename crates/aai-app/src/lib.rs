@@ -69,6 +69,7 @@ pub mod undo_hooks;
 pub mod overlap;
 mod overlap_git;
 mod overlap_tools;
+pub mod review_throttle;
 // v0.1.1: desktop toasts.
 pub mod desktop_notify;
 // v0.1.1: the owner's phone link.
@@ -747,6 +748,7 @@ impl AppCore {
         ext_work.bind(core.clone());
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
+        core.spawn_review_throttle_follower();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
         // Delegated work is followed for the life of the process; reports

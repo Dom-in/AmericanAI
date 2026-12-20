@@ -162,4 +162,6 @@ export default {
   viewList: "Liste",
   viewBoard: "Board",
   newTaskKey: "Neue Aufgabe (C)",
+  reviewBacklogHeld: "Wartet: Prüfstau",
+  reviewBacklogReason: "Deine Prüfliste hat {count} Einträge, und diese Firma hält neue Arbeit ab {limit} an. Sie startet, sobald die Liste unter {limit} liegt.",
 };

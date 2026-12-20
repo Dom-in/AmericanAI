@@ -162,4 +162,6 @@ export default {
   viewList: "Lista",
   viewBoard: "Tablica",
   newTaskKey: "Nowe zadanie (C)",
+  reviewBacklogHeld: "Czeka: zaległe przeglądy",
+  reviewBacklogReason: "Twoja kolejka przeglądów ma {count} pozycji, a ta firma wstrzymuje nową pracę od {limit}. Ruszy, gdy kolejka spadnie poniżej {limit}.",
 };
