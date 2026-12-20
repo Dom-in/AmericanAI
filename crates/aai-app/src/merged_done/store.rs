@@ -4,9 +4,9 @@
 use aai_core::id::TaskId;
 use aai_core::{CoreError, CoreResult};
 use aai_git::TraceId;
+use aai_storage::sqlx::{self, Row, SqlitePool};
 use aai_storage::{StorageError, ts};
 use chrono::{DateTime, Duration, Utc};
-use sqlx::{Row, SqlitePool};
 
 /// The longest pause between checks of a pull request that keeps failing.
 const MAX_BACKOFF_MINUTES: i64 = 60;
