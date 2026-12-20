@@ -574,6 +574,7 @@ pub fn run() {
             commands::automations::github_watches_list,
             commands::automations::github_watch_create,
             commands::automations::automation_run_options_set,
+            commands::automations::automation_ask_set,
             commands::skill_proposals::skill_proposals_list,
             commands::skill_proposals::skill_proposal_get,
             commands::skill_proposals::skill_proposal_edit,
