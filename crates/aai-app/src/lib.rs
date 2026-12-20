@@ -606,6 +606,11 @@ impl AppCore {
                                 )
                                 .with_registry(tools.clone())
                                 .with_network_scopes(network_scopes.clone())
+                                // So are employees hired from a package's agent.
+                                .with_employee_packages(Arc::new(jobs::market::HiredPackages::new(
+                                    &db,
+                                    skills.clone(),
+                                )))
                                 .wrapping(Arc::new(
                                     LearningPreparer::new(learning.clone(), engine.store().clone())
                                         .wrapping(Arc::new(chat_context)),

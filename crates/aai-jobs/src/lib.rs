@@ -13,6 +13,8 @@
 //!   tools above a company's policy are flags;
 //! * [`matching_profiles`] - deterministic ranking of profiles for a task, so
 //!   the planner and the assistant can propose "hire a Reverse Engineer";
+//! * [`market`] - what the Marketplace's Agents tab shows, and the agent
+//!   profiles third-party packages ship (untrusted, hardened);
 //! * [`hire_proposal`] - builds, never applies, a hire from a profile;
 //! * [`AnalysisAuthorisation`] / [`AuthorisationGate`] - the owner's recorded
 //!   purpose and rights for reverse-engineering and audit work, enforced in
@@ -29,6 +31,8 @@ pub mod builtin;
 mod error;
 mod gate;
 mod hire;
+mod hiring;
+pub mod market;
 pub mod matching;
 mod org;
 mod profile;
@@ -44,6 +48,13 @@ pub use gate::AuthorisationGate;
 pub use hire::{
     HireModelPolicy, HirePersonality, HireProposal, HireRequest, HireRole, employee_instructions,
     hire_proposal, propose_hire,
+};
+pub use hiring::{
+    HiringOptionRow, HiringOptions, HiringOrigin, PACKAGE_SOURCE_PREFIX, PackageSource,
+};
+pub use market::{
+    AGENT_CATEGORIES, AgentMeta, PackageAgent, WithheldReason, WithheldTool, builtin_meta,
+    parse_package_agent, withhold_for_package,
 };
 pub use matching::{PROPOSE_MIN_SCORE, ProfileMatch, matching_profiles, matching_profiles_in};
 pub use org::{CompanyFacts, OrgDirectory};

@@ -8,6 +8,7 @@
 
 pub mod accounts;
 pub mod activity;
+pub mod agent_market;
 pub mod apps;
 pub mod assistant;
 pub mod audit;

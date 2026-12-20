@@ -76,7 +76,7 @@ export default {
   "area.marketplaceApps.label": "Appar",
   "area.marketplaceApps.description": "Anslut GitHub, Linear, Notion och andra appar: vad de kan, vad de behöver från dig och vem som får använda dem.",
   "area.marketplaceAgents.label": "Agenter",
-  "area.marketplaceAgents.description": "Medarbetarmallar som andra publicerat.",
+  "area.marketplaceAgents.description": "Färdiga agentprofiler att lägga till i ett företags anställningsalternativ: officiella från AmericanAI och granskade paket från dina källor.",
   "area.analytics.label": "Analys",
   "area.analytics.description": "Användning och kostnad per konto och modell över tid, från registrerade förfrågningar.",
   "area.reports.label": "Rapporter",

@@ -10,8 +10,13 @@ export const SKILL_CATEGORIES = ["productivity", "documents", "design", "researc
 /** Item id the Essentials pack uses in the URL. */
 export const ESSENTIALS_ID = "essentials";
 
+/** A package that carries only agent profiles belongs on the Agents tab, not here. */
+export function isAgentOnly(item: MarketItem): boolean {
+  return item.skills.length === 0 && (item.agents ?? []).length > 0;
+}
+
 export function filterItems(items: readonly MarketItem[], query: string, category: string | null): MarketItem[] {
-  return items.filter((i) => (category === null || i.category === category) && matchesQuery(query, i.name, i.summary, i.description, i.publisher, i.skills.join(" ")));
+  return items.filter((i) => !isAgentOnly(i)).filter((i) => (category === null || i.category === category) && matchesQuery(query, i.name, i.summary, i.description, i.publisher, i.skills.join(" ")));
 }
 
 /** Featured: only built-ins can be featured (the backend refuses anything else; this repeats it). */
