@@ -7,7 +7,7 @@ import { call } from "./api";
 import type { GitAccount } from "@/features/repositories/types";
 
 export type { GitAccount };
-export type TokenRight = "contents" | "pull_requests" | "actions";
+export type TokenRight = "contents" | "pull_requests" | "actions" | "issues";
 export type RightState = "granted" | "missing" | "unknown";
 
 /** `aai_git::service::AccountAccess` */

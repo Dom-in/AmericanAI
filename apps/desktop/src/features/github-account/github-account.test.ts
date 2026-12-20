@@ -37,6 +37,7 @@ const access = (states: [RightState, RightState, RightState], repos = 1): Accoun
     { right: "contents", state: states[0] },
     { right: "pull_requests", state: states[1] },
     { right: "actions", state: states[2] },
+    { right: "issues", state: "granted" },
   ],
 });
 
@@ -52,7 +53,7 @@ describe("token form", () => {
 
   it("explains every right it asks for", () => {
     const html = render(createElement(TokenForm, { busy: false, onBusy: noop, onConnected: noop }));
-    for (const right of ["Contents, read and write", "Pull requests, read and write", "Actions, read only", "Metadata, read only"]) expect(html).toContain(right);
+    for (const right of ["Contents, read and write", "Pull requests, read and write", "Actions, read only", "Issues, read only", "Metadata, read only"]) expect(html).toContain(right);
   });
 });
 

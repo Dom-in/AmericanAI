@@ -181,6 +181,7 @@ export function TokenForm({ replace, busy, onBusy, onConnected }: TokenFormProps
             <li>{t("githubAccount.why.contents")}</li>
             <li>{t("githubAccount.why.pull_requests")}</li>
             <li>{t("githubAccount.why.actions")}</li>
+            <li>{t("githubAccount.why.issues")}</li>
             <li>{t("githubAccount.why.metadata")}</li>
           </ul>
           <p>{t("githubAccount.why.not")}</p>

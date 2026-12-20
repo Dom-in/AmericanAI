@@ -48,6 +48,7 @@ fn answer(request: &str) -> (u16, serde_json::Value) {
             json!({"message": "Resource not accessible by personal access token"}),
         ),
         ("GET", "/repos/octo-owner/shop/actions/runs") => (200, json!({"workflow_runs": []})),
+        ("GET", "/repos/octo-owner/shop/issues") => (200, json!([])),
         _ => (404, json!({"message": "Not Found"})),
     }
 }
@@ -183,6 +184,7 @@ async fn connecting_stores_the_token_once_and_names_the_missing_right() {
         [
             RightState::Granted,
             RightState::Missing,
+            RightState::Granted,
             RightState::Granted
         ]
     );

@@ -45,7 +45,7 @@ async fn fx() -> Fx {
 }
 
 impl Fx {
-    async fn check(&self) -> (Option<String>, [RightState; 3]) {
+    async fn check(&self) -> (Option<String>, [RightState; 4]) {
         let a = self.service.account_access(self.account).await.unwrap();
         let of = |right: TokenRight| a.rights.iter().find(|r| r.right == right).unwrap().state;
         (
@@ -54,6 +54,7 @@ impl Fx {
                 of(TokenRight::Contents),
                 of(TokenRight::PullRequests),
                 of(TokenRight::Actions),
+                of(TokenRight::Issues),
             ],
         )
     }
@@ -64,7 +65,7 @@ async fn a_complete_token_passes_and_the_check_creates_nothing() {
     let f = fx().await;
     let (on, rights) = f.check().await;
     assert_eq!(on.as_deref(), Some("octo-owner/personal"));
-    assert_eq!(rights, [Granted; 3]);
+    assert_eq!(rights, [Granted; 4]);
     // Both write requests were empty, so they could not have created anything.
     let writes = f.fake.lock().writes.clone();
     assert_eq!(writes.len(), 2);
@@ -78,8 +79,9 @@ async fn each_missing_right_is_named() {
     f.fake.lock().lacks = vec![
         "POST /repos/octo-owner/personal/pulls".into(),
         "GET /repos/octo-owner/personal/actions/runs".into(),
+        "GET /repos/octo-owner/personal/issues".into(),
     ];
-    assert_eq!(f.check().await.1, [Granted, Missing, Missing]);
+    assert_eq!(f.check().await.1, [Granted, Missing, Missing, Missing]);
 }
 
 /// A public repository that was not chosen for the token refuses changes;
@@ -97,7 +99,7 @@ async fn an_unchosen_public_repository_is_not_taken_for_a_missing_right() {
     }
     let (on, rights) = f.check().await;
     assert_eq!(on.as_deref(), Some("octo-owner/chosen"));
-    assert_eq!(rights, [Granted; 3]);
+    assert_eq!(rights, [Granted; 4]);
 
     f.fake
         .lock()
@@ -132,12 +134,12 @@ async fn too_many_refusals_to_try_them_all_stay_unknown() {
 async fn nothing_to_try_or_an_unclear_answer_is_unknown() {
     let f = fx().await;
     f.fake.lock().repos = Some(Vec::new());
-    assert_eq!(f.check().await, (None, [Unknown; 3]));
+    assert_eq!(f.check().await, (None, [Unknown; 4]));
 
     let mut archived = repo_json("octo-owner", "old", true);
     archived["archived"] = json!(true);
     f.fake.lock().repos = Some(vec![archived]);
-    assert_eq!(f.check().await, (None, [Unknown; 3]));
+    assert_eq!(f.check().await, (None, [Unknown; 4]));
 
     // Another 403 (an organisation's sign-in rule) says nothing about the right.
     let provider = GitHubProvider::new(&f.fake.base(), TOKEN).unwrap();

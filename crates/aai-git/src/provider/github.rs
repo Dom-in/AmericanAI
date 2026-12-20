@@ -395,12 +395,12 @@ impl GitProvider for GitHubProvider {
         let path = match right {
             TokenRight::Contents => format!("{base}/git/refs"),
             TokenRight::PullRequests => format!("{base}/pulls"),
-            TokenRight::Actions => {
-                return match self
-                    .api
-                    .get(&format!("{base}/actions/runs?per_page=1"))
-                    .await
-                {
+            TokenRight::Actions | TokenRight::Issues => {
+                let list = match right {
+                    TokenRight::Issues => "issues",
+                    _ => "actions/runs",
+                };
+                return match self.api.get(&format!("{base}/{list}?per_page=1")).await {
                     Ok(_) => Ok(RightState::Granted),
                     Err(e) => refused(e),
                 };

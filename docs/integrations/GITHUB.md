@@ -53,9 +53,10 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   | Contents | read and write | clone, fetch, push branches, merge, releases |
   | Pull requests | read and write | open, label, retarget and follow pull requests |
   | Actions | read | CI watch: workflow runs, jobs and their logs |
+  | Issues | read | automations started by a new issue or label |
   | Metadata | read | list repositories (GitHub always adds it) |
 
-  Not requested: Issues (the issue watcher is not wired), Administration
+  Not requested: Administration
   (branch protection details are reported as unknown), Workflows (a push that
   changes `.github/workflows` is refused by GitHub). GitHub has no Checks
   right for fine-grained tokens, so in private repositories the CI watch sees
