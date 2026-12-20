@@ -2,6 +2,8 @@
 //! temporary directory; nothing touches real application data.
 #![allow(dead_code)]
 
+pub mod deflate;
+
 use aai_backup::{BackupConfig, BackupService, Clock, DataLayout, DataRoot};
 use aai_storage::Db;
 use chrono::{DateTime, Utc};
