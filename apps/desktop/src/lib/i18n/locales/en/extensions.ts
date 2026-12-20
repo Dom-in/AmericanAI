@@ -12,7 +12,7 @@ export default {
   commandHint: "The program and its arguments, e.g. npx -y some-mcp-server. Nothing runs until you approve this exact command.",
   address: "Address",
   addressHint: "https://..., or http:// only for this computer.",
-  noAuth: "Servers that need a password or token are not supported from this screen in this version.",
+  noAuth: "After adding a remote service you can sign in with the browser, if the service offers that. A typed-in password or token can't be used here yet.",
   addFailed: "The server was not added",
   approvedToast: "{name} approved for employees",
   approvedToastBody: "Allow it for a company and an employee, then restart AmericanAI.",
