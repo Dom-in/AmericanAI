@@ -1,0 +1,89 @@
+/* ---- Update banner (top of the main area) ---------------------------------- */
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  /* The same height with or without buttons, so the page does not jump as the state changes. */
+  min-height: var(--s10);
+  padding: var(--s1h) var(--s4);
+  border-bottom: 1px solid color-mix(in srgb, var(--info) 35%, transparent);
+  background: var(--accent-soft);
+}
+.update-banner[data-tone="warn"] {
+  border-bottom-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-soft);
+}
+.update-banner > svg {
+  flex: none;
+  color: var(--info);
+}
+.update-banner[data-tone="warn"] > svg {
+  color: var(--warn);
+}
+.update-banner-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.update-banner-progress {
+  flex: none;
+  width: 160px;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.update-banner-actions {
+  display: flex;
+  flex: none;
+  gap: var(--s1);
+}
+
+/* ---- What's new ------------------------------------------------------------ */
+
+.update-notes {
+  white-space: pre-wrap;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+/* ---- Status-bar version control ------------------------------------------- */
+
+.version-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1h);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.version-control-update {
+  color: var(--info);
+}
+.version-control-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--info);
+}
+@media (hover: hover) and (pointer: fine) {
+  .version-control:hover:not(:disabled) {
+    color: var(--text);
+    text-decoration: underline;
+  }
+}
+.version-control:focus-visible {
+  outline: none;
+  border-radius: var(--r-xs);
+  box-shadow: var(--focus-ring);
+}
+.version-control:disabled {
+  cursor: default;
+}
+@media (forced-colors: active) {
+  .version-control-dot {
+    background: CanvasText;
+  }
+}
