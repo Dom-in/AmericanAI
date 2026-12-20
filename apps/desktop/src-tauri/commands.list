@@ -336,6 +336,12 @@ prereqs_cancel_install
 prereqs_dismiss
 prereqs_list_assignees
 prereqs_open_download_page
+helper_apps_list
+helper_apps_check
+helper_app_job
+helper_app_start
+helper_app_cancel
+helper_app_open_page
 # budget
 budget_caps
 budget_status

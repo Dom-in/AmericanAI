@@ -47,6 +47,7 @@ pub mod digest;
 pub mod ext_agents;
 pub mod git;
 pub mod grants;
+pub mod helper_apps;
 pub mod jobs;
 pub mod model_catalog;
 pub mod notify;
