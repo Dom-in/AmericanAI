@@ -364,6 +364,8 @@ automation_company_model_cap
 automation_company_model_cap_set
 schedule_calendar
 automation_cost_limit_set
+github_watches_list
+github_watch_create
 # skill proposals
 skill_proposals_list
 skill_proposal_get

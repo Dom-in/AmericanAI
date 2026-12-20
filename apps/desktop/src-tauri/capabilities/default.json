@@ -363,6 +363,8 @@
     "allow-automation-company-model-cap-set",
     "allow-schedule-calendar",
     "allow-automation-cost-limit-set",
+    "allow-github-watches-list",
+    "allow-github-watch-create",
     "allow-skill-proposals-list",
     "allow-skill-proposal-get",
     "allow-skill-proposal-edit",
