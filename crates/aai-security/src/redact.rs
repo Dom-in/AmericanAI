@@ -222,13 +222,18 @@ pub fn find_secrets(text: &str) -> Vec<Finding> {
 
 /// Replace every secret-looking value in `text` with `[redacted]`.
 pub fn redact(text: &str) -> String {
-    let findings = find_secrets(text);
+    redact_findings(text, &find_secrets(text))
+}
+
+/// Replace the given findings of `text` (from [`find_secrets`], possibly
+/// filtered by the caller) with `[redacted]`.
+pub fn redact_findings(text: &str, findings: &[Finding]) -> String {
     if findings.is_empty() {
         return text.to_string();
     }
     let mut out = String::with_capacity(text.len());
     let mut pos = 0;
-    for f in &findings {
+    for f in findings {
         if f.start < pos {
             continue;
         }

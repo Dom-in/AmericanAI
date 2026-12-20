@@ -6,8 +6,10 @@
 
 use crate::error::{MemoryError, MemoryResult};
 use crate::model::{Memory, MemoryId, MemoryVersion, Scope};
+use crate::policy::{RejectReason, find_secret, redact_probable};
 use crate::service::{
-    DuplicateMatch, MemoryService, absorb_metadata, check_source, check_unit, embedding_text, now,
+    DuplicateMatch, MemoryService, absorb_metadata, check_source, check_tags, check_unit,
+    embedding_text, now, redact_source,
 };
 use crate::store::Filter;
 use chrono::{DateTime, Utc};
@@ -129,7 +131,7 @@ impl MemoryService {
         let mut seen: HashSet<MemoryId> = HashSet::new();
 
         for entry in &doc.memories {
-            let m = &entry.memory;
+            let m = &redacted(&entry.memory);
             if !seen.insert(m.id) {
                 reject(&mut report, m, "duplicate id within the document");
                 continue;
@@ -139,7 +141,7 @@ impl MemoryService {
                 resolved.insert(m.id, m.id);
                 continue;
             }
-            if let Err(e) = self.validate_import(m) {
+            if let Err(e) = self.validate_import(entry) {
                 reject(&mut report, m, &e.to_string());
                 continue;
             }
@@ -166,7 +168,12 @@ impl MemoryService {
             stored.superseded_by = None;
             self.store.insert(&stored).await?;
             for v in &entry.history {
-                self.store.insert_version(stored.id, v).await?;
+                let v = MemoryVersion {
+                    title: redact_probable(&v.title),
+                    content: redact_probable(&v.content),
+                    ..v.clone()
+                };
+                self.store.insert_version(stored.id, &v).await?;
             }
             self.refresh_vector(&stored, now).await?;
             resolved.insert(m.id, m.id);
@@ -203,7 +210,8 @@ impl MemoryService {
         Ok(report)
     }
 
-    fn validate_import(&self, m: &Memory) -> MemoryResult<()> {
+    fn validate_import(&self, entry: &ExportedMemory) -> MemoryResult<()> {
+        let m = &entry.memory;
         if m.title.trim().is_empty() {
             return Err(MemoryError::Invalid("title is empty".into()));
         }
@@ -213,10 +221,35 @@ impl MemoryService {
         for s in m.all_sources() {
             check_source(s)?;
         }
+        check_tags(&m.tags)?;
+        for v in &entry.history {
+            if let Some(what) = find_secret(&v.title).or_else(|| find_secret(&v.content)) {
+                return Err(MemoryError::Rejected(RejectReason::ContainsSecret(
+                    what.to_string(),
+                )));
+            }
+            check_tags(&v.tags)?;
+        }
         if m.version == 0 {
             return Err(MemoryError::Invalid("version must be at least 1".into()));
         }
         Ok(())
+    }
+}
+
+/// The memory with probable secrets hidden, as `remember` stores it.
+fn redacted(m: &Memory) -> Memory {
+    Memory {
+        title: redact_probable(&m.title),
+        content: redact_probable(&m.content),
+        source: redact_source(m.source.clone()),
+        additional_sources: m
+            .additional_sources
+            .iter()
+            .cloned()
+            .map(redact_source)
+            .collect(),
+        ..m.clone()
     }
 }
 
