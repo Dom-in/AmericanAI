@@ -150,6 +150,16 @@ export interface ChatPage {
   deliveries: ChatDelivery[];
   /** The replies they led to, oldest first, and any in progress. */
   replies: ChatReply[];
+  /** The person's messages not read yet, in the order they go out, also those outside this page. */
+  queue: ChatQueued[];
+}
+
+/** aai-app `QueuedMessage`: may still be changed or removed. */
+export interface ChatQueued {
+  message_id: MessageId;
+  body: string;
+  state: "waiting" | "held" | "next_step";
+  reason: string | null;
 }
 
 /**
@@ -262,6 +272,11 @@ export const chatApi = {
    * held for it. Only from a button that says so. Returns how many were sent.
    */
   allow: (employeeId: EmployeeId) => call<number>("team_chat_allow", { employeeId }),
+  /** Change a message that is not read yet; it keeps its place. Fails once it was read. */
+  edit: (employeeId: EmployeeId, messageId: MessageId, body: string) =>
+    call<ChatMessage>("team_chat_edit", { employeeId, messageId, body }),
+  /** Remove a message that is not read yet. */
+  remove: (employeeId: EmployeeId, messageId: MessageId) => call<void>("team_chat_remove", { employeeId, messageId }),
   /** Stop the reply in progress; messages not read yet go on hold. */
   stop: (employeeId: EmployeeId) => call<void>("team_chat_stop", { employeeId }),
   run: (runId: RunId) => call<ChatRun>("team_chat_run", { runId }),

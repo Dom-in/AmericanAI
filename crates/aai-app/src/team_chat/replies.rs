@@ -408,14 +408,7 @@ impl AppCore {
     ) -> CoreResult<()> {
         let store = self.chat_store();
         for m in messages {
-            let body = match reply {
-                Some(_) => m.body.clone(),
-                None => format!(
-                    "{}\n\n(The owner sent this in the chat while you work on this task. If it \
-                     needs an answer, send one with message_send, to: owner.)",
-                    m.body
-                ),
-            };
+            let body = note_body(&m.body, reply.is_some());
             let note = self
                 .engine
                 .store()
@@ -790,6 +783,19 @@ impl AppCore {
             json!({ "employee_id": employee, "change": "delivery" }),
         ));
     }
+}
+
+/// The note a message becomes. In work that is not a reply, the employee is
+/// told how to answer.
+pub(super) fn note_body(body: &str, in_reply: bool) -> String {
+    if in_reply {
+        return body.trim().to_string();
+    }
+    format!(
+        "{}\n\n(The owner sent this in the chat while you work on this task. If it needs an answer, \
+         send one with message_send, to: owner.)",
+        body.trim()
+    )
 }
 
 /// The plain reason in an error, without its category.

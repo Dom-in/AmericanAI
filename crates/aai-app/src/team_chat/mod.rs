@@ -17,11 +17,13 @@
 //! a budget or a pause. Those have their own commands and checks.
 
 mod cli;
+mod queue;
 mod replies;
 mod store;
 mod view;
 
 pub use cli::ChatDelta;
+pub use queue::QueuedMessage;
 pub use replies::CHAT_REPLY_KIND;
 pub(crate) use replies::ChatState;
 pub use store::{ChatNeed, ReplyPath, ReplyState};
@@ -136,6 +138,9 @@ pub struct ChatPage {
     pub deliveries: Vec<DeliveryView>,
     /// The replies they led to, oldest first, and any in progress.
     pub replies: Vec<ReplyView>,
+    /// Their messages the employee has not read, in the order they go out,
+    /// also those outside this page.
+    pub queue: Vec<QueuedMessage>,
 }
 
 /// Who `actor` is in a conversation: the owner only with the owner's role.
@@ -336,6 +341,7 @@ impl AppCore {
             unread: 0,
             deliveries: Vec::new(),
             replies: Vec::new(),
+            queue: Vec::new(),
         };
         let Some(channel) = self.comms.find_direct_channel(me, employee.into()).await? else {
             return Ok(out);
@@ -354,6 +360,7 @@ impl AppCore {
         out.unread = self.comms.unread_count(channel.id, me).await?;
         let ids: Vec<MessageId> = out.messages.iter().map(|m| m.id).collect();
         (out.deliveries, out.replies) = self.chat_outcomes(employee, me, &ids).await?;
+        out.queue = self.chat_queue(employee, me).await?;
         Ok(out)
     }
 

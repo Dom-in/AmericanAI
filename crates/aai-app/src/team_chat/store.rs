@@ -147,6 +147,15 @@ pub(super) struct ChatStore {
     pool: SqlitePool,
 }
 
+/// A message no run has read.
+#[derive(Debug, Clone)]
+pub(super) struct QueueRow {
+    pub message: Pending,
+    pub state: Delivery,
+    pub reason: Option<String>,
+    pub reply_id: Option<String>,
+}
+
 type Res<T> = CoreResult<T>;
 
 fn db(e: sqlx::Error) -> CoreError {
@@ -271,6 +280,45 @@ impl ChatStore {
         .await
         .map_err(db)?;
         rows.iter().map(pending_from).collect()
+    }
+
+    /// What `author` wrote to `employee` and nobody has read, in order.
+    pub async fn queue(&self, employee: EmployeeId, author: Participant) -> Res<Vec<QueueRow>> {
+        let rows = sqlx::query(
+            "SELECT d.message_id, d.author, d.sent_by, d.sender, d.note_id, d.state, d.reason,
+                    d.reply_id, m.body
+             FROM chat_deliveries d
+             JOIN comms_messages m ON m.id = d.message_id AND m.deleted_at IS NULL
+             LEFT JOIN owner_notes n ON n.id = d.note_id
+             WHERE d.employee_id = ? AND d.author = ?
+               AND (d.state IN ('waiting', 'held') OR (d.state = 'in_run' AND n.status = 'queued'))
+             ORDER BY m.seq",
+        )
+        .bind(employee.to_string())
+        .bind(author.key())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
+        rows.iter()
+            .map(|r| {
+                Ok(QueueRow {
+                    message: pending_from(r)?,
+                    state: tag(r.get("state"))?,
+                    reason: r.get("reason"),
+                    reply_id: r.get("reply_id"),
+                })
+            })
+            .collect()
+    }
+
+    /// A removed message has no delivery any more.
+    pub async fn forget(&self, message: MessageId) -> Res<()> {
+        sqlx::query("DELETE FROM chat_deliveries WHERE message_id = ?")
+            .bind(message.to_string())
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
+        Ok(())
     }
 
     /// Messages handed to `task` as notes that no run has read yet.
