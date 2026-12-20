@@ -1,8 +1,10 @@
 //! Persistence: owner settings and per-PR poll state. Every statement is a
 //! constant; read-then-write sequences run in `BEGIN IMMEDIATE`.
 
+mod comments;
 mod failures;
 
+pub use comments::{CommentRepo, CommentRow};
 pub use failures::{Claim, FailureRow};
 
 use crate::error::{CiError, CiResult};
@@ -166,11 +168,16 @@ impl CiStore {
         repo: RepositoryId,
         until: Option<DateTime<Utc>>,
     ) -> CiResult<()> {
-        sqlx::query("UPDATE ci_watch_settings SET rate_limited_until=? WHERE repository_id=?")
-            .bind(until.map(ts))
-            .bind(repo.to_string())
-            .execute(&self.pool)
-            .await?;
+        for sql in [
+            "UPDATE ci_watch_settings SET rate_limited_until=? WHERE repository_id=?",
+            "UPDATE pr_comment_settings SET rate_limited_until=? WHERE repository_id=?",
+        ] {
+            sqlx::query(sql)
+                .bind(until.map(ts))
+                .bind(repo.to_string())
+                .execute(&self.pool)
+                .await?;
+        }
         Ok(())
     }
 

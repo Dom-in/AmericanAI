@@ -305,6 +305,9 @@ ci_watch_status
 ci_watch_pr_status
 ci_watch_settings_get
 ci_watch_settings_set
+pr_comments_status
+pr_comments_settings_get
+pr_comments_settings_set
 # project setup
 project_setup_get
 project_setup_detect
