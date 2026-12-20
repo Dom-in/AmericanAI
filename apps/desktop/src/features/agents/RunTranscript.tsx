@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { LoadProblem } from "@/components/LoadProblem";
 import { Badge, Button, Panel, Segmented } from "@/components/ui";
 import type { ContentPart, RunDetail } from "@/lib/api";
@@ -18,11 +18,6 @@ import { ToolBlock, ToolGroup } from "./ToolBlock";
 
 interface RunTranscriptProps {
   detail: RunDetail;
-  /**
-   * Slot for what the owner added at a step (owner notes). Rendered after
-   * that step; kept separate so notes can land without touching the flow.
-   */
-  afterStep?: (step: number) => ReactNode;
 }
 
 /**
@@ -32,7 +27,7 @@ interface RunTranscriptProps {
  * here" sits on every step but the last. Owner notes sit where the run
  * read them; notes still waiting and the note box follow the flow.
  */
-export function RunTranscript({ detail, afterStep }: RunTranscriptProps) {
+export function RunTranscript({ detail }: RunTranscriptProps) {
   const r = detail.run;
   const [target, setTarget] = useState<number | null>(null);
   const [density, setDensity] = useState<Density>(() => loadDensity());
@@ -49,17 +44,17 @@ export function RunTranscript({ detail, afterStep }: RunTranscriptProps) {
   const renderStep = (s: StepItem) => (
     <li key={s.index} className="flow-step">
       <div className="flow-head">
-        <span className="flow-role">
-          {r.employee_name}
-          <span className="faint"> · {t("runs.step", { count: s.step })}</span>
-        </span>
+        {density !== "summary" && numbers.has(s.step) ? (
+          <StepTraceRow numbers={numbers.get(s.step)} />
+        ) : (
+          <span className="flow-role">{t("runTrace.step", { step: s.step })}</span>
+        )}
         {rewindable && s.step < last && (
           <Button size="sm" variant="ghost" icon={History} onClick={() => setTarget(s.step)}>
             {t("rewind.rewindHere")}
           </Button>
         )}
       </div>
-      {density !== "summary" && <StepTraceRow numbers={numbers.get(s.step)} />}
       {s.parts.map((part, j) => (
         <PartView key={j} part={part} />
       ))}
@@ -73,7 +68,6 @@ export function RunTranscript({ detail, afterStep }: RunTranscriptProps) {
             ))}
           </div>
         ))}
-      {afterStep?.(s.step)}
     </li>
   );
 

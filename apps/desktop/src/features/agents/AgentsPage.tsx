@@ -18,6 +18,7 @@ import { toast } from "@/lib/toast";
 import { AGENT_STATUS, handoverReasonText, runFinished } from "@/lib/work";
 import { t } from "@/lib/i18n";
 import { ProjectNotesPanel } from "@/features/project-notes/ProjectNotesPanel";
+import "./runs.css";
 
 export function AgentsPage() {
   const client = useQueryClient();

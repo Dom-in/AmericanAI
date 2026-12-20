@@ -3,57 +3,64 @@ import { Panel } from "@/components/ui";
 import { formatInt, formatLatency, formatRelative, formatUsd } from "@/lib/format";
 import { plural, t } from "@/lib/i18n";
 import { runTotals, type StepNumbers } from "@/lib/run-trace";
+import { WorkLine } from "./WorkLine";
 
 const na = () => t("runTrace.notAvailable");
 const tokens = (n: number | null) => (n == null ? na() : formatInt(n));
 const time = (ms: number | null) => (ms == null ? na() : formatLatency(ms));
 
-/** The one-line numbers of a step; expands to every recorded value and request. */
+/** A step as one line, "Step 3" with its numbers; expands to every recorded value and request. */
 export function StepTraceRow({ numbers }: { numbers: StepNumbers | undefined }) {
   if (!numbers) return null;
   const s = numbers;
   const line = [
-    t("runTrace.inOut", { input: tokens(s.input), output: tokens(s.output) }),
+    t("runTrace.step", { step: s.step }),
+    // No recorded request (an external CLI's step): the opened line says what is not available.
+    s.requests.length > 0 ? t("runTrace.inOut", { input: tokens(s.input), output: tokens(s.output) }) : null,
     s.modelMs != null ? t("runTrace.modelTime", { time: formatLatency(s.modelMs) }) : null,
     s.toolMs != null ? t("runTrace.toolTime", { time: formatLatency(s.toolMs) }) : null,
     s.cost != null ? formatUsd(s.cost) : null,
     s.failed > 0 ? plural("runTrace.failed", s.failed) : null,
   ].filter(Boolean);
   return (
-    <details className="step-trace">
-      <summary aria-label={t("runTrace.stepLabel", { step: s.step })}>
-        <span className="num faint">{line.join(" · ")}</span>
-      </summary>
-      <dl className="step-trace-grid">
-        <dt>{t("runTrace.input")}</dt>
-        <dd className="num">{tokens(s.input)}</dd>
-        <dt>{t("runTrace.output")}</dt>
-        <dd className="num">{tokens(s.output)}</dd>
-        <dt>{t("runTrace.cacheRead")}</dt>
-        <dd className="num">{tokens(s.cacheRead)}</dd>
-        <dt>{t("runTrace.cacheWrite")}</dt>
-        <dd className="num">{tokens(s.cacheWrite)}</dd>
-        <dt>{t("runTrace.modelTimeLabel")}</dt>
-        <dd className="num">{time(s.modelMs)}</dd>
-        <dt>{t("runTrace.toolTimeLabel")}</dt>
-        <dd className="num">{time(s.toolMs)}</dd>
-        <dt>{t("runTrace.cost")}</dt>
-        <dd>
-          <span className="num">{s.cost == null ? na() : formatUsd(s.cost)}</span>
-          {s.unpriced > 0 && <span className="faint"> · {plural("runTrace.unpriced", s.unpriced)}</span>}
-        </dd>
-      </dl>
-      {s.requests.length > 0 && (
-        <ul className="plain-list step-trace-requests">
-          {s.requests.map((r, i) => (
-            <li key={i} className={r.success ? "faint" : "tone-danger"}>
-              <span className="mono">{r.model_id}</span> · {formatLatency(r.latency_ms)}
-              {!r.success && <> · {t("runTrace.requestFailed", { kind: r.error_kind ?? na() })}</>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </details>
+    <WorkLine
+      className="step-line"
+      body={
+        <>
+          <dl className="step-trace-grid">
+            <dt>{t("runTrace.input")}</dt>
+            <dd className="num">{tokens(s.input)}</dd>
+            <dt>{t("runTrace.output")}</dt>
+            <dd className="num">{tokens(s.output)}</dd>
+            <dt>{t("runTrace.cacheRead")}</dt>
+            <dd className="num">{tokens(s.cacheRead)}</dd>
+            <dt>{t("runTrace.cacheWrite")}</dt>
+            <dd className="num">{tokens(s.cacheWrite)}</dd>
+            <dt>{t("runTrace.modelTimeLabel")}</dt>
+            <dd className="num">{time(s.modelMs)}</dd>
+            <dt>{t("runTrace.toolTimeLabel")}</dt>
+            <dd className="num">{time(s.toolMs)}</dd>
+            <dt>{t("runTrace.cost")}</dt>
+            <dd>
+              <span className="num">{s.cost == null ? na() : formatUsd(s.cost)}</span>
+              {s.unpriced > 0 && <span className="faint"> · {plural("runTrace.unpriced", s.unpriced)}</span>}
+            </dd>
+          </dl>
+          {s.requests.length > 0 && (
+            <ul className="plain-list step-trace-requests">
+              {s.requests.map((r, i) => (
+                <li key={i} className={r.success ? "faint" : "tone-danger"}>
+                  <span className="mono">{r.model_id}</span> · {formatLatency(r.latency_ms)}
+                  {!r.success && <> · {t("runTrace.requestFailed", { kind: r.error_kind ?? na() })}</>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      }
+    >
+      <span className="num">{line.join(" · ")}</span>
+    </WorkLine>
   );
 }
 
@@ -67,33 +74,33 @@ export function RunTraceSummary({ detail, steps }: { detail: Pick<RunDetail, "tr
   return (
     <Panel title={t("runTrace.title")} className="run-numbers">
       <div className="stack">
-      {tot.requests > 0 && (
-        <dl className="step-trace-grid">
-          <dt>{t("runTrace.requests")}</dt>
-          <dd className="num">
-            {formatInt(tot.requests)}
-            {tot.failed > 0 && <span className="faint"> · {plural("runTrace.failed", tot.failed)}</span>}
-          </dd>
-          <dt>{t("runTrace.input")}</dt>
-          <dd className="num">{tokens(tot.input)}</dd>
-          <dt>{t("runTrace.output")}</dt>
-          <dd className="num">{tokens(tot.output)}</dd>
-          <dt>{t("runTrace.cacheRead")}</dt>
-          <dd className="num">{tokens(tot.cacheRead)}</dd>
-          <dt>{t("runTrace.cacheWrite")}</dt>
-          <dd className="num">{tokens(tot.cacheWrite)}</dd>
-          <dt>{t("runTrace.modelTimeLabel")}</dt>
-          <dd className="num">{time(tot.modelMs)}</dd>
-          <dt>{t("runTrace.toolTimeLabel")}</dt>
-          <dd className="num">{time(tot.toolMs)}</dd>
-          <dt>{t("runTrace.cost")}</dt>
-          <dd>
-            <span className="num">{cost}</span>
-            {tot.unpriced > 0 && <span className="faint"> · {plural("runTrace.unpriced", tot.unpriced)}</span>}
-          </dd>
-        </dl>
-      )}
-      {launches.length > 0 && <CliLaunches launches={launches} />}
+        {tot.requests > 0 && (
+          <dl className="step-trace-grid">
+            <dt>{t("runTrace.requests")}</dt>
+            <dd className="num">
+              {formatInt(tot.requests)}
+              {tot.failed > 0 && <span className="faint"> · {plural("runTrace.failed", tot.failed)}</span>}
+            </dd>
+            <dt>{t("runTrace.input")}</dt>
+            <dd className="num">{tokens(tot.input)}</dd>
+            <dt>{t("runTrace.output")}</dt>
+            <dd className="num">{tokens(tot.output)}</dd>
+            <dt>{t("runTrace.cacheRead")}</dt>
+            <dd className="num">{tokens(tot.cacheRead)}</dd>
+            <dt>{t("runTrace.cacheWrite")}</dt>
+            <dd className="num">{tokens(tot.cacheWrite)}</dd>
+            <dt>{t("runTrace.modelTimeLabel")}</dt>
+            <dd className="num">{time(tot.modelMs)}</dd>
+            <dt>{t("runTrace.toolTimeLabel")}</dt>
+            <dd className="num">{time(tot.toolMs)}</dd>
+            <dt>{t("runTrace.cost")}</dt>
+            <dd>
+              <span className="num">{cost}</span>
+              {tot.unpriced > 0 && <span className="faint"> · {plural("runTrace.unpriced", tot.unpriced)}</span>}
+            </dd>
+          </dl>
+        )}
+        {launches.length > 0 && <CliLaunches launches={launches} />}
       </div>
     </Panel>
   );

@@ -1,7 +1,7 @@
 export default {
   notAvailable: "Недоступно",
   title: "Показники запуску",
-  stepLabel: "Показники кроку {step}",
+  step: "Крок {step}",
   inOut: "{input} вх. · {output} вих.",
   modelTime: "модель {time}",
   toolTime: "інструменти {time}",

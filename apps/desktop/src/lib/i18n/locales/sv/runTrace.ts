@@ -1,7 +1,7 @@
 export default {
   notAvailable: "Inte tillgängligt",
   title: "Körningens siffror",
-  stepLabel: "Siffror för steg {step}",
+  step: "Steg {step}",
   inOut: "{input} in · {output} ut",
   modelTime: "modell {time}",
   toolTime: "verktyg {time}",

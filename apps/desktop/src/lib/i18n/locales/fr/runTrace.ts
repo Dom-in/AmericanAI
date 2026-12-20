@@ -1,7 +1,7 @@
 export default {
   notAvailable: "Non disponible",
   title: "Chiffres de l'exécution",
-  stepLabel: "Chiffres de l'étape {step}",
+  step: "Étape {step}",
   inOut: "{input} en entrée · {output} en sortie",
   modelTime: "modèle {time}",
   toolTime: "outils {time}",

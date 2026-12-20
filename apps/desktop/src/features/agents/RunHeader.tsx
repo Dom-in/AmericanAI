@@ -11,6 +11,7 @@ import { elapsedMs } from "@/lib/run-flow";
 import { cliTotals, runTotals, stepTrace } from "@/lib/run-trace";
 import { toast } from "@/lib/toast";
 import { runFinished } from "@/lib/work";
+import "./runs.css";
 
 /** Now, ticking once a second while `live`. */
 function useNow(live: boolean): number {
@@ -41,7 +42,9 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
   const onCli = totals.requests === 0 && detail.trace.cli_launches.length > 0;
   const tin = onCli ? cli.input : totals.input;
   const tout = onCli ? cli.output : totals.output;
-  const tokens = tin == null && tout == null ? notRecorded : t("runView.tokens", { input: formatInt(tin ?? 0), output: formatInt(tout ?? 0) });
+  // One side alone may be missing: it says so instead of reading 0.
+  const reported = (n: number | null) => (n == null ? t("runTrace.notAvailable") : formatInt(n));
+  const tokens = tin == null && tout == null ? notRecorded : t("runView.tokens", { input: reported(tin), output: reported(tout) });
   const cost = onCli
     ? cli.apiListPrice == null
       ? notRecorded
@@ -77,7 +80,7 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
       <dl className="run-header-facts">
         <div>
           <dt>{t("runs.model")}</dt>
-          <dd className="mono truncate">{r.current_model ? r.current_model.model_id : <span className="muted">{t("runs.notChosen")}</span>}</dd>
+          <dd className="mono truncate">{r.current_model ? r.current_model.model_id : <span className="muted">{t("runs.notChosen")}</span>}{r.model_switches > 0 && <span className="faint"> · {t("runs.switched", { count: r.model_switches })}</span>}</dd>
         </div>
         <div>
           <dt>{done ? t("runView.took") : t("runView.elapsed")}</dt>

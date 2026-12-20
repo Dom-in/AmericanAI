@@ -1,7 +1,7 @@
 export default {
   notAvailable: "Niedostępne",
   title: "Liczby przebiegu",
-  stepLabel: "Liczby dla kroku {step}",
+  step: "Krok {step}",
   inOut: "{input} wej. · {output} wyj.",
   modelTime: "model {time}",
   toolTime: "narzędzia {time}",
