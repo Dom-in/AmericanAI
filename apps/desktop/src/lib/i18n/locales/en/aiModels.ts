@@ -1,0 +1,16 @@
+export default {
+  description: "The AI models your connected accounts offer. Select one to change its details or turn it off.",
+  catalogDescription: "Every model your connected AI services offer. Star the ones you like and switch off the ones you don't want used. Prices and free use are shown only as each service states them.",
+  refresh: "Refresh list",
+  addByHand: "Add by hand",
+  connect: "Connect an AI",
+  emptyBody: "Refresh the list to see which models your accounts offer.",
+  emptyNoAccount: "Connect an AI first. Its models then appear here.",
+  moreFilters: "More filters",
+  details: "Details",
+  colFrom: "From",
+  colCanDo: "Can do",
+  nothingReported: "Not reported",
+  priceUnknown: "Price unknown",
+  useModel: "Use {name}",
+};

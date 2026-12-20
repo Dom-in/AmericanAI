@@ -1,0 +1,44 @@
+/* Disclosure.tsx. Tokens only (see styles/tokens.css). */
+
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: fit-content;
+  min-height: var(--h-sm);
+  margin-left: calc(-1 * var(--s2));
+  padding: 0 var(--s3) 0 var(--s2);
+  border-radius: var(--r-md);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+  list-style: none;
+  cursor: pointer;
+}
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+/* A small chevron: right when closed, down when open. */
+.disclosure > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.disclosure[open] > summary::before {
+  transform: rotate(45deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .disclosure > summary:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+.disclosure-body {
+  display: grid;
+  gap: var(--s3);
+  padding-top: var(--s2);
+}

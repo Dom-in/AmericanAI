@@ -214,12 +214,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.models-table td:nth-child(5),
-.models-table td:nth-child(7) {
+.models-table td:nth-child(4),
+.models-table td:nth-child(5) {
   white-space: nowrap;
-}
-.models-table td:nth-child(5) small {
-  white-space: normal;
 }
 .model-name {
   display: flex;
