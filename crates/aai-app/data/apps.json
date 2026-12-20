@@ -409,6 +409,38 @@
       "example_prompts": [],
       "price_note": "Telegram does not charge for bots. AmericanAI does not charge for it.",
       "subscription_note": null
+    },
+    {
+      "id": "discord-updates",
+      "name": "Discord updates",
+      "publisher": "AmericanAI",
+      "provenance": "builtin",
+      "category": "communication",
+      "featured": true,
+      "version": "built in",
+      "summary": "Post news about your GitHub projects to a Discord channel: pull requests, checks, releases and issues.",
+      "description": "Built into AmericanAI. You paste the webhook address of one Discord channel and choose repositories and events. AmericanAI then posts short messages there. It only posts: it reads nothing from Discord and takes no orders from it. Employees do not get Discord tools from it.",
+      "website": "https://discord.com",
+      "privacy_url": "https://discord.com/privacy",
+      "source_url": "https://github.com/Dom-in/AmericanAI/tree/main/crates/aai-app/src/update_posts",
+      "docs_url": "https://docs.discord.com/developers/resources/webhook",
+      "license": "Part of AmericanAI (AGPL-3.0-only)",
+      "connect": { "kind": "builtin", "settings_path": "/marketplace/apps/discord-updates" },
+      "needs": [
+        {
+          "id": "webhook_address",
+          "kind": "setting",
+          "label": "Discord webhook address",
+          "help_url": "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks",
+          "hint": "Pasted on this page when you connect a channel. Treat it like a password."
+        }
+      ],
+      "capabilities": [
+        { "group": "Short news messages to the Discord channel you choose", "access": "write" }
+      ],
+      "example_prompts": [],
+      "price_note": "AmericanAI does not charge for it. Discord's own terms apply.",
+      "subscription_note": null
     }
   ]
 }
