@@ -29,11 +29,27 @@ struct World {
 }
 
 async fn world() -> World {
+    world_with(None).await
+}
+
+/// `password` turns the app lock on, which more users than the owner need.
+async fn world_with(password: Option<&str>) -> World {
     let dir = tempfile::tempdir().unwrap();
     let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Owner", None).await.unwrap();
-    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let boot = authority
+        .bootstrap_owner("Owner", password.map(NewCredential::password))
+        .await
+        .unwrap();
+    let session = match password {
+        Some(p) => {
+            authority
+                .login(boot.owner.id, &Secret::new(p.to_string()))
+                .await
+        }
+        None => authority.start_unlocked_session().await,
+    };
+    let owner = session.unwrap().0.actor();
     let company = core
         .org
         .create_company(NewCompany::named("Acme"))
@@ -530,7 +546,7 @@ fn hire_of(w: &World, profile_id: &str, model: HireModelRef) -> ProfileHire {
 
 #[tokio::test]
 async fn every_command_is_limited_to_the_persons_companies() {
-    let w = world().await;
+    let w = world_with(Some("Olga-long-Passw0rd")).await;
     let other = w
         .core
         .org
@@ -965,18 +981,22 @@ async fn a_new_version_replaces_the_option_and_a_narrower_grant_blocks_the_old_p
             .unwrap();
         assert_eq!(options.len(), 1);
         assert_eq!(options[0].profile.id, opt.profile.id);
-    }
 
-    // Beta still has the 1.0.0 profile, whose git tool is no longer granted.
-    let err = w
-        .core
-        .job_hire_preview(&first.id, other, None)
-        .await
-        .unwrap_err();
-    assert!(
-        err.to_string().contains("no longer allowed to use git"),
-        "{err}"
-    );
+        // Beta still has the 1.0.0 profile, whose git tool is no longer
+        // granted. The second update also drops version 1.0.0 itself.
+        let err = w
+            .core
+            .job_hire_preview(&first.id, other, None)
+            .await
+            .unwrap_err()
+            .to_string();
+        let reason = if to == "1.1.0" {
+            "no longer allowed to use git"
+        } else {
+            "changed since this agent was added"
+        };
+        assert!(err.contains(reason), "{to}: {err}");
+    }
 
     // Both companies count as having the agent, and the agent's key removes
     // whichever version a company has.
