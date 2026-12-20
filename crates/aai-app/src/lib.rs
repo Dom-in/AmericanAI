@@ -62,6 +62,8 @@ pub mod run_report_hooks;
 pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
+// v0.1.2: from one connected AI to the first chat.
+pub mod simple_start;
 pub mod staffing;
 pub mod task_cost;
 pub mod undo_hooks;
