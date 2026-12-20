@@ -20,7 +20,7 @@ const status = (over: Partial<SignInStatus> = {}): SignInStatus => ({
 
 const row = (signIn: SignInStatus | null, canSignIn = true) => render(createElement(McpSignIn, { serverId: "s", serverName: "Issues", signIn, canSignIn, onChanged: () => undefined }));
 
-const plan: SignInPlan = { issuer: "https://auth.example.com/tenant", scopes: ["tools:read"], needs_own_client: false, own_client_redirect_uri: "http://127.0.0.1:47621/callback" };
+const plan: SignInPlan = { issuer: "https://auth.example.com/tenant", page_host: "auth.example.com", scopes: ["tools:read"], needs_own_client: false, own_client_redirect_uri: "http://127.0.0.1:47621/callback" };
 
 describe("McpSignIn", () => {
   it("shows nothing for local programs and servers with a typed-in token", () => {
@@ -48,6 +48,15 @@ describe("before the browser opens", () => {
     expect(html).toContain("auth.example.com");
     expect(html).toContain("tools:read");
     expect(html).not.toContain("<b>x</b>");
+  });
+
+  it("names the page the browser opens and warns when it is not at the service's own address", () => {
+    const same = render(createElement(PlanFacts, { plan }));
+    expect(same).not.toContain('role="alert"');
+    const other = render(createElement(PlanFacts, { plan: { ...plan, page_host: "login.example.net" } }));
+    expect(other).toContain("Your browser will open login.example.net.");
+    expect(other).toContain('role="alert"');
+    expect(other).toContain("the service itself, auth.example.com");
   });
 
   it("shows the return address and hides the app secret while typing", () => {

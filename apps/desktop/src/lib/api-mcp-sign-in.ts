@@ -19,6 +19,8 @@ export interface SignInStatus {
 
 export interface SignInPlan {
   issuer: string;
+  /** Host (and unusual port) of the page the browser opens. It may differ from the issuer's. */
+  page_host: string;
   scopes: string[];
   /** The service does not accept unknown apps: the owner registers one there. */
   needs_own_client: boolean;
@@ -45,7 +47,7 @@ export interface SignOutReport {
 export const mcpSignInApi = {
   plan: (id: McpServerId) => call<SignInPlan>("mcp_sign_in_plan", { id }),
   /** Resolves when the owner finished in the browser, cancelled or took too long. */
-  signIn: (id: McpServerId, issuer: string, ownClient: OwnClient | null, page: AnswerPage) => call<SignInStatus>("mcp_sign_in", { id, issuer, ownClient, page }),
+  signIn: (id: McpServerId, { issuer, page_host: pageHost }: SignInPlan, ownClient: OwnClient | null, page: AnswerPage) => call<SignInStatus>("mcp_sign_in", { id, issuer, pageHost, ownClient, page }),
   cancel: (id: McpServerId) => call<null>("mcp_sign_in_cancel", { id }),
   signOut: (id: McpServerId) => call<SignOutReport | null>("mcp_sign_out", { id }),
 } as const;

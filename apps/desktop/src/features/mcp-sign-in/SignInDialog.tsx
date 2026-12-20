@@ -12,7 +12,7 @@ export function SignInDialog({ serverId, serverName, onClose, onDone }: { server
   const [client, setClient] = useState<OwnClient>({ id: "", secret: null });
   const plan = useQuery({ queryKey: ["mcp-sign-in-plan", serverId], queryFn: () => mcpSignInApi.plan(serverId), retry: false, gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false });
   const signIn = useMutation({
-    mutationFn: (p: SignInPlan) => mcpSignInApi.signIn(serverId, p.issuer, p.needs_own_client ? client : null, { title: t("mcpSignIn.pageTitle"), text: t("mcpSignIn.pageText") }),
+    mutationFn: (p: SignInPlan) => mcpSignInApi.signIn(serverId, p, p.needs_own_client ? client : null, { title: t("mcpSignIn.pageTitle"), text: t("mcpSignIn.pageText") }),
     onSuccess: onDone,
   });
   const close = () => {
@@ -57,9 +57,15 @@ export function SignInDialog({ serverId, serverName, onClose, onDone }: { server
 
 export function PlanFacts({ plan }: { plan: SignInPlan }) {
   const t = useT();
+  const issuer = issuerHost(plan.issuer);
   return (
     <>
-      <p>{t("mcpSignIn.where", { host: issuerHost(plan.issuer) })}</p>
+      <p>{t("mcpSignIn.where", { host: plan.page_host })}</p>
+      {plan.page_host !== issuer && (
+        <p className="tone-warn" role="alert">
+          {t("mcpSignIn.otherAddress", { issuer, host: plan.page_host })}
+        </p>
+      )}
       <p className="muted">{t("mcpSignIn.checkAddress")}</p>
       {plan.scopes.length > 0 && (
         <>
