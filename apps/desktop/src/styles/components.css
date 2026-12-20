@@ -340,8 +340,8 @@
   color: var(--danger);
 }
 .badge-accent {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--info-soft);
+  color: var(--info);
 }
 
 .status {
@@ -375,7 +375,7 @@
   box-shadow: inset 0 0 0 1.5px var(--text-faint);
 }
 .status-accent .status-dot {
-  background: var(--accent-text);
+  background: var(--info);
 }
 .status-mark {
   gap: 0;
@@ -401,8 +401,10 @@
 .tone-danger {
   color: var(--danger);
 }
+/* The "accent" tone means working or informational. It is drawn in --info, not the accent
+   colour, so an amber or rose accent never makes running work look like a warning. */
 .tone-accent {
-  color: var(--accent-text);
+  color: var(--info);
 }
 
 .kbd-group {
@@ -710,7 +712,7 @@
   border-left-color: var(--warn);
 }
 .note-accent {
-  border-left-color: var(--accent-text);
+  border-left-color: var(--info);
 }
 
 /* ---- Dialog --------------------------------------------------------------- */
@@ -834,7 +836,7 @@
   color: var(--danger);
 }
 .toast-info .toast-icon {
-  color: var(--accent-text);
+  color: var(--info);
 }
 .toast-text {
   flex: 1;

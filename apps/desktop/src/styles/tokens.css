@@ -69,13 +69,14 @@
   --delay-loading: 300ms;
   --delay-tooltip: 400ms;
 
-  /* Monogram tiles: one fixed hue per person or company, the same in both themes. */
-  --tile-0: #3466e8;
-  --tile-1: #0e7c84;
-  --tile-2: #1d7a48;
-  --tile-3: #9a6a12;
-  --tile-4: #6a53d4;
-  --tile-5: #c5376b;
+  /* Monogram tiles: one fixed hue per person or company, the same in both themes. None equals an
+     accent, so an avatar never reads as a selected state. White initials hold 5.5:1 or more on each. */
+  --tile-0: #4c5a9e;
+  --tile-1: #0f6b8a;
+  --tile-2: #3d6e5e;
+  --tile-3: #8a5a2b;
+  --tile-4: #8a3f8f;
+  --tile-5: #56701a;
   --on-tile: #ffffff;
 
   /* Work screens */
@@ -104,19 +105,24 @@
   --bg-hover: #232831;
   --bg-sunken: #0c0e11;
   --bg-input: #0c0e11;
-  --border: #272c35;
+  --border: #2d333d;
   --border-strong: #3a414d;
   /* Edges of inputs, selects, switches: at least 3:1 against input and surface (WCAG 1.4.11). */
   --border-input: #68717f;
   --text: #e9ebef;
-  --text-muted: #a6adb9;
-  --text-faint: #8a92a1;
+  /* Three text tiers a visible step apart; faint still holds 4.5:1 on --bg-hover. */
+  --text-muted: #b3b9c4;
+  --text-faint: #878f9d;
   --ok: #4cc38a;
   --ok-soft: rgb(76 195 138 / 0.13);
   --warn: #e5a93b;
   --warn-soft: rgb(229 169 59 / 0.13);
   --danger: #f2707a;
   --danger-soft: rgb(229 72 77 / 0.14);
+  /* "Working" and other information: a fixed blue, never the accent (an amber or rose accent
+     would read as a warning or an error). */
+  --info: #6aa6ff;
+  --info-soft: rgb(106 166 255 / 0.13);
   --danger-solid: #cc2f3a;
   --danger-solid-hover: #b62631;
   --on-danger: #ffffff;
@@ -131,22 +137,25 @@
   --bg-chrome: #e8eaee;
   --bg-app: #f2f3f5;
   --bg-surface: #ffffff;
-  --bg-raised: #f5f6f8;
-  --bg-hover: #eceef1;
-  --bg-sunken: #eceef1;
+  /* Raised sits at or above the surface (it is told apart by its border), never darker. */
+  --bg-raised: #ffffff;
+  --bg-hover: #eceef2;
+  --bg-sunken: #e9ebef;
   --bg-input: #ffffff;
   --border: #d8dce2;
   --border-strong: #b9c0ca;
   --border-input: #7d8593;
   --text: #15181d;
-  --text-muted: #4a5261;
-  --text-faint: #5b6472;
+  --text-muted: #3f4754;
+  --text-faint: #626a78;
   --ok: #14703f;
   --ok-soft: rgb(20 112 63 / 0.1);
   --warn: #835400;
   --warn-soft: rgb(160 104 0 / 0.12);
   --danger: #b3202c;
   --danger-soft: rgb(204 47 58 / 0.09);
+  --info: #1d5bc6;
+  --info-soft: rgb(29 91 198 / 0.1);
   --danger-solid: #c42834;
   --danger-solid-hover: #a91f2a;
   --on-danger: #ffffff;
@@ -203,8 +212,7 @@
 [data-theme="light"][data-accent="rose"] { --accent: #ab2558; --accent-hover: #951d4b; --accent-text: #a52255; }
 
 :root {
-  /* "Working" is info, never green: green means done with evidence. */
-  --info: var(--accent-text);
+  /* "Working" is info (see --info above), never green: green means done with evidence. */
   --bg-selected: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
   --border-subtle: color-mix(in srgb, var(--border) 60%, transparent);
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);

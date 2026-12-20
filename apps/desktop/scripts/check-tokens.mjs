@@ -46,6 +46,13 @@ for (const path of walk(root)) {
     });
 }
 
+// Status colours never follow the accent: "working" in amber would read as a warning.
+readFileSync(join(root, "styles", "tokens.css"), "utf8")
+  .split("\n")
+  .forEach((line, i) => {
+    if (/--(?:info|ok|warn|danger)(?:-[a-z]+)?\s*:.*var\(--accent/.test(line)) problems.push(`styles/tokens.css:${i + 1}  status colour from the accent: ${line.trim()}`);
+  });
+
 if (problems.length > 0) {
   console.error(`Design-token check failed (${problems.length}). Use a token from styles/tokens.css, or add one there.\n`);
   console.error(problems.join("\n"));
