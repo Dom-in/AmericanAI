@@ -556,6 +556,7 @@ pub fn run() {
             commands::skill_proposals::skill_proposal_approve,
             commands::skill_proposals::skill_proposal_reject,
             commands::skill_proposals::skill_save_run,
+            commands::skill_proposals::skill_schedule_create,
             commands::skill_proposals::skill_curator_plan,
             commands::skill_proposals::skill_curator_apply,
             commands::skill_proposals::skill_upkeep,

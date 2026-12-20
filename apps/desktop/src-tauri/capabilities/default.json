@@ -393,6 +393,7 @@
     "allow-skill-proposal-approve",
     "allow-skill-proposal-reject",
     "allow-skill-save-run",
+    "allow-skill-schedule-create",
     "allow-skill-curator-plan",
     "allow-skill-curator-apply",
     "allow-skill-upkeep",

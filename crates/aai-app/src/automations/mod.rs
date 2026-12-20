@@ -14,6 +14,7 @@
 pub mod calendar;
 pub mod github;
 mod hooks;
+pub mod skill_schedule;
 pub mod templates;
 mod wiring;
 
