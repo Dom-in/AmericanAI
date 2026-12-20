@@ -3,10 +3,13 @@
 
 use aai_app::AppCore;
 use aai_budget::{CheckInAnswer, Money};
+use aai_core::CoreError;
 use aai_core::id::{AccountId, CompanyId, TaskId};
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, RoleKind};
-use aai_security::{Actor, AuditQuery};
+use aai_security::{
+    Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret,
+};
 use aai_storage::sqlx;
 use aai_tasks::{NewTask, TaskStatus};
 use std::sync::Arc;
@@ -162,4 +165,57 @@ async fn the_emergency_stop_wins_over_keep_going() {
     assert!(!reply.resumed);
     assert!(reply.not_resumed.is_some(), "the owner is told why");
     assert!(w.mock.requests().is_empty());
+}
+
+#[tokio::test]
+async fn only_people_who_may_view_the_company_read_its_check_ins() {
+    const PASSWORD: &str = "a-long-Passw0rd";
+    let core = AppCore::open_in_memory().await.unwrap();
+    let mut companies = Vec::new();
+    for name in ["Studio", "Elsewhere"] {
+        let c = core.org.create_company(NewCompany::named(name)).await;
+        companies.push(c.unwrap().id);
+    }
+    let (mine, other) = (companies[0], companies[1]);
+    let authority = core.security.take_session_authority().unwrap();
+    let boot = authority
+        .bootstrap_owner("Olga", Some(NewCredential::password(PASSWORD)))
+        .await
+        .unwrap();
+    let login = authority.login(boot.owner.id, &Secret::new(PASSWORD)).await;
+    let owner = login.unwrap().0.actor();
+    let user = core
+        .security
+        .create_user(
+            &owner,
+            NewUser {
+                display_name: "Max".into(),
+                role: UserRole::Member,
+                scope: CompanyScope::only([mine]),
+                credential: NewCredential::password(PASSWORD),
+            },
+        )
+        .await
+        .unwrap();
+    let login = authority.login(user.id, &Secret::new(PASSWORD)).await;
+    let member = login.unwrap().0.actor();
+
+    assert_eq!(
+        core.spend_check_in_amount(&member, mine).await.unwrap(),
+        None
+    );
+    assert!(
+        core.spend_check_ins(&member, mine)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(matches!(
+        core.spend_check_in_amount(&member, other).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    assert!(matches!(
+        core.spend_check_ins(&member, other).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
 }

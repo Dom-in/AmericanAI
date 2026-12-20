@@ -1,12 +1,13 @@
 //! Answering a spend check-in (aai-budget `check_in`): the gate authorises
 //! and stores the answer, this writes the audit entry and, on "keep going",
 //! starts the waiting task again instead of leaving it to the next retry.
+//! Reading is for people who may view the company.
 
 use crate::AppCore;
 use aai_budget::{CheckInAnswer, SpendCheckIn};
-use aai_core::id::TaskId;
+use aai_core::id::{CompanyId, TaskId};
 use aai_core::{CoreResult, Event, EventKind};
-use aai_security::Actor;
+use aai_security::{Action, Actor, Resource};
 use serde::Serialize;
 use serde_json::json;
 
@@ -22,6 +23,33 @@ pub struct CheckInReply {
 }
 
 impl AppCore {
+    /// The amount at which a task of the company asks, in micros; `None`: off.
+    pub async fn spend_check_in_amount(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+    ) -> CoreResult<Option<i64>> {
+        self.may_view_check_ins(actor, company).await?;
+        Ok(self.budget.check_in_amount(company).await?)
+    }
+
+    /// The company's tasks that wait on a check-in.
+    pub async fn spend_check_ins(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+    ) -> CoreResult<Vec<SpendCheckIn>> {
+        self.may_view_check_ins(actor, company).await?;
+        Ok(self.budget.check_ins(company).await?)
+    }
+
+    async fn may_view_check_ins(&self, actor: &Actor, company: CompanyId) -> CoreResult<()> {
+        self.security
+            .require(actor, Action::CompanyView, &Resource::Company(company))
+            .await?;
+        Ok(())
+    }
+
     pub async fn answer_spend_check_in(
         &self,
         actor: &Actor,

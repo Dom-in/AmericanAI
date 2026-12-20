@@ -1,5 +1,6 @@
 //! Spend check-ins (aai-budget `check_in`): the amount at which a task asks
-//! the owner once, and the answers. Changes are authorised by the budget gate
+//! the owner once, and the answers. Reading needs a signed-in person who may
+//! view the company. Changes are authorised by the budget gate
 //! from the signed-in session's actor and written to the audit trail.
 
 use crate::error::ApiResult;
@@ -15,7 +16,8 @@ pub async fn spend_check_in_amount(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Option<i64>> {
-    Ok(state.core.budget.check_in_amount(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.spend_check_in_amount(&actor, company_id).await?)
 }
 
 /// Set the amount, or turn check-ins off with `null`.
@@ -41,7 +43,8 @@ pub async fn spend_check_ins(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<SpendCheckIn>> {
-    Ok(state.core.budget.check_ins(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.spend_check_ins(&actor, company_id).await?)
 }
 
 #[tauri::command]
