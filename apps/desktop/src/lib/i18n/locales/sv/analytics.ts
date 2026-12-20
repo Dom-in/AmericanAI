@@ -22,7 +22,7 @@ export default {
   perDay: "{metric} per dag",
   chartMetric: "Diagrammått",
   noRequestsRange: "Inga förfrågningar i intervallet ({range})",
-  noRequestsBody: "Användning visas här så snart en modellförfrågan görs, till exempel från AI-arbetsytan.",
+  noRequestsBody: "Användning visas här så snart en modellförfrågan görs, till exempel från en chatt.",
   byAccount: "Per konto",
   removedAccount: "Borttaget konto",
   byModel: "Per modell",

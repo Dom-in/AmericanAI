@@ -9,7 +9,9 @@
 //! * **Rotate accounts before changing model.** Another eligible account of
 //!   the same provider serving the same model is tried first. Eligibility is
 //!   the router's own: connected API accounts, enabled, within their spend
-//!   limit, not resting. A consumer chat subscription is never an account here.
+//!   limit, not resting. A ChatGPT plan connected with OpenAI's official
+//!   sign-in is an account of its own kind: at most one is in use, and it and
+//!   an OpenAI API key never replace each other unless the chain names both.
 //! * **Failure kinds** ([`FailureKind`]) refine the gateway's classes without
 //!   changing the gateway: rate limit, usage limit, rejected credentials,
 //!   outage, network failure, model unavailable, context too long, invalid

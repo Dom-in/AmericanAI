@@ -18,6 +18,7 @@ export default {
   "why.issues": "Issues, endast läsa: för att starta en automatisering från ett nytt ärende eller en etikett.",
   "right.issues": "Starta automatiseringar från ärenden",
   "fix.issues": "Saknas: ställ in Issues på ”Read-only”",
+  pick: "Välj ett av dina:",
   "why.not": "Begärs inte: inställningar, hemligheter och ändringar i GitHubs egna arbetsflödesfiler.",
   step2: "2. Klistra in den här",
   token: "Token",

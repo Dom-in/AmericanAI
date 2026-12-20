@@ -25,23 +25,23 @@
   --font-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
-  --t-12: 12px;
-  --t-13: 13px;
-  --t-14: 14px;
-  --t-15: 15px;
-  --t-16: 16px;
-  --t-20: 20px;
-  --t-24: 24px;
-  --t-28: 28px;
+  --t-12: calc(12px * var(--text-scale, 1));
+  --t-13: calc(13px * var(--text-scale, 1));
+  --t-14: calc(14px * var(--text-scale, 1));
+  --t-15: calc(15px * var(--text-scale, 1));
+  --t-16: calc(16px * var(--text-scale, 1));
+  --t-20: calc(20px * var(--text-scale, 1));
+  --t-24: calc(24px * var(--text-scale, 1));
+  --t-28: calc(28px * var(--text-scale, 1));
   /* Line heights on the 4px grid (18px is a half step for dense two-line rows, 22px for chat text). */
-  --lh-16: 16px;
-  --lh-18: 18px;
-  --lh-20: 20px;
-  --lh-22: 22px;
-  --lh-24: 24px;
-  --lh-28: 28px;
-  --lh-32: 32px;
-  --lh-36: 36px;
+  --lh-16: calc(16px * var(--text-scale, 1));
+  --lh-18: calc(18px * var(--text-scale, 1));
+  --lh-20: calc(20px * var(--text-scale, 1));
+  --lh-22: calc(22px * var(--text-scale, 1));
+  --lh-24: calc(24px * var(--text-scale, 1));
+  --lh-28: calc(28px * var(--text-scale, 1));
+  --lh-32: calc(32px * var(--text-scale, 1));
+  --lh-36: calc(36px * var(--text-scale, 1));
   /* Weights: body, controls, headings and labels; bold only for the brand and the STOP control. */
   --w-regular: 400;
   --w-medium: 500;
@@ -54,6 +54,9 @@
   --h-md: 32px;
   --h-row: 34px;
   --h-lg: 38px;
+  /* Row heights that density changes: table rows, list rows. */
+  --row-h: 44px;
+  --list-row-min-h: 44px;
 
   /* Shape */
   /* Soft corners: controls 10px, cards 14px, floating layers 18px, chat bubbles 20px. */
@@ -66,7 +69,7 @@
   --r-full: 999px;
 
   /* Layout */
-  --titlebar-h: 40px;
+  --titlebar-h: 44px;
   /* The Windows caption close colour: a platform convention, the same in both themes. */
   --caption-close: #c42b1c;
   --on-caption-close: #ffffff;
@@ -77,7 +80,7 @@
   --people-w: 280px;
   --people-w-min: 220px;
   --people-w-max: 420px;
-  --tabstrip-h: 44px;
+  --tabstrip-h: var(--titlebar-h);
   --panel-w: 340px;
   --content-max: 1280px;
   /* Conversations: a centred column that reads like a page, and a roomy composer. */
@@ -206,6 +209,36 @@
   --scrim: rgb(20 20 18 / 0.34);
 }
 
+/*
+ * More contrast (Settings > Appearance, or Windows "contrast: more"): text tiers close up,
+ * borders and input edges darken, focus rings thicken. Checked at 7:1 for text in the tests.
+ */
+[data-contrast="more"] {
+  --text: #ffffff;
+  --text-muted: #e8e8e5;
+  --text-faint: #d2d2ce;
+  --border: #7d7d79;
+  --border-strong: #90908b;
+  --border-input: #b2b2ad;
+}
+[data-theme="light"][data-contrast="more"] {
+  --text: #000000;
+  --text-muted: #232321;
+  --text-faint: #383835;
+  --border: #8b8b86;
+  --border-strong: #5c5c57;
+  --border-input: #4c4c48;
+}
+
+/* Compact density: shorter controls and rows, the same type. */
+[data-density="compact"] {
+  --h-sm: 24px;
+  --h-md: 28px;
+  --h-row: 28px;
+  --row-h: 34px;
+  --list-row-min-h: 34px;
+}
+
 /* Accents: solid (fills, with --on-accent text), text (links and icons on surfaces), soft (tints).
    Orange, our own, is the default; the others stay as choices in Settings. In light mode
    orange fills are darker, so white text and 3:1 graphics hold. */
@@ -311,4 +344,8 @@
   --row-hover: var(--bg-hover);
   --composer-bg: var(--bg-surface);
   --segment-on: var(--bg-surface);
+}
+[data-contrast="more"] {
+  --border-subtle: var(--border);
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 5px var(--text);
 }

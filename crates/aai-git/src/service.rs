@@ -28,6 +28,7 @@ use std::sync::Arc;
 
 mod access;
 mod events;
+mod merge_state;
 mod sync_ops;
 
 pub use access::{

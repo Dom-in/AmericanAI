@@ -136,3 +136,50 @@ fn secret_in_title_is_rejected_and_never_echoed() {
     };
     assert!(!reason.to_string().contains("ghp_"));
 }
+
+#[test]
+fn formats_only_the_shared_scanner_knows_are_refused_too() {
+    for (text, kind) in [
+        (
+            "the bot uses 123456789:AAabcdefghijklmnopqrstuvwxyz0123456",
+            "telegram_bot_token",
+        ),
+        (
+            "hooks are signed with whsec_AbCdEf0123456789AbCd",
+            "stripe_webhook_secret",
+        ),
+        (
+            "search uses pplx-0123456789abcdef0123456789abcdef",
+            "perplexity_api_key",
+        ),
+    ] {
+        assert_eq!(find_secret(text), Some(kind), "{text}");
+        assert!(!decide(text).is_store());
+    }
+}
+
+#[test]
+fn probable_secrets_are_hidden_and_knowledge_is_kept() {
+    assert_eq!(
+        redact_probable("Staging login: admin, password: correcthorse, port 8443."),
+        "Staging login: admin, password: [redacted], port 8443."
+    );
+    for kept in [
+        "The gateway uses basic authentication and bearer authorization.",
+        "Set password: <your-password> in the config before starting.",
+        "Set API_KEY=${OPENAI_API_KEY} before starting.",
+        "max_tokens: 4096 is enough for summaries.",
+        "Commit 9fceb02d0ae598e95dc970b74767f19372d61af8 introduced the regression.",
+        "The access token is refreshed hourly by the gateway.",
+    ] {
+        assert_eq!(redact_probable(kept), kept);
+        assert!(decide(kept).is_store(), "{kept}");
+    }
+}
+
+#[test]
+fn tags_are_checked_before_they_are_lower_cased() {
+    assert!(find_secret_in_tags(&["rust".into(), "AKIAIOSFODNN7EXAMPLE".into()]).is_some());
+    assert!(find_secret_in_tags(&["password: correcthorse".into()]).is_some());
+    assert!(find_secret_in_tags(&["rust".into(), "failure:timeout".into()]).is_none());
+}

@@ -42,6 +42,8 @@ pub struct Inner {
     pub comments: Vec<Value>,
     /// Answer check runs like GitHub does for a fine-grained token.
     pub checks_forbidden: bool,
+    /// `GET /users/{login}`: lower-case login to id.
+    pub users: HashMap<String, i64>,
     /// Serve whole logs even when a Range is asked for.
     pub ignore_range: bool,
     pub fail_next: FailNext,
@@ -206,6 +208,22 @@ async fn checks(State(s): State<Fake>, req: Request) -> Response {
     )
 }
 
+async fn user(State(s): State<Fake>, Path(login): Path<String>, req: Request) -> Response {
+    let tag = match gate(&s, &req, true) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let kind = if login == "acme" {
+        "Organization"
+    } else {
+        "User"
+    };
+    match s.lock().users.get(&login.to_lowercase()) {
+        Some(id) => json_with_etag(tag, json!({"login": login, "id": id, "type": kind})),
+        None => (StatusCode::NOT_FOUND, r#"{"message":"Not Found"}"#).into_response(),
+    }
+}
+
 /// One page (`per_page`, `page`) of a list, like GitHub.
 fn page(items: &[Value], query: &str) -> Value {
     let number = |key: &str| {
@@ -305,6 +323,7 @@ pub async fn fake_github() -> Fake {
         .route("/repos/{o}/{r}/actions/jobs/{id}/logs", get(job_logs))
         .route("/repos/{o}/{r}/commits/{sha}/check-runs", get(checks))
         .route("/blob/{id}", get(blob))
+        .route("/users/{login}", get(user))
         .with_state(fake.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

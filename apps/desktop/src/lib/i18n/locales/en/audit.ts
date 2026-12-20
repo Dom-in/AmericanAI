@@ -1,5 +1,5 @@
 export default {
-  title: "Audit log",
+  title: "Security log",
   description: "The tamper-evident security trail: every decision a person made, every refusal, and security-relevant events. Each entry is chained to the one before it.",
   whoActed: "Who acted",
   anyone: "Anyone",

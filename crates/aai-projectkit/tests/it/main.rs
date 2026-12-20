@@ -5,6 +5,7 @@ mod agentfiles;
 mod build;
 mod detect;
 mod fixture;
+mod helper;
 mod install;
 mod plan;
 mod prereq;

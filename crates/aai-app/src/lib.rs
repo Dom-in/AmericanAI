@@ -14,18 +14,23 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod checkup;
+pub mod cli_chat;
 mod company_scope;
 mod company_writes;
+pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
 pub mod draft_cards;
+pub mod employee_memory;
 pub mod extensions;
+pub mod goals;
 mod grant_check;
 pub mod grant_choices;
 pub mod handbook;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
+pub mod merged_done;
 pub mod model_probe;
 pub mod models;
 mod planner_adapters;
@@ -41,8 +46,10 @@ pub mod reviews;
 pub mod rewind;
 mod run_access;
 pub mod search;
+pub mod spend_check_in;
 pub mod steer;
 pub mod team;
+pub mod team_chat;
 mod undo_snapshots;
 pub mod views;
 pub mod work;
@@ -55,24 +62,29 @@ pub mod change_audit;
 pub mod company_settings;
 pub mod ext_agents;
 pub mod guard_settings;
+pub mod helper_apps;
 pub mod jobs;
 pub mod plan_first;
 pub mod project_setup;
+pub mod recovery;
 pub mod repos;
 pub mod run_hooks;
 pub mod run_report_hooks;
+pub mod run_status;
 pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
 // v0.1.2: from one connected AI to the first chat.
 pub mod simple_start;
 pub mod staffing;
+pub mod storage_health;
 pub mod task_cost;
 pub mod undo_hooks;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
 mod overlap_git;
 mod overlap_tools;
+pub mod review_throttle;
 // v0.1.1: desktop toasts.
 pub mod desktop_notify;
 // v0.1.1: the owner's phone link.
@@ -163,6 +175,11 @@ pub struct AppCore {
     /// The tool registry: gatekeeper, approvals and audit log.
     pub tools: Arc<ToolRegistry>,
     pub notifications: NotificationService,
+    /// Messages between the owner and employees (the same service the
+    /// employees' `message.*` tools post through; see `team_chat`).
+    pub comms: CommsService,
+    /// Whose messages are being taken up right now (see `team_chat`).
+    pub(crate) chat: team_chat::ChatState,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
     /// checked here before they are applied. Its session authority is taken
     /// once by the desktop command layer; nothing that runs for an AI
@@ -251,10 +268,17 @@ pub struct AppCore {
     pub bundle: aai_bundle::BundleServices,
     /// Project detection, check plans, prerequisites and installs (aai-projectkit).
     pub project_setup: project_setup::ProjectSetup,
+    /// Claude Code, Codex CLI and Git, installed on the owner's click (aai-projectkit).
+    pub helper_apps: helper_apps::HelperService,
     /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).
     pub ext_agents: ext_agents::ExtAgents,
     /// Repository sync, CI watch and their approval queue (see `repos`).
     pub repos: repos::RepoServices,
+}
+
+/// The operating system's credential store, under this application's name.
+pub fn credential_store() -> KeyringStore {
+    KeyringStore::new("AmericanAI")
 }
 
 impl AppCore {
@@ -265,7 +289,7 @@ impl AppCore {
     /// is kept (see [`backups::startup`]). An error here means the database
     /// was deliberately not opened; its message says why.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
-        Self::open_with_secrets(data_dir, Arc::new(KeyringStore::new("AmericanAI"))).await
+        Self::open_with_secrets(data_dir, Arc::new(credential_store())).await
     }
 
     /// [`AppCore::open`] with a given credential store (tests use an in-memory one).
@@ -287,6 +311,7 @@ impl AppCore {
         core.backups = Some(Arc::new(
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
+        core.spawn_storage_sampler();
         Ok(core)
     }
 
@@ -394,7 +419,7 @@ impl AppCore {
         toolkit.memory = Some(memory);
         toolkit.tasks = Some(tasks.clone());
         let automation_comms = comms.clone();
-        toolkit.comms = Some(comms);
+        toolkit.comms = Some(comms.clone());
         register_workforce_tools(
             &mut registry,
             WorkforceToolServices {
@@ -503,6 +528,14 @@ impl AppCore {
         // Tasks that need a plan first: only reading until a person approves it.
         let run_tools =
             Arc::new(plan_first.gate(run_tools, tasks.clone(), aai_runtime::RunStore::new(&db)));
+        // Each activation is told the company goal its task works towards.
+        let goal_preparer = Arc::new(
+            aai_workforce::GoalPreparer::new(
+                aai_workforce::GoalStore::new(db.pool().clone()),
+                aai_runtime::RunStore::new(&db),
+            )
+            .wrapping(run_tools.clone()),
+        );
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
         let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
@@ -558,6 +591,9 @@ impl AppCore {
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
+        // A reply in the chat also gets the conversation it belongs to.
+        let chat_context =
+            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), goal_preparer);
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
@@ -600,7 +636,7 @@ impl AppCore {
                                 )))
                                 .wrapping(Arc::new(
                                     LearningPreparer::new(learning.clone(), engine.store().clone())
-                                        .wrapping(run_tools),
+                                        .wrapping(Arc::new(chat_context)),
                                 )),
                             )),
                         )),
@@ -712,6 +748,8 @@ impl AppCore {
             dispatcher,
             tools,
             notifications,
+            comms,
+            chat: Default::default(),
             security,
             planner,
             integrity: Arc::default(),
@@ -749,6 +787,7 @@ impl AppCore {
             digest,
             bundle,
             project_setup,
+            helper_apps: helper_apps::HelperService::new(Arc::new(helper_apps::ThisComputer)),
             ext_agents,
             repos,
         };
@@ -756,6 +795,8 @@ impl AppCore {
         ext_work.bind(core.clone());
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
+        core.spawn_message_events();
+        core.spawn_review_throttle_follower();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
         // Delegated work is followed for the life of the process; reports
@@ -825,17 +866,25 @@ impl AppCore {
         if !stop {
             self.cancellation.release();
         }
+        // Held tasks do not start by themselves after a stop. Marked before
+        // the release and after the stop, so no start slips in between.
+        if !stop {
+            self.work.review.hold_for_owner();
+        }
         self.emergency_stop.store(stop, Ordering::SeqCst);
         if stop {
+            self.work.review.hold_for_owner();
             self.cancellation.stop_all();
             // External agent CLIs and their visible windows are killed too.
             self.ext_agents.stop_all();
+            self.helper_apps.stop_all();
         }
         if stop {
             let halted = self.turns.cancel_all(CancelReason::EmergencyStop);
             if halted > 0 {
                 tracing::warn!(halted, "emergency stop halted running chat turns");
             }
+            self.chat_hold_everything().await;
         }
         let (kind, msg) = if stop {
             (

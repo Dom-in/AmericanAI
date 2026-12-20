@@ -43,5 +43,16 @@ pub fn init(log_dir: &Path) -> Result<WorkerGuard, Box<dyn std::error::Error>> {
         .with(file)
         .with(stderr)
         .try_init()?;
+    log_panics();
     Ok(guard)
+}
+
+/// A release build has no console, so a panic would leave no trace. Put it in
+/// the log, where the recovery window shows it.
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        tracing::error!("panic: {info}");
+        default(info);
+    }));
 }

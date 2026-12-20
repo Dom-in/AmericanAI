@@ -73,6 +73,8 @@ pub enum EventKind {
     WorkflowTriggered,
     WorkflowCompleted,
     WorkflowFailed,
+    /// An automation run is held until a person approves or rejects its step.
+    WorkflowNeedsApproval,
     // Notifications
     /// An owner notification was recorded. The payload carries ids, kind and
     /// severity only, never the notification's title or body.
@@ -105,6 +107,13 @@ pub enum EventKind {
     ExternalAgentStatusChanged,
     OwnerLinkStatusChanged,
     CheckupCompleted,
+    // The owner's conversations with employees (aai-app `team_chat`). Payloads
+    // carry ids only, never what a message says.
+    MessagePosted,
+    /// A message was edited or deleted (payload `change`).
+    MessageUpdated,
+    /// The owner's unread count in a conversation changed (read, or marked unread).
+    MessagesRead,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 ---
 name: data-quality-check
 description: Check a dataset or spreadsheet for missing values, duplicates, inconsistent formats, impossible values and broken references before it is used, and report each problem with counts and examples. Use when asked to check, clean, validate or profile data, or before an analysis, import or migration.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

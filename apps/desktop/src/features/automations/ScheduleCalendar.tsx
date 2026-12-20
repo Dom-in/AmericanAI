@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Badge, Button, cx, EmptyState, ErrorState, IconButton, Panel, Segmented, Skeleton } from "@/components/ui";
+import { Button, cx, EmptyState, ErrorState, IconButton, Panel, Section, Segmented, Skeleton } from "@/components/ui";
 import { automationsApi, type CalendarSchedule } from "@/lib/api-automations";
 import { queryKeys } from "@/lib/events";
 import { formatClock, formatUsd } from "@/lib/format";
 import { formatDate, plural, t, useLocale } from "@/lib/i18n";
 import { byDay, dayKey, estimateView, parseLimit, shiftAnchor, viewRange, type CalendarView, type Occurrence } from "@/lib/schedule-calendar";
 import { toast } from "@/lib/toast";
+import "../records/records.css";
 import "./schedule-calendar.css";
 
 /** Chips shown in one month cell before "+N more". */
@@ -159,50 +160,43 @@ function MonthGrid({ days, byDay, schedules, today }: GridProps) {
 
 function ScheduleList({ schedules }: { schedules: CalendarSchedule[] }) {
   return (
-    <Panel title={t("scheduleCalendar.schedules")} flush>
+    <Section title={t("scheduleCalendar.schedules")}>
       {schedules.length === 0 ? (
         <EmptyState compact title={t("scheduleCalendar.none")}>
           <p>{t("scheduleCalendar.noneBody")}</p>
         </EmptyState>
       ) : (
-        <ul className="fact-list">
+        <ul className="rec-card">
           {schedules.map((s, i) => (
             <ScheduleRow key={s.source.kind === "automation" ? s.source.workflow_id : s.source.employee_id} schedule={s} hue={i % HUES} />
           ))}
         </ul>
       )}
-    </Panel>
+    </Section>
   );
 }
 
-function ScheduleRow({ schedule: s, hue }: { schedule: CalendarSchedule; hue: number }) {
+export function ScheduleRow({ schedule: s, hue }: { schedule: CalendarSchedule; hue: number }) {
   const e = estimateView(s);
   return (
-    <li className="cal-row">
-      <span>
-        <span className={cx("cal-swatch", `cal-hue-${hue}`)} aria-hidden="true" />
-        <strong>{s.name}</strong> {s.company_name ? <Badge>{s.company_name}</Badge> : <Badge>{t("automations.noCompany")}</Badge>}
-        {s.source.kind === "wake_timer" && <Badge tone="accent">{t("scheduleCalendar.wakeTimer")}</Badge>}
-        <br />
-        <span className="muted">{s.schedule}</span>
-        {s.truncated && (
-          <>
-            <br />
-            <span className="faint">{t("scheduleCalendar.truncated", { count: s.occurrences.length })}</span>
-          </>
-        )}
-        <br />
-        <span className={e.hasFigure ? undefined : "muted"}>
-          <strong>{e.text}</strong>
-        </span>{" "}
-        <span className="faint">{e.basis}</span>
-        {s.source.kind === "wake_timer" && (
-          <>
-            <br />
-            <span className="faint">{t("scheduleCalendar.wakeNote")}</span>
-          </>
-        )}
-      </span>
+    <li className="rec-row rec-row-plain cal-row">
+      <div className="rec-text">
+        <span className="rec-title">
+          <span className={cx("cal-swatch", `cal-hue-${hue}`)} aria-hidden="true" />
+          <strong>{s.name}</strong>
+        </span>
+        <span className="rec-meta">
+          <span>{s.schedule}</span>
+          <span>{s.company_name ?? t("automations.noCompany")}</span>
+          {s.source.kind === "wake_timer" && <span>{t("scheduleCalendar.wakeTimer")}</span>}
+          {s.truncated && <span>{t("scheduleCalendar.truncated", { count: s.occurrences.length })}</span>}
+        </span>
+        <span className="rec-meta">
+          <span className={e.hasFigure ? "cal-cost" : undefined}>{e.text}</span>
+          <span>{e.basis}</span>
+          {s.source.kind === "wake_timer" && <span>{t("scheduleCalendar.wakeNote")}</span>}
+        </span>
+      </div>
       {s.source.kind === "automation" && <CostLimit workflowId={s.source.workflow_id} name={s.name} limit={s.cost_limit_usd} />}
     </li>
   );
@@ -210,11 +204,13 @@ function ScheduleRow({ schedule: s, hue }: { schedule: CalendarSchedule; hue: nu
 
 function CostLimit({ workflowId, name, limit }: { workflowId: string; name: string; limit: number | null }) {
   const client = useQueryClient();
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState(limit == null ? "" : String(limit));
   const parsed = parseLimit(text);
   const save = useMutation({
     mutationFn: (value: number | null) => automationsApi.setCostLimit(workflowId, value),
     onSuccess: (saved) => {
+      setOpen(false);
       void client.invalidateQueries({ queryKey: queryKeys.automations });
       toast("success", saved == null ? t("scheduleCalendar.limitRemoved", { name }) : t("scheduleCalendar.limitSaved", { name, amount: formatUsd(saved) }));
     },
@@ -222,13 +218,20 @@ function CostLimit({ workflowId, name, limit }: { workflowId: string; name: stri
   });
   const unchanged = parsed === limit;
   const inputId = `cost-limit-${workflowId}`;
+  // The limit reads as one line; the field opens when the owner wants to change it.
+  if (!open)
+    return (
+      <Button variant="ghost" aria-label={`${name}: ${limit == null ? t("records.auto.limit.none") : t("records.auto.limit.set", { amount: formatUsd(limit) })}`} onClick={() => setOpen(true)}>
+        {limit == null ? t("records.auto.limit.none") : t("records.auto.limit.set", { amount: formatUsd(limit) })}
+      </Button>
+    );
   return (
     <span className="cal-limit">
       <label htmlFor={inputId} className="faint">
         {t("scheduleCalendar.askAbove")}
       </label>
       <span className="cal-limit-row">
-        <input id={inputId} className="input cal-limit-input" inputMode="decimal" placeholder={t("scheduleCalendar.noLimit")} value={text} onChange={(ev) => setText(ev.target.value)} aria-invalid={parsed === "invalid"} />
+        <input id={inputId} autoFocus onKeyDown={(ev) => ev.key === "Escape" && setOpen(false)} className="input cal-limit-input" inputMode="decimal" placeholder={t("scheduleCalendar.noLimit")} value={text} onChange={(ev) => setText(ev.target.value)} aria-invalid={parsed === "invalid"} />
         <Button size="sm" busy={save.isPending} disabled={parsed === "invalid" || unchanged} onClick={() => parsed !== "invalid" && save.mutate(parsed)}>
           {parsed === null && limit != null ? t("scheduleCalendar.removeLimit") : t("scheduleCalendar.saveLimit")}
         </Button>

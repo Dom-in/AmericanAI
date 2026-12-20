@@ -39,6 +39,7 @@ export const queryKeys = {
   employeeProfile: (id: string) => ["org", "profile", id] as const,
   // Lessons and review numbers change with reviews, which are task changes: those refresh "org".
   employeeLessons: (id: string) => ["org", "lessons", id] as const,
+  employeeMemory: (id: string) => ["org", "memory", id] as const,
   employeeReviewStats: (id: string) => ["org", "review-stats", id] as const,
   // Pauses live under "org": work_paused / work_resumed refresh them.
   activePauses: (companyId: string) => ["org", "pauses", companyId] as const,
@@ -50,9 +51,12 @@ export const queryKeys = {
   taskDetail: (id: string) => ["tasks", "detail", id] as const,
   taskProposals: (companyId: string) => ["tasks", "proposals", companyId] as const,
   taskOverlaps: (companyId: string) => ["tasks", "overlaps", companyId] as const,
+  taskReviewWaits: (companyId: string) => ["tasks", "review-waits", companyId] as const,
   // Projects are made of tasks: they live under the tasks prefix, so every task change refreshes them.
   projectList: (companyId: string) => ["tasks", "projects", companyId] as const,
   projectDetail: (id: string) => ["tasks", "project", id] as const,
+  // Goals count the tasks working towards them, so they refresh with them too.
+  companyGoals: (companyId: string) => ["tasks", "goals", companyId] as const,
   // Planning sessions turn into projects and tasks; they refresh with them.
   planningSessions: (companyId: string) => ["tasks", "planning", companyId] as const,
   planningSession: (id: string) => ["tasks", "planning-session", id] as const,
@@ -83,7 +87,7 @@ export const queryKeys = {
   // Reports are computed on request from many tables; the screen has a Refresh button.
   reports: ["reports"] as const,
   session: ["session"] as const,
-  // Automation runs announce start and end; waiting for approval is read on refresh and after decisions.
+  // Automation runs announce start, end and when one starts waiting for the owner.
   // MCP and skill changes are made from their screens, which refresh these after each change.
   extensions: ["extensions"] as const,
   mcpServers: ["extensions", "mcp"] as const,
@@ -113,6 +117,10 @@ export const queryKeys = {
   extAgents: ["ext-agents"] as const,
   checkup: ["checkup"] as const,
   digest: ["digest"] as const,
+  // The owner's conversations with employees (api-chat.ts).
+  teamChat: ["team-chat"] as const,
+  teamChatList: ["team-chat", "list"] as const,
+  teamChatPage: (employeeId: string) => ["team-chat", "page", employeeId] as const,
 };
 
 export type QueryKeyPrefix = readonly string[];
@@ -120,11 +128,11 @@ export type QueryKeyPrefix = readonly string[];
 const K = queryKeys;
 
 // A company's overview counts people and tasks, the briefing lists companies.
-const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work];
+const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList];
 // A task change can alter the board, a review queue, an employee's open work and the briefing.
-const TASK_CHANGE: QueryKeyPrefix[] = [K.tasks, K.reviews, K.work, K.companies, K.org];
+const TASK_CHANGE: QueryKeyPrefix[] = [K.tasks, K.reviews, K.work, K.companies, K.org, K.teamChatList];
 // A run changing state shows on the task, the employee and the agents screen.
-const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies];
+const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies, K.teamChatList];
 
 const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   company_created: [K.companies, K.work],
@@ -179,10 +187,12 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   workflow_triggered: [K.automations],
   workflow_completed: [K.automations, K.tasks, K.notifications],
   workflow_failed: [K.automations, K.tasks, K.notifications],
+  // A run is held until the owner answers; the digest lists it under "needs you".
+  workflow_needs_approval: [K.automations, K.digest, K.work],
   notification_created: [K.notifications],
   // Stopping pauses runs in flight; releasing lets waiting ones continue.
-  emergency_stop: [K.emergencyStop, K.work],
-  emergency_resume: [K.emergencyStop, K.work],
+  emergency_stop: [K.emergencyStop, K.work, K.tasks],
+  emergency_resume: [K.emergencyStop, K.work, K.tasks],
   // Integration kinds (INTEGRATION_PLAN.md §4). "home" is the digest and the
   // briefing (under work); "agents" is the runs screen (work); "employees" and
   // "team" are org; "reviews" are approvals.
@@ -208,6 +218,9 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   external_agent_status_changed: [K.accounts, K.extAgents, K.staffing],
   owner_link_status_changed: [K.settings],
   checkup_completed: [K.checkup, K.digest],
+  message_posted: [K.teamChat],
+  message_updated: [K.teamChat],
+  messages_read: [K.teamChatList],
 };
 
 /**
@@ -229,5 +242,5 @@ export function resourceEvent(kind: string): boolean {
 
 /** Everything event-driven, for when the backend reports that events were dropped. */
 export function invalidateAllPrefixes(): QueryKeyPrefix[] {
-  return [K.activity, K.system, K.accounts, K.models, K.localProbes, K.usage, K.settings, K.emergencyStop, K.conversations, K.companies, K.org, K.tasks, K.work, K.approvals, K.reviews, K.notifications, K.backups, K.reports, K.automations, K.extensions, K.resources, K.budget, K.grants, K.modelCatalog, K.staffing, K.undo, K.repositories, K.prereqs, K.extAgents, K.checkup, K.digest];
+  return [K.activity, K.system, K.accounts, K.models, K.localProbes, K.usage, K.settings, K.emergencyStop, K.conversations, K.companies, K.org, K.tasks, K.work, K.approvals, K.reviews, K.notifications, K.backups, K.reports, K.automations, K.extensions, K.resources, K.budget, K.grants, K.modelCatalog, K.staffing, K.undo, K.repositories, K.prereqs, K.extAgents, K.checkup, K.digest, K.teamChat];
 }

@@ -8,9 +8,9 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { HUBS, NAV_AREAS, areaForPath, areasOfHub, hubById, hubLanding } from "@/app/nav";
 import { filterCommands } from "@/lib/palette";
-import { InfoBlock, MarketCard } from "./components";
-import { MarketplaceShell } from "./MarketplacePage";
-import { marketplacePath, matchesQuery, sortTabs, type MarketplaceListProps, type MarketplaceTab } from "./registry";
+import { DetailHeader, InfoBlock, MarketCard } from "./components";
+import { LANDING_TAB, MarketplaceShell } from "./MarketplacePage";
+import { MARKETPLACE_TABS, marketplacePath, matchesQuery, sortTabs, type MarketplaceListProps, type MarketplaceTab } from "./registry";
 
 function text(el: ReactElement): string {
   return renderToStaticMarkup(createElement(MemoryRouter, null, el))
@@ -50,12 +50,27 @@ const shell = (over: Partial<Parameters<typeof MarketplaceShell>[0]>) =>
   });
 
 describe("Marketplace shell", () => {
-  it("shows the tabs, the search box, the chips and the active tab's list", () => {
+  it("shows one search box, the tabs, the categories and the active tab's list", () => {
     const out = text(shell({ query: "git", category: "coding" }));
     expect(out).toContain("Tab apps");
     expect(out).toContain("Tab skills");
-    expect(out).toContain("All Coding Data");
+    expect(out).toContain("All categories Coding Data");
+    expect(renderToStaticMarkup(createElement(MemoryRouter, null, shell({}))).match(/type="search"/g)).toHaveLength(1);
     expect(out).toContain('list of apps for "git" in coding');
+  });
+
+  it("keeps the search on every tab and says how many items match there", () => {
+    const tabs = [{ ...fakeTab("apps", 1), useMatches: () => 3 }, { ...fakeTab("skills", 2), useMatches: () => null }];
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, shell({ tabs, query: "git hub" })));
+    expect(html).toContain('href="/marketplace/skills?q=git+hub"');
+    expect(text(shell({ tabs, query: "git hub" }))).toContain("Tab apps 3 Tab skills All categories");
+    expect(text(shell({ tabs, query: "" }))).toContain("Tab apps Tab skills");
+  });
+
+  it("lands on Agents, then Skills, then Apps", () => {
+    expect(LANDING_TAB).toBe("agents");
+    expect(MARKETPLACE_TABS.map((t) => t.id)).toEqual(["agents", "skills", "apps"]);
+    for (const t of MARKETPLACE_TABS) expect(t.hint?.()).toBeTruthy();
   });
 
   it("ignores a category the tab does not have", () => {
@@ -86,10 +101,12 @@ describe("Marketplace shell", () => {
 });
 
 describe("shared parts", () => {
-  it("cards show provenance, version and publisher, nothing invented", () => {
-    const out = text(createElement(MarketCard, { to: "/x", name: "GitHub", publisher: "GitHub", provenance: "official", version: "hosted", summary: "Repos." }));
+  it("cards show publisher and provenance, the item's page also the version, nothing invented", () => {
+    const item = { name: "GitHub", publisher: "GitHub", provenance: "official" as const, summary: "Repos." };
+    const out = text(createElement(MarketCard, { to: "/x", ...item }));
+    expect(text(createElement(DetailHeader, { ...item, version: "hosted" }))).toContain("hosted");
     expect(out).toContain("Official");
-    expect(out).toContain("hosted");
+    expect(text(createElement(MarketCard, { to: "/x", ...item, provenance: "unverified" }))).toContain("Unverified");
     expect(out).toContain("by GitHub");
     expect(out).not.toMatch(/\d+ (installs|downloads|stars)/i);
   });
@@ -102,12 +119,12 @@ describe("shared parts", () => {
 });
 
 describe("navigation", () => {
-  it("has its own rail icon, landing on Skills", () => {
+  it("has its own rail icon, landing on Agents", () => {
     const ids = HUBS.map((h) => h.id);
-    expect(ids.indexOf("marketplace")).toBe(ids.indexOf("knowledge") + 1);
+    expect(ids.indexOf("marketplace")).toBe(ids.indexOf("resources") + 1);
     expect(ids.indexOf("insight")).toBe(ids.indexOf("marketplace") + 1);
-    expect(areasOfHub("marketplace").map((a) => a.path)).toEqual(["/marketplace/skills", "/marketplace/apps", "/marketplace/agents"]);
-    expect(hubLanding("marketplace").path).toBe("/marketplace/skills");
+    expect(areasOfHub("marketplace").map((a) => a.path)).toEqual(["/marketplace/agents", "/marketplace/skills", "/marketplace/apps"]);
+    expect(hubLanding("marketplace").path).toBe("/marketplace/agents");
     expect(areaForPath("/marketplace/apps/github")?.id).toBe("marketplaceApps");
   });
 

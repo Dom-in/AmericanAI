@@ -108,7 +108,7 @@ pub use manifest::{
 };
 pub use marker_key::{MIN_MARKER_SECRET_BYTES, MarkerKey};
 pub use paths::{DB_ENTRY, ExcludeSet, MANIFEST_DIGEST_ENTRY, MANIFEST_ENTRY, ROOTS_PREFIX};
-pub use planner::{BackupConfig, RestoreManager, RestorePlan, StageOptions};
+pub use planner::{BackupConfig, RestoreManager, RestorePlan, SAFETY_DIR_NAME, StageOptions};
 pub use restore::{
     DatabaseReplacement, RestoreDescription, RootReplacement, StagedRestore, describe_restore,
 };

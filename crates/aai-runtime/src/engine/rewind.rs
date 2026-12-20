@@ -74,7 +74,10 @@ impl Engine {
         run.state.pending_handover = false;
         run.state.retry_at = None;
         run.state.loop_guard = LoopGuardState::default();
+        // Its position is in the transcript that is being cut.
+        run.state.compaction = None;
         run.state.status_reason = Some(format!("rewound to step {to_step} by the owner"));
+        run.state.stop_cause = Some(StopCause::Rewound);
         run.state.last_completed_action = Some(format!("Rewound to step {to_step}"));
 
         let notice = Message::user(rewind_notice(to_step, instruction.as_deref()));

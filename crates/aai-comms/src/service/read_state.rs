@@ -31,7 +31,7 @@ pub struct ChannelUnread {
 
 impl CommsService {
     /// Move the participant's read marker to `upto` (or to the newest message
-    /// when `None`). The marker never moves backwards. Returns the resulting
+    /// when `None`). Only [`Self::mark_unread`] moves it backwards. Returns the resulting
     /// state, or `None` if the channel has no messages to mark.
     pub async fn mark_read(
         &self,
@@ -83,6 +83,72 @@ impl CommsService {
             .await?;
         }
         self.read_state(channel, participant).await
+    }
+
+    /// Make the channel unread again for the participant from `from` on, or
+    /// from the newest message somebody else wrote when `None`. The marker
+    /// moves back to just before that message and never forwards. Refused
+    /// when nobody else has written anything there.
+    pub async fn mark_unread(
+        &self,
+        channel: ChannelId,
+        participant: Participant,
+        from: Option<MessageId>,
+    ) -> CommsResult<()> {
+        let ch = self.channel(channel).await?;
+        self.ensure_can_read(&ch, participant).await?;
+        let channel = channel.to_string();
+        let (newest,): (Option<i64>,) = sqlx::query_as(
+            "SELECT MAX(seq) FROM comms_messages WHERE channel_id = ? AND author <> ? AND deleted_at IS NULL",
+        )
+        .bind(&channel)
+        .bind(participant.key())
+        .fetch_one(self.pool())
+        .await?;
+        let start = match from {
+            None => newest,
+            Some(id) => {
+                let row: Option<(i64,)> = sqlx::query_as(
+                    "SELECT seq FROM comms_messages WHERE id = ? AND channel_id = ?",
+                )
+                .bind(id.to_string())
+                .bind(&channel)
+                .fetch_optional(self.pool())
+                .await?;
+                let (seq,) = row.ok_or_else(|| CommsError::not_found("message", id))?;
+                newest.filter(|n| *n >= seq).map(|_| seq)
+            }
+        };
+        let start = start.ok_or_else(|| {
+            CommsError::invalid("there is no message from anyone else to mark unread")
+        })?;
+        let before: Option<(i64, String)> = sqlx::query_as(
+            "SELECT seq, id FROM comms_messages WHERE channel_id = ? AND seq < ? ORDER BY seq DESC LIMIT 1",
+        )
+        .bind(&channel)
+        .bind(start)
+        .fetch_optional(self.pool())
+        .await?;
+        let query = match before {
+            Some((seq, id)) => sqlx::query(
+                "UPDATE comms_read_state SET last_read_seq = ?, last_read_message_id = ?, updated_at = ?
+                 WHERE channel_id = ? AND participant = ? AND last_read_seq >= ?",
+            )
+            .bind(seq)
+            .bind(id)
+            .bind(ts(self.now())),
+            // Nothing comes before it: as if nothing had ever been read.
+            None => sqlx::query(
+                "DELETE FROM comms_read_state WHERE channel_id = ? AND participant = ? AND last_read_seq >= ?",
+            ),
+        };
+        query
+            .bind(&channel)
+            .bind(participant.key())
+            .bind(start)
+            .execute(self.pool())
+            .await?;
+        Ok(())
     }
 
     pub async fn read_state(

@@ -10,6 +10,8 @@ import { toast } from "@/lib/toast";
 import { useT } from "@/lib/i18n";
 import { RepositoriesScreen } from "./RepositoriesScreen";
 
+const reachable = async (accountId: string) => (await githubApi.access(accountId)).repositories.map((r) => r.full_name);
+
 export function RepositoriesPage() {
   const navigate = useNavigate();
   const t = useT();
@@ -29,7 +31,8 @@ export function RepositoriesPage() {
             {t("githubAccount.connect")}
           </Button>
         )}
-        cloneBase="C:\\Code"
+        reachable={reachable}
+        cloneBase={"C:\\Code"}
       />
       {adding && (
         <GitHubDialog

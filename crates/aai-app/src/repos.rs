@@ -263,6 +263,10 @@ impl AppCore {
             Ok(report) => tracing::debug!(?report, "GitHub automations tick"),
             Err(e) => tracing::warn!(error = %e, "GitHub automations tick failed"),
         }
+        match self.merge_tick(now).await {
+            Ok(report) => tracing::debug!(?report, "merge tick"),
+            Err(e) => tracing::warn!(error = %e, "merge tick failed"),
+        }
     }
 
     /// Tick repository sync and CI watch every `every`. Called from

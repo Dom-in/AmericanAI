@@ -1,6 +1,7 @@
 mod authorisation;
 mod builtins;
 mod common;
+mod describe;
 mod gate;
 mod hire;
 mod market;

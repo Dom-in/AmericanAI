@@ -1,0 +1,140 @@
+/**
+ * The people column's logic: which conversations to show, in which group and order,
+ * and the short texts on a row. No JSX; unit tested in `people.test.ts`.
+ */
+import type { ChatActivity, ChatCompany, ChatList, ChatLastMessage, ChatRow } from "@/lib/api-chat";
+import { formatClock } from "@/lib/format";
+import { formatDate, formatRelativeDay, t } from "@/lib/i18n";
+
+/** A row with the company and team it belongs to. */
+export interface Person extends ChatRow {
+  companyId: string;
+  companyName: string;
+  teamName: string | null;
+}
+
+export type PeopleTab = "all" | "unread";
+/** Narrows the list by what people are doing. */
+export type PeopleState = "any" | "working" | "needs_you";
+
+export interface PeopleFilter {
+  tab: PeopleTab;
+  text: string;
+  state: PeopleState;
+  /** One company, or null for every company. */
+  companyId: string | null;
+}
+
+export const NO_FILTER: PeopleFilter = { tab: "all", text: "", state: "any", companyId: null };
+
+export interface PeopleGroup {
+  /** Stable across sessions: remembers which groups are closed. */
+  key: string;
+  title: string;
+  /** Named only when the list spans several companies. */
+  companyName: string | null;
+  people: Person[];
+  unread: number;
+}
+
+export function peopleOf(list: ChatList): Person[] {
+  return list.companies.flatMap((c) => {
+    const teams = new Map(c.departments.map((d) => [d.id, d.name]));
+    return c.employees.map((e) => ({ ...e, companyId: c.id, companyName: c.name, teamName: e.department_id ? (teams.get(e.department_id) ?? null) : null }));
+  });
+}
+
+export function findPerson(list: ChatList | undefined, employeeId: string | undefined): Person | null {
+  if (!list || !employeeId) return null;
+  return peopleOf(list).find((p) => p.employee_id === employeeId) ?? null;
+}
+
+/** Folds case and accents, so "lukasz" finds "Łukasz". */
+export function foldText(s: string): string {
+  return s.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").replace(/Ł/g, "L").toLowerCase().trim();
+}
+
+export function matches(p: Person, f: PeopleFilter): boolean {
+  if (f.tab === "unread" && p.unread === 0) return false;
+  if (f.companyId && p.companyId !== f.companyId) return false;
+  if (f.state === "working" && p.activity.presence !== "working") return false;
+  if (f.state === "needs_you" && p.activity.presence !== "waiting_for_you") return false;
+  const words = foldText(f.text).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const hay = foldText([p.name, p.title, p.teamName ?? "", p.companyName].join(" "));
+  return words.every((w) => hay.includes(w));
+}
+
+/** Newest conversation first; people without one keep their hiring order after them. */
+function byRecency(a: Person, b: Person): number {
+  const x = a.last_message?.created_at ?? "";
+  const y = b.last_message?.created_at ?? "";
+  return x === y ? 0 : x < y ? 1 : -1;
+}
+
+/**
+ * Teams in company order, people without a team first (usually the head of the company),
+ * former employees last. Empty groups are left out.
+ */
+export function groupPeople(list: ChatList, filter: PeopleFilter): PeopleGroup[] {
+  const people = peopleOf(list).filter((p) => matches(p, filter));
+  const many = list.companies.length > 1;
+  const groups: PeopleGroup[] = [];
+  const add = (key: string, title: string, companyName: string | null, members: Person[]) => {
+    if (members.length === 0) return;
+    groups.push({ key, title, companyName, people: [...members].sort(byRecency), unread: members.reduce((n, p) => n + p.unread, 0) });
+  };
+  const inCompany = (c: ChatCompany) => people.filter((p) => p.companyId === c.id && !p.retired);
+  for (const c of list.companies) {
+    const mine = inCompany(c);
+    const known = new Set(c.departments.map((d) => d.id));
+    add(`${c.id}:none`, c.name, null, mine.filter((p) => !p.department_id || !known.has(p.department_id)));
+    for (const d of c.departments) add(`${c.id}:${d.id}`, d.name, many ? c.name : null, mine.filter((p) => p.department_id === d.id));
+  }
+  add("former", t("chat.formerEmployees"), null, people.filter((p) => p.retired));
+  return groups;
+}
+
+/** How many conversations have something unread (not how many messages). */
+export function unreadChats(list: ChatList | undefined): number {
+  return list ? peopleOf(list).filter((p) => p.unread > 0).length : 0;
+}
+
+const dayIndex = (d: Date) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+/** Whole calendar days between two moments on this computer's clock. */
+export const daysBetween = (then: Date, now: Date) => dayIndex(now) - dayIndex(then);
+
+/** Time today, "Yesterday", the weekday within a week, then the date. */
+export function rowTime(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) return "";
+  const days = daysBetween(then, now);
+  if (days <= 0) return formatClock(iso);
+  if (days === 1) return formatRelativeDay(1);
+  if (days < 7) return formatDate(then, { weekday: "short" });
+  return formatDate(then, then.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { dateStyle: "short" });
+}
+
+/** Message text on one line, without Markdown marks. Shown as plain text, never as markup. */
+export function plainPreview(text: string): string {
+  return text
+    .replace(/```[^\n]*\n?/g, " ")
+    .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__|~~|`)/g, "")
+    // Tables: the rule under the header goes, the cells stay.
+    .replace(/^\s*\|?(?:\s*:?-{3,}:?\s*\|)+(?:\s*:?-{3,}:?)?\s*$/gm, " ")
+    .replace(/\|/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function previewText(last: ChatLastMessage | null): string {
+  if (!last) return t("chat.noMessages");
+  const text = plainPreview(last.preview);
+  return last.author.type === "owner" ? t("chat.youSaid", { text }) : text;
+}
+
+export function presenceText(a: ChatActivity): string {
+  return t(`chat.presence.${a.presence}`);
+}

@@ -18,6 +18,7 @@ export default {
   "why.issues": "Issues, solo lectura: para iniciar una automatización con una incidencia o etiqueta nueva.",
   "right.issues": "Iniciar automatizaciones desde incidencias",
   "fix.issues": "Falta: pon Issues en «Read-only»",
+  pick: "Elige uno de los tuyos:",
   "why.not": "No se pide: ajustes, secretos ni cambiar los archivos de workflow de GitHub.",
   step2: "2. Pégalo aquí",
   token: "Token",

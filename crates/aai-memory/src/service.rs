@@ -11,7 +11,10 @@ use crate::model::{
     ListFilter, Memory, MemoryCursor, MemoryId, MemoryPatch, MemoryVersion, NewMemory, Page, Scope,
     Source, normalise_tags,
 };
-use crate::policy::{Candidate, StoreDecision, find_secret, should_store_with};
+use crate::policy::{
+    Candidate, RejectReason, StoreDecision, find_secret, find_secret_in_tags, redact_probable,
+    should_store_with,
+};
 use crate::store::{Filter, Store};
 use crate::text;
 use aai_core::EventBus;
@@ -136,7 +139,8 @@ impl MemoryService {
     ///
     /// 1. The storage policy runs first: empty, trivial, chatty or oversized
     ///    content and anything resembling a credential is refused with
-    ///    [`MemoryError::Rejected`].
+    ///    [`MemoryError::Rejected`]. A value that is only probably secret is
+    ///    stored as `[redacted]`.
     /// 2. The candidate is compared with the live memories of the same scope
     ///    and kind: exactly (hash of the normalised content) and approximately
     ///    (token-set Jaccard, plus embedding cosine when vectors exist).
@@ -178,6 +182,10 @@ impl MemoryService {
         check_unit("importance", importance)?;
         check_unit("confidence", confidence)?;
         check_source(&source)?;
+        check_tags(&tags)?;
+        let title = redact_probable(&title);
+        let content = redact_probable(&content);
+        let source = redact_source(source);
         let tags = normalise_tags(tags);
 
         let vector = self.embed_text(&embedding_text(&title, &content)).await;
@@ -386,10 +394,26 @@ pub(crate) fn check_source(source: &Source) -> MemoryResult<()> {
         .flatten()
     {
         if let Some(what) = find_secret(text) {
-            return Err(MemoryError::Rejected(
-                crate::policy::RejectReason::ContainsSecret(what.to_string()),
-            ));
+            return Err(MemoryError::Rejected(RejectReason::ContainsSecret(
+                what.to_string(),
+            )));
         }
     }
     Ok(())
+}
+
+/// Tags must be free of credentials, like everything else that is stored.
+pub(crate) fn check_tags(tags: &[String]) -> MemoryResult<()> {
+    match find_secret_in_tags(tags) {
+        Some(what) => Err(MemoryError::Rejected(RejectReason::ContainsSecret(
+            what.to_string(),
+        ))),
+        None => Ok(()),
+    }
+}
+
+pub(crate) fn redact_source(mut source: Source) -> Source {
+    source.reference = redact_probable(&source.reference);
+    source.quote = source.quote.map(|q| redact_probable(&q));
+    source
 }

@@ -12,7 +12,7 @@ pub mod gate;
 #[cfg(test)]
 mod gate_tests;
 pub mod install;
-mod path_refresh;
+pub(crate) mod path_refresh;
 
 use crate::AppCore;
 use aai_core::id::CompanyId;

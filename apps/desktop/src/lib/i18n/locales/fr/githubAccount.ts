@@ -18,6 +18,7 @@ export default {
   "why.issues": "Issues, lecture seule : pour lancer une automatisation à partir d’un nouveau ticket ou d’une étiquette.",
   "right.issues": "Lancer des automatisations depuis les tickets",
   "fix.issues": "Manquant : réglez Issues sur « Read-only »",
+  pick: "Choisissez l’un des vôtres :",
   "why.not": "Non demandé : les réglages, les secrets et la modification des fichiers de workflow de GitHub.",
   step2: "2. Collez-le ici",
   token: "Jeton",

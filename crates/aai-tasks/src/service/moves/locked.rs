@@ -176,6 +176,13 @@ impl TaskService {
                     refusal.unverified_criteria = unverified;
                     return Ok(MoveOutcome::Refused(refusal));
                 }
+                Err(e @ TaskError::PullRequestNotMerged { .. }) => {
+                    return Ok(MoveOutcome::Refused(refuse(
+                        MoveRefusalKind::PullRequestNotMerged,
+                        Some(to),
+                        format!("\"{}\" cannot be completed yet: {e}.", task.title),
+                    )));
+                }
                 Err(TaskError::OpenSubtasks { open, .. }) => {
                     let open_subtasks: Vec<TaskSummary> = self
                         .load_tasks(open)

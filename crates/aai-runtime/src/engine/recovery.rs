@@ -44,6 +44,7 @@ impl Engine {
         let uncertain = self.store.mark_started_uncertain(run.id).await?;
         run.status = AgentStatus::Recovering;
         run.state.status_reason = Some("interrupted; resuming from the last checkpoint".into());
+        run.state.stop_cause = None;
         let mut act = Activation::default();
         self.write_handover(run, HandoverReason::Interrupted, &mut act)
             .await?;

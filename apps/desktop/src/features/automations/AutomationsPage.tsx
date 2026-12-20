@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
+import { CalendarClock, GitBranch, History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Segmented, Skeleton, Switch } from "@/components/ui";
+import { GitHubTriggerDialog } from "@/features/github-triggers/GitHubTriggerDialog";
+import { GitHubTriggerStatus } from "@/features/github-triggers/GitHubTriggerStatus";
 import { automationsApi, type AutomationView } from "@/lib/api-automations";
 import { runCountsText } from "@/lib/automations";
 import { queryKeys } from "@/lib/events";
@@ -14,6 +16,7 @@ import { HeldRuns } from "./HeldRuns";
 import { RunHistory } from "./RunHistory";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 import { HookDialog } from "./HookDialog";
+import { RunOptionsDialog } from "./RunOptionsDialog";
 import { TemplateDialog } from "./TemplateDialog";
 
 export function AutomationsPage() {
@@ -22,6 +25,7 @@ export function AutomationsPage() {
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [hooking, setHooking] = useState(false);
+  const [fromGitHub, setFromGitHub] = useState(false);
   const [history, setHistory] = useState<AutomationView | null>(null);
   const [tab, setTab] = useState<"list" | "calendar">("list");
 
@@ -37,6 +41,9 @@ export function AutomationsPage() {
           </Button>
           <Button icon={Zap} onClick={() => setHooking(true)}>
             {t("automationHooks.newOnEvent")}
+          </Button>
+          <Button icon={GitBranch} onClick={() => setFromGitHub(true)}>
+            {t("githubTriggers.open")}
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
             {t("automations.newFromStarter")}
@@ -83,6 +90,7 @@ export function AutomationsPage() {
       <RunHistory workflowId={history?.workflow.id ?? null} workflowName={history?.workflow.name ?? null} onShowAll={() => setHistory(null)} />
       <TemplateDialog open={creating} onClose={() => setCreating(false)} />
       <HookDialog open={hooking} onClose={() => setHooking(false)} />
+      <GitHubTriggerDialog open={fromGitHub} onClose={() => setFromGitHub(false)} />
     </Page>
   );
 }
@@ -91,6 +99,8 @@ function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: (
   const client = useQueryClient();
   const wf = view.workflow;
   const [deleting, setDeleting] = useState(false);
+  const [timing, setTiming] = useState(false);
+  const after = view.run_after;
   const runnable = view.availability.unavailable.length === 0;
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.automations });
 
@@ -130,7 +140,9 @@ function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: (
       <span>
         <strong>{wf.name}</strong> {view.company_name ? <Badge>{view.company_name}</Badge> : <Badge>{t("automations.noCompany")}</Badge>}
         <br />
-        <span className="muted">{view.trigger}</span>
+        {after?.state !== "deleted" && <span className="muted">{after ? t("automationTiming.runsAfter", { name: after.name ?? "" }) : view.trigger}</span>}
+        {after?.state === "deleted" && <span className="tone-warn">{t("automationTiming.sourceDeleted")}</span>}
+        {after?.state === "off" && <span className="tone-warn"> · {t("automationTiming.sourceOff")}</span>}
         {view.next_run_at && <span className="faint"> · {t("automations.next", { time: formatDateTime(view.next_run_at) })}</span>}
         <br />
         <span className="faint">
@@ -143,21 +155,24 @@ function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: (
             {u.step}: {u.reason}
           </span>
         ))}
-        {view.availability.trigger_note && (
+        {!after && view.availability.trigger_note && (
           <>
             <br />
             <span className="muted">{view.availability.trigger_note}</span>
           </>
         )}
+        <GitHubTriggerStatus workflowId={wf.id} enabled={wf.enabled} />
       </span>
       <span className="row-actions">
         <Switch label={t("automations.switchOn", { name: wf.name })} compact checked={wf.enabled} disabled={toggle.isPending || (!wf.enabled && !runnable)} onChange={(on) => toggle.mutate(on)} />
         <Button size="sm" icon={Play} busy={run.isPending} disabled={!runnable || !wf.enabled} onClick={() => run.mutate()} title={wf.enabled ? undefined : t("automations.switchOnFirst")}>
           {t("automations.runNow")}
         </Button>
+        <IconButton icon={CalendarClock} label={t("automationTiming.open")} onClick={() => setTiming(true)} />
         <IconButton icon={History} label={t("automations.showRuns")} onClick={onHistory} />
         <IconButton icon={Trash2} label={t("automations.deleteAutomation")} onClick={() => setDeleting(true)} />
       </span>
+      {timing && <RunOptionsDialog view={view} onClose={() => setTiming(false)} />}
       <ConfirmDialog open={deleting} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate()} title={t("automations.deleteTitle", { name: wf.name })} confirmLabel={t("automations.deleteAutomation")} danger busy={remove.isPending}>
         <p>{t("automations.deleteBody")}</p>
       </ConfirmDialog>

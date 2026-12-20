@@ -237,5 +237,5 @@ export default {
   "adapter.notFound": "Den här anslutningen finns inte längre. Ladda om sidan.",
   "adapter.noVendorApp": "AmericanAI känner inte till den här leverantörens app.",
   "adapter.modelNotFound": "Modellen {model} finns inte listad för det här kontot.",
-  "adapter.paidTestNotSent": "Inte skickat: den här leverantören tar betalt för testet (en begäran med 1 token). Kör det under fliken Agenter, som frågar dig först.",
+  "adapter.paidTestNotSent": "Inte skickat: den här leverantören tar betalt för testet (en begäran med 1 token). Kör det under AI-konton, som frågar dig först.",
 };

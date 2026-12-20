@@ -262,7 +262,10 @@ impl AppCore {
         if model_id.is_empty() {
             return Err(CoreError::Invalid("a model must be chosen".into()));
         }
-        let (mut cancel_rx, _guard) = self.turns.register(&req.request_id, conv_id)?;
+        let (mut cancel_rx, _guard) = {
+            let _not_compacting = self.work.starts.read().await;
+            self.turns.register(&req.request_id, conv_id)?
+        };
 
         let user_message = match &req.text {
             Some(text) => {

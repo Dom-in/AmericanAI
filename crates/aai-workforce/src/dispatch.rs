@@ -18,8 +18,8 @@ use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_runtime::{AgentIdentity, AgentStatus, Engine, ModelNeeds, Run, StartRun};
 use aai_tasks::{
-    Actor, FailureCategory, FailureInfo, Origin, Task, TaskResult, TaskService, TaskStatus,
-    Transition,
+    Actor, FailureCategory, FailureInfo, Origin, Task, TaskError, TaskResult, TaskService,
+    TaskStatus, Transition,
 };
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -281,7 +281,21 @@ impl Dispatcher {
                     ..task.result.clone().unwrap_or_default()
                 };
                 if task.spec.acceptance_criteria.is_empty() {
-                    Ok(self.tasks.complete(task_id, result).await?.task)
+                    match self
+                        .tasks
+                        .complete_or_await_merge(task_id, result.clone())
+                        .await
+                    {
+                        Ok(done) => Ok(done.into_task()),
+                        // Closed without merging: a person has to decide.
+                        Err(e @ TaskError::PullRequestNotMerged { .. }) => {
+                            self.tasks.record_result(task_id, result).await?;
+                            let t = Transition::to(TaskStatus::Reviewing)
+                                .with_reason(format!("Work finished, but {e}"));
+                            Ok(self.tasks.transition(task_id, t).await?.task)
+                        }
+                        Err(e) => Err(e.into()),
+                    }
                 } else {
                     // The agent's own report is not verification.
                     self.tasks.record_result(task_id, result).await?;

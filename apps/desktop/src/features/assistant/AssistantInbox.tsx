@@ -231,7 +231,7 @@ export function ReviewCompany({ companies }: { companies: InboxCompany[] }) {
   const chosen = company || companies[0]!.id;
   return (
     <div className="assistant-card-actions">
-      <select aria-label={t("assistant.reviewCompanyLabel")} value={chosen} onChange={(e) => setCompany(e.target.value)} disabled={review.isPending}>
+      <select className="select" aria-label={t("assistant.reviewCompanyLabel")} value={chosen} onChange={(e) => setCompany(e.target.value)} disabled={review.isPending}>
         {companies.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}

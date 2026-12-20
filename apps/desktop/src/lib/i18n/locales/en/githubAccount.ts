@@ -18,6 +18,7 @@ export default {
   "why.issues": "Issues, read only: to start an automation from a new issue or label.",
   "right.issues": "Start automations from issues",
   "fix.issues": "Missing: set Issues to “Read-only”",
+  pick: "Pick one of yours:",
   "why.not": "Not asked for: settings, secrets, and changing GitHub’s own workflow files.",
   step2: "2. Paste it here",
   token: "Token",

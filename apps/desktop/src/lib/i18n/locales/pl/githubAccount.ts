@@ -18,6 +18,7 @@ export default {
   "why.issues": "Issues, tylko odczyt: aby uruchamiać automatyzację po nowym zgłoszeniu lub etykiecie.",
   "right.issues": "Uruchamianie automatyzacji po zgłoszeniach",
   "fix.issues": "Brak: ustaw Issues na „Read-only”",
+  pick: "Wybierz jedno ze swoich:",
   "why.not": "O to nie prosimy: ustawienia, sekrety i zmiany plików workflow GitHuba.",
   step2: "2. Wklej go tutaj",
   token: "Token",

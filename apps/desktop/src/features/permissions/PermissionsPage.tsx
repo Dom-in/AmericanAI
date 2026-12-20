@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Ban } from "lucide-react";
 import { useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { LoadProblem } from "@/components/LoadProblem";
 import { Button, EmptyState, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { CompanyGate, CompanyPicker } from "@/components/work";
@@ -11,12 +12,12 @@ import { t, tr } from "@/lib/i18n";
 import { ForbidStandingDialog } from "./ForbidStandingDialog";
 import { GrantsPanel } from "./GrantsPanel";
 import { GuardPanel } from "./GuardPanel";
-
+import "./permissions.css";
 
 /** What AI employees may do without asking each time, and what nobody can ever allow. */
 export function PermissionsPage() {
   return (
-    <Page wide title={t("permissions.title")} description={t("permissions.description")} actions={<CompanyPicker />}>
+    <Page title={t("permissions.title")} description={t("permissions.description")} actions={<CompanyPicker />}>
       <CompanyGate>
         {(companyId) => (
           <>
@@ -25,8 +26,10 @@ export function PermissionsPage() {
           </>
         )}
       </CompanyGate>
-      <GuardPanel />
       <HardRefusedPanel />
+      <Disclosure title={t("guard.title")} summary={t("companyScreens.guardHint")}>
+        <GuardPanel />
+      </Disclosure>
     </Page>
   );
 }
@@ -78,11 +81,10 @@ function HardRefusedPanel() {
       ) : (
         <ul className="plain-list">
           {list.data.map((r) => (
-            <li key={r.id} className="row-actions">
+            <li key={r.id} className="refused-row">
               <Ban size={14} aria-hidden />
               {/* Translated by id; a refusal this build does not know keeps the backend's English. */}
-              <span>{tr(`permissions.refused.${r.id}`, r.description)}</span>
-              <span className="faint mono">{r.id}</span>
+              <span title={r.id}>{tr(`permissions.refused.${r.id}`, r.description)}</span>
             </li>
           ))}
         </ul>

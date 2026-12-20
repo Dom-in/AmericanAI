@@ -26,7 +26,7 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
   useT();
   const client = useQueryClient();
   const companies = useCompanies();
-  const [companyId, setCompanyId] = useState("");
+  const [picked, setPicked] = useState("");
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extensions });
   const add = useMutation({
     mutationFn: () => agentMarketApi.addToCompany(target.key, companyId),
@@ -48,6 +48,8 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
   const list = companies.data ?? [];
   const already = list.filter((c) => target.addedTo.includes(c.id));
   const open = list.filter((c) => !target.addedTo.includes(c.id));
+  // One company left to choose from: choose it.
+  const companyId = picked || (open.length === 1 ? open[0]!.id : "");
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (companyId) add.mutate();
@@ -75,7 +77,7 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
         {open.length > 0 && (
           <Field label={t("marketplaceAgents.forCompany")}>
             {(p) => (
-              <select className="input" value={companyId} onChange={(e) => setCompanyId(e.target.value)} {...p}>
+              <select className="input" value={companyId} onChange={(e) => setPicked(e.target.value)} {...p}>
                 <option value="">{t("marketplaceAgents.pickCompany")}</option>
                 {open.map((c) => (
                   <option key={c.id} value={c.id}>

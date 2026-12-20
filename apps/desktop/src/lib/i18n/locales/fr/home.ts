@@ -58,4 +58,11 @@ export default {
   doneToday: "Terminé aujourd'hui",
   doneLoadFailed: "Impossible de charger les tâches terminées",
   noneDoneToday: "Aucune tâche n'a été terminée aujourd'hui.",
+  workingNow: "En cours",
+  startFromTasks: "Lancez le travail depuis Tâches.",
+  nSteps: {"one": "{count} étape", "other": "{count} étapes"},
+  gatewayAccounts: "Comptes IA activés : {count}",
+  gatewayModels: "modèles disponibles : {count}",
+  noCompanyTitle: "Créez votre première entreprise",
+  noCompanyBody: "Une entreprise regroupe vos employés IA et leur travail. Une fois créée, ce qui vous attend et qui travaille s’affichent ici.",
 };

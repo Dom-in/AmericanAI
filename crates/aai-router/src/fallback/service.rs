@@ -162,7 +162,13 @@ impl Router {
         request: &RoutingRequest,
         exclude: &[ModelRef],
     ) -> Result<FallbackDecision, RouterError> {
-        let routed = self.routed_selection(request, false).await?;
+        let mut request = request.clone();
+        let accounts = self.gateway().accounts().await?;
+        request
+            .preferences
+            .named_accounts
+            .extend(accounts.iter().filter(|a| chain.names(a)).map(|a| a.id));
+        let routed = self.routed_selection(&request, false).await?;
         let mut candidates = routed.selection.candidates;
         let mut exclusions = routed.selection.exclusions;
         let mut refused: HashMap<ModelRef, Vec<String>> = HashMap::new();

@@ -23,7 +23,7 @@ export default {
   goodToKnow: "Bra att veta",
   source: "Källa",
   acknowledge: "Jag har läst gränserna och hur mina data används",
-  pasteLead: "Kopiera nyckeln från {name} och klistra in den här. Den läggs till på fliken Agenter som en ny anslutning.",
+  pasteLead: "Kopiera nyckeln från {name} och klistra in den här. Den läggs till under AI-konton som en ny anslutning.",
   keyLabel: "API-nyckel för {name}",
   keyHint: "Skickas en gång till operativsystemets lagring för inloggningsuppgifter. Du kommer inte att se den igen.",
   connected: "{name} är ansluten med din gratis nyckel.",

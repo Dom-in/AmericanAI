@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "AmericanAI",
         "width": 1360,
         "height": 860,
@@ -26,7 +27,8 @@
     ],
     "security": {
       "capabilities": [
-        "default"
+        "default",
+        "recovery"
       ],
       "csp": {
         "default-src": "'self'",
@@ -80,7 +82,8 @@
       }
     },
     "createUpdaterArtifacts": false,
-    "copyright": "Copyright (c) AmericanAI"
+    "copyright": "Copyright (c) 2026 Dom-in. Licensed under AGPL-3.0-only.",
+    "license": "AGPL-3.0-only"
   },
   "plugins": {
     "updater": {

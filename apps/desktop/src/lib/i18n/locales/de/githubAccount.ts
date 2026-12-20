@@ -18,6 +18,7 @@ export default {
   "why.issues": "Issues, nur Lesen: um eine Automatisierung durch ein neues Issue oder Label zu starten.",
   "right.issues": "Automatisierungen durch Issues starten",
   "fix.issues": "Fehlt: Issues auf „Read-only“ stellen",
+  pick: "Wählen Sie eines Ihrer Repositorys:",
   "why.not": "Nicht verlangt: Einstellungen, Geheimnisse und Änderungen an GitHubs Workflow-Dateien.",
   step2: "2. Hier einfügen",
   token: "Token",

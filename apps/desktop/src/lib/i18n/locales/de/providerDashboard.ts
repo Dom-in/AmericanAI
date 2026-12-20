@@ -237,5 +237,5 @@ export default {
   "adapter.notFound": "Diese Verbindung gibt es nicht mehr. Laden Sie die Seite neu.",
   "adapter.noVendorApp": "Die App dieses Anbieters ist AmericanAI nicht bekannt.",
   "adapter.modelNotFound": "Modell {model} ist für dieses Konto nicht gelistet.",
-  "adapter.paidTestNotSent": "Nicht gesendet: Dieser Anbieter berechnet den Test (eine Anfrage mit 1 Token). Führen Sie ihn im Tab Agenten aus, der vorher nachfragt.",
+  "adapter.paidTestNotSent": "Nicht gesendet: Dieser Anbieter berechnet den Test (eine Anfrage mit 1 Token). Führen Sie ihn unter „KI-Konten“ aus, der vorher nachfragt.",
 };

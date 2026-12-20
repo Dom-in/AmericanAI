@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub enum NotifyKind {
     // Waiting on the owner.
     ToolApproval,
+    /// An automation run is held at a step until the owner answers.
+    AutomationApproval,
     PlanDecision,
     Review,
     AssistantProposal,
@@ -55,8 +57,9 @@ pub enum KindClass {
 }
 
 impl NotifyKind {
-    pub const ALL: [NotifyKind; 22] = [
+    pub const ALL: [NotifyKind; 23] = [
         Self::ToolApproval,
+        Self::AutomationApproval,
         Self::PlanDecision,
         Self::Review,
         Self::AssistantProposal,
@@ -83,9 +86,8 @@ impl NotifyKind {
     pub fn class(self) -> KindClass {
         use NotifyKind::*;
         match self {
-            ToolApproval | PlanDecision | Review | AssistantProposal | InboxMessage => {
-                KindClass::WaitingOnYou
-            }
+            ToolApproval | AutomationApproval | PlanDecision | Review | AssistantProposal
+            | InboxMessage => KindClass::WaitingOnYou,
             RunFailed | RunBlocked | RunStalled | TaskFailed | TaskBlocked | BudgetIncident
             | MissingTool | UsageLimit | AccountProblem => KindClass::Problem,
             EmergencyStop | AllAccountsAuthFailed => KindClass::Critical,
@@ -102,11 +104,29 @@ impl NotifyKind {
         self.class() == KindClass::Chatty
     }
 
+    /// The owner has to decide or answer before work goes on: a held tool
+    /// call, a plan awaiting approval or answers (clarifications), a message
+    /// addressed to the owner. These are the items stale reminders cover.
+    pub fn needs_decision(self) -> bool {
+        matches!(
+            self,
+            Self::ToolApproval | Self::PlanDecision | Self::InboxMessage
+        )
+    }
+
+    /// Always notified at once, whatever the focus mode: decisions, budget
+    /// stops and critical items (the emergency stop and its failures, every
+    /// account failing to sign in). Everything else may be batched.
+    pub fn is_urgent(self) -> bool {
+        self.needs_decision() || self.is_critical() || self == Self::BudgetIncident
+    }
+
     /// The fixed title of a single-item toast.
     pub fn label(self) -> &'static str {
         use NotifyKind::*;
         match self {
             ToolApproval => "Approval needed",
+            AutomationApproval => "Automation needs your answer",
             PlanDecision => "Plan needs a decision",
             Review => "Work ready for review",
             AssistantProposal => "Assistant proposal",
@@ -136,6 +156,7 @@ impl NotifyKind {
         use NotifyKind::*;
         match self {
             ToolApproval => "approvals waiting",
+            AutomationApproval => "automations waiting for you",
             PlanDecision => "plans need a decision",
             Review => "reviews waiting",
             AssistantProposal => "assistant proposals",
@@ -165,6 +186,7 @@ impl NotifyKind {
         use NotifyKind::*;
         match self {
             ToolApproval => "approval waiting",
+            AutomationApproval => "automation waiting for you",
             PlanDecision => "plan needs a decision",
             Review => "review waiting",
             AssistantProposal => "assistant proposal",
@@ -239,6 +261,7 @@ impl NotifyKind {
         use NotifyKind::*;
         Some(match kind {
             "tool_approval" => ToolApproval,
+            "automation_approval" => AutomationApproval,
             "plan_decision" => PlanDecision,
             "assistant_proposal" => AssistantProposal,
             "inbox_message" => InboxMessage,

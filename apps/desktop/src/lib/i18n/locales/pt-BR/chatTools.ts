@@ -1,0 +1,15 @@
+export default {
+  quote: "Citar",
+  quoteMessage: "Citar esta mensagem",
+  replyingTo: "Resposta para {name}",
+  removeQuote: "Remover a citação",
+  quoted: "Citação:",
+  openQuoted: "Ir para a mensagem citada",
+  pin: "Fixar {name} no topo",
+  unpin: "Desafixar {name}",
+  pinFailed: "A fixação não foi alterada",
+  markUnread: "Marcar como não lida",
+  unreadFromHere: "Marcar como não lida a partir daqui",
+  markedUnread: "Marcada como não lida",
+  markUnreadFailed: "Não foi possível marcar como não lida",
+};

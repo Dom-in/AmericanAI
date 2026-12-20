@@ -57,6 +57,7 @@
 //!   they are announced; a lost bus event never loses a run.
 
 pub mod action;
+pub mod after;
 pub mod clock;
 pub mod condition;
 pub mod cost_check;
@@ -101,8 +102,8 @@ pub use precheck::{CheckOutput, CheckProbe, NoProbes, PreCheck, ProbeContext, Pr
 pub use schedule::{MissedRunPolicy, Schedule, ScheduleSpec, Weekday};
 pub use service::{
     AutomationService, AutomationServiceBuilder, EngineConfig, EventDispatch, PendingApproval,
-    RecoveryReport, RunDetail, Signal, SkipReason, TickReport, TriggerOutcome, UpcomingRun,
-    VerificationDecision,
+    RecoveryReport, RunDetail, RunOptions, Signal, SkipReason, TickReport, TriggerOutcome,
+    UpcomingRun, VerificationDecision,
 };
 pub use store::{Page, RunFilter, WorkflowFilter, WorkflowStats};
 pub use templates::WorkflowTemplate;

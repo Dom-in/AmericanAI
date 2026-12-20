@@ -1,0 +1,24 @@
+/* Review comments on pull requests: the per-PR list under the settings. */
+.prc-empty {
+  margin-top: var(--s4);
+}
+.prc-list {
+  margin: var(--s4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.prc-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--border);
+}
+.prc-name {
+  font-weight: 600;
+}
+.prc-error {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}

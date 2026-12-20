@@ -71,8 +71,18 @@ export function CapDialog({ companyId, cap, onClose }: { companyId: string; cap:
         </Field>
         {!fixed && (
           <>
-            <Segmented label={t("budgets.col.period")} value={period} onChange={setPeriod} options={[{ value: "daily", label: t("budgets.period.daily") }, { value: "monthly", label: t("budgets.period.monthly") }]} />
-            <Segmented label={t("budgets.metricLabel")} value={metric} onChange={setMetric} options={[{ value: "money", label: t("budgets.metric.money") }, { value: "tokens", label: t("budgets.metric.tokens") }]} />
+            <div className="field">
+              <span className="field-label" aria-hidden>
+                {t("budgets.col.period")}
+              </span>
+              <Segmented label={t("budgets.col.period")} value={period} onChange={setPeriod} options={[{ value: "daily", label: t("budgets.period.daily") }, { value: "monthly", label: t("budgets.period.monthly") }]} />
+            </div>
+            <div className="field">
+              <span className="field-label" aria-hidden>
+                {t("budgets.metricLabel")}
+              </span>
+              <Segmented label={t("budgets.metricLabel")} value={metric} onChange={setMetric} options={[{ value: "money", label: t("budgets.metric.money") }, { value: "tokens", label: t("budgets.metric.tokens") }]} />
+            </div>
           </>
         )}
         <Field label={metric === "money" ? t("budgets.amountUsd") : t("budgets.amountTokens")} hint={metric === "money" ? t("budgets.amountUsdHint") : t("budgets.amountTokensHint")} error={touched && !parsed.ok ? parsed.problem : null}>

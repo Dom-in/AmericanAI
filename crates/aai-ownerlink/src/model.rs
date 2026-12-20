@@ -108,6 +108,11 @@ pub struct ApprovalNotice {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Notice {
     Approval(ApprovalNotice),
+    /// An approval the owner was told about before and that still waits.
+    Reminder {
+        approval: ApprovalNotice,
+        waited_hours: i64,
+    },
     TaskFinished {
         title: String,
         employee: String,
@@ -125,6 +130,7 @@ impl Notice {
     pub fn kind(&self) -> &'static str {
         match self {
             Notice::Approval(_) => "approval",
+            Notice::Reminder { .. } => "reminder",
             Notice::TaskFinished { .. } => "task",
             Notice::Budget { .. } => "budget",
             Notice::Test => "test",

@@ -140,7 +140,10 @@ impl RoutedModels {
             chat,
             needs.task_kind.clone().unwrap_or_else(|| "general".into()),
         )
-        .with_preferences(policy.preferences.clone());
+        .with_preferences(ModelPreferences {
+            named_accounts: policy.fallback_order.iter().map(|e| e.account_id).collect(),
+            ..policy.preferences.clone()
+        });
         if needs.vision {
             req = req.require(Capability::Vision);
         }

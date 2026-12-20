@@ -5,7 +5,7 @@ import { Checkbox } from "./common";
 import { keepUpToDateBlocked, selectionPatch, syncHealth } from "./logic";
 import type { RepoSyncSettings, RepoSyncView, RepositoriesApi, SettingsPatch } from "./types";
 import { WorkBranchPicker } from "./WorkBranchPicker";
-import { useT } from "@/lib/i18n";
+import { plural, useT } from "@/lib/i18n";
 
 export interface RepoListProps {
   api: RepositoriesApi;
@@ -19,10 +19,6 @@ export interface RepoListProps {
   onChanged: (repositoryId: string, after: RepoSyncSettings) => void;
 }
 
-function When({ iso }: { iso: string | null }) {
-  return <span title={iso ? formatDateTime(iso) : undefined}>{formatRelative(iso)}</span>;
-}
-
 export function RepoList({ api, repos, employees, selectedId, busy, onOpen, onPatch, onChanged }: RepoListProps) {
   const t = useT();
   return (
@@ -30,15 +26,10 @@ export function RepoList({ api, repos, employees, selectedId, busy, onOpen, onPa
       <table className="table rp-list">
         <thead>
           <tr>
-            <th scope="col">{t("repositories.list.selected")}</th>
             <th scope="col">{t("repositories.list.repository")}</th>
+            <th scope="col">{t("repositories.list.selected")}</th>
             <th scope="col">{t("repositories.list.workBranch")}</th>
             <th scope="col">{t("repositories.list.keep")}</th>
-            <th scope="col">{t("repositories.list.lastChecked")}</th>
-            <th scope="col">{t("repositories.list.lastSynced")}</th>
-            <th scope="col" className="col-num">
-              {t("repositories.list.conflicts")}
-            </th>
           </tr>
         </thead>
         <tbody>
@@ -49,15 +40,34 @@ export function RepoList({ api, repos, employees, selectedId, busy, onOpen, onPa
             return (
               <tr key={r.repository_id} className={cx(r.repository_id === selectedId && "rp-row-selected", !r.settings.selected_for_agents && "is-dim")}>
                 <td>
-                  <Checkbox checked={r.settings.selected_for_agents} disabled={rowBusy} label={t("repositories.list.selectedFor", { name: r.full_name })} hideLabel onChange={(on) => onPatch(r, selectionPatch(on, r))} />
-                </td>
-                <td>
                   <button type="button" className="link-btn rp-repo-name" aria-current={r.repository_id === selectedId ? "true" : undefined} onClick={() => onOpen(r.repository_id)}>
                     {r.full_name}
                   </button>
                   <div className="rp-sub">
                     <Status tone={health.tone}>{health.label}</Status>
+                    {r.pending_conflicts > 0 && (
+                      <Badge tone="warn" title={t("repositories.list.conflictsTitle")}>
+                        {plural("repositories.list.nConflicts", r.pending_conflicts)}
+                      </Badge>
+                    )}
                   </div>
+                  {(r.state.last_checked_at || r.state.last_synced_at) && (
+                    <div className="rp-sub faint rp-when">
+                      {r.state.last_checked_at && (
+                        <span title={formatDateTime(r.state.last_checked_at)}>
+                          {t("repositories.list.lastChecked")}: {formatRelative(r.state.last_checked_at)}
+                        </span>
+                      )}
+                      {r.state.last_synced_at && (
+                        <span title={formatDateTime(r.state.last_synced_at)}>
+                          {t("repositories.list.lastSynced")}: {formatRelative(r.state.last_synced_at)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <Checkbox checked={r.settings.selected_for_agents} disabled={rowBusy} label={t("repositories.list.selectedFor", { name: r.full_name })} hideLabel onChange={(on) => onPatch(r, selectionPatch(on, r))} />
                 </td>
                 <td>
                   <WorkBranchPicker api={api} view={r} employees={employees} disabled={rowBusy} label={t("repositories.list.workBranchOf", { name: r.full_name })} onChanged={(after) => onChanged(r.repository_id, after)} />
@@ -71,21 +81,6 @@ export function RepoList({ api, repos, employees, selectedId, busy, onOpen, onPa
                     hideLabel
                     onChange={(on) => onPatch(r, { keep_up_to_date: on })}
                   />
-                </td>
-                <td className="num">
-                  <When iso={r.state.last_checked_at} />
-                </td>
-                <td className="num">
-                  <When iso={r.state.last_synced_at} />
-                </td>
-                <td className="col-num">
-                  {r.pending_conflicts > 0 ? (
-                    <Badge tone="warn" title={t("repositories.list.conflictsTitle")}>
-                      {r.pending_conflicts}
-                    </Badge>
-                  ) : (
-                    <span className="faint">0</span>
-                  )}
                 </td>
               </tr>
             );

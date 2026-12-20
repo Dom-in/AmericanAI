@@ -1,0 +1,18 @@
+/* The employee's Memory panel. Tokens only (pnpm lint:tokens). */
+
+.memory-heading {
+  margin: 0;
+  padding: var(--s3) var(--s4) var(--s1);
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-subtle);
+}
+.memory-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.memory-intro p {
+  margin: 0;
+}

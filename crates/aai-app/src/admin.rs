@@ -9,6 +9,9 @@
 //! accounts are `account.manage`. When the change then fails, that is
 //! recorded too.
 
+mod chatgpt;
+pub use chatgpt::ChatGptSignInDone;
+
 use crate::AppCore;
 use aai_core::id::{AccountId, CompanyId, DepartmentId, EmployeeId};
 use aai_core::{CoreError, CoreResult};

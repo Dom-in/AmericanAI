@@ -1,0 +1,109 @@
+/** Server state of the chat screen. Kept fresh by the message and run events (lib/events.ts). */
+import { listen } from "@tauri-apps/api/event";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { hasBackend } from "@/lib/api";
+import { CHAT_DELTA_EVENT, chatApi, type ChatDelta, type ChatPage, type ChatReply } from "@/lib/api-chat";
+import { fallbackChainApi } from "@/lib/api-staffing";
+import { queryKeys } from "@/lib/events";
+import { t } from "@/lib/i18n";
+import { useModels } from "@/lib/queries";
+import { toast } from "@/lib/toast";
+import { joinDraft } from "./replies";
+import { drafts, withDraft } from "./stored";
+
+const PAGE = 50;
+
+export const useChatList = () => useQuery({ queryKey: queryKeys.teamChatList, queryFn: chatApi.list, enabled: hasBackend() });
+
+/** The conversation, newest page first; older pages load on request. */
+export const useChatPages = (employeeId: string) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.teamChatPage(employeeId),
+    queryFn: ({ pageParam }) => chatApi.page(employeeId, { before: pageParam ?? undefined, limit: PAGE }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: ChatPage) => (last.has_more ? (last.messages[0]?.id ?? null) : null),
+    enabled: hasBackend(),
+  });
+
+/**
+ * The text of an answer while it is written. `fresh`: the page was read after this screen
+ * opened. Before that its text may be old and have a gap, so nothing is shown yet.
+ */
+export function useLiveText(employeeId: string, reply: ChatReply, fresh: boolean): string {
+  const [heard, setHeard] = useState({ id: reply.id, text: "" });
+  useEffect(() => {
+    if (!hasBackend()) return;
+    let gone = false;
+    let off: (() => void) | undefined;
+    listen<ChatDelta>(CHAT_DELTA_EVENT, ({ payload: d }) => {
+      if (d.employee_id === employeeId && d.reply_id === reply.id) setHeard((h) => ({ id: d.reply_id, text: (h.id === d.reply_id ? h.text : "") + d.text }));
+    })
+      .then((stop) => (gone ? stop() : (off = stop)))
+      .catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, [employeeId, reply.id]);
+  return fresh ? joinDraft(reply.draft ?? "", heard.id === reply.id ? heard.text : "") : "";
+}
+
+export interface Outgoing {
+  key: number;
+  text: string;
+  error: Error | null;
+}
+
+let outgoingKey = 0;
+/** Messages on their way, shown at once. A failed one stays until it is sent again or put back. */
+export function useSendMessage(employeeId: string) {
+  const client = useQueryClient();
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
+  const post = useMutation({ mutationFn: (text: string) => chatApi.post(employeeId, text) });
+  const { mutateAsync } = post;
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  const drop = useCallback((key: number) => setOutgoing((all) => all.filter((o) => o.key !== key)), []);
+  const send = useCallback(
+    async (text: string) => {
+      const key = ++outgoingKey;
+      setOutgoing((all) => [...all, { key, text, error: null }]);
+      try {
+        await mutateAsync(text);
+        // The sent bubble is replaced by the stored message, not shown twice or missing in between.
+        await client.invalidateQueries({ queryKey: queryKeys.teamChat });
+        drop(key);
+      } catch (e) {
+        const error = e instanceof Error ? e : new Error(String(e));
+        if (open.current) setOutgoing((all) => all.map((o) => (o.key === key ? { ...o, error } : o)));
+        else {
+          // The owner has moved to another conversation: the text goes back to this one's message box.
+          drafts.set((d) => withDraft(d, employeeId, [text, d[employeeId]].filter(Boolean).join("\n\n")));
+          toast("error", t("chat.notSentDraftKept"), error.message);
+        }
+      }
+    },
+    [client, drop, employeeId, mutateAsync],
+  );
+  return { outgoing, send, drop };
+}
+
+/**
+ * The model this employee tries first, from their saved fallback chain. `null` while it is not
+ * known; "automatic" when no chain is saved and the app picks a model for each request.
+ */
+export function useFirstModel(employeeId: string): { name: string } | "automatic" | null {
+  const chain = useQuery({ queryKey: [...queryKeys.staffing, "chain", employeeId], queryFn: () => fallbackChainApi.getChain(employeeId), enabled: hasBackend() });
+  const models = useModels();
+  if (!chain.data) return null;
+  const first = chain.data.chain?.steps.find((s) => s.type === "try");
+  if (!first) return "automatic";
+  const id = first.target.model_id;
+  return { name: models.data?.find((m) => m.info.model_id === id)?.info.display_name ?? id };
+}

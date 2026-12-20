@@ -1,6 +1,7 @@
 import { CircleAlert, Download, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui";
+import { HelperUpdateBanner } from "@/features/helper-apps/HelperUpdateBanner";
 import { formatBytes } from "@/lib/format";
 import { t, useT } from "@/lib/i18n";
 import { bannerPhase, updateOf, type Phase, type UpdateState } from "./machine";
@@ -24,6 +25,7 @@ export function UpdateBanner() {
   return (
     <>
       <UpdateBannerView state={state} now={Date.now()} onWhatsNew={() => setNotesOpen(true)} />
+      <HelperUpdateBanner hidden={(bannerPhase(state, Date.now())?.kind ?? "idle") !== "idle"} />
       <WhatsNewDialog
         open={notesOpen && !!update}
         update={update}

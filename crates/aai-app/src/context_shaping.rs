@@ -6,7 +6,8 @@
 //!    one `tools_fetch_output` call away (the full output stays in the run
 //!    store);
 //! 2. history over budget is compacted into one fenced summary (the stored
-//!    transcript is never changed);
+//!    transcript is never changed), and so is everything before the point
+//!    where the owner pressed "Compact now";
 //! 3. a repeated tool result identical to an earlier one becomes a short
 //!    "unchanged since turn N" note;
 //! 4. only the tools the run is using are sent, with `tools_more` to load
@@ -18,15 +19,15 @@
 
 use aai_context::{
     CacheCapability, CacheInput, ContextPolicy, DigestSummariser, Entry, EntryKind,
-    FETCH_TOOL_NAME, HeuristicCounter, MORE_TOOL_NAME, ReadOutcome, ReadTracker, ToolEntry,
-    ToolNeeds, compact, fetch_slice, plan_cache, resolve_more_request, select_tools,
-    shape_tool_output, step_caps, truncate_output,
+    FETCH_TOOL_NAME, HeuristicCounter, MORE_TOOL_NAME, ReadOutcome, ReadTracker, TokenCounter,
+    ToolEntry, ToolNeeds, compact_through, compaction_boundary, fetch_slice, plan_cache,
+    resolve_more_request, select_tools, shape_tool_output, step_caps, truncate_output,
 };
 use aai_core::id::RunId;
 use aai_gateway::{
     ChatRequest, ContentPart, Message, ModelInfo, Role, ToolSpec, anthropic_min_cache_tokens,
 };
-use aai_runtime::{RequestShaper, Run, trailing_progress};
+use aai_runtime::{CompactionOffer, RequestShaper, Run, trailing_progress};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -37,6 +38,11 @@ const ALWAYS: [&str; 3] = ["record_progress", "report_blocker", FETCH_TOOL_NAME]
 const MIN_DEDUPE_BYTES: usize = 512;
 /// How many distinct recently used tools count as the run's working set.
 const RECENT_TOOLS: usize = 12;
+
+/// "Compact now" is offered when it frees at least this many estimated
+/// tokens. Less is not worth it: a changed history also loses the provider's
+/// prompt cache once.
+const MIN_FREED: u32 = 500;
 
 /// Settings key of the owner's [`ContextPolicy`] (every field defaulted).
 pub const SETTING_CONTEXT_POLICY: &str = "context.policy";
@@ -132,27 +138,23 @@ impl ContextShaper {
     }
 
     /// Step 2: compaction. The first message (the run's instruction) is
-    /// pinned; on a summariser error the history is sent as it is.
-    fn compact(&self, run: &Run, view: Vec<Message>) -> Vec<Message> {
+    /// pinned; messages before `through` are summarised whatever their size
+    /// (the owner asked). On a summariser error the history is sent as it is.
+    fn compact(&self, run: &Run, view: Vec<Message>, through: usize) -> Vec<Message> {
         let window = run
             .state
             .current_model
             .as_ref()
             .and_then(|m| m.context_window);
-        let entries: Vec<Entry> = view
-            .iter()
-            .enumerate()
-            .map(|(i, m)| {
-                if i == 0 {
-                    Entry::pinned(m.clone(), EntryKind::Task)
-                } else {
-                    Entry::turn(m.clone())
-                }
-            })
-            .collect();
-        match compact(
-            &entries,
-            &self.policy.compaction(window),
+        let mut settings = self.policy.compaction(window);
+        if !self.policy.compact_history {
+            // Automatic compaction is off: only what the owner asked for.
+            settings.budget_tokens = u32::MAX;
+        }
+        match compact_through(
+            &entries(&view),
+            through,
+            &settings,
             &HeuristicCounter,
             &DigestSummariser::default(),
         ) {
@@ -208,20 +210,63 @@ impl ContextShaper {
     }
 }
 
-impl RequestShaper for ContextShaper {
-    fn transcript(&self, run: &Run, transcript: &[Message]) -> Vec<Message> {
+/// The transcript as compaction entries, the run's instruction pinned.
+fn entries(view: &[Message]) -> Vec<Entry> {
+    view.iter()
+        .enumerate()
+        .map(|(i, m)| {
+            if i == 0 {
+                Entry::pinned(m.clone(), EntryKind::Task)
+            } else {
+                Entry::turn(m.clone())
+            }
+        })
+        .collect()
+}
+
+/// How far the owner had the run's messages condensed (0: not at all).
+fn condensed_through(run: &Run) -> usize {
+    run.state.compaction.map_or(0, |c| c.messages as usize)
+}
+
+impl ContextShaper {
+    /// Steps 1 to 3, with everything before `through` condensed.
+    fn view(&self, run: &Run, transcript: &[Message], through: usize) -> Vec<Message> {
         let mut view = if self.policy.truncate_outputs {
             self.truncate(transcript)
         } else {
             transcript.to_vec()
         };
-        if self.policy.compact_history {
-            view = self.compact(run, view);
+        if self.policy.compact_history || through > 0 {
+            view = self.compact(run, view, through);
         }
         if self.policy.dedupe_reads {
             view = Self::dedupe(view);
         }
         view
+    }
+}
+
+impl RequestShaper for ContextShaper {
+    fn transcript(&self, run: &Run, transcript: &[Message]) -> Vec<Message> {
+        self.view(run, transcript, condensed_through(run))
+    }
+
+    fn compaction_offer(&self, run: &Run, transcript: &[Message]) -> Option<CompactionOffer> {
+        // Shaping maps messages one to one before compaction, so a position
+        // in the stored transcript is the same in the view.
+        let through = compaction_boundary(&entries(transcript), self.policy.keep_latest_units);
+        if through <= condensed_through(run) {
+            return None;
+        }
+        let size = |ms: &[Message]| HeuristicCounter.count_messages(ms).tokens;
+        let now = size(&self.transcript(run, transcript));
+        let then = size(&self.view(run, transcript, through));
+        let frees_tokens = now.saturating_sub(then);
+        (frees_tokens >= MIN_FREED).then_some(CompactionOffer {
+            messages: u32::try_from(through).ok()?,
+            frees_tokens,
+        })
     }
 
     fn request(&self, run: &Run, transcript: &[Message], mut req: ChatRequest) -> ChatRequest {

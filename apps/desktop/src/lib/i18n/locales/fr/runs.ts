@@ -6,7 +6,7 @@ export default {
   partlyContinued: "{started} reprises, {failed} impossibles",
   unknownReason: "raison inconnue",
   retryFailed: "Les exécutions en attente n'ont pas pu être relancées",
-  title: "Agents",
+  title: "Qui travaille",
   description: "Toutes les exécutions de vos entreprises : qui travaille, sur quel modèle, et qui est bloqué et pourquoi.",
   hideKey: "Masquer la légende des statuts",
   statusKey: "Légende des statuts",

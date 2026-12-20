@@ -1,0 +1,107 @@
+/* Disclosure.tsx: a closed section for things most people rarely need. */
+.disclosure {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.disclosure-head {
+  margin: 0;
+}
+.disclosure-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s3) var(--s4);
+  border: 0;
+  border-radius: var(--r-lg);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+/* The whole card opens it, not only the words. */
+.disclosure-toggle[aria-expanded="false"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-lg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .disclosure:has(> .disclosure-head > .disclosure-toggle[aria-expanded="false"]):hover {
+    background: var(--bg-hover);
+  }
+}
+.disclosure-mark {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.disclosure-toggle[aria-expanded="true"] > .disclosure-mark {
+  transform: rotate(90deg);
+}
+.disclosure-summary {
+  margin: calc(-1 * var(--s2)) 0 0;
+  padding: 0 var(--s4) var(--s3) calc(var(--s4) + 16px + var(--s2));
+  color: var(--text-muted);
+}
+.disclosure-body {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s1) var(--s4) var(--s4);
+}
+.disclosure-body[hidden] {
+  display: none;
+}
+/* A panel inside gives up its own box and title: the section already has both. */
+.disclosure-body > .panel {
+  border: 0;
+  background: transparent;
+}
+.disclosure-body > .panel > .panel-head {
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 0 0 var(--s2);
+  border-bottom: 0;
+}
+.disclosure-body > .panel > .panel-head > h2 {
+  display: none;
+}
+.disclosure-body > .panel > .panel-body {
+  padding: 0;
+}
+
+/* The small version, inside a row, a card or a filter bar: words and an arrow, no box. */
+.disclosure-inline {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.disclosure-inline > .disclosure-toggle {
+  width: fit-content;
+  min-height: var(--h-sm);
+  margin-left: calc(-1 * var(--s2));
+  padding: 0 var(--s3) 0 var(--s2);
+  border-radius: var(--r-md);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+}
+.disclosure-inline > .disclosure-toggle::after {
+  content: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .disclosure-inline > .disclosure-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+.disclosure-inline > .disclosure-summary {
+  margin: 0;
+  padding: 0 0 0 var(--s6);
+}
+.disclosure-inline > .disclosure-body {
+  gap: var(--s3);
+  padding: var(--s2) 0 0;
+}
