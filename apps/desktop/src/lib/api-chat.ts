@@ -160,7 +160,33 @@ export interface ChatQueued {
   body: string;
   state: "waiting" | "held" | "next_step";
   reason: string | null;
+  cause: ChatHoldCause | null;
 }
+
+/**
+ * aai-app `HoldCause`: why a message waits or is held, for the screen to put into words.
+ * `reason` beside it is the app's English text; older messages have only that.
+ */
+export type ChatHoldCause =
+  | "emergency_stop"
+  | "paused"
+  | "company_stopped"
+  | "left"
+  | "wakes_off"
+  | "busy"
+  | "company_limit"
+  | "budget"
+  | "usage_limit"
+  | "no_model"
+  | "approval"
+  | "question"
+  | "allow"
+  | "sign_in"
+  | "install"
+  | "not_allowed"
+  | "stopped_by_you"
+  | "app_closed"
+  | "failed";
 
 /**
  * aai-app `MessageDelivery`. `waiting` goes out by itself, `held` only when the
@@ -173,8 +199,10 @@ export type ChatDeliveryState = "waiting" | "held" | "next_step" | "read";
 export interface ChatDelivery {
   message_id: MessageId;
   state: ChatDeliveryState;
-  /** Why it waits or is held. */
+  /** Why it waits or is held, in the app's English words (detail, and for older messages). */
   reason: string | null;
+  /** Why, as a code; null for older messages. */
+  cause: ChatHoldCause | null;
   /**
    * What the owner has to do before it can be sent: allow the employee's
    * program to answer in the chat (`chatApi.allow`), sign in to it, install it.
@@ -212,6 +240,8 @@ export interface ChatReply {
   state: ChatReplyState;
   /** What it waits for, or why it stopped. */
   reason: string | null;
+  /** While it waits: for what, as a code; `reason` says it in the app's English words. */
+  waits_for: ChatHoldCause | null;
   /** The text so far while an agent program writes it; `CHAT_DELTA_EVENT` adds to it. */
   draft: string | null;
   /** The message with the answer. */

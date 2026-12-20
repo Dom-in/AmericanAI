@@ -144,6 +144,7 @@ export default {
   noOpen: "Nothing left to do",
   noOpenBody: "Every task is finished or cancelled.",
   showAll: "Show all tasks",
+  showChatAnswers: "Show chat answers ({n})",
   dueOverdue: "Overdue · {date}",
   dueSoon: "Due soon · {date}",
   dueOn: "Due {date}",

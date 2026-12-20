@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use aai_app::AppCore;
-use aai_app::team_chat::{ChatPage, MessageDelivery};
+use aai_app::team_chat::{ChatPage, HoldCause, MessageDelivery};
 use aai_comms::Page;
 use aai_core::ApprovalPolicy;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
@@ -214,6 +214,12 @@ pub fn call(name: &str, args: serde_json::Value) -> MockStep {
             ..Default::default()
         },
     })
+}
+
+/// Why a message waits or is held, as the code the screens translate.
+pub fn cause(page: &ChatPage, message: &aai_comms::Message) -> Option<HoldCause> {
+    let d = page.deliveries.iter().find(|d| d.message_id == message.id);
+    d.expect("the message has a delivery").cause
 }
 
 pub fn delivery(

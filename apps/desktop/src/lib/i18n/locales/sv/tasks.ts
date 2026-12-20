@@ -144,6 +144,7 @@ export default {
   noOpen: "Inget kvar att göra",
   noOpenBody: "Alla uppgifter är klara eller avbrutna.",
   showAll: "Visa alla uppgifter",
+  showChatAnswers: "Visa chattsvar ({n})",
   dueOverdue: "Försenad · {date}",
   dueSoon: "Snart förfallen · {date}",
   dueOn: "Förfaller {date}",

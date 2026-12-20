@@ -70,6 +70,31 @@ export function useDraft(employeeId: string): [string, (text: string) => void] {
   return [all[employeeId] ?? "", useCallback((text: string) => set((d) => withDraft(d, employeeId, text)), [set, employeeId])];
 }
 
+/**
+ * Earlier versions kept messages for busy employees in this window. Their text goes back
+ * into that employee's message box, unsent, once; the app now keeps waiting messages itself.
+ */
+export function keepOldFollowUps(): void {
+  const key = `${PREFIX}follow-ups`;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return;
+    const old: unknown = JSON.parse(raw);
+    const texts = new Map<string, string[]>();
+    if (Array.isArray(old))
+      for (const f of old as { employeeId?: unknown; text?: unknown }[])
+        if (f && typeof f.employeeId === "string" && typeof f.text === "string" && f.text.trim() !== "") texts.set(f.employeeId, [...(texts.get(f.employeeId) ?? []), f.text]);
+    drafts.set((all) => {
+      let next = all;
+      for (const [id, list] of texts) next = withDraft(next, id, [next[id] ?? "", ...list].filter(Boolean).join("\n\n"));
+      return next;
+    });
+    window.localStorage.removeItem(key);
+  } catch {
+    // Storage blocked or not readable: left as it is, nothing is sent.
+  }
+}
+
 export const MAX_TABS = 8;
 
 /** Opens a tab at the end; the oldest one makes room when there are too many. */

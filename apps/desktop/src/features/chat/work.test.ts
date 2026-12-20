@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ProgressNotes, RunSummary, ToolExecution } from "@/lib/api";
 import type { ChatMessage } from "@/lib/api-chat";
 import type { ThreadItem } from "./thread";
-import { awaitsAnswer, callText, currentCall, helpersOf, planOf, questionState, targetOf, taskOf, verbOf, withRuns } from "./work";
+import { callText, currentCall, helpersOf, planOf, questionState, targetOf, taskOf, verbOf, withRuns } from "./work";
 
 const call = (tool: string, args: unknown, status: ToolExecution["status"] = "succeeded"): ToolExecution => ({ run_id: "r", call_id: "c", tool, arguments: args, effect: "read", status, result: null, started_at: "", finished_at: null });
 const notes = (completed: string[], pending: string[]): ProgressNotes => ({ completed, pending, decisions: [], findings: [], files_modified: [], blockers: [], next_action: null });
@@ -61,11 +61,6 @@ describe("questions, helpers and tasks", () => {
     expect(questionState(q, [q])).toEqual({ blocking: true, answered: false });
     expect(questionState(q, [m(1, "owner", ""), q])?.answered).toBe(false);
     expect(questionState(q, [q, m(6, "owner", "")])?.answered).toBe(true);
-  });
-  it("waits for an answer only while a question is open", () => {
-    expect(awaitsAnswer([q])).toBe(true);
-    expect(awaitsAnswer([q, m(6, "owner", "")])).toBe(false);
-    expect(awaitsAnswer([m(1, "employee", "")])).toBe(false);
   });
   it("leaves questions to colleagues alone", () => {
     const other = { ...q, payload: { kind: "question" as const, data: { addressed_to: { type: "employee", id: "x" } } } };

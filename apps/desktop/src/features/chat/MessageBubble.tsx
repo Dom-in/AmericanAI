@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Copy, FileText, Info, Link2, RotateCcw } from "lu
 import { memo, useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, cx } from "@/components/ui";
-import { AnswerFacts } from "./Answers";
+import { AnswerFacts, NotCounted } from "./Answers";
 import type { ChatMessage, ChatMessageKind, ChatReply } from "@/lib/api-chat";
 import { MessageTools, QuotedText } from "@/features/chat-tools";
 import type { ChatQuote } from "@/lib/api-chat-tools";
@@ -91,6 +91,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
             {t("chat.answerIncomplete")} {reply.reason && <span className="selectable">{reply.reason}</span>}
           </p>
         )}
+        {reply?.usage && !reply.usage.counted_in_limits && <NotCounted />}
         {(question || task) && (
           <div className="ask-foot">
             {question?.answered && (

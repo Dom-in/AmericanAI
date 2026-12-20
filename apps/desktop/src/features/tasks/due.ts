@@ -28,6 +28,12 @@ export function matchesAssignee(assignee: string | null, filter: string): boolea
   return assignee === filter;
 }
 
+/**
+ * Tasks the app makes to answer a chat message. They are shown in the chat, so task lists
+ * leave them out unless the owner asks for them.
+ */
+export const isChatAnswer = (task: { spec: { kind: string | null } }): boolean => task.spec.kind === "chat_reply";
+
 /** The three-way switch above the task list. */
 export type TaskScope = "open" | "finished" | "all";
 

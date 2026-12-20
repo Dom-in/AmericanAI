@@ -4,7 +4,9 @@
 
 mod chat_world;
 
-use aai_app::team_chat::{ChatPresence, ChatQuote, MessageDelivery, ReplyPath, ReplyState};
+use aai_app::team_chat::{
+    ChatPresence, ChatQuote, HoldCause, MessageDelivery, ReplyPath, ReplyState,
+};
 use aai_budget::{Limit, Period, Scope};
 use aai_comms::{NewMessage, NotificationFilter, NotificationKind, Page, Participant};
 use aai_core::{ApprovalPolicy, CoreError};
@@ -182,6 +184,7 @@ async fn the_emergency_stop_holds_messages_until_the_owner_sends_them() {
     for m in [&queued, &during] {
         let why = delivery(&page, m).1.unwrap();
         assert!(why.contains("emergency stop"), "{why}");
+        assert_eq!(cause(&page, m), Some(HoldCause::EmergencyStop));
     }
     let refused = w.core.team_chat_send_held(&w.owner, ada).await;
     assert!(
@@ -223,6 +226,7 @@ async fn a_pause_holds_messages_and_says_so() {
         .await;
     let why = delivery(&page, &sent).1.unwrap();
     assert!(why.contains("On holiday"), "{why}");
+    assert_eq!(cause(&page, &sent), Some(HoldCause::Paused));
     assert!(w.core.team_chat_send_held(&w.owner, ada).await.is_err());
     w.core.resume_work(scope, "back", &w.owner).await.unwrap();
     w.settle().await;
@@ -278,6 +282,7 @@ async fn yes_approved_approves_nothing() {
 
     let view = w.core.team_chat_run(&w.owner, run).await.unwrap();
     assert_eq!(view.state, ReplyState::Waiting);
+    assert_eq!(page.replies[0].waits_for, Some(HoldCause::Approval));
     assert_eq!(view.approvals.len(), 1);
     assert_eq!(view.approvals[0].tool, "fs.write");
     let list = w.core.team_chat_list(&w.owner).await.unwrap();
@@ -289,6 +294,13 @@ async fn yes_approved_approves_nothing() {
         .until(ada, |p| delivery(p, &yes).0 == MessageDelivery::NextStep)
         .await;
     assert!(delivery(&page, &yes).1.unwrap().contains("decision"));
+    assert_eq!(cause(&page, &yes), Some(HoldCause::Approval));
+    // Nothing runs while it waits, and Stop says so instead of pretending.
+    let stop = w.core.team_chat_stop(&w.owner, ada).await;
+    assert!(
+        matches!(&stop, Err(CoreError::Conflict(m)) if m.contains("decision")),
+        "{stop:?}"
+    );
     w.settle().await;
     let pending = w.core.approvals_pending(Some(w.company)).await.unwrap();
     assert_eq!(pending.len(), 1);
@@ -340,6 +352,7 @@ async fn stopping_a_reply_says_so_and_holds_what_was_not_read() {
     let (state, why) = delivery(&page, &later);
     assert_eq!(state, MessageDelivery::Held);
     assert!(why.is_some());
+    assert_eq!(cause(&page, &later), Some(HoldCause::StoppedByYou));
     w.settle().await;
     assert!(!w.model_saw("count the files"));
     assert!(w.core.team_chat_stop(&w.owner, ada).await.is_err());
@@ -361,6 +374,7 @@ async fn with_waking_switched_off_only_the_owners_click_starts_a_reply() {
         .until(ada, |p| p.deliveries[0].state == MessageDelivery::Held)
         .await;
     assert!(delivery(&page, &sent).1.unwrap().contains("switched off"));
+    assert_eq!(cause(&page, &sent), Some(HoldCause::WakesOff));
     assert!(w.tasks().await.is_empty());
     w.core.team_chat_send_held(&w.owner, ada).await.unwrap();
     w.until(ada, |p| p.messages.len() == 2).await;
