@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+# The shared secret scanner: what the audit log redacts is not remembered either.
+aai-security.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 serde.workspace = true
