@@ -109,6 +109,9 @@ automation_templates
 automations_list
 automation_create
 automation_create_hook
+schedule_phrase_read
+scheduled_task_preview
+automation_create_scheduled_task
 automation_set_enabled
 automation_delete
 automation_run_now

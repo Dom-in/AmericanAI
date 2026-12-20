@@ -8,8 +8,8 @@
 
 use crate::AppCore;
 use aai_assistant::{StaffAction, StaffProposal, StaffProposalId};
-use aai_automation::{Schedule, ScheduleSpec, Step, Trigger, Weekday, WorkflowSpec};
-use aai_core::id::CompanyId;
+use aai_automation::{Schedule, ScheduleSpec};
+use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_org::{Approver, CompanyPatch, EmployeePatch, RecruitmentDecision, RecruitmentRequest};
 use aai_security::{Action, Actor, Resource};
@@ -157,7 +157,7 @@ impl AppCore {
                     actor,
                     *company_id,
                     ProposedAutomation {
-                        assignee: employee_id.map(|e| e.to_string()),
+                        assignee: *employee_id,
                         name,
                         schedule,
                         task_title,
@@ -193,20 +193,13 @@ impl AppCore {
         schedule
             .compile()
             .map_err(|e| CoreError::Invalid(format!("the schedule is not valid: {}", e.0)))?;
-        let mut params = json!({
-            "title": a.task_title,
-            "description": a.task_description,
-            "status": "ready",
-        });
-        if let Some(assignee) = &a.assignee {
-            params["assignee_id"] = json!(assignee);
-        }
-        let mut spec = WorkflowSpec::new(
+        let mut spec = crate::automations::plain::task_workflow(
             a.name,
-            Trigger::Schedule { schedule },
-            vec![Step::action("create", "task.create", params).named("Add the task")],
+            company,
+            a.assignee,
+            schedule,
+            (a.task_title, a.task_description),
         );
-        spec.company = Some(company);
         spec.description = "Proposed by the assistant and accepted by you.".into();
         spec.enabled = choices.enable_automation;
         self.security
@@ -235,86 +228,23 @@ impl AppCore {
 }
 
 struct ProposedAutomation<'a> {
-    assignee: Option<String>,
+    assignee: Option<EmployeeId>,
     name: &'a str,
     schedule: &'a str,
     task_title: &'a str,
     task_description: &'a str,
 }
 
-/// Understand the few schedule phrasings a draft may use, or a five-field
-/// cron expression. Anything else is refused rather than guessed.
+/// Understand a schedule in plain words or a five-field cron expression.
+/// Anything else is refused rather than guessed.
 pub fn parse_schedule(text: &str) -> Result<ScheduleSpec, String> {
-    let t = text.trim().to_ascii_lowercase();
-    if t.split_whitespace().count() == 5 && t.chars().all(|c| !c.is_ascii_alphabetic()) {
-        return Ok(ScheduleSpec::Cron {
-            expression: t.split_whitespace().collect::<Vec<_>>().join(" "),
-        });
-    }
-    let words: Vec<&str> = t
-        .split(|c: char| c.is_whitespace() || c == ',')
-        .filter(|w| !w.is_empty() && *w != "and")
-        .collect();
-    if words.first() != Some(&"every") {
-        return Err("expected \"every ...\" or a cron expression".into());
-    }
-    let rest = &words[1..];
-    if let [n, unit] = rest {
-        let n: u32 = n.parse().map_err(|_| "expected a number".to_string())?;
-        return match unit.trim_end_matches('s') {
-            "minute" => Ok(ScheduleSpec::EveryMinutes { minutes: n }),
-            "hour" => Ok(ScheduleSpec::EveryHours { hours: n }),
-            _ => Err(format!("unknown unit \"{unit}\"")),
-        };
-    }
-    let at = rest
-        .iter()
-        .position(|w| *w == "at")
-        .ok_or("expected a time (\"at HH:MM\")")?;
-    let [time] = &rest[at + 1..] else {
-        return Err("expected one time after \"at\"".into());
-    };
-    let time = clock_time(time)?;
-    let days = &rest[..at];
-    match days {
-        ["day"] => Ok(ScheduleSpec::DailyAt { time }),
-        ["weekday"] => Ok(ScheduleSpec::Weekdays { time }),
-        _ if !days.is_empty() => Ok(ScheduleSpec::Weekly {
-            days: days
-                .iter()
-                .map(|d| weekday(d).ok_or_else(|| format!("unknown day \"{d}\"")))
-                .collect::<Result<_, _>>()?,
-            time,
-        }),
-        _ => Err("expected a day before \"at\"".into()),
-    }
-}
-
-fn clock_time(raw: &str) -> Result<String, String> {
-    let (h, m) = raw.split_once(':').unwrap_or((raw, "00"));
-    match (h.parse::<u32>(), m.parse::<u32>()) {
-        (Ok(h), Ok(m)) if h < 24 && m < 60 => Ok(format!("{h:02}:{m:02}")),
-        _ => Err(format!("\"{raw}\" is not a time of day (HH:MM, 24-hour)")),
-    }
-}
-
-fn weekday(raw: &str) -> Option<Weekday> {
-    let d = raw.trim_end_matches('s');
-    Some(match d {
-        "monday" | "mon" => Weekday::Mon,
-        "tuesday" | "tue" => Weekday::Tue,
-        "wednesday" | "wed" => Weekday::Wed,
-        "thursday" | "thu" => Weekday::Thu,
-        "friday" | "fri" => Weekday::Fri,
-        "saturday" | "sat" => Weekday::Sat,
-        "sunday" | "sun" => Weekday::Sun,
-        _ => return None,
-    })
+    aai_automation::phrase::parse_when(text).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use aai_automation::Weekday;
 
     #[test]
     fn schedules_are_understood_or_refused() {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-plan-first"
+description = "Enables the task_plan_first command without any pre-configured scope."
+commands.allow = ["task_plan_first"]
+
+[[permission]]
+identifier = "deny-task-plan-first"
+description = "Denies the task_plan_first command without any pre-configured scope."
+commands.deny = ["task_plan_first"]
