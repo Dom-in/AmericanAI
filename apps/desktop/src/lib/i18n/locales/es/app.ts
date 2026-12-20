@@ -160,4 +160,13 @@ export default {
   sendWith: "Enviar mensajes con",
   sendEnterHint: "Mayús+Enter añade una nueva línea.",
   sendCtrlEnterHint: "Enter añade una nueva línea, así es más fácil escribir mensajes largos.",
+  sectionCreate: "Crear",
+  newCompany: "Nueva empresa",
+  sectionAsk: "Preguntar",
+  askAssistant: "Preguntar al asistente principal: «{query}»",
+  sectionRecent: "Recientes",
+  sectionNeedsYou: "Te necesita",
+  approvalsWaiting: "Aprobaciones pendientes: {count}",
+  workToCheck: "Trabajo terminado por revisar: {count}",
+  tasksBlocked: "Tareas bloqueadas: {count}",
 };

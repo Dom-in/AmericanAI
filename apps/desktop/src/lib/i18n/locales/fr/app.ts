@@ -160,4 +160,13 @@ export default {
   sendWith: "Envoyer les messages avec",
   sendEnterHint: "Maj+Entrée ajoute une nouvelle ligne.",
   sendCtrlEnterHint: "Entrée ajoute une nouvelle ligne, pour écrire plus facilement de longs messages.",
+  sectionCreate: "Créer",
+  newCompany: "Nouvelle entreprise",
+  sectionAsk: "Demander",
+  askAssistant: "Demander à l’assistant principal : « {query} »",
+  sectionRecent: "Récents",
+  sectionNeedsYou: "Vous attend",
+  approvalsWaiting: "Approbations en attente : {count}",
+  workToCheck: "Travail terminé à vérifier : {count}",
+  tasksBlocked: "Tâches bloquées : {count}",
 };

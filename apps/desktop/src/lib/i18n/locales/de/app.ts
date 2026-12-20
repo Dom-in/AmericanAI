@@ -160,4 +160,13 @@ export default {
   sendWith: "Nachrichten senden mit",
   sendEnterHint: "Umschalt+Enter fügt eine neue Zeile ein.",
   sendCtrlEnterHint: "Enter fügt eine neue Zeile ein, so lassen sich lange Nachrichten leichter schreiben.",
+  sectionCreate: "Erstellen",
+  newCompany: "Neues Unternehmen",
+  sectionAsk: "Fragen",
+  askAssistant: "Den Hauptassistenten fragen: „{query}“",
+  sectionRecent: "Zuletzt",
+  sectionNeedsYou: "Braucht dich",
+  approvalsWaiting: "Offene Freigaben: {count}",
+  workToCheck: "Fertige Arbeit zu prüfen: {count}",
+  tasksBlocked: "Blockierte Aufgaben: {count}",
 };

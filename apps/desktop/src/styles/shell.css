@@ -661,8 +661,13 @@
   border-radius: var(--r-md);
 }
 .palette-item.is-active {
-  background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent-text);
+  background: var(--row-selected);
+}
+@media (forced-colors: active) {
+  .palette-item.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 .palette-title {
   flex: none;

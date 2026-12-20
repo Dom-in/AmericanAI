@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { listen } from "@tauri-apps/api/event";
 import { ArrowRight, BotMessageSquare, Check, ExternalLink, Send, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Spinner, Status, Switch, cx } from "@/components/ui";
 import { Avatar } from "@/components/work";
 import { hasBackend } from "@/lib/api";
@@ -49,6 +49,7 @@ import { toast } from "@/lib/toast";
 import { Markdown } from "@/features/workspace/Markdown";
 import { rich } from "@/components/RichText";
 import { getSendKey, isSendKeyEvent } from "@/app/appearance";
+import { mergeDraft } from "@/app/paletteUsage";
 import { t } from "@/lib/i18n";
 import { AssistantInbox } from "./AssistantInbox";
 import "./assistant.css";
@@ -251,6 +252,13 @@ function ThreadView({ thread, delegations, delegationsReady, delegationsError, p
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const [draft, setDraft] = useState("");
+  // A question typed in the command palette arrives as a draft; the owner still presses send.
+  const location = useLocation();
+  useEffect(() => {
+    const asked = (location.state as { draft?: unknown } | null)?.draft;
+    // Text already in the box stays, above the new question.
+    if (typeof asked === "string") setDraft((d) => mergeDraft(d, asked));
+  }, [location.key, location.state]);
   const [pending, setPending] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ text: string; error: Error } | null>(null);
 

@@ -160,4 +160,13 @@ export default {
   sendWith: "Skicka meddelanden med",
   sendEnterHint: "Skift+Enter ger en ny rad.",
   sendCtrlEnterHint: "Enter ger en ny rad, så långa meddelanden blir lättare att skriva.",
+  sectionCreate: "Skapa",
+  newCompany: "Nytt företag",
+  sectionAsk: "Fråga",
+  askAssistant: "Fråga huvudassistenten: ”{query}”",
+  sectionRecent: "Senaste",
+  sectionNeedsYou: "Behöver dig",
+  approvalsWaiting: "Godkännanden som väntar: {count}",
+  workToCheck: "Färdigt arbete att granska: {count}",
+  tasksBlocked: "Blockerade uppgifter: {count}",
 };

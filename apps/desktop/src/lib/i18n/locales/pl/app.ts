@@ -160,4 +160,13 @@ export default {
   sendWith: "Wysyłaj wiadomości klawiszem",
   sendEnterHint: "Shift+Enter dodaje nowy wiersz.",
   sendCtrlEnterHint: "Enter dodaje nowy wiersz, więc łatwiej pisać długie wiadomości.",
+  sectionCreate: "Utwórz",
+  newCompany: "Nowa firma",
+  sectionAsk: "Zapytaj",
+  askAssistant: "Zapytaj głównego asystenta: „{query}”",
+  sectionRecent: "Ostatnie",
+  sectionNeedsYou: "Czeka na Ciebie",
+  approvalsWaiting: "Zgody do decyzji: {count}",
+  workToCheck: "Ukończona praca do sprawdzenia: {count}",
+  tasksBlocked: "Zablokowane zadania: {count}",
 };
