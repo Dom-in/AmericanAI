@@ -115,8 +115,9 @@ spending limit. Saving starts nothing: work and spending begin when you choose
   - "runs programs" covers every command, also one that installs, deletes or
     publishes something, and connected apps that run on this PC. Tick it to be
     asked about those. The usual approval rules apply either way;
-  - a connected app's tool whose name says delete or install counts as that kind
-    only;
+  - a connected app's tool whose name says delete, remove, add or install also
+    counts as that kind, and still as going online when the app is on the
+    internet;
   - the company's own records (results, notes, messages between employees and
     plans) never ask.
 - **Check-ins** are read from the records and call no model. A passed deadline
