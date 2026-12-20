@@ -6,6 +6,7 @@ use aai_app::backups::DB_FILE_NAME;
 use aai_app::recovery::restore::OfflineRestore;
 use aai_core::CoreError;
 use aai_gateway::{MemorySecretStore, SecretStore};
+use aai_security::AuditQuery;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -67,6 +68,32 @@ async fn a_backup_replaces_a_database_that_cannot_be_opened() {
         applied.previous_state_dirs.iter().any(|d| d.exists()),
         "the damaged files are kept"
     );
+
+    // The trail says where the restore came from, and only for one that happened.
+    core.verify_audit_trail().await;
+    assert!(!core.audit_offline_restore("another").await.unwrap());
+    assert!(
+        core.audit_offline_restore(&staged.restore_id)
+            .await
+            .unwrap()
+    );
+    let authority = core.security.take_session_authority().unwrap();
+    let actor = authority.start_unlocked_session().await.unwrap().0.actor();
+    let page = core
+        .audit_page(
+            &actor,
+            &AuditQuery {
+                action: Some("backup.restore".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.entries.len(), 1, "{:?}", page.entries);
+    let details = &page.entries[0].details;
+    assert_eq!(details["from_recovery_window"], true);
+    assert_eq!(details["restore_id"], staged.restore_id.as_str());
+    assert_eq!(details["safety_backup_made"], false);
     core.db.close().await;
 }
 

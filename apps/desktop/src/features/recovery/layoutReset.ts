@@ -3,7 +3,7 @@
  * A list of what may go, not of what stays, so that anything stored later (drafts, the chosen
  * language or company, finished setup steps) is kept unless it is added here on purpose.
  */
-const LAYOUT_KEYS: readonly string[] = ["aai.appearance", "aai.display", "aai.nav.open", "aai.today.open"];
+const LAYOUT_KEYS: readonly string[] = ["aai.appearance", "aai.comfort", "aai.display", "aai.nav.open", "aai.runDensity", "aai.today.open"];
 const LAYOUT_PREFIXES: readonly string[] = ["aai.split."];
 
 export function isLayoutKey(key: string): boolean {

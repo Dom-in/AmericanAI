@@ -128,6 +128,27 @@ pub async fn apply_layout_reset(starts: &Starts, core: &aai_app::AppCore) {
     }
 }
 
+/// Write the audit entry of a restore made in the recovery window. It stays
+/// due until it has been written.
+pub async fn audit_restore(starts: &Starts, core: &aai_app::AppCore) {
+    let Some(id) = starts.unaudited_restore() else {
+        return;
+    };
+    match core.audit_offline_restore(&id).await {
+        Ok(true) => {
+            if let Err(e) = starts.set_unaudited_restore(None) {
+                tracing::warn!(error = %e, "the audit entry of the restore could not be marked as written; it is written again at the next start");
+            }
+        }
+        Ok(false) => {
+            tracing::warn!(restore = %id, "the restore prepared in the recovery window has not been applied; no audit entry yet");
+        }
+        Err(e) => {
+            tracing::error!(error = %e, restore = %id, "the restore could not be recorded in the audit trail; it is tried again at the next start");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     fn listed(text: &str) -> Vec<&str> {

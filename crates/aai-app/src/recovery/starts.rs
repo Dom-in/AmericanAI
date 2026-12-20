@@ -47,6 +47,8 @@ struct Record {
     next: Option<StartMode>,
     /// The owner asked for the default layout; done once the app has opened.
     reset_layout: bool,
+    /// A restore prepared in the recovery window that has no audit entry yet.
+    unaudited_restore: Option<String>,
 }
 
 pub struct Starts {
@@ -157,6 +159,16 @@ impl Starts {
 
     pub fn set_layout_reset(&self, asked: bool) -> std::io::Result<()> {
         self.update(|r| r.reset_layout = asked)
+    }
+
+    /// The restore prepared in the recovery window whose audit entry is still
+    /// to be written: the trail is in the database, which is closed there.
+    pub fn unaudited_restore(&self) -> Option<String> {
+        self.lock().unaudited_restore.clone()
+    }
+
+    pub fn set_unaudited_restore(&self, restore_id: Option<&str>) -> std::io::Result<()> {
+        self.update(|r| r.unaudited_restore = restore_id.map(str::to_string))
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Record> {
@@ -300,6 +312,17 @@ mod tests {
         std::fs::write(dir.path().join(FILE_NAME), b"{ not json").unwrap();
         let s = start(dir.path());
         assert_eq!((s.mode(), s.failed()), (StartMode::Normal, 1));
+    }
+
+    #[test]
+    fn a_restore_waits_for_its_audit_entry_over_failed_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        start(dir.path()).set_unaudited_restore(Some("r1")).unwrap();
+        start(dir.path()).note_failure("crashed");
+        let next = start(dir.path());
+        assert_eq!(next.unaudited_restore().as_deref(), Some("r1"));
+        next.set_unaudited_restore(None).unwrap();
+        assert_eq!(start(dir.path()).unaudited_restore(), None);
     }
 
     #[test]

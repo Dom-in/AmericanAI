@@ -136,6 +136,9 @@ pub async fn recovery_restore_stage(
         .stage(&confirmation_token, passphrase, allow_without_safety_backup)
         .await?;
     tracing::warn!(restore = %staged.restore_id, safety_backup = ?staged.safety_backup, "a restore was staged from the recovery window");
+    if let Err(e) = starts.set_unaudited_restore(Some(&staged.restore_id)) {
+        tracing::error!(error = %e, restore = %staged.restore_id, "the restore could not be noted for the audit trail; only this log and the backup log will show it");
+    }
     Ok(staged)
 }
 

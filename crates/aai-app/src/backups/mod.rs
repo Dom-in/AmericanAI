@@ -216,6 +216,14 @@ impl AppCore {
         })
     }
 
+    /// The newest lines of the backup activity log.
+    pub(crate) async fn backup_log(
+        &self,
+        limit: i64,
+    ) -> CoreResult<Vec<aai_backup::BackupLogEntry>> {
+        Ok(self.backup_state()?.service.log(limit).await?)
+    }
+
     /// The restore applied at this start, if any.
     pub(crate) fn applied_restore(&self) -> Option<AppliedRestore> {
         self.backups
