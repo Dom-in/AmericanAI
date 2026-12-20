@@ -57,6 +57,7 @@ pub(super) fn parse_line(v: &Value) -> Vec<AgentEvent> {
                     .and_then(|s| s.get("output_tokens"))
                     .and_then(Value::as_u64),
                 cost_usd: None,
+                ..Usage::default()
             };
             if u != Usage::default() {
                 events.push(AgentEvent::Usage(u));

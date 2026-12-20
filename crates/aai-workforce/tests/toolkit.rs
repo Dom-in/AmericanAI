@@ -296,6 +296,20 @@ async fn the_registry_holds_builtins_toolkit_and_git() {
     assert_eq!(unbacked_tools(&grants), ["browser"]);
 }
 
+/// The owner can edit what a pull request says, not where it goes. The
+/// per-company git tool has to pass this on from the toolkit's tool.
+#[tokio::test]
+async fn only_the_text_of_a_pull_request_can_be_edited() {
+    let w = world().await;
+    let pr = w.registry.get("git.open_pull_request").unwrap();
+    let args = json!({"summary": "Adds the notes page", "base": "main", "labels": ["docs"]});
+    let fields = aai_tools::draft_fields(pr.as_ref(), &args);
+    assert_eq!(fields.len(), 1);
+    assert_eq!(fields[0].name, "summary");
+    let push = w.registry.get("git.push").unwrap();
+    assert!(aai_tools::draft_fields(push.as_ref(), &json!({"branch": "x"})).is_empty());
+}
+
 async fn bare_git() -> (aai_storage::Db, aai_git::GitService, aai_git::GitCli) {
     let db = aai_storage::Db::open_in_memory().await.unwrap();
     let cli = aai_git::GitCli::new();

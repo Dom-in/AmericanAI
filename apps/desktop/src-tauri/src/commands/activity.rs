@@ -9,5 +9,6 @@ pub async fn activity_list(
     state: State<'_, AppState>,
     query: ActivityQuery,
 ) -> ApiResult<ActivityPage> {
-    Ok(state.core.activity(query).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.activity_for(&actor, query).await?)
 }

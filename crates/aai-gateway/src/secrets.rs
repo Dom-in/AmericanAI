@@ -9,6 +9,9 @@ use parking_lot::Mutex;
 use std::collections::HashMap;
 use thiserror::Error;
 
+mod long;
+pub use long::{delete_long, get_long, set_long};
+
 #[derive(Debug, Error)]
 pub enum SecretError {
     #[error("credential store error: {0}")]

@@ -22,6 +22,15 @@ pub struct Usage {
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
     pub cost_usd: Option<f64>,
+    /// Prompt-cache reads and writes, when the CLI reports them separately.
+    #[serde(default)]
+    pub cache_read_tokens: Option<u64>,
+    #[serde(default)]
+    pub cache_write_tokens: Option<u64>,
+    /// The one model the CLI says it used. `None` when it named none, or
+    /// named several (then no single price applies).
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 /// The CLI hit a usage limit, a billing problem or lost its login. The run
@@ -175,6 +184,11 @@ pub fn total_usage(events: &[AgentEvent]) -> Option<Usage> {
             let t = total.get_or_insert_with(Usage::default);
             add(&mut t.input_tokens, u.input_tokens);
             add(&mut t.output_tokens, u.output_tokens);
+            add(&mut t.cache_read_tokens, u.cache_read_tokens);
+            add(&mut t.cache_write_tokens, u.cache_write_tokens);
+            if u.model.is_some() {
+                t.model = u.model.clone();
+            }
             if let Some(c) = u.cost_usd {
                 t.cost_usd = Some(t.cost_usd.unwrap_or(0.0) + c);
             }

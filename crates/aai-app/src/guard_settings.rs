@@ -14,15 +14,13 @@ use aai_core::{CoreError, CoreResult, EventKind};
 use aai_security::{Action, Actor, Resource};
 use aai_storage::Db;
 use aai_storage::sqlx::{self, Row};
-use aai_tools::{ApprovalId, DestructiveKind, parse_patterns};
+use aai_tools::{ApprovalId, DestructiveKind, HELD_BY_GUARD, parse_patterns};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 /// The settings key the extra patterns are stored under.
 const KEY: &str = "destructive_guard";
-/// The note the gatekeeper puts on a held destructive call starts with this.
-const HOLD_NOTE_PREFIX: &str = "Destructive action:";
 /// At most this many recent holds are shown.
 pub const MAX_RECENT: usize = 50;
 
@@ -88,8 +86,9 @@ fn texts(patterns: &[aai_tools::ExtraPattern]) -> Vec<String> {
 }
 
 impl AppCore {
-    /// The guard's rules, the owner's extra patterns and its recent holds.
-    pub async fn guard_overview(&self, recent: usize) -> CoreResult<GuardOverview> {
+    /// The guard's rules, the owner's extra patterns and the recent holds
+    /// `actor` may view (`approval.view` in the held call's company).
+    pub async fn guard_overview(&self, actor: &Actor, recent: usize) -> CoreResult<GuardOverview> {
         Ok(GuardOverview {
             always_on: true,
             rules: DestructiveKind::BUILT_IN
@@ -101,7 +100,7 @@ impl AppCore {
                 .collect(),
             extra_patterns: texts(&self.guard_extras.get()),
             max_patterns: aai_tools::MAX_GUARD_PATTERNS,
-            recent_holds: self.guard_holds(recent.min(MAX_RECENT)).await?,
+            recent_holds: self.guard_holds(actor, recent.min(MAX_RECENT)).await?,
         })
     }
 
@@ -155,7 +154,7 @@ impl AppCore {
     }
 
     /// Calls the guard held, newest first, from their `AgentBlocked` events.
-    async fn guard_holds(&self, limit: usize) -> CoreResult<Vec<GuardHold>> {
+    async fn guard_holds(&self, actor: &Actor, limit: usize) -> CoreResult<Vec<GuardHold>> {
         if limit == 0 {
             return Ok(Vec::new());
         }
@@ -168,18 +167,21 @@ impl AppCore {
                     json_extract(payload, '$.grant_note') AS note
              FROM events
              WHERE kind = ? AND json_valid(payload)
-               AND substr(json_extract(payload, '$.grant_note'), 1, ?) = ?
+               AND json_extract(payload, '$.' || ?) = 1
              ORDER BY at DESC LIMIT ?",
         )
         .bind(kind)
-        .bind(HOLD_NOTE_PREFIX.len() as i64)
-        .bind(HOLD_NOTE_PREFIX)
-        .bind(limit as i64)
+        .bind(HELD_BY_GUARD)
+        .bind(MAX_RECENT as i64)
         .fetch_all(self.db.pool())
         .await
         .map_err(|e| CoreError::Internal(format!("could not read the guard's holds: {e}")))?;
-        let mut out = Vec::with_capacity(rows.len());
+        let mut scope = self.read_scope(actor, Action::ApprovalView);
+        let mut out = Vec::new();
         for r in rows {
+            if out.len() == limit {
+                break;
+            }
             let read = |e: sqlx::Error| CoreError::Internal(format!("a guard hold: {e}"));
             let approval_id: Option<String> = r.try_get("approval_id").map_err(read)?;
             let Some(approval_id) = approval_id else {
@@ -191,6 +193,10 @@ impl AppCore {
                 Ok(uuid) => self.tools.approvals().get(ApprovalId(uuid)).await?,
                 Err(_) => None,
             };
+            let company = request.as_ref().and_then(|q| q.company_id);
+            if !scope.shows(company).await? {
+                continue;
+            }
             out.push(GuardHold {
                 at: aai_storage::parse_ts(&at)
                     .map_err(|e| CoreError::Internal(format!("a guard hold time: {e}")))?,
@@ -224,8 +230,8 @@ mod tests {
 
     #[tokio::test]
     async fn the_guard_is_always_on_and_lists_its_rules() {
-        let (core, _, _dir) = core().await;
-        let o = core.guard_overview(10).await.unwrap();
+        let (core, owner, _dir) = core().await;
+        let o = core.guard_overview(&owner, 10).await.unwrap();
         assert!(o.always_on);
         assert_eq!(o.rules.len(), DestructiveKind::BUILT_IN.len());
         assert!(o.rules.iter().any(|r| r.kind == DestructiveKind::ForcePush));
@@ -243,7 +249,7 @@ mod tests {
             Err(CoreError::PermissionDenied(_))
         ));
         assert!(
-            core.guard_overview(0)
+            core.guard_overview(&owner, 0)
                 .await
                 .unwrap()
                 .extra_patterns
@@ -268,7 +274,7 @@ mod tests {
             .unwrap();
         assert_eq!(stored, ["terraform destroy"]);
         assert_eq!(
-            core.guard_overview(0).await.unwrap().extra_patterns,
+            core.guard_overview(&owner, 0).await.unwrap().extra_patterns,
             ["terraform destroy"]
         );
         assert_eq!(stored_patterns(&core.db).await.len(), 1);
@@ -285,17 +291,36 @@ mod tests {
         assert_eq!(entry.details["after"], json!(["terraform destroy"]));
 
         // A held destructive call shows up as a recent hold.
-        sqlx::query("INSERT INTO events (id, kind, at, summary, payload) VALUES (?, ?, ?, ?, ?)")
-            .bind("ev-1")
-            .bind(serde_json::to_value(EventKind::AgentBlocked).unwrap().as_str().unwrap())
+        // The field says so, not the wording of the card: a card that only
+        // reads like one is not a guard hold.
+        for (id, held, note) in [
+            ("ev-1", Some(true), "Runs `rm -rf build`."),
+            (
+                "ev-2",
+                Some(false),
+                "Destructive action: not from the guard.",
+            ),
+            ("ev-3", None, "Destructive action: no field."),
+        ] {
+            let mut payload =
+                json!({"approval_id": ApprovalId::new().to_string(), "grant_note": note});
+            if let Some(held) = held {
+                payload[HELD_BY_GUARD] = json!(held);
+            }
+            let kind = serde_json::to_value(EventKind::AgentBlocked).unwrap();
+            sqlx::query(
+                "INSERT INTO events (id, kind, at, summary, payload) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(kind.as_str().unwrap())
             .bind(aai_storage::ts(Utc::now()))
             .bind("Approval needed")
-            .bind(json!({"approval_id": ApprovalId::new().to_string(),
-                "grant_note": "Destructive action: `rm -rf build` deletes a folder and everything in it (build)."}).to_string())
+            .bind(payload.to_string())
             .execute(core.db.pool())
             .await
             .unwrap();
-        let holds = core.guard_overview(10).await.unwrap().recent_holds;
+        }
+        let holds = core.guard_overview(&owner, 10).await.unwrap().recent_holds;
         assert_eq!(holds.len(), 1);
         assert!(holds[0].note.contains("rm -rf build"));
         assert_eq!(holds[0].status, None, "the approval is not in the store");

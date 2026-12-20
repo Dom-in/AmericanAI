@@ -4,6 +4,7 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::PlanApproval;
+use aai_app::Readable;
 use aai_core::id::CompanyId;
 use aai_planner::{Answer, PlanSessionId, PlanningSession};
 use tauri::State;
@@ -13,7 +14,11 @@ pub async fn planning_sessions(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<PlanningSession>> {
-    Ok(state.core.planning_sessions(company_id).await?)
+    Ok(state
+        .reading(Readable::CompanyWork(company_id))
+        .await?
+        .planning_sessions(company_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -21,7 +26,11 @@ pub async fn planning_session(
     state: State<'_, AppState>,
     id: PlanSessionId,
 ) -> ApiResult<PlanningSession> {
-    Ok(state.core.planning_session(id).await?)
+    Ok(state
+        .reading(Readable::Plan(id))
+        .await?
+        .planning_session(id)
+        .await?)
 }
 
 /// Ask the company's CEO to draft a plan. Resolves when the draft is done (or failed).

@@ -9,5 +9,6 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn run_report(state: State<'_, AppState>, run_id: RunId) -> ApiResult<RunReport> {
-    Ok(aai_runreport::build(&state.core.db, run_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.run_report(&actor, run_id).await?)
 }
