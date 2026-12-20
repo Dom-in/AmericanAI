@@ -231,7 +231,8 @@ export function Conversation({ person: p, people }: { person: Person; people: re
           {held && !p.retired && <HeldNotice key={held.needs} employeeId={p.employee_id} name={p.name} held={held} />}
           {silent && <EndedSilently name={p.name} reply={silent} />}
           {answering?.path === "cli" && <DraftBubble key={answering.id} employeeId={p.employee_id} reply={answering} fresh={pages.isFetchedAfterMount} />}
-          {reply && !held && <ReplyLine name={p.name} reply={reply} />}
+          {/* While they work, the line below already says so; a waiting answer says what for. */}
+          {reply && !held && (reply.state === "waiting" || p.activity.presence === "idle") && <ReplyLine name={p.name} reply={reply} />}
           <LiveWork person={p} detail={live.data} explained={asksAboutMoney || (showStatus && p.activity.run_id !== null)} />
           {showStatus && <RunStatus employeeId={p.employee_id} showWorking={false} showFinished={false} />}
           {taskId && !p.retired && <SpendCheckIns companyId={p.companyId} taskId={taskId} />}

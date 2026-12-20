@@ -96,7 +96,14 @@ export function ReplyLine({ name, reply: r }: { name: string; reply: ChatReply }
         </>
       ) : (
         <>
-          {t("chat.replyWaiting", { name })} <Cause name={name} cause={r.waits_for} reason={r.reason} />
+          {causeKey(r.waits_for).known ? (
+            <Cause name={name} cause={r.waits_for} reason={null} />
+          ) : (
+            <>
+              {t("chat.replyWaiting", { name })}
+              {r.reason && <span className="selectable"> {r.reason}</span>}
+            </>
+          )}
         </>
       )}
     </p>

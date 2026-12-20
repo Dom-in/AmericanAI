@@ -1162,7 +1162,9 @@
   align-items: center;
   gap: 4px;
   padding: 2px var(--s1);
+  border: 0;
   border-radius: var(--r-sm);
+  background: none;
   color: var(--accent-text);
   font-weight: var(--w-strong);
 }
