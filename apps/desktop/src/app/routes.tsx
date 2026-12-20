@@ -79,4 +79,5 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/undo", element: lazyPage(() => import("@/features/undo/UndoPage"), (m) => m.UndoPage) },
   { path: "/permissions", element: lazyPage(() => import("@/features/permissions/PermissionsPage"), (m) => m.PermissionsPage) },
   { path: "/checkup", element: lazyPage(() => import("@/features/checkup/CheckupPage"), (m) => m.CheckupPage) },
+  { path: "/repositories", element: lazyPage(() => import("@/features/repositories/RepositoriesPage"), (m) => m.RepositoriesPage) },
 ];

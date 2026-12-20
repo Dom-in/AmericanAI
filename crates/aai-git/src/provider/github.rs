@@ -531,6 +531,24 @@ impl GitProvider for GitHubProvider {
         )
     }
 
+    async fn update_pull_request_base(
+        &self,
+        repo: &RepoRef,
+        number: u64,
+        base: &str,
+    ) -> GitResult<PullRequest> {
+        crate::local::check_branch_name(base)?;
+        let resp = self
+            .api
+            .send(
+                Method::PATCH,
+                &format!("{}/pulls/{number}", Self::repo_path(repo)),
+                &json!({ "base": base }),
+            )
+            .await?;
+        parse_pull(&resp.json)
+    }
+
     async fn create_pull_request(
         &self,
         repo: &RepoRef,

@@ -31,8 +31,12 @@ pub struct CleanupRequest {
 pub struct BranchCleanup {
     pub branch: String,
     pub local_deleted: bool,
-    /// Present on the remote and left there: aai-git cannot delete remote
-    /// branches yet (see WIRING.md).
+    /// Deleted on `origin` (through aai-git, which refuses the default and
+    /// protected branches).
+    #[serde(default)]
+    pub remote_deleted: bool,
+    /// Present on the remote and left there: the remote deletion failed
+    /// (the reason is in `skipped`).
     pub remote_left: bool,
     /// Why the branch was skipped (no longer stale, a worktree uses it, ...).
     pub skipped: Option<String>,
@@ -103,6 +107,15 @@ impl RepoSync {
         })
     }
 
+    /// The cleanup request (not yet carried out) that waits on approval item
+    /// `approval_id`, so the application can carry it out once approved.
+    pub async fn cleanup_request_for_approval(
+        &self,
+        approval_id: &str,
+    ) -> SyncResult<Option<String>> {
+        self.store.open_cleanup_for_approval(approval_id).await
+    }
+
     /// Carry out an approved cleanup request, once. Each branch is checked
     /// again first; local branches are deleted, remote ones are reported.
     pub async fn execute_branch_cleanup(
@@ -125,6 +138,9 @@ impl RepoSync {
                 "the cleanup request has not been approved".into(),
             ));
         }
+        if self.guard.emergency_stopped() {
+            return Err(SyncError::EmergencyStop);
+        }
         let repo = self.git.get_repository(stored.repository_id).await?;
         let clone = self.clone_of(&repo).await?;
         let current = clone.current_branch().await?;
@@ -134,6 +150,7 @@ impl RepoSync {
             let mut r = BranchCleanup {
                 branch: b.clone(),
                 local_deleted: false,
+                remote_deleted: false,
                 remote_left: false,
                 skipped: None,
             };
@@ -150,7 +167,16 @@ impl RepoSync {
                             Err(e) => r.skipped = Some(clip(&e.to_string(), 300)),
                         }
                     }
-                    r.remote_left = s.on_remote;
+                    if s.on_remote {
+                        match self.git.delete_remote_branch(&repo, clone.dir(), b).await {
+                            Ok(()) => r.remote_deleted = true,
+                            Err(e) => {
+                                r.remote_left = true;
+                                r.skipped =
+                                    Some(clip(&format!("the remote branch was left: {e}"), 300));
+                            }
+                        }
+                    }
                 }
             }
             results.push(r);

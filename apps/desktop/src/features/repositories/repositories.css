@@ -322,3 +322,30 @@
   opacity: 0.4;
   cursor: default;
 }
+
+/* ---- Approvals (ApprovalsPanel) ------------------------------------------------ */
+
+.rp-approvals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rp-approval {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  padding: var(--s3) var(--s4);
+}
+.rp-approval + .rp-approval {
+  border-top: 1px solid var(--border-subtle);
+}
+.rp-approval-text {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

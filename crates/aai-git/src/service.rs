@@ -9,6 +9,7 @@
 use crate::accounts::{AccountStore, AuthKind, ConnectedRepo, GitAccount, RepoStore};
 use crate::error::{GitError, GitResult};
 use crate::ids::{GitAccountId, RepositoryId};
+use crate::local::check_branch_name;
 use crate::local::{DiffOptions, DiffTarget, GitAuth, GitCli, Identity, PushOptions, Repo};
 use crate::policy::{ChangeSet, PolicyReport, RepoPolicy, Stage, check_push, evaluate_change};
 use crate::pr::{
@@ -24,6 +25,11 @@ use aai_core::id::ProjectId;
 use aai_storage::Db;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+mod events;
+mod sync_ops;
+
+pub use events::PullRequestOpened;
 
 /// A new provider connection. The token is moved into the token store and never persisted elsewhere.
 #[derive(Clone)]
@@ -131,6 +137,7 @@ pub struct GitService {
     tokens: Arc<dyn TokenStore>,
     providers: Arc<dyn ProviderFactory>,
     cli: GitCli,
+    pr_opened: tokio::sync::broadcast::Sender<PullRequestOpened>,
 }
 
 impl GitService {
@@ -148,6 +155,7 @@ impl GitService {
             tokens,
             providers,
             cli,
+            pr_opened: events::channel(),
         }
     }
 
@@ -449,7 +457,8 @@ impl GitService {
         branch: &str,
         force: bool,
     ) -> GitResult<PolicyReport> {
-        self.push_checked(repo, workdir, branch, force, None).await
+        self.push_checked(repo, workdir, branch, &repo.default_branch, force, None)
+            .await
     }
 
     /// [`push`](Self::push) with `force = true`, leased on the exact commit
@@ -461,8 +470,15 @@ impl GitService {
         branch: &str,
         expected: &str,
     ) -> GitResult<PolicyReport> {
-        self.push_checked(repo, workdir, branch, true, Some(expected))
-            .await
+        self.push_checked(
+            repo,
+            workdir,
+            branch,
+            &repo.default_branch,
+            true,
+            Some(expected),
+        )
+        .await
     }
 
     async fn push_checked(
@@ -470,6 +486,7 @@ impl GitService {
         repo: &ConnectedRepo,
         workdir: &Path,
         branch: &str,
+        base_branch: &str,
         force: bool,
         lease: Option<&str>,
     ) -> GitResult<PolicyReport> {
@@ -482,14 +499,17 @@ impl GitService {
         }
         let git = self.cli.open(workdir).await?;
         let mut report = gate;
-        // A work branch is compared with the default branch. The default branch
-        // itself (direct push explicitly allowed) is compared with what origin
-        // has; on the very first push there is nothing to compare against.
-        let remote_default = format!("origin/{}", repo.default_branch);
-        let base = if branch != repo.default_branch {
-            Some(resolve_base(&git, &repo.default_branch).await?)
-        } else if git.rev_parse(&remote_default).await.is_ok() {
-            Some(remote_default)
+        // A work branch is compared with the branch its PR goes into (the
+        // default branch unless the caller names another, e.g. `dev`). That
+        // base branch itself (direct push explicitly allowed) is compared with
+        // what origin has; on the very first push there is nothing to compare
+        // against.
+        check_branch_name(base_branch)?;
+        let remote_base = format!("origin/{base_branch}");
+        let base = if branch != base_branch {
+            Some(resolve_base(&git, base_branch).await?)
+        } else if git.rev_parse(&remote_base).await.is_ok() {
+            Some(remote_base)
         } else {
             None
         };
@@ -505,12 +525,7 @@ impl GitService {
                 .await?;
             report = evaluate_change(
                 &repo.policy,
-                &ChangeSet::from_diff(
-                    Stage::Push,
-                    branch,
-                    Some(repo.default_branch.clone()),
-                    &diff,
-                ),
+                &ChangeSet::from_diff(Stage::Push, branch, Some(base_branch.to_string()), &diff),
             );
             if !report.allowed {
                 return Err(GitError::PolicyDenied {
@@ -642,6 +657,14 @@ impl GitService {
                         TracePrState::Open,
                     )
                     .await?;
+                self.notify_pull_request_opened(PullRequestOpened {
+                    repository_id: repo.id,
+                    number: pr.number,
+                    head: request.head,
+                    base: new.base,
+                    employee_id: link.employee_id,
+                    task_id: link.task_id,
+                });
                 Ok(PullRequestOutcome::Opened {
                     pull_request: Box::new(pr),
                     report,

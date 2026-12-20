@@ -1,6 +1,7 @@
 /** One repository: Branches & PRs, Settings, Project setup, Sync history. */
 import { useId, useState, type KeyboardEvent } from "react";
 import { Panel, cx } from "@/components/ui";
+import { ApprovalsPanel } from "./ApprovalsPanel";
 import { BranchesTab } from "./BranchesTab";
 import { ProjectSetupTab } from "./ProjectSetupTab";
 import { SettingsTab } from "./SettingsTab";
@@ -46,6 +47,7 @@ export function RepoDetail({ api, view, employees, onChanged, onSynced, onInstal
 
   return (
     <Panel title={view.full_name} className="rp-detail-panel">
+      <ApprovalsPanel api={api} view={view} onChanged={onSynced} />
       <div className="rp-tabs" role="tablist" aria-label={t("repositories.tab.sections", { name: view.full_name })} onKeyDown={onKey}>
         {DETAIL_TABS.map((d) => (
           <button

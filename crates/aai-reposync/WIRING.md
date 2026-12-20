@@ -1,5 +1,14 @@
 # Wiring aai-reposync into the application
 
+Status (v0.1.1): wired. `aai-app/src/repos.rs` builds `RepoSync` with
+`AppGuards` (`repos/guard.rs`: emergency stop, aai-org pauses, the run
+registry, the company approval policy, an owner-approval queue in
+`repo_sync_approvals` (migration 0053), notifications, PR retargeting through
+`GitService::update_pull_request_base`) and ticks it every 60 s from
+`AppCore::spawn_background`. The `repo_sync_*` Tauri commands call it; the
+Repositories screen is mounted at `/repositories`. aai-git additions 1, 4, 5,
+8 and 9 below are done; 2, 6 and 7 are still open.
+
 ## Construction (aai-app)
 
 ```rust
@@ -103,11 +112,11 @@ One row per connected repository:
   fork work-branch line), **Sync now**, **History** (runs with settings and
   per-branch outcomes).
 
-## aai-git API additions needed (not made: another agent owns aai-git)
+## aai-git API additions
 
-1. `Repo::remote_branches(remote) -> Vec<String>` (or `for-each-ref`): the
-   dropdown currently reads `.git/refs/remotes` and `packed-refs` directly
-   (`probe::remote_branches`).
+1. Done: `Repo::remote_branches` / `GitService::remote_branches`
+   (`for-each-ref`); the dropdown uses it. `probe::remote_branches` (direct
+   ref-store read) is no longer used by the crate.
 2. `Repo::ls_remote(remote, branch, auth)` and/or
    `GitProvider::branch_head(repo, branch, etag) -> NotModified | Sha`: cheaper
    change detection with GitHub conditional requests instead of a fetch.
@@ -117,19 +126,18 @@ One row per connected repository:
    `--force-if-includes`, using the remote head the sync plan recorded, so a
    fetch between planning and pushing cannot widen the lease. A refused lease
    becomes a rebase task for the owning employee.
-4. `GitProvider::update_pull_request_base(repo, number, base)`: retargeting
-   confirmed PRs (`SyncGuard::retarget_pull_request`).
-5. `Repo::push_refspec(remote, src, dst)`: fast-forward the fork's work branch
-   from `upstream/<work>` without needing it checked out in the clone.
+4. Done: `GitProvider::update_pull_request_base` and
+   `GitService::update_pull_request_base`; the app's guard retargets with it.
+5. Done: `Repo::push_refspec(remote, src, dst, auth)` (never forced). The
+   work-branch fast-forward still checks the branch out in the clone.
 6. `WorktreeManager::create_for_existing_branch`: owner-assigned branches
    (and PRs whose worktree was removed) need a worktree on an existing
    branch; `create` always makes a new branch.
 7. `Repo::reset_to(sha)` (or `update-ref`): restore a branch whose rebase
    could not be pushed (lease lost in the fetch-to-push window). Today the
    branch stays rebased locally and the employee is asked to reconcile.
-8. `GitService::push` compares a branch with `origin/<default branch>` for
-   policy checks; with a different work branch (e.g. `dev`) it should compare
-   with the PR base (`resolve_base` taking a base parameter).
-9. Remote branch deletion (`push --delete`), for approved stale-branch
-   cleanup. Until then `execute_branch_cleanup` deletes the local branch and
-   reports `remote_left: true`.
+8. Done: `GitService::push_onto` / `push_with_lease_onto` compare with the
+   PR base; the sync pushes agent branches against the work branch.
+9. Done: `GitService::delete_remote_branch` (refuses the default and
+   protected branches). `execute_branch_cleanup` deletes the remote branch
+   too (`remote_deleted`); a failure is `remote_left` with the reason.

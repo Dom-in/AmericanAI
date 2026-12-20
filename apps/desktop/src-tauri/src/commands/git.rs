@@ -1,10 +1,8 @@
 //! Git accounts and connecting repositories (aai-git).
-//!
-//! `git_connect_repository` (clone + connect with defaults) is not connected
-//! yet: it is built in aai-app by Batch C (INTEGRATION_PLAN.md §3.6, R6).
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::repos::{ConnectRepositoryInput, ConnectedRepository};
 use aai_git::GitAccount;
 use tauri::State;
 
@@ -14,10 +12,14 @@ pub async fn git_accounts_list(state: State<'_, AppState>) -> ApiResult<Vec<GitA
     Ok(state.core.git.list_accounts().await?)
 }
 
+/// Verify access, clone into the chosen folder and connect with the default
+/// policy and templates; a template that names the repository (for example
+/// `Vonsek/AmericasM`) sets its work branch and branch pattern.
 #[tauri::command]
 pub async fn git_connect_repository(
-    _state: State<'_, AppState>,
-    _input: serde_json::Value,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected("Connecting a repository"))
+    state: State<'_, AppState>,
+    input: ConnectRepositoryInput,
+) -> ApiResult<ConnectedRepository> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.connect_repository(&actor, input).await?)
 }

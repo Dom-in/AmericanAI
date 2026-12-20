@@ -55,6 +55,8 @@ impl AppCore {
         self.spawn_resource_watch(config.resource_watch);
         self.spawn_wake_timer(config.wake_timer);
         self.spawn_housekeeping(config.housekeeping, config.undo_retention);
+        // Repository sync and CI watch (see `repos`).
+        self.spawn_repo_ticks(crate::repos::REPO_TICK_INTERVAL);
     }
 
     /// The hourly housekeeping tick. The first pass runs at once (startup).
