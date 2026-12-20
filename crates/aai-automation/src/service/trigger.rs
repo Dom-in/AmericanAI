@@ -375,8 +375,13 @@ impl AutomationService {
             .await?;
         let mut payload_ids = Vec::new();
         uuid_strings(&incoming.payload, &mut payload_ids, 0);
+        let links = self.run_after_links().await?;
 
         for wf in candidates {
+            if links.contains_key(&wf.id) {
+                // It runs after another automation instead.
+                continue;
+            }
             let Trigger::Event {
                 kinds,
                 topics,

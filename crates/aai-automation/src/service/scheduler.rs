@@ -47,7 +47,7 @@ const MISSED_COUNT_CAP: usize = 1000;
 /// What one tick did.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TickReport {
-    /// Schedules that started a run.
+    /// Schedules, and automations that run after another one, that started a run.
     pub fired: Vec<(WorkflowId, WorkflowRunId)>,
     /// Schedules that were due but did not start a run, and why
     /// (`None`: missed and the policy is `skip`).
@@ -173,7 +173,8 @@ impl AutomationService {
     }
 
     /// One scheduler pass at `now`, without executing anything: fire due
-    /// schedules and list the runs that are ready to be driven.
+    /// schedules, start the followers of runs that succeeded, and list the
+    /// runs that are ready to be driven.
     async fn collect(
         &self,
         now: DateTime<Utc>,
@@ -185,6 +186,7 @@ impl AutomationService {
             return Ok(Vec::new());
         }
         self.fire_schedules(now, report).await?;
+        self.fire_followers(now, report).await?;
         Ok(self
             .store()
             .due_runs(now)
@@ -362,12 +364,16 @@ impl AutomationService {
         to: DateTime<Utc>,
     ) -> AutomationResult<Vec<UpcomingRun>> {
         let mut out = Vec::new();
+        let links = self.run_after_links().await?;
         let filter = WorkflowFilter {
             company: None,
             enabled: Some(true),
             trigger: Some(TriggerKind::Schedule),
         };
         for wf in self.store().list_workflows(&filter).await? {
+            if links.contains_key(&wf.id) {
+                continue;
+            }
             let Trigger::Schedule { schedule } = &wf.spec.trigger else {
                 continue;
             };

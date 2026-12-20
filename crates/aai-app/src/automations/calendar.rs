@@ -166,7 +166,12 @@ impl AppCore {
             ..Default::default()
         };
         let analytics = AnalyticsService::new(self.db.clone());
+        let links = self.automation.run_after_links().await?;
         for wf in self.automation.list(&filter).await? {
+            if links.contains_key(&wf.id) {
+                // It runs after another automation; its own schedule rests.
+                continue;
+            }
             let Trigger::Schedule { schedule } = &wf.spec.trigger else {
                 continue;
             };
