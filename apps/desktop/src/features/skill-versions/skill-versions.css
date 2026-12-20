@@ -1,0 +1,45 @@
+/* Earlier versions of a skill package, and what going back changes. */
+
+.skill-versions {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skill-versions > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.skill-versions > li + li {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border-subtle);
+}
+.skill-versions p {
+  margin: var(--s1) 0 0;
+}
+.skill-versions .btn {
+  flex: none;
+}
+
+.skill-version-changes {
+  display: grid;
+  gap: var(--s3);
+}
+.skill-version-changes h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--t-13);
+}
+.skill-version-changes ul {
+  margin: 0;
+  padding-left: var(--s4);
+}
+.skill-version-changes p {
+  margin: 0;
+}
+
+.skill-versions-open {
+  margin: var(--s2) 0;
+}

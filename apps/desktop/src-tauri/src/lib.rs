@@ -288,6 +288,8 @@ pub fn run() {
             commands::extensions::extension_grant_set,
             commands::extensions::mcp_set_tool_approval,
             commands::extensions::skill_review,
+            commands::skill_versions::skill_versions,
+            commands::skill_versions::skill_version_restore,
             commands::extensions::skill_stage,
             commands::extensions::skill_approve,
             commands::extensions::skill_reject,
