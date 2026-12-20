@@ -19,6 +19,7 @@ pub mod chat_tools;
 pub mod companies;
 pub mod draft_cards;
 pub mod extensions;
+pub mod goals;
 pub mod handbook;
 pub mod learning;
 pub mod lifecycle;

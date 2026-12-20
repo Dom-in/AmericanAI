@@ -22,6 +22,7 @@ pub mod conversations;
 pub mod draft_cards;
 pub mod employee_memory;
 pub mod extensions;
+pub mod goals;
 mod grant_check;
 pub mod grant_choices;
 pub mod handbook;
@@ -518,6 +519,14 @@ impl AppCore {
         // Tasks that need a plan first: only reading until a person approves it.
         let run_tools =
             Arc::new(plan_first.gate(run_tools, tasks.clone(), aai_runtime::RunStore::new(&db)));
+        // Each activation is told the company goal its task works towards.
+        let goal_preparer = Arc::new(
+            aai_workforce::GoalPreparer::new(
+                aai_workforce::GoalStore::new(db.pool().clone()),
+                aai_runtime::RunStore::new(&db),
+            )
+            .wrapping(run_tools.clone()),
+        );
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
         let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
@@ -575,7 +584,7 @@ impl AppCore {
         let ext_work = Arc::new(ext_agents::ExtWork::default());
         // A reply in the chat also gets the conversation it belongs to.
         let chat_context =
-            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), run_tools);
+            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), goal_preparer);
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
