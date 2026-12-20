@@ -638,6 +638,10 @@
   font-size: var(--t-14);
   line-height: 22px;
 }
+/* Tables and code need the width; a bubble only as wide as its text would fold them up. */
+.bubble:has(.rr-card) {
+  flex: 1 1 auto;
+}
 .bubble-row.is-theirs.is-last .bubble {
   border-bottom-left-radius: var(--bubble-tail);
 }
