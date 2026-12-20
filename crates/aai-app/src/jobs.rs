@@ -8,17 +8,22 @@
 //! * `hire`: preview, eligible models and the owner's confirmed hire.
 //! * the connected models a hire may be offered come from
 //!   [`AppCore::connected_pool`](crate::AppCore::connected_pool) (staffing).
+//! * [`market`]: the Marketplace's Agents tab and a company's hiring
+//!   options (official profiles and agent packages).
 //! * `proposals`: hires the assistant proposed that name a job profile.
 //! * `authorisation`: recording and withdrawing the owner's analysis
 //!   authorisation for a task.
 
 mod authorisation;
 mod hire;
+pub mod market;
+mod options;
 mod proposals;
 
 pub use hire::{
     HireModelOption, HireModelRef, HireOutcome, HirePreview, ProfileHire, StatedPurpose,
 };
+pub use options::HiringOrigin;
 pub use proposals::{HireDecision, SuggestedHire};
 
 use aai_core::id::{CompanyId, DepartmentId, TaskId};

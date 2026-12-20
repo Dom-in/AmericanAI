@@ -136,6 +136,18 @@ impl JobLibrary {
         self.insert(actor, spec, None).await
     }
 
+    /// Create a custom profile that records where it came from in
+    /// `cloned_from` (for example `package:<id>@<version>:<path>` for an
+    /// agent added from a marketplace package).
+    pub async fn create_with_origin(
+        &self,
+        actor: &Actor,
+        spec: JobSpec,
+        origin: &str,
+    ) -> JobsResult<JobProfile> {
+        self.insert(actor, spec, Some(origin.to_string())).await
+    }
+
     /// Copy a built-in or custom profile into a new custom one. Without a
     /// title the copy is called "<title> (copy)", "<title> (copy 2)", ...
     pub async fn clone_profile(

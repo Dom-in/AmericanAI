@@ -158,6 +158,12 @@ access = "read"                  # read | write
 ```
 
 Unknown keys are rejected. Ids starting with `americanai.` are reserved for built-in content.
+
+**Agent profiles.** A role template whose JSON says `"kind": "americanai.agent"` is an agent profile
+for the Marketplace's Agents tab (format and validation: `aai_jobs::market`). The scan reports a tool an
+agent asks for that the manifest does not request (medium) and any key that would pick a model,
+provider or price (high): an agent package names a model class only. Listings carry the agent files
+in `ListingDetails::agents` (index entries may list names under `agents`).
 Role, company and workflow templates are JSON files that this crate stores, hashes and serves as
 opaque bytes (`list_contents`, `read_content`); it does not depend on `aai-org` and does not
 validate their shape beyond "parses as JSON" (a finding if not).

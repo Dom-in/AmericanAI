@@ -10,6 +10,7 @@
 //! gets past them. A clean scan is therefore not evidence that a package is
 //! safe, and nothing in this crate says it is.
 
+mod agents;
 mod checks;
 mod code;
 mod report;
@@ -213,16 +214,18 @@ pub fn scan_package(mut input: ScanInput<'_>) -> ScanReport {
             continue;
         }
         match read_within(input.root, path, MAX_TEXT_SCAN_BYTES) {
-            Ok(bytes) => {
-                if let Err(e) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-                    r.push(Finding::new(
-                        Severity::Medium,
-                        FindingKind::InvalidContent,
-                        Some(path),
-                        format!("declared as a JSON template but does not parse: {e}"),
-                    ));
+            Ok(bytes) => match serde_json::from_slice::<serde_json::Value>(&bytes) {
+                Err(e) => r.push(Finding::new(
+                    Severity::Medium,
+                    FindingKind::InvalidContent,
+                    Some(path),
+                    format!("declared as a JSON template but does not parse: {e}"),
+                )),
+                Ok(value) if kind == RoleTemplate => {
+                    agents::check_agent_file(&mut r, path, &value, &input.manifest.permissions);
                 }
-            }
+                Ok(_) => {}
+            },
             Err(e) => r.push(Finding::new(
                 Severity::Medium,
                 FindingKind::InvalidContent,
