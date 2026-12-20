@@ -99,7 +99,8 @@ spending limit. Saving starts nothing: work and spending begin when you choose
   pass the limit. If two subtasks call a model at the same moment, both can be
   let through, so the total can end slightly over the limit, by about the cost of
   those calls. Leave a small margin when the amount matters. The company's own
-  budget applies as well.
+  budget applies as well. Follow-up work an employee only suggests is not part
+  of the job.
 - **Ask me first** holds the kinds of action you tick until you answer on
   **Reviews**, even when the company's policy would allow them. A job never gives
   an employee a new permission.

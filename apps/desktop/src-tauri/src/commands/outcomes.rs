@@ -1,9 +1,10 @@
-//! "Own this result" jobs. Reading is open to the webview; creating,
-//! starting, changing and stopping one is a signed-in person's decision,
-//! authorised and audited by `AppCore`.
+//! "Own this result" jobs. Reading needs the company to be one of the
+//! user's; creating, starting, changing and stopping one is a signed-in
+//! person's decision, authorised and audited by `AppCore`.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::outcomes::{NewOutcome, OutcomeLimits, OutcomeStart, OutcomeView};
 use aai_core::id::CompanyId;
 use tauri::State;
@@ -13,7 +14,11 @@ pub async fn outcome_jobs(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<OutcomeView>> {
-    Ok(state.core.outcome_jobs(company_id).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .outcome_jobs(company_id)
+        .await?)
 }
 
 /// Write a job down; nothing starts.
