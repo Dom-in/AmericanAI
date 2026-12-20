@@ -260,6 +260,16 @@ impl OutcomeStore {
         .transpose()
     }
 
+    /// Whether the owner marked the connected app with this tool namespace
+    /// "this PC only"; `None` when no app has it.
+    pub async fn app_this_pc_only(&self, slug: &str) -> CoreResult<Option<bool>> {
+        sqlx::query_scalar("SELECT this_pc_only FROM mcp_servers WHERE slug = ?")
+            .bind(slug)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(db)
+    }
+
     /// The job a run works for, through the run's task.
     pub async fn of_run(&self, run: RunId) -> CoreResult<Option<OutcomeJob>> {
         let task: Option<Option<String>> =

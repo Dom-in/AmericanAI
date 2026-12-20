@@ -273,23 +273,31 @@ impl AppCore {
         r
     }
 
-    /// Change how far the server is trusted, or switch it on or off.
+    /// Change how far the server is trusted, switch it on or off, or say it
+    /// works on this PC only (then its tools do not count as going online).
     pub async fn mcp_update_server(
         &self,
         actor: &Actor,
         id: McpServerId,
         trust: Option<TrustLevel>,
         enabled: Option<bool>,
+        this_pc_only: Option<bool>,
     ) -> CoreResult<McpServerView> {
         self.authorise_mcp(
             actor,
             "update",
-            json!({ "server_id": id.to_string(), "trust": trust, "enabled": enabled }),
+            json!({
+                "server_id": id.to_string(),
+                "trust": trust,
+                "enabled": enabled,
+                "this_pc_only": this_pc_only,
+            }),
         )
         .await?;
         let patch = McpServerPatch {
             trust,
             enabled,
+            this_pc_only,
             ..Default::default()
         };
         let r = self

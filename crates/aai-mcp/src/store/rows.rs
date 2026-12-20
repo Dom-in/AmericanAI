@@ -15,6 +15,7 @@ pub(super) fn server_from_row(r: &SqliteRow) -> Result<McpServer, StorageError> 
         scope: serde_json::from_str(r.get("scope"))?,
         trust: enum_parse(r.get("trust"))?,
         tool_defaults: serde_json::from_str(r.get("tool_defaults"))?,
+        this_pc_only: r.get("this_pc_only"),
         created_at: parse_ts(r.get("created_at"))?,
         updated_at: parse_ts(r.get("updated_at"))?,
         last_connected_at: opt_ts(r.get("last_connected_at"))?,

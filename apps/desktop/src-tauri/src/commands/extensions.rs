@@ -89,11 +89,12 @@ pub async fn mcp_update_server(
     id: McpServerId,
     trust: Option<McpTrust>,
     enabled: Option<bool>,
+    this_pc_only: Option<bool>,
 ) -> ApiResult<McpServerView> {
     let actor = state.owner.current().await?.actor();
     Ok(state
         .core
-        .mcp_update_server(&actor, id, trust, enabled)
+        .mcp_update_server(&actor, id, trust, enabled, this_pc_only)
         .await?)
 }
 

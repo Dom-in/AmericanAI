@@ -27,7 +27,7 @@ export default {
   "more": "More choices",
   "field.planFirst": "Show me the plan before work starts",
   "field.ask": "Ask me first before it",
-  "field.askHint": "This only adds questions. It never gives new permissions. Commands count as “runs programs”, whatever they do.",
+  "field.askHint": "This only adds questions. It never gives new permissions. Commands count as “runs programs”, whatever they do. Tools of connected apps count as “goes online” unless the app is marked “This PC only”.",
   "ask.write": "changes files",
   "ask.delete": "deletes something",
   "ask.execute": "runs programs",

@@ -27,7 +27,7 @@ export default {
   "more": "Mais opções",
   "field.planFirst": "Mostrar o plano antes de começar",
   "field.ask": "Perguntar a mim antes que ele",
-  "field.askHint": "Isso só acrescenta perguntas. Nunca dá novas permissões. Comandos contam como “execute programas”, seja o que for que façam.",
+  "field.askHint": "Isso só acrescenta perguntas. Nunca dá novas permissões. Comandos contam como “execute programas”, seja o que for que façam. Ferramentas de apps conectados contam como “acesse a internet”, a menos que o app esteja marcado como “Só este PC”.",
   "ask.write": "altere arquivos",
   "ask.delete": "apague algo",
   "ask.execute": "execute programas",

@@ -27,7 +27,7 @@ export default {
   "more": "Fler val",
   "field.planFirst": "Visa mig planen innan arbetet börjar",
   "field.ask": "Fråga mig innan medarbetaren",
-  "field.askHint": "Det här lägger bara till frågor. Det ger aldrig nya behörigheter. Kommandon räknas som ”kör program”, vad de än gör.",
+  "field.askHint": "Det här lägger bara till frågor. Det ger aldrig nya behörigheter. Kommandon räknas som ”kör program”, vad de än gör. Verktyg i anslutna appar räknas som ”går ut på nätet”, om inte appen är markerad ”Bara den här datorn”.",
   "ask.write": "ändrar filer",
   "ask.delete": "tar bort något",
   "ask.execute": "kör program",

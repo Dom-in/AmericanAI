@@ -27,7 +27,7 @@ export default {
   "more": "Weitere Optionen",
   "field.planFirst": "Zeig mir den Plan, bevor die Arbeit beginnt",
   "field.ask": "Frag mich, bevor der Mitarbeiter",
-  "field.askHint": "Das fügt nur Fragen hinzu. Es gibt nie neue Berechtigungen. Befehle zählen als „Programme startet“, egal was sie tun.",
+  "field.askHint": "Das fügt nur Fragen hinzu. Es gibt nie neue Berechtigungen. Befehle zählen als „Programme startet“, egal was sie tun. Werkzeuge verbundener Apps zählen als „ins Internet geht“, außer die App ist als „Nur dieser PC“ markiert.",
   "ask.write": "Dateien ändert",
   "ask.delete": "etwas löscht",
   "ask.execute": "Programme startet",
