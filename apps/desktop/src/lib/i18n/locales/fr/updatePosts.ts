@@ -46,7 +46,7 @@ export default {
 
   connectedToast: "{name} est connecté",
   savedToast: "{name} est enregistré",
-  connectedToastBody: "Seules les nouvelles à partir de maintenant sont publiées. Envoyez un test pour le voir dans le salon.",
+  connectedToastBody: "C’est encore désactivé. Envoyez un test, puis activez-le. Seules les nouvelles à partir de ce moment sont publiées.",
 
   "event.pr_opened": "Pull request ouverte",
   "event.pr_merged": "Pull request fusionnée",
@@ -58,7 +58,7 @@ export default {
   "event.needs_you": "Quelque chose vous attend",
 
   on: "Publier",
-  off: "La publication est désactivée",
+  off: "Désactivé. Rien n’est publié tant que vous ne l’activez pas",
   nothingYet: "Connecté. Rien de publié pour l’instant",
   lastPosted: "Dernière publication {time}",
   "held.emergency_stop": "Retenu par l’arrêt d’urgence",

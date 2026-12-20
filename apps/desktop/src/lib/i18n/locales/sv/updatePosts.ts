@@ -46,7 +46,7 @@ export default {
 
   connectedToast: "{name} är ansluten",
   savedToast: "{name} är sparad",
-  connectedToastBody: "Bara nyheter från och med nu postas. Skicka ett test för att se det i kanalen.",
+  connectedToastBody: "Det är fortfarande av. Skicka ett test och slå sedan på det. Bara nyheter från och med då postas.",
 
   "event.pr_opened": "Pull request öppnad",
   "event.pr_merged": "Pull request sammanslagen",
@@ -58,7 +58,7 @@ export default {
   "event.needs_you": "Något behöver dig",
 
   on: "Posta",
-  off: "Postning är avstängd",
+  off: "Av. Inget postas förrän du slår på det",
   nothingYet: "Ansluten. Inget postat än",
   lastPosted: "Senaste inlägg {time}",
   "held.emergency_stop": "Stoppas av nödstoppet",

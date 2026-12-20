@@ -75,8 +75,8 @@ other publishers is not available in this version.
 
 ## Post project news to Discord
 
-**Marketplace > Apps > Discord updates** posts short messages about your GitHub
-projects to one Discord channel. It only posts. It reads nothing from Discord and
+**Marketplace > Apps > GitHub updates in Discord** posts short messages about your
+GitHub projects to one Discord channel. It only posts. It reads nothing from Discord and
 takes no orders from it.
 
 1. In Discord, open Server Settings, then Integrations, and make a webhook for the
@@ -85,7 +85,8 @@ takes no orders from it.
 3. Choose repositories and what to post: pull requests opened or merged, checks
    failed or fixed, releases, new issues. You can add work from one company: tasks
    finished and things that need you.
-4. Press **Connect**, then **Send a test**.
+4. Press **Connect a channel**. It starts switched off. Press **Send a test**, look in
+   the channel, then switch **Posting** on.
 
 Good to know:
 
@@ -95,7 +96,7 @@ Good to know:
   read the messages. If a public repository becomes private later, posting from it
   stops until you say yes.
 - GitHub is checked every few minutes while AmericanAI is open. Only news from the
-  moment you connect is posted, gathered into as few messages as possible.
+  moment you switch it on is posted, gathered into as few messages as possible.
 - Quiet hours and the emergency stop hold posts back. News older than two days is
   not posted.
 - If Discord gives no answer, the message is not sent again, so that nothing appears

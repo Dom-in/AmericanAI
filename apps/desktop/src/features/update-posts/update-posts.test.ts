@@ -80,7 +80,7 @@ describe("a channel", () => {
     expect(html(post())).toContain("Nothing posted yet");
     expect(html(post({ held_by: "refused" }))).toContain("Discord refused the address");
     expect(html(post({ held_by: "emergency_stop", waiting: 2 }))).toContain("2 updates waiting");
-    expect(html(post({ enabled: false, held_by: "quiet_hours" }))).toContain("Posting is off");
+    expect(html(post({ enabled: false, held_by: "quiet_hours" }))).toContain("Nothing is posted until you switch it on");
   });
 
   it("says when a repository became private", () => {

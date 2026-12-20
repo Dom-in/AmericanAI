@@ -34,7 +34,7 @@ export function UpdatePostDialog({ post, onClose }: { post: UpdatePost | null; o
     mutationFn: () => (post ? updatePostsApi.update(post.id, toInput(form)) : updatePostsApi.create(toInput(form))),
     onSuccess: (saved) => {
       void client.invalidateQueries({ queryKey: UPDATE_POSTS_KEY });
-      toast("success", t(post ? "updatePosts.savedToast" : "updatePosts.connectedToast", { name: saved.name }), t("updatePosts.connectedToastBody"));
+      toast("success", t(post ? "updatePosts.savedToast" : "updatePosts.connectedToast", { name: saved.name }), post ? undefined : t("updatePosts.connectedToastBody"));
       onClose();
     },
   });

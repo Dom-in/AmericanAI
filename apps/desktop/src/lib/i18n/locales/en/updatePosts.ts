@@ -46,7 +46,7 @@ export default {
 
   connectedToast: "{name} is connected",
   savedToast: "{name} is saved",
-  connectedToastBody: "Only news from now on is posted. Send a test to see it in the channel.",
+  connectedToastBody: "It is still off. Send a test, then switch it on. Only news from then on is posted.",
 
   "event.pr_opened": "Pull request opened",
   "event.pr_merged": "Pull request merged",
@@ -58,7 +58,7 @@ export default {
   "event.needs_you": "Something needs you",
 
   on: "Posting",
-  off: "Posting is off",
+  off: "Off. Nothing is posted until you switch it on",
   nothingYet: "Connected. Nothing posted yet",
   lastPosted: "Last post {time}",
   "held.emergency_stop": "Held by the emergency stop",

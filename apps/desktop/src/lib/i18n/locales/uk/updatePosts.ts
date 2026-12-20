@@ -46,7 +46,7 @@ export default {
 
   connectedToast: "Підключено: {name}",
   savedToast: "Збережено: {name}",
-  connectedToastBody: "Публікуються лише новини відтепер. Надішліть тест, щоб побачити його в каналі.",
+  connectedToastBody: "Поки що вимкнено. Надішліть тест, а потім увімкніть. Публікуватимуться лише новини відтоді.",
 
   "event.pr_opened": "Відкрито pull request",
   "event.pr_merged": "Злито pull request",
@@ -58,7 +58,7 @@ export default {
   "event.needs_you": "Щось потребує вас",
 
   on: "Публікація",
-  off: "Публікацію вимкнено",
+  off: "Вимкнено. Нічого не публікується, доки ви не ввімкнете",
   nothingYet: "Підключено. Ще нічого не опубліковано",
   lastPosted: "Остання публікація {time}",
   "held.emergency_stop": "Затримано аварійною зупинкою",

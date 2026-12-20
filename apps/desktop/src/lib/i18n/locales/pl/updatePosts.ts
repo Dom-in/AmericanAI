@@ -46,7 +46,7 @@ export default {
 
   connectedToast: "Połączono: {name}",
   savedToast: "Zapisano: {name}",
-  connectedToastBody: "Publikowane są tylko nowości od teraz. Wyślij test, aby zobaczyć go na kanale.",
+  connectedToastBody: "Na razie jest wyłączone. Wyślij test, a potem włącz. Publikowane będą tylko nowości od tej chwili.",
 
   "event.pr_opened": "Otwarty pull request",
   "event.pr_merged": "Scalony pull request",
@@ -58,7 +58,7 @@ export default {
   "event.needs_you": "Coś czeka na ciebie",
 
   on: "Publikowanie",
-  off: "Publikowanie jest wyłączone",
+  off: "Wyłączone. Nic nie jest publikowane, dopóki tego nie włączysz",
   nothingYet: "Połączono. Nic jeszcze nie opublikowano",
   lastPosted: "Ostatni wpis {time}",
   "held.emergency_stop": "Wstrzymane przez zatrzymanie awaryjne",

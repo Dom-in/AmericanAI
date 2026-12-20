@@ -46,7 +46,7 @@ export default {
 
   connectedToast: "{name} ist verbunden",
   savedToast: "{name} ist gespeichert",
-  connectedToastBody: "Gepostet wird nur Neues ab jetzt. Sende einen Test, um es im Kanal zu sehen.",
+  connectedToastBody: "Es ist noch aus. Sende einen Test und schalte es dann ein. Gepostet wird nur Neues ab dann.",
 
   "event.pr_opened": "Pull Request geöffnet",
   "event.pr_merged": "Pull Request gemergt",
@@ -58,7 +58,7 @@ export default {
   "event.needs_you": "Etwas braucht dich",
 
   on: "Posten",
-  off: "Posten ist aus",
+  off: "Aus. Es wird nichts gepostet, bis du es einschaltest",
   nothingYet: "Verbunden. Noch nichts gepostet",
   lastPosted: "Letzter Post {time}",
   "held.emergency_stop": "Vom Not-Halt angehalten",
