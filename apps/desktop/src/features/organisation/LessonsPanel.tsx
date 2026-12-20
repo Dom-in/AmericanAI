@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
@@ -7,21 +7,27 @@ import { EmptyState, ErrorState, IconButton, Panel, Skeleton, Switch } from "@/c
 import { learningApi, type Lesson } from "@/lib/api-learning";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
-import { SIGNAL_LABEL, firstPassText, reviewerLabel } from "@/lib/learning";
-import { useEmployeeLessons, useEmployeeReviewStats } from "@/lib/queries";
+import { SIGNAL_LABEL, firstPassText, reviewerLabel, splitMemory } from "@/lib/learning";
+import { useEmployeeLessons, useEmployeeMemory, useEmployeeReviewStats } from "@/lib/queries";
+import { ForgetAllButton, MemoryEditDialog, MemoryNotes, useRefreshMemory, type EditTarget } from "./MemoryParts";
 import { toast } from "@/lib/toast";
 import { t } from "@/lib/i18n";
 
 /**
- * What an employee learned from reviews of its work, and how its work fares
- * at review. Lessons are given to the employee's later runs; deleting one or
- * switching learning off is the owner's decision and is audited.
+ * What an employee keeps in memory: the lessons it learned from reviews of
+ * its work (given to its later runs) and the notes its memory tool wrote,
+ * plus how its work fares at review. Correcting or deleting a memory,
+ * forgetting everything and switching learning off are the owner's
+ * decisions and are audited. Deletes remove the stored rows for good.
  */
 export function LessonsPanel({ employeeId, name, names }: { employeeId: string; name: string; names: ReadonlyMap<string, string> }) {
   const client = useQueryClient();
   const lessons = useEmployeeLessons(employeeId);
   const stats = useEmployeeReviewStats(employeeId);
+  const memory = useEmployeeMemory(employeeId);
   const [deleting, setDeleting] = useState<Lesson | null>(null);
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  const refreshAll = useRefreshMemory(employeeId);
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.employeeLessons(employeeId) });
@@ -38,7 +44,7 @@ export function LessonsPanel({ employeeId, name, names }: { employeeId: string; 
   const remove = useMutation({
     mutationFn: (lesson: Lesson) => learningApi.deleteLesson(employeeId, lesson.memory.id),
     onSuccess: () => {
-      refresh();
+      refreshAll();
       setDeleting(null);
       toast("success", t("org.lessonDeleted"));
     },
@@ -50,23 +56,33 @@ export function LessonsPanel({ employeeId, name, names }: { employeeId: string; 
 
   const s = stats.data;
   const rate = s ? firstPassText(s) : null;
+  const m = memory.data;
+  const notes = m ? splitMemory(m.items).notes : [];
 
   return (
     <Panel
-      title={t("org.lessons")}
+      title={t("memory.title")}
       flush
-      actions={s && <Switch label={t("org.learnFromReviews")} checked={s.learning_enabled} disabled={toggle.isPending} onChange={(on) => toggle.mutate(on)} />}
+      actions={
+        <>
+          {s && <Switch label={t("org.learnFromReviews")} checked={s.learning_enabled} disabled={toggle.isPending} onChange={(on) => toggle.mutate(on)} />}
+          {m && <ForgetAllButton employeeId={employeeId} name={name} total={m.total} />}
+        </>
+      }
     >
-      {stats.error && <ErrorState compact error={stats.error} title={t("org.reviewNumbersFailed")} onRetry={() => void stats.refetch()} />}
-      {s && (
-        <div className="panel-body">
+      <div className="panel-body memory-intro">
+        <p className="muted">{t("memory.lede", { name })}</p>
+        {m && m.total > m.items.length && <p className="faint">{t("memory.cut", { shown: m.items.length, total: m.total })}</p>}
+        {s && (
           <p className="muted">
             {rate ?? t("org.noReviewsYet", { name })}
             {s.send_backs > 0 && ` ${t("org.sendBacksTotal", { count: s.send_backs })}`}
             {!s.learning_enabled && ` ${t("org.learningOff")}`}
           </p>
-        </div>
-      )}
+        )}
+      </div>
+      {stats.error && <ErrorState compact error={stats.error} title={t("org.reviewNumbersFailed")} onRetry={() => void stats.refetch()} />}
+      <h3 className="memory-heading">{t("org.lessons")}</h3>
       {lessons.error && <ErrorState compact error={lessons.error} title={t("org.lessonsLoadFailed")} onRetry={() => void lessons.refetch()} />}
       {lessons.isPending && (
         <div className="panel-body">
@@ -81,10 +97,19 @@ export function LessonsPanel({ employeeId, name, names }: { employeeId: string; 
       {lessons.data && lessons.data.length > 0 && (
         <ul className="fact-list">
           {lessons.data.map((l) => (
-            <LessonRow key={l.memory.id} lesson={l} names={names} onDelete={() => setDeleting(l)} />
+            <LessonRow key={l.memory.id} lesson={l} names={names} onEdit={() => setEditing({ id: l.memory.id, title: l.memory.title, content: l.memory.content })} onDelete={() => setDeleting(l)} />
           ))}
         </ul>
       )}
+      <h3 className="memory-heading">{t("memory.notesHeading")}</h3>
+      {memory.error && <ErrorState compact error={memory.error} title={t("memory.loadFailed")} onRetry={() => void memory.refetch()} />}
+      {memory.isPending && (
+        <div className="panel-body">
+          <Skeleton lines={2} />
+        </div>
+      )}
+      {m && <MemoryNotes employeeId={employeeId} name={name} items={notes} onEdit={setEditing} />}
+      {editing && <MemoryEditDialog employeeId={employeeId} target={editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog
         open={deleting !== null}
         onClose={() => setDeleting(null)}
@@ -100,7 +125,7 @@ export function LessonsPanel({ employeeId, name, names }: { employeeId: string; 
   );
 }
 
-function LessonRow({ lesson, names, onDelete }: { lesson: Lesson; names: ReadonlyMap<string, string>; onDelete: () => void }) {
+function LessonRow({ lesson, names, onEdit, onDelete }: { lesson: Lesson; names: ReadonlyMap<string, string>; onEdit: () => void; onDelete: () => void }) {
   const last = lesson.occurrences[lesson.occurrences.length - 1];
   return (
     <li>
@@ -123,6 +148,7 @@ function LessonRow({ lesson, names, onDelete }: { lesson: Lesson; names: Readonl
       </span>
       <span className="row-actions">
         <span className="faint">{formatRelative(lesson.last_recorded_at)}</span>
+        <IconButton icon={Pencil} label={t("memory.editLesson")} onClick={onEdit} />
         <IconButton icon={Trash2} label={t("org.deleteLesson")} onClick={onDelete} />
       </span>
     </li>

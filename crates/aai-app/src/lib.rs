@@ -18,6 +18,7 @@ mod company_scope;
 mod company_writes;
 mod context_shaping;
 pub mod conversations;
+pub mod employee_memory;
 pub mod extensions;
 mod grant_check;
 pub mod grant_choices;

@@ -93,6 +93,10 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+employee_memory
+employee_memory_update
+employee_memory_delete
+employee_memory_forget_all
 learning_set_enabled
 automation_templates
 automations_list
