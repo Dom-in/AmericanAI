@@ -245,7 +245,7 @@ fn password(name: &str) -> String {
     format!("{name}-long-Passw0rd")
 }
 
-/// A signed-in person with `role` who may see `company` only.
+/// A signed-in person with `role` who may see `company` only, named after both.
 async fn person(
     core: &AppCore,
     authority: &SessionAuthority,
@@ -253,7 +253,7 @@ async fn person(
     role: UserRole,
     company: CompanyId,
 ) -> Actor {
-    let name = format!("{role:?}");
+    let name = format!("{role:?}-{company}");
     let new = NewUser {
         display_name: name.clone(),
         role,
@@ -314,7 +314,14 @@ async fn an_existing_company_is_reused_only_by_someone_who_may_hire_there() {
     denied(core.simple_start_models(&viewer).await.unwrap_err());
     assert_eq!(core.conversations().list().await.unwrap().len(), 1);
 
-    let admin = person(&core, &authority, &owner, UserRole::Admin, made.company_id).await;
-    let again = core.simple_start_begin(&admin, &by_id).await.unwrap();
+    let manager = person(
+        &core,
+        &authority,
+        &owner,
+        UserRole::Manager,
+        made.company_id,
+    )
+    .await;
+    let again = core.simple_start_begin(&manager, &by_id).await.unwrap();
     assert_eq!(again.employee_id, made.employee_id);
 }
