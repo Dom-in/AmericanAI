@@ -30,7 +30,8 @@ pub async fn task_board(
 /// A task with its neighbourhood, timeline, runs, tool calls and approvals.
 #[tauri::command]
 pub async fn task_get(state: State<'_, AppState>, id: TaskId) -> ApiResult<TaskView> {
-    Ok(state.core.task_view(id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.task_view_for(&actor, id).await?)
 }
 
 #[tauri::command]

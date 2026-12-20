@@ -10,5 +10,6 @@ pub async fn report_build(
     state: State<'_, AppState>,
     request: ReportRequest,
 ) -> ApiResult<BuiltReport> {
-    Ok(state.core.report_build(&request).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.report_build(&actor, &request).await?)
 }

@@ -40,7 +40,8 @@ pub async fn work_overlaps(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<OverlapNotice>> {
-    Ok(state.core.work_overlaps(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.work_overlaps_for(&actor, company_id).await?)
 }
 
 /// Counts for the status bar.
@@ -67,19 +68,25 @@ pub async fn agent_runs(
     company_id: Option<CompanyId>,
     recent_finished: usize,
 ) -> ApiResult<Vec<RunSummary>> {
-    Ok(state.core.agent_runs(company_id, recent_finished).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .agent_runs_for(&actor, company_id, recent_finished)
+        .await?)
 }
 
 /// One run with its transcript, tool executions and handovers.
 #[tauri::command]
 pub async fn run_get(state: State<'_, AppState>, id: RunId) -> ApiResult<RunDetail> {
-    Ok(state.core.run_detail(id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.run_detail(&actor, id).await?)
 }
 
 /// The live run wall: a tile per unfinished run, from recorded rows only.
 #[tauri::command]
 pub async fn run_wall(state: State<'_, AppState>) -> ApiResult<Vec<aai_app::run_wall::WallTile>> {
-    Ok(state.core.run_wall().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.run_wall(&actor).await?)
 }
 
 /// Home: what needs the owner, then what is in progress.
