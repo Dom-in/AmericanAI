@@ -1,7 +1,7 @@
 ---
 name: rust-clippy-and-fmt
 description: Make Rust code pass `cargo fmt --check` and `cargo clippy -- -D warnings` without changing what it does, and justify every lint you allow. Use when a Rust build or CI job fails on formatting or clippy, before opening a Rust pull request, or when asked to clean up lint warnings in a crate.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

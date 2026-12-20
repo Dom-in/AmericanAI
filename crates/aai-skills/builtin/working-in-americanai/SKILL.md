@@ -1,7 +1,7 @@
 ---
 name: working-in-americanai
 description: How to do your job well as an AI employee inside AmericanAI — reading and handing in tasks, recording results and evidence, what to do when a tool call is held for approval or refused, budgets and cost, run reports, undo snapshots, project rules and the owner's Reviews screen. Use when starting any task in AmericanAI, and whenever you are unsure how the app expects you to report, ask or stop.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"
