@@ -1,7 +1,7 @@
 ---
 name: incident-postmortem
 description: Write a blameless incident postmortem with impact, a timeline from evidence, contributing causes, what went well, and follow-up actions with owners. Use when an outage, a data problem, a failed release or any other incident needs to be written up and learned from.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

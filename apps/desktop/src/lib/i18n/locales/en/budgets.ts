@@ -1,5 +1,5 @@
 export default {
-  title: "Budgets",
+  title: "Spending limits",
   description: "Spending and token caps for each company and employee. Figures come from recorded usage; a cost that is not known is shown as unknown, never as $0.",
   caps: "Caps",
   addCap: "Add a cap",

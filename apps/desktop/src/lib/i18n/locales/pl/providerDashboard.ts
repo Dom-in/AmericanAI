@@ -237,5 +237,5 @@ export default {
   "adapter.notFound": "To połączenie już nie istnieje. Odśwież stronę.",
   "adapter.noVendorApp": "AmericanAI nie zna aplikacji tego dostawcy.",
   "adapter.modelNotFound": "Model {model} nie jest wymieniony dla tego konta.",
-  "adapter.paidTestNotSent": "Nie wysłano: ten dostawca nalicza opłatę za test (żądanie z 1 tokenem). Uruchom go w karcie Agenci, która najpierw zapyta.",
+  "adapter.paidTestNotSent": "Nie wysłano: ten dostawca nalicza opłatę za test (żądanie z 1 tokenem). Uruchom go w sekcji Konta AI, która najpierw zapyta.",
 };

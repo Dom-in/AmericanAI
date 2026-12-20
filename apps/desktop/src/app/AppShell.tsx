@@ -20,6 +20,7 @@ import { useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
+import { TitleBarSlotContext } from "./titleBarSlot";
 import { useT } from "@/lib/i18n";
 
 /** Moves focus to the page heading (or the main region) without changing the URL hash. */
@@ -39,6 +40,7 @@ export function AppShell() {
   const setStop = useSetEmergencyStop();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [confirmResume, setConfirmResume] = useState(false);
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   useIdleLock();
   useRouteFocus("main");
   useNotifyFocus();
@@ -68,13 +70,21 @@ export function AppShell() {
       </a>
       <TitleBar
         onOpenPalette={() => setPaletteOpen(true)}
+        slotRef={setTitleSlot}
         stopState={stop.data}
         stopPending={setStop.isPending}
         onEngageStop={engageStop}
         onRequestResume={requestResume}
       />
       <div className="app-body">
-        <Sidebar collapsed={preferences.nav_collapsed} onToggle={toggleSidebar} pinned={preferences.pinned} onPinnedChange={(pinned) => update({ pinned })} />
+        <Sidebar
+          collapsed={preferences.nav_collapsed}
+          onToggle={toggleSidebar}
+          showAll={preferences.show_all_features}
+          onShowAllChange={(show_all_features) => update({ show_all_features })}
+          pinned={preferences.pinned}
+          onPinnedChange={(pinned) => update({ pinned })}
+        />
         <main className="app-main" id="main">
           {engaged && (
             <div className="stop-banner">
@@ -90,11 +100,13 @@ export function AppShell() {
           <AuditBanner />
           <UpdateBanner />
           <div className="app-content">
-            <Outlet />
+            <TitleBarSlotContext value={titleSlot}>
+              <Outlet />
+            </TitleBarSlotContext>
           </div>
         </main>
       </div>
-      <StatusBar />
+      <StatusBar showAll={preferences.show_all_features} />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

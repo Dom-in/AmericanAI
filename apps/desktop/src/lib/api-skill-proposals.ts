@@ -40,6 +40,11 @@ export interface ProposeResult {
   created: boolean;
 }
 
+/** `ProposalInstalled`, the part the screens use. */
+export interface ProposalInstalled {
+  proposal: SkillProposal;
+}
+
 /** True when the scan found something the owner must acknowledge before approving. */
 export function needsAcknowledgement(p: SkillProposal): boolean {
   return p.findings.some((f) => f.severity === "high" || f.severity === "critical");
@@ -49,7 +54,7 @@ export const skillProposalsApi = {
   list: (filter: ProposalState | null) => call<SkillProposal[]>("skill_proposals_list", { filter }),
   /** Scopes empty: the skill goes to the source company. */
   approve: (p: SkillProposal, acknowledgeFindings: boolean) =>
-    call<unknown>("skill_proposal_approve", { id: p.id, approval: { revision: p.revision, skill_md: null, scopes: [], acknowledge_findings: acknowledgeFindings } }),
+    call<ProposalInstalled>("skill_proposal_approve", { id: p.id, approval: { revision: p.revision, skill_md: null, scopes: [], acknowledge_findings: acknowledgeFindings } }),
   reject: (id: string, reason: string) => call<SkillProposal>("skill_proposal_reject", { id, reason }),
   saveRun: (runId: RunId, suggestedName: string) => call<ProposeResult>("skill_save_run", { runId, suggestedName }),
 };

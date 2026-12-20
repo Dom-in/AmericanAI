@@ -30,6 +30,9 @@ export function inputToTime(value: string): string | null {
   return `${value}:00`;
 }
 
+/** `DEFAULT_REMIND_HOURS`: the wait before a reminder when reminders are turned on. */
+export const DEFAULT_REMIND_HOURS = 4;
+
 export const DEFAULT_QUIET_HOURS: QuietHours = { start: "22:00:00", end: "07:00:00" };
 
 /** The backend refuses quiet hours whose start equals their end. */

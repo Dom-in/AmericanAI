@@ -1,5 +1,5 @@
 export default {
-  title: "Prüfungen",
+  title: "Freigaben",
   description: "Was auf Ihre Entscheidung wartet: Aktionen, die ein Mitarbeiter nicht allein ausführen darf, und fertige Arbeit zur Prüfung.",
   approvals: "Freigaben",
   keyMove: "wechseln",

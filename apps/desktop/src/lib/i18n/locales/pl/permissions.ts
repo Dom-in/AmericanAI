@@ -1,5 +1,5 @@
 export default {
-  title: "Uprawnienia",
+  title: "Co wolno AI",
   description: "Uprawnienia, dzięki którym pracownik może coś zrobić bez pytania za każdym razem, oraz działania, na które żadne uprawnienie nigdy nie pozwoli.",
   grants: "Uprawnienia",
   showEnded: "Pokaż cofnięte i wygasłe",

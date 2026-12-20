@@ -39,6 +39,7 @@ export const queryKeys = {
   employeeProfile: (id: string) => ["org", "profile", id] as const,
   // Lessons and review numbers change with reviews, which are task changes: those refresh "org".
   employeeLessons: (id: string) => ["org", "lessons", id] as const,
+  employeeMemory: (id: string) => ["org", "memory", id] as const,
   employeeReviewStats: (id: string) => ["org", "review-stats", id] as const,
   // Pauses live under "org": work_paused / work_resumed refresh them.
   activePauses: (companyId: string) => ["org", "pauses", companyId] as const,
@@ -50,6 +51,7 @@ export const queryKeys = {
   taskDetail: (id: string) => ["tasks", "detail", id] as const,
   taskProposals: (companyId: string) => ["tasks", "proposals", companyId] as const,
   taskOverlaps: (companyId: string) => ["tasks", "overlaps", companyId] as const,
+  taskReviewWaits: (companyId: string) => ["tasks", "review-waits", companyId] as const,
   // Projects are made of tasks: they live under the tasks prefix, so every task change refreshes them.
   projectList: (companyId: string) => ["tasks", "projects", companyId] as const,
   projectDetail: (id: string) => ["tasks", "project", id] as const,
@@ -185,8 +187,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   workflow_failed: [K.automations, K.tasks, K.notifications],
   notification_created: [K.notifications],
   // Stopping pauses runs in flight; releasing lets waiting ones continue.
-  emergency_stop: [K.emergencyStop, K.work],
-  emergency_resume: [K.emergencyStop, K.work],
+  emergency_stop: [K.emergencyStop, K.work, K.tasks],
+  emergency_resume: [K.emergencyStop, K.work, K.tasks],
   // Integration kinds (INTEGRATION_PLAN.md §4). "home" is the digest and the
   // briefing (under work); "agents" is the runs screen (work); "employees" and
   // "team" are org; "reviews" are approvals.

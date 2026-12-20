@@ -24,5 +24,6 @@ chrono.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true
+tempfile.workspace = true
 # Only to prove the MCP strings this crate matches on are the ones aai-mcp writes.
 aai-mcp.workspace = true

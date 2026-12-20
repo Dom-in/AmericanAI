@@ -6,7 +6,7 @@ export default {
   partlyContinued: "{started} retomadas, {failed} não puderam ser retomadas",
   unknownReason: "motivo desconhecido",
   retryFailed: "Não foi possível tentar novamente as execuções em espera",
-  title: "Agentes",
+  title: "Quem está trabalhando",
   description: "Todas as execuções das suas empresas: quem está trabalhando, em qual modelo, e quem está parado e por quê.",
   hideKey: "Ocultar legenda de status",
   statusKey: "Legenda de status",

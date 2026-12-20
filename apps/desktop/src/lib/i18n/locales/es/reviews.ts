@@ -1,5 +1,5 @@
 export default {
-  title: "Revisiones",
+  title: "Aprobaciones",
   description: "Lo que espera tu decisión: acciones que un empleado no puede hacer solo y trabajo terminado por revisar.",
   approvals: "Aprobaciones",
   keyMove: "moverse",

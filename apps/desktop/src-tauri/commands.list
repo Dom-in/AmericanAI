@@ -74,6 +74,8 @@ work_assign_and_start
 work_stop
 work_running
 work_overlaps
+work_review_waits
+work_start_held
 work_counts
 work_resume_waiting
 work_dismiss_error
@@ -100,6 +102,10 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+employee_memory
+employee_memory_update
+employee_memory_delete
+employee_memory_forget_all
 # guided start
 simple_start_models
 simple_start_begin
@@ -137,6 +143,8 @@ extension_grants
 extension_grant_set
 mcp_set_tool_approval
 skill_review
+skill_versions
+skill_version_restore
 skill_stage
 skill_marketplace
 skill_suggested_sources
@@ -404,6 +412,7 @@ skill_proposal_edit
 skill_proposal_approve
 skill_proposal_reject
 skill_save_run
+skill_schedule_create
 skill_curator_plan
 skill_curator_apply
 skill_upkeep
@@ -420,6 +429,10 @@ assistant_reject_staff_proposal
 # checkup
 checkup_run
 checkup_apply_fix
+storage_report
+storage_set_retention
+storage_apply_retention
+storage_compact
 # undo
 undo_recent_runs
 undo_changes
@@ -445,6 +458,10 @@ team_chat_stop
 team_chat_run
 team_chat_wakes
 team_chat_set_wakes
+team_chat_pins
+team_chat_set_pinned
+team_chat_mark_unread
+team_chat_reply
 # bundle
 bundle_export
 bundle_preview
@@ -467,6 +484,8 @@ run_report
 notify_prefs_get
 notify_prefs_set
 notify_focus
+notify_digest_status
+notify_digest_now
 # ownerlink
 ownerlink_status
 ownerlink_setup

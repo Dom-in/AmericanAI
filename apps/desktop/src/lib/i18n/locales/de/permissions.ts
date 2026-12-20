@@ -1,5 +1,5 @@
 export default {
-  title: "Berechtigungen",
+  title: "Was KI darf",
   description: "Berechtigungen, mit denen ein Mitarbeiter etwas tun darf, ohne jedes Mal zu fragen, und die Aktionen, die keine Berechtigung je erlauben kann.",
   grants: "Berechtigungen",
   showEnded: "Widerrufene und abgelaufene anzeigen",

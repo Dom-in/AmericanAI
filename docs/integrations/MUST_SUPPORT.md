@@ -741,10 +741,10 @@ cookies, tokens or credential files and never impersonates a client. Research
 date 2026-12-18; every source **checked 2026-12-18**; anything not confirmed on
 an official page is marked "unconfirmed".
 
-Note: AmericanAI is **proprietary** (`license = "Proprietary"` in
-[Cargo.toml](../../Cargo.toml)). That matters for OpenAI's programme below,
-which is open to open-source apps by default and to private apps only by
-selection.
+Note: AmericanAI is **open source** (AGPL-3.0-only since 2026-12-20, with a
+commercial licence as an alternative; see [LICENSING.md](../../LICENSING.md)).
+That matters for OpenAI's programme below, which is open to open-source apps by
+default and to private apps only by selection.
 
 ### Summary
 
@@ -777,9 +777,9 @@ to all open-source partners and selected private clients" ([quickstart](https://
 The plan-usage docs cover "open-source and locally hosted apps"; for paid or
 remotely hosted apps, "complete the interest form"
 ([token sharing overview](https://developers.openai.com/siwc/token-sharing-open-source); form: <https://openai.com/form/sign-in-with-chatgpt-interest/>).
-AmericanAI is proprietary and locally hosted, so it is **not automatically
-eligible**: the owner must apply as a private client and wait for OpenAI's
-answer.
+AmericanAI is now open source and runs locally, which is the case these pages
+describe. Not confirmed: whether also selling commercial licences of the code
+makes it a "paid app" that needs the interest form.
 
 **Plans.** The sources disagree: the developer quickstart says "Eligible ChatGPT
 Plus and Pro users"; the Help Center says Go, Plus, Pro and Business, and that

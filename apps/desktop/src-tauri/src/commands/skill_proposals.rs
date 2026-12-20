@@ -9,6 +9,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::automations::skill_schedule::{SkillSchedule, SkillScheduleRequest};
 use aai_app::change_audit::ChangeRecord;
 use aai_skills::{
     CuratorConfig, CuratorOutcome, CuratorPlan, ProposalApproval, ProposalInstalled, ProposalState,
@@ -127,6 +128,17 @@ pub async fn skill_save_run(
             .await;
     }
     Ok(result)
+}
+
+/// Have an employee follow an approved skill on a schedule. Created switched
+/// off; authorised and audited by `AppCore` like any new automation.
+#[tauri::command]
+pub async fn skill_schedule_create(
+    state: State<'_, AppState>,
+    request: SkillScheduleRequest,
+) -> ApiResult<SkillSchedule> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.skill_schedule_create(&actor, &request).await?)
 }
 
 /// What skill upkeep would change now (dry run; nothing is applied).

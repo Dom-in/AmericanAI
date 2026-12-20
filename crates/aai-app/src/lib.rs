@@ -20,6 +20,7 @@ mod company_writes;
 mod context_shaping;
 pub mod conversations;
 pub mod draft_cards;
+pub mod employee_memory;
 pub mod extensions;
 mod grant_check;
 pub mod grant_choices;
@@ -70,12 +71,14 @@ pub mod safety;
 // v0.1.2: from one connected AI to the first chat.
 pub mod simple_start;
 pub mod staffing;
+pub mod storage_health;
 pub mod task_cost;
 pub mod undo_hooks;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
 mod overlap_git;
 mod overlap_tools;
+pub mod review_throttle;
 // v0.1.1: desktop toasts.
 pub mod desktop_notify;
 // v0.1.1: the owner's phone link.
@@ -297,6 +300,7 @@ impl AppCore {
         core.backups = Some(Arc::new(
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
+        core.spawn_storage_sampler();
         Ok(core)
     }
 
@@ -773,6 +777,7 @@ impl AppCore {
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
         core.spawn_message_events();
+        core.spawn_review_throttle_follower();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
         // Delegated work is followed for the life of the process; reports
@@ -842,8 +847,14 @@ impl AppCore {
         if !stop {
             self.cancellation.release();
         }
+        // Held tasks do not start by themselves after a stop. Marked before
+        // the release and after the stop, so no start slips in between.
+        if !stop {
+            self.work.review.hold_for_owner();
+        }
         self.emergency_stop.store(stop, Ordering::SeqCst);
         if stop {
+            self.work.review.hold_for_owner();
             self.cancellation.stop_all();
             // External agent CLIs and their visible windows are killed too.
             self.ext_agents.stop_all();
