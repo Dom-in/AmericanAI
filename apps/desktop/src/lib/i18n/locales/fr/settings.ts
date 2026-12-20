@@ -69,4 +69,5 @@ export default {
   keepOn: "Le garder",
   turnOff: "Désactiver",
   currentPassphrase: "Phrase secrète actuelle",
+  sectionsLabel: "Sections des paramètres",
 };

@@ -69,4 +69,5 @@ export default {
   keepOn: "Manter ligado",
   turnOff: "Desligar",
   currentPassphrase: "Frase secreta atual",
+  sectionsLabel: "Seções das configurações",
 };

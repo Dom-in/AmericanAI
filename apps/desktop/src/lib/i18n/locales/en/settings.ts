@@ -69,4 +69,5 @@ export default {
   keepOn: "Keep it on",
   turnOff: "Turn off",
   currentPassphrase: "Current passphrase",
+  sectionsLabel: "Settings sections",
 };

@@ -1088,9 +1088,68 @@
 
 /* ---- Settings ------------------------------------------------------------- */
 
+/* A section index beside the long settings page; it folds away on narrow windows. */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s8);
+}
+.settings-index {
+  position: sticky;
+  top: 0;
+}
+.settings-index ul {
+  display: grid;
+  gap: var(--s0);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-index-item {
+  width: 100%;
+  padding: var(--s1h) var(--s3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+}
+@media (hover: hover) and (pointer: fine) {
+  .settings-index-item:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+.settings-index-item.is-current {
+  background: var(--bg-selected);
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+.settings-sections {
+  display: grid;
+  gap: var(--s5);
+  min-width: 0;
+}
+.settings-section {
+  scroll-margin-top: var(--s4);
+}
+@media (max-width: 1000px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-index {
+    display: none;
+  }
+}
 .settings-dl {
   grid-template-columns: 180px minmax(0, 1fr);
   gap: var(--s4);
+}
+/* Choices are short: a full-width select reads as a text field. */
+.settings-dl .select {
+  max-width: 360px;
 }
 .settings-dl .field-hint {
   margin-top: var(--s1);
