@@ -91,16 +91,16 @@ a:focus-visible,
 .link-btn:focus-visible {
   text-decoration: underline;
 }
-/* Links inside running text are told apart by more than colour (WCAG 1.4.1).
-   Navigation, menus and tab lists are not running text: their links are
-   styled as controls, so list items inside them are left out. */
+/* Links inside running text are told apart by more than colour (WCAG 1.4.1): a
+   sentence in a paragraph, Markdown and long-form text (.prose), or any link that
+   opts in with .prose-link. Links that are themselves the item (list rows, cards,
+   feed lines, titles and meta in panels, tables, nav) are controls, not running
+   text: no underline at rest, underlined on hover and keyboard focus (above). */
 p a:not(.btn),
-li a:not(.btn):not(.list-row-main):not(nav a, [role="menu"] a, [role="tablist"] a),
-dd a:not(.btn),
-.prose a,
+.prose a:not(.btn),
 .md a,
-p .link-btn,
-li .link-btn {
+.prose-link,
+p .link-btn {
   text-decoration: underline;
   text-decoration-color: var(--accent-line);
 }
