@@ -3,6 +3,7 @@
 //! stays in the credential store. Discord itself is never contacted.
 
 mod discord_fake;
+mod support;
 
 use aai_gateway::{MemorySecretStore, SecretStore};
 use aai_ownerlink::discord::*;
@@ -442,7 +443,7 @@ async fn taking_an_account_off_the_list_works_at_once() {
     w.fake.until_posted(FRIEND_DM, "Sent to Ada").await;
     let ask = w.link.asks().await.unwrap().remove(0);
 
-    w.link.remove_person(FRIEND).await.unwrap();
+    w.link.remove_person(&w.owner, FRIEND).await.unwrap();
     assert!(w.link.asks().await.unwrap().is_empty());
     // An answer that was on its way is not sent any more.
     w.link
@@ -511,7 +512,7 @@ async fn a_channel_learns_nothing_unless_the_owner_chose_it() {
     assert!(!w.fake.posted(ROOM).join(" ").contains("maybe"));
 
     // Removed: nothing is heard there.
-    w.link.remove_channel(ROOM).await.unwrap();
+    w.link.remove_channel(&w.owner, ROOM).await.unwrap();
     let n = w.commands().len();
     w.fake
         .until("fewer intents", |s| s.identifies.len() == 3)
@@ -709,4 +710,54 @@ async fn the_token_is_kept_only_in_the_credential_store() {
     let h = w.fake.lock().headers[0].clone();
     let agent = h["user-agent"].to_str().unwrap();
     assert!(agent.starts_with("DiscordBot (https://"), "{agent}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_owner_changes_who_is_heard_or_where_answers_go() {
+    use aai_security::Role;
+    let w = World::with_room(false).await;
+    let people = support::desk_people().await;
+    let others: Vec<_> = people.iter().filter(|(r, _)| *r != Role::Owner).collect();
+    assert_eq!(others.len(), 4);
+    for (role, who) in &others {
+        let refused = |r: LinkResult<()>, what: &str| {
+            assert!(
+                matches!(r, Err(LinkError::NotAuthorised)),
+                "{role:?} {what}"
+            );
+        };
+        refused(
+            w.link.set_up(who, "Bot.other-token").await,
+            "replace the token",
+        );
+        refused(w.link.add_person(who, FRIEND, "").await, "add a person");
+        refused(w.link.remove_person(who, OWNER).await, "remove a person");
+        refused(w.link.begin_pairing(who).await.map(|_| ()), "pair");
+        refused(w.link.cancel_pairing(who).await, "cancel pairing");
+        refused(w.link.add_channel(who, ROOM).await, "add a channel");
+        refused(w.link.remove_channel(who, ROOM).await, "remove a channel");
+        refused(
+            w.link.set_channel_details(who, ROOM, true).await,
+            "answers in the channel",
+        );
+        refused(w.link.resume(who).await, "resume");
+        refused(w.link.disable(who, true).await, "turn off");
+    }
+    let s = w.link.status().await.unwrap();
+    assert_eq!((s.people.len(), s.channels.len()), (1, 1));
+    assert!(!s.channels[0].details && !s.pairing_active);
+    // Anyone may still keep answers out of a channel and pause.
+    let (_, viewer) = people.iter().find(|(r, _)| *r == Role::Viewer).unwrap();
+    w.link
+        .set_channel_details(viewer, ROOM, false)
+        .await
+        .unwrap();
+    w.link.pause().await.unwrap();
+    // The owner signed in with a password still can.
+    let (_, owner) = &people[0];
+    w.link.resume(owner).await.unwrap();
+    w.link.add_person(owner, FRIEND, "Friend").await.unwrap();
+    w.link.remove_person(owner, FRIEND).await.unwrap();
+    w.link.remove_channel(owner, ROOM).await.unwrap();
+    assert!(w.link.status().await.unwrap().channels.is_empty());
 }

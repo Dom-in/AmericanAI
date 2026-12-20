@@ -9,6 +9,7 @@ export default {
   fingerprint: "Empreinte du téléphone",
   pairedAt: "Appairé",
   queued: "Messages en attente d'envoi",
+  ownerOnly: "Seul le propriétaire peut configurer ceci, appairer un téléphone ou le désactiver : le téléphone appairé valide au nom du propriétaire. Vous pouvez le mettre en pause.",
   setUp: "Configurer",
   pair: "Appairer le téléphone",
   repair: "Appairer un autre téléphone",
