@@ -31,7 +31,7 @@ export default {
   parameters: "Parâmetros",
   quantisation: "Quantização",
   context: "Contexto",
-  capabilities: "Capacidades",
+  capabilities: "O que ele sabe fazer",
   lastVerified: "Última verificação",
   noLongerListed: "não é mais listado pelo servidor",
   notReported: "não informado",

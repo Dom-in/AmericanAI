@@ -61,6 +61,11 @@
   list-style: none;
   min-width: 0;
 }
+/* Long logs: rows off screen cost no layout or paint. Find and screen readers still reach them. */
+.rec-day > .rec-card > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
 .rec-row {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) auto minmax(30px, auto);
@@ -302,4 +307,31 @@
   padding: var(--s3);
   color: var(--text-muted);
   cursor: pointer;
+}
+/* A row that is one button, such as a choice in a dialog. */
+.rec-row > .row-actions {
+  gap: var(--s2);
+}
+.rec-pick {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+/* The less used actions of a row, opened under it. */
+.rec-more {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+/* Extra lines a feature adds under a row read like the rest of its small print. */
+.rec-text > .faint {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  line-height: var(--lh-18);
 }

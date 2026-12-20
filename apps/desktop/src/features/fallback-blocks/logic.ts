@@ -42,7 +42,7 @@ export const CONDITION_LABEL: Record<FailureCondition, string> = {
   out_of_credits: "Out of credits",
   usage_limit: "Usage limit reached",
   sign_in: "Sign-in problem",
-  provider_down: "Provider down",
+  provider_down: "AI service is down",
   model_unavailable: "Model unavailable",
   network: "Network problem",
   server_error: "Server error",
@@ -51,14 +51,14 @@ export const CONDITION_LABEL: Record<FailureCondition, string> = {
 localizeFields(CONDITION_LABEL, "fallbackBlocks.condition", [...FAILURE_CONDITIONS]);
 
 export const CONDITION_HINT: Record<FailureCondition, string> = {
-  rate_limited: "The provider asks us to slow down for a while.",
+  rate_limited: "The AI service asks us to slow down for a while.",
   out_of_credits: "The account has no credit or quota left.",
   usage_limit: "A plan or monthly limit for this account is used up.",
   sign_in: "The key or sign-in for the account is missing or rejected.",
-  provider_down: "The provider's service is not answering.",
-  model_unavailable: "The provider no longer offers this model on the account.",
-  network: "This computer could not reach the provider, or it timed out.",
-  server_error: "The provider answered with an error on its side.",
+  provider_down: "The AI service is not answering.",
+  model_unavailable: "The AI service no longer offers this model on the account.",
+  network: "This computer could not reach the AI service, or it took too long.",
+  server_error: "The AI service answered with an error on its side.",
   any: "Every kind of problem moves on to the next block.",
 };
 localizeFields(CONDITION_HINT, "fallbackBlocks.conditionHint", [...FAILURE_CONDITIONS]);
@@ -278,7 +278,7 @@ export function validateChain(steps: readonly ChainStep[], models: readonly Mode
         add(step.id, "error", t("fallbackBlocks.waitRange", { max: formatSeconds(MAX_WAIT_SECONDS) }));
       }
       if (i === 0) add(step.id, "error", t("fallbackBlocks.waitFirst"));
-      else if (steps[i - 1]?.type === "wait") add(step.id, "warning", "Two waits in a row; one longer wait does the same.");
+      else if (steps[i - 1]?.type === "wait") add(step.id, "warning", t("fallbackBlocks.waitTwice"));
       const next = steps[i + 1];
       if (next === undefined || isEnd(next)) add(step.id, "warning", t("fallbackBlocks.waitUseless"));
       return;

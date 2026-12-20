@@ -1,6 +1,6 @@
 export default {
   notAvailable: "Niedostępne",
-  title: "Liczby przebiegu",
+  title: "Praca w liczbach",
   step: "Krok {step}",
   inOut: "{input} wej. · {output} wyj.",
   modelTime: "model {time}",

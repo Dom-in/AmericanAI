@@ -29,7 +29,7 @@ pub const OCCURRENCES_PER_SCHEDULE: usize = 1_500;
 /// Longest range one call may ask for.
 pub const MAX_RANGE_DAYS: i64 = 62;
 /// Runs-per-month counting stops here (a run every minute is 43,200).
-const MONTH_COUNT_CAP: usize = 50_000;
+pub(super) const MONTH_COUNT_CAP: usize = 50_000;
 
 /// What a calendar entry is.
 #[derive(Debug, Clone, PartialEq, Serialize)]

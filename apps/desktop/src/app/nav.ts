@@ -22,6 +22,7 @@ import {
   Cpu,
   Gauge,
   FileBarChart,
+  Files,
   FlaskConical,
   FolderKanban,
   GitBranch,
@@ -64,9 +65,9 @@ export interface RoadmapPhase {
  * screen yet; keep this table in step with the product roadmap.
  */
 export const ROADMAP: Record<number, RoadmapPhase> = {
-  1: { number: 1, name: "Foundation", summary: "Model gateway, accounts, live model registry, chat workspace, usage and activity." },
-  2: { number: 2, name: "Organisation", summary: "Companies, departments and persistent AI employees." },
-  3: { number: 3, name: "Work", summary: "Projects, tasks, workflows, model routing and internal communication." },
+  1: { number: 1, name: "Foundation", summary: "AI accounts, the live list of models, chat, usage and activity." },
+  2: { number: 2, name: "Organisation", summary: "Companies, departments and AI employees who stay with them." },
+  3: { number: 3, name: "Work", summary: "Projects, tasks, ways of working, choosing the right model and messages between employees." },
   4: { number: 4, name: "Engineering", summary: "Repositories, development workspaces and test runs carried out by employees." },
   5: { number: 5, name: "Knowledge", summary: "Shared knowledge bases and reusable skills." },
   6: { number: 6, name: "Network", summary: "Bridge Network between devices and the marketplace." },
@@ -146,6 +147,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Give the CEO an objective; review, revise and approve its plan before any task is created.", keywords: "plan objective ceo roadmap draft approve" },
   { id: "workflows", path: "/workflows", label: "Automations", icon: Workflow, hub: "work", status: "live", phase: 3,
     description: "Scheduled and event-driven automations from starters: switch on or off, run now, decide on held steps, and see every run.", keywords: "automation workflows schedule triggers runs" },
+  { id: "files", path: "/files", label: "Files", icon: Files, hub: "work", status: "live", phase: 3,
+    description: "Everything your employees made or changed, newest first.", keywords: "library documents deliverables results output made produced" },
   { id: "undo", path: "/undo", label: "Undo changes", icon: History, hub: "work", status: "live", phase: 3,
     description: "Files each run changed, and putting one file or a whole run back as it was before, with confirmation.", keywords: "undo restore revert snapshot files rollback" },
   { id: "communication", path: "/communication", label: "Communication", icon: MessagesSquare, hub: "later", status: "planned", phase: 3,
@@ -153,21 +156,21 @@ export const NAV_AREAS: readonly NavArea[] = [
 
   // /accounts redirects here. The run pages keep /agents (labelled "Who is working").
   { id: "connections", path: "/connections", label: "AI accounts", icon: KeyRound, hub: "resources", status: "live", phase: 1,
-    description: "Provider accounts and API keys, their health, priority and limits.", keywords: "providers api keys subscription sign in claude gemini antigravity deepseek mistral anthropic openai accounts" },
+    description: "Your accounts with AI services and their API keys: whether they work, which is tried first and their limits.", keywords: "providers api keys subscription sign in claude gemini antigravity deepseek mistral anthropic openai accounts" },
   { id: "resources", path: "/resources", label: "AI health and limits", icon: Gauge, hub: "resources", status: "live", phase: 3,
-    description: "Every account and local server with health, cooldowns, failures, recorded usage, known limits and who is using it now; the fallback order with a preview.", keywords: "limits budget cooldown fallback order routing usage quota health" },
+    description: "Every account and model on this computer: whether it works, recent errors, recorded use, known limits and who is using it now; also the backup order.", keywords: "limits budget cooldown fallback order routing usage quota health" },
   { id: "budgets", path: "/budgets", label: "Spending limits", icon: Wallet, hub: "resources", status: "live", phase: 3,
     description: "Spending and token caps per company and employee, this period's use against each, and the warnings and stops they raised.", keywords: "budget caps spend cost limit incidents money tokens" },
   { id: "models", path: "/models", label: "AI Models", icon: Bot, hub: "resources", status: "live", phase: 1,
-    description: "The live model registry across every account: capabilities, context, pricing and your overrides.", keywords: "registry pricing capabilities" },
+    description: "The live list of models from all your accounts: what each can do, how much it can read, its price and your corrections.", keywords: "registry pricing capabilities" },
   { id: "modelCatalog", path: "/models/catalog", label: "Model catalogue", icon: Bot, hub: "resources", status: "live", phase: 1,
-    description: "Every model your providers offer: search and filters, prices and access tiers with their sources, favourites, limits and models added by hand.", keywords: "catalog catalogue models search filter price free tier favourites limits refresh" },
+    description: "Every model your AI services offer: search, prices, free or paid with the source, favourites, limits and models you added.", keywords: "catalog catalogue models search filter price free tier favourites limits refresh" },
   { id: "providers", path: "/providers", label: "AI services", icon: KeyRound, hub: "resources", status: "live", phase: 1,
-    description: "Every vendor, aggregator and local runtime by group: connections by key, sign-in or local server, health, test cost, spending caps and per-model limits.", keywords: "provider dashboard vendors aggregators connections sign in subscription spending cap health" },
+    description: "Every AI service you can connect, with a key, by signing in or on this computer: whether it works, what a test costs, and spending limits.", keywords: "provider dashboard vendors aggregators connections sign in subscription spending cap health" },
   { id: "local", path: "/local", label: "Local AI", icon: Cpu, hub: "resources", status: "live", phase: 1,
     description: "Model servers on this machine: Ollama, LM Studio, llama.cpp, LocalAI and vLLM.", keywords: "ollama lm studio llama.cpp offline" },
   { id: "externalAgents", path: "/external-agents", label: "AI apps on this PC", icon: TerminalSquare, hub: "resources", status: "live", phase: 3,
-    description: "Vendor coding-agent CLIs (Claude Code, Gemini CLI, Copilot CLI): installed, signed in, and launch approvals.", keywords: "claude code gemini cli copilot codex subscription sign in external agent cli" },
+    description: "Coding apps from other companies (Claude Code, Gemini CLI, Copilot CLI): whether they are installed and signed in, and your approval to start them.", keywords: "claude code gemini cli copilot codex subscription sign in external agent cli" },
   { id: "mcp", path: "/mcp", label: "Outside tools (MCP)", icon: Plug, hub: "resources", status: "live", phase: 5,
     description: "Third-party tool servers: add, approve each step, and decide whether AI employees may use them.", keywords: "mcp model context protocol tools servers plugins" },
   { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "later", status: "planned", phase: 6,
@@ -187,12 +190,12 @@ export const NAV_AREAS: readonly NavArea[] = [
 
   // The Marketplace: one page with a tab per kind (features/marketplace). Each area flips to
   // "live" when its tab is registered there; until then its path shows the planned page.
+  { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace", status: "live", phase: 6,
+    description: "Ready-made agent profiles to add to a company's hiring options: official ones from AmericanAI and reviewed packages from your sources.", keywords: "marketplace store agents employee templates profiles roles hire hiring" },
   { id: "marketplaceSkills", path: "/marketplace/skills", label: "Skills", icon: Sparkles, hub: "marketplace", status: "live", phase: 6,
     description: "Skills published by others: what each one does, who made it and what it may use, before you install it.", keywords: "marketplace store skills plugins browse install" },
   { id: "marketplaceApps", path: "/marketplace/apps", label: "Apps", icon: Plug, hub: "marketplace", status: "live", phase: 6,
     description: "Connect GitHub, Linear, Notion and other apps: what each can do, what it needs from you, and who may use it.", keywords: "marketplace store apps plugins integrations connect github linear notion trello slack telegram" },
-  { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace", status: "live", phase: 6,
-    description: "Ready-made agent profiles to add to a company's hiring options: official ones from AmericanAI and reviewed packages from your sources.", keywords: "marketplace store agents employee templates profiles roles hire hiring" },
 
   { id: "analytics", path: "/analytics", label: "Analytics", icon: BarChart3, hub: "insight", status: "live", phase: 1,
     description: "Usage and cost by account and by model over time, from recorded requests.", keywords: "usage cost tokens spend" },
@@ -208,7 +211,7 @@ export const NAV_AREAS: readonly NavArea[] = [
   { id: "backups", path: "/backups", label: "Backups", icon: Archive, hub: "system", status: "live", phase: 1,
     description: "Back up your data now, copy backups elsewhere and restore one, with a safety copy first.", keywords: "backup restore export recovery archive" },
   { id: "permissions", path: "/permissions", label: "What AI may do", icon: ShieldHalf, hub: "system", status: "live", phase: 3,
-    description: "Standing permission grants your employees hold, revoking them, and the actions no grant can ever allow.", keywords: "grants permissions revoke standing allow refused security" },
+    description: "What your employees may do without asking you, how to take that back, and what nobody is ever allowed to do.", keywords: "grants permissions revoke standing allow refused security" },
   { id: "checkup", path: "/checkup", label: "Health check", icon: Stethoscope, hub: "system", status: "live", phase: 3,
     description: "Check your setup for risky settings, stale backups, stuck work and other problems, with a fix where one is known.", keywords: "health check checkup diagnose doctor problems setup" },
 ];

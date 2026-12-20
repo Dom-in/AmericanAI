@@ -9,6 +9,7 @@ mod adapters;
 pub mod admin;
 pub mod analytics;
 pub mod assistant;
+pub mod attachments;
 pub mod audit;
 pub mod automations;
 pub mod backups;
@@ -23,6 +24,7 @@ pub mod conversations;
 pub mod draft_cards;
 pub mod employee_memory;
 pub mod extensions;
+pub mod file_library;
 pub mod goals;
 mod grant_check;
 pub mod grant_choices;
@@ -246,6 +248,8 @@ pub struct AppCore {
     /// The data folder (the parent of the workspaces folder; the temp folder
     /// for in-memory instances). Holds `undo/`.
     pub data_dir: PathBuf,
+    /// Files attached to messages (see `attachments`).
+    pub attachments: attachments::AttachmentStore,
     /// The owner's UTC offset at start, shared by budgets and the digest.
     pub owner_offset: chrono::FixedOffset,
     /// The model catalogue (aai-models).
@@ -305,6 +309,7 @@ impl AppCore {
             &marker_key,
         )
         .await?;
+        let restored = startup.restore_applied;
         let db = Db::open(&layout.db_path).await?;
         let mut core =
             Self::assemble(db, secrets, data_dir.join(backups::WORKSPACES_DIR_NAME)).await?;
@@ -312,6 +317,8 @@ impl AppCore {
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
         core.spawn_storage_sampler();
+        core.sweep_attachments(restored || aai_backup::holds_replaced_data(data_dir))
+            .await;
         Ok(core)
     }
 
@@ -376,6 +383,15 @@ impl AppCore {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(std::env::temp_dir);
+        // Beside the workspaces in a real data folder. An in-memory instance's
+        // parent is a shared temp folder, so there it stays inside its own.
+        let attachments_dir =
+            if workspaces.file_name() == Some(std::ffi::OsStr::new(backups::WORKSPACES_DIR_NAME)) {
+                data_dir.join(attachments::ATTACHMENTS_DIR_NAME)
+            } else {
+                workspaces.join(".attachments")
+            };
+        let attachments = attachments::AttachmentStore::new(db.pool().clone(), attachments_dir);
         let undo = aai_undo::Undo::new(
             &db,
             aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
@@ -445,7 +461,8 @@ impl AppCore {
             bus.clone(),
             Arc::new(extensions::McpSecrets(secrets.clone())),
             extensions::mcp_config(&db).await?,
-        );
+        )
+        .with_token_store(secrets.clone());
         let mcp_tools = McpToolset::new(mcp.clone());
         let mcp_registration = mcp_tools.register(&mut registry).await?;
         extensions::log_registration(&mcp_registration);
@@ -776,6 +793,7 @@ impl AppCore {
             git,
             git_tokens,
             data_dir,
+            attachments,
             owner_offset,
             catalog,
             staffing,
@@ -960,9 +978,11 @@ impl AppCore {
     }
 
     pub async fn delete_conversation(&self, id: ConversationId) -> CoreResult<()> {
+        let files = self.files_of(id).await?;
         if !self.conversations().delete(id).await? {
             return Err(CoreError::not_found("conversation", id));
         }
+        self.delete_attachment_files(files).await;
         Ok(())
     }
 

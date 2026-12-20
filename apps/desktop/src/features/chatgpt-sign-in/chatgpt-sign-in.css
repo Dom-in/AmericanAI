@@ -1,53 +1,5 @@
-/* "Use your ChatGPT plan" card. Tokens only (pnpm lint:tokens). The
-   vendor-signin classes are the same as on the Claude card
-   (external-agents/vendor-sign-in.css), so both look alike. */
-
-.vendor-signin {
-  display: grid;
-  gap: var(--s3);
-  justify-items: start;
-  padding: var(--s5);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--bg-surface);
-  font-size: var(--t-14);
-  line-height: var(--lh-20);
-}
-.vendor-signin p {
-  margin: 0;
-}
-.vendor-signin-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
-.vendor-signin-main {
-  width: 100%;
-  min-height: var(--s10);
-  justify-content: center;
-  border-radius: var(--r-lg);
-}
-.vendor-signin-note {
-  color: var(--text-muted);
-  font-size: var(--t-13);
-  line-height: var(--lh-18);
-}
-.vendor-signin-result.is-warn {
-  width: 100%;
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r-md);
-  background: var(--warn-soft);
-  color: var(--text);
-}
-.vendor-signin-wait {
-  display: grid;
-  gap: var(--s2);
-}
-.vendor-signin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
+/* What only the "Use your ChatGPT plan" card has; the rest is the shared card of
+   external-agents/vendor-sign-in.css. Tokens only (pnpm lint:tokens). */
 
 .chatgpt-consent {
   display: grid;

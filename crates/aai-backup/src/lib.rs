@@ -88,8 +88,8 @@ mod verify;
 pub use apply::{
     AppliedRestore, ApplyOutcome, PENDING_MARKER_NAME, PendingRestore, PendingState,
     RESULT_FILE_NAME, SwapItem, apply_staged_at_startup, cancel_staged_restore,
-    pending_marker_path, read_pending, read_restore_result, remove_previous_state,
-    result_file_path,
+    holds_replaced_data, pending_marker_path, read_pending, read_restore_result,
+    remove_previous_state, result_file_path,
 };
 pub use archive_read::Limits;
 pub use backup::{

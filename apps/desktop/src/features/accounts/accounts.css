@@ -97,7 +97,32 @@
   padding: 0;
   list-style: none;
 }
+/* Signing in with an own account: side by side, apart from the ways below that need a key. */
+.connect-ways:has(.connect-sign-in) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.connect-sign-in {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.connect-sign-in h3 {
+  font-size: var(--t-14);
+}
+.connect-sign-in .vendor-signin {
+  padding: 0;
+  border: 0;
+}
+/* The key has its own way in this list. */
+.connect-sign-in .vendor-signin-key {
+  display: none;
+}
 .connect-way {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--s4);
@@ -142,6 +167,9 @@
 }
 
 @media (max-width: 760px) {
+  .connect-ways:has(.connect-sign-in) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .account-row,
   .connect-way {
     flex-wrap: wrap;

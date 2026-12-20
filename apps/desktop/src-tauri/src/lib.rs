@@ -9,6 +9,7 @@ mod desk_notify;
 mod desk_phone;
 mod error;
 mod events;
+mod external_links;
 mod gate;
 mod lifecycle;
 mod logging;
@@ -337,6 +338,11 @@ pub fn run() {
             commands::merged_done::merge_waits,
             commands::merged_done::project_merge_rule,
             commands::merged_done::project_merge_rule_set,
+            commands::attachments::attachment_add,
+            commands::attachments::attachment_remove,
+            commands::attachments::attachment_open,
+            commands::attachments::conversation_attachments,
+            commands::attachments::attachments_check,
             commands::learning::employee_lessons,
             commands::learning::employee_review_stats,
             commands::learning::lesson_delete,
@@ -349,6 +355,9 @@ pub fn run() {
             commands::automations::automations_list,
             commands::automations::automation_create,
             commands::automations::automation_create_hook,
+            commands::automations::schedule_phrase_read,
+            commands::automations::scheduled_task_preview,
+            commands::automations::automation_create_scheduled_task,
             commands::automations::automation_set_enabled,
             commands::automations::automation_delete,
             commands::automations::automation_run_now,
@@ -367,6 +376,10 @@ pub fn run() {
             commands::extensions::mcp_server_add,
             commands::extensions::mcp_approve_launch,
             commands::extensions::mcp_refresh_tools,
+            commands::mcp_sign_in::mcp_sign_in_plan,
+            commands::mcp_sign_in::mcp_sign_in,
+            commands::mcp_sign_in::mcp_sign_in_cancel,
+            commands::mcp_sign_in::mcp_sign_out,
             commands::extensions::mcp_set_tool,
             commands::extensions::mcp_update_server,
             commands::extensions::mcp_server_remove,
@@ -523,6 +536,7 @@ pub fn run() {
             commands::jobs::job_profile_update,
             commands::jobs::job_profile_delete,
             commands::jobs::job_known_tools,
+            commands::jobs::job_draft,
             commands::jobs::job_hire_models,
             commands::jobs::job_hire_preview,
             commands::jobs::job_hire_confirm,
@@ -537,6 +551,10 @@ pub fn run() {
             commands::jobs::analysis_authorisation_revoke,
             commands::jobs::analysis_authorisation_get,
             commands::git::git_accounts_list,
+            commands::git::github_connect,
+            commands::git::github_access,
+            commands::git::github_disconnect,
+            commands::git::github_open_page,
             commands::git::git_connect_repository,
             commands::repo_sync::repo_sync_list,
             commands::repo_sync::repo_sync_remote_branches,
@@ -629,6 +647,7 @@ pub fn run() {
             commands::automations::github_watches_list,
             commands::automations::github_watch_create,
             commands::automations::automation_run_options_set,
+            commands::automations::automation_ask_set,
             commands::skill_proposals::skill_proposals_list,
             commands::skill_proposals::skill_proposal_get,
             commands::skill_proposals::skill_proposal_edit,
@@ -659,6 +678,8 @@ pub fn run() {
             commands::undo::undo_restore_run,
             commands::undo::undo_restore_file,
             commands::undo::undo_set_kept,
+            commands::file_library::file_library_list,
+            commands::file_library::file_library_preview,
             commands::rewind::run_rewind_preview,
             commands::rewind::run_rewind,
             commands::rewind::run_rewinds,

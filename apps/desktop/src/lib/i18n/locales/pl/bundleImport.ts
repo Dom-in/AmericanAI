@@ -63,7 +63,7 @@ export default {
   "inputHint.secret_reference": "Nazwa sekretu zapisanego w tej instalacji, nie sam sekret.",
   "inputHint.sensitive_value": "Przy eksporcie wyglądało na sekret. Zostanie zapisane tak, jak to wpiszesz.",
   "inputHint.value": "Wartość zależna od pierwotnego komputera.",
-  "inputHint.url": "Adres zawierał w źródle dane logowania lub parametry, więc został usunięty.",
+  "inputHint.url": "Adres zawierał w źródle hasło lub dodatkowe dane, więc został usunięty.",
   "inputHint.external_id": "Identyfikator konta, projektu lub kanału w tej instalacji.",
   inputSave: "Zapisz",
   inputSaveName: "Zapisz wartość dla {name}",

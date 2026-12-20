@@ -28,5 +28,5 @@ export default {
   running: "Trwają",
   waiting: "Czekają",
   finished: "Zakończone",
-  sideLabel: "Inne przebiegi",
+  sideLabel: "Inne prace",
 };

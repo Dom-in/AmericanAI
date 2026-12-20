@@ -111,6 +111,10 @@ pub enum HttpAuth {
     None,
     /// `Authorization: Bearer <secret>`.
     Bearer { token: SecretRef },
+    /// The owner signed in with the browser; the tokens are looked up by
+    /// server id (see [`crate::oauth`]).
+    #[serde(rename = "oauth")]
+    OAuth,
 }
 
 /// A remote server reached over Streamable HTTP.

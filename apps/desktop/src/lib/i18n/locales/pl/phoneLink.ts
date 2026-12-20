@@ -28,7 +28,7 @@ export default {
   connect: "Połącz",
   step1: "W Telegramie otwórz @BotFather i wyślij /newbot.",
   step2: "Wybierz nazwę, a potem skopiuj token od BotFather.",
-  step3: "Wklej go poniżej. Zostanie sprawdzony raz i zapisany tylko w Menedżerze poświadczeń Windows.",
+  step3: "Wklej go poniżej. Zostanie sprawdzony raz i zapisany tylko w chronionym magazynie haseł Windows.",
   token: "Token bota",
   tokenHint: "AmericanAI nigdy nie pokazuje ani nie zapisuje tego tokenu w logach.",
   "status.not_set_up": "Nieskonfigurowane",

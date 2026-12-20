@@ -44,7 +44,8 @@ export function useReviewDialog(): { open: (packageId: string, version: string) 
   };
 }
 
-export function AddButton({ item, onReview, onShowReview }: { item: MarketItem; onReview: (packageId: string, version: string) => void; onShowReview?: (r: SkillReview) => void }) {
+/** `quiet` on cards: a page of them should not shout. */
+export function AddButton({ item, onReview, onShowReview, quiet }: { item: MarketItem; quiet?: boolean; onReview: (packageId: string, version: string) => void; onShowReview?: (r: SkillReview) => void }) {
   const t = useT();
   const refresh = useRefreshSkills();
   const add = useMutation({
@@ -76,7 +77,7 @@ export function AddButton({ item, onReview, onShowReview }: { item: MarketItem; 
     );
   }
   return (
-    <Button size="sm" variant="primary" icon={Plus} busy={add.isPending} onClick={() => add.mutate()} aria-label={t("marketplaceSkills.addLabel", { name: item.name })}>
+    <Button size="sm" variant={quiet ? "secondary" : "primary"} icon={Plus} busy={add.isPending} onClick={() => add.mutate()} aria-label={t("marketplaceSkills.addLabel", { name: item.name })}>
       {t("marketplaceSkills.add")}
     </Button>
   );

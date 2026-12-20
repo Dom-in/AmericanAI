@@ -110,7 +110,8 @@ impl AutomationService {
         id: WorkflowId,
         options: &RunOptions,
     ) -> AutomationResult<Workflow> {
-        let mut spec = self.get(id).await?.spec;
+        let read = self.get(id).await?;
+        let mut spec = read.spec.clone();
         // Unchanged waits are accepted whatever they are: a definition may
         // hold values this form does not offer.
         let current = RunOptions::of(&spec, None);
@@ -122,6 +123,7 @@ impl AutomationService {
         // Checked before the link is touched, so a refusal changes nothing.
         self.check_for_save(&spec, Some(id)).await?;
         self.set_run_after(id, options.run_after).await?;
-        self.update(id, spec).await
+        // Not `update`: that would undo a question or a switch-off saved meanwhile.
+        self.update_from(read, spec).await
     }
 }

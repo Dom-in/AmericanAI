@@ -66,6 +66,7 @@ fn edges_are_derived_from_step_exits() {
                 StepKind::Approval {
                     prompt: "ok?".into(),
                     timeout_secs: None,
+                    if_unanswered: Default::default(),
                     on_reject: Some("end".into()),
                 },
             )
