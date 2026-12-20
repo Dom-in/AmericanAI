@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acpAgentId, acpAgentSpec, programOk, splitArguments } from "./acp-spec";
+import { acpAgentId, acpAgentSpec, mayManageAgents, programOk, splitArguments } from "./acp-spec";
 
 const notes = { terms: "terms", noKey: "no key", sandbox: "sandbox" };
 
@@ -48,5 +48,13 @@ describe("saved settings", () => {
     });
     expect(spec.auth.api_key).toEqual({ status: "not_allowed", reason: "no key" });
     expect(spec.auth.terms_source).toBe("terms");
+  });
+});
+
+describe("who may manage agents", () => {
+  it("is the owner or an admin, never anyone else or nobody", () => {
+    expect(mayManageAgents("owner")).toBe(true);
+    expect(mayManageAgents("admin")).toBe(true);
+    for (const r of ["manager", "member", "viewer", null, undefined] as const) expect(mayManageAgents(r), String(r)).toBe(false);
   });
 });

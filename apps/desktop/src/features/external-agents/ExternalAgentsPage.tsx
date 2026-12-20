@@ -6,13 +6,15 @@ import { queryKeys } from "@/lib/events";
 import { usageLines, usageSeen } from "@/lib/ext-usage";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { useSessionState } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { mayManageAgents } from "./acp-spec";
 import { AddAcpAgent } from "./AddAcpAgent";
 import { CompanyPanels } from "./CompanyPanels";
 import { canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
 
-function AgentRow({ agent }: { agent: ExtAgentView }) {
+function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolean }) {
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
   const name = agent.spec.display_name;
@@ -61,7 +63,7 @@ function AgentRow({ agent }: { agent: ExtAgentView }) {
       ))}
       {!d.installed && <p className="ext-agent-note">{t("externalAgents.installYourself")}</p>}
       <div className="ext-agent-actions">
-        {agent.saved ? (
+        {!canManage ? null : agent.saved ? (
           <>
             <Switch checked={agent.enabled} onChange={(on) => enable.mutate(on)} label={t("externalAgents.enabled")} disabled={enable.isPending} />
             <Button size="sm" variant="ghost" onClick={() => remove.mutate()} busy={remove.isPending}>
@@ -114,6 +116,7 @@ export function ExternalAgentsPage() {
   const agents = useQuery({ queryKey: queryKeys.extAgents, queryFn: extAgentsApi.list });
   const approvals = useQuery({ queryKey: [...queryKeys.extAgents, "approvals"], queryFn: extAgentsApi.approvals });
   const recheck = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
+  const canManage = mayManageAgents(useSessionState().data?.user?.role);
   return (
     <Page
       title={t("externalAgents.title")}
@@ -141,12 +144,12 @@ export function ExternalAgentsPage() {
         ) : (
           <ul className="ext-agent-list">
             {agents.data.map((a) => (
-              <AgentRow key={a.spec.id} agent={a} />
+              <AgentRow key={a.spec.id} agent={a} canManage={canManage} />
             ))}
           </ul>
         )}
       </Panel>
-      {agents.data && <AddAcpAgent agents={agents.data} />}
+      {agents.data && canManage && <AddAcpAgent agents={agents.data} />}
       {agents.data && <CompanyPanels agents={agents.data} />}
     </Page>
   );

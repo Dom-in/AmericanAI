@@ -4,6 +4,12 @@
  * save and before every launch.
  */
 import type { ExtAgentSpec } from "@/lib/api-ext-agents";
+import type { Role } from "@/lib/api-session";
+
+/** Only the owner or an admin may add, switch or remove an agent (the backend checks it too). */
+export function mayManageAgents(role: Role | null | undefined): boolean {
+  return role === "owner" || role === "admin";
+}
 
 export interface AcpAgentInput {
   name: string;
