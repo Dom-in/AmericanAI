@@ -5,6 +5,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::plan_first::{PlanFirstMode, PlanScope, TaskPlanFirst};
 use aai_core::id::TaskId;
 use aai_tools::ApprovalId;
