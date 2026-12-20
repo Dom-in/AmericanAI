@@ -79,6 +79,11 @@ pub enum HireOutcome {
         employee_id: EmployeeId,
         employee_name: String,
         tools_withheld: Vec<String>,
+        /// Recommended skills of the company's hiring option that were
+        /// switched on for the new employee (see `jobs::market`).
+        skills_assigned: Vec<String>,
+        /// Recommended skills that could not be switched on, with why.
+        skills_skipped: Vec<String>,
     },
     UseExisting {
         employee_id: EmployeeId,
@@ -94,7 +99,7 @@ pub enum HireOutcome {
 }
 
 /// A signed-in owner or admin with `company` in scope.
-fn hiring_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
+pub(super) fn hiring_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
     let Some(human) = actor.human() else {
         return Err(CoreError::PermissionDenied(
             "only a person signed in to the app can hire from a job profile".into(),
@@ -164,6 +169,7 @@ impl AppCore {
         department: Option<DepartmentId>,
     ) -> CoreResult<HirePreview> {
         let profile = self.jobs.get(profile_id).await.map_err(jobs_err)?;
+        self.check_package_profile(&profile).await?;
         let proposal = self
             .hire_proposal_for(&profile, company, department)
             .await?;
@@ -186,7 +192,7 @@ impl AppCore {
     ) -> CoreResult<Vec<HireModelOption>> {
         let profile = self.jobs.get(profile_id).await.map_err(jobs_err)?;
         let pool = self.connected_pool().await?;
-        hire_models(self, &profile, company, &pool).await
+        hire_models(self, &profile.spec, company, &pool).await
     }
 
     /// Hire from a profile as the owner confirmed it. See the module docs.
@@ -203,9 +209,10 @@ impl AppCore {
                 profile.title()
             )));
         }
+        let package = self.check_package_profile(&profile).await?;
         check_purpose(&profile, hire.stated_purpose.as_ref())?;
         let pool = self.connected_pool().await?;
-        let models = hire_models(self, &profile, hire.company_id, &pool).await?;
+        let models = hire_models(self, &profile.spec, hire.company_id, &pool).await?;
         let chosen = models
             .iter()
             .find(|m| m.account_id == hire.model.account_id && m.model_id == hire.model.model_id)
@@ -254,6 +261,14 @@ impl AppCore {
             | RecruitmentDecision::Approved { proposal: p } => p,
         };
         let employee = recruiter.execute(&ready, Some(Approver::Owner)).await?;
+        if let Some(source) = &package {
+            // Their runs are confined to the package's hosts through this
+            // record; without it they must not work.
+            if let Err(e) = self.record_package_hire(employee.id, source).await {
+                self.org.retire_employee(employee.id).await?;
+                return Err(e);
+            }
+        }
         if hire.manager_id.is_some() && hire.manager_id != employee.manager_id {
             self.org
                 .change_manager(employee.id, hire.manager_id)
@@ -300,32 +315,39 @@ impl AppCore {
                     employee.name
                 ))
             })?;
+        let (skills_assigned, skills_skipped) = self
+            .assign_recommended_skills(actor, hire.company_id, &profile.id, employee.id)
+            .await?;
         Ok(HireOutcome::Hired {
             employee_id: employee.id,
             employee_name: employee.name,
             tools_withheld: proposal.tools_withheld,
+            skills_assigned,
+            skills_skipped,
         })
     }
 }
 
-async fn hire_models(
+/// Every connected model with whether a hire for `spec` may run on it.
+/// Also used for an agent profile that is not in the library yet.
+pub(super) async fn hire_models(
     core: &AppCore,
-    profile: &JobProfile,
+    spec: &aai_jobs::JobSpec,
     company: CompanyId,
     pool: &ConnectedPool,
 ) -> CoreResult<Vec<HireModelOption>> {
     let staffing_err = |e: aai_staffing::StaffingError| CoreError::Storage(e.to_string());
     let tiers = core.staffing.tier_book().await.map_err(staffing_err)?;
     let reqs = core.staffing.requirements().await.map_err(staffing_err)?;
-    let min = Tier::parse(profile.spec.min_tier.as_str());
+    let min = Tier::parse(spec.min_tier.as_str());
     // A new hire: no overrides apply to it.
     let subject = StaffingSubject {
         employee_id: EmployeeId::new(),
         company_id: company,
-        name: profile.title().to_string(),
+        name: spec.title.clone(),
         position: Position::Specialist,
         uses_tools: true,
-        needs_vision: profile.spec.needs_vision,
+        needs_vision: spec.needs_vision,
     };
     let mut out: Vec<HireModelOption> = pool
         .entries
@@ -354,7 +376,7 @@ async fn hire_models(
                 (Some(need), Some(have)) if have >= need => {}
                 (Some(_), _) => reasons.push(format!(
                     "this job needs a {} model or better; this one is {}",
-                    profile.spec.min_tier.as_str(),
+                    spec.min_tier.as_str(),
                     tier.label()
                 )),
                 (None, _) => {}

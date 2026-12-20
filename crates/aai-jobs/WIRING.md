@@ -61,6 +61,17 @@ accepts the result). `JobSkill` has the JSON shape of `aai_org::Skill`.
   valid ones. Tools the company's `allowed_tools` does not include are flagged
   (`PolicyFlag`), not rejected.
 
+## Marketplace Agents tab (`market`)
+
+`builtin_meta(id)` gives each built-in profile a category, a fixed featured
+flag, recommended Essentials skills and a "never" line. `parse_package_agent`
+reads an agent profile file from a marketplace package (`contents.role_templates`,
+`"kind": "americanai.agent"`, format 1): unknown fields are refused, any model,
+provider or price key is refused, the spec is validated and hardened (`harden`),
+and `withhold_for_package` drops tools the package was not granted and the network
+tools. aai-app (`jobs::market`) stores a company's hiring options (migration 0074)
+and switches on the recommended skills when someone is hired from one.
+
 ## 1. Hire from a profile (Employees screen)
 
 Tauri commands (new, in `apps/desktop/src-tauri/src/commands/`, e.g. `jobs.rs`):

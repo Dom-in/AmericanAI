@@ -284,6 +284,11 @@ job_hire_preview
 job_hire_confirm
 job_hire_proposals_list
 job_hire_proposal_decide
+agent_marketplace
+agent_add_to_company
+agent_remove_from_company
+company_hiring_options
+agent_model_fit
 analysis_authorisation_record
 analysis_authorisation_revoke
 analysis_authorisation_get
