@@ -109,5 +109,7 @@ export default {
   modelFitFailed: "Nie udało się sprawdzić Twoich modeli",
   modelFitNoneConnected: "Nie masz jeszcze połączonych modeli. Połącz jakiś w sekcji Modele.",
   modelFitNone: "Żaden z połączonych modeli (łącznie: {total}) nie pasuje jeszcze do tej klasy.",
+  modelFitMayChoose: "Nie ma pewności, że któryś z połączonych modeli (łącznie: {total}) pasuje do tej klasy, ale przy zatrudnianiu nadal możesz wybrać jeden z tych:",
+  modelFitCheck: "Używanie narzędzi można sprawdzić przy zatrudnianiu.",
   modelFitSome: "Pasujące modele: {count} z {total} połączonych:",
 };

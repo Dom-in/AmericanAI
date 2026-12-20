@@ -95,6 +95,8 @@ const model = (over: Partial<EligibleModel>): EligibleModel => ({
   local: false,
   eligible: true,
   unrated_choice: false,
+  can_check_tools: false,
+  tools_tested: null,
   reason: null,
   ...over,
 });
@@ -161,6 +163,7 @@ export const pendingApi: HireApi = {
   updateProfile: never,
   deleteProfile: never,
   listEligibleModels: never,
+  checkTools: never,
   hire: never,
   listHireProposals: never,
   decideHireProposal: never,

@@ -327,6 +327,7 @@
     "allow-job-profile-delete",
     "allow-job-known-tools",
     "allow-job-draft",
+    "allow-job-check-tools",
     "allow-job-hire-models",
     "allow-job-hire-preview",
     "allow-job-hire-confirm",

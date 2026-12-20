@@ -3,7 +3,7 @@
  * commands/jobs.rs; aai-jobs, aai-app jobs). Same mirroring rules as `api.ts`;
  * the shapes of the hire screens are in features/hire-from-profile/types.ts.
  */
-import type { EligibleModel, HireApi, HireDecision, HireOutcome, HireRequest, JobProfile, JobSpec, ModelRef, SuggestedHire } from "@/features/hire-from-profile/types";
+import type { EligibleModel, HireApi, HireDecision, HireOutcome, HireRequest, JobProfile, JobSpec, ModelRef, SuggestedHire, ToolCheckRun } from "@/features/hire-from-profile/types";
 import { call, type CompanyId } from "./api";
 
 /** `aai_jobs::describe::DraftBasis`. */
@@ -50,6 +50,7 @@ export const hireApi: HireApi = {
   updateProfile: (id: string, version: number, spec: JobSpec) => call<JobProfile>("job_profile_update", { id, version, spec }),
   deleteProfile: (id: string, version: number) => call<void>("job_profile_delete", { id, version }),
   listEligibleModels: (profileId: string, companyId: string, departmentId: string | null) => call<EligibleModel[]>("job_hire_models", { profileId, companyId, departmentId }),
+  checkTools: (companyId: string, model: ModelRef) => call<ToolCheckRun>("job_check_tools", { request: { company_id: companyId, model } }),
   hire: (request: HireRequest) => call<HireOutcome>("job_hire_confirm", { request }),
   listHireProposals: (companyId: string) => call<SuggestedHire[]>("job_hire_proposals_list", { companyId }),
   decideHireProposal: (id: string, decision: HireDecision) => call<HireOutcome | null>("job_hire_proposal_decide", { id, decision }),

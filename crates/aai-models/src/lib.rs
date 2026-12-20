@@ -29,12 +29,13 @@ pub use error::{CatalogError, Result};
 pub use family::{FamilyRule, FamilyTable, Matcher};
 pub use hints::{CatalogHints, HintsSnapshot, ModelHints};
 pub use probe::{
-    CheckOutcome, ContextCheck, ProbeChecks, ProbeConfig, SpeedCheck, Verdict, run_probe,
+    CheckOutcome, ContextCheck, ProbeChecks, ProbeConfig, SpeedCheck, ToolQuestion, Verdict,
+    run_probe,
 };
 pub use query::{ModelPage, ModelQuery, SortKey};
 pub use store::{
     CatalogStore, Clock, ListingStatus, ManualModel, ManualPatch, PriceInput, ProbeReport,
-    ScopeListingStatus, SettingsPatch, SkippedModel, SyncOutcome, SyncReport, TierInput,
+    ScopeListingStatus, SettingsPatch, SkippedModel, SyncOutcome, SyncReport, TierInput, ToolCheck,
 };
 
 pub use types::*;

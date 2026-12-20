@@ -109,5 +109,7 @@ export default {
   modelFitFailed: "Your models could not be checked",
   modelFitNoneConnected: "You have no models connected yet. Connect one in Models.",
   modelFitNone: "None of your {total} connected models fits this class yet.",
+  modelFitMayChoose: "None of your {total} connected models is sure to fit this class, but you can still choose one of these when you hire:",
+  modelFitCheck: "Its tool use can be checked when you hire.",
   modelFitSome: "{count} of your {total} connected models fit:",
 };

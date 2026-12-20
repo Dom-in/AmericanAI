@@ -319,6 +319,7 @@ job_profile_update
 job_profile_delete
 job_known_tools
 job_draft
+job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm

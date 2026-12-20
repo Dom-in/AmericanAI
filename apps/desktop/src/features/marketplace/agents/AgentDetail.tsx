@@ -350,6 +350,21 @@ export function ModelFitList({ models }: { models: Parameters<typeof modelFitSum
   const s = modelFitSummary(models);
   if (s.state === "none_connected") return <p className="muted">{t("marketplaceAgents.modelFitNoneConnected")}</p>;
   if (s.state === "none_fits") return <p className="skill-warning">{t("marketplaceAgents.modelFitNone", { total: s.total })}</p>;
+  if (s.state === "may_choose") {
+    return (
+      <>
+        <p>{t("marketplaceAgents.modelFitMayChoose", { total: s.total })}</p>
+        <ul className="skill-list">
+          {s.models.map((m) => (
+            <li key={`${m.account_id}:${m.model_id}`}>
+              {m.display_name} <span className="muted">{m.source_label}</span> <Badge tone="neutral">{TIER_LABEL[m.tier]}</Badge>
+              {m.can_check_tools && <span className="muted"> {t("marketplaceAgents.modelFitCheck")}</span>}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
   return (
     <>
       <p>{t("marketplaceAgents.modelFitSome", { count: s.eligible.length, total: s.total })}</p>

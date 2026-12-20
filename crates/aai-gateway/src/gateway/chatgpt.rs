@@ -23,7 +23,11 @@ impl From<SignInError> for GatewayError {
 /// The owner is there: their own chat, or their conversation with the main
 /// assistant. Anything done by an employee counts as background work.
 fn owner_is_present(ctx: &CallContext) -> bool {
-    ctx.employee_id.is_none() && matches!(ctx.purpose.as_deref(), Some("chat" | "assistant"))
+    ctx.employee_id.is_none()
+        && matches!(
+            ctx.purpose.as_deref(),
+            Some("chat" | "assistant" | "tool_check")
+        )
 }
 
 impl Gateway {

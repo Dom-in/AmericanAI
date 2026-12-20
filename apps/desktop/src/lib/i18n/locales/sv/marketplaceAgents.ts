@@ -109,5 +109,7 @@ export default {
   modelFitFailed: "Dina modeller kunde inte kontrolleras",
   modelFitNoneConnected: "Du har inga anslutna modeller ännu. Anslut en under Modeller.",
   modelFitNone: "Ingen av dina anslutna modeller (totalt {total}) passar klassen ännu.",
+  modelFitMayChoose: "Det är inte säkert att någon av dina anslutna modeller (totalt {total}) passar klassen, men du kan ändå välja en av dessa när du anställer:",
+  modelFitCheck: "Verktygsanvändningen kan testas när du anställer.",
   modelFitSome: "{count} av {total} anslutna modeller passar:",
 };

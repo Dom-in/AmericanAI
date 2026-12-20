@@ -12,7 +12,7 @@ use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
 use aai_app::jobs::{
     DraftRequest, DraftedJob, HireDecision, HireModelOption, HireOutcome, HirePreview, ProfileHire,
-    SuggestedHire,
+    SuggestedHire, ToolCheckRequest, ToolCheckRun,
 };
 use aai_core::id::{CompanyId, DepartmentId, TaskId};
 use aai_jobs::{AnalysisAuthorisation, AnalysisPurpose, JobProfile, JobSpec, PolicyFlag};
@@ -190,6 +190,18 @@ pub async fn job_known_tools(_state: State<'_, AppState>) -> ApiResult<KnownTool
 pub async fn job_draft(state: State<'_, AppState>, request: DraftRequest) -> ApiResult<DraftedJob> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.job_draft(&actor, &request).await?)
+}
+
+/// "Check it now": one small real request, only on the owner's click, to see
+/// whether a model can use tools (aai-app checks access and limits, and
+/// audits it).
+#[tauri::command]
+pub async fn job_check_tools(
+    state: State<'_, AppState>,
+    request: ToolCheckRequest,
+) -> ApiResult<ToolCheckRun> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.check_model_tools(&actor, &request).await?)
 }
 
 /// Every connected model, with whether a hire from the profile may run on it.
