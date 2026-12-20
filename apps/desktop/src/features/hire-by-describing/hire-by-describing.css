@@ -1,0 +1,47 @@
+/* Describe the job. Tokens only; builds on .dialog, .field, .form, .select. */
+
+.hbd-review,
+.hbd-tools {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.hbd-tools {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hbd-note {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+}
+.hbd-faint {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.hbd-more > summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.hbd-more[open] > summary {
+  margin-bottom: var(--s2);
+}
+.hbd-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--s2) var(--s3);
+}
+.hbd-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  cursor: pointer;
+}
+.hbd-check input {
+  margin-top: var(--s0);
+  accent-color: var(--accent);
+}

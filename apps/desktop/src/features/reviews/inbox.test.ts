@@ -108,8 +108,8 @@ describe("rendering", () => {
     expect(text).toContain("Changed since you looked");
     expect(text).toContain("Touches CI or release pipelines: .github/workflows/ci.yml (+20)");
     expect(text).toContain("A recorded check failed (+20)");
-    expect(text).toContain("Run report: 1 checks passed, 1 failed, 0 unknown.");
-    expect(text).toContain('Contradicted by the record: "all tests pass"');
+    expect(text).toContain("Checks: 1 passed, 1 failed, 0 unknown.");
+    expect(text).toContain('The employee said "all tests pass", but the record shows otherwise');
     expect(text).toContain("Mark as seen");
     expect(text).toContain("not by a model");
   });
@@ -117,7 +117,7 @@ describe("rendering", () => {
   it("offers no mark-as-seen for an item already seen as it is", () => {
     const text = risk({ item: item({ seen: "seen", risk: { score: 0, level: "low", reasons: [] } }), onMarkSeen: () => {} });
     expect(text).not.toContain("Mark as seen");
-    expect(text).toContain("Nothing in the record raises the risk.");
+    expect(text).toContain("Nothing on record makes this risky.");
   });
 
   it("lists changed files with size and sensitive kind, and offers comments only on handed-in work", () => {

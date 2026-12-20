@@ -8,6 +8,7 @@ describe("screenForPath", () => {
     expect(screenForPath("/tasks/t-1")).toEqual({ screen: "task", id: "t-1" });
     expect(screenForPath("/agents/r-9")).toEqual({ screen: "run", id: "r-9" });
     expect(screenForPath("/connections")).toEqual({ screen: "accounts" });
+    expect(screenForPath("/automations")).toEqual({ screen: "automations" });
     expect(screenForPath("/budgets")).toEqual({ screen: "budget" });
   });
 

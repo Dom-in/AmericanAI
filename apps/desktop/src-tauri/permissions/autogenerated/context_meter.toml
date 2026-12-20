@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-context-meter"
+description = "Enables the context_meter command without any pre-configured scope."
+commands.allow = ["context_meter"]
+
+[[permission]]
+identifier = "deny-context-meter"
+description = "Denies the context_meter command without any pre-configured scope."
+commands.deny = ["context_meter"]

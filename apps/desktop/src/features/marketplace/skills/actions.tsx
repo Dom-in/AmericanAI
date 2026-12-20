@@ -66,9 +66,11 @@ export interface AddButtonProps {
   onShowReview?: (r: SkillReview) => void;
   /** Opens the "Add to" choice for a downloaded official skill. */
   onAddTo?: (item: MarketItem) => void;
+  /** For cards: a page of them should not shout. */
+  quiet?: boolean;
 }
 
-export function AddButton({ item, onReview, onShowReview, onAddTo }: AddButtonProps) {
+export function AddButton({ item, onReview, onShowReview, onAddTo, quiet }: AddButtonProps) {
   const t = useT();
   const refresh = useRefreshSkills();
   const add = useMutation({
@@ -95,14 +97,14 @@ export function AddButton({ item, onReview, onShowReview, onAddTo }: AddButtonPr
   const download = isOfficialDownload(item);
   if (item.state.state === "added" && item.update) {
     return (
-      <Button size="sm" variant="primary" icon={RefreshCw} busy={add.isPending} onClick={() => add.mutate()} aria-label={t("officialSkills.updateLabel", { name: item.name, version: item.update.version })}>
+      <Button size="sm" variant={quiet ? "secondary" : "primary"} icon={RefreshCw} busy={add.isPending} onClick={() => add.mutate()} aria-label={t("officialSkills.updateLabel", { name: item.name, version: item.update.version })}>
         {t("officialSkills.update")}
       </Button>
     );
   }
   if (item.state.state === "added" && download && onAddTo) {
     return (
-      <Button size="sm" variant="primary" icon={Plus} onClick={() => onAddTo(item)} aria-label={t("officialSkills.addToLabel", { name: item.name })}>
+      <Button size="sm" variant={quiet ? "secondary" : "primary"} icon={Plus} onClick={() => onAddTo(item)} aria-label={t("officialSkills.addToLabel", { name: item.name })}>
         {t("officialSkills.addTo")}
       </Button>
     );
@@ -117,7 +119,7 @@ export function AddButton({ item, onReview, onShowReview, onAddTo }: AddButtonPr
   return (
     <Button
       size="sm"
-      variant="primary"
+      variant={quiet ? "secondary" : "primary"}
       icon={download ? Download : Plus}
       busy={add.isPending}
       onClick={() => add.mutate()}

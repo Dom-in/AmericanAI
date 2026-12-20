@@ -1,9 +1,9 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Compass, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { CompanyGate, CompanyPicker } from "@/components/work";
-import { Button, EmptyState, ErrorState, Field, Page, Panel, Skeleton, Status } from "@/components/ui";
+import { Button, ErrorState, Field, Page, Panel, Section, Skeleton, Status } from "@/components/ui";
 import { planningApi } from "@/lib/api-planning";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
@@ -37,14 +37,9 @@ function PlanningBody({ companyId }: { companyId: string }) {
     <>
       <ObjectiveForm companyId={companyId} />
       {sessions.error && <ErrorState error={sessions.error} title={t("planning.sessionsLoadFailed")} onRetry={() => void sessions.refetch()} />}
-      <Panel title={t("planning.plans")} flush>
-        {sessions.isPending ? (
-          <Skeleton lines={3} />
-        ) : rows.length === 0 ? (
-          <EmptyState icon={Compass} title={t("planning.noPlans")} compact>
-            <p>{t("planning.noPlansHint")}</p>
-          </EmptyState>
-        ) : (
+      {sessions.isPending && <Skeleton lines={3} />}
+      {rows.length > 0 && (
+        <Section title={t("planning.plans")} className="task-list">
           <div className="table-wrap">
             <table aria-label={t("planning.plans")} className="table">
               <thead>
@@ -79,8 +74,8 @@ function PlanningBody({ companyId }: { companyId: string }) {
               </tbody>
             </table>
           </div>
-        )}
-      </Panel>
+        </Section>
+      )}
     </>
   );
 }
@@ -118,14 +113,14 @@ function ObjectiveForm({ companyId }: { companyId: string }) {
   };
 
   return (
-    <Panel title={t("planning.newObjective")}>
+    <Panel>
       <form className="form" onSubmit={submit}>
         <Field
           label={t("planning.objectiveLabel")}
           hint={t("planning.objectiveHint")}
           error={submitted && !objective.trim() ? t("planning.objectiveRequired") : null}
         >
-          {(p) => <textarea className="textarea" rows={3} value={objective} onChange={(e) => setObjective(e.target.value)} disabled={drafting} {...p} />}
+          {(p) => <textarea className="textarea" rows={3} value={objective} onChange={(e) => setObjective(e.target.value)} placeholder={t("planning.objectivePlaceholder")} disabled={drafting} {...p} />}
         </Field>
         {start.error && <ErrorState error={start.error} title={t("planning.startFailed")} compact />}
         <div className="toolbar">

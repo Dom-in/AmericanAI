@@ -27,7 +27,9 @@ pub struct CriterionVerdict {
 impl AppCore {
     /// The owner has checked the listed acceptance criteria. Records owner
     /// evidence for each and completes the task; the task engine still refuses
-    /// if any criterion is left without passing evidence.
+    /// if any criterion is left without passing evidence. A task whose pull
+    /// request is not merged yet is returned still in review and completes by
+    /// itself after the merge (see `merged_done`).
     ///
     /// A human decision, like approving a held tool call: `actor` comes from
     /// the signed-in session in the desktop command layer. The security
@@ -93,7 +95,12 @@ impl AppCore {
                 reference: None,
             });
         }
-        let done = tasks.complete(task_id, result).await?.task;
+        // The owner may have merged a moment ago: ask before deciding.
+        self.refresh_task_pull_requests(task_id).await?;
+        let done = tasks
+            .complete_or_await_merge(task_id, result)
+            .await?
+            .into_task();
         self.learn_from_review(
             aai_tasks::Actor::Owner,
             task_id,

@@ -84,3 +84,12 @@
   justify-content: space-between;
   padding: var(--s1) 0;
 }
+.skill-sources-box > summary {
+  cursor: pointer;
+  width: fit-content;
+  margin-bottom: var(--s3);
+  color: var(--text-muted);
+}
+.skill-sources-box > summary:hover {
+  color: var(--text);
+}

@@ -61,7 +61,7 @@ function Calls({ executions, runId }: { executions: readonly ToolExecution[]; ru
 }
 
 /** A run that ended: what it was, how it ended, and its steps on request. */
-export function FinishedRun({ run: r }: { run: RunSummary }) {
+export function FinishedRun({ run: r, answer }: { run: RunSummary; /** It was started by a message in this chat. */ answer: boolean }) {
   const t = useT();
   const ok = r.status === "completed";
   const took = (Date.parse(endedAt(r)) - Date.parse(r.created_at)) / 1000;
@@ -76,7 +76,7 @@ export function FinishedRun({ run: r }: { run: RunSummary }) {
       }
       body={<WhenOpened>{() => <RunCalls runId={r.id} />}</WhenOpened>}
     >
-      {t(ok ? "chat.runDone" : "chat.runFailed", { title: r.task_title ?? t("chat.someWork") })}
+      {t(ok ? "chat.runDone" : "chat.runFailed", { title: answer ? t("chat.answerWork") : (r.task_title ?? t("chat.someWork")) })}
       {!ok && r.status_reason && <span className="muted">: {r.status_reason}</span>}
     </WorkLine>
   );
@@ -125,7 +125,7 @@ export function LiveWork({ person: p, detail }: { person: Person; detail: RunDet
         </details>
       )}
       {activity.presence === "waiting_for_you" && <HeldActions person={p} />}
-      <NowLine name={p.name} activity={activity} call={currentCall(executions)} />
+      <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} />
     </section>
   );
 }
@@ -141,12 +141,12 @@ function PlanRing({ done, total }: { done: number; total: number }) {
   );
 }
 
-function NowLine({ name, activity, call }: { name: string; activity: ChatActivity; call: ToolExecution | null }) {
+function NowLine({ id, name, activity, call }: { id: string; name: string; activity: ChatActivity; call: ToolExecution | null }) {
   const t = useT();
   if (activity.presence === "working") {
     return (
       <p className="thread-working">
-        <PersonAvatar name={name} size="sm" />
+        <PersonAvatar id={id} name={name} speakName={call !== null} />
         <span className="truncate">{call ? callText(call) : t("chat.isWorking", { name })}</span>
         <WorkingDots />
       </p>
@@ -223,7 +223,7 @@ export function WaitingForReplies({ person: p, people }: { person: Person; peopl
             return (
               <li key={h.taskId}>
                 <Link to={who ? `/chat/${h.employeeId}` : `/tasks/${h.taskId}`}>
-                  {who && <PersonAvatar name={who.name} size="sm" />}
+                  {who && <PersonAvatar id={who.employee_id} name={who.name} />}
                   <span className="waiting-name truncate">{who?.name ?? h.title}</span>
                   {who && <span className="waiting-task truncate">{h.title}</span>}
                   <span className={cx("waiting-state", h.done && "tone-ok")}>{state}</span>

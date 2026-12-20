@@ -27,6 +27,9 @@ use crate::restore::{
     RestoreDescription, StageInput, StagedRestore, describe_restore, stage_restore,
 };
 
+/// Folder beside the database for the safety backups taken before a restore.
+pub const SAFETY_DIR_NAME: &str = "safety-backups";
+
 /// Where things are, and the limits applied to archives that are read.
 #[derive(Debug, Clone)]
 pub struct BackupConfig {
@@ -51,7 +54,7 @@ impl BackupConfig {
         layout.validate()?;
         let db_dir = layout.db_dir()?.to_path_buf();
         Ok(Self {
-            safety_dir: db_dir.join("safety-backups"),
+            safety_dir: db_dir.join(SAFETY_DIR_NAME),
             work_dir: work_dir_for(&db_dir),
             limits: Limits::default(),
             plan_ttl: Duration::minutes(15),

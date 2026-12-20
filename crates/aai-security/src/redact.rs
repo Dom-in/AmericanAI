@@ -53,8 +53,14 @@ pub struct Finding {
 }
 
 /// `name = value`, `name: value`, `"name": "value"`, `?name=value`.
-static ASSIGNMENT: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r#"(?P<n>[A-Za-z_][A-Za-z0-9_.-]{0,63})["']?\s*[:=]\s*(?:"(?P<dq>[^"\r\n]*)"|'(?P<sq>[^'\r\n]*)'|(?P<bare>[^\s,;&"'<>\[\]{}()]+))"#)
+/// The name with its separator and the value are matched apart, so a harmless
+/// name never swallows a sensitive one: `error: password=abc`.
+static ASSIGNMENT: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r#"(?P<n>[A-Za-z_][A-Za-z0-9_.-]{0,63})["']?\s*[:=]\s*"#).ok());
+
+/// The value that follows directly after an [`ASSIGNMENT`].
+static VALUE: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r#"^(?:"(?P<dq>[^"\r\n]*)"|'(?P<sq>[^'\r\n]*)'|(?P<bare>[^\s,;&"'<>\[\]{}()]+))"#)
         .ok()
 });
 
@@ -165,41 +171,48 @@ pub fn find_secrets(text: &str) -> Vec<Finding> {
             }
         }
     }
-    if let Some(re) = ASSIGNMENT.as_ref() {
+    if let (Some(re), Some(value_re)) = (ASSIGNMENT.as_ref(), VALUE.as_ref()) {
+        let mut value_end = 0;
         for caps in re.captures_iter(text) {
-            let (Some(name), Some(value)) = (
-                caps.name("n"),
-                caps.name("dq")
-                    .or_else(|| caps.name("sq"))
-                    .or_else(|| caps.name("bare")),
-            ) else {
+            let (Some(whole), Some(name)) = (caps.get(0), caps.name("n")) else {
                 continue;
             };
-            let v = value.as_str();
-            let sensitive = match sensitivity_of_name(name.as_str()) {
-                Sensitivity::None => false,
-                Sensitivity::Always => true,
-                // `max_tokens: 4096`, `token: true`, `key: null` are not secrets.
-                // Nor is the scheme word of `Authorization: Bearer <token>`;
-                // the token after it is caught by `authorization_value`.
-                Sensitivity::Text => {
-                    v.parse::<f64>().is_err()
-                        && ![
-                            "true", "false", "null", "none", "bearer", "basic", "token", "digest",
-                        ]
-                        .contains(&v.to_ascii_lowercase().as_str())
-                }
+            // Inside a value that was already judged by its own name.
+            if whole.start() < value_end {
+                continue;
+            }
+            let sensitivity = sensitivity_of_name(name.as_str());
+            if sensitivity == Sensitivity::None {
+                continue;
+            }
+            let Some(value) = value_re.captures(&text[whole.end()..]).and_then(|v| {
+                v.name("dq")
+                    .or_else(|| v.name("sq"))
+                    .or_else(|| v.name("bare"))
+                    .map(|m| whole.end() + m.start()..whole.end() + m.end())
+            }) else {
+                continue;
             };
-            if sensitive
-                && !v.is_empty()
-                && v != REDACTED
-                && !overlaps(&out, value.start(), value.end())
-            {
+            let v = &text[value.clone()];
+            // `max_tokens: 4096`, `token: true`, `key: null` are not secrets.
+            // Nor is the scheme word of `Authorization: Bearer <token>`;
+            // the token after it is caught by `authorization_value`.
+            let sensitive = sensitivity == Sensitivity::Always
+                || (v.parse::<f64>().is_err()
+                    && ![
+                        "true", "false", "null", "none", "bearer", "basic", "token", "digest",
+                    ]
+                    .contains(&v.to_ascii_lowercase().as_str()));
+            if !sensitive || v.is_empty() || v == REDACTED {
+                continue;
+            }
+            value_end = value.end;
+            if !overlaps(&out, value.start, value.end) {
                 out.push(Finding {
                     kind: "named_value",
                     confidence: Confidence::Medium,
-                    start: value.start(),
-                    end: value.end(),
+                    start: value.start,
+                    end: value.end,
                 });
             }
         }
@@ -222,13 +235,18 @@ pub fn find_secrets(text: &str) -> Vec<Finding> {
 
 /// Replace every secret-looking value in `text` with `[redacted]`.
 pub fn redact(text: &str) -> String {
-    let findings = find_secrets(text);
+    redact_findings(text, &find_secrets(text))
+}
+
+/// Replace the given findings of `text` (from [`find_secrets`], possibly
+/// filtered by the caller) with `[redacted]`.
+pub fn redact_findings(text: &str, findings: &[Finding]) -> String {
     if findings.is_empty() {
         return text.to_string();
     }
     let mut out = String::with_capacity(text.len());
     let mut pos = 0;
-    for f in &findings {
+    for f in findings {
         if f.start < pos {
             continue;
         }
@@ -321,5 +339,7 @@ fn named_pair_sensitivity(map: &serde_json::Map<String, Value>) -> Sensitivity {
 
 /// Number of patterns that compiled; equals `PATTERNS.len()` in a correct build.
 pub fn compiled_pattern_count() -> usize {
-    COMPILED.len() + usize::from(ASSIGNMENT.is_some()) + usize::from(TOKEN.is_some())
+    COMPILED.len()
+        + usize::from(ASSIGNMENT.is_some() && VALUE.is_some())
+        + usize::from(TOKEN.is_some())
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-note-send"
+description = "Enables the note_send command without any pre-configured scope."
+commands.allow = ["note_send"]
+
+[[permission]]
+identifier = "deny-note-send"
+description = "Denies the note_send command without any pre-configured scope."
+commands.deny = ["note_send"]

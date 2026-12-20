@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-keep-going"
+description = "Enables the run_keep_going command without any pre-configured scope."
+commands.allow = ["run_keep_going"]
+
+[[permission]]
+identifier = "deny-run-keep-going"
+description = "Denies the run_keep_going command without any pre-configured scope."
+commands.deny = ["run_keep_going"]

@@ -1,13 +1,15 @@
 /** Server state of the chat screen. Kept fresh by the message and run events (lib/events.ts). */
+import { listen } from "@tauri-apps/api/event";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasBackend } from "@/lib/api";
-import { chatApi, type ChatPage } from "@/lib/api-chat";
+import { CHAT_DELTA_EVENT, chatApi, type ChatDelta, type ChatPage, type ChatReply } from "@/lib/api-chat";
 import { fallbackChainApi } from "@/lib/api-staffing";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { joinDraft } from "./replies";
 import { drafts, withDraft } from "./stored";
 
 const PAGE = 50;
@@ -23,6 +25,29 @@ export const useChatPages = (employeeId: string) =>
     getNextPageParam: (last: ChatPage) => (last.has_more ? (last.messages[0]?.id ?? null) : null),
     enabled: hasBackend(),
   });
+
+/**
+ * The text of an answer while it is written. `fresh`: the page was read after this screen
+ * opened. Before that its text may be old and have a gap, so nothing is shown yet.
+ */
+export function useLiveText(employeeId: string, reply: ChatReply, fresh: boolean): string {
+  const [heard, setHeard] = useState({ id: reply.id, text: "" });
+  useEffect(() => {
+    if (!hasBackend()) return;
+    let gone = false;
+    let off: (() => void) | undefined;
+    listen<ChatDelta>(CHAT_DELTA_EVENT, ({ payload: d }) => {
+      if (d.employee_id === employeeId && d.reply_id === reply.id) setHeard((h) => ({ id: d.reply_id, text: (h.id === d.reply_id ? h.text : "") + d.text }));
+    })
+      .then((stop) => (gone ? stop() : (off = stop)))
+      .catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, [employeeId, reply.id]);
+  return fresh ? joinDraft(reply.draft ?? "", heard.id === reply.id ? heard.text : "") : "";
+}
 
 export interface Outgoing {
   key: number;

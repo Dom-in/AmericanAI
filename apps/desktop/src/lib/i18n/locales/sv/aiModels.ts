@@ -1,0 +1,16 @@
+export default {
+  description: "AI-modellerna som dina anslutna konton erbjuder. Välj en för att ändra dess uppgifter eller stänga av den.",
+  catalogDescription: "Alla modeller från dina anslutna AI-tjänster. Stjärnmärk dina favoriter och stäng av dem du inte vill använda. Priser och gratis användning visas bara så som tjänsten anger dem.",
+  refresh: "Uppdatera listan",
+  addByHand: "Lägg till manuellt",
+  connect: "Anslut en AI",
+  emptyBody: "Uppdatera listan för att se vilka modeller dina konton erbjuder.",
+  emptyNoAccount: "Anslut en AI först. Dess modeller visas sedan här.",
+  moreFilters: "Fler filter",
+  details: "Detaljer",
+  colFrom: "Från",
+  colCanDo: "Kan göra",
+  nothingReported: "Inte angivet",
+  priceUnknown: "Okänt pris",
+  useModel: "Använd {name}",
+};

@@ -85,6 +85,13 @@ async fn entry_of(dir: &Path) -> OfficialSkill {
         meta.description.contains("Use when"),
         "{id}: the description must say \"Use when\""
     );
+    assert_eq!(meta.license.as_deref(), Some("AGPL-3.0-only"), "{id}");
+    // Longer text would be cut on the card.
+    let never = required("never");
+    assert!(
+        never.starts_with("Never ") && never.chars().count() <= 300,
+        "{id}: never: {never:?}"
+    );
     let tokens = estimate_tokens(parsed.body.trim());
     assert!(
         tokens <= MAX_SKILL_TOKENS,
@@ -125,11 +132,8 @@ async fn entry_of(dir: &Path) -> OfficialSkill {
         version: required("version"),
         category: required("category"),
         description: meta.description.clone(),
-        never: Some(required("never")),
-        license: meta
-            .license
-            .clone()
-            .unwrap_or_else(|| panic!("{id}: license missing")),
+        never: Some(never),
+        license: meta.license.clone().unwrap(),
         requires_apps: list(field("requires-apps")),
         tools: meta.allowed_tools.clone(),
         network_hosts: list(field("network-hosts")),

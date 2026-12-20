@@ -7,7 +7,7 @@ import { copyText } from "@/lib/clipboard";
 import { FAILURE_CLASS_LABEL, errorReference, failureCopy, isRetryable } from "@/lib/failures";
 import { PRICING_SOURCE_LABEL, formatClock, formatDateTime, formatInt, formatLatency, formatUsd } from "@/lib/format";
 import { t, useT } from "@/lib/i18n";
-import { Markdown } from "./Markdown";
+import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
 
 export function messageText(message: ConversationMessage): string {
@@ -104,7 +104,7 @@ export const MessageView = memo(function MessageView({ message, switchedFrom, on
 
         {text && (
           <div className="msg-body">
-            <Markdown text={text} />
+            <RichReply text={text} />
           </div>
         )}
         {!text && reply?.cancelled && <p className="msg-body muted">{t("workspace.stoppedBeforeText")}</p>}

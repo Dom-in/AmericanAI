@@ -8,7 +8,8 @@ use aai_app::automations::calendar::ScheduleCalendar;
 use aai_app::automations::github::{GitHubWatchSpec, GitHubWatchView};
 use aai_app::automations::{
     AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
-    AutomationView, HookSpec, RunNowOutcome, Workflow, WorkflowId, WorkflowRun, WorkflowRunId,
+    AutomationView, HookSpec, RunNowOutcome, RunOptions, Workflow, WorkflowId, WorkflowRun,
+    WorkflowRunId,
 };
 use aai_core::id::CompanyId;
 use chrono::{DateTime, Utc};
@@ -290,4 +291,19 @@ pub async fn github_watch_create(
 ) -> ApiResult<Workflow> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.github_watch_create(&actor, &spec).await?)
+}
+
+/// Save when an automation runs (its own trigger or after another one), what
+/// happens to missed times, and how often a failed step is tried again.
+#[tauri::command]
+pub async fn automation_run_options_set(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+    options: RunOptions,
+) -> ApiResult<RunOptions> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_run_options_set(&actor, id, &options)
+        .await?)
 }

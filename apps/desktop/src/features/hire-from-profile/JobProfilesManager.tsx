@@ -12,7 +12,7 @@ import { Badge, Button, ErrorState, Field, IconButton, Panel, Skeleton, cx } fro
 import { plural, useT } from "@/lib/i18n";
 import { APPROVAL_LABEL, TIER_LABEL, canEdit, cloneTitle, emptyDraft, normalizeTools, orderProfiles, problemsAnnouncement, specToDraft, titleTaken, toolLabel, unknownTools, validateDraft, type SpecDraft, type SpecErrors } from "./logic";
 import { ProfilePreview, TierBadge } from "./ProfileViews";
-import { APPROVAL_POLICIES, LIMITS, MIN_TIERS, RE_TOOLS, RE_TOOL_IDS, STANDARD_TOOLS, type ApprovalPolicy, type HireApi, type JobProfile, type MinTier } from "./types";
+import { APPROVAL_POLICIES, LIMITS, MIN_TIERS, RE_TOOLS, RESEARCH_TOOLS, RE_TOOL_IDS, STANDARD_TOOLS, type ApprovalPolicy, type HireApi, type JobProfile, type MinTier } from "./types";
 import "./hire-from-profile.css";
 
 export interface JobProfilesManagerProps {
@@ -305,7 +305,7 @@ export function ProfileEditor({ api, mode, profiles, onClose, onSaved, initialSh
         {area("skills", t("hireFromProfile.skills"), t("hireFromProfile.skillsHint", { max: LIMITS.skills }), 4)}
         <fieldset className="hfp-tools" aria-describedby={shown.tools ? toolsErrorId : undefined}>
           <legend className="field-label">{t("hireFromProfile.tools")}</legend>
-          <ToolGroup title={t("hireFromProfile.builtIn")} tools={STANDARD_TOOLS} selected={draft.tools} onToggle={toggleTool} />
+          <ToolGroup title={t("hireFromProfile.builtIn")} tools={[...STANDARD_TOOLS, ...RESEARCH_TOOLS]} selected={draft.tools} onToggle={toggleTool} />
           <ToolGroup title={t("hireFromProfile.reGroup")} tools={RE_TOOLS} selected={draft.tools} onToggle={toggleTool} />
           <p className="hfp-faint">{t("hireFromProfile.reUnlocks", { ids: RE_TOOL_IDS.join(", ") })}</p>
           {unknown.length > 0 && (

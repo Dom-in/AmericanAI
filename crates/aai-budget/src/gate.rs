@@ -7,7 +7,7 @@ use crate::model::{CapReading, Decision, Origin, ReservationId, Scope};
 use crate::money::{Estimate, Metric};
 use crate::reservations::{self, NewReservation, Reservation, Settlement};
 use crate::spend::{self, Held, Recorded};
-use crate::{incidents, store};
+use crate::{check_in, incidents, store};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use serde::{Deserialize, Serialize};
@@ -80,11 +80,28 @@ impl BudgetGate {
         origin: Origin,
         estimate: Estimate,
     ) -> BudgetResult<Decision> {
+        self.check_task(company, employee, None, origin, estimate)
+            .await
+    }
+
+    /// [`Self::check`] for a call made for `task`: unattended work also stops
+    /// at the task's spend check-in (see `check_in.rs`).
+    pub async fn check_task(
+        &self,
+        company: CompanyId,
+        employee: Option<EmployeeId>,
+        task: Option<TaskId>,
+        origin: Origin,
+        estimate: Estimate,
+    ) -> BudgetResult<Decision> {
         estimate.validate()?;
         let scope = Scope { company, employee };
         let now = self.now();
         let mut conn = self.pool.acquire().await?;
         store::check_scope(&mut conn, &scope).await?;
+        if let Some(held) = hold_for_check_in(&mut conn, task, origin, now).await? {
+            return Ok(held);
+        }
         self.decide_on(&mut conn, &scope, origin, &estimate, None, now)
             .await
     }
@@ -104,6 +121,9 @@ impl BudgetGate {
             return Err(BudgetError::Conflict(format!(
                 "budget reservation {reservation} is already settled; reserve again for a new run"
             )));
+        }
+        if let Some(held) = hold_for_check_in(&mut conn, r.task, r.origin, now).await? {
+            return Ok(held);
         }
         self.decide_on(&mut conn, &r.scope, r.origin, &estimate, Some(r.id), now)
             .await
@@ -134,9 +154,13 @@ impl BudgetGate {
             .ok_or_else(|| BudgetError::Invalid("reservation ttl is too long".into()))?;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         store::check_scope(&mut tx, &scope).await?;
-        let decision = self
-            .decide_on(&mut tx, &scope, req.origin, &req.estimate, None, now)
-            .await?;
+        let decision = match hold_for_check_in(&mut tx, req.task, req.origin, now).await? {
+            Some(held) => held,
+            None => {
+                self.decide_on(&mut tx, &scope, req.origin, &req.estimate, None, now)
+                    .await?
+            }
+        };
         let reservation = if decision.is_blocked() {
             None
         } else {
@@ -250,6 +274,26 @@ impl BudgetGate {
             }
         })
     }
+}
+
+/// The block for a task that waits on its spend check-in, if it does. Asked
+/// before the caps are judged, so a held call opens no budget incident.
+async fn hold_for_check_in(
+    conn: &mut SqliteConnection,
+    task: Option<TaskId>,
+    origin: Origin,
+    now: DateTime<Utc>,
+) -> BudgetResult<Option<Decision>> {
+    let (Some(task), Origin::Unattended) = (task, origin) else {
+        return Ok(None);
+    };
+    Ok(check_in::hold(conn, task, now)
+        .await?
+        .map(|reason| Decision::Block {
+            reason,
+            resumes_at: None,
+            incidents: Vec::new(),
+        }))
 }
 
 /// Read every cap that applies to `scope`, with usage in its current period.

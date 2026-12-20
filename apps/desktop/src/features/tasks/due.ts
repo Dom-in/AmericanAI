@@ -27,3 +27,10 @@ export function matchesAssignee(assignee: string | null, filter: string): boolea
   if (filter === "none") return assignee === null;
   return assignee === filter;
 }
+
+/** The three-way switch above the task list. */
+export type TaskScope = "open" | "finished" | "all";
+
+export function matchesScope(status: TaskStatus, scope: TaskScope): boolean {
+  return scope === "all" || isOpenTask(status) === (scope === "open");
+}

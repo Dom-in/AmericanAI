@@ -39,7 +39,7 @@ export default {
   sendAll: "Enviar todos os {count}",
   sendToCompany: "Enviar para {company}",
   theCompany: "a empresa",
-  placeholder: "Peça algo ou pergunte como as coisas estão. Enter para enviar, Shift+Enter para nova linha.",
+  placeholder: "Peça algo ou pergunte como as coisas estão.",
   messageLabel: "Mensagem para o assistente principal",
   send: "Enviar",
   footPaused: "O modo automático está pausado: os pedidos são propostos, não enviados.",

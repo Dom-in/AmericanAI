@@ -31,6 +31,12 @@ confidential; a private way to talk will be arranged from there.
   with all rights reserved.
 - **Other people's work.** Libraries, marketplace packages, AI models and
   services used with AmericanAI have their own licences and terms.
+- **Other companies' names and logos.** The Marketplace shows the logos of some
+  services so you can recognise them. They belong to their owners, are used
+  under the owners' own rules, and are not licensed to you by the AGPL or by a
+  commercial licence. If you pass on a changed version, check those rules
+  yourself or delete the files; the app then shows a letter instead. Sources
+  and rules: [docs/integrations/LOGOS.md](docs/integrations/LOGOS.md).
 - **The name and logo.** The licence covers the code. It gives no right to
   present a changed version as the official AmericanAI.
 

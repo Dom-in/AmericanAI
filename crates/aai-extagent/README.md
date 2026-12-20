@@ -65,10 +65,12 @@ config defines filters, textconv/diff commands, includes or fsmonitor.
 
 ## Sign-in
 
-- **Vendor login** (subscription): the CLI holds the login. AmericanAI opens
-  the CLI's own login command in a visible terminal (only for a verified
-  human, never during an emergency stop, in a job object) and asks the CLI's
-  own status command whether it is signed in. It never reads, copies or moves
+- **Vendor login** (subscription): the CLI holds the login. AmericanAI starts
+  the CLI's own login command (only for a verified human, never during an
+  emergency stop, in a job object) and asks the CLI's own status command
+  whether it is signed in. `signin` does this with one button and no window
+  where the CLI opens the browser itself; `terminal` opens a visible window,
+  also for a vendor page that shows a code to paste back. It never reads, copies or moves
   the CLI's token or cookie files, and never offers its own vendor login.
   The child keeps `USERPROFILE`/`APPDATA`/`LOCALAPPDATA` so the CLI finds its
   own login; all vendor key variables (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`,

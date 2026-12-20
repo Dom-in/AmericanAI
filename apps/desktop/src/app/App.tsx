@@ -71,13 +71,14 @@ function ConnectedApp() {
           element={
             firstRun === null && !companies.isError ? (
               <Skeleton />
-            ) : firstRun ? (
+            ) : firstRun && !firstRunDone() ? (
               // First launch with no company: the setup flow, until it is finished.
               <Suspense fallback={null}>
                 <FirstRunScreen
-                  onFinish={() => {
+                  firstLaunch
+                  onFinish={(path) => {
                     setFirstRun(false);
-                    void navigate("/");
+                    void navigate(path);
                   }}
                 />
               </Suspense>

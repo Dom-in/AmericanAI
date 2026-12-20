@@ -78,6 +78,7 @@ pub fn profile_for(kind: ProviderKind) -> Option<&'static Profile> {
         Baseten => profile!(baseten),
         Jan => profile!(jan),
         Gpt4All => profile!(gpt4all),
+        ChatGptPlan => profile!(chatgpt_plan),
         Bedrock | Custom | Mock => return None,
     })
 }

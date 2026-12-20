@@ -124,13 +124,13 @@ describe("Skills tab helpers", () => {
 });
 
 describe("Skills tab", () => {
-  it("shows the Essentials pack and featured built-ins, then categories", () => {
+  it("shows the Essentials pack and featured built-ins, then the others", () => {
     const out = text(createElement(SkillsListView, { market: market([builtin("meeting-actions", { featured: true }), builtin("release-notes", { category: "documents", requires_apps: ["github"] })]), query: "", category: null }));
     expect(out).toContain("Featured");
     expect(out).toContain("AmericanAI Essentials");
     expect(out).toContain("Add all");
-    expect(out).toContain("Productivity");
-    expect(out).toContain("Documents");
+    expect(out.indexOf("More skills")).toBeGreaterThan(out.indexOf("Featured"));
+    expect(out.indexOf("More skills")).toBeLessThan(out.indexOf("Needs the GitHub app"));
     expect(out).toContain("Needs the GitHub app");
     expect(out).toContain("by AmericanAI");
     expect(out).toContain("Official");
@@ -198,7 +198,7 @@ describe("official downloads", () => {
     expect(provenanceOf(item)).toBe("official");
     expect(provenanceOf({ ...item, origin: { kind: "source", source_id: "s", name: "x", location: "y" } })).toBe("unverified");
     const out = list(item);
-    expect(out).toContain("Marketing & Sales");
+    expect(filterItems([item], "", "marketing-sales")).toEqual([item]);
     expect(out).toContain("Download");
     expect(out).not.toContain("Downloaded");
     expect(out).not.toContain("AmericanAI Essentials");

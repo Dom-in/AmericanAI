@@ -1,7 +1,8 @@
 //! Helper apps (aai-projectkit helper via `aai_app::helper_apps`): Claude
 //! Code, Codex CLI and Git, installed or updated only when the signed-in
 //! owner agreed to the exact command shown. The webview sends ids and that
-//! agreement, never a command or an address.
+//! agreement, never a command or an address. Reading needs a signed-in
+//! person too.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
@@ -11,12 +12,14 @@ use tauri::State;
 /// The apps as they are on this computer. Asks the network nothing.
 #[tauri::command]
 pub async fn helper_apps_list(state: State<'_, AppState>) -> ApiResult<Vec<HelperAppView>> {
+    state.owner.current().await?;
     Ok(state.core.helper_apps.list().await)
 }
 
 /// Looks up which versions are published. Installs nothing.
 #[tauri::command]
 pub async fn helper_apps_check(state: State<'_, AppState>) -> ApiResult<Vec<HelperAppView>> {
+    state.owner.current().await?;
     Ok(state.core.helper_apps.check_updates().await)
 }
 
@@ -25,6 +28,7 @@ pub async fn helper_app_job(
     state: State<'_, AppState>,
     app_id: String,
 ) -> ApiResult<Option<HelperJob>> {
+    state.owner.current().await?;
     Ok(state
         .core
         .helper_apps

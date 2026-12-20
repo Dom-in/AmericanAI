@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-recovery-restore-stage"
+description = "Enables the recovery_restore_stage command without any pre-configured scope."
+commands.allow = ["recovery_restore_stage"]
+
+[[permission]]
+identifier = "deny-recovery-restore-stage"
+description = "Denies the recovery_restore_stage command without any pre-configured scope."
+commands.deny = ["recovery_restore_stage"]

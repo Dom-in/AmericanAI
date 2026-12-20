@@ -26,9 +26,35 @@ fn gated(on_reject: Option<&str>, timeout_secs: Option<u64>) -> WorkflowSpec {
     )
 }
 
+fn held_events(bus: &mut tokio::sync::broadcast::Receiver<Event>) -> Vec<Event> {
+    drain(bus)
+        .into_iter()
+        .filter(|e| e.kind == EventKind::WorkflowNeedsApproval)
+        .collect()
+}
+
+#[tokio::test]
+async fn an_action_held_for_its_risk_is_announced_too() {
+    let f = Fx::new().await;
+    let mut bus = f.bus.subscribe();
+    let wf = f
+        .create(manual(
+            "Risky",
+            vec![Step::action("danger", "test.danger", json!({}))],
+        ))
+        .await;
+    f.start(&wf, json!({})).await;
+    f.tick().await;
+    let asked = held_events(&mut bus);
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].payload["source"], "risk");
+    assert_eq!(f.exec.count(), 0, "held, not run");
+}
+
 #[tokio::test]
 async fn a_gate_pauses_the_run_until_someone_approves() {
     let f = Fx::new().await;
+    let mut bus = f.bus.subscribe();
     let wf = f.create(gated(None, None)).await;
     let run = f.start(&wf, json!({"project": "Apollo"})).await;
     f.tick().await;
@@ -39,6 +65,11 @@ async fn a_gate_pauses_the_run_until_someone_approves() {
         (RunStatus::WaitingApproval, Some("gate"), None)
     );
     assert_eq!(f.exec.order(), ["prepare"]);
+    let asked = held_events(&mut bus);
+    assert_eq!(asked.len(), 1, "the hold is announced once");
+    assert_eq!(asked[0].payload["workflow_run_id"], json!(run));
+    assert_eq!(asked[0].payload["prompt"], "Publish prepare for Apollo?");
+    assert_eq!(asked[0].payload["source"], "gate");
     let pending = f.svc.pending_approvals().await.unwrap();
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].workflow_name, "Release");
@@ -52,6 +83,7 @@ async fn a_gate_pauses_the_run_until_someone_approves() {
     f.advance(Duration::days(3));
     f.tick().await;
     assert_eq!(f.status(run).await, RunStatus::WaitingApproval);
+    assert!(held_events(&mut bus).is_empty(), "waiting is not news");
 
     let approved = f
         .svc

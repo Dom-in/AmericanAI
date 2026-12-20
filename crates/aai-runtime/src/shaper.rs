@@ -31,6 +31,15 @@ pub trait RequestShaper: Send + Sync {
         req
     }
 
+    /// What sending the older part of the transcript as a summary from now
+    /// on would do, or `None` when it would free too little to be worth it.
+    /// Must not call a model. Once the owner takes the offer, the run
+    /// carries it as [`crate::CompactionMark`] and
+    /// [`RequestShaper::transcript`] must honour it.
+    fn compaction_offer(&self, _run: &Run, _transcript: &[Message]) -> Option<CompactionOffer> {
+        None
+    }
+
     /// Read-only helper tools the shaper answers itself (for example "load
     /// more tools" and "fetch the rest of a truncated output").
     fn runtime_tools(&self, _run: &Run) -> Vec<ToolSpec> {
@@ -49,6 +58,15 @@ pub trait RequestShaper: Send + Sync {
     ) -> Option<String> {
         None
     }
+}
+
+/// What condensing a run's older messages would do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompactionOffer {
+    /// Transcript messages before this index would be sent as a summary.
+    pub messages: u32,
+    /// Estimated tokens the next request would be smaller by.
+    pub frees_tokens: u32,
 }
 
 /// No shaping: requests are sent as rebuilt.

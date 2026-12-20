@@ -570,7 +570,20 @@ async fn automations_feeding_each_other_stop_at_the_chain_limit() {
         w.all_tasks().await.len() >= 7
     })
     .await;
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    // The last runs may still be finishing, and how long that takes depends on the PC.
+    eventually("every run to finish", || async {
+        let runs = service
+            .list_runs(&RunFilter::default())
+            .await
+            .unwrap()
+            .items;
+        runs.iter().all(|r| r.status.is_terminal())
+            && runs
+                .iter()
+                .filter_map(|r| r.error.as_deref())
+                .any(|e| e.contains("chain"))
+    })
+    .await;
     assert_eq!(w.all_tasks().await.len(), 7);
     let runs = service
         .list_runs(&RunFilter::default())
