@@ -516,6 +516,8 @@
     "allow-team-chat-mark-read",
     "allow-team-chat-send-held",
     "allow-team-chat-allow",
+    "allow-team-chat-edit",
+    "allow-team-chat-remove",
     "allow-team-chat-stop",
     "allow-team-chat-run",
     "allow-team-chat-wakes",

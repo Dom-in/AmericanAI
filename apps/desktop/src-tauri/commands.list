@@ -529,6 +529,8 @@ team_chat_post
 team_chat_mark_read
 team_chat_send_held
 team_chat_allow
+team_chat_edit
+team_chat_remove
 team_chat_stop
 team_chat_run
 team_chat_wakes

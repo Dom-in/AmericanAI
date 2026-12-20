@@ -717,6 +717,8 @@ pub fn run() {
             commands::team_chat::team_chat_mark_read,
             commands::team_chat::team_chat_send_held,
             commands::team_chat::team_chat_allow,
+            commands::team_chat::team_chat_edit,
+            commands::team_chat::team_chat_remove,
             commands::team_chat::team_chat_stop,
             commands::team_chat::team_chat_run,
             commands::team_chat::team_chat_wakes,
