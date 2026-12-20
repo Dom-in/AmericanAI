@@ -14,10 +14,13 @@ pub use settings::Settings;
 pub use tx::begin_write;
 
 use aai_core::CoreError;
-use sqlx::SqlitePool;
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
+use sqlx::sqlite::{
+    SqliteConnectOptions, SqliteConnection, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous,
+};
+use sqlx::{ConnectOptions, SqlitePool};
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub use sqlx;
@@ -30,6 +33,9 @@ const CACHE_SIZE_KIB: i64 = -32_000;
 #[derive(Clone)]
 pub struct Db {
     pool: SqlitePool,
+    /// In-memory only: a connection outside the pool that keeps the database
+    /// alive. Never used for queries.
+    _keep_alive: Option<Arc<Mutex<SqliteConnection>>>,
 }
 
 impl Db {
@@ -60,22 +66,41 @@ impl Db {
         Self::migrate(pool).await
     }
 
-    /// A private in-memory database, for tests. One connection, because each
-    /// SQLite in-memory connection is a separate database.
+    /// A private in-memory database, for tests.
+    ///
+    /// sqlx names every `:memory:` database and opens it in shared-cache
+    /// mode, so it lives exactly as long as one connection to it is open.
+    /// The pool's connection is not enough: sqlx closes it when a caller
+    /// gives up on a query while the pool is handing it out (a `select!`, a
+    /// timeout, an aborted task), and the next query then opened a new,
+    /// empty database ("no such table"). A second connection held here, out
+    /// of the pool's reach, keeps the database for as long as the `Db` lives.
     pub async fn open_in_memory() -> Result<Self, StorageError> {
         let opts = SqliteConnectOptions::from_str("sqlite::memory:")?.foreign_keys(true);
+        let keep_alive = opts.connect().await?;
         let pool = SqlitePoolOptions::new()
+            // One connection serialises writers the way a file database's
+            // locks would; the keep-alive connection never takes a lock.
             .max_connections(1)
             .idle_timeout(None)
             .max_lifetime(None)
+            // An in-process SQLite connection cannot have hung up, and the
+            // check is the very await where a cancelled caller made sqlx
+            // drop the connection.
+            .test_before_acquire(false)
             .connect_with(opts)
             .await?;
-        Self::migrate(pool).await
+        let mut db = Self::migrate(pool).await?;
+        db._keep_alive = Some(Arc::new(Mutex::new(keep_alive)));
+        Ok(db)
     }
 
     async fn migrate(pool: SqlitePool) -> Result<Self, StorageError> {
         MIGRATOR.run(&pool).await?;
-        Ok(Self { pool })
+        Ok(Self {
+            pool,
+            _keep_alive: None,
+        })
     }
 
     pub fn pool(&self) -> &SqlitePool {
