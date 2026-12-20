@@ -2,6 +2,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::{NewProjectMilestone, ProjectRow, ProjectView};
 use aai_core::id::{CompanyId, ProjectId};
 use aai_tasks::{Milestone, NewProject, Project, ProjectPatch, ProjectStatus};
@@ -12,13 +13,21 @@ pub async fn projects_list(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<ProjectRow>> {
-    Ok(state.core.projects_overview(company_id).await?)
+    Ok(state
+        .reading(Readable::CompanyWork(company_id))
+        .await?
+        .projects_overview(company_id)
+        .await?)
 }
 
 /// One project: progress, risks, milestones, recent changes and its tasks.
 #[tauri::command]
 pub async fn project_get(state: State<'_, AppState>, id: ProjectId) -> ApiResult<ProjectView> {
-    Ok(state.core.project_view(id).await?)
+    Ok(state
+        .reading(Readable::Project(id))
+        .await?
+        .project_view(id)
+        .await?)
 }
 
 #[tauri::command]

@@ -29,8 +29,9 @@ pub async fn work_stop(state: State<'_, AppState>, run_id: RunId) -> ApiResult<(
 }
 
 #[tauri::command]
-pub fn work_running(state: State<'_, AppState>) -> Vec<ActiveWork> {
-    state.core.work_running()
+pub async fn work_running(state: State<'_, AppState>) -> ApiResult<Vec<ActiveWork>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.work_running_for(&actor).await?)
 }
 
 /// Tasks of the company that overlap (or would) with other work on the same
@@ -47,7 +48,8 @@ pub async fn work_overlaps(
 /// Counts for the status bar.
 #[tauri::command]
 pub async fn work_counts(state: State<'_, AppState>) -> ApiResult<WorkCounts> {
-    Ok(state.core.work_counts().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.work_counts_for(&actor).await?)
 }
 
 /// Retry every run that is waiting for a model.
@@ -92,5 +94,6 @@ pub async fn run_wall(state: State<'_, AppState>) -> ApiResult<Vec<aai_app::run_
 /// Home: what needs the owner, then what is in progress.
 #[tauri::command]
 pub async fn briefing(state: State<'_, AppState>) -> ApiResult<Briefing> {
-    Ok(state.core.briefing().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.briefing_for(&actor).await?)
 }

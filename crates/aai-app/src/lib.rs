@@ -14,6 +14,7 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod checkup;
+mod company_scope;
 mod context_shaping;
 pub mod conversations;
 pub mod extensions;
@@ -77,6 +78,7 @@ pub use analytics::{Bucket, UsagePoint};
 pub use audit::AuditIntegrity;
 pub use backups::{BackupEntry, BackupFolder, BackupStatus, ExportedBackup, StartupReport};
 pub use chat::{CancelReason, TurnEvent, TurnRequest};
+pub use company_scope::Readable;
 pub use conversations::{
     Conversation, ConversationId, ConversationMessage, ConversationStore, ConversationThread,
     NewConversation, ReplyMeta, TurnError,
