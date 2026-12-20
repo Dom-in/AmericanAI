@@ -23,7 +23,6 @@ mod updater;
 use aai_app::AppCore;
 use aai_app::recovery::starts::{StartMode, Starts};
 use state::AppState;
-use std::path::PathBuf;
 use tauri::Manager;
 
 /// Overrides the data directory (development and automated checks).
@@ -40,7 +39,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(feature = "test-profile"))]
     let chosen = std::env::var_os(DATA_DIR_ENV)
         .filter(|v| !v.is_empty())
-        .map(PathBuf::from);
+        .map(std::path::PathBuf::from);
     let data_dir = match chosen {
         Some(dir) => dir,
         None => app.path().app_data_dir()?,
