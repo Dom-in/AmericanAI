@@ -108,7 +108,7 @@ export default {
   backingUp: "Fazendo backup",
   backUp: "Fazer backup",
   included: "Incluído: empresas, funcionários, tarefas, projetos, conversas, aprovações, registros de uso, configurações e a trilha de auditoria; arquivos dos espaços de trabalho das empresas.",
-  notIncluded: "Não incluído: saídas de compilação e pastas de dependências nos espaços de trabalho (target, node_modules), logs e chaves de API. As chaves ficam no Gerenciador de Credenciais do Windows e precisam ser informadas novamente em outro computador.",
+  notIncluded: "Não incluído: resultados de compilação e pastas de dependências (target, node_modules), logs e chaves de API. As chaves ficam no cofre de senhas protegido do Windows e precisam ser digitadas de novo em outro computador.",
   keepsWorking: "O app continua funcionando enquanto a cópia é feita.",
   encryptWithPassphrase: "Criptografar este backup com uma frase secreta",
   passphrase: "Frase secreta",

@@ -1,7 +1,7 @@
 export default {
   title: "Manual",
   lede: "Instruções permanentes para todos os funcionários atuais e futuros de {company}. Elas entram em cada execução como instruções suas.",
-  noPermissions: "O manual orienta como os funcionários trabalham. Ele não pode conceder permissões: ferramentas, aprovações e limites de gasto são definidos nas próprias telas, e nada escrito aqui os altera.",
+  noPermissions: "O manual orienta como os funcionários trabalham. Ele não pode dar permissões: ferramentas, aprovações e limites de gasto são definidos em telas próprias, e nada escrito aqui os altera.",
   loadFailed: "Não foi possível carregar o manual",
   emptyTitle: "Ainda não há manual",
   emptyBody: "Escreva o que você repetiria em cada perfil de cargo: estilo da casa, como reportar, o que conferir antes de entregar o trabalho.",
