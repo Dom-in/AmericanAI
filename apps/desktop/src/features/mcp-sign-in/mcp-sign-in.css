@@ -13,3 +13,8 @@
 .mcp-sign-in > .row-actions {
   flex: none;
 }
+
+/* A long service name must be seen to its end: the end is the part that tells who it really is. */
+#mcp-sign-in p {
+  overflow-wrap: anywhere;
+}
