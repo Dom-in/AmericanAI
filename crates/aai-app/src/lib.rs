@@ -73,6 +73,7 @@ pub mod staffing;
 pub mod storage_health;
 pub mod task_cost;
 pub mod undo_hooks;
+pub mod update_posts;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
 mod overlap_git;

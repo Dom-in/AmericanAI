@@ -146,6 +146,14 @@ fn known_credential_formats_are_found_and_removed() {
             ),
         ),
         (
+            "discord_webhook_token",
+            format!(
+                "https://discord.com/api/webhooks/{}/{}",
+                sample("", DIGITS, 18, 58),
+                sample("", &url_safe, 68, 59)
+            ),
+        ),
+        (
             "jwt",
             format!(
                 "{}.{}.{}",
