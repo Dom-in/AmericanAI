@@ -1,7 +1,6 @@
 # Changelog
 
-The first release is **v0.1.0**. The next one, **v0.1.1**, is being built on
-the `dev` branch. Numbers like (#40) are pull requests.
+The latest release is **v0.1.1**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
@@ -9,9 +8,9 @@ Words used below:
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
 
-## v0.1.1 (unreleased)
+## v0.1.1 (2026-12-20)
 
-Merged into `dev`. Most of v0.1.1 connects work that v0.1.0 had as "backend
+Most of v0.1.1 connects work that v0.1.0 had as "backend
 ready" to the app and to employee runs.
 
 ### Added

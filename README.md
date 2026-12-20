@@ -13,10 +13,9 @@ employees. A CEO plans the work, employees do the tasks, and you approve what
 matters and review what is done. It uses the AI accounts and local models you
 connect, and nothing risky happens without your say.
 
-> **This page describes v0.1.1, which is not released yet.** It covers what is
-> merged into the `dev` branch. The latest download is
-> [v0.1.0](https://github.com/Dom-in/AmericanAI/releases/latest). See
-> [CHANGELOG.md](CHANGELOG.md) for what changed. AmericanAI is in early
+> **This page describes v0.1.1**, released 2026-12-20. Download it from
+> [the latest release](https://github.com/Dom-in/AmericanAI/releases/latest).
+> See [CHANGELOG.md](CHANGELOG.md) for what changed. AmericanAI is in early
 > development.
 
 **Contents:** [Download](#download-and-install) ·
