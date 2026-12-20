@@ -361,7 +361,11 @@ pub async fn desk_people() -> Vec<(aai_security::Role, aai_security::Actor)> {
                 NewUser {
                     display_name: format!("{role:?}"),
                     role,
-                    scope: CompanyScope::All,
+                    // A manager covers listed companies only.
+                    scope: match role {
+                        Role::Manager => CompanyScope::only([aai_core::id::CompanyId::new()]),
+                        _ => CompanyScope::All,
+                    },
                     credential: NewCredential::password(pw.clone()),
                 },
             )
