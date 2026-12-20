@@ -1,5 +1,5 @@
 export default {
-  title: "Presupuestos",
+  title: "Límites de gasto",
   description: "Límites de gasto y de tokens para cada empresa y cada empleado. Las cifras salen del uso registrado; un coste que no se conoce se muestra como desconocido, nunca como 0 $.",
   caps: "Límites",
   addCap: "Añadir un límite",

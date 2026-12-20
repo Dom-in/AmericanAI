@@ -2,13 +2,13 @@
  * Routes for areas that are live. Planned areas get their route from the
  * navigation registry (`nav.ts`) and render `PlannedPage`.
  *
- * Only the home screen is in the startup bundle. Every other page is its own
- * chunk, loaded the first time it is opened (from disk, so it is quick).
+ * Only the chat, which the app opens in, is in the startup bundle. Every other page is
+ * its own chunk, loaded the first time it is opened (from disk, so it is quick).
  */
 import { lazy, Suspense, type ComponentType, type ReactElement } from "react";
 import { Navigate } from "react-router";
 import { Skeleton } from "@/components/ui";
-import { HomePage } from "@/features/home/HomePage";
+import { WorkspacePage } from "@/features/workspace/WorkspacePage";
 
 /** A page loaded on first visit. `pick` selects the named export from its module. */
 function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): ReactElement {
@@ -30,14 +30,14 @@ function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): Rea
 
 const agents = () => import("@/features/agents/AgentsPage");
 const org = () => import("@/features/organisation/OrgPage");
-const workspace = () => import("@/features/workspace/WorkspacePage");
 const marketplace = () => import("@/features/marketplace/MarketplacePage");
 
 export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
-  { path: "/", element: <HomePage /> },
+  // "/" is not a screen: App.tsx sends it to the chat, or to the setup on first launch.
+  { path: "/home", element: lazyPage(() => import("@/features/home/HomePage"), (m) => m.HomePage) },
   { path: "/welcome", element: lazyPage(() => import("@/features/onboarding/OnboardingPage"), (m) => m.OnboardingPage) },
-  { path: "/workspace", element: lazyPage(workspace, (m) => m.WorkspacePage) },
-  { path: "/workspace/:conversationId", element: lazyPage(workspace, (m) => m.WorkspacePage) },
+  { path: "/workspace", element: <WorkspacePage /> },
+  { path: "/workspace/:conversationId", element: <WorkspacePage /> },
   { path: "/assistant", element: lazyPage(() => import("@/features/assistant/AssistantPage"), (m) => m.AssistantPage) },
   { path: "/companies", element: lazyPage(() => import("@/features/companies/CompaniesPage"), (m) => m.CompaniesPage) },
   { path: "/companies/new", element: lazyPage(() => import("@/features/company-wizard/NewCompanyPage"), (m) => m.NewCompanyPage) },
@@ -57,7 +57,6 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/workflows", element: lazyPage(() => import("@/features/automations/AutomationsPage"), (m) => m.AutomationsPage) },
   { path: "/models", element: lazyPage(() => import("@/features/models/ModelsPage"), (m) => m.ModelsPage) },
   { path: "/models/catalog", element: lazyPage(() => import("@/features/model-catalog/ModelCatalogPage"), (m) => m.ModelCatalogPage) },
-  // The Agents tab. Until the provider dashboard is wired (Batch B) it shows the accounts page.
   { path: "/connections", element: lazyPage(() => import("@/features/accounts/AccountsPage"), (m) => m.AccountsPage) },
   { path: "/accounts", element: <Navigate to="/connections" replace /> },
   { path: "/providers", element: lazyPage(() => import("@/features/provider-dashboard/ProviderDashboardPage"), (m) => m.ProviderDashboardPage) },

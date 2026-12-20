@@ -155,7 +155,7 @@ export default {
   laneEmpty: "Keine Aufgaben",
   laneHidden: "Durch Filter ausgeblendet",
   laneDrop: "Zum Verschieben hier ablegen",
-  openInbox: "In Prüfungen öffnen",
+  openInbox: "In Freigaben öffnen",
   approvalsLoadFailed: "Die wartenden Anfragen konnten nicht geladen werden",
   reloadApprovals: "Neu laden",
   viewLabel: "Ansicht",

@@ -155,7 +155,7 @@ export default {
   laneEmpty: "Inga uppgifter",
   laneHidden: "Dolda av filtren",
   laneDrop: "Släpp här för att flytta",
-  openInbox: "Öppna i Granskningar",
+  openInbox: "Öppna i Godkännanden",
   approvalsLoadFailed: "De väntande förfrågningarna kunde inte läsas in",
   reloadApprovals: "Läs in igen",
   viewLabel: "Vy",

@@ -22,7 +22,7 @@ export default {
   perDay: "{metric} par jour",
   chartMetric: "Mesure du graphique",
   noRequestsRange: "Aucune requête sur cette période ({range})",
-  noRequestsBody: "L'utilisation apparaît ici dès qu'une requête de modèle est faite, par exemple depuis l'Espace IA.",
+  noRequestsBody: "L'utilisation apparaît ici dès qu'une requête de modèle est faite, par exemple depuis une discussion.",
   byAccount: "Par compte",
   removedAccount: "Compte supprimé",
   byModel: "Par modèle",

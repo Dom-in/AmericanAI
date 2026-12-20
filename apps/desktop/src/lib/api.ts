@@ -1549,6 +1549,8 @@ export interface Preferences {
   /** Ids of pinned navigation areas, in display order. */
   pinned: string[];
   nav_collapsed: boolean;
+  /** Every group on the rail instead of the simple five buttons. */
+  show_all_features: boolean;
   /** Check for a signed release once at startup. null: never chosen (first-run setup). */
   auto_check_updates: boolean | null;
 }

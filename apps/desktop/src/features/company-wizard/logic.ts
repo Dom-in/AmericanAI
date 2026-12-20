@@ -43,7 +43,7 @@ export interface StepInfo {
 
 export const STEPS: readonly StepInfo[] = [
   { id: "basics", title: "Basics", intro: "Name the company, say what it is for, and start from a template or from scratch." },
-  { id: "boss", title: "Choose the boss", intro: "The boss (CEO) runs the company. Pick one of the agents you connected in the Agents tab." },
+  { id: "boss", title: "Choose the boss", intro: "The boss (CEO) runs the company. Pick one of the agents you connected in AI accounts." },
   { id: "chain", title: "Boss's fallback agents", intro: "If the boss's own agent cannot answer, these are tried next, from top to bottom." },
   { id: "team", title: "How the boss runs the team", intro: "Decide who picks the models and fallbacks of the people the boss hires." },
   { id: "review", title: "Review and create", intro: "Check everything once more. Nothing is created until you press Create company." },
@@ -147,9 +147,9 @@ localizeTable(STATUS_INFO, "companyWizard.status", ["label"]);
 const STATUS_REASON: Record<PoolStatus, string> = {
   ready: "",
   limit_reached: "Its usage limit or credit is used up for now. Try again when it resets, or pick another agent.",
-  needs_sign_in: "The sign-in or key is missing or has expired. Sign in again in the Agents tab.",
-  unavailable: "The model is not offered right now, or the service is down. Check it in the Agents tab.",
-  disabled: "It is turned off in the Agents tab.",
+  needs_sign_in: "The sign-in or key is missing or has expired. Sign in again in AI accounts.",
+  unavailable: "The model is not offered right now, or the service is down. Check it in AI accounts.",
+  disabled: "It is turned off in AI accounts.",
 };
 localizeFields(STATUS_REASON, "companyWizard.statusReason", ["limit_reached", "needs_sign_in", "unavailable", "disabled"]);
 
@@ -343,7 +343,7 @@ for (const m of MODE_OPTIONS) localizeFields(m, `companyWizard.mode.${m.value}`,
 
 /** The rules that hold whatever the owner chooses. Enforced by the app, not by the boss. */
 export const STAFFING_RULES: readonly string[] = [
-  "The boss can only use agents you connected in the Agents tab.",
+  "The boss can only use agents you connected in AI accounts.",
   "The boss can never give a manager position a weak model: managers and directors need agents rated high enough for the job.",
   "If no allowed agent is left, the work waits and you are asked. It never drops to a weaker agent.",
 ];

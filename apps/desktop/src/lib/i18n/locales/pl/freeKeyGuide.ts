@@ -23,7 +23,7 @@ export default {
   goodToKnow: "Warto wiedzieć",
   source: "Źródło",
   acknowledge: "Znam limity i sposób wykorzystania moich danych",
-  pasteLead: "Skopiuj klucz z {name} i wklej go tutaj. Zostanie dodany w karcie Agenci jako nowe połączenie.",
+  pasteLead: "Skopiuj klucz z {name} i wklej go tutaj. Zostanie dodany w sekcji Konta AI jako nowe połączenie.",
   keyLabel: "Klucz API {name}",
   keyHint: "Wysyłany jeden raz do magazynu poświadczeń systemu operacyjnego. Nie zobaczysz go ponownie.",
   connected: "{name}: połączono z użyciem twojego darmowego klucza.",

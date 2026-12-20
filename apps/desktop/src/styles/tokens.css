@@ -66,7 +66,7 @@
   --r-full: 999px;
 
   /* Layout */
-  --titlebar-h: 40px;
+  --titlebar-h: 44px;
   /* The Windows caption close colour: a platform convention, the same in both themes. */
   --caption-close: #c42b1c;
   --on-caption-close: #ffffff;
@@ -77,7 +77,7 @@
   --people-w: 280px;
   --people-w-min: 220px;
   --people-w-max: 420px;
-  --tabstrip-h: 44px;
+  --tabstrip-h: var(--titlebar-h);
   --panel-w: 340px;
   --content-max: 1280px;
   /* Conversations: a centred column that reads like a page, and a roomy composer. */

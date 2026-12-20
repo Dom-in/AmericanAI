@@ -157,7 +157,7 @@ export default {
   passphraseRepeated: "La phrase secrète ne peut pas être un seul caractère répété.",
   passphraseDiffer: "Les deux saisies diffèrent.",
   liveUpdatesUnavailable: "Mises à jour en direct indisponibles",
-  approvalNeeded: "Un employé attend votre décision. Ouvrez Validations pour autoriser ou refuser.",
+  approvalNeeded: "Un employé attend votre décision. Ouvrez Approbations pour autoriser ou refuser.",
   savePreferencesFailed: "Impossible d'enregistrer les préférences",
   stopChangeFailed: "Impossible de modifier l'arrêt d'urgence",
   "range.today.label": "Aujourd'hui",

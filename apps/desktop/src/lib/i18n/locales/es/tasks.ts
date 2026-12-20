@@ -155,7 +155,7 @@ export default {
   laneEmpty: "No hay tareas",
   laneHidden: "Ocultas por los filtros",
   laneDrop: "Suelta aquí para mover",
-  openInbox: "Abrir en Revisiones",
+  openInbox: "Abrir en Aprobaciones",
   approvalsLoadFailed: "No se pudieron cargar las solicitudes retenidas",
   reloadApprovals: "Recargar",
   viewLabel: "Vista",

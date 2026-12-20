@@ -157,7 +157,7 @@ export default {
   passphraseRepeated: "La frase no puede ser un solo carácter repetido.",
   passphraseDiffer: "Las dos entradas no coinciden.",
   liveUpdatesUnavailable: "Actualizaciones en vivo no disponibles",
-  approvalNeeded: "Un empleado espera tu decisión. Abre Revisiones para permitirlo o denegarlo.",
+  approvalNeeded: "Un empleado espera tu decisión. Abre Aprobaciones para permitirlo o denegarlo.",
   savePreferencesFailed: "No se pudieron guardar las preferencias",
   stopChangeFailed: "No se pudo cambiar la parada de emergencia",
   "range.today.label": "Hoy",

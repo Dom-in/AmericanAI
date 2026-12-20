@@ -157,7 +157,7 @@ export default {
   passphraseRepeated: "Eine Passphrase darf nicht aus einem wiederholten Zeichen bestehen.",
   passphraseDiffer: "Die beiden Eingaben unterscheiden sich.",
   liveUpdatesUnavailable: "Live-Aktualisierungen nicht verfügbar",
-  approvalNeeded: "Ein Mitarbeiter wartet auf Ihre Entscheidung. Öffnen Sie Prüfungen, um zuzustimmen oder abzulehnen.",
+  approvalNeeded: "Ein Mitarbeiter wartet auf Ihre Entscheidung. Öffnen Sie „Freigaben“, um zuzustimmen oder abzulehnen.",
   savePreferencesFailed: "Einstellungen konnten nicht gespeichert werden",
   stopChangeFailed: "Notstopp konnte nicht geändert werden",
   "range.today.label": "Heute",
