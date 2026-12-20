@@ -19,6 +19,11 @@ async fn world() -> (AppCore, aai_security::Actor, tempfile::TempDir) {
     (core, session.actor(), dir)
 }
 
+async fn company(core: &AppCore) -> aai_core::id::CompanyId {
+    let new = NewCompany::named("Studio");
+    core.org.create_company(new).await.unwrap().id
+}
+
 #[tokio::test]
 async fn a_server_is_untrusted_until_the_owner_says_otherwise_and_every_step_is_audited() {
     let (core, owner, _dir) = world().await;
@@ -417,7 +422,7 @@ async fn agent_apps_are_allowed_like_any_other_grant() {
     let company = company(&core).await;
     let ada = core
         .org
-        .hire(NewEmployee::new(
+        .hire_employee(NewEmployee::new(
             company,
             "Ada",
             "Writer",
