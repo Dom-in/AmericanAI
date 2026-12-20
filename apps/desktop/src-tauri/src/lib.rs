@@ -523,6 +523,7 @@ pub fn run() {
             commands::jobs::job_profile_update,
             commands::jobs::job_profile_delete,
             commands::jobs::job_known_tools,
+            commands::jobs::job_draft,
             commands::jobs::job_hire_models,
             commands::jobs::job_hire_preview,
             commands::jobs::job_hire_confirm,
