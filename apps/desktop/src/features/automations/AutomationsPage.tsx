@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
-import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Switch } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Segmented, Skeleton, Switch } from "@/components/ui";
 import { automationsApi, type AutomationView } from "@/lib/api-automations";
 import { runCountsText } from "@/lib/automations";
 import { queryKeys } from "@/lib/events";
@@ -12,6 +12,7 @@ import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { HeldRuns } from "./HeldRuns";
 import { RunHistory } from "./RunHistory";
+import { ScheduleCalendar } from "./ScheduleCalendar";
 import { HookDialog } from "./HookDialog";
 import { TemplateDialog } from "./TemplateDialog";
 
@@ -22,6 +23,7 @@ export function AutomationsPage() {
   const [creating, setCreating] = useState(false);
   const [hooking, setHooking] = useState(false);
   const [history, setHistory] = useState<AutomationView | null>(null);
+  const [tab, setTab] = useState<"list" | "calendar">("list");
 
   return (
     <Page
@@ -44,6 +46,19 @@ export function AutomationsPage() {
     >
       {stop.data?.engaged && <ErrorState compact error={new Error(t("automations.stopEngaged"))} title={t("automations.halted")} />}
       <HeldRuns />
+      <div className="automations-tabs">
+        <Segmented
+          label={t("scheduleCalendar.show")}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "list", label: t("scheduleCalendar.listTab") },
+            { value: "calendar", label: t("scheduleCalendar.calendarTab") },
+          ]}
+        />
+      </div>
+      {tab === "calendar" && <ScheduleCalendar />}
+      {tab === "list" && (
       <Panel title={t("automations.title")} flush>
         {list.error && <ErrorState compact error={list.error} title={t("automations.loadFailed")} onRetry={() => void list.refetch()} />}
         {list.isPending && (
@@ -64,6 +79,7 @@ export function AutomationsPage() {
           </ul>
         )}
       </Panel>
+      )}
       <RunHistory workflowId={history?.workflow.id ?? null} workflowName={history?.workflow.name ?? null} onShowAll={() => setHistory(null)} />
       <TemplateDialog open={creating} onClose={() => setCreating(false)} />
       <HookDialog open={hooking} onClose={() => setHooking(false)} />

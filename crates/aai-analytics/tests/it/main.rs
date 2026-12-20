@@ -8,6 +8,7 @@ mod performance;
 mod projects;
 mod reports;
 mod resources;
+mod schedule_cost;
 mod seed;
 mod task_cost;
 mod usage;

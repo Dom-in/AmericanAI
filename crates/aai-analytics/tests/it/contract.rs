@@ -150,6 +150,11 @@ const CONTRACT: &[(&str, &[&str])] = &[
     ("tool_approvals", &["company_id", "status"]),
     ("handovers", &["run_id", "employee_id", "report", "at"]),
     (
+        "automation_runs",
+        &["id", "workflow_id", "status", "finished_at"],
+    ),
+    ("automation_step_runs", &["run_id", "output"]),
+    (
         "analytics_report_definitions",
         &[
             "id",

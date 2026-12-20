@@ -135,6 +135,9 @@ pub enum ApprovalSource {
     Risk,
     /// The action itself answered `NeedsApproval`.
     Action,
+    /// The owner's per-run cost limit ([`crate::cost_check`]): the estimate is
+    /// above it, or there is none. Only the owner may decide it.
+    Cost,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

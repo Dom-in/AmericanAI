@@ -4,11 +4,13 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::automations::calendar::ScheduleCalendar;
 use aai_app::automations::{
     AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
     AutomationView, HookSpec, RunNowOutcome, Workflow, WorkflowId, WorkflowRun, WorkflowRunId,
 };
 use aai_core::id::CompanyId;
+use chrono::{DateTime, Utc};
 use tauri::State;
 
 #[tauri::command]
@@ -242,4 +244,30 @@ pub async fn automation_company_model_cap_set(
         )
         .await;
     Ok(usage)
+}
+
+/// Fire times of every scheduled automation and wake timer in `(from, to]`
+/// (from now on, at most 62 days), with each schedule's monthly cost range.
+#[tauri::command]
+pub async fn schedule_calendar(
+    state: State<'_, AppState>,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+) -> ApiResult<ScheduleCalendar> {
+    Ok(state.core.schedule_calendar(from, to).await?)
+}
+
+/// Set or remove (`null`) "ask me when one run would exceed $X". A run
+/// above it waits for the owner's approval.
+#[tauri::command]
+pub async fn automation_cost_limit_set(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+    limit_usd: Option<f64>,
+) -> ApiResult<Option<f64>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_cost_limit_set(&actor, id, limit_usd)
+        .await?)
 }

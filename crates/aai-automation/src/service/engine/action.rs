@@ -67,18 +67,35 @@ impl AutomationService {
                 })
         });
 
-        // Risk gate: the approval policy runs in engine code, whatever the definition says.
-        if grant.is_none()
-            && self.inner.config.approval_policy.decide(spec.risk, false) != ApprovalDecision::Allow
-        {
-            record.status = StepStatus::WaitingApproval;
-            record.approval = Some(ApprovalState {
-                source: ApprovalSource::Risk,
-                reference: None,
-                prompt: format!(
+        // Risk gate and the owner's cost limit: both run in engine code,
+        // whatever the definition says. A step that needs both is held once,
+        // as a cost approval (the owner's), with both reasons.
+        let risk_hold = (grant.is_none()
+            && self.inner.config.approval_policy.decide(spec.risk, false)
+                != ApprovalDecision::Allow)
+            .then(|| {
+                format!(
                     "Workflow \"{}\" wants to run {} ({:?} risk): {}",
                     wf.spec.name, spec.kind, spec.risk, spec.description
-                ),
+                )
+            });
+        let cost_hold = if grant.is_none() && spec.uses_model {
+            self.cost_hold(wf, run).await?
+        } else {
+            None
+        };
+        let hold = match (cost_hold, risk_hold) {
+            (Some(cost), Some(risk)) => Some((ApprovalSource::Cost, format!("{cost} {risk}"))),
+            (Some(cost), None) => Some((ApprovalSource::Cost, cost)),
+            (None, Some(risk)) => Some((ApprovalSource::Risk, risk)),
+            (None, None) => None,
+        };
+        if let Some((source, prompt)) = hold {
+            record.status = StepStatus::WaitingApproval;
+            record.approval = Some(ApprovalState {
+                source,
+                reference: None,
+                prompt,
                 requested_at: now,
                 decision: None,
             });

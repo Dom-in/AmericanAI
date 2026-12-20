@@ -31,6 +31,7 @@ pub mod projects;
 pub mod range;
 pub mod report;
 pub mod resources;
+pub mod schedule_cost;
 mod scope;
 mod service;
 mod sql;

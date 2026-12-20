@@ -576,6 +576,9 @@ impl AppCore {
         )
         .catalog(automations::hook_catalog())
         .emergency_stop(automation_estop)
+        .cost_estimate(Arc::new(automations::RunCostFromHistory(
+            aai_analytics::AnalyticsService::new(db.clone()),
+        )))
         .config(aai_automation::EngineConfig {
             // Companies' own policies are applied by the executor on top.
             approval_policy: aai_core::ApprovalPolicy::AskForHighRisk,
