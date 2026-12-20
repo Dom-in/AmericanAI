@@ -22,7 +22,7 @@ export default {
   "why.not": "Not asked for: settings, secrets, and changing GitHub’s own workflow files.",
   step2: "2. Paste it here",
   token: "Token",
-  tokenHint: "Checked with GitHub, then kept in Windows Credential Manager. It is never shown again.",
+  tokenHint: "Checked with GitHub, then kept in your computer's protected password store. It is never shown again.",
   submit: "Connect",
   failed: "Could not connect GitHub",
   "refused.empty": "Paste the token from GitHub first.",

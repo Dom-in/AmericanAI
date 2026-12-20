@@ -22,7 +22,7 @@ export default {
   "why.not": "Não pedimos: configurações, segredos nem alterar os arquivos de workflow do GitHub.",
   step2: "2. Cole aqui",
   token: "Token",
-  tokenHint: "Verificado com o GitHub e guardado no Gerenciador de Credenciais do Windows. Nunca mais é exibido.",
+  tokenHint: "Verificado com o GitHub e guardado no cofre de senhas protegido do seu computador. Nunca mais é exibido.",
   submit: "Conectar",
   failed: "Não foi possível conectar o GitHub",
   "refused.empty": "Primeiro cole o token do GitHub.",

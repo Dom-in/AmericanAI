@@ -22,7 +22,7 @@ export default {
   "why.not": "Nicht verlangt: Einstellungen, Geheimnisse und Änderungen an GitHubs Workflow-Dateien.",
   step2: "2. Hier einfügen",
   token: "Token",
-  tokenHint: "Wird bei GitHub geprüft und dann in der Windows-Anmeldeinformationsverwaltung gespeichert. Es wird nie wieder angezeigt.",
+  tokenHint: "Wird bei GitHub geprüft und dann im geschützten Passwortspeicher Ihres Computers gespeichert. Es wird nie wieder angezeigt.",
   submit: "Verbinden",
   failed: "GitHub konnte nicht verbunden werden",
   "refused.empty": "Fügen Sie zuerst das Token von GitHub ein.",

@@ -18,7 +18,7 @@ export default {
   "reqStatus.rejected": "Odrzucono",
   "reqStatus.executed": "Wykonano",
   continuing: "Pracownik kontynuuje z otrzymanym wynikiem.",
-  notContinued: "Przebieg nie został wznowiony: {reason}.",
+  notContinued: "Praca nie została wznowiona: {reason}.",
   noReason: "nie podano powodu",
   deniedToast: "Odmówiono. Czynność nie została wykonana.",
   allowedFailed: "Zezwolono, ale {tool} się nie powiodło",

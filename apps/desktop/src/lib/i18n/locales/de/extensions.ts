@@ -50,7 +50,7 @@ export default {
   skillBadge: "Skill",
   switchFor: "{label} für {name}",
   mcpTitle: "MCP-Server",
-  mcpDescription: "Zusätzliche Werkzeuge anderer Anbieter, die Ihre Mitarbeiter nach Ihrer Freigabe nutzen können.",
+  mcpDescription: "Zusätzliche Werkzeuge von Dritten, die Ihre Mitarbeiter nach Ihrer Freigabe nutzen können.",
   addServer: "Server hinzufügen",
   mcpLoadFailed: "Die MCP-Server konnten nicht geladen werden",
   noServers: "Noch keine zusätzlichen Werkzeuge",

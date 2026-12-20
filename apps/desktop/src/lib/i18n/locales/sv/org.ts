@@ -35,7 +35,7 @@ export default {
   shownOf: {"one": "{shown} av {count} medarbetare", "other": "{shown} av {count} medarbetare"},
   hired: "{name} anställd",
   hireTitle: "Anställ en medarbetare",
-  hireDesc: "En bestående AI-medarbetare med en roll och en plats i rapporteringskedjan.",
+  hireDesc: "En AI-medarbetare som stannar i företaget, med en roll och en chef.",
   name: "Namn",
   nameRequired: "Ge medarbetaren ett namn.",
   jobTitle: "Titel",

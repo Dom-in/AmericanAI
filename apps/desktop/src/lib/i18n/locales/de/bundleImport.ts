@@ -63,7 +63,7 @@ export default {
   "inputHint.secret_reference": "Der Name eines in dieser Installation gespeicherten Geheimnisses, nicht das Geheimnis selbst.",
   "inputHint.sensitive_value": "Dies wirkte beim Export geheim. Es wird so gespeichert, wie Sie es eingeben.",
   "inputHint.value": "Ein Wert, der vom Ursprungscomputer abhing.",
-  "inputHint.url": "Die Adresse enthielt an der Quelle Zugangsdaten oder Parameter und wurde deshalb entfernt.",
+  "inputHint.url": "Die Adresse enthielt in der Quelle ein Passwort oder Zusatzangaben und wurde daher entfernt.",
   "inputHint.external_id": "Die ID eines Kontos, Projekts oder Kanals in dieser Installation.",
   inputSave: "Speichern",
   inputSaveName: "Wert für {name} speichern",

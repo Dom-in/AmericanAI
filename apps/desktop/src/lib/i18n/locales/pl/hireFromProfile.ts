@@ -158,7 +158,7 @@ export default {
   duties: "Obowiązki",
   skills: "Umiejętności",
   toolsItGets: "Otrzymywane narzędzia",
-  reGrants: "{tools} daje statyczne narzędzia inżynierii wstecznej aai-retools: {ids}. Dopóki zasady firmy na to nie pozwolą, zatrudnienie wymienia je jako wstrzymane.",
+  reGrants: "{tools} daje dostęp do narzędzi aai-retools, które badają program bez uruchamiania go: {ids}. Dopóki zasady firmy na to nie pozwolą, zatrudnienie wymienia je jako wstrzymane.",
   toolCount: { one: "{count} narzędzie", few: "{count} narzędzia", many: "{count} narzędzi", other: "{count} narzędzia" },
   needsPurposeLower: "wymaga podania celu",
   staticOnly: "tylko analiza statyczna",

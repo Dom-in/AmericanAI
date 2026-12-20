@@ -41,7 +41,7 @@ export default {
   switched: {"one": "змінено {count} раз", "few": "змінено {count} рази", "many": "змінено {count} разів", "other": "змінено {count} разу"},
   steps: "Кроки",
   tokens: "Токени",
-  tokensValue: "{input} вх. · {output} вих., за даними постачальника",
+  tokensValue: "{input} вх. · {output} вих., за даними сервісу ШІ",
   finished: "Завершено",
   notFinished: "Не завершено",
   objective: "Мета",
