@@ -317,7 +317,7 @@
   }
 }
 .segmented-item.is-selected {
-  background: var(--bg-hover);
+  background: var(--segment-on);
   color: var(--text);
   box-shadow: var(--shadow-1);
 }
@@ -726,7 +726,7 @@
   padding: var(--s3);
   margin-bottom: var(--s2);
   border-radius: var(--r-lg);
-  background: var(--accent-soft);
+  background: var(--tag-bg);
   color: var(--accent-text);
 }
 .empty-title {

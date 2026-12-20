@@ -138,6 +138,8 @@
   --bg-surface: #191918;
   --bg-raised: #212120;
   --bg-hover: #292928;
+  /* The chosen row: a neutral step above hover. The accent marks actions, not places. */
+  --bg-selected: #2f2f2e;
   --bg-sunken: #0a0a0a;
   --bg-input: #161616;
   --border: #282827;
@@ -146,8 +148,8 @@
   --border-input: #777774;
   --text: #f3f3f1;
   /* Three text tiers a visible step apart; faint still holds 4.5:1 on --bg-hover. */
-  --text-muted: #bbbbb7;
-  --text-faint: #9c9c98;
+  --text-muted: #c2c2be;
+  --text-faint: #a0a09c;
   /* Employee bubbles and grey chips. */
   --bubble-peer: #212120;
   --ok: #4fcb8d;
@@ -171,12 +173,13 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg-chrome: #efefec;
+  --bg-chrome: #f1f1ef;
   --bg-app: #fafaf8;
   --bg-surface: #ffffff;
   /* Raised sits at or above the surface (it is told apart by its border), never darker. */
   --bg-raised: #ffffff;
-  --bg-hover: #eeeeeb;
+  --bg-hover: #eeeeec;
+  --bg-selected: #e3e3e0;
   --bg-sunken: #e8e8e4;
   --bg-input: #ffffff;
   --border: #e3e3df;
@@ -184,8 +187,8 @@
   --border-input: #858580;
   --text: #1a1a18;
   --text-muted: #454542;
-  --text-faint: #656561;
-  --bubble-peer: #ececea;
+  --text-faint: #60605c;
+  --bubble-peer: #ebebe8;
   --ok: #1b6e40;
   --ok-soft: rgb(20 112 63 / 0.1);
   --warn: #7a5000;
@@ -268,7 +271,6 @@
 
 :root {
   /* "Working" is info (see --info above), never green: green means done with evidence. */
-  --bg-selected: color-mix(in srgb, var(--accent) 7%, var(--bg-hover));
   --border-subtle: color-mix(in srgb, var(--border) 60%, transparent);
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 55%, transparent);
@@ -296,6 +298,8 @@
   /* Small grey label next to a name ("Team lead"). */
   --tag-bg: color-mix(in srgb, var(--text) 8%, transparent);
   --tag-text: var(--text-muted);
+  /* The chosen part of a segmented control, on its sunken track. */
+  --segment-on: var(--bg-selected);
   /* Unread counts. */
   --unread-bg: var(--accent);
   --on-unread: var(--on-accent);
@@ -306,4 +310,5 @@
 [data-theme="light"] {
   --row-hover: var(--bg-hover);
   --composer-bg: var(--bg-surface);
+  --segment-on: var(--bg-surface);
 }

@@ -30,7 +30,7 @@ function contrast(a: string, b: string): number {
 }
 
 const themes = { dark: block('[data-theme="dark"]'), light: block('[data-theme="light"]') };
-const surfaces = ["--bg-chrome", "--bg-app", "--bg-surface", "--bg-raised", "--bg-hover"] as const;
+const surfaces = ["--bg-chrome", "--bg-app", "--bg-surface", "--bg-raised", "--bg-hover", "--bg-selected"] as const;
 
 describe.each(Object.entries(themes))("%s theme", (_name, t) => {
   it.each(["--text", "--text-muted", "--text-faint", "--info", "--ok", "--warn", "--danger"])("%s reads at 4.5:1 on every surface", (token) => {
@@ -47,15 +47,8 @@ describe.each(Object.entries(themes))("%s theme", (_name, t) => {
   });
 });
 
-/** `pct`% of `over` laid on `base`, as color-mix(in srgb, over pct%, base) does. */
-function mix(over: string, pct: number, base: string): string {
-  const at = (hex: string, i: number) => Number.parseInt(hex.slice(i, i + 2), 16);
-  return `#${[1, 3, 5].map((i) => Math.round((at(over, i) * pct + at(base, i) * (100 - pct)) / 100).toString(16).padStart(2, "0")).join("")}`;
-}
-
 describe("accents", () => {
   const accents = [...new Set([...css.matchAll(/^\[data-accent="(\w+)"\]/gm)].map((m) => m[1]!))];
-  const pct = Number(/--bg-selected:\s*color-mix\(in srgb, var\(--accent\) (\d+)%, var\(--bg-hover\)\)/.exec(css)?.[1]);
 
   it("lists every accent", () => expect(accents).toEqual([...ACCENTS]));
 
@@ -65,15 +58,13 @@ describe("accents", () => {
     it.each([
       ["dark", themes.dark, base],
       ["light", themes.light, light],
-    ] as const)("%s: text on fills and bubbles, accent text and selected rows hold 4.5:1", (_name, t, a) => {
+    ] as const)("%s: text on fills and bubbles, and accent text hold 4.5:1", (_name, t, a) => {
       expect(contrast(a["--accent"]!, a["--on-accent"]!), "on accent").toBeGreaterThanOrEqual(4.5);
       expect(contrast(a["--accent-hover"]!, a["--on-accent"]!), "on accent hover").toBeGreaterThanOrEqual(4.5);
       expect(contrast(a["--bubble-own"] ?? a["--accent"]!, a["--on-bubble-own"] ?? a["--on-accent"]!), "own bubble").toBeGreaterThanOrEqual(4.5);
       // The fill is also a graphic: switch tracks, selected marks (1.4.11).
       expect(contrast(a["--accent"]!, t["--bg-surface"]!), "fill").toBeGreaterThanOrEqual(3);
       for (const bg of surfaces) expect(contrast(a["--accent-text"]!, t[bg]!), `accent text on ${bg}`).toBeGreaterThanOrEqual(4.5);
-      const selected = mix(a["--accent"]!, pct, t["--bg-hover"]!);
-      for (const text of ["--text", "--text-muted", "--text-faint"]) expect(contrast(t[text]!, selected), `${text} on a selected row`).toBeGreaterThanOrEqual(4.5);
     });
   });
 });
