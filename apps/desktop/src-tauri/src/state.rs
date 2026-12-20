@@ -60,6 +60,22 @@ impl BundlePlans {
 }
 
 impl AppState {
+    /// The core to read `what` from, once the signed-in person is allowed
+    /// to (`AppCore::reading`). Every command that returns one company's
+    /// content by id reads through this or takes the actor itself.
+    pub async fn reading(&self, what: aai_app::Readable) -> ApiResult<&AppCore> {
+        let actor = self.owner.current().await?.actor();
+        Ok(self.core.reading(&actor, what).await?)
+    }
+
+    /// The core to make `change` with, once the signed-in person is allowed
+    /// to (`AppCore::changing`). For the task, project and work commands,
+    /// which do not take the actor themselves.
+    pub async fn changing(&self, change: aai_app::Change) -> ApiResult<&AppCore> {
+        let actor = self.owner.current().await?.actor();
+        Ok(self.core.changing(&actor, change).await?)
+    }
+
     /// Stop the automation engine and wait for it. Runs in flight are
     /// persisted step by step and settled at the next start.
     pub async fn stop_automation(&self) {

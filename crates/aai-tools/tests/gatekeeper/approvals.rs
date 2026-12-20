@@ -378,6 +378,8 @@ async fn held_calls_publish_an_event() {
     assert_eq!(event.payload["reason"], "tool_approval_required");
     assert_eq!(event.payload["approval_id"], json!(r.approval_id.unwrap()));
     assert_eq!(event.payload["employee_id"], json!(ctx.employee_id));
+    // Held by the approval policy, not by the destructive-command guard.
+    assert_eq!(event.payload[aai_tools::HELD_BY_GUARD], false);
 
     // A repeat of the same held call does not publish again.
     registry

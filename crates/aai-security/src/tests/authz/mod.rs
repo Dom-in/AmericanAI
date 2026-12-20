@@ -38,6 +38,7 @@ task.create                  Y Y S S N
 task.update                  Y Y S S N
 task.cancel                  Y Y S S N
 task.delete                  Y Y S N N
+run.view                     Y Y S S S
 run.rewind                   Y Y S N N
 files.restore                Y Y S N N
 run.note                     Y Y S N N
@@ -131,7 +132,7 @@ fn resource_for(action: Action, company: CompanyId) -> Resource {
                 task: None,
             }
         }
-        RunRewind | FilesRestore | RunNote => Resource::Run {
+        RunView | RunRewind | FilesRestore | RunNote => Resource::Run {
             company: Some(company),
             run: None,
         },

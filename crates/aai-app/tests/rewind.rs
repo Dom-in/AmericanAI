@@ -136,7 +136,7 @@ async fn a_blocked_run_is_rewound_and_continues_from_the_step() {
     let (task, run) = w.run_task(ada).await;
     assert_eq!(w.file("notes.txt").as_deref(), Some("two\n"));
 
-    let preview = w.core.rewind_preview(run, 1).await.unwrap();
+    let preview = w.core.rewind_preview(&w.owner, run, 1).await.unwrap();
     assert_eq!((preview.to_step, preview.from_step), (1, 4));
     let action = |name: &str| {
         preview
@@ -184,7 +184,7 @@ async fn a_blocked_run_is_rewound_and_continues_from_the_step() {
     );
 
     // The cut-off branch is kept.
-    let branches = w.core.run_rewinds(run).await.unwrap();
+    let branches = w.core.run_rewinds(&w.owner, run).await.unwrap();
     assert_eq!(branches.len(), 1);
     assert_eq!((branches[0].to_step, branches[0].from_step), (1, 4));
     assert!(
@@ -224,7 +224,7 @@ async fn files_changed_after_the_run_stop_the_rewind_until_overwrite_is_confirme
     let path = w.dir.path().join(w.company.to_string()).join("notes.txt");
     std::fs::write(&path, "owner's edit\n").unwrap();
 
-    let preview = w.core.rewind_preview(run, 1).await.unwrap();
+    let preview = w.core.rewind_preview(&w.owner, run, 1).await.unwrap();
     assert_eq!(preview.conflicts, 1);
     assert!(
         preview.continue_blocker.is_some(),
@@ -239,7 +239,7 @@ async fn files_changed_after_the_run_stop_the_rewind_until_overwrite_is_confirme
     assert!(matches!(err, CoreError::Conflict(_)), "{err}");
     assert_eq!(w.file("notes.txt").as_deref(), Some("owner's edit\n"));
     assert!(
-        w.core.run_rewinds(run).await.unwrap().is_empty(),
+        w.core.run_rewinds(&w.owner, run).await.unwrap().is_empty(),
         "nothing was cut"
     );
 

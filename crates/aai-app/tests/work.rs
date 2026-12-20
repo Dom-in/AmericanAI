@@ -231,7 +231,8 @@ async fn a_company_from_a_template_takes_a_task_and_completes_it() {
     let profile = core.employee_profile(pick.employee).await.unwrap();
     assert_eq!(profile.recent_runs.len(), 1);
     assert!(profile.current_run.is_none());
-    let run = core.run_detail(view.runs[0].id).await.unwrap();
+    let owner = owner_session(&core).await;
+    let run = core.run_detail(&owner, view.runs[0].id).await.unwrap();
     assert_eq!(run.result.as_deref(), Some("Shipped the changelog."));
     assert!(run.transcript.len() >= 2);
     let counts = core.work_counts().await.unwrap();
@@ -607,7 +608,7 @@ async fn startup_recovery_resumes_an_interrupted_run() {
         "the interrupted run was continued, not replaced"
     );
     assert_eq!(view.runs[0].status, AgentStatus::Completed);
-    let detail = restarted.run_detail(run.id).await.unwrap();
+    let detail = restarted.run_detail(&w.owner, run.id).await.unwrap();
     assert!(
         detail
             .handovers
