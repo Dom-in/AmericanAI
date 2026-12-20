@@ -264,7 +264,13 @@ mod tests {
                 d.id
             );
         }
-        for id in OWN_RECORDS.iter().chain(&ASKED) {
+        // Registered only when Windows app testing is set up.
+        let optional = ["test.record_evidence"];
+        for id in OWN_RECORDS
+            .iter()
+            .chain(&ASKED)
+            .filter(|id| !optional.contains(id))
+        {
             assert!(tools.iter().any(|d| d.id == *id), "no tool is called {id}");
         }
     }
