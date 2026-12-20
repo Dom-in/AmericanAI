@@ -57,6 +57,7 @@
 //!   they are announced; a lost bus event never loses a run.
 
 pub mod action;
+pub mod ask;
 pub mod clock;
 pub mod condition;
 pub mod cost_check;
@@ -94,8 +95,9 @@ pub use health::{
 pub use ids::{IncidentId, WorkflowId, WorkflowRunId};
 pub use model::{
     ApprovalDecisionRecord, ApprovalSource, ApprovalState, ConcurrencyPolicy, Edge, EdgeLabel,
-    Position, RetryPolicy, RunStatus, SCHEMA_VERSION, Step, StepKind, StepRun, StepStatus,
-    StopOutcome, Trigger, TriggerInfo, TriggerKind, Workflow, WorkflowRun, WorkflowSpec,
+    IfUnanswered, Position, RetryPolicy, RunStatus, SCHEMA_VERSION, Step, StepKind, StepRun,
+    StepStatus, StopOutcome, Trigger, TriggerInfo, TriggerKind, Workflow, WorkflowRun,
+    WorkflowSpec,
 };
 pub use precheck::{CheckOutput, CheckProbe, NoProbes, PreCheck, ProbeContext, ProbeFindings};
 pub use schedule::{MissedRunPolicy, Schedule, ScheduleSpec, Weekday};

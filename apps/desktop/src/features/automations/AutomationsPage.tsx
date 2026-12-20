@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { GitBranch, History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
+import { GitBranch, History, MessageCircleQuestion, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Segmented, Skeleton, Switch } from "@/components/ui";
@@ -12,6 +12,8 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { useAutomations, useEmergencyStop } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { askableSteps, questionBefore, stepLabel } from "./ask";
+import { AskStepDialog } from "./AskStepDialog";
 import { HeldRuns } from "./HeldRuns";
 import { RunHistory } from "./RunHistory";
 import { ScheduleCalendar } from "./ScheduleCalendar";
@@ -98,6 +100,9 @@ function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: (
   const client = useQueryClient();
   const wf = view.workflow;
   const [deleting, setDeleting] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const askable = askableSteps(wf);
+  const asksBefore = askable.filter((s) => questionBefore(wf, s.id)).map(stepLabel);
   const runnable = view.availability.unavailable.length === 0;
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.automations });
 
@@ -144,6 +149,12 @@ function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: (
           {counts ?? t("automations.neverRan")}
           {view.stats.last_run_at && ` · ${t("automations.last", { time: formatRelative(view.stats.last_run_at) })}`}
         </span>
+        {asksBefore.length > 0 && (
+          <>
+            <br />
+            <span className="muted">{t("automationAsk.asksBefore", { steps: asksBefore.join(", ") })}</span>
+          </>
+        )}
         {view.availability.unavailable.map((u) => (
           <span key={u.step} className="tone-warn">
             <br />
@@ -163,9 +174,11 @@ function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: (
         <Button size="sm" icon={Play} busy={run.isPending} disabled={!runnable || !wf.enabled} onClick={() => run.mutate()} title={wf.enabled ? undefined : t("automations.switchOnFirst")}>
           {t("automations.runNow")}
         </Button>
+        {askable.length > 0 && <IconButton icon={MessageCircleQuestion} label={t("automationAsk.open")} onClick={() => setAsking(true)} />}
         <IconButton icon={History} label={t("automations.showRuns")} onClick={onHistory} />
         <IconButton icon={Trash2} label={t("automations.deleteAutomation")} onClick={() => setDeleting(true)} />
       </span>
+      {asking && <AskStepDialog workflow={wf} onClose={() => setAsking(false)} />}
       <ConfirmDialog open={deleting} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate()} title={t("automations.deleteTitle", { name: wf.name })} confirmLabel={t("automations.deleteAutomation")} danger busy={remove.isPending}>
         <p>{t("automations.deleteBody")}</p>
       </ConfirmDialog>

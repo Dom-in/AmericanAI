@@ -399,6 +399,7 @@ schedule_calendar
 automation_cost_limit_set
 github_watches_list
 github_watch_create
+automation_ask_set
 # skill proposals
 skill_proposals_list
 skill_proposal_get
