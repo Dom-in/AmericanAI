@@ -252,7 +252,7 @@ async fn a_spent_budget_stops_the_reply_with_the_reason_and_calls_no_model() {
         })
         .await;
     let why = page.replies[0].reason.clone().unwrap_or_default();
-    assert!(why.to_lowercase().contains("budget"), "{why}");
+    assert!(why.contains("cap of 1 tokens is reached"), "{why}");
     w.settle().await;
     assert!(w.mock.requests().is_empty(), "no model was called");
     assert_eq!(w.runs().await, 1, "and it is not tried over and over");
