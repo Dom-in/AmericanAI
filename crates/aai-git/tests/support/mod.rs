@@ -54,6 +54,10 @@ pub struct State_ {
     pub fail_next: Vec<CannedFailure>,
     pub merge_response: Option<(u16, Value)>,
     pub not_modified_served: u32,
+    /// Answer of GET /user/repos instead of the three default repositories.
+    pub repos: Option<Vec<Value>>,
+    /// `METHOD /path` of requests the token has no right for.
+    pub lacks: Vec<String>,
 }
 
 #[derive(Clone, Default)]
@@ -189,6 +193,15 @@ async fn gate(State(s): State<Fake>, req: Request, next: Next) -> Response {
         )
             .into_response();
     }
+    let wanted = format!("{} {}", req.method(), req.uri().path());
+    let lacking = s.lock().lacks.contains(&wanted);
+    if lacking {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"message": "Resource not accessible by personal access token"})),
+        )
+            .into_response();
+    }
     next.run(req).await
 }
 
@@ -224,7 +237,7 @@ fn paginate(
     (headers, slice)
 }
 
-fn repo_json(owner: &str, name: &str, private: bool) -> Value {
+pub fn repo_json(owner: &str, name: &str, private: bool) -> Value {
     json!({
         "name": name, "full_name": format!("{owner}/{name}"), "owner": {"login": owner}, "private": private,
         "default_branch": "main", "description": "A repo", "html_url": format!("https://example.test/{owner}/{name}"),
@@ -238,11 +251,14 @@ async fn user() -> Json<Value> {
 }
 
 async fn user_repos(State(s): State<Fake>, Query(q): Query<HashMap<String, String>>) -> Response {
-    let all = vec![
-        repo_json("octo-owner", "personal", true),
-        repo_json("acme", "widgets", true),
-        repo_json("acme", "public-site", false),
-    ];
+    let chosen = s.lock().repos.clone();
+    let all = chosen.unwrap_or_else(|| {
+        vec![
+            repo_json("octo-owner", "personal", true),
+            repo_json("acme", "widgets", true),
+            repo_json("acme", "public-site", false),
+        ]
+    });
     let (headers, items) = paginate(&s.base(), "/user/repos", &q, all, 30);
     (headers, Json(Value::Array(items))).into_response()
 }
@@ -416,12 +432,36 @@ async fn list_pulls(
     ))
 }
 
+/// What GitHub answers to a create request without its required fields.
+fn invalid_request() -> Response {
+    (
+        StatusCode::UNPROCESSABLE_ENTITY,
+        Json(json!({"message": "Invalid request."})),
+    )
+        .into_response()
+}
+
+async fn create_ref(
+    State(s): State<Fake>,
+    Path((o, r)): Path<(String, String)>,
+    Json(body): Json<Value>,
+) -> Response {
+    record(&s, "POST", format!("/repos/{o}/{r}/git/refs"), &body);
+    if body["ref"].is_null() {
+        return invalid_request();
+    }
+    (StatusCode::CREATED, Json(body)).into_response()
+}
+
 async fn create_pull(
     State(s): State<Fake>,
     Path((o, r)): Path<(String, String)>,
     Json(body): Json<Value>,
 ) -> Response {
     record(&s, "POST", format!("/repos/{o}/{r}/pulls"), &body);
+    if body["head"].is_null() {
+        return invalid_request();
+    }
     let mut st = s.lock();
     if st
         .pulls
@@ -600,6 +640,7 @@ pub async fn fake_github() -> Fake {
             delete(delete_label),
         )
         .route("/repos/{o}/{r}/issues/{n}/assignees", post(post_assignees))
+        .route("/repos/{o}/{r}/git/refs", post(create_ref))
         .route("/repos/{o}/{r}/pulls", get(list_pulls).post(create_pull))
         .route("/repos/{o}/{r}/pulls/{n}", get(get_pull).patch(patch_pull))
         .route(

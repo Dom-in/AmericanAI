@@ -5,7 +5,7 @@ import type { ConnectedPoolItem } from "@/features/company-wizard/types";
 import { PROFILES, RESEARCHER, pendingApi } from "@/features/hire-from-profile/fixtures.test-data";
 import type { DraftedJob } from "@/lib/api-jobs";
 import { DescribeJobDialog, type DescribeApi, type DescribeJobDialogProps } from "./DescribeJobDialog";
-import { basisText, canDraft, skipText, writerRef, writers } from "./logic";
+import { basisText, canDraft, keptNotice, skipText, writerRef, writers } from "./logic";
 
 const never = () => new Promise<never>(() => {});
 const api: DescribeApi = { draftJob: never, listConnectedPool: never, hire: pendingApi };
@@ -94,5 +94,13 @@ describe("DescribeJobDialog", () => {
     expect(html).toContain("Written by Model M");
     expect(html).toContain("bank.transfer");
     expect(html).toContain("state its purpose");
+  });
+});
+
+describe("closing before the hire", () => {
+  it("says the job was kept and how to hire for it later", () => {
+    const [title, detail] = keptNotice("Researcher 2");
+    expect(title).toBe('The job "Researcher 2" was kept');
+    expect(detail).toBe('Nobody was hired. To hire for it later, choose "Describe the job", then "Pick a ready-made job".');
   });
 });

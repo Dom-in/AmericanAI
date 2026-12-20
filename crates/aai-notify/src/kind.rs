@@ -12,6 +12,7 @@ pub enum NotifyKind {
     ToolApproval,
     /// An automation run is held at a step until the owner answers.
     AutomationApproval,
+    Question,
     PlanDecision,
     Review,
     AssistantProposal,
@@ -57,9 +58,10 @@ pub enum KindClass {
 }
 
 impl NotifyKind {
-    pub const ALL: [NotifyKind; 23] = [
+    pub const ALL: [NotifyKind; 24] = [
         Self::ToolApproval,
         Self::AutomationApproval,
+        Self::Question,
         Self::PlanDecision,
         Self::Review,
         Self::AssistantProposal,
@@ -86,8 +88,8 @@ impl NotifyKind {
     pub fn class(self) -> KindClass {
         use NotifyKind::*;
         match self {
-            ToolApproval | AutomationApproval | PlanDecision | Review | AssistantProposal
-            | InboxMessage => KindClass::WaitingOnYou,
+            ToolApproval | AutomationApproval | Question | PlanDecision | Review
+            | AssistantProposal | InboxMessage => KindClass::WaitingOnYou,
             RunFailed | RunBlocked | RunStalled | TaskFailed | TaskBlocked | BudgetIncident
             | MissingTool | UsageLimit | AccountProblem => KindClass::Problem,
             EmergencyStop | AllAccountsAuthFailed => KindClass::Critical,
@@ -105,12 +107,12 @@ impl NotifyKind {
     }
 
     /// The owner has to decide or answer before work goes on: a held tool
-    /// call, a plan awaiting approval or answers (clarifications), a message
-    /// addressed to the owner. These are the items stale reminders cover.
+    /// call, an employee's question, a plan awaiting approval or answers
+    /// (clarifications), a message addressed to the owner. These are the items stale reminders cover.
     pub fn needs_decision(self) -> bool {
         matches!(
             self,
-            Self::ToolApproval | Self::PlanDecision | Self::InboxMessage
+            Self::ToolApproval | Self::Question | Self::PlanDecision | Self::InboxMessage
         )
     }
 
@@ -127,6 +129,7 @@ impl NotifyKind {
         match self {
             ToolApproval => "Approval needed",
             AutomationApproval => "Automation needs your answer",
+            Question => "An employee has a question",
             PlanDecision => "Plan needs a decision",
             Review => "Work ready for review",
             AssistantProposal => "Assistant proposal",
@@ -157,6 +160,7 @@ impl NotifyKind {
         match self {
             ToolApproval => "approvals waiting",
             AutomationApproval => "automations waiting for you",
+            Question => "questions waiting",
             PlanDecision => "plans need a decision",
             Review => "reviews waiting",
             AssistantProposal => "assistant proposals",
@@ -187,6 +191,7 @@ impl NotifyKind {
         match self {
             ToolApproval => "approval waiting",
             AutomationApproval => "automation waiting for you",
+            Question => "question waiting",
             PlanDecision => "plan needs a decision",
             Review => "review waiting",
             AssistantProposal => "assistant proposal",
@@ -262,6 +267,7 @@ impl NotifyKind {
         Some(match kind {
             "tool_approval" => ToolApproval,
             "automation_approval" => AutomationApproval,
+            "question" => Question,
             "plan_decision" => PlanDecision,
             "assistant_proposal" => AssistantProposal,
             "inbox_message" => InboxMessage,
@@ -310,6 +316,10 @@ mod tests {
         assert_eq!(
             NotifyKind::from_attention_kind("run_waiting_for_resources"),
             Some(NotifyKind::RunBlocked)
+        );
+        assert_eq!(
+            NotifyKind::from_attention_kind("question"),
+            Some(NotifyKind::Question)
         );
         assert_eq!(NotifyKind::from_attention_kind("notification"), None);
         assert_eq!(NotifyKind::from_comms_kind("nonsense"), None);

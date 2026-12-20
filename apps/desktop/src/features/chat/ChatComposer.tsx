@@ -1,6 +1,7 @@
-/** The message box: one rounded field, Enter to send, and Stop while the employee works. */
+/** The message box: one rounded field, the owner's send key, and Stop while the employee works. */
 import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
+import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { Spinner, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
@@ -51,7 +52,7 @@ export function ChatComposer({ boxRef: ref, name, draft, onDraft, onSend, sendLa
     ref.current?.focus();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isSendKeyEvent(e.nativeEvent, getSendKey())) {
       e.preventDefault();
       send();
     }

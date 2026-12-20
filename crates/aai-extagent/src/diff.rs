@@ -100,9 +100,9 @@ async fn git(worktree: &Worktree, args: &[&str], cap: usize) -> ExtResult<(Strin
     let out = launch(&plan, &CancellationToken::new()).await?;
     match out.exit {
         ExitKind::Exited(Some(0)) => Ok((out.stdout, out.stdout_truncated)),
-        ExitKind::TimedOut | ExitKind::Stopped { .. } => Err(ExtAgentError::ProcessControl(
-            format!("git {} timed out", args.join(" ")),
-        )),
+        ExitKind::TimedOut | ExitKind::Stopped { .. } | ExitKind::TurnEnded => Err(
+            ExtAgentError::ProcessControl(format!("git {} timed out", args.join(" "))),
+        ),
         ExitKind::Exited(code) => Err(ExtAgentError::ProcessControl(format!(
             "git {} failed ({code:?}): {}",
             args.join(" "),

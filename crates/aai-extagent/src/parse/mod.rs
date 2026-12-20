@@ -4,6 +4,7 @@
 //! tool results it saw in the repository. Nothing here is ever executed, and
 //! [`fence_for_model`] is the only way the text should reach another model.
 
+mod acp;
 mod claude;
 mod gemini;
 mod generic;
@@ -127,6 +128,7 @@ pub fn parse_output(format: OutputFormat, stdout: &str) -> Vec<AgentEvent> {
             gemini::synthesise_final(&mut events);
             events
         }
+        OutputFormat::AgentClientProtocol => acp::parse(stdout),
     }
 }
 

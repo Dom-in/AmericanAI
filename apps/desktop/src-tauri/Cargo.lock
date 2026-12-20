@@ -63,6 +63,7 @@ dependencies = [
  "aai-undo",
  "aai-workforce",
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "futures",
  "getrandom 0.4.4",
@@ -421,6 +422,7 @@ version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
+ "aai-oauth",
  "aai-storage",
  "async-trait",
  "base64 0.22.1",
@@ -437,6 +439,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
  "uuid",
  "windows-sys 0.61.2",
 ]

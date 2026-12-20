@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/events";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { PACKAGE_STATUS, VERSION_STATE, permissionItems } from "@/lib/extensions";
 import { EarlierVersionsButton } from "@/features/skill-versions/EarlierVersions";
+import { SkillTestsButton } from "@/features/skill-versions/SkillTests";
 import { useCompanies, useSkillPackages } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { SkillAssignments } from "./SkillAssignments";
@@ -167,6 +168,8 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
                     <span className="faint">{t("extensions.namesTools", { tools: s.allowed_tools.join(", ") })}</span>
                   </>
                 )}
+                <br />
+                <SkillTestsButton packageId={p.id} skill={s.skill.name} />
               </span>
               <SkillAssignments packageId={p.id} name={s.skill.name} assignments={view.assignments.filter((a) => a.skill.name === s.skill.name)} names={names} />
             </li>

@@ -67,10 +67,11 @@ pub async fn chat_send(
     request: TurnRequest,
     on_event: Channel<TurnEvent>,
 ) -> ApiResult<ConversationMessage> {
+    let actor = state.owner.current().await?.actor();
     let request_id = request.request_id.clone();
     let message = state
         .core
-        .run_turn(request, move |event| {
+        .run_turn_as(&actor, request, move |event| {
             if let Err(e) = on_event.send(event) {
                 tracing::warn!(error = %e, request_id = %request_id, "could not deliver a chat event to the webview");
             }

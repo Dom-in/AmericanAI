@@ -14,6 +14,7 @@ import { toast } from "@/lib/toast";
 import { ROLE_LABEL } from "@/lib/work";
 import { LessonsPanel } from "./LessonsPanel";
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
+import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
 import { ContextMeter } from "@/features/context-meter/ContextMeter";
 import { WakeRulesPanel } from "@/features/pauses/WakeRulesPanel";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
@@ -88,6 +89,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
   return (
     <>
       <EmployeeHero view={view} org={org.data} busy={act.isPending} onAct={(action) => act.mutate(action)} onEdit={() => setEditing(true)} />
+      {!retired && <EmployeePlanNote employeeId={e.id} profile={view} />}
       {failure && <ErrorState error={failure.error} title={failure.what} />}
 
       <Panel title={tt("tasks.runs")} flush>

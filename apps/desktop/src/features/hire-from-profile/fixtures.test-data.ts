@@ -94,6 +94,7 @@ const model = (over: Partial<EligibleModel>): EligibleModel => ({
   vision: true,
   local: false,
   eligible: true,
+  unrated_choice: false,
   reason: null,
   ...over,
 });

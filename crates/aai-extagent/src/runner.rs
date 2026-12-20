@@ -3,6 +3,7 @@
 //! used as a per-turn model endpoint for AmericanAI's own loop. (One answer in
 //! the owner's chat is a launch of its own kind: [`crate::chat`].)
 
+use crate::acp::{self, PermissionBroker};
 use crate::auth::AuthMode;
 use crate::connect::detect;
 use crate::diff::{change_set, changed_since, hidden_repo_config, is_repo_config_path};
@@ -13,7 +14,7 @@ use crate::paths::{PromptFile, Worktree, ensure_outside_worktree, locate_cli};
 use crate::policy::{LaunchContext, LaunchDecision, LaunchGate, check_launch};
 pub use crate::report::{ExternalRunReport, Handover};
 use crate::report::{STDERR_KEEP, build_report, limit_watch};
-use crate::spec::{ExternalAgentSpec, PromptDelivery, RunStyle};
+use crate::spec::{ExternalAgentSpec, OutputFormat, PromptDelivery, RunStyle};
 use crate::store::{ApprovalRecord, ExtAgentStore};
 use aai_gateway::SecretStore;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,9 @@ pub struct RunRequest {
     pub base_ref: Option<String>,
     /// Cancelled by the app on cancel, pause or emergency stop.
     pub cancel: CancellationToken,
+    /// Puts the permission requests of an Agent Client Protocol agent to a
+    /// person. `None`: every request is declined. Unused by other CLIs.
+    pub permissions: Option<Arc<dyn PermissionBroker>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -149,14 +153,26 @@ impl ExternalAgentRunner {
             return Ok(RunOutcome::Denied { reason });
         }
         let (effort_args, effort_note) = crate::effort::args(spec, req.effort);
-        let warnings = effort_note.into_iter().collect();
         let (mut plan, _prompt_guard, key) = self.prepare(spec, &req)?;
         plan.args.extend(effort_args);
         let cli_version = detect(spec).await.version;
         if let Some(id) = consume {
             self.store.consume(&id).await?;
         }
-        let out = launch_watched(&plan, &req.cancel, limit_watch(spec)).await?;
+        let (out, mut warnings) = if spec.output_format == OutputFormat::AgentClientProtocol {
+            acp::run(acp::AcpRun {
+                plan: &plan,
+                prompt: &req.prompt,
+                secret: key.as_deref(),
+                broker: req.permissions.clone(),
+                cancel: &req.cancel,
+            })
+            .await?
+        } else {
+            let out = launch_watched(&plan, &req.cancel, limit_watch(spec)).await?;
+            (out, Vec::new())
+        };
+        warnings.extend(effort_note);
         let report = build_report(
             spec,
             &req.worktree,
@@ -261,7 +277,8 @@ impl ExternalAgentRunner {
         let prompt = PromptFile::write(&req.worktree, &req.prompt)?;
         let args = spec.render_args(prompt.path(), req.worktree.path(), req.model.as_deref())?;
         let stdin = match spec.prompt_delivery {
-            PromptDelivery::FileArgument => StdinSource::Null,
+            // The protocol client opens its own pipe and sends the task on it.
+            PromptDelivery::FileArgument | PromptDelivery::Protocol => StdinSource::Null,
             PromptDelivery::Stdin => StdinSource::File(prompt.path().to_path_buf()),
         };
         let env_source = self.env.clone();

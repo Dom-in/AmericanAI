@@ -7,7 +7,7 @@
 //! | Tool approval | its recorded risk: low 0, medium 1, high 2, critical 3 |
 //! | Inbox message | escalation 3; approval or review request 2; other 1 |
 //! | Notification | its recorded severity (0 info to 3 critical) |
-//! | Held automation step, plan decision, failed or blocked run or task | 2 |
+//! | Held automation step, question, plan decision, failed or blocked run or task | 2 |
 //! | Review, assistant proposal, starved or stalled run | 1 |
 
 use crate::error::{DigestError, DigestResult};
@@ -24,6 +24,7 @@ const TITLE_CHARS: usize = 140;
 enum Source {
     Approval,
     Automation,
+    Question,
     Plan,
     Proposal,
     Inbox,
@@ -51,6 +52,7 @@ impl DigestReader {
         let simple = [
             (sql::ATTN_APPROVALS, Source::Approval),
             (sql::ATTN_AUTOMATIONS, Source::Automation),
+            (sql::ATTN_QUESTIONS, Source::Question),
             (sql::ATTN_PLANS, Source::Plan),
             (sql::ATTN_PROPOSALS, Source::Proposal),
             (sql::ATTN_NOTIFICATIONS, Source::Notification),
@@ -133,6 +135,12 @@ fn item(row: &SqliteRow, source: Source) -> DigestResult<AttentionItem> {
             Urgency::Decide,
             2,
             LinkTarget::new(Screen::Automations, id.clone()),
+        ),
+        Source::Question => (
+            AttentionKind::Question,
+            Urgency::Decide,
+            2,
+            LinkTarget::new(Screen::Questions, id.clone()),
         ),
         Source::Plan => {
             detail = Some(match tag.as_str() {
@@ -267,6 +275,7 @@ fn fallback_title(kind: AttentionKind) -> &'static str {
     match kind {
         AttentionKind::ToolApproval => "A tool call is waiting for approval",
         AttentionKind::AutomationApproval => "An automation is waiting for your answer",
+        AttentionKind::Question => "An employee has a question for you",
         AttentionKind::PlanDecision => "A plan is waiting for you",
         AttentionKind::AssistantProposal => "The assistant proposed work",
         AttentionKind::InboxMessage => "A message for you",

@@ -108,7 +108,7 @@ export default {
   backingUp: "Sichern läuft",
   backUp: "Sichern",
   included: "Enthalten: Unternehmen, Mitarbeiter, Aufgaben, Projekte, Unterhaltungen, Freigaben, Nutzungsdaten, Einstellungen und das Prüfprotokoll; Dateien in den Arbeitsbereichen der Unternehmen.",
-  notIncluded: "Nicht enthalten: Build-Ausgaben und Abhängigkeitsordner in Arbeitsbereichen (target, node_modules), Protokolle und API-Schlüssel. Schlüssel bleiben in der Windows-Anmeldeinformationsverwaltung und müssen auf einem anderen Computer erneut eingegeben werden.",
+  notIncluded: "Nicht enthalten: Build-Ausgaben und Abhängigkeitsordner (target, node_modules), Protokolle und API-Schlüssel. Schlüssel bleiben im geschützten Windows-Passwortspeicher und müssen auf einem anderen Computer neu eingegeben werden.",
   keepsWorking: "Die App arbeitet weiter, während die Kopie erstellt wird.",
   encryptWithPassphrase: "Diese Sicherung mit einer Passphrase verschlüsseln",
   passphrase: "Passphrase",

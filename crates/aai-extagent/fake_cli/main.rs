@@ -1,5 +1,7 @@
 //! Test fixture: a tiny stand-in for a vendor coding-agent CLI. Behaviour is
-//! chosen by the first argument. Only std, so it builds fast.
+//! chosen by the first argument.
+
+mod acp;
 
 mod chat;
 
@@ -113,6 +115,7 @@ fn main() {
             println!("The real CLI was not found. Install it first.");
             std::process::exit(127);
         }
+        "acp" => acp::main(args.get(1).map(String::as_str).unwrap_or("")),
         "status-in" => println!("Logged in as someone"),
         "status-out" => {
             println!("Not logged in. Run login.");

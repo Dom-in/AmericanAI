@@ -53,7 +53,9 @@ pub fn price_provider(format: OutputFormat) -> Option<ProviderKind> {
     match format {
         OutputFormat::ClaudeStreamJson => Some(ProviderKind::Anthropic),
         OutputFormat::GeminiStreamJson => Some(ProviderKind::Gemini),
-        OutputFormat::PlainText | OutputFormat::JsonLines => None,
+        OutputFormat::PlainText | OutputFormat::JsonLines | OutputFormat::AgentClientProtocol => {
+            None
+        }
     }
 }
 

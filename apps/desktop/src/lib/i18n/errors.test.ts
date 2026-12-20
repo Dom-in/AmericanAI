@@ -21,12 +21,12 @@ describe("errorText", () => {
     expect(errorCode(e)).toBe("gateway.rate_limited_retry");
     expect(errorText(e, t)).toContain("20");
     await setLocale("pl");
-    expect(errorText(e, t)).toBe("Dostawca ogranicza to konto. Spróbuj ponownie za 20 s albo przełącz się na inne konto lub model.");
+    expect(errorText(e, t)).toBe("Usługa AI ogranicza teraz, jak często można używać tego konta. Spróbuj ponownie za 20 s albo przełącz się na inne konto lub model.");
   });
 
   it("reads a chat TurnError", async () => {
     await setLocale("de");
-    expect(errorText({ kind: "no_route", class: "account_unavailable", message: "x", retry_after_secs: null }, t)).toMatch(/^Kein Konto/);
+    expect(errorText({ kind: "no_route", class: "account_unavailable", message: "x", retry_after_secs: null }, t)).toMatch(/^Jedes Konto mit diesem Modell/);
   });
 
   it("uses a specific dotted code and its params (the planned shape)", async () => {
