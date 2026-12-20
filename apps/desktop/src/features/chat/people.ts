@@ -122,6 +122,8 @@ export function plainPreview(text: string): string {
     .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/(\*\*|__|~~|`)/g, "")
+    // Tables: the rule under the header goes, the cells stay.
+    .replace(/^\s*\|?(?:\s*:?-{3,}:?\s*\|)+(?:\s*:?-{3,}:?)?\s*$/gm, " ")
     .replace(/\|/g, " ")
     .replace(/\s+/g, " ")
     .trim();
