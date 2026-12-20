@@ -26,26 +26,7 @@ pub async fn emergency_stop_set(
     engaged: bool,
 ) -> ApiResult<EmergencyStopState> {
     if engaged {
-        // Stopping is never blocked: engage first, then put it on record.
-        state.core.set_emergency_stop(true).await?;
-        state.presence.update_state(|s| s.stopped = true);
-        // No signed-in owner (locked, or not set up yet) must not block the
-        // stop: it is then recorded without a session, and the reason is logged.
-        let session = match state.owner.current().await {
-            Ok(session) => Some(session),
-            Err(e) => {
-                tracing::warn!(error = %e, "emergency stop engaged without an owner session");
-                None
-            }
-        };
-        let receipt = state
-            .core
-            .security
-            .record_emergency_stop(session.as_ref(), "engaged from the desktop app")
-            .await;
-        if let Some(e) = receipt.audit_error {
-            tracing::error!(error = %e, "the emergency stop is engaged but could not be written to the audit trail");
-        }
+        engage_stop(&state, "engaged from the desktop app").await?;
     } else {
         // Releasing is a human decision and is audited.
         let actor = state.owner.current().await?.actor();
@@ -67,6 +48,31 @@ pub async fn emergency_stop_set(
         engaged: state.core.is_stopped(),
         active_turns: state.core.active_turns(),
     })
+}
+
+/// Engage the emergency stop. Stopping is never blocked: engage first, then
+/// put it on record with `how` (the window or the tray menu).
+pub(crate) async fn engage_stop(state: &AppState, how: &'static str) -> ApiResult<()> {
+    state.core.set_emergency_stop(true).await?;
+    state.presence.update_state(|s| s.stopped = true);
+    // No signed-in owner (locked, or not set up yet) must not block the
+    // stop: it is then recorded without a session, and the reason is logged.
+    let session = match state.owner.current().await {
+        Ok(session) => Some(session),
+        Err(e) => {
+            tracing::warn!(error = %e, "emergency stop engaged without an owner session");
+            None
+        }
+    };
+    let receipt = state
+        .core
+        .security
+        .record_emergency_stop(session.as_ref(), how)
+        .await;
+    if let Some(e) = receipt.audit_error {
+        tracing::error!(error = %e, "the emergency stop is engaged but could not be written to the audit trail");
+    }
+    Ok(())
 }
 
 #[derive(Debug, Serialize)]

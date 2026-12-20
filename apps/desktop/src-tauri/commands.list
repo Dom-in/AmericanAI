@@ -37,6 +37,10 @@ company_safety_settings_get
 emergency_stop_get
 emergency_stop_set
 system_info
+lifecycle_status
+lifecycle_prefs_set
+lifecycle_close
+lifecycle_texts_set
 company_templates
 company_template
 companies_list
