@@ -69,6 +69,9 @@ const MARK_SENT: &str = "UPDATE owner_link_outbox SET sent_at = ? WHERE id = ?";
 const BUMP_ATTEMPT: &str =
     "UPDATE owner_link_outbox SET attempts = attempts + 1 WHERE id = ? RETURNING attempts";
 const DROP_ITEM: &str = "DELETE FROM owner_link_outbox WHERE id = ?";
+/// Whether the phone has, or is about to get, live buttons for an approval:
+/// an unsent message about it, or an unused, unexpired token bound to a sent one.
+const ON_PHONE: &str = "SELECT EXISTS (SELECT 1 FROM owner_link_outbox WHERE channel = ?1 AND approval_id = ?2 AND sent_at IS NULL) OR EXISTS (SELECT 1 FROM owner_link_tokens WHERE channel = ?1 AND approval_id = ?2 AND used_at IS NULL AND message_ref IS NOT NULL AND expires_at > ?3)";
 
 impl Store {
     pub async fn start_pairing(
@@ -359,5 +362,22 @@ impl Store {
     pub async fn drop_item(&self, id: i64) -> LinkResult<()> {
         sqlx::query(DROP_ITEM).bind(id).execute(self.pool()).await?;
         Ok(())
+    }
+
+    /// Whether `approval_id` already has a queued message or live buttons on
+    /// the phone (timestamps are fixed-width UTC, so they compare as text).
+    pub async fn approval_on_phone(
+        &self,
+        ch: ChannelKind,
+        approval_id: &str,
+        now: DateTime<Utc>,
+    ) -> LinkResult<bool> {
+        let on: i64 = sqlx::query_scalar(ON_PHONE)
+            .bind(ch.as_str())
+            .bind(approval_id)
+            .bind(ts(now))
+            .fetch_one(self.pool())
+            .await?;
+        Ok(on != 0)
     }
 }
