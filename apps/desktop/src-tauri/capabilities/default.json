@@ -459,6 +459,8 @@
     "allow-undo-restore-run",
     "allow-undo-restore-file",
     "allow-undo-set-kept",
+    "allow-file-library-list",
+    "allow-file-library-preview",
     "allow-run-rewind-preview",
     "allow-run-rewind",
     "allow-run-rewinds",

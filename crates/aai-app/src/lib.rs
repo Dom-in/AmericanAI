@@ -23,6 +23,7 @@ pub mod conversations;
 pub mod draft_cards;
 pub mod employee_memory;
 pub mod extensions;
+pub mod file_library;
 pub mod goals;
 mod grant_check;
 pub mod grant_choices;
