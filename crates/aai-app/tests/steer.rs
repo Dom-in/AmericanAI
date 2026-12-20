@@ -251,6 +251,7 @@ async fn a_note_for_a_finished_task_is_refused() {
             .task_view(task)
             .await
             .unwrap()
+            .detail
             .task
             .status
             .is_terminal()
