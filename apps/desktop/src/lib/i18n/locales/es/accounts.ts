@@ -13,7 +13,7 @@ export default {
   noneTitle: "No hay cuentas conectadas",
   useMock: "Usar el proveedor de prueba sin conexión",
   noneBody: "Conecta un proveedor con una clave de API o un servidor de modelos en este equipo. Las claves de API se guardan en el almacén de credenciales del sistema operativo y no se vuelven a mostrar tras guardarlas.",
-  subscriptionNote: "Una suscripción de chat para consumidores (Claude.ai, ChatGPT) no es acceso a la API. Los proveedores emiten las claves de API por separado; la nota de cada proveedor en el diálogo de añadir indica dónde.",
+  subscriptionNote: "Iniciar sesión con Claude o ChatGPT usa tu propio plan y sus límites. Una clave de API es otra cosa: el servicio la cobra por uso.",
   nAccounts: {"one": "{count} cuenta", "other": "{count} cuentas"},
   tableLabel: "Cuentas de {name}",
   "col.account": "Cuenta",

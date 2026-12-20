@@ -7,6 +7,7 @@ import { List, ListRow } from "@/components/ListRow";
 import { SplitView } from "@/components/SplitView";
 import { EditedText } from "@/features/draft-cards/DraftText";
 import { useDraftEdits } from "@/features/draft-cards/useDraftCard";
+import { MergeWaitList } from "@/features/merged-done/MergedDone";
 import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
 import type { InboxItem } from "@/lib/api-review-inbox";
 import { formatRelative, humanize } from "@/lib/format";
@@ -83,6 +84,7 @@ export function ReviewsPage() {
             <Skeleton />
           </div>
         )}
+        {tab !== "decided" && tab !== "approvals" && <MergeWaitList />}
         {tab === "decided" ? (
           <Decided decided={decided} />
         ) : inbox.data && items.length === 0 ? (

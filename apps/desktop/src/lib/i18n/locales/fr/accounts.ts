@@ -13,7 +13,7 @@ export default {
   noneTitle: "Aucun compte connecté",
   useMock: "Utiliser le fournisseur fictif hors ligne",
   noneBody: "Connectez un fournisseur avec une clé d'API, ou un serveur de modèles sur cette machine. Les clés d'API sont conservées dans le magasin d'identifiants du système et ne sont plus jamais affichées après l'enregistrement.",
-  subscriptionNote: "Un abonnement de chat grand public (Claude.ai, ChatGPT) n'est pas un accès API. Les fournisseurs délivrent les clés d'API séparément ; la note de chaque fournisseur dans la fenêtre d'ajout indique où.",
+  subscriptionNote: "Se connecter avec Claude ou ChatGPT utilise votre propre forfait et ses limites. Une clé d'API est autre chose : le service la facture à l'usage.",
   nAccounts: {"one": "{count} compte", "other": "{count} comptes"},
   tableLabel: "Comptes {name}",
   "col.account": "Compte",

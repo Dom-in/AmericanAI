@@ -13,7 +13,7 @@ export default {
   noneTitle: "Nenhuma conta conectada",
   useMock: "Usar o provedor de teste offline",
   noneBody: "Conecte um provedor com uma chave de API, ou um servidor de modelos nesta máquina. As chaves de API ficam no armazenamento de credenciais do sistema operacional e nunca mais são exibidas depois de salvas.",
-  subscriptionNote: "Uma assinatura de chat para consumidores (Claude.ai, ChatGPT) não é acesso à API. Os provedores emitem chaves de API separadamente; a nota de cada provedor na janela de adicionar diz onde.",
+  subscriptionNote: "Entrar com Claude ou ChatGPT usa o seu próprio plano e os limites dele. Uma chave de API é outra coisa: o serviço cobra por uso.",
   nAccounts: {"one": "{count} conta", "other": "{count} contas"},
   tableLabel: "Contas {name}",
   "col.account": "Conta",
