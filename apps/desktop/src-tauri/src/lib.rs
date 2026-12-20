@@ -71,6 +71,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     };
+    // After a restore, before anything can write an audit entry.
+    let restore_checked =
+        tauri::async_runtime::block_on(state::StartupAudit::after_restore(&starts, &core));
     tauri::async_runtime::block_on(recovery::apply_layout_reset(&starts, &core));
     if core.is_stopped() {
         tracing::warn!(
@@ -154,14 +157,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             })
         });
     }
-    let owner = tauri::async_runtime::block_on(async {
-        let owner = state::OwnerSession::start(&core).await;
-        // Kept for the webview: a failed or incomplete trail is shown as a banner.
-        core.verify_audit_trail().await;
-        // After the check: its first entry would change what the check finds.
-        recovery::audit_restore(&starts, &core).await;
-        owner
-    });
+    let owner = tauri::async_runtime::block_on(state::OwnerSession::start(&core));
+    // The result is kept for the webview: a failed or incomplete trail is shown
+    // as a banner. The check reads every entry, so the window does not wait for
+    // it, except after a restore (above).
+    let startup_audit = restore_checked.unwrap_or_else(|| state::StartupAudit::spawn(core.clone()));
 
     owner.attach(app.handle().clone());
     let presence = commands::presence::start(&core, owner.is_locked());
@@ -178,6 +178,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         automation: tokio::sync::Mutex::new(automation),
         bundle_plans: tokio::sync::Mutex::default(),
         presence,
+        startup_audit,
     });
     commands::presence::spawn_presence_feed(app.handle().clone());
     commands::updates::spawn_startup_check(app.handle().clone());
