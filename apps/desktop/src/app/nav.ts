@@ -22,6 +22,7 @@ import {
   Cpu,
   Gauge,
   FileBarChart,
+  Files,
   FlaskConical,
   FolderKanban,
   GitBranch,
@@ -146,6 +147,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Give the CEO an objective; review, revise and approve its plan before any task is created.", keywords: "plan objective ceo roadmap draft approve" },
   { id: "workflows", path: "/workflows", label: "Automations", icon: Workflow, hub: "work", status: "live", phase: 3,
     description: "Scheduled and event-driven automations from starters: switch on or off, run now, decide on held steps, and see every run.", keywords: "automation workflows schedule triggers runs" },
+  { id: "files", path: "/files", label: "Files", icon: Files, hub: "work", status: "live", phase: 3,
+    description: "Everything your employees made or changed, newest first.", keywords: "library documents deliverables results output made produced" },
   { id: "undo", path: "/undo", label: "Undo changes", icon: History, hub: "work", status: "live", phase: 3,
     description: "Files each run changed, and putting one file or a whole run back as it was before, with confirmation.", keywords: "undo restore revert snapshot files rollback" },
   { id: "communication", path: "/communication", label: "Communication", icon: MessagesSquare, hub: "later", status: "planned", phase: 3,
@@ -187,12 +190,12 @@ export const NAV_AREAS: readonly NavArea[] = [
 
   // The Marketplace: one page with a tab per kind (features/marketplace). Each area flips to
   // "live" when its tab is registered there; until then its path shows the planned page.
+  { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace", status: "live", phase: 6,
+    description: "Ready-made agent profiles to add to a company's hiring options: official ones from AmericanAI and reviewed packages from your sources.", keywords: "marketplace store agents employee templates profiles roles hire hiring" },
   { id: "marketplaceSkills", path: "/marketplace/skills", label: "Skills", icon: Sparkles, hub: "marketplace", status: "live", phase: 6,
     description: "Skills published by others: what each one does, who made it and what it may use, before you install it.", keywords: "marketplace store skills plugins browse install" },
   { id: "marketplaceApps", path: "/marketplace/apps", label: "Apps", icon: Plug, hub: "marketplace", status: "live", phase: 6,
     description: "Connect GitHub, Linear, Notion and other apps: what each can do, what it needs from you, and who may use it.", keywords: "marketplace store apps plugins integrations connect github linear notion trello slack telegram" },
-  { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace", status: "live", phase: 6,
-    description: "Ready-made agent profiles to add to a company's hiring options: official ones from AmericanAI and reviewed packages from your sources.", keywords: "marketplace store agents employee templates profiles roles hire hiring" },
 
   { id: "analytics", path: "/analytics", label: "Analytics", icon: BarChart3, hub: "insight", status: "live", phase: 1,
     description: "Usage and cost by account and by model over time, from recorded requests.", keywords: "usage cost tokens spend" },

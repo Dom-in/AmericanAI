@@ -213,7 +213,7 @@ function AssistantSidebar({ status, delegations }: { status: ReturnType<typeof a
                   void navigate("/companies");
                 }}
               >
-                <Avatar name={c.name} size="sm" square />
+                <Avatar id={c.id} name={c.name} size="sm" square />
                 <span className="assistant-conv-text">
                   <span className="truncate conv-title">{c.name}</span>
                   <span className="conv-meta truncate">
@@ -480,7 +480,7 @@ function DelegationCard({ delegation: d }: { delegation: DelegationView }) {
   return (
     <div className={cx("assistant-card", `assistant-card-${look.tone}`)}>
       <div className="assistant-card-head">
-        <Avatar name={d.company_name} size="sm" square />
+        <Avatar id={d.company_id} name={d.company_name} size="sm" square />
         <span className="assistant-card-company truncate">
           {rich(t("assistant.sentTo"), { company: <strong>{d.company_name}</strong> })}
           <span className="faint"> · {DELEGATION_KIND_LABEL[d.kind] ?? d.kind}</span>
@@ -515,7 +515,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
       <ul className="assistant-proposal-list">
         {proposal.actions.map((a, i) => (
           <li key={i} className="assistant-card-head">
-            <Avatar name={a.company_name} size="sm" square />
+            <Avatar id={a.company} name={a.company_name} size="sm" square />
             <span className="assistant-card-company">
               <span className="assistant-card-title">{a.title}</span>
               <span className="faint">

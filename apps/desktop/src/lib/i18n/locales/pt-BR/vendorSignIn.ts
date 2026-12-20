@@ -36,6 +36,8 @@ export default {
   cancelFailed: "Não foi possível cancelar a entrada no {app}",
   defaultNew: "Novos funcionários usam isto",
   defaultHint: "Nada muda para os funcionários que você já tem.",
+  employeesNote: "Seus funcionários ainda não usam esta conta.",
+  employeesChoose: "Escolher quem pode usar",
   defaultFailed: "Não foi possível mudar o que novos funcionários usam",
   apiTitle: "Usar uma chave de API da {vendor}",
   apiNote: "Cobrada por uso pela {vendor}, separada de qualquer plano.",

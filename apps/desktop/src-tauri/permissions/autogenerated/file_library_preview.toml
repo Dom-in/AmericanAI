@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-file-library-preview"
+description = "Enables the file_library_preview command without any pre-configured scope."
+commands.allow = ["file_library_preview"]
+
+[[permission]]
+identifier = "deny-file-library-preview"
+description = "Denies the file_library_preview command without any pre-configured scope."
+commands.deny = ["file_library_preview"]

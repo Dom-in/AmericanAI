@@ -11,7 +11,6 @@ export default {
   mock: "Test",
   local: "Lokal",
   cloudApi: "Moln-API",
-  capLegend: "Förklaring av förmågor",
   yes: "Ja",
   no: "Nej",
   unknownCap: "Okänt",

@@ -45,6 +45,8 @@ export default {
   allowCompanyFirst: "спершу дозвольте це для компанії",
   grantsLoadFailed: "Не вдалося завантажити дозволи",
   noGrants: "Немає серверів MCP чи навичок для надання",
+  agentApps: "Застосунки ШІ на цьому ПК",
+  agentAppsHint: "Працювати через застосунок, як-от Claude Code, з вашим власним обліковим записом",
   skillBadge: "Навичка",
   switchFor: "{label} для {name}",
   mcpTitle: "Сервери MCP",

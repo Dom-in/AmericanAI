@@ -36,6 +36,8 @@ export default {
   cancelFailed: "Could not cancel the sign-in to {app}",
   defaultNew: "New employees use it",
   defaultHint: "Employees you already have stay as they are.",
+  employeesNote: "Your employees don't use this account yet.",
+  employeesChoose: "Choose who may use it",
   defaultFailed: "Could not change what new employees use",
   apiTitle: "Use an {vendor} API key instead",
   apiNote: "Billed per use by {vendor}, separately from any plan.",

@@ -8,7 +8,8 @@
  *   <RunStatus employeeId={employee.id} />    an employee's newest run; nothing if they never worked
  *
  * Optional: `showWorking={false}` hides the line while work is going on, for
- * screens that already show it. It loads and refreshes itself on run and task
+ * screens that already show it; `showFinished={false}` hides it for work that
+ * simply finished, where the messages or the run say so already. It loads and refreshes itself on run and task
  * events, and takes the full width it is given.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,9 +26,11 @@ import "./run-status.css";
 export type RunStatusProps = ({ runId: string; employeeId?: undefined } | { employeeId: string; runId?: undefined }) & {
   /** Show the line while work is going on. Default true. */
   showWorking?: boolean;
+  /** Show the line when the work finished and nothing is left to do. Default true. */
+  showFinished?: boolean;
 };
 
-export function RunStatus({ runId, employeeId, showWorking = true }: RunStatusProps) {
+export function RunStatus({ runId, employeeId, showWorking = true, showFinished = true }: RunStatusProps) {
   const t = useT();
   const client = useQueryClient();
   const status = useQuery<RunStatusLine | null>({
@@ -45,7 +48,7 @@ export function RunStatus({ runId, employeeId, showWorking = true }: RunStatusPr
   });
   if (status.error) return <LoadProblem error={status.error} title={t("runStatus.loadFailed")} onRetry={() => void status.refetch()} />;
   const line = status.data;
-  if (!line || (line.phase === "working" && !showWorking)) return null;
+  if (!line || (line.phase === "working" && !showWorking) || (line.reason === "finished" && !line.keep_going && !showFinished)) return null;
   // A refusal belongs to the run it was about, and ends when that run works again.
   const error = keepGoing.variables === line.run_id && line.phase !== "working" ? keepGoing.error : null;
   return <RunStatusView line={line} busy={keepGoing.isPending} error={error} onKeepGoing={() => keepGoing.mutate(line.run_id)} />;

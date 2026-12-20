@@ -246,6 +246,7 @@ impl BridgeHubBuilder {
             sessions: Mutex::new(HashMap::new()),
             halted: AtomicBool::new(false),
             halt_reason: Mutex::new(None),
+            dispatch_gate: tokio::sync::RwLock::new(()),
             events,
             bus: self.bus,
             event_log: self.db.events(),
@@ -266,6 +267,17 @@ struct HubInner {
     /// to devices, no remote model is called, and nodes are not served inference.
     halted: AtomicBool,
     halt_reason: Mutex<Option<String>>,
+    /// Orders new remote work against the emergency stop. Offers and inference
+    /// calls hold it shared from their halt check until their message is
+    /// queued; [`BridgeHub::halt`] takes it exclusively after setting `halted`
+    /// and before its sweep. So work that passed the check before the stop is
+    /// visible to the sweep, which takes it back, and its message is queued
+    /// before the revocation. Later work sees the flag and is refused.
+    ///
+    /// Never wait for a peer while holding it (reserve a [`Link`] slot first),
+    /// or one stuck device would delay the stop. Never take it twice in one
+    /// call chain: a waiting stop in between would deadlock.
+    dispatch_gate: tokio::sync::RwLock<()>,
     events: broadcast::Sender<HubEvent>,
     bus: Option<EventBus>,
     event_log: EventLog,
@@ -522,6 +534,9 @@ impl BridgeHub {
         };
         self.inner.halted.store(true, Ordering::SeqCst);
         *self.inner.halt_reason.lock() = Some(reason.clone());
+        // Wait for work already past its halt check (see `dispatch_gate`), so
+        // the sweep below sees it. Work queued behind this is refused.
+        drop(self.inner.dispatch_gate.write().await);
         let mut report = HaltReport::default();
         for peer in self.devices().await? {
             for lease in self
@@ -734,7 +749,12 @@ impl BridgeHub {
             .inner
             .usable(device, Capability::ServeInference)
             .await?;
-        self.inner.services.infer(&link, model, payload).await
+        let slot = link.reserve().await?;
+        let _gate = self.inner.dispatch_gate.read().await;
+        if self.inner.is_halted() {
+            return Err(BridgeError::Halted);
+        }
+        Services::start_inference(&link, slot, model, payload)
     }
 
     /// Models advertised by online nodes the hub may use for inference.
@@ -1252,28 +1272,29 @@ impl HubInner {
     /// Grant and send a lease. `automatic`: placed by the hub, which never
     /// asks a node again that declined the task (the owner still may).
     async fn offer(&self, task: TaskId, device: DeviceId, automatic: bool) -> BridgeResult<Lease> {
+        // Room for the offer first: nothing may wait for a device behind the gate.
+        let link = self.session(device);
+        let slot = match &link {
+            Some(link) => link.reserve().await.ok(),
+            None => None,
+        };
+        // Held until the offer is queued; see `dispatch_gate`.
+        let _gate = self.dispatch_gate.read().await;
         if self.is_halted() {
             return Err(BridgeError::Halted);
         }
-        let link = self.usable(device, Capability::RunTasks).await?;
+        let current = self.usable(device, Capability::RunTasks).await?;
+        let slot = match (slot, &link) {
+            (Some(slot), Some(link)) if link.session_id == current.session_id => slot,
+            // The session ended or was replaced meanwhile.
+            _ => return Err(BridgeError::Offline(device)),
+        };
         let now = self.clock.now();
         let (lease, spec) = if automatic {
             self.leases.grant_unless_declined(task, device, now).await?
         } else {
             self.leases.grant(task, device, now).await?
         };
-        if self.is_halted() {
-            // The stop was engaged while this grant was being written, after its
-            // sweep had read the live leases: take this one back too.
-            self.end_lease(
-                &lease,
-                LeaseState::Revoked,
-                "emergency stop",
-                Some(RevokeReason::Cancelled),
-            )
-            .await?;
-            return Err(BridgeError::Halted);
-        }
         self.services
             .audit
             .record(
@@ -1295,12 +1316,27 @@ impl HubInner {
             device,
             fencing_token: lease.fencing_token,
         });
-        let offer = Self::offer_message(&lease, &spec);
-        if let Err(e) = link.send(offer).await {
-            // The lease stays `offered`: it is re-sent on reconnect or expires.
-            tracing::debug!(%device, error = %e, "lease offer not delivered yet");
-        }
+        // If the session ends before this is delivered the lease stays
+        // `offered`: it is re-sent on reconnect or expires.
+        slot.send(Self::offer_message(&lease, &spec));
         Ok(lease)
+    }
+
+    /// Send an offer again to a device that reconnected without having seen
+    /// it, unless the lease ended or the emergency stop was engaged meanwhile.
+    async fn resend_offer(&self, link: &Link, lease: LeaseId) -> BridgeResult<()> {
+        let slot = link.reserve().await?;
+        let _gate = self.dispatch_gate.read().await;
+        if self.is_halted() {
+            return Ok(());
+        }
+        if let Some(lease) = self.leases.lease(lease).await?
+            && lease.state == LeaseState::Offered
+            && let Some(task) = self.leases.task(lease.task_id).await?
+        {
+            slot.send(Self::offer_message(&lease, &task));
+        }
+        Ok(())
     }
 
     fn offer_message(lease: &Lease, task: &BridgeTask) -> Message {
@@ -1512,11 +1548,7 @@ impl HubInner {
                 continue;
             }
             match lease.state {
-                LeaseState::Offered => {
-                    if let Some(task) = self.leases.task(lease.task_id).await? {
-                        link.send(Self::offer_message(&lease, &task)).await?;
-                    }
-                }
+                LeaseState::Offered => self.resend_offer(link, lease.lease_id).await?,
                 _ => {
                     self.end_lease(
                         &lease,
@@ -1646,7 +1678,20 @@ impl LinkHandler for HubInner {
                 })
                 .await;
         }
-        let message = match self.services.handle_common(link, message).await? {
+        let asked = match &message {
+            Message::InferenceRequest { request_id, .. } => Some(*request_id),
+            _ => None,
+        };
+        let outcome = self.services.handle_common(link, message).await?;
+        // A stop engaged since the check above may have swept this session
+        // before the request was registered: then it is cancelled here.
+        if let Some(request_id) = asked
+            && self.is_halted()
+            && link.cancel_serving(request_id)
+        {
+            tracing::info!(%device, %request_id, "inference for a device cancelled by the emergency stop");
+        }
+        let message = match outcome {
             CommonOutcome::NotCommon(message) => message,
             CommonOutcome::Handled | CommonOutcome::Goodbye(_) => return Ok(()),
             CommonOutcome::Refused { capability, what } => {

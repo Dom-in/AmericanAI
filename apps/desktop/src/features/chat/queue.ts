@@ -5,7 +5,9 @@
  */
 import { QueryObserver, type QueryClient } from "@tanstack/react-query";
 import { chatApi, type ChatList, type ChatPresence } from "@/lib/api-chat";
+import type { ChatQuote } from "@/lib/api-chat-tools";
 import { queryKeys } from "@/lib/events";
+import { postMessage } from "./data";
 import { peopleOf } from "./people";
 import { stored } from "./stored";
 
@@ -13,6 +15,8 @@ export interface FollowUp {
   id: string;
   employeeId: string;
   text: string;
+  /** The passage it answers. */
+  quote?: ChatQuote | null;
   /**
    * Not sent by itself: it was left over from an earlier session or sending it failed.
    * The owner sends, edits or removes it.
@@ -21,18 +25,22 @@ export interface FollowUp {
   error: string | null;
 }
 
+function quoteIn(x: Partial<ChatQuote> | null | undefined): ChatQuote | null {
+  return x && typeof x.message_id === "string" && typeof x.text === "string" ? { message_id: x.message_id, text: x.text } : null;
+}
+
 function parse(raw: unknown): FollowUp[] | null {
   if (!Array.isArray(raw)) return null;
   const ok = raw.every((x: Partial<FollowUp> | null) => x && typeof x.id === "string" && typeof x.employeeId === "string" && typeof x.text === "string");
   // Whoever wrote these has closed the app since: do not surprise them by sending now.
-  return ok ? (raw as FollowUp[]).map((x) => ({ id: x.id, employeeId: x.employeeId, text: x.text, held: true, error: null })) : null;
+  return ok ? (raw as FollowUp[]).map((x) => ({ id: x.id, employeeId: x.employeeId, text: x.text, quote: quoteIn(x.quote), held: true, error: null })) : null;
 }
 
 export const followUps = stored<FollowUp[]>("follow-ups", [], parse);
 
 let sequence = 0;
-export function newFollowUp(employeeId: string, text: string): FollowUp {
-  return { id: `${Date.now().toString(36)}-${++sequence}`, employeeId, text, held: false, error: null };
+export function newFollowUp(employeeId: string, text: string, quote: ChatQuote | null = null): FollowUp {
+  return { id: `${Date.now().toString(36)}-${++sequence}`, employeeId, text, quote, held: false, error: null };
 }
 
 export const addFollowUp = (f: FollowUp) => followUps.set((q) => [...q, f]);
@@ -54,7 +62,7 @@ export async function sendFollowUp(client: QueryClient, f: FollowUp): Promise<bo
   if (sending.has(f.id)) return false;
   sending.add(f.id);
   try {
-    await chatApi.post(f.employeeId, f.text);
+    await postMessage(f.employeeId, f.text, f.quote ?? null);
     removeFollowUp(f.id);
     void client.invalidateQueries({ queryKey: queryKeys.teamChat });
     return true;

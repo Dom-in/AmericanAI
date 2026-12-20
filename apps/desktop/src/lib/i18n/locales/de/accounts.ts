@@ -13,7 +13,7 @@ export default {
   noneTitle: "Keine Konten verbunden",
   useMock: "Offline-Testanbieter verwenden",
   noneBody: "Verbinden Sie einen Anbieter mit einem API-Schlüssel oder einen Modellserver auf diesem Rechner. API-Schlüssel werden im Anmeldeinformationsspeicher des Betriebssystems abgelegt und nach dem Speichern nie wieder angezeigt.",
-  subscriptionNote: "Ein Chat-Abo für Endkunden (Claude.ai, ChatGPT) ist kein API-Zugang. Anbieter vergeben API-Schlüssel separat; der Hinweis zu jedem Anbieter im Hinzufügen-Dialog sagt, wo.",
+  subscriptionNote: "Die Anmeldung mit Claude oder ChatGPT nutzt deinen eigenen Tarif mit seinen Grenzen. Ein API-Schlüssel ist etwas anderes: Der Dienst rechnet ihn nach Nutzung ab.",
   nAccounts: {"one": "{count} Konto", "other": "{count} Konten"},
   tableLabel: "{name}-Konten",
   "col.account": "Konto",

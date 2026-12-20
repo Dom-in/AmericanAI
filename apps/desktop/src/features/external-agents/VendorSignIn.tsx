@@ -29,6 +29,8 @@ export interface VendorSignInProps {
   onUseApiKey?: () => void;
   /** Shown instead of the link to the vendor's download page when the app is missing. Call `recheck` once it is there. */
   renderInstall?: (recheck: () => void) => ReactNode;
+  /** Shown once connected while no company lets its employees use it: where to allow it. */
+  employeesNote?: ReactNode;
 }
 
 export interface VendorSignInCardProps {
@@ -43,6 +45,7 @@ export interface VendorSignInCardProps {
   onOpenPage: (page: VendorPage) => void;
   onUseApiKey?: () => void;
   renderInstall?: (recheck: () => void) => ReactNode;
+  employeesNote?: ReactNode;
 }
 
 function Running({ view, busy, onStart, onCancel }: Pick<VendorSignInCardProps, "view" | "busy" | "onStart" | "onCancel">) {
@@ -76,7 +79,7 @@ function Running({ view, busy, onStart, onCancel }: Pick<VendorSignInCardProps, 
   );
 }
 
-function Connected({ view, busy, onSignOut, onDefault }: Pick<VendorSignInCardProps, "view" | "busy" | "onSignOut" | "onDefault">) {
+function Connected({ view, busy, onSignOut, onDefault, employeesNote }: Pick<VendorSignInCardProps, "view" | "busy" | "onSignOut" | "onDefault" | "employeesNote">) {
   const n = names(view);
   const [asking, setAsking] = useState(false);
   const ends = endsText(view);
@@ -90,6 +93,7 @@ function Connected({ view, busy, onSignOut, onDefault }: Pick<VendorSignInCardPr
           <p className="vendor-signin-note">{t("vendorSignIn.defaultHint")}</p>
         </div>
       )}
+      {!view.employees_allowed && employeesNote}
       {view.can_sign_out && (
         <div className="vendor-signin-actions">
           <Button size="sm" variant="ghost" icon={LogOut} onClick={() => setAsking(true)} disabled={busy}>
@@ -195,7 +199,7 @@ export function VendorSignInCard(props: VendorSignInCardProps) {
   );
 }
 
-export function VendorSignIn({ agentId, onSignedIn, onUseApiKey, renderInstall }: VendorSignInProps) {
+export function VendorSignIn({ agentId, onSignedIn, onUseApiKey, renderInstall, employeesNote }: VendorSignInProps) {
   useLocale();
   const client = useQueryClient();
   const key = [...queryKeys.extAgents, "vendor-sign-in", agentId];
@@ -269,6 +273,7 @@ export function VendorSignIn({ agentId, onSignedIn, onUseApiKey, renderInstall }
       onOpenPage={(page) => openPage.mutate(page)}
       onUseApiKey={onUseApiKey}
       renderInstall={renderInstall}
+      employeesNote={employeesNote}
     />
   );
 }

@@ -12,4 +12,8 @@ export default {
   unreadFromHere: "Marcar como no leído desde aquí",
   markedUnread: "Marcado como no leído",
   markUnreadFailed: "No se pudo marcar como no leído",
+  pinned: "Fijados",
+  rowMenu: "Más sobre {name}",
+  you: "ti",
+  quotedNotLoaded: "Ese mensaje está más arriba. Carga los mensajes anteriores para verlo.",
 };

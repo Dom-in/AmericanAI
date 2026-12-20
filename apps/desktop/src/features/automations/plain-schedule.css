@@ -1,0 +1,49 @@
+/* "Describe a schedule": examples, time picker and the check step. Design tokens only. */
+.plain-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.plain-when {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--s12) * 3), 1fr));
+  gap: var(--s3);
+}
+.plain-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.plain-day {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.plain-preview {
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+.plain-preview h3 {
+  margin: 0 0 var(--s3);
+}
+.plain-preview dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s3) var(--s4);
+  margin: 0;
+}
+.plain-preview dt {
+  color: var(--text-muted);
+}
+.plain-preview dd,
+.plain-preview ol,
+.plain-preview dd p {
+  margin: 0;
+}
+.plain-preview ol {
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}

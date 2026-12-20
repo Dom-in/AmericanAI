@@ -5,7 +5,8 @@
  * under way and shows nothing when there is none).
  *
  *   <ContextMeter target={{ employee: id }} />
- *   <ContextMeter target={{ run: id }} bare />   // no panel around it, e.g. in a chat side panel
+ *
+ * `bare` leaves out the panel around it, for a place that has its own frame.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadProblem, failText } from "@/components/LoadProblem";

@@ -94,4 +94,6 @@ export default {
   "cost.plan": "Uses your own plan, within its limits. AmericanAI adds no charge.",
   "hire.yourAccount": "your account",
   "hire.allow": "With Start you let the {app} app write {name}'s answers in this chat. It gets no tools there.",
+  "hire.allowCompany": "If you already have a company called {company}, Start also lets its employees use outside apps like {app}, once you allow it for each of them.",
+  "hire.allowPlan": "With Start you let your employees use your ChatGPT plan, also when you are away. Their work counts against your plan. You can switch this off under AI accounts.",
 };

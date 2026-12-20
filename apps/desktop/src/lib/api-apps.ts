@@ -7,7 +7,7 @@ import { call, type CompanyId, type EmployeeId, type IsoDateTime } from "./api";
 import type { LaunchStatus, McpServerId, ToolApproval, WorkforceState } from "./api-extensions";
 
 export type AppProvenance = "official" | "community" | "unverified" | "builtin";
-export type AppCategory = "productivity" | "documents" | "design" | "research" | "data" | "automation" | "coding" | "communication" | "other";
+export type AppCategory = "productivity" | "documents" | "design" | "research" | "data" | "automation" | "coding" | "hosting" | "communication" | "customers" | "marketing" | "finance" | "other";
 export type AppAccess = "read" | "write" | "destructive";
 export type NeedKind = "api_token" | "bot_token" | "oauth" | "setting";
 export type AppSupport = "supported" | "oauth_not_supported" | "builtin";

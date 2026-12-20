@@ -90,6 +90,8 @@ export default {
   "area.settings.description": "Utseende, dataplats och information om den här installationen.",
   "area.backups.label": "Säkerhetskopior",
   "area.backups.description": "Säkerhetskopiera dina data nu, kopiera säkerhetskopior någon annanstans och återställ en, med en skyddskopia först.",
+  "area.files.label": "Filer",
+  "area.files.description": "Allt dina medarbetare har skapat eller ändrat, nyast först.",
   "area.undo.label": "Ångra ändringar",
   "area.undo.description": "Filer som varje körning ändrade, och att återställa en fil eller en hel körning till hur den var innan, med bekräftelse.",
   "area.budgets.label": "Utgiftsgränser",

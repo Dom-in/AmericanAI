@@ -84,8 +84,8 @@ const TASK_SPEND: &str = concat!(
     " AS local FROM model_usage u WHERE u.task_id = ?1) u"
 );
 
-/// Finished tasks of the same company and category, newest first, whose
-/// every successful request reported its token counts.
+/// Finished tasks of one company and category other than task ?3 (none when
+/// NULL), newest first, whose every successful request reported its token counts.
 const SIMILAR: &str = "SELECT u.task_id,
             SUM(u.success = 1) AS calls,
             COALESCE(SUM(CASE WHEN u.success = 1 THEN u.input_tokens END), 0) AS input,
@@ -94,13 +94,12 @@ const SIMILAR: &str = "SELECT u.task_id,
             MAX(t.completed_at) AS done_at
      FROM model_usage u
      JOIN tasks t ON t.id = u.task_id
-     JOIN tasks me ON me.id = ?1
-     WHERE t.company_id = me.company_id AND t.category = me.category
-       AND t.status = 'completed' AND t.id <> me.id
+     WHERE t.company_id = ?1 AND t.category = ?2
+       AND t.status = 'completed' AND t.id IS NOT ?3
      GROUP BY u.task_id
      HAVING calls > 0 AND untokened = 0
      ORDER BY done_at DESC, u.task_id
-     LIMIT ?2";
+     LIMIT ?4";
 
 pub(crate) async fn task_spend(pool: &SqlitePool, task: TaskId) -> AnalyticsResult<TaskSpend> {
     let r = sqlx::query(TASK_SPEND)
@@ -128,8 +127,31 @@ pub(crate) async fn similar_tasks(
     task: TaskId,
     limit: u32,
 ) -> AnalyticsResult<Option<TaskHistory>> {
-    let rows = sqlx::query(SIMILAR)
+    let me = sqlx::query("SELECT company_id, category FROM tasks WHERE id = ?")
         .bind(task.to_string())
+        .fetch_optional(pool)
+        .await?;
+    let Some(me) = me else {
+        return Ok(None);
+    };
+    let (company, category): (String, String) =
+        (me.try_get("company_id")?, me.try_get("category")?);
+    category_history(pool, &company, &category, Some(task), limit).await
+}
+
+/// Usage of the newest finished tasks of a company and category, leaving
+/// out `except`.
+pub(crate) async fn category_history(
+    pool: &SqlitePool,
+    company: &str,
+    category: &str,
+    except: Option<TaskId>,
+    limit: u32,
+) -> AnalyticsResult<Option<TaskHistory>> {
+    let rows = sqlx::query(SIMILAR)
+        .bind(company)
+        .bind(category)
+        .bind(except.map(|t| t.to_string()))
         .bind(i64::from(limit))
         .fetch_all(pool)
         .await?;
