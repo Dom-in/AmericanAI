@@ -30,7 +30,7 @@ use super::speaker;
 use super::store::{ChatStore, Delivery, Pending, ReplyPath, ReplyRow, ReplyState, RunRow};
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
-use aai_comms::{CommsError, NewMessage, Page, Participant};
+use aai_comms::{CommsError, NewMessage, Participant};
 use aai_core::id::{EmployeeId, MessageId, TaskId};
 use aai_core::{CoreError, CoreResult, Event, EventKind};
 use aai_org::Employee;
