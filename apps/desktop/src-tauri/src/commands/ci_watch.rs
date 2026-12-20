@@ -56,7 +56,11 @@ pub async fn pr_comments_status(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> ApiResult<Vec<PrCommentStatus>> {
-    Ok(state.core.pr_comments_status(&repository_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .pr_comments_status(&actor, &repository_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -64,7 +68,11 @@ pub async fn pr_comments_settings_get(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> ApiResult<CommentSettings> {
-    Ok(state.core.pr_comments_settings(&repository_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .pr_comments_settings(&actor, &repository_id)
+        .await?)
 }
 
 /// Owner only; audited. Returns the settings as saved.
