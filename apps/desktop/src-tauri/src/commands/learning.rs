@@ -69,7 +69,8 @@ pub async fn employee_memory(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<EmployeeMemory> {
-    Ok(state.core.employee_memory(employee_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.employee_memory(&actor, employee_id).await?)
 }
 
 /// Correct one memory's title or text.

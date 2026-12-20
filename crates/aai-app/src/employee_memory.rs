@@ -99,9 +99,17 @@ pub struct MemoryEdit {
 
 impl AppCore {
     /// The employee's memories (its own scope), newest first, including
-    /// replaced and expired ones that are still stored.
-    pub async fn employee_memory(&self, employee: EmployeeId) -> CoreResult<EmployeeMemory> {
-        self.org.get_employee(employee).await?;
+    /// replaced and expired ones that are still stored. Only for a signed-in
+    /// person who may see the employee (`employee.view`).
+    pub async fn employee_memory(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+    ) -> CoreResult<EmployeeMemory> {
+        let resource = self.memory_resource(employee).await?;
+        self.security
+            .require(actor, Action::EmployeeView, &resource)
+            .await?;
         let page = self
             .learning
             .memory()
@@ -135,7 +143,7 @@ impl AppCore {
         memory: MemoryId,
         edit: MemoryEdit,
     ) -> CoreResult<EmployeeMemoryItem> {
-        let resource = self.memory_resource(actor, employee).await?;
+        let resource = self.memory_resource(employee).await?;
         if edit.content.as_deref().is_some_and(|c| c.trim().is_empty()) {
             return Err(CoreError::Invalid(
                 "a memory cannot be empty; delete it instead".into(),
@@ -179,7 +187,7 @@ impl AppCore {
         employee: EmployeeId,
         memory: MemoryId,
     ) -> CoreResult<()> {
-        let resource = self.memory_resource(actor, employee).await?;
+        let resource = self.memory_resource(employee).await?;
         self.security
             .require_and_record(
                 actor,
@@ -211,7 +219,7 @@ impl AppCore {
         actor: &Actor,
         employee: EmployeeId,
     ) -> CoreResult<u64> {
-        let resource = self.memory_resource(actor, employee).await?;
+        let resource = self.memory_resource(employee).await?;
         self.security
             .require_and_record(
                 actor,
@@ -238,12 +246,9 @@ impl AppCore {
         outcome
     }
 
-    async fn memory_resource(&self, actor: &Actor, employee: EmployeeId) -> CoreResult<Resource> {
-        if !actor.is_human() {
-            return Err(CoreError::PermissionDenied(
-                "only a signed-in person can change what an employee remembers".into(),
-            ));
-        }
+    /// What the security service decides on. It refuses anyone who is not a
+    /// signed-in person with the right role, and audits the refusal.
+    async fn memory_resource(&self, employee: EmployeeId) -> CoreResult<Resource> {
         let e = self.org.get_employee(employee).await?;
         Ok(Resource::Employee {
             company: e.company_id,

@@ -192,7 +192,7 @@ async fn the_owner_lists_corrects_and_deletes_memories_for_real() {
         )
         .await;
 
-    let listed = w.core.employee_memory(ada).await.unwrap();
+    let listed = w.core.employee_memory(&w.owner, ada).await.unwrap();
     assert_eq!(listed.total, 2);
     let kinds: Vec<Kind> = listed.items.iter().map(|m| m.kind).collect();
     assert!(kinds.contains(&Kind::Lesson) && kinds.contains(&Kind::Convention));
@@ -277,7 +277,10 @@ async fn the_owner_lists_corrects_and_deletes_memories_for_real() {
         .unwrap();
     assert_eq!(removed, 1);
     assert_eq!(w.stored_anywhere(lesson).await, 0);
-    assert_eq!(w.core.employee_memory(ada).await.unwrap().total, 0);
+    assert_eq!(
+        w.core.employee_memory(&w.owner, ada).await.unwrap().total,
+        0
+    );
     assert!(w.core.employee_lessons(ada).await.unwrap().is_empty());
 }
 
@@ -330,8 +333,14 @@ async fn other_employees_memories_are_out_of_reach_and_refusals_are_audited() {
             w.core.employee_memory_forget_all(&actor, ada).await,
             Err(CoreError::PermissionDenied(_))
         ));
+        assert!(matches!(
+            w.core.employee_memory(&actor, ada).await,
+            Err(CoreError::PermissionDenied(_))
+        ));
     }
     assert_eq!(w.rows("memories", "id", adas).await, 1);
+    // Two changes by each of the two, every refusal on the audit trail.
+    assert_eq!(w.audited(AuditOutcome::Denied).await, 4);
 
     // Forgetting Ada's memory leaves Bob's.
     w.core
@@ -339,7 +348,10 @@ async fn other_employees_memories_are_out_of_reach_and_refusals_are_audited() {
         .await
         .unwrap();
     assert_eq!(w.rows("memories", "id", bobs).await, 1);
-    assert_eq!(w.core.employee_memory(bob).await.unwrap().total, 1);
+    assert_eq!(
+        w.core.employee_memory(&w.owner, bob).await.unwrap().total,
+        1
+    );
 
     // The two refused changes were authorised, then failed; three in all were allowed.
     assert_eq!(w.audited(AuditOutcome::Failed).await, 2);
@@ -380,7 +392,12 @@ async fn only_the_owner_or_a_manager_of_the_company_may_change_memories() {
         assert!(w.core.employee_memory_delete(who, ada, note).await.is_err());
         assert!(w.core.employee_memory_forget_all(who, ada).await.is_err());
     }
-    let kept = w.core.employee_memory(ada).await.unwrap();
+    // Nor can another company's manager read them.
+    assert!(matches!(
+        w.core.employee_memory(&outsider, ada).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    let kept = w.core.employee_memory(&w.owner, ada).await.unwrap();
     assert_eq!((kept.total, kept.items[0].version), (1, 1));
     assert_eq!(w.audited(AuditOutcome::Allowed).await, 0);
     assert_eq!(w.audited(AuditOutcome::Denied).await, 6);
