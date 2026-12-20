@@ -1,6 +1,7 @@
 //! Settings, the list of trusted logins, and what the UI reads.
 
 use crate::error::{CiError, CiResult, truncate};
+use crate::users::GitHubUser;
 use aai_core::id::{EmployeeId, TaskId};
 use aai_git::RepositoryId;
 use chrono::{DateTime, Utc};
@@ -73,44 +74,62 @@ impl CommentSettings {
     }
 }
 
-/// A trusted login and from when its comments count.
+/// A trusted GitHub account and from when its comments count.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reviewer {
+    /// The name when it was listed; for display only.
     pub login: String,
+    /// GitHub's numeric user id: what authors are matched by. A login can be
+    /// given up and taken by someone else, an id cannot. `None`: saved before
+    /// ids were stored; matches nobody and has to be listed again.
+    #[serde(default)]
+    pub id: Option<i64>,
     pub since: DateTime<Utc>,
 }
 
-/// The allow-list. Logins are compared without case, like GitHub does.
+/// The allow-list. Authors are matched by id only.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Reviewers(pub Vec<Reviewer>);
 
 impl Reviewers {
-    /// Whether something `login` wrote at `at` counts.
-    pub fn allows(&self, login: &str, at: DateTime<Utc>) -> bool {
-        self.0
-            .iter()
-            .any(|r| r.login.eq_ignore_ascii_case(login) && at >= r.since)
+    /// Whether something the account `author` wrote at `at` counts.
+    pub fn allows(&self, author: i64, at: DateTime<Utc>) -> bool {
+        self.0.iter().any(|r| r.id == Some(author) && at >= r.since)
     }
 
-    /// The list after a settings change: a login that was already listed and
-    /// active keeps its start time, every other one starts `now`.
-    pub(crate) fn updated(&self, was_enabled: bool, logins: &[String], now: DateTime<Utc>) -> Self {
-        let since = |login: &str| {
+    /// The entry of a login that was looked up before.
+    pub(crate) fn known(&self, login: &str) -> Option<&Reviewer> {
+        self.0
+            .iter()
+            .find(|r| r.id.is_some() && r.login.eq_ignore_ascii_case(login))
+    }
+
+    /// The list after a settings change: an account that was already listed
+    /// and active keeps its start time, every other one starts `now`.
+    pub(crate) fn updated(
+        &self,
+        was_enabled: bool,
+        users: Vec<GitHubUser>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        let since = |id: i64| {
             self.0
                 .iter()
-                .find(|r| was_enabled && r.login.eq_ignore_ascii_case(login))
+                .find(|r| was_enabled && r.id == Some(id))
                 .map_or(now, |r| r.since)
         };
-        Self(
-            logins
-                .iter()
-                .map(|l| Reviewer {
-                    login: l.clone(),
-                    since: since(l),
-                })
-                .collect(),
-        )
+        let mut out: Vec<Reviewer> = Vec::new();
+        for u in users {
+            if !out.iter().any(|r| r.id == Some(u.id)) {
+                out.push(Reviewer {
+                    since: since(u.id),
+                    login: u.login,
+                    id: Some(u.id),
+                });
+            }
+        }
+        Self(out)
     }
 }
 
@@ -180,17 +199,30 @@ mod tests {
     }
 
     #[test]
-    fn a_login_counts_from_when_it_was_listed() {
+    fn an_account_counts_by_id_from_when_it_was_listed() {
         let t0 = Utc::now();
         let t1 = t0 + chrono::Duration::hours(1);
-        let ann = ["ann".to_string()];
-        let both = ["Ann".to_string(), "bob".to_string()];
-        let first = Reviewers::default().updated(false, &ann, t0);
-        let second = first.updated(true, &both, t1);
-        assert!(second.allows("ANN", t0) && second.allows("bob", t1));
-        assert!(!second.allows("bob", t0), "bob's old comments do not count");
-        assert!(!second.allows("eve", t1) && !second.allows("", t1));
+        let user = |login: &str, id| GitHubUser {
+            login: login.into(),
+            id,
+        };
+        let both = || vec![user("Ann", 1), user("bob", 2), user("ann-again", 1)];
+        let first = Reviewers::default().updated(false, vec![user("ann", 1)], t0);
+        let second = first.updated(true, both(), t1);
+        assert_eq!(second.0.len(), 2, "one entry per account");
+        assert!(second.allows(1, t0) && second.allows(2, t1));
+        assert!(!second.allows(2, t0), "bob's old comments do not count");
+        assert!(!second.allows(3, t1));
         // Off and on again: nothing written in between is filed.
-        assert!(!second.updated(false, &both, t1).allows("ann", t0));
+        assert!(!second.updated(false, both(), t1).allows(1, t0));
+    }
+
+    #[test]
+    fn an_entry_without_an_id_matches_nobody() {
+        let old: Reviewers =
+            serde_json::from_str(r#"[{"login":"ann","since":"2026-12-01T00:00:00Z"}]"#).unwrap();
+        assert_eq!(old.0[0].id, None);
+        assert!(!old.allows(0, Utc::now()) && !old.allows(1, Utc::now()));
+        assert!(old.known("ann").is_none(), "it is looked up again");
     }
 }
