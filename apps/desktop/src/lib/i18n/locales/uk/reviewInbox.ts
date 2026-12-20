@@ -73,4 +73,5 @@ export default {
   "kind.tool_approval": "Виклик інструмента",
   "kind.work_review": "Робота на перевірку",
   changedShort: "Змінено",
+  detailLabel: "Вибраний елемент",
 };

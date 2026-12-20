@@ -1070,74 +1070,39 @@ a.btn {
   margin: 0;
 }
 
-/* ---- Review inbox: list beside the selected item ------------------------------ */
+/* ---- Review inbox: list beside the selected item (SplitView + ListRow) --------- */
 
 .inbox-head {
   align-items: center;
   flex-wrap: wrap;
 }
+/* Inside a scrolling page the panes grow with their content instead of scrolling. */
 .inbox-split {
-  display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  height: auto;
   align-items: start;
-  gap: var(--s5);
+}
+.inbox-split > .split-list,
+.inbox-split > .split-detail {
+  overflow: visible;
 }
 .inbox-list-pane {
   position: sticky;
   top: 0;
   display: grid;
   gap: var(--s2);
-  min-width: 0;
+  padding-right: var(--s4);
 }
 .inbox-list-pane p {
   margin: 0;
   font-size: var(--t-12);
 }
-.inbox-list {
-  display: grid;
-  margin: 0;
-  padding: var(--s1);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--bg-surface);
-  list-style: none;
-}
-.inbox-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s2);
-  width: 100%;
-  padding: var(--s2);
-  border: 0;
-  border-radius: var(--r-md);
-  background: none;
-  color: var(--text);
-  text-align: left;
-  font: inherit;
-}
-@media (hover: hover) and (pointer: fine) {
-  .inbox-row:hover {
-    background: var(--bg-hover);
-  }
-}
-.inbox-row.is-selected {
-  background: var(--bg-selected);
+/* The legend wraps as one line of text, keys inline, in a narrow list pane. */
+.inbox-list-pane .key-legend {
+  display: block;
+  line-height: 22px;
 }
 .inbox-row-icon {
   color: var(--text-muted);
-}
-.inbox-row-text {
-  display: grid;
-  gap: var(--s0);
-  min-width: 0;
-}
-.inbox-row-title {
-  font-weight: 600;
-}
-.inbox-row-meta {
-  color: var(--text-muted);
-  font-size: var(--t-12);
 }
 .inbox-row-end {
   display: grid;
@@ -1146,18 +1111,11 @@ a.btn {
 }
 .inbox-detail {
   min-width: 0;
+  padding-left: var(--s5);
 }
 .inbox-detail .approval-card,
 .inbox-detail .review-card {
   max-width: none;
-}
-@media (max-width: 900px) {
-  .inbox-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .inbox-list-pane {
-    position: static;
-  }
 }
 
 /* ---- Home briefing and notifications ------------------------------------------ */

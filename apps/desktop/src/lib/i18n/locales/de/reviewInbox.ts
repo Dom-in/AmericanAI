@@ -73,4 +73,5 @@ export default {
   "kind.tool_approval": "Werkzeugaufruf",
   "kind.work_review": "Zu prüfende Arbeit",
   changedShort: "Geändert",
+  detailLabel: "Ausgewählter Eintrag",
 };

@@ -73,4 +73,5 @@ export default {
   "kind.tool_approval": "Tool call",
   "kind.work_review": "Work to check",
   changedShort: "Changed",
+  detailLabel: "Selected item",
 };
