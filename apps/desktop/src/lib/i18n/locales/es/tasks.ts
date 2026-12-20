@@ -1,7 +1,6 @@
 export default {
   title: "Tareas",
   description: "Todo lo que se ha pedido a la empresa. Abre una tarea para empezar a trabajar en ella o ver qué pasó.",
-  boardView: "Vista de tablero",
   newTask: "Nueva tarea",
   "col.title.label": "Tarea",
   "col.status.label": "Estado",
@@ -35,7 +34,6 @@ export default {
   assignAndStart: "Asignar e iniciar",
   boardTitle: "Tablero de tareas",
   boardDesc: "Arrastra una tarjeta para cambiar su estado o usa el menú Mover de la tarjeta. Los movimientos que las reglas no permiten se rechazan con el motivo.",
-  listView: "Vista de lista",
   waitingOn: "En espera de: {list}",
   withoutEvidence: "Sin evidencia superada: {list}",
   openSubtasks: "Subtareas abiertas: {list}",
@@ -160,4 +158,8 @@ export default {
   openInbox: "Abrir en Revisiones",
   approvalsLoadFailed: "No se pudieron cargar las solicitudes retenidas",
   reloadApprovals: "Recargar",
+  viewLabel: "Vista",
+  viewList: "Lista",
+  viewBoard: "Tablero",
+  newTaskKey: "Nueva tarea (C)",
 };

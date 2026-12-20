@@ -1,7 +1,6 @@
 export default {
   title: "Tasks",
   description: "Everything the company has been asked to do. Open a task to start work on it or to see what happened.",
-  boardView: "Board view",
   newTask: "New task",
   "col.title.label": "Task",
   "col.status.label": "Status",
@@ -35,7 +34,6 @@ export default {
   assignAndStart: "Assign and start",
   boardTitle: "Task Board",
   boardDesc: "Drag a card to change its status, or use the Move menu on the card. Moves the task rules do not allow are refused with the reason.",
-  listView: "List view",
   waitingOn: "Waiting on: {list}",
   withoutEvidence: "Without passing evidence: {list}",
   openSubtasks: "Open subtasks: {list}",
@@ -160,4 +158,8 @@ export default {
   openInbox: "Open in Reviews",
   approvalsLoadFailed: "The held requests could not be loaded",
   reloadApprovals: "Reload",
+  viewLabel: "View",
+  viewList: "List",
+  viewBoard: "Board",
+  newTaskKey: "New task (C)",
 };

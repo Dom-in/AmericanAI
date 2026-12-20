@@ -1,7 +1,6 @@
 export default {
   title: "Aufgaben",
   description: "Alles, worum das Unternehmen gebeten wurde. Öffnen Sie eine Aufgabe, um die Arbeit zu starten oder den Verlauf zu sehen.",
-  boardView: "Board-Ansicht",
   newTask: "Neue Aufgabe",
   "col.title.label": "Aufgabe",
   "col.status.label": "Status",
@@ -35,7 +34,6 @@ export default {
   assignAndStart: "Zuweisen und starten",
   boardTitle: "Aufgabenboard",
   boardDesc: "Ziehen Sie eine Karte, um den Status zu ändern, oder nutzen Sie das Verschieben-Menü. Unzulässige Verschiebungen werden mit Begründung abgelehnt.",
-  listView: "Listenansicht",
   waitingOn: "Wartet auf: {list}",
   withoutEvidence: "Ohne bestandenen Nachweis: {list}",
   openSubtasks: "Offene Teilaufgaben: {list}",
@@ -160,4 +158,8 @@ export default {
   openInbox: "In Prüfungen öffnen",
   approvalsLoadFailed: "Die wartenden Anfragen konnten nicht geladen werden",
   reloadApprovals: "Neu laden",
+  viewLabel: "Ansicht",
+  viewList: "Liste",
+  viewBoard: "Board",
+  newTaskKey: "Neue Aufgabe (C)",
 };

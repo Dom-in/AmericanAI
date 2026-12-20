@@ -1,7 +1,6 @@
 export default {
   title: "Uppgifter",
   description: "Allt företaget har ombetts göra. Öppna en uppgift för att börja arbeta med den eller se vad som hänt.",
-  boardView: "Tavelvy",
   newTask: "Ny uppgift",
   "col.title.label": "Uppgift",
   "col.status.label": "Status",
@@ -35,7 +34,6 @@ export default {
   assignAndStart: "Tilldela och starta",
   boardTitle: "Uppgiftstavla",
   boardDesc: "Dra ett kort för att ändra status, eller använd Flytta-menyn på kortet. Flyttar som reglerna inte tillåter nekas med en förklaring.",
-  listView: "Listvy",
   waitingOn: "Väntar på: {list}",
   withoutEvidence: "Utan godkända bevis: {list}",
   openSubtasks: "Öppna deluppgifter: {list}",
@@ -160,4 +158,8 @@ export default {
   openInbox: "Öppna i Granskningar",
   approvalsLoadFailed: "De väntande förfrågningarna kunde inte läsas in",
   reloadApprovals: "Läs in igen",
+  viewLabel: "Vy",
+  viewList: "Lista",
+  viewBoard: "Tavla",
+  newTaskKey: "Ny uppgift (C)",
 };

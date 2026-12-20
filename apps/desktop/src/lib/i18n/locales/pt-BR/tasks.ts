@@ -1,7 +1,6 @@
 export default {
   title: "Tarefas",
   description: "Tudo o que foi pedido à empresa. Abra uma tarefa para começar o trabalho ou ver o que aconteceu.",
-  boardView: "Visualização em quadro",
   newTask: "Nova tarefa",
   "col.title.label": "Tarefa",
   "col.status.label": "Status",
@@ -35,7 +34,6 @@ export default {
   assignAndStart: "Atribuir e iniciar",
   boardTitle: "Quadro de tarefas",
   boardDesc: "Arraste um cartão para mudar o status ou use o menu Mover do cartão. Movimentos que as regras não permitem são recusados com o motivo.",
-  listView: "Visualização em lista",
   waitingOn: "Aguardando: {list}",
   withoutEvidence: "Sem evidência aprovada: {list}",
   openSubtasks: "Subtarefas abertas: {list}",
@@ -160,4 +158,8 @@ export default {
   openInbox: "Abrir em Revisões",
   approvalsLoadFailed: "Não foi possível carregar as solicitações retidas",
   reloadApprovals: "Recarregar",
+  viewLabel: "Visualização",
+  viewList: "Lista",
+  viewBoard: "Quadro",
+  newTaskKey: "Nova tarefa (C)",
 };
