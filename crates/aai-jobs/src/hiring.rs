@@ -5,7 +5,7 @@
 
 use crate::error::{JobsError, JobsResult};
 use crate::market::WithheldTool;
-use aai_core::id::CompanyId;
+use aai_core::id::{CompanyId, EmployeeId};
 use aai_storage::{Db, ts};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,46 @@ pub enum HiringOrigin {
         version: String,
         path: String,
     },
+}
+
+/// The exact approved package file a library profile was made from. It is kept
+/// in the profile's `cloned_from` as `package:<id>@<version>#<hash>:<path>`
+/// (copies of the profile keep it too, see `JobLibrary::clone_profile`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageSource {
+    pub package_id: String,
+    pub version: String,
+    /// The package's approved content hash when the profile was made.
+    pub content_hash: String,
+    pub path: String,
+}
+
+/// How a `cloned_from` that names a package starts.
+pub const PACKAGE_SOURCE_PREFIX: &str = "package:";
+
+impl PackageSource {
+    pub fn parse(cloned_from: &str) -> Option<Self> {
+        let rest = cloned_from.strip_prefix(PACKAGE_SOURCE_PREFIX)?;
+        let (package_id, rest) = rest.split_once('@')?;
+        let (version, rest) = rest.split_once('#')?;
+        let (content_hash, path) = rest.split_once(':')?;
+        Some(Self {
+            package_id: package_id.to_string(),
+            version: version.to_string(),
+            content_hash: content_hash.to_string(),
+            path: path.to_string(),
+        })
+    }
+}
+
+impl std::fmt::Display for PackageSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{PACKAGE_SOURCE_PREFIX}{}@{}#{}:{}",
+            self.package_id, self.version, self.content_hash, self.path
+        )
+    }
 }
 
 /// One stored row.
@@ -198,6 +238,38 @@ impl HiringOptions {
         Ok(done.rows_affected() == 1)
     }
 
+    /// Record that `employee` was hired from a package's agent.
+    pub async fn record_employee_source(
+        &self,
+        employee: EmployeeId,
+        source: &PackageSource,
+    ) -> JobsResult<()> {
+        sqlx::query(
+            "INSERT INTO employee_package_origins \
+             (employee_id, package_id, package_version, content_path, content_hash, hired_at) \
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(employee.to_string())
+        .bind(&source.package_id)
+        .bind(&source.version)
+        .bind(&source.path)
+        .bind(&source.content_hash)
+        .bind(ts(aai_core::now()))
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// The package an employee was hired from, if any.
+    pub async fn employee_package(&self, employee: EmployeeId) -> JobsResult<Option<String>> {
+        Ok(sqlx::query_scalar(
+            "SELECT package_id FROM employee_package_origins WHERE employee_id = ?",
+        )
+        .bind(employee.to_string())
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
     pub async fn delete(&self, company: CompanyId, profile_id: &str) -> JobsResult<bool> {
         let done = sqlx::query(
             "DELETE FROM company_hiring_options WHERE company_id = ? AND profile_id = ?",
@@ -207,5 +279,28 @@ impl HiringOptions {
         .execute(&self.pool)
         .await?;
         Ok(done.rows_affected() > 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_package_source_round_trips() {
+        let s = PackageSource {
+            package_id: "acme.agents".into(),
+            version: "1.0.0+build.2".into(),
+            content_hash: "ab12".into(),
+            path: "agents/reviewer.json".into(),
+        };
+        assert_eq!(PackageSource::parse(&s.to_string()), Some(s));
+        for other in [
+            "builtin:qa_tester",
+            "custom:1",
+            "package:acme.agents@1.0.0:x",
+        ] {
+            assert_eq!(PackageSource::parse(other), None, "{other}");
+        }
     }
 }

@@ -31,3 +31,16 @@ CREATE TABLE company_hiring_options (
 );
 
 CREATE INDEX company_hiring_options_profile ON company_hiring_options (profile_id);
+
+-- Employees hired from a marketplace package's agent. Their instructions are
+-- that package's text, so every run of theirs is confined to the network
+-- hosts the owner granted the package (aai-workforce `net_scopes`), whatever
+-- tools or skills they have. Written once, at the hire.
+CREATE TABLE employee_package_origins (
+    employee_id     TEXT PRIMARY KEY NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    package_id      TEXT NOT NULL,
+    package_version TEXT NOT NULL,
+    content_path    TEXT NOT NULL,
+    content_hash    TEXT NOT NULL,
+    hired_at        TEXT NOT NULL
+);

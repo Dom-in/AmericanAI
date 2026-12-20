@@ -27,17 +27,18 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_jobs::{
     AgentMeta, HiringOptionRow as OptionRow, HiringOptions, HiringOrigin, JobProfile, JobSpec,
-    JobsError, PackageAgent, WithheldTool, builtin_meta, builtin_profile, builtin_profiles,
-    parse_package_agent, withhold_for_package,
+    JobsError, PACKAGE_SOURCE_PREFIX, PackageAgent, PackageSource, WithheldTool, builtin_meta,
+    builtin_profile, builtin_profiles, parse_package_agent, withhold_for_package,
 };
 use aai_security::{Action, Actor, Resource};
-use aai_skills::{BUILTIN_PACKAGE_ID, ContentKind, MarketItem, MarketState, Permissions};
+use aai_skills::{
+    BUILTIN_PACKAGE_ID, ContentKind, MarketItem, MarketState, Permissions, SkillError,
+    SkillService, VersionState,
+};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::BTreeMap;
-
-const PACKAGE_KEY_PREFIX: &str = "package:";
 
 /// An official agent: a built-in job profile.
 #[derive(Debug, Clone, Serialize)]
@@ -94,19 +95,27 @@ pub struct HiringOption {
     pub recommended_skills: Vec<String>,
     pub tools_withheld: Vec<WithheldTool>,
     pub added_at: DateTime<Utc>,
+    /// Why nobody can be hired from it now (its package was removed, switched
+    /// off, quarantined or changed); `None` when it can be used.
+    pub problem: Option<String>,
 }
 
-/// The `cloned_from` a package agent's library profile records.
-fn package_origin(package_id: &str, version: &str, path: &str) -> String {
-    format!("{PACKAGE_KEY_PREFIX}{package_id}@{version}:{path}")
-}
-
-/// `(package id, path)` of a `cloned_from` made by [`package_origin`].
-fn parse_package_origin(origin: &str) -> Option<(&str, &str)> {
-    let rest = origin.strip_prefix(PACKAGE_KEY_PREFIX)?;
-    let (id, rest) = rest.split_once('@')?;
-    let (_, path) = rest.split_once(':')?;
-    Some((id, path))
+/// The package a library profile came from. An origin that names a package
+/// but cannot be read is an error, never "not from a package".
+fn package_source(profile: &JobProfile) -> CoreResult<Option<PackageSource>> {
+    let Some(origin) = profile
+        .cloned_from
+        .as_deref()
+        .filter(|o| o.starts_with(PACKAGE_SOURCE_PREFIX))
+    else {
+        return Ok(None);
+    };
+    PackageSource::parse(origin).map(Some).ok_or_else(|| {
+        CoreError::Storage(format!(
+            "job profile {}: its package origin cannot be read",
+            profile.id
+        ))
+    })
 }
 
 /// Anyone signed in to the app with `company` in scope may read its options.
@@ -123,13 +132,13 @@ fn viewing_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
 }
 
 fn package_key(package_id: &str, path: &str) -> String {
-    format!("{PACKAGE_KEY_PREFIX}{package_id}:{path}")
+    format!("{PACKAGE_SOURCE_PREFIX}{package_id}:{path}")
 }
 
 /// `(package id, path)` of a `package:<id>:<path>` key. Package ids never
 /// contain `:`.
 fn parse_package_key(key: &str) -> Option<(&str, &str)> {
-    let rest = key.strip_prefix(PACKAGE_KEY_PREFIX)?;
+    let rest = key.strip_prefix(PACKAGE_SOURCE_PREFIX)?;
     let (id, path) = rest.split_once(':')?;
     (!id.is_empty() && !path.is_empty()).then_some((id, path))
 }
@@ -139,11 +148,67 @@ struct LoadedAgent {
     package_id: String,
     package_name: String,
     version: String,
-    content_hash: Option<String>,
+    content_hash: String,
     path: String,
     agent: PackageAgent,
     kept: Vec<String>,
     withheld: Vec<WithheldTool>,
+}
+
+impl LoadedAgent {
+    fn source(&self) -> PackageSource {
+        PackageSource {
+            package_id: self.package_id.clone(),
+            version: self.version.clone(),
+            content_hash: self.content_hash.clone(),
+            path: self.path.clone(),
+        }
+    }
+}
+
+/// Which package an employee was hired from, for their runs' network limit.
+pub(crate) struct HiredPackages {
+    hires: HiringOptions,
+    skills: SkillService,
+}
+
+impl HiredPackages {
+    pub(crate) fn new(db: &aai_storage::Db, skills: SkillService) -> Self {
+        Self {
+            hires: HiringOptions::new(db),
+            skills,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl aai_workforce::EmployeePackages for HiredPackages {
+    async fn packages_of(&self, employee: EmployeeId) -> CoreResult<BTreeMap<String, Vec<String>>> {
+        let Some(id) = self
+            .hires
+            .employee_package(employee)
+            .await
+            .map_err(jobs_err)?
+        else {
+            return Ok(BTreeMap::new());
+        };
+        let hosts = match self.skills.package(&id).await {
+            Ok(p) if p.enabled => match p.active_version {
+                Some(v) => {
+                    let v = self.skills.version(&id, &v).await?;
+                    v.granted
+                        .filter(|_| v.state == VersionState::Approved)
+                        .map(|g| g.network_hosts.into_iter().collect())
+                        .unwrap_or_default()
+                }
+                None => Vec::new(),
+            },
+            // Switched off, uninstalled or quarantined: its hosts are no longer granted.
+            Ok(_) | Err(SkillError::NotFound { .. }) => Vec::new(),
+            Err(e) => return Err(e.into()),
+        };
+        Ok(BTreeMap::from([(id, hosts)]))
+    }
 }
 
 impl AppCore {
@@ -279,7 +344,10 @@ impl AppCore {
             .skills
             .version(package_id, &version)
             .await?
-            .approved_hash;
+            .approved_hash
+            .ok_or_else(|| {
+                CoreError::Invalid(format!("{package_id} {version} has no recorded approval"))
+            })?;
         let agent =
             parse_package_agent(&bytes, &format!("{package_id} {version}")).map_err(jobs_err)?;
         let (kept, withheld) = withhold_for_package(&agent, &granted.tools);
@@ -369,7 +437,7 @@ impl AppCore {
                 version: loaded.version,
                 path: loaded.path,
             },
-            content_hash: loaded.content_hash,
+            content_hash: Some(loaded.content_hash),
             recommended_skills: loaded.agent.meta.recommended_skills,
             tools_withheld: loaded.withheld,
             added_at: aai_core::now(),
@@ -427,12 +495,12 @@ impl AppCore {
             .ok_or_else(|| CoreError::Internal("the hiring option was not stored".into()))
     }
 
-    /// The library profile made earlier from the same approved file, if it
-    /// still fits what the package is granted now. One the owner edited
-    /// since is theirs and is reused as it is; an unedited one made under a
-    /// different grant is not reused.
+    /// The library profile made earlier from exactly this approved content
+    /// with exactly these tools, and not edited since. Anything else (other
+    /// content under the same version, another grant, an edit) gets a new
+    /// profile, so what is added is what the owner approved.
     async fn known_library_profile(&self, loaded: &LoadedAgent) -> CoreResult<Option<JobProfile>> {
-        let origin = package_origin(&loaded.package_id, &loaded.version, &loaded.path);
+        let origin = loaded.source().to_string();
         let mut kept = loaded.kept.clone();
         kept.sort();
         Ok(self
@@ -441,11 +509,11 @@ impl AppCore {
             .await
             .map_err(jobs_err)?
             .into_iter()
-            .filter(|p| p.cloned_from.as_deref() == Some(origin.as_str()))
+            .filter(|p| p.version == 1 && p.cloned_from.as_deref() == Some(origin.as_str()))
             .find(|p| {
                 let mut tools = p.spec.tools.clone();
                 tools.sort();
-                p.version > 1 || tools == kept
+                tools == kept
             }))
     }
 
@@ -457,7 +525,7 @@ impl AppCore {
         actor: &Actor,
         loaded: &LoadedAgent,
     ) -> CoreResult<JobProfile> {
-        let origin = package_origin(&loaded.package_id, &loaded.version, &loaded.path);
+        let origin = loaded.source().to_string();
         let mut spec = loaded.agent.spec.clone();
         spec.tools = loaded.kept.clone();
         let title = spec.title.clone();
@@ -496,23 +564,45 @@ impl AppCore {
         )))
     }
 
-    /// A hire from a package agent's profile needs the package to still be
-    /// installed, enabled and unchanged, and (unless the owner edited the
-    /// profile since) still granted every tool the profile has. So a package
-    /// that was removed, disabled, quarantined or narrowed cannot be hired
-    /// from through an option added earlier.
-    pub(super) async fn check_package_profile(&self, profile: &JobProfile) -> CoreResult<()> {
-        let Some((package_id, _)) = profile
-            .cloned_from
-            .as_deref()
-            .and_then(parse_package_origin)
-        else {
-            return Ok(());
-        };
-        let (granted, _) = self.installed_grant(package_id).await?;
+    /// Why nobody can be hired from `profile` now, when it came from a
+    /// package (a copy of such a profile counts too): the package must be
+    /// installed, enabled and unchanged, the content the profile was made
+    /// from must still be an approved version, and, unless the owner edited
+    /// the profile since, its tools must still be granted.
+    async fn package_profile_problem(
+        &self,
+        profile: &JobProfile,
+        source: &PackageSource,
+    ) -> CoreResult<Option<String>> {
+        let id = &source.package_id;
         // Verifies the installed files against the approved hash.
-        self.skills.list_contents(package_id).await?;
+        match self.skills.list_contents(id).await {
+            Ok(_) => {}
+            Err(SkillError::NotFound { .. }) => {
+                return Ok(Some(format!(
+                    "the package {id} this agent came from is no longer installed"
+                )));
+            }
+            Err(e @ (SkillError::NotAvailable(_) | SkillError::Quarantined { .. })) => {
+                return Ok(Some(format!("the package this agent came from: {e}")));
+            }
+            Err(e) => return Err(e.into()),
+        }
+        let approved = match self.skills.version(id, &source.version).await {
+            Ok(v) => {
+                matches!(v.state, VersionState::Approved | VersionState::Superseded)
+                    && v.approved_hash.as_deref() == Some(source.content_hash.as_str())
+            }
+            Err(SkillError::NotFound { .. }) => false,
+            Err(e) => return Err(e.into()),
+        };
+        if !approved {
+            return Ok(Some(format!(
+                "the package {id} changed since this agent was added; add it to the company again"
+            )));
+        }
         if profile.version == 1 {
+            let (granted, _) = self.installed_grant(id).await?;
             let lost: Vec<&str> = profile
                 .spec
                 .tools
@@ -521,13 +611,41 @@ impl AppCore {
                 .map(String::as_str)
                 .collect();
             if !lost.is_empty() {
-                return Err(CoreError::Invalid(format!(
-                    "the package {package_id} is no longer allowed to use {}; add the agent to the company again",
+                return Ok(Some(format!(
+                    "the package {id} is no longer allowed to use {}; add the agent to the company again",
                     lost.join(", ")
                 )));
             }
         }
-        Ok(())
+        Ok(None)
+    }
+
+    /// Refuse a hire from a package agent's profile that has a
+    /// [problem](Self::package_profile_problem). Returns the package it came
+    /// from, if any.
+    pub(super) async fn check_package_profile(
+        &self,
+        profile: &JobProfile,
+    ) -> CoreResult<Option<PackageSource>> {
+        let Some(source) = package_source(profile)? else {
+            return Ok(None);
+        };
+        match self.package_profile_problem(profile, &source).await? {
+            Some(problem) => Err(CoreError::Invalid(problem)),
+            None => Ok(Some(source)),
+        }
+    }
+
+    /// Remember the package an employee was hired from (see [`HiredPackages`]).
+    pub(super) async fn record_package_hire(
+        &self,
+        employee: EmployeeId,
+        source: &PackageSource,
+    ) -> CoreResult<()> {
+        self.hiring_options()
+            .record_employee_source(employee, source)
+            .await
+            .map_err(jobs_err)
     }
 
     /// Take an agent out of a company's hiring options. Owner or admin, audited.
@@ -603,7 +721,12 @@ impl AppCore {
 
     async fn hiring_option(&self, row: OptionRow) -> CoreResult<HiringOption> {
         let profile = self.jobs.get(&row.profile_id).await.map_err(jobs_err)?;
+        let problem = match package_source(&profile)? {
+            Some(source) => self.package_profile_problem(&profile, &source).await?,
+            None => None,
+        };
         Ok(HiringOption {
+            problem,
             company_id: row.company_id,
             profile,
             origin: row.origin,
@@ -748,12 +871,5 @@ mod tests {
         );
         assert_eq!(parse_package_key("builtin:qa_tester"), None);
         assert_eq!(parse_package_key("package::x"), None);
-        let o = package_origin("acme.agents", "1.0.0", "agents/reviewer.json");
-        assert_eq!(
-            parse_package_origin(&o),
-            Some(("acme.agents", "agents/reviewer.json"))
-        );
-        assert_eq!(parse_package_origin("builtin:qa_tester"), None);
-        assert_eq!(parse_package_origin("custom:1"), None);
     }
 }

@@ -11,9 +11,11 @@
 //!   (`min_tier`), never a model, provider or price.
 //! * [`withhold_for_package`]: which of a package agent's tools a hire will
 //!   not get, and why. A package agent only gets tools its package was
-//!   granted in review, and never the network tools: network access for
-//!   package content goes through its skills, confined to the hosts the
-//!   owner granted the package (FG-13).
+//!   granted in review, and never the network tools. An employee hired from
+//!   it is also confined, for every network tool it may be given later, to
+//!   the hosts the owner granted the package (FG-13). Programs it may start
+//!   (`shell.run`, `git`) are not network tools: that limit cannot see what
+//!   they connect to, so they follow their own approval rules.
 
 use crate::error::{JobsError, JobsResult};
 pub use crate::profile::MAX_TITLE;

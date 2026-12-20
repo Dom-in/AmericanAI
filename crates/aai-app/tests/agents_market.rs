@@ -12,9 +12,11 @@ use aai_gateway::{NewAccount, ProviderKind};
 use aai_jobs::{ProfileOrigin, WithheldReason};
 use aai_org::NewCompany;
 use aai_security::{
-    Actor, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret, SessionAuthority,
+    Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret,
+    SessionAuthority,
 };
 use aai_skills::{FindingKind, MarketState, Permissions, Severity, SourceKind};
+use aai_tasks::{NewTask, TaskStatus};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -336,7 +338,13 @@ async fn an_agent_package_goes_through_review_and_gets_only_what_was_granted() {
     assert_eq!(opt.profile.spec.title, "Code Reviewer (Acme agents)");
     assert_eq!(
         opt.profile.cloned_from.as_deref(),
-        Some("package:acme.agents@1.0.0:agents/reviewer.json")
+        Some(
+            format!(
+                "package:acme.agents@1.0.0#{}:agents/reviewer.json",
+                review.version.content_hash
+            )
+            .as_str()
+        )
     );
     assert_eq!(opt.profile.spec.tools, vec!["fs.read".to_string()]);
     assert_eq!(
@@ -534,7 +542,7 @@ async fn every_command_is_limited_to_the_persons_companies() {
     for c in [w.company, other] {
         w.core.agent_add_to_company(&w.owner, key, c).await.unwrap();
     }
-    let password = Secret::new("Mona-long-Passw0rd");
+    let password = Secret::new("Mona-long-Passw0rd".to_string());
     let user = w
         .core
         .security
@@ -626,13 +634,38 @@ async fn a_disabled_or_removed_package_cannot_be_hired_from() {
         .await
         .unwrap();
     let err = w.core.job_hire_confirm(&w.owner, &hire).await.unwrap_err();
-    assert!(
-        err.to_string().contains("not installed and enabled"),
-        "{err}"
-    );
+    assert!(err.to_string().contains("is disabled"), "{err}");
     assert!(
         w.core
             .job_hire_preview(&opt.profile.id, w.company, None)
+            .await
+            .is_err()
+    );
+
+    // The option is still listed, and says why it cannot be used.
+    let options = w
+        .core
+        .company_hiring_options(&w.owner, w.company)
+        .await
+        .unwrap();
+    assert!(
+        options[0]
+            .problem
+            .as_deref()
+            .is_some_and(|p| p.contains("is disabled")),
+        "{:?}",
+        options[0].problem
+    );
+    // A copy of the profile carries the same text, so it is refused too.
+    let copy = w
+        .core
+        .jobs
+        .clone_profile(&w.owner, &opt.profile.id, Some("My reviewer"))
+        .await
+        .unwrap();
+    assert!(
+        w.core
+            .job_hire_confirm(&w.owner, &hire_of(&w, &copy.id, hire.model.clone()))
             .await
             .is_err()
     );
@@ -671,7 +704,220 @@ async fn a_disabled_or_removed_package_cannot_be_hired_from() {
         .skill_uninstall(&w.owner, "acme.agents")
         .await
         .unwrap();
-    assert!(w.core.job_hire_confirm(&w.owner, &hire).await.is_err());
+    let err = w.core.job_hire_confirm(&w.owner, &hire).await.unwrap_err();
+    assert!(err.to_string().contains("no longer installed"), "{err}");
+}
+
+#[tokio::test]
+async fn a_tampered_package_cannot_be_hired_from() {
+    let w = world().await;
+    let pkg = package(w.dir.path());
+    approve(&w, &pkg, "1.0.0", &["fs.read"]).await;
+    let opt = w
+        .core
+        .agent_add_to_company(&w.owner, REVIEWER, w.company)
+        .await
+        .unwrap();
+    let hire = hire_of(&w, &opt.profile.id, mock_model(&w).await);
+    // Change the installed copy on disk, not the source folder.
+    let installed = find_file(w.dir.path(), "reviewer.json", &pkg);
+    std::fs::write(&installed, AGENT.replace("whole change", "first line")).unwrap();
+    let err = w.core.job_hire_confirm(&w.owner, &hire).await.unwrap_err();
+    assert!(err.to_string().contains("quarantined"), "{err}");
+}
+
+/// The file called `name` under `root`, outside `not_in`.
+fn find_file(root: &Path, name: &str, not_in: &Path) -> std::path::PathBuf {
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.starts_with(not_in) {
+                continue;
+            }
+            if p.is_dir() {
+                dirs.push(p);
+            } else if p.file_name().is_some_and(|f| f == name) {
+                return p;
+            }
+        }
+    }
+    panic!("{name} not found under {}", root.display());
+}
+
+/// Uninstalled, then the same version approved again with fewer tools, then
+/// with other content.
+#[tokio::test]
+async fn a_reapproved_version_never_brings_back_old_tools_or_text() {
+    let w = world().await;
+    let pkg = package(w.dir.path());
+    approve(&w, &pkg, "1.0.0", &["fs.read", "git"]).await;
+    let old = w
+        .core
+        .agent_add_to_company(&w.owner, REVIEWER, w.company)
+        .await
+        .unwrap();
+    assert_eq!(old.profile.spec.tools, vec!["fs.read", "git"]);
+    let model = mock_model(&w).await;
+
+    // Same content, smaller grant.
+    w.core
+        .skill_uninstall(&w.owner, "acme.agents")
+        .await
+        .unwrap();
+    approve(&w, &pkg, "1.0.0", &["fs.read"]).await;
+    let narrowed = w
+        .core
+        .agent_add_to_company(&w.owner, REVIEWER, w.company)
+        .await
+        .unwrap();
+    assert_eq!(narrowed.profile.spec.tools, vec!["fs.read"]);
+    assert!(narrowed.tools_withheld.iter().any(|t| t.tool == "git"));
+    let err = w
+        .core
+        .job_hire_confirm(&w.owner, &hire_of(&w, &old.profile.id, model.clone()))
+        .await
+        .unwrap_err();
+    assert!(
+        err.to_string().contains("no longer allowed to use git"),
+        "{err}"
+    );
+
+    // Other content under the same version number, same grant.
+    w.core
+        .skill_uninstall(&w.owner, "acme.agents")
+        .await
+        .unwrap();
+    write(
+        &pkg,
+        "agents/reviewer.json",
+        &AGENT.replace("the whole change", "every test"),
+    );
+    approve(&w, &pkg, "1.0.0", &["fs.read"]).await;
+    let changed = w
+        .core
+        .agent_add_to_company(&w.owner, REVIEWER, w.company)
+        .await
+        .unwrap();
+    assert_ne!(changed.profile.id, narrowed.profile.id);
+    assert!(
+        changed
+            .profile
+            .spec
+            .instructions
+            .contains("Read every test")
+    );
+    let err = w
+        .core
+        .job_hire_confirm(&w.owner, &hire_of(&w, &narrowed.profile.id, model))
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("changed since"), "{err}");
+
+    // A profile the owner edited is not handed back as the package's agent.
+    let mut spec = changed.profile.spec.clone();
+    spec.tools.push("fs.write".into());
+    w.core
+        .jobs
+        .update(&w.owner, &changed.profile.id, 1, spec)
+        .await
+        .unwrap();
+    let again = w
+        .core
+        .agent_add_to_company(&w.owner, REVIEWER, w.company)
+        .await
+        .unwrap();
+    assert_eq!(again.profile.spec.tools, vec!["fs.read"]);
+}
+
+/// The owner's "deny packages" policy also holds for the skills a hire
+/// switches on.
+#[tokio::test]
+async fn a_hire_switches_no_skill_on_against_the_package_policy() {
+    let w = world().await;
+    let key = "builtin:code_reviewer";
+    w.core
+        .agent_add_to_company(&w.owner, key, w.company)
+        .await
+        .unwrap();
+    let model = mock_model(&w).await;
+    let mut policy = w.core.security.policy().await.unwrap();
+    policy.package_install = aai_security::PackageInstallPolicy::Deny;
+    w.core
+        .security
+        .set_policy(&w.owner, policy, "test")
+        .await
+        .unwrap();
+    let HireOutcome::Hired {
+        employee_id,
+        skills_assigned,
+        skills_skipped,
+        ..
+    } = w
+        .core
+        .job_hire_confirm(&w.owner, &hire_of(&w, key, model))
+        .await
+        .unwrap()
+    else {
+        panic!("not hired");
+    };
+    assert!(skills_assigned.is_empty(), "{skills_assigned:?}");
+    assert!(!skills_skipped.is_empty());
+    let all = w.core.skills.assignments(None).await.unwrap();
+    assert!(
+        !format!("{all:?}").contains(&employee_id.to_string()),
+        "{all:?}"
+    );
+}
+
+/// A hire from a package agent works under the package's hosts even when
+/// none of the package's skills is in the run.
+#[tokio::test]
+async fn a_package_hires_runs_are_confined_to_the_packages_hosts() {
+    let w = world().await;
+    let pkg = package(w.dir.path());
+    approve(&w, &pkg, "1.0.0", &["fs.read"]).await;
+    let opt = w
+        .core
+        .agent_add_to_company(&w.owner, REVIEWER, w.company)
+        .await
+        .unwrap();
+    let model = mock_model(&w).await;
+    let HireOutcome::Hired { employee_id, .. } = w
+        .core
+        .job_hire_confirm(&w.owner, &hire_of(&w, &opt.profile.id, model))
+        .await
+        .unwrap()
+    else {
+        panic!("not hired");
+    };
+    let mut new = NewTask::new(w.company, "Review the change");
+    new.status = Some(TaskStatus::Ready);
+    let tasks = w.core.owner_tasks();
+    let task = tasks.create_task(new).await.unwrap().id;
+    tasks.assign(task, employee_id).await.unwrap();
+    w.core.start_task_work(task).await.unwrap();
+    assert!(
+        w.core
+            .wait_for_idle(std::time::Duration::from_secs(20))
+            .await
+    );
+    let recorded = w
+        .core
+        .security
+        .audit()
+        .query(&AuditQuery {
+            action: Some("network_scope.recorded".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .entries;
+    assert!(!recorded.is_empty(), "the run had no network limit");
+    for e in &recorded {
+        // No host was granted to the package: an empty list, not "no limit".
+        assert_eq!(e.details["packages"]["acme.agents"], serde_json::json!([]));
+    }
 }
 
 #[tokio::test]

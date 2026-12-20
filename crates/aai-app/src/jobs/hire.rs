@@ -209,7 +209,7 @@ impl AppCore {
                 profile.title()
             )));
         }
-        self.check_package_profile(&profile).await?;
+        let package = self.check_package_profile(&profile).await?;
         check_purpose(&profile, hire.stated_purpose.as_ref())?;
         let pool = self.connected_pool().await?;
         let models = hire_models(self, &profile.spec, hire.company_id, &pool).await?;
@@ -261,6 +261,14 @@ impl AppCore {
             | RecruitmentDecision::Approved { proposal: p } => p,
         };
         let employee = recruiter.execute(&ready, Some(Approver::Owner)).await?;
+        if let Some(source) = &package {
+            // Their runs are confined to the package's hosts through this
+            // record; without it they must not work.
+            if let Err(e) = self.record_package_hire(employee.id, source).await {
+                self.org.retire_employee(employee.id).await?;
+                return Err(e);
+            }
+        }
         if hire.manager_id.is_some() && hire.manager_id != employee.manager_id {
             self.org
                 .change_manager(employee.id, hire.manager_id)

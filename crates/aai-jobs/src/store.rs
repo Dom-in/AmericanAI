@@ -137,8 +137,8 @@ impl JobLibrary {
     }
 
     /// Create a custom profile that records where it came from in
-    /// `cloned_from` (for example `package:<id>@<version>:<path>` for an
-    /// agent added from a marketplace package).
+    /// `cloned_from` (a [`crate::PackageSource`] for an agent added from a
+    /// marketplace package).
     pub async fn create_with_origin(
         &self,
         actor: &Actor,
@@ -150,6 +150,8 @@ impl JobLibrary {
 
     /// Copy a built-in or custom profile into a new custom one. Without a
     /// title the copy is called "<title> (copy)", "<title> (copy 2)", ...
+    /// A copy of a package agent's profile still carries the package's text,
+    /// so it keeps the package as its origin.
     pub async fn clone_profile(
         &self,
         actor: &Actor,
@@ -163,7 +165,11 @@ impl JobLibrary {
             Some(t) => t.to_string(),
             None => self.free_copy_title(&source.spec.title).await?,
         };
-        self.insert(actor, spec, Some(source.id)).await
+        let origin = source
+            .cloned_from
+            .filter(|o| o.starts_with(crate::hiring::PACKAGE_SOURCE_PREFIX))
+            .unwrap_or(source.id);
+        self.insert(actor, spec, Some(origin)).await
     }
 
     async fn free_copy_title(&self, base: &str) -> JobsResult<String> {
