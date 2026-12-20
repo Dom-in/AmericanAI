@@ -15,11 +15,11 @@ export function sinceWhen(since: IsoDateTime, now: Date): string {
   return formatDate(then, { year, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-/** "Waiting since 14:05 (3 h ago)". After a week the date alone says it. */
-export function waitingText(since: IsoDateTime, now: Date): string {
+/** "Waiting since 14:05 (3 h ago)". After a week the date alone says it, as does `short`. */
+export function waitingText(since: IsoDateTime, now: Date, short = false): string {
   const when = sinceWhen(since, now);
   const waited = now.getTime() - new Date(since).getTime();
-  if (!(waited >= 0 && waited < 7 * 86_400_000)) return t("staleApprovals.since", { when });
+  if (short || !(waited >= 0 && waited < 7 * 86_400_000)) return t("staleApprovals.since", { when });
   return t("staleApprovals.sinceAgo", { when, ago: formatRelative(since, now) });
 }
 

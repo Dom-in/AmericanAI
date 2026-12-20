@@ -8,6 +8,9 @@ import { isLongWait, sinceWhen, waitingText } from "./waiting";
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute);
 const iso = (d: Date) => d.toISOString();
 
+// Every language is its own chunk; load them before the tests, not on a test's clock.
+await Promise.all(LOCALES.map((l) => loadLocale(l.code)));
+
 afterEach(() => setLocale("en"));
 
 describe("waiting since", () => {
@@ -15,6 +18,10 @@ describe("waiting since", () => {
 
   it("shows the time today and how long that is", () => {
     expect(waitingText(iso(at(20, 12)), now)).toMatch(/^Waiting since 12:00\sPM \(3 h ago\)$/);
+  });
+
+  it("leaves the age out in the short form", () => {
+    expect(waitingText(iso(at(20, 12)), now, true)).toMatch(/^Waiting since 12:00\sPM$/);
   });
 
   it("adds the day when it was not today, and drops the age after a week", () => {
@@ -43,7 +50,6 @@ describe("waiting since", () => {
 
   it("reads in every language", async () => {
     for (const { code } of LOCALES) {
-      await loadLocale(code);
       await setLocale(code);
       const text = waitingText(iso(at(20, 12)), now);
       expect(text, code).not.toContain("staleApprovals");
