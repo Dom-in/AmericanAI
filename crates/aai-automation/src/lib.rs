@@ -22,6 +22,7 @@
 //! | [`webhook`] | Tokens, HMAC verification, [`WebhookResult`] |
 //! | [`service`] | [`AutomationService`]: CRUD, triggers, durable execution, scheduler |
 //! | [`templates`] | Starter workflows as data |
+//! | [`cost_check`] | The owner's per-run cost limit and the estimate it is checked against |
 //! | [`precheck`] | Cheap, model-free checks that decide whether a run's steps run at all |
 //! | [`health`] | Failure streaks, incidents, the health summary |
 //! | [`clock`] | Injectable time |
@@ -58,6 +59,7 @@
 pub mod action;
 pub mod clock;
 pub mod condition;
+pub mod cost_check;
 pub mod cron;
 pub mod error;
 mod gate_store;
@@ -83,6 +85,7 @@ pub use action::{
 pub use chrono_tz::Tz;
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use condition::{Condition, ConditionError, Expr};
+pub use cost_check::{NoCostEstimate, RunCostEstimate};
 pub use error::{AutomationError, AutomationResult};
 pub use health::{
     AutomationHealth, CheckHealth, CheckOutcome, CompanyModelRuns, FailureRecord, HealthStatus,

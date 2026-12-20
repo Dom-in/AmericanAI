@@ -502,6 +502,8 @@ pub fn run() {
             commands::automations::automation_acknowledge_incident,
             commands::automations::automation_company_model_cap,
             commands::automations::automation_company_model_cap_set,
+            commands::automations::schedule_calendar,
+            commands::automations::automation_cost_limit_set,
             commands::skill_proposals::skill_proposals_list,
             commands::skill_proposals::skill_proposal_get,
             commands::skill_proposals::skill_proposal_edit,

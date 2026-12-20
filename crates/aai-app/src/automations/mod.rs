@@ -11,11 +11,13 @@
 //! like a held tool call). An automation acts as the system, never as the
 //! owner, and cannot approve anything itself.
 
+pub mod calendar;
 mod hooks;
 pub mod templates;
 mod wiring;
 
 pub use aai_automation::hooks::{HookAction, HookSpec, OwnerEvent};
+pub(crate) use calendar::RunCostFromHistory;
 pub(crate) use hooks::{HookActions, LateEngine, hook_catalog};
 pub(crate) use wiring::{AutomationSecrets, LateWorkStarter};
 
@@ -250,6 +252,36 @@ impl AppCore {
         outcome
     }
 
+    /// Set (`Some`) or remove (`None`) the automation's "ask me when one run
+    /// would exceed $X" limit. Authorised and audited like switching it on
+    /// or off. A run above the limit waits for the owner; nothing here
+    /// approves anything.
+    pub async fn automation_cost_limit_set(
+        &self,
+        actor: &Actor,
+        id: WorkflowId,
+        limit_usd: Option<f64>,
+    ) -> CoreResult<Option<f64>> {
+        let wf = self.automation.get(id).await?;
+        let company = wf.spec.company;
+        self.security
+            .require_and_record(
+                actor,
+                automation_action(company),
+                &automation_resource(company),
+                json!({ "automation": "cost_limit", "workflow_id": id.to_string(), "limit_usd": limit_usd }),
+            )
+            .await?;
+        let outcome = self
+            .automation
+            .set_cost_limit(id, limit_usd)
+            .await
+            .map_err(CoreError::from);
+        self.audit_automation_failure(actor, company, "cost_limit", &outcome)
+            .await;
+        outcome
+    }
+
     /// Delete an automation and its definition history. Its past runs stay
     /// in the run history; the tasks and messages it created are not touched.
     pub async fn automation_delete(&self, actor: &Actor, id: WorkflowId) -> CoreResult<()> {
@@ -394,7 +426,12 @@ impl AppCore {
             id: run_id.to_string(),
             company: pending.run.company,
             risk: step_risk(&detail, &pending.step_id),
-            requires: ApproverRequirement::ByRisk,
+            // The owner's cost limit is decided by the owner alone.
+            requires: if pending.approval.source == aai_automation::ApprovalSource::Cost {
+                ApproverRequirement::Owner
+            } else {
+                ApproverRequirement::ByRisk
+            },
             requested_by: None,
             summary: format!("{}: {}", pending.workflow_name, pending.approval.prompt),
         };

@@ -1,0 +1,164 @@
+/* Schedule calendar: day, week and month views. Design tokens only. */
+.cal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.cal-note {
+  margin: 0 0 var(--s3);
+}
+
+/* Day and week: one column per day. */
+.cal-agenda {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.cal-agenda-day {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cal-col {
+  min-block-size: calc(var(--s12) * 3);
+  max-block-size: calc(var(--s12) * 9);
+  overflow-y: auto;
+  padding: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.cal-col-head {
+  margin: 0 0 var(--s2);
+  font-size: var(--t-13);
+  font-weight: var(--w-strong);
+  color: var(--text-muted);
+}
+.cal-empty {
+  margin: 0;
+  font-size: var(--t-12);
+}
+
+/* Month: a seven-column grid, Monday first. */
+.cal-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--s1);
+}
+.cal-month-wd {
+  padding: var(--s1) var(--s2);
+  font-size: var(--t-12);
+  color: var(--text-faint);
+}
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-block-size: calc(var(--s12) * 2);
+  padding: var(--s1h);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.cal-cell-blank {
+  background: transparent;
+  border-color: transparent;
+}
+.cal-cell-day {
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+  color: var(--text-muted);
+}
+.cal-more {
+  font-size: var(--t-12);
+}
+
+.is-past {
+  opacity: 0.6;
+}
+.is-today {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.is-today .cal-col-head,
+.is-today .cal-cell-day {
+  color: var(--accent-text);
+}
+
+/* One fire time. The left edge carries the schedule's colour. */
+.cal-chips {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-chip {
+  display: flex;
+  gap: var(--s1);
+  align-items: baseline;
+  min-inline-size: 0;
+  padding: var(--s0) var(--s1h);
+  border-inline-start: var(--s1) solid var(--cal-hue, var(--accent));
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  font-size: var(--t-12);
+}
+.cal-chip time {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.cal-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-chip-wake {
+  border-inline-start-style: dashed;
+}
+
+.cal-hue-0 { --cal-hue: var(--tile-0); }
+.cal-hue-1 { --cal-hue: var(--tile-1); }
+.cal-hue-2 { --cal-hue: var(--tile-2); }
+.cal-hue-3 { --cal-hue: var(--tile-3); }
+.cal-hue-4 { --cal-hue: var(--tile-4); }
+.cal-hue-5 { --cal-hue: var(--tile-5); }
+
+/* Schedule list. */
+.cal-swatch {
+  display: inline-block;
+  inline-size: var(--s2);
+  block-size: var(--s2);
+  margin-inline-end: var(--s1h);
+  border-radius: var(--r-full);
+  background: var(--cal-hue, var(--accent));
+}
+.cal-limit {
+  display: grid;
+  gap: var(--s1);
+  justify-items: start;
+  font-size: var(--t-12);
+  min-inline-size: calc(var(--s12) * 5);
+}
+.cal-limit-row {
+  display: flex;
+  gap: var(--s2);
+}
+.cal-limit-input {
+  inline-size: calc(var(--s12) * 2);
+}
+
+@media (max-width: 900px) {
+  .cal-agenda {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cal-col {
+    min-block-size: 0;
+  }
+}
+
+.automations-tabs {
+  margin-block-end: var(--s3);
+}

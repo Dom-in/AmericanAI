@@ -15,6 +15,7 @@ use crate::resources::usage::{
     self, ErrorBreakdown, UsageFigures, UsageGroup, UsagePoint, UsageRow,
 };
 use crate::resources::{self, AccountResources, ModelQuality, SwitchSummary};
+use crate::schedule_cost::{self, RunCost};
 use crate::stats::Distribution;
 use crate::task_cost::{self, TaskHistory, TaskSpend};
 use crate::workforce::{self, WorkforceGroup, WorkforceRow};
@@ -68,6 +69,18 @@ impl AnalyticsService {
         range: &TimeRange,
     ) -> AnalyticsResult<Overview> {
         overview::overview(self.pool(), company, range, self.now()).await
+    }
+
+    // ---- Schedule cost ----------------------------------------------------
+
+    /// What the newest `limit` finished runs of an automation recorded,
+    /// newest first: the basis of its monthly cost range.
+    pub async fn automation_run_costs(
+        &self,
+        workflow: uuid::Uuid,
+        limit: u32,
+    ) -> AnalyticsResult<Vec<RunCost>> {
+        schedule_cost::run_costs(self.pool(), workflow, limit).await
     }
 
     // ---- Task cost --------------------------------------------------------

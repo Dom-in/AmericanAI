@@ -70,7 +70,8 @@ export interface ApprovalDecisionRecord {
 }
 
 export interface ApprovalState {
-  source: "gate" | "risk" | "action";
+  /** `cost`: the owner's per-run cost limit; only the owner decides it. */
+  source: "gate" | "risk" | "action" | "cost";
   reference: string | null;
   prompt: string;
   requested_at: IsoDateTime;
@@ -157,6 +158,45 @@ export interface RunNowOutcome {
   skipped: string | null;
 }
 
+/** `aai_analytics::schedule_cost::ScheduleEstimate`: a monthly range from past runs. */
+export interface ScheduleEstimate {
+  runs: number;
+  runs_left_out: number;
+  per_run_low_usd: number;
+  per_run_high_usd: number;
+  /** Scheduled runs in the next 30 days. */
+  runs_per_month: number;
+  monthly_low_usd: number;
+  monthly_high_usd: number;
+}
+
+/** Why a schedule shows "No estimate yet". */
+export type NoEstimate = "no_past_runs" | "no_priced_runs" | "not_recorded" | "unreadable";
+
+export type CalendarSource = { kind: "automation"; workflow_id: WorkflowId } | { kind: "wake_timer"; employee_id: Uuid; interval_minutes: number };
+
+/** `aai_app::automations::calendar::CalendarSchedule`. */
+export interface CalendarSchedule {
+  source: CalendarSource;
+  name: string;
+  company_id: CompanyId | null;
+  company_name: string | null;
+  schedule: string;
+  /** Fire times in the asked range, from now on. */
+  occurrences: IsoDateTime[];
+  /** More fire times fall in the range than were listed. */
+  truncated: boolean;
+  estimate: ScheduleEstimate | null;
+  no_estimate: NoEstimate | null;
+  cost_limit_usd: number | null;
+}
+
+export interface ScheduleCalendar {
+  from: IsoDateTime;
+  to: IsoDateTime;
+  schedules: CalendarSchedule[];
+}
+
 export const automationsApi = {
   templates: () => call<AutomationTemplate[]>("automation_templates"),
   list: (companyId: CompanyId | null) => call<AutomationView[]>("automations_list", { companyId }),
@@ -172,4 +212,8 @@ export const automationsApi = {
   decide: (id: WorkflowRunId, approve: boolean, note: string | null) => call<WorkflowRun>("automation_decide", { id, approve, note }),
   cancelRun: (id: WorkflowRunId) => call<WorkflowRun>("automation_cancel_run", { id }),
   resolve: (id: WorkflowRunId, retry: boolean) => call<WorkflowRun>("automation_resolve", { id, retry }),
+  /** Fire times in `(from, to]` (at most 62 days) of every schedule and wake timer. */
+  calendar: (from: IsoDateTime, to: IsoDateTime) => call<ScheduleCalendar>("schedule_calendar", { from, to }),
+  /** "Ask me when one run would exceed $X"; `null` removes it. */
+  setCostLimit: (id: WorkflowId, limitUsd: number | null) => call<number | null>("automation_cost_limit_set", { id, limitUsd }),
 } as const;

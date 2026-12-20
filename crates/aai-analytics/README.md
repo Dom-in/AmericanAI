@@ -56,6 +56,8 @@ migration changes one of these, that is where it shows.
 | `tool_audit` | `at`, `employee_id`, `outcome`, `duration_ms` | tool calls by outcome |
 | `tool_approvals` | `company_id`, `status` | pending approvals |
 | `handovers` | `run_id`, `employee_id`, `report` (JSON: `reason.type`), `at` | handover counts and outcomes |
+| `automation_runs` | `id`, `workflow_id`, `status`, `finished_at` | an automation's newest finished runs (schedule cost) |
+| `automation_step_runs` | `run_id`, `output` (JSON: `task_id`) | the tasks a run created or worked on (schedule cost) |
 
 Event kinds and payload fields read from `events`:
 

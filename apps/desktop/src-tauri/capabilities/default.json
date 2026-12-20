@@ -356,6 +356,8 @@
     "allow-automation-acknowledge-incident",
     "allow-automation-company-model-cap",
     "allow-automation-company-model-cap-set",
+    "allow-schedule-calendar",
+    "allow-automation-cost-limit-set",
     "allow-skill-proposals-list",
     "allow-skill-proposal-get",
     "allow-skill-proposal-edit",

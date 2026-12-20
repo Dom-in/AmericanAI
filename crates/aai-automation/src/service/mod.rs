@@ -10,9 +10,11 @@
 //! * `engine.rs` — executing a run step by step, durably; approvals; recovery;
 //! * `scheduler.rs` — `tick`, the background loop and the schedule calendar;
 //! * `webhook.rs` — the pure webhook request handler;
+//! * `cost.rs` — owners' per-run cost limits;
 //! * `gate.rs` — holds, pre-checks, daily model-run caps, health bookkeeping;
 //! * `health.rs` — the health API (summary, incidents, acknowledgement).
 
+mod cost;
 mod engine;
 mod gate;
 mod health;
@@ -29,6 +31,7 @@ pub use trigger::{EventDispatch, Signal, SkipReason, TriggerOutcome};
 
 use crate::action::{ActionCatalog, ActionExecutor, EmergencyStop, NoSecrets, SecretLookup};
 use crate::clock::{Clock, SystemClock};
+use crate::cost_check::{CostCheckStore, NoCostEstimate, RunCostEstimate};
 use crate::error::{AutomationError, AutomationResult};
 use crate::gate_store::GateStore;
 use crate::health_store::HealthStore;
@@ -125,6 +128,8 @@ pub(crate) struct Inner {
     pub store: Store,
     pub health: HealthStore,
     pub gates: GateStore,
+    pub cost_checks: CostCheckStore,
+    pub cost_estimate: Arc<dyn RunCostEstimate>,
     pub probe: Arc<dyn CheckProbe>,
     pub bus: EventBus,
     pub catalog: ActionCatalog,
@@ -153,6 +158,7 @@ pub struct AutomationServiceBuilder {
     clock: Arc<dyn Clock>,
     estop: Arc<dyn EmergencyStop>,
     probe: Arc<dyn CheckProbe>,
+    cost_estimate: Arc<dyn RunCostEstimate>,
     config: EngineConfig,
 }
 
@@ -187,6 +193,14 @@ impl AutomationServiceBuilder {
         self
     }
 
+    /// What one run of an automation is expected to cost, for owners' per-run
+    /// cost limits. Without one, every run of an automation with a limit
+    /// waits for a person.
+    pub fn cost_estimate(mut self, estimate: Arc<dyn RunCostEstimate>) -> Self {
+        self.cost_estimate = estimate;
+        self
+    }
+
     pub fn config(mut self, config: EngineConfig) -> Self {
         self.config = config;
         self
@@ -199,6 +213,8 @@ impl AutomationServiceBuilder {
                 store: Store::new(self.db.pool().clone()),
                 health: HealthStore::new(self.db.pool().clone()),
                 gates: GateStore::new(self.db.pool().clone()),
+                cost_checks: CostCheckStore::new(self.db.pool().clone()),
+                cost_estimate: self.cost_estimate,
                 probe: self.probe,
                 db: self.db,
                 bus: self.bus,
@@ -239,6 +255,7 @@ impl AutomationService {
             clock: Arc::new(SystemClock),
             estop: Arc::new(AtomicBool::new(false)),
             probe: Arc::new(NoProbes),
+            cost_estimate: Arc::new(NoCostEstimate),
             config: EngineConfig::default(),
         }
     }
