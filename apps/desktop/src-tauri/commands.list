@@ -142,6 +142,8 @@ extension_grants
 extension_grant_set
 mcp_set_tool_approval
 skill_review
+skill_versions
+skill_version_restore
 skill_stage
 skill_marketplace
 skill_suggested_sources

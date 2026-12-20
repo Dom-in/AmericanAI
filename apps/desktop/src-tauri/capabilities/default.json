@@ -157,6 +157,8 @@
     "allow-extension-grant-set",
     "allow-mcp-set-tool-approval",
     "allow-skill-review",
+    "allow-skill-versions",
+    "allow-skill-version-restore",
     "allow-skill-stage",
     "allow-skill-marketplace",
     "allow-skill-suggested-sources",

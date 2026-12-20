@@ -6,6 +6,7 @@ import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleto
 import { extensionsApi, type SkillPackageView, type SkillReview } from "@/lib/api-extensions";
 import { queryKeys } from "@/lib/events";
 import { PACKAGE_STATUS, VERSION_STATE, permissionItems } from "@/lib/extensions";
+import { EarlierVersionsButton } from "@/features/skill-versions/EarlierVersions";
 import { useCompanies, useSkillPackages } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { SkillAssignments } from "./SkillAssignments";
@@ -119,6 +120,7 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
             ))}
           </div>
         )}
+        {!p.first_party && older.some((v) => v.state === "superseded") && <EarlierVersionsButton packageId={p.id} packageName={p.name} />}
         {older.length > 0 && (
           <p className="faint">
             {t("extensions.otherVersions")}{" "}
