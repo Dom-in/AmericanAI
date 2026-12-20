@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-notes"
+description = "Enables the run_notes command without any pre-configured scope."
+commands.allow = ["run_notes"]
+
+[[permission]]
+identifier = "deny-run-notes"
+description = "Denies the run_notes command without any pre-configured scope."
+commands.deny = ["run_notes"]

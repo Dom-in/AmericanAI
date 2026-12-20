@@ -1,5 +1,5 @@
 //! SQL for pre-check state, the model-run ledger and per-company caps
-//! (migration `0037_automation_health.sql`).
+//! (migrations `0037_automation_health.sql`, `0094_automation_retries.sql`).
 //!
 //! Statements are constants; values travel as bind parameters. Read-then-write
 //! sequences (backoff, cap admission) run in `BEGIN IMMEDIATE` transactions.
@@ -32,10 +32,17 @@ const COMMIT_CURSOR: &str = "INSERT INTO automation_check_state (workflow_id, cu
      ON CONFLICT(workflow_id) DO UPDATE SET cursor = excluded.cursor, cursor_checked_at = excluded.cursor_checked_at, updated_at = excluded.updated_at
      WHERE automation_check_state.cursor_checked_at IS NULL OR automation_check_state.cursor_checked_at <= excluded.cursor_checked_at";
 const LEDGER_HAS: &str = "SELECT 1 FROM automation_model_runs WHERE run_id = ?";
+/// Runs and automatic retries together: a retry may spend as much as a run.
 const LEDGER_COUNT_WORKFLOW: &str =
-    "SELECT COUNT(*) FROM automation_model_runs WHERE workflow_id = ? AND started_at >= ?";
+    "SELECT (SELECT COUNT(*) FROM automation_model_runs WHERE workflow_id = ?1 AND started_at >= ?2)
+          + (SELECT COUNT(*) FROM automation_model_retries WHERE workflow_id = ?1 AND started_at >= ?2)";
 const LEDGER_COUNT_COMPANY: &str =
-    "SELECT COUNT(*) FROM automation_model_runs WHERE company_id = ? AND started_at >= ?";
+    "SELECT (SELECT COUNT(*) FROM automation_model_runs WHERE company_id = ?1 AND started_at >= ?2)
+          + (SELECT COUNT(*) FROM automation_model_retries WHERE company_id = ?1 AND started_at >= ?2)";
+const RETRY_HAS: &str =
+    "SELECT 1 FROM automation_model_retries WHERE run_id = ? AND step_id = ? AND attempt = ?";
+const RETRY_INSERT: &str = "INSERT INTO automation_model_retries (run_id, step_id, attempt, workflow_id, company_id, started_at) VALUES (?, ?, ?, ?, ?, ?)";
+const RETRIES_OF_RUN: &str = "SELECT COUNT(*) FROM automation_model_retries WHERE run_id = ?";
 const LEDGER_INSERT: &str = "INSERT INTO automation_model_runs (run_id, workflow_id, company_id, started_at) VALUES (?, ?, ?, ?)";
 const COMPANY_CAP: &str =
     "SELECT max_model_runs_per_day FROM automation_company_limits WHERE company_id = ?";
@@ -68,6 +75,15 @@ pub(crate) enum ModelClaim {
         used: u32,
         limit: u32,
     },
+}
+
+/// What a claim is for.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum ClaimFor<'a> {
+    /// The run itself, once, before its first step.
+    Run,
+    /// One automatic retry of a step that may use a model.
+    Retry { step: &'a str, attempt: u32 },
 }
 
 /// Limits to enforce for one claim. `enforce: false` (a person started the
@@ -202,23 +218,26 @@ impl GateStore {
         Ok(())
     }
 
-    /// Count a model run, unless an enforced cap is already reached. The
+    /// Count a model run or retry, unless an enforced cap is already reached. The
     /// count and the insert are one `BEGIN IMMEDIATE` transaction, so two
     /// runs cannot both take the last slot.
     pub async fn claim_model_run(
         &self,
         run: WorkflowRunId,
+        what: ClaimFor<'_>,
         wf: WorkflowId,
         limits: &ClaimLimits,
         at: DateTime<Utc>,
     ) -> AutomationResult<ModelClaim> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        if sqlx::query(LEDGER_HAS)
-            .bind(run.to_string())
-            .fetch_optional(&mut *tx)
-            .await?
-            .is_some()
-        {
+        let counted = match what {
+            ClaimFor::Run => sqlx::query(LEDGER_HAS).bind(run.to_string()),
+            ClaimFor::Retry { step, attempt } => sqlx::query(RETRY_HAS)
+                .bind(run.to_string())
+                .bind(step)
+                .bind(i64::from(attempt)),
+        };
+        if counted.fetch_optional(&mut *tx).await?.is_some() {
             tx.rollback().await?;
             return Ok(ModelClaim::AlreadyGranted);
         }
@@ -254,8 +273,14 @@ impl GateStore {
                 }
             }
         }
-        sqlx::query(LEDGER_INSERT)
-            .bind(run.to_string())
+        let insert = match what {
+            ClaimFor::Run => sqlx::query(LEDGER_INSERT).bind(run.to_string()),
+            ClaimFor::Retry { step, attempt } => sqlx::query(RETRY_INSERT)
+                .bind(run.to_string())
+                .bind(step)
+                .bind(i64::from(attempt)),
+        };
+        insert
             .bind(wf.to_string())
             .bind(limits.company.map(|(c, _)| c.to_string()))
             .bind(ts(at))
@@ -263,6 +288,15 @@ impl GateStore {
             .await?;
         tx.commit().await?;
         Ok(ModelClaim::Granted)
+    }
+
+    /// Automatic retries of model steps counted for one run.
+    pub async fn model_retries_of_run(&self, run: WorkflowRunId) -> AutomationResult<u32> {
+        let n: i64 = sqlx::query_scalar(RETRIES_OF_RUN)
+            .bind(run.to_string())
+            .fetch_one(&self.pool)
+            .await?;
+        Ok(small(n))
     }
 
     pub async fn model_runs_of_workflow(

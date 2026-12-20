@@ -6,6 +6,7 @@
 //! filters and ranks it. That keeps the decision logic deterministic, cheap to
 //! test exhaustively, and reusable for "why this model?" explanations.
 
+mod chatgpt_plan;
 mod rules;
 mod types;
 
@@ -57,6 +58,7 @@ pub fn select_candidates(
         .map(|s| ((s.account_id, s.model_id.as_str()), s))
         .collect();
 
+    let barred = chatgpt_plan::barred_accounts(&request.preferences, &snapshot.accounts);
     let mut fit_cache: HashMap<u32, bool> = HashMap::new();
     let mut eligible: Vec<Eligible<'_>> = Vec::new();
     let mut exclusions: Vec<Exclusion> = Vec::new();
@@ -76,7 +78,11 @@ pub fn select_candidates(
             account,
             model,
             &mut can_fit,
-        ) {
+        )
+        .and_then(|fits| match barred.contains(&model.account_id) {
+            true => Err(ExclusionReason::NeedsOwnerChoice),
+            false => Ok(fits),
+        }) {
             Ok(needs_context_fitting) => {
                 // `check` only succeeds when the account exists.
                 let Some(account) = account else { continue };

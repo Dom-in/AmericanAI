@@ -80,6 +80,17 @@ pub struct RunState {
     /// The loop breaker's memory of recent calls (see `LoopGuardConfig`).
     #[serde(default)]
     pub loop_guard: LoopGuardState,
+    /// The owner asked for the older messages to be condensed ("Compact
+    /// now"): how far. The stored transcript keeps them all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compaction: Option<CompactionMark>,
+}
+
+/// Transcript messages before `messages` are sent to the model as a summary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompactionMark {
+    pub messages: u32,
+    pub at: DateTime<Utc>,
 }
 
 /// What the runtime recorded when it stopped a run.

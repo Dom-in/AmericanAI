@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-notes"
+description = "Enables the task_notes command without any pre-configured scope."
+commands.allow = ["task_notes"]
+
+[[permission]]
+identifier = "deny-task-notes"
+description = "Denies the task_notes command without any pre-configured scope."
+commands.deny = ["task_notes"]

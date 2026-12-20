@@ -8,6 +8,7 @@ import { toAppError } from "@/lib/api";
 import type { SimpleStarted, SimpleStartRequest, StartModel } from "@/lib/api-simple-start";
 import { failureCopy } from "@/lib/failures";
 import { t } from "@/lib/i18n";
+import type { StartOption } from "./flow";
 import type { Chosen, Problem } from "./types";
 
 /** The part of the backend used here (tests pass fakes). */
@@ -63,13 +64,13 @@ export const connectKey = (b: StartBackend, service: ProviderDescriptor, key: st
   connect(b, { provider: service.kind, display_name: service.name.replace(/\s*\(.*\)$/, ""), api_key: key.trim() }, service.name, "more_ways");
 
 /** The built-in test provider; an earlier one is used again. */
-export async function connectDemo(b: StartBackend, models: readonly StartModel[], name: string): Promise<Outcome<Chosen>> {
+export async function connectDemo(b: StartBackend, models: readonly StartOption[], name: string): Promise<Outcome<Chosen>> {
   const there = models.find((m) => m.cost === "test_only");
   if (there) return ok({ accountId: there.account_id, modelId: there.model_id });
   return connect(b, { provider: "mock", display_name: name }, name, "retry");
 }
 
-/** "Start": create the company, the employee and an empty chat. */
+/** "Start": create the company and the employee. */
 export async function begin(b: StartBackend, request: SimpleStartRequest): Promise<Outcome<SimpleStarted>> {
   try {
     return ok(await b.begin(request));

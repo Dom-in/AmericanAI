@@ -55,6 +55,8 @@ export const queryKeys = {
   // Projects are made of tasks: they live under the tasks prefix, so every task change refreshes them.
   projectList: (companyId: string) => ["tasks", "projects", companyId] as const,
   projectDetail: (id: string) => ["tasks", "project", id] as const,
+  // Goals count the tasks working towards them, so they refresh with them too.
+  companyGoals: (companyId: string) => ["tasks", "goals", companyId] as const,
   // Planning sessions turn into projects and tasks; they refresh with them.
   planningSessions: (companyId: string) => ["tasks", "planning", companyId] as const,
   planningSession: (id: string) => ["tasks", "planning-session", id] as const,

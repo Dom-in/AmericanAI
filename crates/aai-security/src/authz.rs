@@ -70,6 +70,8 @@ pub enum Action {
     /// Read and write in the owner's conversation with an AI employee.
     /// A message is never an approval and never a grant.
     EmployeeMessage,
+    /// Condense the older messages a run sends to its model.
+    RunCompact,
     // Approval requests raised by AI employees.
     ApprovalView,
     ApprovalReject,
@@ -111,7 +113,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 48] = [
+    pub const ALL: [Action; 49] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
@@ -134,6 +136,7 @@ impl Action {
         Action::FilesRestore,
         Action::RunNote,
         Action::EmployeeMessage,
+        Action::RunCompact,
         Action::ApprovalView,
         Action::ApprovalReject,
         Action::ApproveLow,

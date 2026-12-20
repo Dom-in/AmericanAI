@@ -19,6 +19,10 @@
 //! progress hold budget with [`BudgetGate::reserve`] and release it with
 //! [`BudgetGate::settle`].
 //!
+//! On top of the caps, a company can set an amount at which each task stops
+//! and asks the owner once ([`BudgetGate::set_check_in_amount`]); off by
+//! default.
+//!
 //! When unattended work is warned or stopped, an [`Incident`] is recorded
 //! once per cap and period. A person resolves it (raise and resume, keep
 //! paused, dismiss). Every budget change takes an `aai_security::Actor` and
@@ -30,6 +34,7 @@
 
 mod admin;
 mod authority;
+mod check_in;
 mod error;
 mod evaluate;
 mod gate;
@@ -42,6 +47,7 @@ mod spend;
 mod store;
 
 pub use admin::{CapChange, CapRemoval, Resolved};
+pub use check_in::{CheckInAnswer, CheckInAnswered, SpendCheckIn};
 pub use error::{BudgetError, BudgetResult};
 pub use evaluate::WARN_PCT;
 pub use gate::{BudgetGate, Clock, MAX_RESERVATION_TTL_HOURS, ReserveRequest, Reserved};

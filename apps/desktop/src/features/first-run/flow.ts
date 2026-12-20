@@ -1,6 +1,7 @@
 /** The guided start's rules: steps, what is remembered, what is offered. Pure apart from local storage. */
 import type { LocalProbe, ProviderDescriptor } from "@/lib/api";
-import type { StartModel } from "@/lib/api-simple-start";
+import type { StartAi, StartModel } from "@/lib/api-simple-start";
+import type { VendorSignInView } from "@/lib/api-vendor-sign-in";
 import type { Chosen, Progress, Step } from "./types";
 
 export const STEPS: readonly Step[] = ["connect", "goal", "hire"];
@@ -59,10 +60,28 @@ export function clearProgress(): void {
   }
 }
 
+/** An AI an employee can answer with: a connected model, or the owner's own account in a vendor's app. */
+export interface StartOption extends Omit<StartModel, "cost"> {
+  cost: StartModel["cost"] | "plan";
+  ai: StartAi;
+}
+
+export const modelOption = (m: StartModel): StartOption => ({ ...m, ai: { kind: "model", account_id: m.account_id, model_id: m.model_id } });
+
+/**
+ * The owner's own account as an option, once the app is added and signed in
+ * with it. An API key inside that app charges per use, so it does not count.
+ */
+export function accountOption(v: VendorSignInView | undefined, accountLabel: string): StartOption | null {
+  if (!v?.in_use || v.running || v.account?.state !== "signed_in") return null;
+  if (v.account.billing !== "plan" && v.account.billing !== "not_reported") return null;
+  return { account_id: `agent:${v.agent_id}`, account_name: accountLabel, provider: v.agent_id, provider_name: v.app, model_id: v.agent_id, display_name: v.account_name, cost: "plan", ai: { kind: "agent", agent_id: v.agent_id } };
+}
+
 /** The best model of each connected account, real AIs only, in the backend's order. */
-export function readyChoices(models: readonly StartModel[]): StartModel[] {
+export function readyChoices(models: readonly StartOption[]): StartOption[] {
   const seen = new Set<string>();
-  return models.filter((m) => m.cost !== "test_only" && !seen.has(m.account_id) && seen.add(m.account_id));
+  return models.filter((m) => m.cost !== "test_only" && m.cost !== "plan" && !seen.has(m.account_id) && seen.add(m.account_id));
 }
 
 /** Servers answering on this computer that are not connected yet. */
@@ -88,7 +107,7 @@ export function serviceOfKey(key: string): string | null {
   return null;
 }
 
-export function findPick(models: readonly StartModel[], pick: Chosen | null): StartModel | null {
+export function findPick(models: readonly StartOption[], pick: Chosen | null): StartOption | null {
   return models.find((m) => m.account_id === pick?.accountId && m.model_id === pick.modelId) ?? null;
 }
 

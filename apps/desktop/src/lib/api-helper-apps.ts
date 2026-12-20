@@ -1,0 +1,90 @@
+/**
+ * Helper apps: Claude Code, Codex CLI, Git (aai-projectkit helper; src-tauri
+ * commands/helper_apps.rs). Nothing is installed or updated without a click:
+ * `start` sends back the `consent` of the offer that was on screen, and the
+ * backend refuses anything else. Same mirroring rules as `api.ts`.
+ */
+import { call, type IsoDateTime } from "./api";
+
+export type HelperAppId = "claude-code" | "codex" | "git";
+export type HelperAction = "install" | "update";
+/** Who can install an update: a button here, the app itself, an administrator, or the way it was installed. */
+export type UpdateRoute = "here" | "itself" | "needs_admin" | "elsewhere";
+
+export interface InstalledApp {
+  /** Null when the version could not be read; `problem` says why. */
+  version: string | null;
+  path: string;
+  via: "winget" | "npm" | "publisher" | "user" | "all_users" | "other";
+  update_route: UpdateRoute;
+  problem: string | null;
+}
+
+/** serde `tag = "state"`. */
+export type UpdateState =
+  | { state: "unknown"; problem: string | null }
+  | { state: "up_to_date"; version: string; checked_at: IsoDateTime }
+  | { state: "available"; from: string; to: string; checked_at: IsoDateTime };
+
+export interface HelperOffer {
+  action: HelperAction;
+  command: string;
+  consent: string;
+}
+
+export type HelperFailure =
+  | "checksum_mismatch"
+  | "no_network"
+  | "in_use"
+  | "declined_in_installer"
+  | "blocked_by_policy"
+  | "restart_needed"
+  | "no_update_found"
+  | "timed_out"
+  | "not_working"
+  | "version_unchanged"
+  | "other";
+
+export type HelperJobState = "running" | "checking" | "done" | "failed" | "cancelled";
+
+export interface HelperJob {
+  id: string;
+  app_id: HelperAppId;
+  action: HelperAction;
+  state: HelperJobState;
+  version: string | null;
+  failure: HelperFailure | null;
+  details: string | null;
+  started_at: IsoDateTime;
+  finished_at: IsoDateTime | null;
+}
+
+export interface HelperApp {
+  id: HelperAppId;
+  name: string;
+  publisher: string;
+  package: string;
+  download_host: string;
+  official_url: string;
+  terms_url: string;
+  /** Extra packages that are not installed, because they need administrator rights. */
+  left_out: string[];
+  may_ask_admin: boolean;
+  winget_available: boolean;
+  installed: InstalledApp | null;
+  update: UpdateState;
+  /** What a click can do now; null when there is nothing to do here. */
+  offer: HelperOffer | null;
+  job: HelperJob | null;
+}
+
+export const helperAppsApi = {
+  /** Looks at this computer only. */
+  list: () => call<HelperApp[]>("helper_apps_list"),
+  /** Asks winget which versions are published. Installs nothing. */
+  check: () => call<HelperApp[]>("helper_apps_check"),
+  job: (appId: HelperAppId) => call<HelperJob | null>("helper_app_job", { appId }),
+  start: (appId: HelperAppId, offer: HelperOffer) => call<HelperJob>("helper_app_start", { appId, action: offer.action, consent: offer.consent }),
+  cancel: (jobId: string) => call<void>("helper_app_cancel", { jobId }),
+  openPage: (appId: HelperAppId, page: "official" | "terms") => call<void>("helper_app_open_page", { appId, page }),
+};

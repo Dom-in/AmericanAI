@@ -162,6 +162,18 @@ impl ExternalWork for ExtWork {
         );
         let wt = worktree_for(&company_git, task, run, &repo, &root).await?;
         let worktree = Worktree::open(&wt.path, &company_git.worktree_root(task.company)?)?;
+        // What the task is for, as the engine's employees are told (`GoalPreparer`).
+        let goal = match core
+            .goal_store()
+            .block_for_task(task.company, task.id)
+            .await
+        {
+            Ok(block) => block,
+            Err(e) => {
+                tracing::warn!(task = %task.id, error = %e, "could not read the task's company goal; continuing without it");
+                String::new()
+            }
+        };
         let outcome = core
             .ext_agents
             .run(
@@ -172,7 +184,9 @@ impl ExternalWork for ExtWork {
                     repository: repo.id.to_string(),
                     spec_id: agent.to_string(),
                     worktree,
-                    prompt: run.objective.clone(),
+                    prompt: format!("{}\n\n{goal}", run.objective)
+                        .trim_end()
+                        .to_string(),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(wt.base_commit.clone()),

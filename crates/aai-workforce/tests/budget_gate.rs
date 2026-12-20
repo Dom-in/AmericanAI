@@ -1,8 +1,8 @@
 //! The budget gate in front of agent runs: a run over a company's cap waits
 //! (and never reaches the model); a run under it works as before.
 
-use aai_budget::{BudgetGate, Limit, Money, Period, Scope};
-use aai_core::id::{AccountId, CompanyId, EmployeeId};
+use aai_budget::{BudgetGate, CheckInAnswer, Limit, Money, Period, Scope};
+use aai_core::id::{AccountId, CompanyId, EmployeeId, TaskId};
 use aai_core::{EventBus, EventKind};
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, OrgService, RoleKind};
@@ -16,6 +16,7 @@ use aai_workforce::*;
 use std::sync::Arc;
 
 struct World {
+    db: Db,
     bus: EventBus,
     engine: Engine,
     gate: BudgetGate,
@@ -104,6 +105,7 @@ async fn world_with(mock: MockProvider) -> World {
     let owner = authority.start_unlocked_session().await.unwrap().0.actor();
 
     World {
+        db,
         bus,
         engine,
         gate,
@@ -147,14 +149,49 @@ impl World {
             .unwrap();
     }
 
+    /// A task of the company that has already cost `usd`.
+    async fn task_with_spend(&self, usd: f64) -> TaskId {
+        let task = TaskId::new();
+        let now = aai_storage::ts(aai_core::now());
+        sqlx::query(
+            "INSERT INTO tasks (id, company_id, title, priority, status, created_at, updated_at)
+             VALUES (?, ?, 'Report', 'normal', 'in_progress', ?, ?)",
+        )
+        .bind(task.to_string())
+        .bind(self.company.to_string())
+        .bind(&now)
+        .bind(&now)
+        .execute(self.db.pool())
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO model_usage (id, at, account_id, model_id, task_id, purpose,
+                input_tokens, output_tokens, cost_usd, latency_ms, success)
+             VALUES (?, ?, ?, 'm', ?, 'test', 10, 10, ?, 1, 1)",
+        )
+        .bind(TaskId::new().to_string())
+        .bind(&now)
+        .bind(self.account.to_string())
+        .bind(task.to_string())
+        .bind(usd)
+        .execute(self.db.pool())
+        .await
+        .unwrap();
+        task
+    }
+
     async fn run(&self) -> Run {
+        self.run_for(None).await
+    }
+
+    async fn run_for(&self, task_id: Option<TaskId>) -> Run {
         self.mock.push(MockStep::Text("Done.".into()));
         let run = self
             .engine
             .start(StartRun {
                 employee_id: self.employee,
                 company_id: Some(self.company),
-                task_id: None,
+                task_id,
                 objective: "Write the summary".into(),
                 identity: AgentIdentity {
                     name: "Ada".into(),
@@ -251,6 +288,43 @@ async fn allowing_unpriced_usage_lets_the_run_through() {
 
     let run = w.run().await;
 
+    assert_eq!(run.status, AgentStatus::Completed);
+    assert_eq!(w.mock.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn a_task_past_the_check_in_amount_asks_once_and_goes_on_when_told() {
+    let w = world().await;
+    w.gate
+        .set_check_in_amount(w.company, Some(Money::usd_cents(100).unwrap()), &w.owner)
+        .await
+        .unwrap();
+    let task = w.task_with_spend(1.5).await;
+    let mut events = w.bus.subscribe();
+
+    let run = w.run_for(Some(task)).await;
+    assert_eq!(run.status, AgentStatus::WaitingForResources);
+    assert!(run.state.retry_at.is_none(), "only the owner can answer");
+    let reason = run.state.status_reason.clone().unwrap();
+    assert!(reason.contains("1.50 USD"), "{reason}");
+    // A retry before the answer asks nothing new and still calls no model.
+    let run = w.engine.run(run.id).await.unwrap().run;
+    assert_eq!(run.status, AgentStatus::WaitingForResources);
+    assert!(w.mock.requests().is_empty(), "the model must not be called");
+    let mut asked = 0;
+    while let Ok(e) = events.try_recv() {
+        if e.kind == EventKind::BudgetBlocked {
+            assert_eq!(e.payload["task_id"], task.to_string());
+            asked += 1;
+        }
+    }
+    assert_eq!(asked, 1, "the owner is told once");
+
+    w.gate
+        .answer_check_in(task, CheckInAnswer::KeepGoing, &w.owner)
+        .await
+        .unwrap();
+    let run = w.engine.run(run.id).await.unwrap().run;
     assert_eq!(run.status, AgentStatus::Completed);
     assert_eq!(w.mock.requests().len(), 1);
 }

@@ -91,4 +91,7 @@ export default {
   "fix.other_key": "Enter the key again",
   "fix.other_ai": "Choose another AI",
   "fix.more_ways": "See other ways",
+  "cost.plan": "Uses your own plan, within its limits. AmericanAI adds no charge.",
+  "hire.yourAccount": "your account",
+  "hire.allow": "With Start you let the {app} app write {name}'s answers in this chat. It gets no tools there.",
 };

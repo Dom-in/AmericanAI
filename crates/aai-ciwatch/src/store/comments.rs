@@ -36,7 +36,7 @@ pub struct CommentRow {
 }
 
 impl CiStore {
-    async fn stored_comment_settings(
+    pub(crate) async fn stored_comment_settings(
         &self,
         repo: RepositoryId,
     ) -> CiResult<Option<(bool, u32, Reviewers)>> {
@@ -61,26 +61,27 @@ impl CiStore {
             Some((enabled, max_fix_tasks, reviewers)) => CommentSettings {
                 enabled,
                 max_fix_tasks,
-                reviewers: reviewers.0.into_iter().map(|r| r.login).collect(),
+                // One without an id counts for nobody, so it is not shown as listed.
+                reviewers: reviewers
+                    .0
+                    .into_iter()
+                    .filter(|r| r.id.is_some())
+                    .map(|r| r.login)
+                    .collect(),
             },
             None => CommentSettings::default(),
         })
     }
 
-    /// Store checked settings. Only comments written from now on count for
-    /// logins that were not active before.
-    pub async fn set_comment_settings(
+    /// Store settings whose accounts were looked up.
+    pub(crate) async fn save_comment_settings(
         &self,
         repo: RepositoryId,
-        settings: CommentSettings,
+        enabled: bool,
+        max_fix_tasks: u32,
+        reviewers: &Reviewers,
         now: DateTime<Utc>,
     ) -> CiResult<()> {
-        let s = settings.checked()?;
-        let (was_enabled, _, before) =
-            self.stored_comment_settings(repo)
-                .await?
-                .unwrap_or((false, 0, Reviewers::default()));
-        let reviewers = before.updated(was_enabled, &s.reviewers, now);
         sqlx::query(
             "INSERT INTO pr_comment_settings (repository_id, enabled, max_fix_tasks, reviewers_json, updated_at)
              VALUES (?,?,?,?,?)
@@ -88,9 +89,9 @@ impl CiStore {
                reviewers_json=excluded.reviewers_json, updated_at=excluded.updated_at",
         )
         .bind(repo.to_string())
-        .bind(s.enabled)
-        .bind(i64::from(s.max_fix_tasks))
-        .bind(serde_json::to_string(&reviewers)?)
+        .bind(enabled)
+        .bind(i64::from(max_fix_tasks))
+        .bind(serde_json::to_string(reviewers)?)
         .bind(ts(now))
         .execute(self.pool())
         .await?;

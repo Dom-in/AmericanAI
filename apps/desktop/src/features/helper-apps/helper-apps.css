@@ -1,0 +1,85 @@
+/* Helper apps: the install card and the rows in Settings > Updates. Tokens only (pnpm lint:tokens). */
+
+.helper-app {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+}
+.helper-app p {
+  margin: 0;
+}
+.helper-app-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.helper-app-name {
+  margin: 0;
+}
+.helper-app-what {
+  color: var(--text-muted);
+}
+.helper-app-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  font-size: var(--t-13);
+}
+.helper-app-facts dt {
+  color: var(--text-muted);
+}
+.helper-app-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.helper-app-note {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  font-size: var(--t-13);
+}
+.helper-app-job {
+  display: grid;
+  gap: var(--s2);
+}
+.helper-app-details summary {
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  cursor: pointer;
+}
+.helper-app-details code {
+  display: block;
+  max-height: 30vh;
+  margin: var(--s2) 0;
+  padding: var(--s2);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-size: var(--t-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.helper-app-list {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.helper-app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+.helper-app-row-text {
+  min-width: 0;
+}

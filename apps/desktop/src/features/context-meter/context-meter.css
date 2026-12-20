@@ -1,0 +1,48 @@
+/* Context meter. Tokens only (pnpm lint:tokens). */
+
+.context-meter {
+  display: grid;
+  gap: var(--s3);
+}
+.context-meter p {
+  margin: 0;
+}
+.context-meter-list {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+}
+.context-meter-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr);
+  gap: var(--s3);
+  align-items: center;
+}
+.context-meter-row dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  gap: var(--s3);
+  align-items: center;
+  margin: 0;
+}
+.context-meter-row .num {
+  text-align: end;
+}
+.context-meter-track {
+  height: var(--s1h);
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--bg-sunken);
+}
+.context-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--accent);
+}
+.context-meter-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+}

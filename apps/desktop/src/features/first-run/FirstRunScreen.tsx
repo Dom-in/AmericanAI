@@ -3,12 +3,14 @@
  * while there is no company, and by `/welcome` for as long as there is none.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { AccountDialog } from "@/features/accounts/AccountDialog";
+import { drafts, withDraft } from "@/features/chat/stored";
 import { FreeKeyGuide } from "@/features/free-key-guide/FreeKeyGuide";
 import { api } from "@/lib/api";
 import { simpleStartApi } from "@/lib/api-simple-start";
+import { vendorSignInApi } from "@/lib/api-vendor-sign-in";
 import { setCurrentCompanyId } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
@@ -21,16 +23,17 @@ import type { AccountSlot } from "./ConnectStep";
 import { extrasBackend } from "./backend";
 import { presenceOffForNewInstall } from "./extras";
 import { FirstRun } from "./FirstRun";
-import { EMPTY_PROGRESS, hasProgress, loadProgress, saveProgress } from "./flow";
+import { EMPTY_PROGRESS, accountOption, hasProgress, loadProgress, modelOption, saveProgress } from "./flow";
 import { markFirstRunDone } from "./gate";
 import { appLocaleAdapter } from "./locale";
+import { OwnAccount } from "./OwnAccount";
 
 /**
- * Where the sign-in cards for the owner's own accounts go (Claude, ChatGPT).
- * A card belongs here only when an employee on that account can answer in the
- * chat; a sign-in that leads nowhere is worse than none.
+ * The vendor app whose account the owner can use. One belongs here only when an
+ * employee on it can answer in the chat (`CHAT_AGENT` in simple_start.rs); a
+ * sign-in that leads nowhere is worse than none.
  */
-const ACCOUNT_SLOTS: readonly AccountSlot[] = [];
+const OWN_ACCOUNT = "claude-code";
 
 const backend: StartBackend = {
   addAccount: api.accountAdd,
@@ -45,6 +48,11 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
   const catalog = useCatalog();
   const probes = useLocalProbes();
   const models = useQuery({ queryKey: [...queryKeys.models, "simple-start"], queryFn: simpleStartApi.models });
+  // The same entry as the sign-in card's, which asks again while a sign-in runs.
+  const own = useQuery({ queryKey: [...queryKeys.extAgents, "vendor-sign-in", OWN_ACCOUNT], queryFn: () => vendorSignInApi.get(OWN_ACCOUNT) });
+  const account = accountOption(own.data, t("firstRun.hire.yourAccount"));
+  const options = useMemo(() => (models.data ?? []).map(modelOption), [models.data]);
+  const slots: AccountSlot[] = own.isPending ? [] : [{ id: OWN_ACCOUNT, render: (use) => <OwnAccount agentId={OWN_ACCOUNT} title={own.data && !own.data.installed ? t("vendorSignIn.use", { account: own.data.account_name }) : null} option={account} onUse={use} /> }];
   const [overlay, setOverlay] = useState<"free-key" | "account" | null>(null);
 
   const checked = useRef(false);
@@ -93,21 +101,22 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
       <FirstRun
         backend={backend}
         locale={appLocaleAdapter()}
-        accounts={ACCOUNT_SLOTS}
-        models={models.data ?? []}
+        accounts={slots}
+        models={account ? [account, ...options] : options}
         probes={probes.data ?? []}
-        looking={probes.isFetching}
+        looking={probes.isFetching || own.isPending}
         catalog={catalog.data ?? []}
         onRefresh={refresh}
         onFreeKey={() => setOverlay("free-key")}
         onOther={() => setOverlay("account")}
         onStarted={(made, who) => {
-          for (const key of [queryKeys.companies, queryKeys.org, queryKeys.staffing, queryKeys.conversationList]) void client.invalidateQueries({ queryKey: key });
+          for (const key of [queryKeys.companies, queryKeys.org, queryKeys.staffing, queryKeys.teamChatList]) void client.invalidateQueries({ queryKey: key });
           setCurrentCompanyId(made.company_id);
           // The checklist would ask for the same things again; Settings still has it.
           setOnboardingDismissed(true);
-          saveStarter({ conversationId: made.conversation_id, employee: who.name, title: who.title, goal: who.goal });
-          leave(`/workspace/${made.conversation_id}`);
+          saveStarter({ employeeId: made.employee_id, employee: who.name, title: who.title, goal: who.goal, demo: who.demo });
+          drafts.set((all) => withDraft(all, made.employee_id, who.goal));
+          leave(`/chat/${made.employee_id}`);
         }}
         onSkip={() => leave("/")}
       />

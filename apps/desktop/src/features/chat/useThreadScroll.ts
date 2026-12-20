@@ -12,7 +12,7 @@ export function useThreadScroll(firstKey: string | undefined, contentKey: unknow
   const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const [away, setAway] = useState(false);
-  /** The oldest message before an update, and where it stood. */
+  /** The first message in view, and where it stands. Changes above it must not move it. */
   const anchor = useRef<{ key: string; top: number } | null>(null);
 
   const toEnd = useCallback((smooth = false) => {
@@ -20,14 +20,41 @@ export function useThreadScroll(firstKey: string | undefined, contentKey: unknow
     if (!el) return;
     stick.current = true;
     setAway(false);
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+    // Only a short way is glided. Rows far off screen get their real height as they come into
+    // view, which would leave a long glide short of the end.
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 1.5 * el.clientHeight;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth && near && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
   }, []);
 
   const remember = useCallback(() => {
     const el = scroller.current;
-    const row = firstKey && el?.querySelector<HTMLElement>(`[data-key="${CSS.escape(firstKey)}"]`);
-    anchor.current = el && row ? { key: firstKey, top: row.getBoundingClientRect().top - el.getBoundingClientRect().top } : null;
-  }, [firstKey]);
+    if (!el) return;
+    const rows = el.querySelectorAll<HTMLElement>("[data-key]");
+    const edge = el.getBoundingClientRect().top;
+    let from = 0;
+    let to = rows.length;
+    while (from < to) {
+      const mid = (from + to) >> 1;
+      if (rows[mid]!.getBoundingClientRect().bottom <= edge) from = mid + 1;
+      else to = mid;
+    }
+    const row = rows[from];
+    anchor.current = row ? { key: row.dataset.key!, top: row.getBoundingClientRect().top - edge } : null;
+  }, []);
+
+  /** At the end: stay there. Elsewhere: keep the message in view where it was. */
+  const hold = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    if (stick.current) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    const row = anchor.current && el.querySelector<HTMLElement>(`[data-key="${CSS.escape(anchor.current.key)}"]`);
+    if (!row) return;
+    const moved = row.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.current!.top;
+    if (Math.abs(moved) >= 1) el.scrollTop += moved;
+  }, []);
 
   const onScroll = useCallback(() => {
     const el = scroller.current;
@@ -38,29 +65,21 @@ export function useThreadScroll(firstKey: string | undefined, contentKey: unknow
   }, [remember]);
 
   useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    if (stick.current) {
-      el.scrollTop = el.scrollHeight;
-    } else if (anchor.current && anchor.current.key !== firstKey) {
-      const row = el.querySelector<HTMLElement>(`[data-key="${CSS.escape(anchor.current.key)}"]`);
-      if (row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.current.top;
-    }
+    hold();
     remember();
-  }, [firstKey, contentKey, remember]);
+  }, [firstKey, contentKey, hold, remember]);
 
-  // Late growth (Markdown arriving, a card unfolding, the message box getting taller) keeps the end in view.
+  // Late changes of height: Markdown arriving, a card unfolding, the message box getting
+  // taller, and rows above that get their real height when they are first drawn.
   useLayoutEffect(() => {
     const el = scroller.current;
     const inner = content.current;
     if (!el || !inner || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (stick.current) el.scrollTop = el.scrollHeight;
-    });
+    const observer = new ResizeObserver(hold);
     observer.observe(inner);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [hold]);
 
   return { scroller: scroller as RefObject<HTMLDivElement>, content: content as RefObject<HTMLDivElement>, away, atEnd: !away, onScroll, toEnd };
 }
