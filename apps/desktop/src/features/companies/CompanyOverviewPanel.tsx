@@ -13,6 +13,7 @@ import { useCompanyOverview } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
 import { BossProposalsPanel } from "./BossProposalsPanel";
+import { HandbookPanel } from "./HandbookPanel";
 import { TaskBriefRow } from "./TaskBriefRow";
 
 export function CompanyOverviewPanel({ company, onEdit }: { company: Company; onEdit: () => void }) {
@@ -127,6 +128,8 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
           )}
         </>
       )}
+
+      <HandbookPanel company={company} />
 
       <BossProposalsPanel companyId={company.id} />
       <CompanyPausePanel company={company} />

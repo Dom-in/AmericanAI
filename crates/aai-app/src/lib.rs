@@ -19,6 +19,7 @@ pub mod conversations;
 pub mod extensions;
 mod grant_check;
 pub mod grant_choices;
+pub mod handbook;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
@@ -551,30 +552,42 @@ impl AppCore {
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
             // lessons, then its tool grants, and, when its task has a worktree,
-            // the repository's AGENTS.md and similar files as fenced notes; when
+            // the repository's AGENTS.md and similar files as fenced notes, and
+            // first of all its company's handbook (the owner's standing
+            // instructions, which grant nothing); when
             // a run ends, its run report is attached to the task and the final
             // state of the files it snapshotted is recorded.
             .with_preparer(Arc::new(undo_hooks::UndoFinish::new(
                 Arc::new(run_report_hooks::RunReportHooks::new(
                     Arc::new(
-                        ProjectNotesPreparer::new(
-                            // Lookups only: the registry of worktrees, by task.
-                            Arc::new(TaskWorktrees::new(aai_git::WorktreeManager::new(
-                                db.pool().clone(),
-                                git_cli,
-                                workspaces.clone(),
-                            ))),
+                        aai_workforce::HandbookPreparer::new(
+                            aai_workforce::HandbookStore::new(db.pool().clone()),
                             engine.store().clone(),
-                            ProjectNotesStore::new(db.pool().clone()),
                         )
                         .wrapping(Arc::new(
-                            SkillPreparer::new(skills.clone(), org.clone(), engine.store().clone())
+                            ProjectNotesPreparer::new(
+                                // Lookups only: the registry of worktrees, by task.
+                                Arc::new(TaskWorktrees::new(aai_git::WorktreeManager::new(
+                                    db.pool().clone(),
+                                    git_cli,
+                                    workspaces.clone(),
+                                ))),
+                                engine.store().clone(),
+                                ProjectNotesStore::new(db.pool().clone()),
+                            )
+                            .wrapping(Arc::new(
+                                SkillPreparer::new(
+                                    skills.clone(),
+                                    org.clone(),
+                                    engine.store().clone(),
+                                )
                                 .with_registry(tools.clone())
                                 .with_network_scopes(network_scopes.clone())
                                 .wrapping(Arc::new(
                                     LearningPreparer::new(learning.clone(), engine.store().clone())
                                         .wrapping(run_tools),
                                 )),
+                            )),
                         )),
                     ),
                     db.clone(),

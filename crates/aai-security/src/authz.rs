@@ -41,6 +41,10 @@ pub enum Action {
     CompanyCreate,
     CompanyUpdate,
     CompanyDelete,
+    /// Change a company's handbook: the standing instructions every
+    /// employee of the company is given. Owners only; it never grants a
+    /// permission.
+    CompanyHandbookEdit,
     // AI employees.
     EmployeeView,
     EmployeeHire,
@@ -102,13 +106,14 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 45] = [
+    pub const ALL: [Action; 46] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
         Action::CompanyCreate,
         Action::CompanyUpdate,
         Action::CompanyDelete,
+        Action::CompanyHandbookEdit,
         Action::EmployeeView,
         Action::EmployeeHire,
         Action::EmployeeUpdate,
