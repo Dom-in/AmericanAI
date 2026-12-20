@@ -20,6 +20,7 @@ export default {
   noMatchTitle: "Ninguna aplicación coincide",
   noMatchBody: "Prueba con otras palabras u otra categoría.",
   checked: "Cada entrada se comprobó con la fuente de su editor el {date}.",
+  trademarks: "Los nombres y logotipos pertenecen a sus propietarios. Mostrarlos no implica ninguna colaboración ni respaldo.",
   connected: "Conectada",
   needsReview: "Herramientas nuevas para revisar",
   connect: "Conectar",

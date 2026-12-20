@@ -20,6 +20,7 @@ export default {
   noMatchTitle: "No app matches",
   noMatchBody: "Try other words or another category.",
   checked: "Every entry was checked against its publisher's source on {date}.",
+  trademarks: "Names and logos belong to their owners. Showing them does not mean a partnership or endorsement.",
   connected: "Connected",
   needsReview: "New tools to review",
   connect: "Connect",

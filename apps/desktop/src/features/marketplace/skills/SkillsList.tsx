@@ -4,7 +4,7 @@
  * by category, then the owner's sources (closed until there is one).
  */
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Package } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { Link } from "react-router";
 import { Badge, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -13,8 +13,8 @@ import { marketplacePath, type MarketplaceListProps } from "../registry";
 import { marketKeys, skillMarketApi, type MarketItem, type Marketplace } from "./api";
 import { appCardLink, appName, useAppConnected } from "./appLinks";
 import { AddButton, EssentialsButton, useReviewDialog } from "./actions";
-import { CATEGORY_ICON } from "./icons";
 import { ESSENTIALS_ID, byCategory, featuredItems, filterItems, isAgentOnly, provenanceOf } from "./logic";
+import { EssentialsIcon, SkillIcon } from "./SkillIcon";
 import { SourcesPanel } from "./SourcesPanel";
 import "./skills.css";
 
@@ -57,7 +57,7 @@ export function SkillsListView({ market, query, category }: { market: Marketplac
                 publisher="AmericanAI"
                 provenance="official"
                 summary={t("marketplaceSkills.essentialsSummary", { count: market.essentials.skills.length })}
-                icon={Package}
+                icon={<EssentialsIcon />}
                 meta={<span className="muted">{t("marketplaceSkills.essentialsAdded", { added: market.essentials.added, total: market.essentials.skills.length })}</span>}
                 action={<EssentialsButton essentials={market.essentials} />}
               />
@@ -105,7 +105,7 @@ export function SkillCard({ item, onReview }: { item: MarketItem; onReview: (pac
       publisher={item.publisher || t("marketplaceSkills.unknownPublisher")}
       provenance={provenanceOf(item)}
       summary={item.summary}
-      icon={CATEGORY_ICON[item.category] ?? BookOpen}
+      icon={<SkillIcon item={item} />}
       meta={<CardNotes item={item} />}
       action={<AddButton quiet item={item} onReview={onReview} />}
     />
