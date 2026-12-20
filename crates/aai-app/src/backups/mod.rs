@@ -397,7 +397,8 @@ impl AppCore {
             .await?;
         let pass = passphrase(passphrase_text);
         let running = b.begin("stage_restore")?;
-        Ok(b.service
+        let staged = b
+            .service
             .stage_restore(
                 confirmation_token,
                 pass.as_ref(),
@@ -406,7 +407,21 @@ impl AppCore {
                 },
                 &running.control,
             )
-            .await?)
+            .await?;
+        if let Err(e) = marker::expect_restore(self.secrets.as_ref(), &staged.restore_id) {
+            if let Err(undo) = b.service.cancel_staged_restore().await {
+                tracing::error!(error = %undo, "the staged restore could not be removed again");
+            }
+            return Err(e);
+        }
+        Ok(staged)
+    }
+
+    /// The restore applied by this process at this start, if any. A result
+    /// file in the data folder without that apply is not trusted for this.
+    pub fn restore_applied_at_this_start(&self) -> Option<AppliedRestore> {
+        let b = self.backups.as_deref()?;
+        b.startup.restore_applied.then(|| self.applied_restore())?
     }
 
     /// Drop a staged restore before it is applied. The live data was never
@@ -422,6 +437,7 @@ impl AppCore {
             )
             .await?;
         b.service.cancel_staged_restore().await?;
+        marker::clear_expected_restore(self.secrets.as_ref())?;
         Ok(())
     }
 

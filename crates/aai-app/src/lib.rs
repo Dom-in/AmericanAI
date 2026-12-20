@@ -308,12 +308,23 @@ impl AppCore {
     ) -> CoreResult<Self> {
         let layout = backups::data_layout(data_dir);
         let marker_key = backups::marker::marker_key(secrets.as_ref())?;
-        let startup = backups::startup::prepare_data_folder(
+        let expected = backups::marker::expected_restore(secrets.as_ref())?;
+        let mut startup = backups::startup::prepare_data_folder(
             &layout.db_path,
             &data_dir.join(backups::BACKUPS_DIR_NAME),
             &marker_key,
+            expected.as_deref(),
         )
         .await?;
+        // Applied, undone or dropped: the marker is gone, and a copy of it
+        // must not be accepted later.
+        if expected.is_some()
+            && !aai_backup::pending_marker_path(&layout.db_path).exists()
+            && let Err(e) = backups::marker::clear_expected_restore(secrets.as_ref())
+        {
+            tracing::error!(error = %e, "the finished restore could not be forgotten");
+            startup.notices.push(e.to_string());
+        }
         let restored = startup.restore_applied;
         let db = Db::open(&layout.db_path).await?;
         let mut core =

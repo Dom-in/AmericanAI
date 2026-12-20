@@ -13,7 +13,7 @@
 
 use aai_backup::{
     ApplyOutcome, BackupError, BackupReport, Control, MarkerKey, apply_staged_at_startup,
-    cancel_staged_restore, pending_marker_path, pre_migration_backup,
+    cancel_staged_restore, pending_marker_path, pre_migration_backup, read_pending,
 };
 use aai_core::CoreError;
 use serde::Serialize;
@@ -39,16 +39,26 @@ pub struct StartupReport {
 /// Steps 1 and 2 of the startup order. `Err` means the database must not be
 /// opened: the message says why and what state the data is in. `marker_key`
 /// verifies the staged restore's marker (see [`super::marker`]); a marker it
-/// does not verify is set aside without being acted on.
+/// does not verify is set aside without being acted on. So is one for any
+/// other restore than `expected_restore` (see [`super::marker::expect_restore`]).
 pub async fn prepare_data_folder(
     db_path: &Path,
     backups_dir: &Path,
     marker_key: &MarkerKey,
+    expected_restore: Option<&str>,
 ) -> Result<StartupReport, CoreError> {
     let mut report = StartupReport::default();
 
     if pending_marker_path(db_path).exists() {
         wait_until_released(db_path, RELEASE_WAIT).await;
+    }
+    if let Ok(Some(marker)) = read_pending(db_path, marker_key)
+        && expected_restore != Some(marker.restore_id.as_str())
+    {
+        set_aside_unexpected(db_path, &marker.restore_id)?;
+        report.notices.push(
+            "A restore marker was found that is not the restore staged last; it may be an old one that was put back. It was set aside and not applied, and your data was not changed.".to_string(),
+        );
     }
     match apply_staged_at_startup(db_path, marker_key).await {
         Ok(ApplyOutcome::NothingPending) => {}
@@ -114,6 +124,22 @@ pub async fn prepare_data_folder(
     Ok(report)
 }
 
+/// Keep a marker that must not be applied where it is never acted on.
+fn set_aside_unexpected(db_path: &Path, restore_id: &str) -> Result<(), CoreError> {
+    let marker = pending_marker_path(db_path);
+    let aside = db_path.with_file_name(format!(
+        "restore-unexpected-{}.json",
+        uuid::Uuid::now_v7().simple()
+    ));
+    tracing::error!(restore = %restore_id, kept_as = %aside.display(), "a restore marker that was not staged last was set aside");
+    std::fs::rename(&marker, &aside).map_err(|e| {
+        CoreError::Storage(format!(
+            "a restore marker that was not staged last ({}) could not be set aside: {e}. The database was not opened, so nothing was rolled back.",
+            marker.display()
+        ))
+    })
+}
+
 /// Wait (bounded) until no other process holds the database file open. After
 /// a restore is staged the app restarts itself; the new process may start
 /// before the old one has exited. Returns whether the file is free; when it
@@ -166,6 +192,7 @@ mod tests {
             &dir.path().join("americanai.db"),
             &dir.path().join("backups"),
             &key,
+            None,
         )
         .await
         .unwrap();

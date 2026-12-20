@@ -110,7 +110,7 @@ impl AppCore {
             Ok(report) => {
                 let mut problems = integrity_problems(&report);
                 if let Some(note) = self
-                    .applied_restore()
+                    .restore_applied_at_this_start()
                     .and_then(|a| restore_explanation(&report, a.backup_created_at))
                 {
                     problems.push(note);
@@ -149,7 +149,7 @@ impl AppCore {
     /// next entry raises the alert as always.
     pub async fn verify_audit_trail_after_restore(&self) -> AuditIntegrity {
         let mut integrity = self.verify_audit_trail().await;
-        let Some(applied) = self.applied_restore() else {
+        let Some(applied) = self.restore_applied_at_this_start() else {
             return integrity;
         };
         let entry = AuditEntry::new(
