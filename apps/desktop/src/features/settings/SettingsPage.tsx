@@ -9,6 +9,7 @@ import { formatBytes, humanize } from "@/lib/format";
 import { useEmergencyStop, usePreferenceState, useSystemInfo } from "@/lib/queries";
 import { useRoving } from "@/lib/roving";
 import { UI_SIZES, setDisplay, useDisplay, type UiSize } from "@/app/display";
+import { ComfortSettings } from "@/app/ComfortSettings";
 import { GettingStartedPanel } from "@/features/onboarding/GuideEntry";
 import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
 import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPresenceSettings";
@@ -87,6 +88,7 @@ export function SettingsPage() {
               <Switch checked={display.motion === "reduce"} onChange={(on) => setDisplay({ motion: on ? "reduce" : "system" })} label={t("settings.reduceMotion")} />
               <p className="field-hint">{t("settings.motionHint")}</p>
             </dd>
+            <ComfortSettings />
             <dt>{t("settings.navigation")}</dt>
             <dd>
               <Switch checked={preferences.nav_collapsed} onChange={(nav_collapsed) => update({ nav_collapsed })} label={t("settings.hideSectionList")} />

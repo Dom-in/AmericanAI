@@ -16,7 +16,8 @@ import { CommandPalette } from "./CommandPalette";
 import { useIdleLock } from "./idle";
 import { useRouteFocus } from "./routeFocus";
 import { useNotifyFocus } from "@/lib/notifyFocus";
-import { useShortcuts } from "./shortcuts";
+import { ShortcutSheet } from "./ShortcutSheet";
+import { useChords, useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
@@ -39,6 +40,7 @@ export function AppShell() {
   const setStop = useSetEmergencyStop();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [confirmResume, setConfirmResume] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   useIdleLock();
   useRouteFocus("main");
   useNotifyFocus();
@@ -52,6 +54,8 @@ export function AppShell() {
   const shortcuts = useMemo(
     () => [
       { combo: "Ctrl+K", description: t("app.cmdPalette"), run: () => setPaletteOpen((o) => !o) },
+      { combo: "Ctrl+/", description: t("app.shortcutsTitle"), run: () => setSheetOpen((o) => !o) },
+      { combo: "Shift+?", description: t("app.shortcutsTitle"), run: () => setSheetOpen(true) },
       { combo: "Ctrl+N", description: t("app.newConversation"), run: () => void actions.newConversation() },
       { combo: "Ctrl+B", description: t("app.toggleSectionList"), run: toggleSidebar },
       { combo: "Ctrl+,", description: t("app.settings"), run: () => navigate("/settings") },
@@ -60,6 +64,7 @@ export function AppShell() {
     [actions, toggleSidebar, navigate, engageStop, t],
   );
   useShortcuts(shortcuts);
+  useChords(navigate);
 
   return (
     <div className="app" data-stopped={engaged || undefined}>
@@ -102,7 +107,9 @@ export function AppShell() {
         onEngageStop={engageStop}
         onRequestResume={requestResume}
         onToggleSidebar={toggleSidebar}
+        onShowShortcuts={() => setSheetOpen(true)}
       />
+      <ShortcutSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
       <ConfirmDialog
         open={confirmResume}
         onClose={() => setConfirmResume(false)}

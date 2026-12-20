@@ -19,9 +19,10 @@ interface Props {
   onEngageStop: () => void;
   onRequestResume: () => void;
   onToggleSidebar: () => void;
+  onShowShortcuts?: () => void;
 }
 
-export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar }: Props) {
+export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, onShowShortcuts }: Props) {
   const t = useT();
   const navigate = useNavigate();
   const actions = useAppActions();
@@ -38,6 +39,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
       { id: "act-add-account", section: t("app.sectionActions"), title: t("app.addAccount"), keywords: "provider api key connect", run: actions.openAddAccount },
       { id: "act-discover", section: t("app.sectionActions"), title: t("app.discoverAll"), keywords: "refresh test connection sync", run: () => void actions.discoverAll() },
       { id: "act-theme", section: t("app.sectionActions"), title: darkNow ? t("app.lightTheme") : t("app.darkTheme"), keywords: "toggle theme appearance dark light", run: () => update({ theme: darkNow ? "light" : "dark" }) },
+      ...(onShowShortcuts ? [{ id: "act-shortcuts", section: t("app.sectionActions"), title: t("app.shortcutsTitle"), shortcut: "Ctrl+/", keywords: "keys keyboard help hotkeys", run: onShowShortcuts }] : []),
       { id: "act-sidebar", section: t("app.sectionActions"), title: preferences.nav_collapsed ? t("app.showSectionList") : t("app.hideSectionList"), shortcut: "Ctrl+B", keywords: "sidebar navigation collapse expand", run: onToggleSidebar },
       stopEngaged
         ? { id: "act-resume", section: t("app.sectionActions"), title: t("app.releaseEmergencyStop"), keywords: "resume allow", run: onRequestResume }
@@ -54,7 +56,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
     return [...act, ...go];
     // `open` is a dependency so theme-dependent titles are recomputed each time the palette opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, open]);
+  }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, onShowShortcuts, open]);
 
   // Records found by global search follow the matching commands and areas.
   const search = useSearchCommands(query, open);

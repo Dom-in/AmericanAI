@@ -46,6 +46,21 @@ describe.each(Object.entries(themes))("%s theme", (_name, t) => {
   });
 });
 
+describe.each([
+  ["dark", '[data-contrast="more"]'],
+  ["light", '[data-theme="light"][data-contrast="more"]'],
+] as const)("more contrast, %s", (name, selector) => {
+  const t = { ...themes[name], ...block(selector) };
+  it("puts every text tier at 7:1 (WCAG AAA) on every surface", () => {
+    for (const token of ["--text", "--text-muted", "--text-faint"])
+      for (const bg of surfaces) expect(contrast(t[token]!, t[bg]!), `${token} on ${bg}`).toBeGreaterThanOrEqual(7);
+  });
+  it("gives borders and input edges 3:1 against the surface", () => {
+    expect(contrast(t["--border-input"]!, t["--bg-surface"]!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["--border"]!, t["--bg-surface"]!)).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("light theme elevation", () => {
   it("never draws raised surfaces darker than the surface, and hover differs from sunken", () => {
     const t = themes.light;
