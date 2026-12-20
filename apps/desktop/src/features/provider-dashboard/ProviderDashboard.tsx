@@ -8,9 +8,10 @@
  * but a loading or error state is shown until it has arrived; there is no
  * sample data.
  */
-import { GitBranch, KeyRound, Search } from "lucide-react";
+import { GitBranch, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
+import { Disclosure } from "@/components/Disclosure";
 import { Button, EmptyState, ErrorState, Page, Skeleton } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -147,19 +148,13 @@ export function DashboardBody({ api, providers, initialAccounts, externalAgents 
 
   return (
     <div className="pd">
-      <section className="pd-explainer" aria-labelledby="pd-explainer-title">
-        <KeyRound size={16} aria-hidden />
-        <div>
-          <h2 id="pd-explainer-title">{t("providerDashboard.explainerTitle")}</h2>
-          <p>
-            {rich(t("providerDashboard.explainerKey"), { term: strong(t("providerDashboard.connection.api_key")) })}
-          </p>
-          <p>
-            {rich(t("providerDashboard.explainerSignIn"), { term: strong(t("providerDashboard.connection.subscription")) })}
-          </p>
+      <Disclosure label={t("providerDashboard.explainerTitle")}>
+        <div className="pd-explainer">
+          <p>{rich(t("providerDashboard.explainerKey"), { term: strong(t("providerDashboard.connection.api_key")) })}</p>
+          <p>{rich(t("providerDashboard.explainerSignIn"), { term: strong(t("providerDashboard.connection.subscription")) })}</p>
           <p>{t("providerDashboard.explainerStore")}</p>
         </div>
-      </section>
+      </Disclosure>
 
       <div className="pd-toolbar">
         <label className="search pd-search">

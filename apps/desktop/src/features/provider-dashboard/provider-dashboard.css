@@ -30,19 +30,7 @@
 
 /* ---- Explainer and warnings ------------------------------------------------ */
 
-.pd-explainer {
-  display: flex;
-  gap: var(--s3);
-  padding: var(--s3) var(--s4);
-  border: 1px solid var(--border);
-  border-left: 2px solid var(--accent-text);
-  border-radius: var(--r-md);
-  background: var(--bg-surface);
-}
-.pd-explainer > svg { flex: none; margin-top: var(--s0); color: var(--accent-text); }
-.pd-explainer h2 { font-size: var(--t-14); font-weight: var(--w-strong); margin-bottom: var(--s1); }
-.pd-explainer p { color: var(--text-muted); font-size: var(--t-13); line-height: 20px; max-width: 880px; }
-.pd-explainer p + p { margin-top: var(--s1); }
+.pd-explainer { display: grid; gap: var(--s2); max-width: 76ch; padding-left: var(--s6); color: var(--text-muted); font-size: var(--t-13); line-height: var(--lh-20); }
 
 .pd-warning {
   display: flex;
@@ -87,9 +75,11 @@
   min-width: 0;
   padding: var(--s3) var(--s4);
   border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: var(--bg-surface);
 }
+/* What to know before choosing this vendor, in full width under its line. */
+.pd-more { display: grid; gap: var(--s2); }
 .pd-card-connected { border-color: var(--border-strong); }
 .pd-card:has(.pd-account.is-open) { grid-column: 1 / -1; }
 

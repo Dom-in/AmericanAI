@@ -4,6 +4,7 @@
  */
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ExternalLink, GripVertical, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { Badge, Button, IconButton, Status, cx } from "@/components/ui";
 import { announce } from "@/lib/announce";
 import { usageLines } from "@/lib/ext-usage";
@@ -37,6 +38,7 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
   const status = providerStatus(accounts, now);
   const warning = subscriptionBanner(provider);
   const login = provider.vendor_login;
+  const another = accounts.length > 0;
   /** Gateway accounts need an adapter; a sign-in through the vendor's app does not. */
   const canAdd = provider.adapter_ready || login?.allowed === true;
   const [dragFrom, setDragFrom] = useState<number | null>(null);
@@ -94,15 +96,6 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
         </div>
       </header>
 
-      {warning && (
-        <div className="pd-warning" role="note">
-          <AlertTriangle size={14} aria-hidden />
-          <p>
-            <strong>{login?.allowed ? t("providerDashboard.notWithKey") : t("providerDashboard.noSubscriptions")}</strong> {warning}
-          </p>
-        </div>
-      )}
-
       {provider.plans_not_to_use && (
         <div className="pd-warning" role="note">
           <AlertTriangle size={14} aria-hidden />
@@ -112,25 +105,19 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
         </div>
       )}
 
-      {login && (
+      {login?.allowed && (
         <p className="pd-login-line">
           <span className="pd-muted">{t("providerDashboard.signInThrough", { app: login.app_name })}</span>{" "}
-          {!login.allowed ? (
-            <span className="pd-muted">{notAllowedText(provider)}</span>
-          ) : externalAgent ? (
+          {externalAgent ? (
             <Status tone={LOGIN_STATE_TONE[externalAgent.installed ? externalAgent.login : "app_not_installed"]}>{LOGIN_STATE_LABEL[externalAgent.installed ? externalAgent.login : "app_not_installed"]}</Status>
           ) : (
             <span className="pd-faint">{t("providerDashboard.notCheckedShort")}</span>
           )}
         </p>
       )}
-      {login?.allowed && externalAgent && (
-        <p className="pd-login-line">
-          <span className="pd-muted">{t("providerDashboard.subscriptionUsage")}</span> {usageLines(externalAgent.usage, now).join("; ") || t("providerDashboard.usageNotAvailable")}
-        </p>
-      )}
 
-      <BillingFacts claims={provider.billing} compact />
+      {/* Without documented facts the card says nothing; the connect dialog says they are not documented. */}
+      {provider.billing.length > 0 && <BillingFacts claims={provider.billing} compact />}
 
       {accounts.length > 0 && (
         <ol className="pd-accounts" aria-label={t("providerDashboard.accountsLabel", { name: provider.name })}>
@@ -194,9 +181,34 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
         </ol>
       )}
 
+      {(warning || login) && (
+        <Disclosure label={t("aiProviders.goodToKnow")}>
+          <div className="pd-more">
+          {warning && (
+            <div className="pd-warning" role="note">
+              <AlertTriangle size={14} aria-hidden />
+              <p>
+                <strong>{login?.allowed ? t("providerDashboard.notWithKey") : t("providerDashboard.noSubscriptions")}</strong> {warning}
+              </p>
+            </div>
+          )}
+            {login && !login.allowed && (
+              <p className="pd-login-line">
+                <span className="pd-muted">{t("providerDashboard.signInThrough", { app: login.app_name })}</span> <span className="pd-muted">{notAllowedText(provider)}</span>
+              </p>
+            )}
+          {login?.allowed && externalAgent && (
+            <p className="pd-login-line">
+              <span className="pd-muted">{t("providerDashboard.subscriptionUsage")}</span> {usageLines(externalAgent.usage, now).join("; ") || t("providerDashboard.usageNotAvailable")}
+            </p>
+          )}
+          </div>
+        </Disclosure>
+      )}
+
       <footer className="pd-card-foot">
-        <Button size="sm" icon={Plus} onClick={onAdd} disabled={!canAdd} aria-describedby={canAdd ? undefined : addReasonId}>
-          {t("providerDashboard.addConnection")}
+        <Button size="sm" icon={Plus} onClick={onAdd} disabled={!canAdd} aria-label={t(another ? "aiProviders.connectAnotherLabel" : "aiProviders.connectLabel", { name: provider.name })} aria-describedby={canAdd ? undefined : addReasonId}>
+          {t(another ? "aiProviders.connectAnother" : "aiProviders.connect")}
         </Button>
         {!canAdd && <span className="pd-muted" id={addReasonId}>{t("providerDashboard.noAdapter", { name: provider.name })}</span>}
         {accounts.length > 1 && <span className="pd-muted">{t("providerDashboard.orderHint")}</span>}
