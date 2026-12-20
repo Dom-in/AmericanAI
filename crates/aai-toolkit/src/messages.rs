@@ -132,6 +132,10 @@ impl Tool for MessageSend {
         &self.descriptor
     }
 
+    fn outgoing_text(&self) -> Vec<String> {
+        vec!["body".into()]
+    }
+
     /// Messages to a person (the owner) or to the whole company carry more risk
     /// than messages between employees, so the approval policy can hold them.
     fn assess(&self, _ctx: &ToolContext, args: &Value) -> Result<CallAssessment, ToolError> {
@@ -564,6 +568,10 @@ impl MessageEscalate {
 impl Tool for MessageEscalate {
     fn descriptor(&self) -> &ToolDescriptor {
         &self.descriptor
+    }
+
+    fn outgoing_text(&self) -> Vec<String> {
+        vec!["reason".into()]
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {

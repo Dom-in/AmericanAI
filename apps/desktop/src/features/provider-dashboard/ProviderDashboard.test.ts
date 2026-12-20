@@ -32,7 +32,7 @@ describe("ProviderDashboard", () => {
   it("shows only a loading state until the adapter answers", () => {
     const html = renderToStaticMarkup(createElement(ProviderDashboard, { api: pendingApi }));
     expect(html).toContain('aria-label="Loading"');
-    expect(html).toContain(">Agents<");
+    expect(html).toContain(">AI accounts<");
     expect(html).toContain("Connect the AI accounts, subscriptions and local models your companies can use.");
     expect(html).not.toContain("pd-card");
   });

@@ -157,7 +157,7 @@ export default {
   passphraseRepeated: "En lösenfras kan inte vara ett upprepat tecken.",
   passphraseDiffer: "De två inmatningarna skiljer sig.",
   liveUpdatesUnavailable: "Liveuppdateringar är inte tillgängliga",
-  approvalNeeded: "En medarbetare väntar på ditt beslut. Öppna Granskningar för att tillåta eller neka.",
+  approvalNeeded: "En medarbetare väntar på ditt beslut. Öppna Godkännanden för att tillåta eller neka.",
   savePreferencesFailed: "Det gick inte att spara inställningarna",
   stopChangeFailed: "Nödstoppet kunde inte ändras",
   "range.today.label": "Idag",

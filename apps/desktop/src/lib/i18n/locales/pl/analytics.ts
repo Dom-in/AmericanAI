@@ -22,7 +22,7 @@ export default {
   perDay: "{metric} na dzień",
   chartMetric: "Miara wykresu",
   noRequestsRange: "Brak żądań w tym zakresie ({range})",
-  noRequestsBody: "Użycie pojawi się tutaj, gdy tylko zostanie wykonane żądanie do modelu, np. z Obszaru roboczego AI.",
+  noRequestsBody: "Użycie pojawi się tutaj, gdy tylko zostanie wykonane żądanie do modelu, np. z czatu.",
   byAccount: "Według konta",
   removedAccount: "Usunięte konto",
   byModel: "Według modelu",

@@ -1,5 +1,5 @@
 export default {
-  title: "Reviews",
+  title: "Approvals",
   description: "What is waiting for your decision: actions an employee may not take alone, and finished work to check.",
   approvals: "Approvals",
   keyMove: "move",

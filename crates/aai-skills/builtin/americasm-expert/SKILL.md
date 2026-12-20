@@ -1,7 +1,7 @@
 ---
 name: americasm-expert
 description: AmericasM Expert. Answer questions and write or review code for AmericasM (GTA IV multiplayer mod - Lua 5.4 API, natives, events, resource.toml, NUI, server admin) from its live official docs at americasm.tech, not from memory. Use when a task mentions AmericasM, its resources, scripts, natives or servers, or the Vonsek/AmericasM repository.
-license: Proprietary
+license: AGPL-3.0-only
 compatibility: Needs a tool that fetches a URL (http.fetch, or web.fetch for short pages) able to reach americasm.tech, and the workspace file tools (fs.search, fs.read). Downloading to a file needs shell.run. Network scope is americasm.tech, and github.com read-only.
 metadata:
   author: AmericanAI

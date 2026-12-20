@@ -1,5 +1,5 @@
 export default {
-  title: "Relectures",
+  title: "Approbations",
   description: "Ce qui attend votre décision : les actions qu'un employé ne peut pas faire seul et le travail terminé à vérifier.",
   approvals: "Approbations",
   keyMove: "naviguer",

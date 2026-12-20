@@ -27,7 +27,10 @@ use std::path::{Path, PathBuf};
 
 mod decide;
 mod integrity;
+mod restore;
 mod stage;
+
+pub use restore::{KEPT_VERSIONS, RestoreRequest};
 
 /// How a staging request is treated.
 #[derive(Debug, Clone, Default)]

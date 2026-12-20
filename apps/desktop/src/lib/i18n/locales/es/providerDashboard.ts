@@ -237,5 +237,5 @@ export default {
   "adapter.notFound": "Esta conexión ya no existe. Vuelve a cargar la página.",
   "adapter.noVendorApp": "AmericanAI no conoce la app de este proveedor.",
   "adapter.modelNotFound": "El modelo {model} no figura en esta cuenta.",
-  "adapter.paidTestNotSent": "No enviado: este proveedor cobra la prueba (una solicitud de 1 token). Hazla en la pestaña Agentes, que te pregunta antes.",
+  "adapter.paidTestNotSent": "No enviado: este proveedor cobra la prueba (una solicitud de 1 token). Hazla en Cuentas de IA, que te pregunta antes.",
 };

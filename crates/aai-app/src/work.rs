@@ -117,9 +117,14 @@ struct Inner {
 #[derive(Clone, Default)]
 pub(crate) struct WorkState {
     inner: Arc<Mutex<Inner>>,
+    /// Read while work or a chat reply starts, written while the database is
+    /// compacted: a start waits for the compaction instead of failing in it.
+    pub(crate) starts: Arc<tokio::sync::RwLock<()>>,
     mock: Arc<Mutex<Option<MockProvider>>>,
     /// Overlaps between parallel tasks (see `overlap`).
     pub(crate) overlap: crate::overlap::OverlapState,
+    /// Tasks waiting for the review queue (see `review_throttle`).
+    pub(crate) review: crate::review_throttle::ReviewWaits,
 }
 
 impl WorkState {
@@ -260,6 +265,7 @@ impl AppCore {
     /// one after the other and this one shares files with work under way
     /// (it is started again when that work ends; see [`crate::overlap`]).
     pub async fn start_task_work(&self, task_id: TaskId) -> CoreResult<ActiveWork> {
+        let _not_compacting = self.work.starts.read().await;
         self.ensure_running()?;
         let task = self.tasks.get_task(task_id).await?;
         self.ensure_company_running(task.company).await?;
@@ -283,6 +289,7 @@ impl AppCore {
             .max_concurrent_working as usize;
         let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
         self.hold_if_paused(&task, assignee).await?;
+        self.hold_if_review_backlog(&task).await?;
         self.apply_scripted_mock().await;
         // Predicted before the gate (it may index the workspace); decided
         // and leased under it, so two starts cannot both miss each other.
@@ -338,6 +345,7 @@ impl AppCore {
             inner.errors.remove(&task_id);
             inner.running.insert(task_id, work.clone());
         }
+        self.work.review.remove(task_id);
         self.lease_started(&task, &footprint).await;
         let core = self.clone();
         tokio::spawn(async move { core.drive(task_id).await });
@@ -828,13 +836,25 @@ impl AppCore {
         let (approved, decided_by) = self
             .decide(actor, id, Verdict::Approve, note.as_deref())
             .await?;
+        self.run_approved(approved, &decided_by, None).await
+    }
+
+    /// Run a request that was just approved, once, and hand the result to the
+    /// employee. `told` goes in front of the result the employee sees.
+    pub(crate) async fn run_approved(
+        &self,
+        approved: ApprovalRequest,
+        decided_by: &str,
+        told: Option<String>,
+    ) -> CoreResult<ApprovalOutcome> {
+        let id = approved.id;
         let result = match self.approved_context(&approved).await {
             // Undo snapshots of the files it changes first (undo_hooks).
             Ok(ctx) => self.invoke_approved_guarded(&ctx, &approved).await?,
             Err(e) => {
                 // Approved but not runnable (employee gone, workspace missing): say so.
                 let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
-                self.publish_decision(&request, "approved", &decided_by, Some(&e.to_string()));
+                self.publish_decision(&request, "approved", decided_by, Some(&e.to_string()));
                 return Err(CoreError::Conflict(format!(
                     "the request was approved but could not be run: {e}"
                 )));
@@ -844,7 +864,7 @@ impl AppCore {
         self.publish_decision(
             &request,
             "approved",
-            &decided_by,
+            decided_by,
             result.error.as_ref().map(|e| e.message.as_str()),
         );
         if request.status != ApprovalStatus::Executed {
@@ -860,13 +880,12 @@ impl AppCore {
                 not_resumed_reason: Some(why),
             });
         }
+        let mut output = tool_output(&result);
+        if let Some(told) = told {
+            output.content.insert_str(0, &told);
+        }
         let (resumed, not_resumed_reason) = self
-            .hand_decision_to_run(
-                &request,
-                ApprovalResolution::Approved {
-                    output: tool_output(&result),
-                },
-            )
+            .hand_decision_to_run(&request, ApprovalResolution::Approved { output })
             .await;
         Ok(ApprovalOutcome {
             request,
@@ -966,7 +985,10 @@ impl AppCore {
 
     /// The context an approved call runs in: the requesting employee's current
     /// permissions, the company's current policy, and the original workspace.
-    async fn approved_context(&self, request: &ApprovalRequest) -> CoreResult<ToolContext> {
+    pub(crate) async fn approved_context(
+        &self,
+        request: &ApprovalRequest,
+    ) -> CoreResult<ToolContext> {
         let org_tools = self.org.effective_tools(request.employee_id).await?;
         let policy = match request.company_id {
             Some(c) => self.org.get_company(c).await?.policy.approval_policy,

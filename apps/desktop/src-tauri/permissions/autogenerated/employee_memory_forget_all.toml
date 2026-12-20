@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-memory-forget-all"
+description = "Enables the employee_memory_forget_all command without any pre-configured scope."
+commands.allow = ["employee_memory_forget_all"]
+
+[[permission]]
+identifier = "deny-employee-memory-forget-all"
+description = "Denies the employee_memory_forget_all command without any pre-configured scope."
+commands.deny = ["employee_memory_forget_all"]

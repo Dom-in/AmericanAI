@@ -1,9 +1,9 @@
 format = 1
 id = "americanai.starter-skills"
 name = "AmericanAI Essentials"
-version = "1.1.0"
+version = "1.1.1"
 publisher = "AmericanAI"
-license = "Proprietary"
+license = "AGPL-3.0-only"
 description = "First-party working practices for AI employees, across productivity, documents, design, research, data and analytics, automation and coding: from meeting actions, weekly reports and project plans to release notes, postmortems, accessibility reviews, spend audits, test and refactor plans, code review and working inside AmericanAI itself. Instructions only; the package requests no tools, network access or scripts."
 
 [contents]

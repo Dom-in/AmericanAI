@@ -1,5 +1,5 @@
 export default {
-  title: "Autorisations",
+  title: "Ce que l’IA peut faire",
   description: "Les autorisations qui permettent à un employé d'agir sans demander à chaque fois, et les actions qu'aucune autorisation ne peut jamais permettre.",
   grants: "Autorisations",
   showEnded: "Afficher les révoquées et expirées",

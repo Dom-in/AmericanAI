@@ -57,6 +57,14 @@ pub trait Tool: Send + Sync + 'static {
         false
     }
 
+    /// Names of the top-level arguments that are text for other people to read
+    /// (a pull request description, a comment, a message). A person approving
+    /// a held call may change these, and only these ([`crate::draft`]); never
+    /// name an argument that says where the text goes or what is done.
+    fn outgoing_text(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Where this call will connect, for the network allowlist of the run's
     /// third-party packages ([`crate::NetworkScope`]). The default says
     /// "unknown" for tools that run in [`ExecEnvironment::Network`], so a

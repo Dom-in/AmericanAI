@@ -1,7 +1,7 @@
 ---
 name: spend-usage-audit
 description: Audit spending or usage records — subscriptions, cloud bills, model usage, licences — to find waste, duplicates, unused seats and unexpected growth, with the saving each change would bring. Use when asked to review costs, cut spend, explain a bill, or check what a team is paying for.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

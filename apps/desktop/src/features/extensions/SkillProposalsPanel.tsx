@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, ErrorState, Panel, Switch } from "@/components/ui";
+import { SkillReady } from "@/features/save-as-skill/SkillReady";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { needsAcknowledgement, skillProposalsApi, type SkillProposal } from "@/lib/api-skill-proposals";
@@ -9,24 +10,27 @@ import { toast } from "@/lib/toast";
 
 const proposalsKey = [...queryKeys.extensions, "skill-proposals"] as const;
 
-/** Skills drafted from finished work, waiting for the owner. Hidden when none wait. */
+/** Skills drafted from finished work, waiting for the owner. Hidden when none wait and none was just approved. */
 export function SkillProposalsPanel() {
   const t = useT();
   const list = useQuery({ queryKey: proposalsKey, queryFn: () => skillProposalsApi.list("pending") });
+  const [ready, setReady] = useState<SkillProposal | null>(null);
   if (list.error) return <ErrorState error={list.error} title={t("extensions.proposalsLoadFailed")} onRetry={() => void list.refetch()} />;
-  if (!list.data || list.data.length === 0) return null;
+  if (!list.data || (list.data.length === 0 && !ready)) return null;
   return (
     <Panel title={t("extensions.proposalsTitle")}>
+      {ready && <SkillReady key={ready.id} proposal={ready} />}
       <ul className="plain-list stack">
         {list.data.map((p) => (
-          <ProposalItem key={p.id} proposal={p} />
+          <ProposalItem key={p.id} proposal={p} onApproved={setReady} />
         ))}
       </ul>
     </Panel>
   );
 }
 
-function ProposalItem({ proposal: p }: { proposal: SkillProposal }) {
+/** One drafted skill to read and decide on. */
+export function ProposalItem({ proposal: p, onApproved, onRejected }: { proposal: SkillProposal; onApproved?: (p: SkillProposal) => void; onRejected?: () => void }) {
   const t = useT();
   const client = useQueryClient();
   const [acknowledged, setAcknowledged] = useState(false);
@@ -37,9 +41,10 @@ function ProposalItem({ proposal: p }: { proposal: SkillProposal }) {
   };
   const approve = useMutation({
     mutationFn: () => skillProposalsApi.approve(p, acknowledged),
-    onSuccess: () => {
+    onSuccess: (r) => {
       toast("success", t("extensions.proposalApproved", { name: p.skill_name }));
       done();
+      onApproved?.(r.proposal);
     },
     onError: (e) => toast("error", t("extensions.proposalDecideFailed"), e.message),
   });
@@ -48,6 +53,7 @@ function ProposalItem({ proposal: p }: { proposal: SkillProposal }) {
     onSuccess: () => {
       toast("success", t("extensions.proposalRejected", { name: p.skill_name }));
       done();
+      onRejected?.();
     },
     onError: (e) => toast("error", t("extensions.proposalDecideFailed"), e.message),
   });

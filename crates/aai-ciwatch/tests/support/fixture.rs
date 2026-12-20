@@ -33,12 +33,16 @@ impl WorkGate for Gate {
 }
 
 #[derive(Default)]
-pub struct Alerts(pub Mutex<Vec<OwnerAlert>>);
+pub struct Alerts(pub Mutex<Vec<OwnerAlert>>, pub Mutex<Vec<CommentAlert>>);
 
 #[async_trait]
 impl OwnerNotifier for Alerts {
     async fn attempts_exhausted(&self, alert: &OwnerAlert) -> CiResult<()> {
         self.0.lock().unwrap().push(alert.clone());
+        Ok(())
+    }
+    async fn comment_tasks_exhausted(&self, alert: &CommentAlert) -> CiResult<()> {
+        self.1.lock().unwrap().push(alert.clone());
         Ok(())
     }
 }

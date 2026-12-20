@@ -4,6 +4,9 @@ import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Segmented, Skeleton } 
 import { RiskMark } from "@/components/work";
 import { List, ListRow } from "@/components/ListRow";
 import { SplitView } from "@/components/SplitView";
+import { EditedText } from "@/features/draft-cards/DraftText";
+import { useDraftEdits } from "@/features/draft-cards/useDraftCard";
+import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
 import type { InboxItem } from "@/lib/api-review-inbox";
 import { formatRelative, humanize } from "@/lib/format";
 import { useApprovalsDecided, useReviewInbox } from "@/lib/queries";
@@ -143,7 +146,16 @@ function InboxRow({ item, selected, onSelect }: { item: InboxItem; selected: boo
     <ListRow
       leading={<Icon size={15} aria-hidden className="inbox-row-icon" />}
       title={item.title}
-      meta={`${tt(`reviewInbox.kind.${item.kind}`)} · ${formatRelative(item.since)}`}
+      meta={
+        item.kind === "tool_approval" ? (
+          <>
+            <span className="sr-only">{tt(`reviewInbox.kind.${item.kind}`)} · </span>
+            <WaitingSince since={item.since} short />
+          </>
+        ) : (
+          `${tt(`reviewInbox.kind.${item.kind}`)} · ${formatRelative(item.since)}`
+        )
+      }
       trailing={
         <span className="inbox-row-end">
           <RiskMark risk={item.risk.level} />
@@ -158,6 +170,7 @@ function InboxRow({ item, selected, onSelect }: { item: InboxItem; selected: boo
 }
 
 function Decided({ decided }: { decided: ReturnType<typeof useApprovalsDecided> }) {
+  const edits = useDraftEdits((decided.data ?? []).map((a) => a.request.id));
   if (decided.error) return <ErrorState error={decided.error} title={tt("reviewInbox.decidedFailed")} onRetry={() => void decided.refetch()} />;
   if (decided.isPending)
     return (
@@ -174,6 +187,7 @@ function Decided({ decided }: { decided: ReturnType<typeof useApprovalsDecided> 
     );
   return (
     <Panel title={tt("reviews.recentlyDecided")} flush>
+      {edits.error && <ErrorState compact error={edits.error} title={tt("draftCards.editsFailed")} />}
       <ul className="fact-list">
         {list.map((a) => (
           <li key={a.request.id}>
@@ -186,6 +200,7 @@ function Decided({ decided }: { decided: ReturnType<typeof useApprovalsDecided> 
               </span>
               <Badge tone={a.request.status === "rejected" ? "danger" : "ok"}>{a.request.status === "executed" ? tt("reviews.allowedAndRun") : tr(`reviews.reqStatus.${a.request.status}`, humanize(a.request.status))}</Badge>
             </span>
+            {edits.byId.has(a.request.id) && <EditedText edit={edits.byId.get(a.request.id)!} />}
           </li>
         ))}
       </ul>

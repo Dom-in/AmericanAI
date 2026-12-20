@@ -251,6 +251,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sqlx",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
 ]
@@ -534,6 +535,18 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "aai-oauth"
+version = "0.1.1"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.4.4",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
 ]
 
 [[package]]

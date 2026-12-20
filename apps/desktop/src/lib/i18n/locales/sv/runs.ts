@@ -6,7 +6,7 @@ export default {
   partlyContinued: "{started} fortsatte, {failed} kunde inte",
   unknownReason: "okänd orsak",
   retryFailed: "Väntande körningar kunde inte försökas igen",
-  title: "Agenter",
+  title: "Vem som arbetar",
   description: "Alla körningar i dina företag: vem som arbetar, på vilken modell, och vem som står still och varför.",
   hideKey: "Dölj statusförklaringen",
   statusKey: "Statusförklaring",

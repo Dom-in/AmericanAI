@@ -529,13 +529,36 @@ async fn approvals_held_at_start_are_offered_to_the_phone_once_when_the_desk_is_
     again.link().flush_outbox().await.unwrap();
     assert_eq!(phone.approvals().len(), 1);
 
+    // Nobody answers. The buttons run out, and after the owner's four hours
+    // the phone is told again, once, but not while the desk is locked or the
+    // emergency stop is on.
+    clock.advance_secs(5 * 3600);
+    desk.locked.store(true, std::sync::atomic::Ordering::SeqCst);
+    again.sync_feed(&w.core).await;
+    desk.locked
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    w.core.set_emergency_stop(true).await.unwrap();
+    again.sync_feed(&w.core).await;
+    again.link().flush_outbox().await.unwrap();
+    assert_eq!(phone.approvals().len(), 1);
+    w.core.set_emergency_stop(false).await.unwrap();
+    again.sync_feed(&w.core).await;
+    again.sync_feed(&w.core).await;
+    again.link().flush_outbox().await.unwrap();
+    let sent = phone.approvals();
+    assert_eq!(sent.len(), 2);
+    assert!(sent[1].text.starts_with("Still waiting for you ("));
+    assert_eq!(sent[1].buttons.len(), 1, "a delete can only be denied");
+    // A reminder decides nothing: the call is still held.
+    assert_eq!(w.status(&id).await, ApprovalStatus::Pending);
+
     // Decided at the desk, then a restart after the buttons ran out: nothing to offer.
     let aid = aai_tools::ApprovalId(id.parse().unwrap());
     w.core.reject_tool_call(&owner, aid, None).await.unwrap();
-    clock.advance_secs(3600);
+    clock.advance_secs(6 * 3600);
     let after = restart();
     after.sync_feed(&w.core).await;
     after.link().flush_outbox().await.unwrap();
-    assert_eq!(phone.approvals().len(), 1);
+    assert_eq!(phone.approvals().len(), 2);
     assert_eq!(w.status(&id).await, ApprovalStatus::Rejected);
 }

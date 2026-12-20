@@ -22,7 +22,7 @@ export default {
   perDay: "{metric} pro Tag",
   chartMetric: "Diagrammmetrik",
   noRequestsRange: "Keine Anfragen in diesem Zeitraum ({range})",
-  noRequestsBody: "Die Nutzung erscheint hier, sobald eine Modellanfrage gestellt wird, etwa aus dem KI-Arbeitsbereich.",
+  noRequestsBody: "Die Nutzung erscheint hier, sobald eine Modellanfrage gestellt wird, etwa aus einem Chat.",
   byAccount: "Nach Konto",
   removedAccount: "Entferntes Konto",
   byModel: "Nach Modell",

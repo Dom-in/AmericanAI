@@ -19,8 +19,17 @@ fn shown(d: &Decision) -> &Toast {
     }
 }
 
+/// Focus mode off: these tests cover the per-kind rules on their own
+/// (tests/focus.rs covers the modes).
+fn every_kind_at_once() -> NotifyPrefs {
+    NotifyPrefs {
+        focus: FocusMode::Off,
+        ..Default::default()
+    }
+}
+
 fn policy() -> NotifyPolicy {
-    NotifyPolicy::new(NotifyPrefs::default()).unwrap()
+    NotifyPolicy::new(every_kind_at_once()).unwrap()
 }
 
 const BG: FocusState = FocusState {
@@ -84,7 +93,7 @@ fn kinds_coalesce_independently() {
 
 #[test]
 fn rate_limit_holds_and_releases_after_the_window() {
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::Review,
         KindPrefs {
@@ -125,7 +134,7 @@ fn rate_limit_holds_and_releases_after_the_window() {
 
 #[test]
 fn flush_defers_a_rate_limited_bucket() {
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::TaskFailed,
         KindPrefs {
@@ -181,7 +190,7 @@ fn focus_suppression_can_be_turned_off_and_applies_at_flush() {
     let on_reviews = FocusState::focused_on(DeepLink::screen(Screen::Reviews));
     let prefs = NotifyPrefs {
         suppress_when_focused: false,
-        ..Default::default()
+        ..every_kind_at_once()
     };
     let mut p = NotifyPolicy::new(prefs).unwrap();
     assert!(matches!(
@@ -239,7 +248,7 @@ fn chatty_and_disabled_kinds_never_toast() {
     );
     let prefs = NotifyPrefs {
         enabled: false,
-        ..Default::default()
+        ..every_kind_at_once()
     };
     p.set_prefs(prefs).unwrap();
     assert_eq!(
@@ -266,7 +275,7 @@ fn turning_a_kind_off_drops_what_is_held() {
     let mut p = policy();
     p.offer(c(NotifyKind::RunStalled, "1"), at_secs(0), &BG);
     p.offer(c(NotifyKind::RunStalled, "2"), at_secs(1), &BG);
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::RunStalled,
         KindPrefs {
@@ -281,7 +290,7 @@ fn turning_a_kind_off_drops_what_is_held() {
 
 #[test]
 fn held_items_are_bounded_but_still_counted() {
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::InboxMessage,
         KindPrefs {
@@ -304,7 +313,7 @@ fn held_items_are_bounded_but_still_counted() {
 
 #[test]
 fn invalid_prefs_are_rejected() {
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::Progress,
         KindPrefs {

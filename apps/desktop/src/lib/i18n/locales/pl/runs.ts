@@ -6,7 +6,7 @@ export default {
   partlyContinued: "Wznowione: {started}, niewznowione: {failed}",
   unknownReason: "nieznana przyczyna",
   retryFailed: "Nie udało się ponowić oczekujących przebiegów",
-  title: "Agenci",
+  title: "Kto pracuje",
   description: "Wszystkie przebiegi we wszystkich twoich firmach: kto pracuje, na jakim modelu, kto jest wstrzymany i dlaczego.",
   hideKey: "Ukryj legendę stanów",
   statusKey: "Legenda stanów",

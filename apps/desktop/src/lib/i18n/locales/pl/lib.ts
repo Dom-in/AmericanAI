@@ -157,7 +157,7 @@ export default {
   passphraseRepeated: "Hasło nie może składać się z jednego powtórzonego znaku.",
   passphraseDiffer: "Wpisy się różnią.",
   liveUpdatesUnavailable: "Aktualizacje na żywo niedostępne",
-  approvalNeeded: "Pracownik czeka na twoją decyzję. Otwórz Przeglądy, aby zezwolić lub odmówić.",
+  approvalNeeded: "Pracownik czeka na twoją decyzję. Otwórz sekcję Do zatwierdzenia, aby zezwolić lub odmówić.",
   savePreferencesFailed: "Nie udało się zapisać preferencji",
   stopChangeFailed: "Nie udało się zmienić zatrzymania awaryjnego",
   "range.today.label": "Dziś",

@@ -85,8 +85,8 @@ pub use requirements::{
 pub use scan::{Finding, FindingKind, HEURISTIC_NOTICE, ScanReport, Severity};
 pub use service::{
     BUILTIN_DEFAULT_ON, BUILTIN_FEATURED, BUILTIN_PACKAGE_ID, BUILTIN_VERSION, EssentialsPack,
-    INTERRUPTED_APPROVAL, MarketItem, MarketOrigin, MarketState, MarketUpdate, Marketplace,
-    OFFICIAL_PUBLISHER, SKILLS_EVENT_KIND, SkillService, TrustState,
+    INTERRUPTED_APPROVAL, KEPT_VERSIONS, MarketItem, MarketOrigin, MarketState, MarketUpdate,
+    Marketplace, OFFICIAL_PUBLISHER, RestoreRequest, SKILLS_EVENT_KIND, SkillService, TrustState,
 };
 pub use signature::{
     Ed25519Verifier, PublisherVerification, SIGNATURE_FILE, SignatureRecord, SignatureState,
