@@ -170,6 +170,7 @@ pub fn request(spec_id: &str, wt: &Worktree, prompt: &str) -> RunRequest {
         model: None,
         base_ref: Some("base".into()),
         cancel: CancellationToken::new(),
+        permissions: None,
     }
 }
 

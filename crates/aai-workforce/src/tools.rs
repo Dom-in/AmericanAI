@@ -74,6 +74,10 @@ fn role_permissions(org_tool: &str) -> &'static [&'static str] {
         // Read-only reverse-engineering tools (aai-retools, `re.*`). The grant
         // and the registry permission are the same id (`aai_retools::perm::RE_ANALYZE`).
         "re.analyze" => &["re.analyze"],
+        // Working through a vendor's CLI (`aai_extagent::PERM_EXTERNAL_AGENT`,
+        // the same id). Its only tool passes on the owner's answer to a
+        // question of that CLI; no model is offered it.
+        "external_agent.run" => &["external_agent.run"],
         // Testing real Windows applications (crate::WintestToolset). Not in the
         // standard set: the owner allows it per company and grants it per employee.
         crate::wintest_tools::APP_TEST_GRANT => &crate::wintest_tools::APP_TEST_PERMISSIONS,
