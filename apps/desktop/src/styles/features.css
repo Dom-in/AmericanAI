@@ -894,17 +894,6 @@
 
 /* ---- Analytics ------------------------------------------------------------ */
 
-.analytics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(640px, 1fr));
-  gap: var(--s5);
-  align-items: start;
-}
-.analytics-grid .table td:first-child {
-  width: 34%;
-  min-width: 150px;
-  max-width: 260px;
-}
 .share-bar {
   display: block;
   height: 3px;
