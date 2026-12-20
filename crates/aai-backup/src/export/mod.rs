@@ -64,6 +64,12 @@ pub const COMPANY_EXPORT_FORMAT: &str = "americanai.company-export";
 /// Highest bundle version this build writes and reads.
 pub const COMPANY_EXPORT_VERSION: u32 = 1;
 
+/// The table that records which package an employee was hired from.
+pub(crate) const EMPLOYEE_ORIGINS: &str = "employee_package_origins";
+/// What it records when a bundle does not say (aai-jobs `UNKNOWN_PACKAGE`):
+/// nothing is ever granted to this id, so the employee gets no website.
+pub const UNKNOWN_PACKAGE: &str = "unknown:import";
+
 /// How one table takes part in a company bundle.
 #[derive(Debug, Clone, Copy)]
 pub struct CompanyTable {
@@ -115,6 +121,15 @@ pub const COMPANY_TABLES: &[CompanyTable] = &[
         id_column: Some("id"),
         serial_column: None,
         order_by: "created_at, id",
+    },
+    // Which marketplace package an employee was hired from: it limits the
+    // websites their runs may reach (aai-workforce `net_scopes`).
+    CompanyTable {
+        name: EMPLOYEE_ORIGINS,
+        filter: "employee_id IN (SELECT id FROM employees WHERE company_id = ?1)",
+        id_column: None,
+        serial_column: None,
+        order_by: "employee_id",
     },
     CompanyTable {
         name: "projects",

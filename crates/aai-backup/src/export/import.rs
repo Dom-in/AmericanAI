@@ -8,7 +8,8 @@ use std::path::Path;
 
 use super::remap::{is_uuid, remap_uuids};
 use super::{
-    COMPANY_EXPORT_FORMAT, COMPANY_EXPORT_VERSION, COMPANY_TABLES, CompanyTable, find_table,
+    COMPANY_EXPORT_FORMAT, COMPANY_EXPORT_VERSION, COMPANY_TABLES, CompanyTable, EMPLOYEE_ORIGINS,
+    UNKNOWN_PACKAGE, find_table,
 };
 use crate::control::Control;
 use crate::dbfile::quote_ident;
@@ -213,6 +214,13 @@ pub async fn import_company(
         .and_then(|r| r.get("name"))
         .and_then(Value::as_str)
         .unwrap_or("Imported company");
+    // Looked up before the transaction holds the connection.
+    let origins_unknown = !bundle.tables.contains_key(EMPLOYEE_ORIGINS)
+        && bundle
+            .tables
+            .get("employees")
+            .is_some_and(|e| !e.is_empty())
+        && !load_columns(pool, EMPLOYEE_ORIGINS).await?.is_empty();
     let mut tx = aai_storage::begin_write(pool).await?;
     let company_name = match &options.new_name {
         Some(name) if !name.trim().is_empty() => name.trim().to_string(),
@@ -306,6 +314,19 @@ pub async fn import_company(
         }
         inserted.insert(spec.name.to_string(), count);
     }
+    if origins_unknown {
+        // Older or edited bundle: keep every employee off the network rather
+        // than drop a limit nobody was told about.
+        sqlx::query(
+            "INSERT INTO employee_package_origins \
+             (employee_id, package_id, package_version, content_path, content_hash, hired_at) \
+             SELECT id, ?1, '', '', '', created_at FROM employees WHERE company_id = ?2",
+        )
+        .bind(UNKNOWN_PACKAGE)
+        .bind(id_map.get(&bundle.company_id.to_ascii_lowercase()))
+        .execute(&mut *tx)
+        .await?;
+    }
     tx.commit().await.map_err(|e| {
         BackupError::ImportInvalid(vec![format!("the bundle is not self-consistent: {e}")])
     })?;
@@ -322,6 +343,9 @@ pub async fn import_company(
     if permissions_reset {
         warnings.push(PERMISSIONS_RESET_WARNING.into());
     }
+    if origins_unknown {
+        warnings.push(ORIGINS_UNKNOWN_WARNING.into());
+    }
     Ok(ImportReport {
         company_id: new_company_id,
         company_name,
@@ -337,6 +361,7 @@ pub async fn import_company(
     })
 }
 
+pub(crate) const ORIGINS_UNKNOWN_WARNING: &str = "this bundle does not say which employees came from a marketplace package, so none of them may reach any website";
 pub(crate) const PERMISSIONS_RESET_WARNING: &str = "permissions were not imported: the company's approval policy, allowed tools and hiring approval, and each employee's tool permissions and decision authority, are back to the app's defaults; grant them again if you trust this bundle";
 
 /// Permission keys a bundle may not carry over (the bundle is untrusted).

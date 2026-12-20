@@ -23,12 +23,13 @@ use super::jobs_err;
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use crate::extensions::skills::AssignScope;
+use aai_bundle::OriginDef;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_jobs::{
     AgentMeta, HiringOptionRow as OptionRow, HiringOptions, HiringOrigin, JobProfile, JobSpec,
-    JobsError, PACKAGE_SOURCE_PREFIX, PackageAgent, PackageSource, WithheldTool, builtin_meta,
-    builtin_profile, builtin_profiles, parse_package_agent, withhold_for_package,
+    JobsError, PACKAGE_SOURCE_PREFIX, PackageAgent, PackageSource, UNKNOWN_PACKAGE, WithheldTool,
+    builtin_meta, builtin_profile, builtin_profiles, parse_package_agent, withhold_for_package,
 };
 use aai_security::{Action, Actor, Resource};
 use aai_skills::{
@@ -192,6 +193,13 @@ impl aai_workforce::EmployeePackages for HiredPackages {
         else {
             return Ok(BTreeMap::new());
         };
+        if id == UNKNOWN_PACKAGE {
+            // Named like this in the message of a refused request.
+            return Ok(BTreeMap::from([(
+                "unknown (the employee was imported without it)".to_string(),
+                Vec::new(),
+            )]));
+        }
         let hosts = match self.skills.package(&id).await {
             Ok(p) if p.enabled => match p.active_version {
                 Some(v) => {
@@ -208,6 +216,50 @@ impl aai_workforce::EmployeePackages for HiredPackages {
             Err(e) => return Err(e.into()),
         };
         Ok(BTreeMap::from([(id, hosts)]))
+    }
+}
+
+/// A company setup file carries each employee's package along.
+#[async_trait::async_trait]
+impl aai_bundle::EmployeeOrigins for HiredPackages {
+    async fn origin_of(&self, employee: EmployeeId) -> CoreResult<Option<OriginDef>> {
+        let source = self.hires.employee_source(employee).await;
+        Ok(match source.map_err(jobs_err)? {
+            None => Some(OriginDef::NoPackage),
+            Some(s) if s.package_id == UNKNOWN_PACKAGE => None,
+            Some(s) => Some(OriginDef::Package {
+                package_id: s.package_id,
+                version: s.version,
+                content_path: s.path,
+                content_hash: s.content_hash,
+            }),
+        })
+    }
+
+    async fn record_origin(
+        &self,
+        employee: EmployeeId,
+        origin: Option<&OriginDef>,
+    ) -> CoreResult<()> {
+        match origin {
+            Some(OriginDef::NoPackage) => Ok(()),
+            Some(OriginDef::Package {
+                package_id,
+                version,
+                content_path,
+                content_hash,
+            }) => {
+                let source = PackageSource {
+                    package_id: package_id.clone(),
+                    version: version.clone(),
+                    path: content_path.clone(),
+                    content_hash: content_hash.clone(),
+                };
+                self.hires.record_employee_source(employee, &source).await
+            }
+            None => self.hires.record_unknown_source(employee).await,
+        }
+        .map_err(jobs_err)
     }
 }
 

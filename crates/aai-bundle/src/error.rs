@@ -37,6 +37,10 @@ pub enum BundleError {
     #[error("MCP: {0}")]
     Mcp(#[from] aai_mcp::McpError),
 
+    /// Reading or recording which package an employee came from.
+    #[error("employee origin: {0}")]
+    Origin(#[from] aai_core::CoreError),
+
     #[error("JSON: {0}")]
     Json(#[from] serde_json::Error),
 

@@ -5,7 +5,7 @@ mod common;
 
 use aai_bundle::model::{
     AutomationDef, CompanyDef, DepartmentDef, EmployeeDef, McpServerDef, McpTransportDef,
-    ModelHintsDef, PolicyDef, ValueDef,
+    ModelHintsDef, OriginDef, PolicyDef, ValueDef,
 };
 use aai_bundle::{
     BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, BundleError, Limits, Payload, parse_bundle,
@@ -40,6 +40,7 @@ fn employee(key: &str, manager: Option<&str>) -> EmployeeDef {
             max_cost_per_task_usd: None,
             allow_local_only: false,
         },
+        origin: Some(OriginDef::NoPackage),
     }
 }
 

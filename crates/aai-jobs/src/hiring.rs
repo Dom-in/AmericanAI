@@ -34,6 +34,12 @@ pub struct PackageSource {
     pub path: String,
 }
 
+/// Recorded instead of a package id when an import did not say whether the
+/// employee came from a package. No package can have this id, so nothing is
+/// ever granted to it and the employee's runs get no website. The backup
+/// crate's company import writes the same value.
+pub const UNKNOWN_PACKAGE: &str = "unknown:import";
+
 /// How a `cloned_from` that names a package starts.
 pub const PACKAGE_SOURCE_PREFIX: &str = "package:";
 
@@ -258,6 +264,40 @@ impl HiringOptions {
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+
+    /// Record that nobody knows whether `employee` came from a package: their
+    /// runs then get no website (see [`UNKNOWN_PACKAGE`]).
+    pub async fn record_unknown_source(&self, employee: EmployeeId) -> JobsResult<()> {
+        self.record_employee_source(
+            employee,
+            &PackageSource {
+                package_id: UNKNOWN_PACKAGE.into(),
+                version: String::new(),
+                path: String::new(),
+                content_hash: String::new(),
+            },
+        )
+        .await
+    }
+
+    /// Everything recorded about the package an employee was hired from.
+    pub async fn employee_source(&self, employee: EmployeeId) -> JobsResult<Option<PackageSource>> {
+        let row: Option<(String, String, String, String)> = sqlx::query_as(
+            "SELECT package_id, package_version, content_path, content_hash \
+             FROM employee_package_origins WHERE employee_id = ?",
+        )
+        .bind(employee.to_string())
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(
+            row.map(|(package_id, version, path, content_hash)| PackageSource {
+                package_id,
+                version,
+                path,
+                content_hash,
+            }),
+        )
     }
 
     /// The package an employee was hired from, if any.

@@ -724,7 +724,12 @@ impl AppCore {
         let bundle = aai_bundle::BundleServices::new(org.clone())
             .with_skills(skills.clone())
             .with_automation(automation.clone())
-            .with_mcp(mcp.clone());
+            .with_mcp(mcp.clone())
+            // So an imported employee keeps the limit of the package they came from.
+            .with_origins(Arc::new(jobs::market::HiredPackages::new(
+                &db,
+                skills.clone(),
+            )));
         let ext_agents =
             ext_agents::ExtAgents::new(&db, org.clone(), emergency_stop.clone(), secrets.clone());
 
