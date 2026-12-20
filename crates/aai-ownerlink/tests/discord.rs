@@ -43,8 +43,9 @@ impl ChatCommands for App {
 }
 #[async_trait]
 impl EmergencyStop for App {
-    async fn engage(&self, r: &StopRequest) {
+    async fn engage(&self, r: &StopRequest) -> StopReport {
         self.stops.lock().unwrap().push(r.clone());
+        StopReport { saved: true }
     }
 }
 #[async_trait]
