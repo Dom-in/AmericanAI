@@ -1,0 +1,15 @@
+export default {
+  quote: "Цитувати",
+  quoteMessage: "Цитувати це повідомлення",
+  replyingTo: "Відповідь для: {name}",
+  removeQuote: "Прибрати цитату",
+  quoted: "Цитата:",
+  openQuoted: "Перейти до цитованого повідомлення",
+  pin: "Закріпити вгорі: {name}",
+  unpin: "Відкріпити: {name}",
+  pinFailed: "Закріплення не змінено",
+  markUnread: "Позначити як непрочитане",
+  unreadFromHere: "Позначити як непрочитане звідси",
+  markedUnread: "Позначено як непрочитане",
+  markUnreadFailed: "Не вдалося позначити як непрочитане",
+};

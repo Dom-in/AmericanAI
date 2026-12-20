@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-draft-card"
+description = "Enables the draft_card command without any pre-configured scope."
+commands.allow = ["draft_card"]
+
+[[permission]]
+identifier = "deny-draft-card"
+description = "Denies the draft_card command without any pre-configured scope."
+commands.deny = ["draft_card"]

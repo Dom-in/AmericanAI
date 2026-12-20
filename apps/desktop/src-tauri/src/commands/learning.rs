@@ -1,10 +1,12 @@
 //! Lessons employees learned from reviews. Reading is open to the webview;
 //! deleting a lesson and switching learning on or off are human decisions,
-//! made as the signed-in session and audited by `AppCore`.
+//! made as the signed-in session and audited by `AppCore`. So are the
+//! owner's corrections and deletions in the employee's memory.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
+use aai_app::employee_memory::{EmployeeMemory, EmployeeMemoryItem, MemoryEdit};
 use aai_app::learning::{Lesson, MemoryId, ReviewStats};
 use aai_core::id::EmployeeId;
 use tauri::State;
@@ -58,5 +60,57 @@ pub async fn learning_set_enabled(
     Ok(state
         .core
         .learning_set_enabled(&actor, employee_id, enabled)
+        .await?)
+}
+
+/// Everything the employee keeps in its own memory, newest first.
+#[tauri::command]
+pub async fn employee_memory(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<EmployeeMemory> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.employee_memory(&actor, employee_id).await?)
+}
+
+/// Correct one memory's title or text.
+#[tauri::command]
+pub async fn employee_memory_update(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    memory_id: MemoryId,
+    edit: MemoryEdit,
+) -> ApiResult<EmployeeMemoryItem> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .employee_memory_update(&actor, employee_id, memory_id, edit)
+        .await?)
+}
+
+/// Delete one memory for good.
+#[tauri::command]
+pub async fn employee_memory_delete(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    memory_id: MemoryId,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .employee_memory_delete(&actor, employee_id, memory_id)
+        .await?)
+}
+
+/// Delete everything the employee keeps in its own memory. Returns how many.
+#[tauri::command]
+pub async fn employee_memory_forget_all(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<u64> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .employee_memory_forget_all(&actor, employee_id)
         .await?)
 }

@@ -3,6 +3,7 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::overlap::OverlapNotice;
+use aai_app::review_throttle::{HeldStart, ReviewWait};
 use aai_app::{ActiveWork, Briefing, Change, ResumeAttempt, RunDetail, RunSummary, WorkCounts};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use tauri::State;
@@ -55,6 +56,28 @@ pub async fn work_overlaps(
 ) -> ApiResult<Vec<OverlapNotice>> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.work_overlaps_for(&actor, company_id).await?)
+}
+
+/// Tasks of the company whose start waits because the owner's review queue
+/// is at the company's limit. For the task board.
+#[tauri::command]
+pub async fn work_review_waits(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<Vec<ReviewWait>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.work_review_waits(&actor, company_id).await?)
+}
+
+/// Start the company's held tasks, also those the emergency stop left
+/// waiting for a person. What cannot start yet stays held with the reason.
+#[tauri::command]
+pub async fn work_start_held(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<HeldStart> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.start_held_tasks(&actor, company_id).await?)
 }
 
 /// Counts for the status bar.

@@ -42,6 +42,7 @@ run.view                     Y Y S S S
 run.rewind                   Y Y S N N
 files.restore                Y Y S N N
 run.note                     Y Y S N N
+employee.message             Y Y S N N
 approval.view                Y Y S S S
 approval.reject              Y Y S S N
 approval.approve_low         Y Y S S N
@@ -120,6 +121,7 @@ fn resource_for(action: Action, company: CompanyId) -> Resource {
         | EmployeeUpdate
         | EmployeeRetire
         | EmployeeGrantPermissions
+        | EmployeeMessage
         | AgentProposeRecruitment => Resource::Employee {
             company,
             employee: None,

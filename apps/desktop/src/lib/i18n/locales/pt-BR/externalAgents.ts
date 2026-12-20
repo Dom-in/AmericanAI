@@ -1,5 +1,5 @@
 export default {
-  title: "Apps de agentes",
+  title: "Apps de IA neste computador",
   description: "CLIs de agentes de programação dos fornecedores que seus funcionários podem executar: com sua própria conta pela CLI do fornecedor ou com uma chave de API que você salvou.",
   checkAgain: "Verificar de novo",
   waiting: "Aguardando sua aprovação",

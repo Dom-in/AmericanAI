@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SIGNAL_LABEL, firstPassText, reviewerLabel } from "./learning";
+import { SIGNAL_LABEL, firstPassText, memoryKindLabel, memorySourceLabel, reviewerLabel, splitMemory } from "./learning";
 
 describe("lessons and review numbers", () => {
   it("shows no rate before anything was reviewed", () => {
@@ -16,5 +16,23 @@ describe("lessons and review numbers", () => {
     expect(reviewerLabel({ kind: "owner" })).toBe("you");
     expect(reviewerLabel({ kind: "employee", id: "e1" }, new Map([["e1", "Grace"]]))).toBe("Grace");
     expect(reviewerLabel({ kind: "employee", id: "e2" })).toBe("a manager");
+  });
+});
+
+describe("the employee's memory", () => {
+  it("separates lessons from the employee's own notes", () => {
+    const items = [{ kind: "lesson" as const }, { kind: "fact" as const }, { kind: "convention" as const }];
+    const { lessons, notes } = splitMemory(items);
+    expect(lessons).toHaveLength(1);
+    expect(notes.map((n) => n.kind)).toEqual(["fact", "convention"]);
+  });
+
+  it("names every kind and source in words, never as a raw key", () => {
+    for (const k of ["decision", "known_bug", "failed_approach", "task_outcome", "lesson"] as const) {
+      expect(memoryKindLabel(k)).not.toContain("memory.kind");
+    }
+    expect(memoryKindLabel("known_bug")).toBe("Known bug");
+    expect(memorySourceLabel("user")).toBe("from you");
+    expect(memorySourceLabel("url")).not.toContain("memory.source");
   });
 });

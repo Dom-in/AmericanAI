@@ -1,11 +1,42 @@
 /* Budget meters and small layout pieces. Design tokens only. */
+.budget-row {
+  display: grid;
+  grid-template-columns: 32px minmax(140px, 1fr) minmax(220px, 1.4fr) auto;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+  padding: var(--s3) var(--s2) var(--s3) var(--s3);
+}
+.budget-row + .budget-row {
+  border-top: 1px solid var(--border-subtle);
+}
+.budget-use {
+  display: grid;
+  gap: var(--s1h);
+  min-width: 0;
+}
+.budget-use-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1080px) {
+  .budget-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+  .budget-use {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
 .budget-meter {
   position: relative;
-  block-size: var(--s1);
+  display: block;
+  block-size: var(--s1h);
   min-inline-size: calc(var(--s6) * 2);
   border-radius: var(--r-full);
   background: var(--bg-sunken);
-  border: 1px solid var(--border);
   overflow: hidden;
 }
 .budget-meter-fill {

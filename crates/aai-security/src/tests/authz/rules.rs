@@ -39,7 +39,7 @@ fn non_human_actors_are_denied_everything_except_their_short_allow_list() {
             }
         }
     }
-    assert_eq!(denied, (47 * 3 - 4) * 3);
+    assert_eq!(denied, (48 * 3 - 4) * 3);
 }
 
 #[test]

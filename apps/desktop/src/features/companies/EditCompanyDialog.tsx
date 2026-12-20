@@ -2,9 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Field } from "@/components/ui";
-import { api, type Company, type OverlapMode } from "@/lib/api";
+import { api, MAX_REVIEW_BACKLOG_LIMIT, type Company, type OverlapMode } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { parseOptionalNumber } from "@/lib/models";
+import { parseReviewLimit } from "./review-limit";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
 
@@ -15,7 +16,11 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
   const [description, setDescription] = useState(company.description);
   const [budget, setBudget] = useState(company.monthly_budget_usd != null ? String(company.monthly_budget_usd) : "");
   const [overlap, setOverlap] = useState<OverlapMode>(company.policy.parallel_overlap ?? "serialize");
+  const storedLimit = company.policy.review_backlog_limit ?? null;
+  const [reviewLimit, setReviewLimit] = useState(storedLimit != null ? String(storedLimit) : "");
   const parsedBudget = parseOptionalNumber(budget);
+  const parsedLimit = parseReviewLimit(reviewLimit);
+  const policyChanged = overlap !== (company.policy.parallel_overlap ?? "serialize") || (parsedLimit !== "invalid" && parsedLimit !== storedLimit);
   const save = useMutation({
     mutationFn: () =>
       api.companyUpdate(company.id, {
@@ -23,8 +28,8 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
         mission: mission.trim(),
         description: description.trim(),
         monthly_budget_usd: parsedBudget === "invalid" ? null : parsedBudget,
-        // The policy is sent only when this setting changed: it replaces the whole policy.
-        ...(overlap !== (company.policy.parallel_overlap ?? "serialize") ? { policy: { ...company.policy, parallel_overlap: overlap } } : {}),
+        // The policy is sent only when one of its settings changed: it replaces the whole policy.
+        ...(policyChanged ? { policy: { ...company.policy, parallel_overlap: overlap, review_backlog_limit: parsedLimit === "invalid" ? storedLimit : parsedLimit } } : {}),
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: queryKeys.companies });
@@ -42,7 +47,7 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
           <Button variant="ghost" onClick={onClose}>
             {tt("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="edit-company" busy={save.isPending} disabled={parsedBudget === "invalid"}>
+          <Button variant="primary" type="submit" form="edit-company" busy={save.isPending} disabled={parsedBudget === "invalid" || parsedLimit === "invalid"}>
             {tt("common.save")}
           </Button>
         </>
@@ -73,6 +78,14 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
               <option value="warn">{tt("companies.overlap.warn")}</option>
             </select>
           )}
+        </Field>
+        <Field
+          label={tt("companies.reviewLimitLabel")}
+          optional
+          error={parsedLimit === "invalid" ? tt("companies.reviewLimitInvalid", { max: MAX_REVIEW_BACKLOG_LIMIT }) : null}
+          hint={tt("companies.reviewLimitHint", { max: MAX_REVIEW_BACKLOG_LIMIT })}
+        >
+          {(p) => <input className="input" inputMode="numeric" value={reviewLimit} onChange={(e) => setReviewLimit(e.target.value)} {...p} />}
         </Field>
         {save.error && <ErrorState compact error={save.error} title={tt("companies.saveFailed")} />}
       </form>

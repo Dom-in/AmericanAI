@@ -130,6 +130,12 @@ impl SkillService {
                 network_hosts: clean_list(&entry.network_hosts),
                 permissions,
                 skills: Vec::new(),
+                agents: entry
+                    .agents
+                    .iter()
+                    .take(50)
+                    .filter_map(|a| clean_text(Some(a), 100))
+                    .collect(),
                 updated: clean_text(entry.updated.as_deref(), 40),
                 signature: None,
                 publisher_key: clean_key(entry.publisher_key.as_deref()),

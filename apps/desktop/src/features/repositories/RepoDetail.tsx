@@ -1,4 +1,4 @@
-/** One repository: Branches & PRs, Settings, Project setup, Sync history. */
+/** One repository: the work in it, its settings, its checks and its updates. */
 import { useId, useState, type KeyboardEvent } from "react";
 import { Panel, cx } from "@/components/ui";
 import { ApprovalsPanel } from "./ApprovalsPanel";
@@ -12,10 +12,10 @@ import { useT, localizeFields } from "@/lib/i18n";
 export type DetailTab = "branches" | "settings" | "setup" | "sync";
 
 export const DETAIL_TABS: readonly { id: DetailTab; label: string }[] = [
-  { id: "branches", label: "Branches & PRs" },
+  { id: "branches", label: "Work" },
   { id: "settings", label: "Settings" },
-  { id: "setup", label: "Project setup" },
-  { id: "sync", label: "Sync history" },
+  { id: "setup", label: "Checks" },
+  { id: "sync", label: "Updates" },
 ];
 for (const tab of DETAIL_TABS) localizeFields(tab, `repositories.tab.${tab.id}`, ["label"]);
 

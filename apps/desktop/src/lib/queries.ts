@@ -24,7 +24,7 @@ import { searchApi } from "./api-search";
 import { toast } from "./toast";
 import { t } from "@/lib/i18n";
 
-export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "clay", pinned: [], nav_collapsed: false, auto_check_updates: null };
+export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "orange", pinned: [], nav_collapsed: false, show_all_features: false, auto_check_updates: null };
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -207,6 +207,7 @@ export const useAutomationRuns = (workflowId: string | null) => useQuery({ query
 export const useAutomationRun = (runId: string | null) => useQuery({ queryKey: queryKeys.automationRun(runId ?? ""), queryFn: () => automationsApi.run(runId as string), enabled: !!runId });
 export const useAutomationApprovals = () => useQuery({ queryKey: queryKeys.automationApprovals, queryFn: automationsApi.approvals });
 export const useEmployeeLessons = (id: string) => useQuery({ queryKey: queryKeys.employeeLessons(id), queryFn: () => learningApi.lessons(id) });
+export const useEmployeeMemory = (id: string) => useQuery({ queryKey: queryKeys.employeeMemory(id), queryFn: () => learningApi.memory(id) });
 export const useEmployeeReviewStats = (id: string) => useQuery({ queryKey: queryKeys.employeeReviewStats(id), queryFn: () => learningApi.reviewStats(id) });
 
 export const useTasks = (filter: TaskFilter, enabled = true) => useQuery({ queryKey: queryKeys.taskList(filter), queryFn: () => api.tasksList(filter), enabled });
@@ -215,6 +216,8 @@ export const useBoard = (companyId: string | null) =>
 export const useTask = (id: string | null) => useQuery({ queryKey: queryKeys.taskDetail(id ?? ""), queryFn: () => api.taskGet(id as string), enabled: !!id });
 export const useWorkOverlaps = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskOverlaps(companyId ?? ""), queryFn: () => api.workOverlaps(companyId as string), enabled: !!companyId });
+export const useWorkReviewWaits = (companyId: string | null) =>
+  useQuery({ queryKey: queryKeys.taskReviewWaits(companyId ?? ""), queryFn: () => api.workReviewWaits(companyId as string), enabled: !!companyId });
 export const useAssignmentProposals = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskProposals(companyId ?? ""), queryFn: () => api.assignmentProposals(companyId as string, 10), enabled: !!companyId });
 

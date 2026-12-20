@@ -39,7 +39,7 @@ export default {
   sendAll: "Wyślij wszystkie ({count})",
   sendToCompany: "Wyślij do: {company}",
   theCompany: "firma",
-  placeholder: "Poproś o coś albo zapytaj, jak idą sprawy. Enter wysyła, Shift+Enter dodaje nowy wiersz.",
+  placeholder: "Poproś o coś albo zapytaj, jak idą sprawy.",
   messageLabel: "Wiadomość do głównego asystenta",
   send: "Wyślij",
   footPaused: "Tryb automatyczny wstrzymany: prośby są proponowane, a nie wysyłane.",

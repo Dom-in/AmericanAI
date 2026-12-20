@@ -83,7 +83,7 @@ export function ModelRow({ entry, now, accountName, companyNames, busy, onFavour
         </p>
       )}
 
-      <Disclosure label={t("aiModels.details")}>
+      <Disclosure inline title={t("aiModels.details")}>
         {entry.family && <p className="mc-meta">{t("modelCatalog.familyOf", { family: entry.family })}</p>}
         <dl className="mc-facts">
           <div>

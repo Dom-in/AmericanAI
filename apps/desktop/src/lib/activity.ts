@@ -1,6 +1,6 @@
 /** The Activity screen's model: references inside events, names, time ranges and grouping by task. */
 import type { AppEvent } from "./api";
-import { formatDate, formatRelativeDay } from "@/lib/i18n";
+import { formatDate, formatRelativeDay, localizeFields, t } from "@/lib/i18n";
 
 export interface EmployeeName {
   name: string;
@@ -63,6 +63,7 @@ export const TIME_RANGES: readonly { value: TimeRange; label: string }[] = [
   { value: "month", label: "30 days" },
   { value: "all", label: "All time" },
 ];
+for (const r of TIME_RANGES) localizeFields(r, `records.time.${r.value}`, ["label"]);
 
 /** The lower bound for a range, as an ISO string, or null for all time. "Today" is the local day. */
 export function sinceFor(range: TimeRange, now: Date = new Date()): string | null {
@@ -153,11 +154,31 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
   return formatDate(d, { weekday: "long", month: "long", day: "numeric", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
 
+export interface FeedDay {
+  /** The newest item's id: stable while older pages load. */
+  key: string;
+  day: string;
+  items: FeedItem[];
+}
+
+/** Feed items under their local calendar day. A task group belongs to the day of its newest event. */
+export function splitByDay(items: readonly FeedItem[], now: Date = new Date()): FeedDay[] {
+  const out: FeedDay[] = [];
+  for (const item of items) {
+    const newest = item.type === "event" ? item.event : item.events[0]!;
+    const day = dayLabel(newest.at, now);
+    const last = out[out.length - 1];
+    if (last?.day === day) last.items.push(item);
+    else out.push({ key: newest.id, day, items: [item] });
+  }
+  return out;
+}
+
 /** Who and what an event is about, in names. Unknown ids read as removed. */
 export function describeRefs(refs: EventRefs, names: ActivityNames, show: { company: boolean; employee: boolean; task: boolean }): string[] {
   const parts: string[] = [];
-  if (show.employee && refs.employeeId) parts.push(names.employees[refs.employeeId]?.name ?? "a removed employee");
-  if (show.task && refs.taskId) parts.push(names.tasks[refs.taskId]?.title ?? "a removed task");
-  if (show.company && refs.companyId) parts.push(names.companies[refs.companyId] ?? "a removed company");
+  if (show.employee && refs.employeeId) parts.push(names.employees[refs.employeeId]?.name ?? t("activity.removedEmployee"));
+  if (show.task && refs.taskId) parts.push(names.tasks[refs.taskId]?.title ?? t("activity.removedTask"));
+  if (show.company && refs.companyId) parts.push(names.companies[refs.companyId] ?? t("records.activity.removedCompany"));
   return parts;
 }

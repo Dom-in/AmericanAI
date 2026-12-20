@@ -1,5 +1,5 @@
 export default {
-  title: "AI Resources",
+  title: "AI health and limits",
   description: "Every account and local model server your employees can use: health, cooldowns, recent failures, recorded usage and cost, the limits that are actually known, who is using each one right now, and the order they are tried in.",
   loadFailed: "AI resources could not be loaded",
   noAccount: "No AI account is connected",

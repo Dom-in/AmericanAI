@@ -1,5 +1,5 @@
 export default {
-  title: "Agenten-Apps",
+  title: "KI-Apps auf diesem PC",
   description: "Coding-Agent-CLIs der Anbieter, die deine Mitarbeitenden ausführen können: mit deinem eigenen Konto über die CLI des Anbieters angemeldet oder mit einem gespeicherten API-Schlüssel.",
   checkAgain: "Erneut prüfen",
   waiting: "Wartet auf deine Freigabe",

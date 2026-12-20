@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-helper-apps-check"
+description = "Enables the helper_apps_check command without any pre-configured scope."
+commands.allow = ["helper_apps_check"]
+
+[[permission]]
+identifier = "deny-helper-apps-check"
+description = "Denies the helper_apps_check command without any pre-configured scope."
+commands.deny = ["helper_apps_check"]

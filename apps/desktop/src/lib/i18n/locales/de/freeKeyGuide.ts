@@ -23,7 +23,7 @@ export default {
   goodToKnow: "Gut zu wissen",
   source: "Quelle",
   acknowledge: "Ich habe die Grenzen und die Nutzung meiner Daten gelesen",
-  pasteLead: "Kopieren Sie den Schlüssel von {name} und fügen Sie ihn hier ein. Er wird im Tab „Agenten“ als neue Verbindung hinzugefügt.",
+  pasteLead: "Kopieren Sie den Schlüssel von {name} und fügen Sie ihn hier ein. Er wird unter „KI-Konten“ als neue Verbindung hinzugefügt.",
   keyLabel: "API-Schlüssel für {name}",
   keyHint: "Wird einmal an den Anmeldedatenspeicher des Betriebssystems gesendet. Sie sehen ihn nicht wieder.",
   connected: "{name} ist mit Ihrem kostenlosen Schlüssel verbunden.",

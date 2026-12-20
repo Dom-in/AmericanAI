@@ -41,7 +41,14 @@ pub struct CompanyPolicy {
     /// Tasks predicted to change the same files: run one after the other
     /// (default) or at the same time with a warning.
     pub parallel_overlap: OverlapMode,
+    /// Hold new task starts while this many items (or more) wait in the
+    /// owner's review inbox. `None` (the default) means no limit. Work
+    /// already under way is never held by it.
+    pub review_backlog_limit: Option<u32>,
 }
+
+/// Largest review-backlog limit the owner can set.
+pub const MAX_REVIEW_BACKLOG_LIMIT: u32 = 50;
 
 impl Default for CompanyPolicy {
     fn default() -> Self {
@@ -53,6 +60,7 @@ impl Default for CompanyPolicy {
             allowed_tools: tools::standard_set(),
             approval_policy: ApprovalPolicy::default(),
             parallel_overlap: OverlapMode::default(),
+            review_backlog_limit: None,
         }
     }
 }
@@ -78,6 +86,13 @@ impl CompanyPolicy {
             return Err(OrgError::Invalid(
                 "policy.max_concurrent_working must be at least 1".into(),
             ));
+        }
+        if let Some(n) = self.review_backlog_limit
+            && !(1..=MAX_REVIEW_BACKLOG_LIMIT).contains(&n)
+        {
+            return Err(OrgError::Invalid(format!(
+                "policy.review_backlog_limit must be between 1 and {MAX_REVIEW_BACKLOG_LIMIT}"
+            )));
         }
         self.allowed_tools = tools::normalize(self.allowed_tools);
         Ok(self)
@@ -153,8 +168,28 @@ mod tests {
                 max_concurrent_working: 0,
                 ..Default::default()
             },
+            CompanyPolicy {
+                review_backlog_limit: Some(0),
+                ..Default::default()
+            },
+            CompanyPolicy {
+                review_backlog_limit: Some(MAX_REVIEW_BACKLOG_LIMIT + 1),
+                ..Default::default()
+            },
         ] {
             assert!(matches!(p.sanitized(), Err(OrgError::Invalid(_))));
+        }
+    }
+
+    #[test]
+    fn review_backlog_limit_is_off_by_default_and_kept_in_range() {
+        assert_eq!(CompanyPolicy::default().review_backlog_limit, None);
+        for n in [1, MAX_REVIEW_BACKLOG_LIMIT] {
+            let p = CompanyPolicy {
+                review_backlog_limit: Some(n),
+                ..Default::default()
+            };
+            assert_eq!(p.sanitized().unwrap().review_backlog_limit, Some(n));
         }
     }
 

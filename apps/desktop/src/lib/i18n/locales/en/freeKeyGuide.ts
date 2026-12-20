@@ -23,7 +23,7 @@ export default {
   goodToKnow: "Good to know",
   source: "Source",
   acknowledge: "I have read the limits and how my data is used",
-  pasteLead: "Copy the key from {name} and paste it here. It is added to the Agents tab as a new connection.",
+  pasteLead: "Copy the key from {name} and paste it here. It is added to AI accounts as a new connection.",
   keyLabel: "{name} API key",
   keyHint: "Sent once to the operating system's credential store. You will not see it again.",
   connected: "{name} is connected with your free key.",

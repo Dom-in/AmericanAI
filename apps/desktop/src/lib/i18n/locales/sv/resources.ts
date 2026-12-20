@@ -1,5 +1,5 @@
 export default {
-  title: "AI-resurser",
+  title: "AI-status och gränser",
   description: "Alla konton och lokala modellservrar dina medarbetare kan använda: hälsa, pauser, senaste fel, registrerad användning och kostnad, de gränser som faktiskt är kända, vem som använder varje just nu och i vilken ordning de provas.",
   loadFailed: "AI-resurserna kunde inte läsas in",
   noAccount: "Inget AI-konto är anslutet",

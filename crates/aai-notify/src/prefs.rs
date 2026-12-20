@@ -2,6 +2,7 @@
 //! the policy is evaluated at.
 
 use crate::error::{NotifyError, NotifyResult};
+use crate::focus::{DIGEST_INTERVALS, FocusMode};
 use crate::kind::{KindClass, NotifyKind};
 use chrono::{DateTime, NaiveDateTime, NaiveTime, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,12 @@ use std::collections::BTreeMap;
 pub const MAX_PER_HOUR: u32 = 120;
 /// Longest coalescing window the owner can set.
 pub const MAX_COALESCE_SECS: u32 = 3600;
+/// Longest wait before a reminder the owner can set, in hours.
+pub const MAX_REMIND_HOURS: u32 = 72;
+/// A decision that has waited this many hours gets a reminder, by default.
+pub const DEFAULT_REMIND_HOURS: u32 = 4;
+/// The digest interval used until the owner picks one, in minutes.
+pub const DEFAULT_DIGEST_MINS: u32 = 30;
 
 /// One instant, read both as UTC (rate limits, coalescing) and as the
 /// owner's wall-clock time (quiet hours).
@@ -99,10 +106,33 @@ pub struct NotifyPrefs {
     /// No toast for an item whose screen is open in the focused window.
     #[serde(default = "yes")]
     pub suppress_when_focused: bool,
+    /// Which items toast at once and which wait for a digest. A new install
+    /// starts with [`FocusMode::Digest`]: at once only when the owner has to
+    /// decide. Preferences saved before focus mode existed keep working as
+    /// they did ([`FocusMode::Off`]) until the owner picks a mode.
+    #[serde(default)]
+    pub focus: FocusMode,
+    /// Minutes between digests in [`FocusMode::Digest`]; one of
+    /// [`DIGEST_INTERVALS`].
+    #[serde(default = "default_digest_mins")]
+    pub digest_every_mins: u32,
+    /// Remind the owner of a decision that has waited this many hours, and
+    /// again every as many hours while it still waits. `None` turns
+    /// reminders off. A reminder never decides anything.
+    #[serde(default = "default_remind_hours")]
+    pub remind_after_hours: Option<u32>,
 }
 
 fn yes() -> bool {
     true
+}
+
+fn default_digest_mins() -> u32 {
+    DEFAULT_DIGEST_MINS
+}
+
+fn default_remind_hours() -> Option<u32> {
+    Some(DEFAULT_REMIND_HOURS)
 }
 
 impl Default for NotifyPrefs {
@@ -113,6 +143,9 @@ impl Default for NotifyPrefs {
             quiet_hours: None,
             critical_bypasses_quiet_hours: false,
             suppress_when_focused: true,
+            focus: FocusMode::Digest,
+            digest_every_mins: DEFAULT_DIGEST_MINS,
+            remind_after_hours: Some(DEFAULT_REMIND_HOURS),
         }
     }
 }
@@ -145,6 +178,13 @@ impl NotifyPrefs {
         k
     }
 
+    /// Whether `kind` goes into the focus-mode digest. Good-news kinds the
+    /// owner never set are included (that is what a digest is for); a kind
+    /// the owner turned off is not, and chatty kinds never are.
+    pub fn in_digest(&self, kind: NotifyKind) -> bool {
+        !kind.is_chatty() && self.kinds.get(&kind).is_none_or(|k| k.toast)
+    }
+
     pub fn is_quiet(&self, local: NaiveDateTime) -> bool {
         self.quiet_hours.is_some_and(|q| q.contains(local.time()))
     }
@@ -158,6 +198,18 @@ impl NotifyPrefs {
             return Err(NotifyError::InvalidPrefs(
                 "quiet hours start and end must differ".into(),
             ));
+        }
+        if !DIGEST_INTERVALS.contains(&self.digest_every_mins) {
+            return Err(NotifyError::InvalidPrefs(format!(
+                "digest_every_mins must be one of {DIGEST_INTERVALS:?}"
+            )));
+        }
+        if let Some(h) = self.remind_after_hours
+            && !(1..=MAX_REMIND_HOURS).contains(&h)
+        {
+            return Err(NotifyError::InvalidPrefs(format!(
+                "remind_after_hours must be between 1 and {MAX_REMIND_HOURS}"
+            )));
         }
         for (kind, k) in &self.kinds {
             if kind.is_chatty() && k.toast {
@@ -191,7 +243,15 @@ mod tests {
         assert!(!p.critical_bypasses_quiet_hours);
         assert!(p.for_kind(NotifyKind::ToolApproval).toast);
         assert!(!p.for_kind(NotifyKind::TaskCompleted).toast);
+        assert_eq!(p.focus, FocusMode::Off);
+        assert_eq!(p.digest_every_mins, DEFAULT_DIGEST_MINS);
+        assert_eq!(p.remind_after_hours, Some(DEFAULT_REMIND_HOURS));
         p.validate().unwrap();
+        // Nothing saved at all: decisions at once, the rest in a digest.
+        assert_eq!(NotifyPrefs::default().focus, FocusMode::Digest);
+        // An explicit null turns reminders off.
+        let off: NotifyPrefs = serde_json::from_str(r#"{"remind_after_hours":null}"#).unwrap();
+        assert_eq!(off.remind_after_hours, None);
     }
 
     #[test]
@@ -202,6 +262,9 @@ mod tests {
                 end: NaiveTime::from_hms_opt(7, 0, 0).unwrap(),
             }),
             critical_bypasses_quiet_hours: true,
+            focus: FocusMode::Digest,
+            digest_every_mins: 60,
+            remind_after_hours: Some(12),
             ..Default::default()
         };
         p.kinds.insert(
@@ -240,5 +303,34 @@ mod tests {
             ..Default::default()
         };
         assert!(p.validate().is_err());
+
+        let p = NotifyPrefs {
+            digest_every_mins: 20,
+            ..Default::default()
+        };
+        assert!(p.validate().is_err());
+        for h in [0, MAX_REMIND_HOURS + 1] {
+            let p = NotifyPrefs {
+                remind_after_hours: Some(h),
+                ..Default::default()
+            };
+            assert!(p.validate().is_err(), "{h}");
+        }
+    }
+
+    #[test]
+    fn digest_takes_good_news_unless_turned_off() {
+        let mut p = NotifyPrefs::default();
+        assert!(p.in_digest(NotifyKind::TaskCompleted));
+        assert!(p.in_digest(NotifyKind::RunFailed));
+        assert!(!p.in_digest(NotifyKind::Progress));
+        p.kinds.insert(
+            NotifyKind::TaskCompleted,
+            KindPrefs {
+                toast: false,
+                ..NotifyPrefs::default_for(NotifyKind::TaskCompleted)
+            },
+        );
+        assert!(!p.in_digest(NotifyKind::TaskCompleted));
     }
 }

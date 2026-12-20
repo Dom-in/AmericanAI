@@ -1,5 +1,5 @@
 /** "Connect a repository": account, owner/name (or a URL), and where to clone it. */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, EmptyState, Field } from "@/components/ui";
 import { toast } from "@/lib/toast";
@@ -15,26 +15,28 @@ export interface ConnectRepoDialogProps {
   onConnected: (repo: ConnectedRepo) => void;
   /** Folder new clones go under by default, for example C:\Code. */
   cloneBase?: string | undefined;
+  /** The button that adds a git account, shown when there is none to use. */
+  addAccount?: ReactNode;
 }
 
-export function ConnectRepoDialog({ api, open, onClose, onConnected, cloneBase }: ConnectRepoDialogProps) {
+export function ConnectRepoDialog({ api, open, onClose, onConnected, cloneBase, addAccount }: ConnectRepoDialogProps) {
   if (!open) return null;
-  return <ConnectRepoDialogOpen api={api} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} />;
+  return <ConnectRepoDialogOpen api={api} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount} />;
 }
 
-function ConnectRepoDialogOpen({ api, onClose, onConnected, cloneBase }: Omit<ConnectRepoDialogProps, "open">) {
+function ConnectRepoDialogOpen({ api, onClose, onConnected, cloneBase, addAccount }: Omit<ConnectRepoDialogProps, "open">) {
   const t = useT();
   const { load, reload } = useAdapterLoad(() => api.listAccounts(), "accounts");
   return (
     <Dialog open onClose={onClose} title={t("repositories.connect.title")} description={t("repositories.connect.description")}>
       <Loaded load={load} title={t("repositories.connect.accountsFailed")} onRetry={reload}>
-        {(accounts) => <ConnectForm api={api} accounts={accounts} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} />}
+        {(accounts) => <ConnectForm api={api} accounts={accounts} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount} />}
       </Loaded>
     </Dialog>
   );
 }
 
-export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase }: { api: RepositoriesApi; accounts: GitAccount[]; onClose: () => void; onConnected: (repo: ConnectedRepo) => void; cloneBase?: string | undefined }) {
+export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, addAccount }: { api: RepositoriesApi; accounts: GitAccount[]; onClose: () => void; onConnected: (repo: ConnectedRepo) => void; cloneBase?: string | undefined; addAccount?: ReactNode }) {
   const t = useT();
   const usable = accounts.filter((a) => a.enabled && a.has_token);
   const [accountId, setAccountId] = useState(usable[0]?.id ?? "");
@@ -46,7 +48,7 @@ export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase }: 
 
   if (usable.length === 0) {
     return (
-      <EmptyState compact title={t("repositories.connect.noAccountTitle")}>
+      <EmptyState compact title={t("repositories.connect.noAccountTitle")} actions={addAccount}>
         {t("repositories.connect.noAccountBody")}
       </EmptyState>
     );
@@ -81,18 +83,6 @@ export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase }: 
         void connect();
       }}
     >
-      <Field label={t("repositories.connect.account")}>
-        {(p) => (
-          <select {...p} className="select" value={accountId} onChange={(e) => setAccountId(e.currentTarget.value)}>
-            {usable.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.display_name}
-                {a.login ? ` (${a.login})` : ""}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
       <Field label={t("repositories.list.repository")} error={repoError ?? (tried && !parsed ? t("repositories.connect.whichRepo") : null)} hint={t("repositories.connect.repoHint")}>
         {(p) => <input {...p} className="input mono" value={repoText} autoFocus spellCheck={false} placeholder={t("repositories.connect.repoPlaceholder")} onChange={(e) => setRepoText(e.currentTarget.value)} />}
       </Field>
@@ -109,6 +99,18 @@ export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase }: 
               setPath(e.currentTarget.value);
             }}
           />
+        )}
+      </Field>
+      <Field label={t("repositories.connect.account")}>
+        {(p) => (
+          <select {...p} className="select" value={accountId} onChange={(e) => setAccountId(e.currentTarget.value)}>
+            {usable.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.display_name}
+                {a.login ? ` (${a.login})` : ""}
+              </option>
+            ))}
+          </select>
         )}
       </Field>
       <div className="rp-actions">

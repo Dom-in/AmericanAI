@@ -3,7 +3,7 @@ name = "americanai-desktop"
 description = "AmericanAI desktop shell: a thin Tauri command layer over aai-app's AppCore."
 version = "0.1.1"
 edition = "2024"
-license = "Proprietary"
+license = "AGPL-3.0-only"
 publish = false
 
 # This crate is excluded from the root workspace (see the root Cargo.toml), so
@@ -58,7 +58,8 @@ aai-notify = { path = "../../../crates/aai-notify" }
 # v0.1.1: the owner's phone link.
 aai-ownerlink = { path = "../../../crates/aai-ownerlink" }
 
-tauri = { version = "2", features = [] }
+# "tray-icon": Tauri's own tray support, for working in the background (src/lifecycle/tray.rs).
+tauri = { version = "2", features = ["tray-icon"] }
 # Signed self-update (see src/updater.rs and docs/development/RELEASE.md).
 tauri-plugin-updater = "2"
 # OS toasts, raised from Rust only (no webview permission; see crates/aai-notify/WIRING.md).
@@ -71,6 +72,16 @@ tokio = { version = "1", features = ["sync", "time", "macros"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tracing-appender = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# Already in the tree. The keep-awake power request and the named event behind
+# "one running app" (src/lifecycle/power.rs, instance.rs).
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Power",
+    "Win32_System_Threading",
+] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

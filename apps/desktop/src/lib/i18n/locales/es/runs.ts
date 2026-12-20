@@ -6,7 +6,7 @@ export default {
   partlyContinued: "{started} reanudadas, {failed} no se pudieron reanudar",
   unknownReason: "motivo desconocido",
   retryFailed: "No se pudieron reintentar las ejecuciones en espera",
-  title: "Agentes",
+  title: "Quién trabaja",
   description: "Todas las ejecuciones de tus empresas: quién trabaja, con qué modelo, y quién está detenido y por qué.",
   hideKey: "Ocultar leyenda de estados",
   statusKey: "Leyenda de estados",

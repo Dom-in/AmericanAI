@@ -78,4 +78,7 @@ export default {
   "overlap.serialize": "Avisar e executá-las uma após a outra",
   "overlap.warn": "Avisar e executá-las ao mesmo tempo",
   overlapHint: "Antes de tarefas rodarem em paralelo, os arquivos que cada uma vai mudar são previstos. Durante a execução, um segundo escritor de um arquivo é retido ou avisado, e nunca apaga os arquivos de outra tarefa.",
+  reviewLimitLabel: "Reter trabalho novo quando esta quantidade de itens aguardar minha revisão",
+  reviewLimitHint: "Deixe vazio para não ter limite (padrão). De 1 a {max}. Enquanto sua fila de revisão (ações retidas e trabalho entregue) tiver essa quantidade, novos inícios de tarefa aguardam; o trabalho em andamento continua. Tarefas retidas recomeçam quando a fila diminui.",
+  reviewLimitInvalid: "Digite um número inteiro de 1 a {max}, ou deixe vazio.",
 };

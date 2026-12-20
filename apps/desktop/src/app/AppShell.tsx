@@ -16,10 +16,12 @@ import { CommandPalette } from "./CommandPalette";
 import { useIdleLock } from "./idle";
 import { useRouteFocus } from "./routeFocus";
 import { useNotifyFocus } from "@/lib/notifyFocus";
-import { useShortcuts } from "./shortcuts";
+import { ShortcutSheet } from "./ShortcutSheet";
+import { useChords, useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
+import { TitleBarSlotContext } from "./titleBarSlot";
 import { useT } from "@/lib/i18n";
 
 /** Moves focus to the page heading (or the main region) without changing the URL hash. */
@@ -39,6 +41,8 @@ export function AppShell() {
   const setStop = useSetEmergencyStop();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [confirmResume, setConfirmResume] = useState(false);
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   useIdleLock();
   useRouteFocus("main");
   useNotifyFocus();
@@ -52,6 +56,8 @@ export function AppShell() {
   const shortcuts = useMemo(
     () => [
       { combo: "Ctrl+K", description: t("app.cmdPalette"), run: () => setPaletteOpen((o) => !o) },
+      { combo: "Ctrl+/", description: t("app.shortcutsTitle"), run: () => setSheetOpen((o) => !o) },
+      { combo: "Shift+?", description: t("app.shortcutsTitle"), run: () => setSheetOpen(true) },
       { combo: "Ctrl+N", description: t("app.newConversation"), run: () => void actions.newConversation() },
       { combo: "Ctrl+B", description: t("app.toggleSectionList"), run: toggleSidebar },
       { combo: "Ctrl+,", description: t("app.settings"), run: () => navigate("/settings") },
@@ -60,6 +66,7 @@ export function AppShell() {
     [actions, toggleSidebar, navigate, engageStop, t],
   );
   useShortcuts(shortcuts);
+  useChords(navigate);
 
   return (
     <div className="app" data-stopped={engaged || undefined}>
@@ -68,13 +75,21 @@ export function AppShell() {
       </a>
       <TitleBar
         onOpenPalette={() => setPaletteOpen(true)}
+        slotRef={setTitleSlot}
         stopState={stop.data}
         stopPending={setStop.isPending}
         onEngageStop={engageStop}
         onRequestResume={requestResume}
       />
       <div className="app-body">
-        <Sidebar collapsed={preferences.nav_collapsed} onToggle={toggleSidebar} pinned={preferences.pinned} onPinnedChange={(pinned) => update({ pinned })} />
+        <Sidebar
+          collapsed={preferences.nav_collapsed}
+          onToggle={toggleSidebar}
+          showAll={preferences.show_all_features}
+          onShowAllChange={(show_all_features) => update({ show_all_features })}
+          pinned={preferences.pinned}
+          onPinnedChange={(pinned) => update({ pinned })}
+        />
         <main className="app-main" id="main">
           {engaged && (
             <div className="stop-banner">
@@ -90,11 +105,13 @@ export function AppShell() {
           <AuditBanner />
           <UpdateBanner />
           <div className="app-content">
-            <Outlet />
+            <TitleBarSlotContext value={titleSlot}>
+              <Outlet />
+            </TitleBarSlotContext>
           </div>
         </main>
       </div>
-      <StatusBar />
+      <StatusBar showAll={preferences.show_all_features} />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
@@ -102,7 +119,9 @@ export function AppShell() {
         onEngageStop={engageStop}
         onRequestResume={requestResume}
         onToggleSidebar={toggleSidebar}
+        onShowShortcuts={() => setSheetOpen(true)}
       />
+      <ShortcutSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
       <ConfirmDialog
         open={confirmResume}
         onClose={() => setConfirmResume(false)}

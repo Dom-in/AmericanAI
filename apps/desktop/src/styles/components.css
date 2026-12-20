@@ -14,6 +14,7 @@
   font-size: var(--t-13);
   font-weight: var(--w-medium);
   white-space: nowrap;
+  transition: background-color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled) {
@@ -80,13 +81,14 @@
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex: none;
   border: 0;
   border-radius: var(--r-md);
   background: transparent;
   color: var(--text-muted);
+  transition: background-color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .icon-btn:hover:not(:disabled) {
@@ -120,7 +122,7 @@
 .textarea {
   width: 100%;
   height: var(--h-md);
-  padding: 0 var(--s2);
+  padding: 0 var(--s3);
   border: 1px solid var(--border-input);
   border-radius: var(--r-md);
   background: var(--bg-input);
@@ -139,7 +141,7 @@
   padding-right: var(--s6);
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
-  background-position: calc(100% - 14px) 13px, calc(100% - 9px) 13px;
+  background-position: calc(100% - 15px) 14px, calc(100% - 10px) 14px;
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
@@ -180,12 +182,20 @@
 }
 .search > svg {
   position: absolute;
-  left: 9px;
+  left: 12px;
   color: var(--text-faint);
   pointer-events: none;
 }
+/* Search is a soft filled pill. Its icon and placeholder identify it, so the edge stays quiet. */
 .search > .input {
-  padding-left: 30px;
+  padding-left: 34px;
+  border-color: var(--border);
+  border-radius: var(--r-full);
+  background: var(--composer-bg);
+}
+.search > .input:focus-visible {
+  border-color: var(--accent-text);
+  border-radius: var(--r-full);
 }
 
 .field {
@@ -287,7 +297,7 @@
 .segmented {
   display: inline-flex;
   padding: var(--s0);
-  border: 1px solid var(--border-input);
+  border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
   background: var(--bg-sunken);
 }
@@ -307,9 +317,9 @@
   }
 }
 .segmented-item.is-selected {
-  background: var(--bg-hover);
+  background: var(--segment-on);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  box-shadow: var(--shadow-1);
 }
 
 /* ---- Small marks ---------------------------------------------------------- */
@@ -318,14 +328,47 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  height: 18px;
-  padding: 0 var(--s1h);
+  height: 20px;
+  padding: 0 var(--s2);
   border-radius: var(--r-sm);
   background: var(--bg-hover);
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: var(--w-strong);
+  font-weight: var(--w-medium);
   white-space: nowrap;
+}
+/* The grey label beside a name: a job title, a place, a kind. Says what, never how it is going. */
+.name-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--s1h);
+  border-radius: var(--r-sm);
+  background: var(--tag-bg);
+  color: var(--tag-text);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+}
+/* A real count of unread things, on an avatar, a tab or the rail. */
+.count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: var(--unread-bg);
+  color: var(--on-unread);
+  font-size: var(--t-12);
+  line-height: 1;
+  font-weight: var(--w-bold);
+  font-variant-numeric: tabular-nums;
+}
+/* The same count where it is only information (a tab label), not a call to look. */
+.count-badge-quiet {
+  background: var(--tag-bg);
+  color: var(--text);
 }
 .badge-ok {
   background: var(--ok-soft);
@@ -470,7 +513,7 @@
 .page {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--s8) var(--s10) var(--s12);
+  padding: var(--s6) var(--s8) var(--s12);
   display: grid;
   gap: var(--s6);
   align-content: start;
@@ -497,6 +540,35 @@
   align-items: center;
   gap: var(--s2);
   flex: none;
+}
+
+/* A card in a thread or on a page: a header band over a rounded, sunken body.
+     <section class="card"><header class="card-band">…</header><div class="card-body">…</div></section>
+   Without a body the card is a single quiet surface. */
+.card {
+  min-width: 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-lg);
+  background: var(--card-bg);
+  overflow: hidden;
+}
+.card-band {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--h-lg);
+  padding: 0 var(--s4);
+  background: var(--card-band);
+  color: var(--text-muted);
+  font-weight: var(--w-medium);
+}
+/* The body tucks its rounded top into the band. */
+.card-band + .card-body {
+  box-shadow: 0 calc(-1 * var(--r-lg)) 0 0 var(--card-band);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+.card-body {
+  background: var(--card-body);
 }
 
 .panel {
@@ -583,12 +655,12 @@
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: var(--w-strong);
+  font-weight: var(--w-medium);
   text-align: left;
   white-space: nowrap;
 }
 .table td {
-  height: 40px;
+  height: var(--row-h);
   padding: var(--s2) var(--s3);
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
@@ -616,7 +688,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .table tr.is-clickable:hover td {
-    background: var(--bg-raised);
+    background: var(--row-hover);
   }
 }
 .table tr.is-dim td {
@@ -650,11 +722,16 @@
   padding: var(--s5) var(--s4);
 }
 .empty-icon {
-  color: var(--text-faint);
-  margin-bottom: var(--s1);
+  box-sizing: content-box;
+  padding: var(--s3);
+  margin-bottom: var(--s2);
+  border-radius: var(--r-lg);
+  background: var(--tag-bg);
+  color: var(--accent-text);
 }
 .empty-title {
-  font-size: var(--t-14);
+  font-size: var(--t-16);
+  line-height: var(--lh-24);
 }
 .empty-body {
   color: var(--text-muted);
@@ -697,9 +774,9 @@
   display: flex;
   gap: var(--s2);
   padding: var(--s2) var(--s3);
-  border-left: 2px solid var(--border-strong);
+  border: 1px solid var(--border);
   background: var(--bg-raised);
-  border-radius: 0 var(--r-md) var(--r-md) 0;
+  border-radius: var(--r-md);
   color: var(--text-muted);
   font-size: var(--t-12);
   line-height: var(--lh-18);
@@ -709,10 +786,18 @@
   margin-top: var(--s0);
 }
 .note-warn {
-  border-left-color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: var(--warn-soft);
+}
+.note-warn > svg {
+  color: var(--warn);
 }
 .note-accent {
-  border-left-color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 35%, transparent);
+  background: var(--info-soft);
+}
+.note-accent > svg {
+  color: var(--info);
 }
 
 /* ---- Dialog --------------------------------------------------------------- */
@@ -740,7 +825,7 @@
 }
 .dialog:focus-visible {
   box-shadow: var(--shadow-pop);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
 }
 @keyframes dialog-in {
   from {
@@ -780,7 +865,6 @@
   gap: var(--s2);
   padding: var(--s3) var(--s5);
   border-top: 1px solid var(--border);
-  background: var(--bg-raised);
 }
 .dialog-foot-spread {
   margin-right: auto;
@@ -884,7 +968,7 @@
 @media (hover: hover) and (pointer: fine) {
   .chip:hover {
     color: var(--text);
-    background: var(--bg-raised);
+    background: var(--row-hover);
   }
 }
 .chip[aria-pressed="true"] {

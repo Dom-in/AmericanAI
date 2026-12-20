@@ -1,0 +1,35 @@
+/* PermissionsPage.tsx and GrantsPanel.tsx. */
+.refused-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+}
+.refused-row > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--text-faint);
+}
+.grant > .list-row-main {
+  min-height: 64px;
+}
+.grant-title > strong {
+  margin-right: var(--s1);
+}
+.grant-state {
+  display: grid;
+  justify-items: end;
+  gap: var(--s0);
+}
+/* Taking a permission back is a safety control: it never waits for a pointer to find it. */
+.grant > .list-row-actions {
+  opacity: 1;
+}
+@media (max-width: 1000px) {
+  .grant > .list-row-main {
+    flex-wrap: wrap;
+  }
+}
+.grant .list-row-title {
+  white-space: normal;
+}

@@ -336,7 +336,7 @@ pub(crate) fn classify(
 }
 
 /// Percent-encode a path segment.
-pub(crate) fn enc(s: &str) -> String {
+pub fn enc(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
@@ -348,7 +348,8 @@ pub(crate) fn enc(s: &str) -> String {
     out
 }
 
-pub(crate) fn repo_path(repo: &RepoRef) -> String {
+/// `/repos/{owner}/{name}`, encoded.
+pub fn repo_path(repo: &RepoRef) -> String {
     format!("/repos/{}/{}", enc(&repo.owner), enc(&repo.name))
 }
 

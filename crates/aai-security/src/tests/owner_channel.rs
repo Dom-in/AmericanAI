@@ -130,7 +130,12 @@ async fn the_phone_cannot_rewind_runs_or_restore_files_and_the_refusal_is_audite
         company: Some(CompanyId::new()),
         run: Some(run),
     };
-    for action in [Action::RunRewind, Action::FilesRestore, Action::RunNote] {
+    for action in [
+        Action::RunRewind,
+        Action::FilesRestore,
+        Action::RunNote,
+        Action::EmployeeMessage,
+    ] {
         assert!(
             matches!(
                 e.svc.require(&phone, action, &resource).await,

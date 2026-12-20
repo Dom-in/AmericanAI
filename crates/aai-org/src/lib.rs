@@ -40,8 +40,8 @@ pub use hierarchy::{
 };
 pub use model::{
     Company, CompanyPatch, CompanyPolicy, Department, Employee, EmployeePatch, EmployeeProfile,
-    EmployeeSummary, EmploymentStatus, ModelPolicy, NewCompany, NewDepartment, NewEmployee,
-    Personality, RoleKind, Skill, TransitionDenied,
+    EmployeeSummary, EmploymentStatus, MAX_REVIEW_BACKLOG_LIMIT, ModelPolicy, NewCompany,
+    NewDepartment, NewEmployee, Personality, RoleKind, Skill, TransitionDenied,
 };
 pub use pause::{ActingHuman, PauseReason, PauseRecord, PauseScope};
 pub use quiet::{QuietLevel, QuietThresholds};
