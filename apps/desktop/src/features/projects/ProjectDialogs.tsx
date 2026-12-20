@@ -7,6 +7,7 @@ import { queryKeys } from "@/lib/events";
 import { parseObjectives } from "@/lib/projects";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
 
 /** Create a project, or edit the name, description and objectives of one. */
 export function ProjectDialog({ companyId, project, onClose, onSaved }: { companyId: string; project: Project | null; onClose: () => void; onSaved?: (p: Project) => void }) {
@@ -59,15 +60,17 @@ export function ProjectDialog({ companyId, project, onClose, onSaved }: { compan
         <Field label={tt("companies.descriptionLabel")} optional>
           {(p) => <textarea className="textarea" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} {...p} />}
         </Field>
-        <Field label={tt("projects.objectives")} optional hint={tt("projects.objectivesHint")}>
-          {(p) => <textarea className="textarea" rows={3} value={objectives} onChange={(e) => setObjectives(e.target.value)} {...p} />}
-        </Field>
         {!project && (
           <label className="check-row">
             <input type="checkbox" checked={startActive} onChange={(e) => setStartActive(e.target.checked)} />
             <span>{tt("projects.startActive")}</span>
           </label>
         )}
+        <MoreOptions startOpen={(project?.objectives.length ?? 0) > 0}>
+          <Field label={tt("projects.objectives")} optional hint={tt("projects.objectivesHint")}>
+            {(p) => <textarea className="textarea" rows={3} value={objectives} onChange={(e) => setObjectives(e.target.value)} {...p} />}
+          </Field>
+        </MoreOptions>
         {save.error && <ErrorState compact error={save.error} title={project ? tt("projects.saveFailed") : tt("projects.createFailed")} />}
       </form>
     </Dialog>
@@ -105,7 +108,7 @@ export function MilestoneDialog({ projectId, onClose }: { projectId: string; onC
       open
       onClose={onClose}
       title={tt("projects.newMilestone")}
-      description="A milestone is reached when every task attached to it is completed."
+      description={tt("projects.milestoneDesc")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>

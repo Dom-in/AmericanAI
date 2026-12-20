@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CompanyGate, CompanyPicker } from "@/components/work";
 import { Badge, Button, EmptyState, ErrorState, Page, Skeleton, Status } from "@/components/ui";
-import { formatRelative, plural } from "@/lib/format";
+import { useCurrentCompany } from "@/lib/company";
+import { formatRelative } from "@/lib/format";
 import { PROJECT_STATUS, describeCompletion } from "@/lib/projects";
 import { useProjects } from "@/lib/queries";
 import { ProjectDialog } from "./ProjectDialogs";
@@ -11,6 +12,8 @@ import { t as tt } from "@/lib/i18n";
 
 export function ProjectsPage() {
   const [creating, setCreating] = useState(false);
+  // The empty state holds the one button until there is a project.
+  const started = (useProjects(useCurrentCompany().company?.id ?? null).data ?? []).length > 0;
   return (
     <Page
       wide
@@ -19,9 +22,11 @@ export function ProjectsPage() {
       actions={
         <>
           <CompanyPicker />
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
-            {tt("projects.newProject")}
-          </Button>
+          {started && (
+            <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
+              {tt("projects.newProject")}
+            </Button>
+          )}
         </>
       }
     >
@@ -37,11 +42,11 @@ function ProjectsBody({ companyId, creating, onCreatingChange }: { companyId: st
   return (
     <>
       {projects.error && <ErrorState error={projects.error} title={tt("projects.listFailed")} onRetry={() => void projects.refetch()} />}
-      <section className="panel">
-        <div className="panel-body panel-body-flush">
+      <section className="task-list" aria-label={tt("projects.title")}>
+        <div>
           {projects.isPending ? (
             <Skeleton lines={4} />
-          ) : rows.length === 0 ? (
+          ) : projects.error ? null : rows.length === 0 ? (
             <EmptyState
               icon={FolderKanban}
               title={tt("projects.noneYet")}
@@ -91,7 +96,6 @@ function ProjectsBody({ companyId, creating, onCreatingChange }: { companyId: st
             </div>
           )}
         </div>
-        {rows.length > 0 && <footer className="table-foot">{plural(rows.length, "project")}</footer>}
       </section>
       {creating && <ProjectDialog companyId={companyId} project={null} onClose={() => onCreatingChange(false)} onSaved={(p) => navigate(`/projects/${p.id}`)} />}
     </>

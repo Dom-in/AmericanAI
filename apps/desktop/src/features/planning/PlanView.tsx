@@ -17,7 +17,7 @@ export function PlanView({ revision, names }: { revision: Revision; names: Map<s
           <p className="prose selectable">{plan.summary}</p>
           {plan.assumptions.length > 0 && (
             <>
-              <p className="list-label">{t("planning.assumptions")}</p>
+              <p className="list-label list-label-flush">{t("planning.assumptions")}</p>
               <ul className="plain-list selectable">
                 {plan.assumptions.map((a) => (
                   <li key={a}>{a}</li>
@@ -68,8 +68,6 @@ function TaskTable({ tasks, titles, names }: { tasks: PlanTask[]; titles: Map<st
         <thead>
           <tr>
             <th scope="col">{t("planning.col.task")}</th>
-            <th scope="col">{t("planning.col.kind")}</th>
-            <th scope="col">{t("planning.col.priority")}</th>
             <th scope="col">{t("planning.col.estimate")}</th>
             <th scope="col">{t("planning.col.after")}</th>
             <th scope="col">{t("planning.col.owner")}</th>
@@ -83,6 +81,9 @@ function TaskTable({ tasks, titles, names }: { tasks: PlanTask[]; titles: Map<st
                   <summary className="strong-link">{task.title}</summary>
                   <div className="stack selectable">
                     <p className="prose">{task.description}</p>
+                    <small className="muted">
+                      {t("planning.col.kind")}: {t(`tasks.category.${task.kind}`)} · {t("planning.col.priority")}: {t(`lib.priority.${task.priority}.label`)}
+                    </small>
                     <p className="list-label list-label-flush">{t("planning.doneWhen")}</p>
                     <ul className="plain-list">
                       {task.acceptance_criteria.map((c) => (
@@ -108,8 +109,6 @@ function TaskTable({ tasks, titles, names }: { tasks: PlanTask[]; titles: Map<st
                   </Badge>
                 )}
               </td>
-              <td>{t(`tasks.category.${task.kind}`)}</td>
-              <td>{t(`lib.priority.${task.priority}.label`)}</td>
               <td>{describeEstimate(task.estimate)}</td>
               <td>{task.depends_on.length === 0 ? <span className="muted">{t("planning.nothing")}</span> : task.depends_on.map((k) => titles.get(k) ?? k).join(", ")}</td>
               <td>
