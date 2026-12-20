@@ -17,6 +17,8 @@
 //!   policy, stop/pause, checked before every launch.
 //! * [`diff`]: after the run, git's view of the worktree is the change set,
 //!   so the normal review gate applies.
+//! * [`chat`]: one chat answer from the owner's own Claude Code, started with
+//!   no tools in an empty folder.
 //! * [`connect`]: installed? version? signed in? and the vendor's own login
 //!   window. Never installs anything; never reads vendor credential files.
 //!
@@ -27,6 +29,7 @@
 
 pub mod argcheck;
 pub mod auth;
+pub mod chat;
 pub mod connect;
 pub mod diff;
 pub mod env;

@@ -14,6 +14,7 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod checkup;
+pub mod cli_chat;
 mod context_shaping;
 pub mod conversations;
 pub mod extensions;

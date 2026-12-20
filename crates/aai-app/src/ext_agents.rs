@@ -18,6 +18,7 @@ pub use service::ExtAgents;
 pub use staffing::ExtAgentRepo;
 pub(crate) use staffing::staffed_on;
 pub use usage::ObservedUsage;
+pub(crate) use usage::{observed, reported_reset, waiting_for_reset};
 pub(crate) use work::ExtWork;
 
 use crate::AppCore;
