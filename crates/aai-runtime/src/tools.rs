@@ -7,6 +7,11 @@ use aai_gateway::ToolSpec;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
+/// Starts the id a run waits for when its call is a question to the owner, not
+/// an action held for approval. Such an id never names an approval request,
+/// and is settled only by [`ApprovalResolution::Answered`].
+pub const QUESTION_HOLD_PREFIX: &str = "question:";
+
 /// What running a tool can change. Decides how an interrupted call is treated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -89,6 +94,9 @@ pub enum ApprovalResolution {
     Approved { output: ToolOutput },
     /// Rejected: the call never runs.
     Rejected { reason: Option<String> },
+    /// The call was a question to the owner and this is the answer. Nothing
+    /// was approved: the model only reads it.
+    Answered { text: String },
 }
 
 impl ApprovalResolution {
@@ -99,6 +107,7 @@ impl ApprovalResolution {
                 output.held_for_approval = None;
                 output
             }
+            Self::Answered { text } => ToolOutput::ok(text),
             Self::Rejected { reason } => {
                 let why = reason
                     .as_deref()
