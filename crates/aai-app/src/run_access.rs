@@ -16,12 +16,14 @@
 //! versions here.
 
 use crate::AppCore;
+use crate::overlap::OverlapNotice;
 use crate::rewind::undo_err;
 use crate::views::{ApprovalView, RunSummary, TaskView};
-use aai_core::CoreResult;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
+use aai_core::{CoreError, CoreResult};
 use aai_runreport::RunReport;
 use aai_security::{Action, Actor, Resource};
+use aai_tools::ApprovalId;
 use aai_undo::{RunChanges, RunInfo};
 use std::collections::HashMap;
 
@@ -163,6 +165,45 @@ impl AppCore {
             .require(actor, Action::TaskView, &resource)
             .await?;
         Ok(())
+    }
+
+    /// Authorise `actor` to read the approval request (`approval.view`).
+    pub(crate) async fn require_approval_view(
+        &self,
+        actor: &Actor,
+        id: ApprovalId,
+    ) -> CoreResult<()> {
+        let request = self
+            .tools
+            .approvals()
+            .get(id)
+            .await?
+            .ok_or_else(|| CoreError::not_found("approval request", id.to_string()))?;
+        let resource = Resource::Approval {
+            company: request.company_id,
+            id: Some(id.to_string()),
+        };
+        self.security
+            .require(actor, Action::ApprovalView, &resource)
+            .await?;
+        Ok(())
+    }
+
+    /// [`AppCore::work_overlaps`] for `actor` (`task.view` in the company):
+    /// a notice quotes task titles and files.
+    pub async fn work_overlaps_for(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+    ) -> CoreResult<Vec<OverlapNotice>> {
+        let resource = Resource::Task {
+            company,
+            task: None,
+        };
+        self.security
+            .require(actor, Action::TaskView, &resource)
+            .await?;
+        self.work_overlaps(company).await
     }
 
     /// [`AppCore::task_view`] (with its runs, calls and approvals) for `actor`.

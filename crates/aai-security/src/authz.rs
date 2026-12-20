@@ -465,8 +465,11 @@ fn check_scope(human: &HumanActor, row: &Row, resource: &Resource) -> Option<Dec
     };
     match resource.company() {
         Some(company) if allowed.contains(&company) => None,
-        Some(company) => Some(Decision::deny(format!(
-            "company {company} is outside this user's scope ({})",
+        // The company is not named: whoever asked by id for a run or task of
+        // another company must not learn which one it is. The audit entry
+        // carries it.
+        Some(_) => Some(Decision::deny(format!(
+            "this belongs to a company outside this user's scope ({})",
             row.name
         ))),
         None => Some(Decision::deny(format!(

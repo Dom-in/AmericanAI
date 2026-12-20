@@ -14,6 +14,7 @@ use aai_security::{
     Actor, AuditOutcome, AuditQuery, CompanyScope, NewCredential, NewUser, Role as UserRole,
     Secret, SessionAuthority,
 };
+use aai_tasks::overlap::{OverlapKind, OverlapNotice, OverlapNotices};
 use aai_tasks::{NewTask, TaskStatus};
 use aai_undo::RestoreOptions;
 use serde_json::json;
@@ -302,15 +303,22 @@ async fn the_owner_can_restore_a_single_file() {
     assert_eq!(w.audited("files.restore", AuditOutcome::Allowed).await, 1);
 }
 
+/// A refusal that tells the caller nothing about what they asked for: not
+/// the company (name or id), the employee, the task or the file.
+fn says_nothing(w: &World, err: CoreError) {
+    assert!(matches!(err, CoreError::PermissionDenied(_)), "{err}");
+    let text = err.to_string();
+    let company = w.company.to_string();
+    for secret in ["Studio", "Ada", "Write the notes", "notes.txt", &company] {
+        assert!(!text.contains(secret), "{secret:?} in {text:?}");
+    }
+}
+
 /// Every run read the desktop offers (transcript, file diffs, rewind preview,
 /// archived branches, report) is refused for `actor`, as `run.view`.
 async fn reads_refused(w: &World, actor: &Actor, run: RunId) {
     let denied = |r: Result<(), CoreError>, what: &str| {
-        let err = r.expect_err(what);
-        assert!(
-            matches!(err, CoreError::PermissionDenied(_)),
-            "{what}: {err}"
-        );
+        says_nothing(w, r.expect_err(what));
     };
     denied(w.core.run_changes(actor, run).await.map(drop), "changes");
     denied(
@@ -409,22 +417,21 @@ async fn the_review_inbox_leaves_out_other_companies_work_and_its_diffs() {
     let outsider = w
         .user("Otto", UserRole::Manager, CompanyScope::only([w.other]))
         .await;
-    assert!(
-        w.core
-            .review_inbox(&outsider, None)
-            .await
-            .unwrap()
-            .items
-            .is_empty()
-    );
-    assert!(
-        w.core
-            .review_inbox(&outsider, Some(w.company))
-            .await
-            .unwrap()
-            .items
-            .is_empty()
-    );
+    for company in [None, Some(w.company)] {
+        let theirs = w.core.review_inbox(&outsider, company).await.unwrap();
+        assert!(theirs.items.is_empty());
+        // Nor do the counts give it away.
+        assert_eq!((theirs.unseen, theirs.changed_since_seen), (0, 0));
+    }
+    // Asked about the item by its key, right or stale, they learn nothing.
+    let item = &inbox.items[0];
+    for fingerprint in [item.fingerprint.as_str(), "stale"] {
+        let refused = w
+            .core
+            .review_inbox_mark_seen(&outsider, &item.key, fingerprint)
+            .await;
+        says_nothing(&w, refused.unwrap_err());
+    }
 }
 
 #[tokio::test]
@@ -472,6 +479,20 @@ async fn task_handbook_and_list_reads_are_limited_to_the_users_companies() {
     open.status = aai_runtime::AgentStatus::Paused;
     w.core.engine.store().insert(&open).await.unwrap();
 
+    // An overlap notice quotes the other task's title and files.
+    let notice = OverlapNotice {
+        company_id: w.company,
+        task_id: task,
+        other_task_id: task,
+        other_title: "Write the notes".into(),
+        kind: OverlapKind::WriteWarned,
+        files: vec!["notes.txt".into()],
+        modules: Vec::new(),
+        reason: "shares notes.txt".into(),
+        at: aai_core::now(),
+    };
+    OverlapNotices::new(&w.core.db).add(&notice).await.unwrap();
+
     let insider = w
         .user("Mona", UserRole::Manager, CompanyScope::only([w.company]))
         .await;
@@ -480,6 +501,8 @@ async fn task_handbook_and_list_reads_are_limited_to_the_users_companies() {
         .await;
 
     for actor in [&w.owner, &insider] {
+        let overlaps = w.core.work_overlaps_for(actor, w.company).await.unwrap();
+        assert_eq!(overlaps.len(), 1);
         w.core.task_view_for(actor, task).await.unwrap();
         w.core.task_notes(actor, task).await.unwrap();
         w.core.company_handbook(actor, w.company).await.unwrap();
@@ -509,10 +532,14 @@ async fn task_handbook_and_list_reads_are_limited_to_the_users_companies() {
             .company_handbook(&outsider, w.company)
             .await
             .map(drop),
+        w.core
+            .work_overlaps_for(&outsider, w.company)
+            .await
+            .map(drop),
     ] {
-        assert!(matches!(refused, Err(CoreError::PermissionDenied(_))));
+        says_nothing(&w, refused.unwrap_err());
     }
-    assert_eq!(w.audited("task.view", AuditOutcome::Denied).await, 2);
+    assert_eq!(w.audited("task.view", AuditOutcome::Denied).await, 3);
     // Lists: left out, also when the company is named.
     assert!(w.core.run_wall(&outsider).await.unwrap().is_empty());
     assert!(

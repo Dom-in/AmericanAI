@@ -40,7 +40,8 @@ pub async fn work_overlaps(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<OverlapNotice>> {
-    Ok(state.core.work_overlaps(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.work_overlaps_for(&actor, company_id).await?)
 }
 
 /// Counts for the status bar.

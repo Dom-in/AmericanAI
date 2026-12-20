@@ -185,7 +185,7 @@ impl AppCore {
         fingerprint: &str,
     ) -> CoreResult<()> {
         let user = seen_user(actor)?;
-        self.ensure_current(key, fingerprint).await?;
+        self.ensure_current(actor, key, fingerprint).await?;
         self.review_seen()
             .mark(&user, key, fingerprint, aai_core::now())
             .await
@@ -201,7 +201,7 @@ impl AppCore {
         note: Option<String>,
     ) -> CoreResult<ApprovalOutcome> {
         let key = approval_key(id);
-        self.ensure_current(&key, fingerprint).await?;
+        self.ensure_current(actor, &key, fingerprint).await?;
         let outcome = self.approve_tool_call(actor, id, note).await?;
         self.review_seen().forget(&key).await?;
         Ok(outcome)
@@ -217,7 +217,7 @@ impl AppCore {
         verified: Vec<CriterionVerdict>,
     ) -> CoreResult<Task> {
         let key = task_key(task_id);
-        self.ensure_current(&key, fingerprint).await?;
+        self.ensure_current(actor, &key, fingerprint).await?;
         let done = self.review_complete(actor, task_id, verified).await?;
         self.review_seen().forget(&key).await?;
         Ok(done)
@@ -251,7 +251,14 @@ impl AppCore {
         }
     }
 
-    async fn ensure_current(&self, key: &str, fingerprint: &str) -> CoreResult<()> {
+    /// Refuse when `actor` may not view the item, before saying anything
+    /// about its state, or when it is no longer what they looked at.
+    async fn ensure_current(&self, actor: &Actor, key: &str, fingerprint: &str) -> CoreResult<()> {
+        if let Some(id) = key.strip_prefix("approval:").and_then(|id| id.parse().ok()) {
+            self.require_approval_view(actor, id).await?;
+        } else if let Some(id) = key.strip_prefix("task:").and_then(|id| id.parse().ok()) {
+            self.require_task_view(actor, id).await?;
+        }
         if self.review_inbox_fingerprint(key).await? != fingerprint {
             return Err(CoreError::Conflict(
                 "this item changed after you reviewed it; look at it again before deciding".into(),
