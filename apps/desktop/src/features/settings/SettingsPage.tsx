@@ -12,6 +12,7 @@ import { useRoving } from "@/lib/roving";
 import { UI_SIZES, setDisplay, useDisplay, type UiSize } from "@/app/display";
 import { GettingStartedPanel } from "@/features/onboarding/GuideEntry";
 import { BackgroundPanel } from "@/features/lifecycle/BackgroundPanel";
+import { HelperAppUpdates } from "@/features/helper-apps/HelperAppUpdates";
 import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
 import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPresenceSettings";
 import { presenceApi } from "@/lib/api-presence";
@@ -228,6 +229,7 @@ export function SettingsPage() {
 
           <Section id="settings-sec-updates">
             <UpdatesPanel />
+            <HelperAppUpdates />
           </Section>
 
           <Section id="settings-sec-about">
