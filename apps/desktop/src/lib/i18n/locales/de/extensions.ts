@@ -70,7 +70,7 @@ export default {
   thisPcOnly: "Nur dieser PC",
   thisPcOnlySet: "{name} arbeitet nur auf diesem PC",
   thisPcOnlyCleared: "{name} kann ins Internet",
-  thisPcOnlyHelp: "Nur einschalten, wenn dieser Server nie ins Internet geht. Ein mit npx gestartetes Programm tut das meist. Solange das aus ist, gilt „Frag mich, bevor der Mitarbeiter ins Internet geht“ in einem Auftrag für jedes seiner Werkzeuge.",
+  thisPcOnlyHelp: "Nur einschalten, wenn dieser Server nie ins Internet geht. Ein mit npx gestartetes Programm tut das meist. Solange das aus ist, gilt „Frag mich, bevor der Mitarbeiter ins Internet geht“ für jedes seiner Werkzeuge.",
   launch: "Start",
   approved: "Freigegeben",
   approvedAt: "Freigegeben {when}",

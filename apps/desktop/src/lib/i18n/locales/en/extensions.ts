@@ -70,7 +70,7 @@ export default {
   thisPcOnly: "This PC only",
   thisPcOnlySet: "{name} works on this PC only",
   thisPcOnlyCleared: "{name} can go online",
-  thisPcOnlyHelp: "Turn on only if this server never goes online. A program started with npx usually does. While this is off, “Ask me first before it goes online” in a job covers each of its tools.",
+  thisPcOnlyHelp: "Turn on only if this server never goes online. A program started with npx usually does. While this is off, “Ask me first before it goes online” covers each of its tools.",
   launch: "Launch",
   approved: "Approved",
   approvedAt: "Approved {when}",

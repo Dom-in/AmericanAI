@@ -70,7 +70,7 @@ export default {
   thisPcOnly: "Tylko ten komputer",
   thisPcOnlySet: "{name}: działa tylko na tym komputerze",
   thisPcOnlyCleared: "{name}: może łączyć się z internetem",
-  thisPcOnlyHelp: "Włącz tylko, jeśli ten serwer nigdy nie łączy się z internetem. Program uruchomiony przez npx zwykle się łączy. Dopóki to jest wyłączone, „Pytaj mnie, zanim połączy się z internetem” w zleceniu obejmuje każde jego narzędzie.",
+  thisPcOnlyHelp: "Włącz tylko, jeśli ten serwer nigdy nie łączy się z internetem. Program uruchomiony przez npx zwykle się łączy. Dopóki to jest wyłączone, „Pytaj mnie, zanim połączy się z internetem” obejmuje każde jego narzędzie.",
   launch: "Uruchamianie",
   approved: "Zatwierdzono",
   approvedAt: "Zatwierdzono {when}",

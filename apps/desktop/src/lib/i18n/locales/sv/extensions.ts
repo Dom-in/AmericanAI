@@ -70,7 +70,7 @@ export default {
   thisPcOnly: "Bara den här datorn",
   thisPcOnlySet: "{name} fungerar bara på den här datorn",
   thisPcOnlyCleared: "{name} kan gå ut på internet",
-  thisPcOnlyHelp: "Slå bara på om servern aldrig går ut på nätet. Ett program som startas med npx gör det oftast. Så länge detta är av gäller ”Fråga mig innan medarbetaren går ut på nätet” i ett uppdrag för vart och ett av dess verktyg.",
+  thisPcOnlyHelp: "Slå bara på om servern aldrig går ut på nätet. Ett program som startas med npx gör det oftast. Så länge detta är av gäller ”Fråga mig innan medarbetaren går ut på nätet” för vart och ett av dess verktyg.",
   launch: "Start",
   approved: "Godkänd",
   approvedAt: "Godkänd {when}",

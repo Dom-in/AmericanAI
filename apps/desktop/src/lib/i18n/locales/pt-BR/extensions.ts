@@ -70,7 +70,7 @@ export default {
   thisPcOnly: "Só este PC",
   thisPcOnlySet: "{name} funciona só neste PC",
   thisPcOnlyCleared: "{name} pode acessar a internet",
-  thisPcOnlyHelp: "Ative só se este servidor nunca acessa a internet. Um programa iniciado com npx costuma acessar. Enquanto estiver desligado, “Perguntar a mim antes que ele acesse a internet” em um trabalho vale para cada ferramenta dele.",
+  thisPcOnlyHelp: "Ative só se este servidor nunca acessa a internet. Um programa iniciado com npx costuma acessar. Enquanto estiver desligado, “Perguntar a mim antes que ele acesse a internet” vale para cada ferramenta dele.",
   launch: "Inicialização",
   approved: "Aprovado",
   approvedAt: "Aprovado {when}",

@@ -70,7 +70,7 @@ export default {
   thisPcOnly: "Ce PC uniquement",
   thisPcOnlySet: "{name} fonctionne sur ce PC uniquement",
   thisPcOnlyCleared: "{name} peut aller sur internet",
-  thisPcOnlyHelp: "À activer seulement si ce serveur ne va jamais sur Internet. Un programme lancé avec npx y va souvent. Tant que c’est désactivé, « Me demander avant qu’il aille sur Internet » dans une mission couvre chacun de ses outils.",
+  thisPcOnlyHelp: "À activer seulement si ce serveur ne va jamais sur Internet. Un programme lancé avec npx y va souvent. Tant que c’est désactivé, « Me demander avant qu’il aille sur Internet » couvre chacun de ses outils.",
   launch: "Lancement",
   approved: "Approuvé",
   approvedAt: "Approuvé {when}",
