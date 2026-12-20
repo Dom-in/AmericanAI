@@ -4,8 +4,11 @@ mod cache;
 mod sampling;
 mod stream;
 
+pub(crate) use sampling::version as claude_version;
+
 use crate::cache::BreakpointAt;
 use crate::catalog::ProviderKind;
+use crate::effort;
 use crate::error::ProviderError;
 use crate::http;
 use crate::profiles;
@@ -99,9 +102,12 @@ impl AnthropicProvider {
         }
         let mut body = json!({
             "model": req.model,
-            "max_tokens": req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS),
+            "max_tokens": req.max_tokens.unwrap_or_else(|| effort::anthropic_max_tokens(req.effort, DEFAULT_MAX_TOKENS)),
             "messages": messages,
         });
+        if let Some(e) = req.effort {
+            body["output_config"] = json!({ "effort": e });
+        }
         if !system.trim().is_empty() {
             body["system"] = if marks.contains(&BreakpointAt::System) {
                 json!([{"type": "text", "text": system.trim(), "cache_control": cache::ephemeral()}])
@@ -318,6 +324,28 @@ mod tests {
         assert_eq!(msgs[2]["content"][0]["type"], "tool_result");
         assert_eq!(msgs[2]["content"][1]["text"], "and?");
         assert_eq!(b["max_tokens"], DEFAULT_MAX_TOKENS);
+    }
+
+    #[test]
+    fn a_thinking_level_is_sent_only_when_chosen() {
+        let ask = |effort, max_tokens| {
+            let req = ChatRequest {
+                model: "claude-opus-5-5".into(),
+                messages: vec![Message::user("q")],
+                effort,
+                max_tokens,
+                ..Default::default()
+            };
+            AnthropicProvider::encode(&req, false)
+        };
+        let unset = ask(None, None);
+        assert!(unset.get("output_config").is_none());
+        assert_eq!(unset["max_tokens"], DEFAULT_MAX_TOKENS);
+        let high = ask(Some(crate::Effort::High), None);
+        assert_eq!(high["output_config"], json!({"effort": "high"}));
+        assert_eq!(high["max_tokens"], 32_000);
+        // The caller's own limit is kept.
+        assert_eq!(ask(Some(crate::Effort::Max), Some(500))["max_tokens"], 500);
     }
 
     /// GW-22: no temperature for models that reject it.

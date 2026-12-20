@@ -9,6 +9,7 @@ mod models;
 mod stream;
 
 use crate::catalog::{ChatFeatures, ProviderKind};
+use crate::effort;
 use crate::error::{ProviderError, base_resp_error, classify_body_error};
 use crate::http;
 use crate::profiles;
@@ -194,6 +195,9 @@ impl OpenAiCompatProvider {
         if stream {
             body["stream"] = json!(true);
             body["stream_options"] = json!({"include_usage": true});
+        }
+        if let Some(e) = req.effort {
+            effort::write_openai_style(self.kind, e, &mut body);
         }
         profiles::adjust_request(self.kind, &req.model, &mut body);
         body

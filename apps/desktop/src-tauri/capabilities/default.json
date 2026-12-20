@@ -411,6 +411,8 @@
     "allow-plan-first-set",
     "allow-task-plan-first",
     "allow-task-plan-edit",
+    "allow-thinking-get",
+    "allow-thinking-set",
     "allow-org-pause",
     "allow-org-resume",
     "allow-org-active-pauses",

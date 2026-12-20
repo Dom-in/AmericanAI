@@ -310,3 +310,34 @@ async fn a_linked_or_odd_private_gitignore_is_refused() {
     let err = PromptFile::write(&wt, "x").err().expect("refused");
     assert!(matches!(err, ExtAgentError::PathRefused { .. }), "{err}");
 }
+
+#[tokio::test]
+async fn a_thinking_level_the_cli_has_no_flag_for_is_left_out_and_said() {
+    let store = store().await;
+    let (runner, _) = runner(&store, Arc::new(Gate::default()));
+    let (_tmp, _root, wt) = worktree();
+    store
+        .save_spec(&spec(
+            "fake",
+            &["claude", "{prompt_file}"],
+            OutputFormat::ClaudeStreamJson,
+        ))
+        .await
+        .unwrap();
+    let ask = || {
+        let mut r = request("fake", &wt, "add hello");
+        r.effort = Some(aai_core::effort::Effort::High);
+        r
+    };
+    approve(&store, &runner.run(ask()).await.unwrap()).await;
+    let report = finished(runner.run(ask()).await.unwrap());
+    assert_eq!(report.exit_code, Some(0));
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.contains("\"high\" was not passed on")),
+        "{:?}",
+        report.warnings
+    );
+}

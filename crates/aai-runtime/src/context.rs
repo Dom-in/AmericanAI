@@ -243,6 +243,7 @@ pub fn build_request(
         temperature: None,
         json_schema: None,
         cache_breakpoints: vec![],
+        effort: None,
     };
     let progress = progress_message(run);
     let fixed = req.estimate_tokens()

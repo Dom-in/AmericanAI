@@ -77,5 +77,6 @@ pub mod staffing;
 pub mod steer;
 pub mod task_cost;
 pub mod team_chat;
+pub mod thinking;
 pub mod undo;
 pub mod vendor_sign_in;

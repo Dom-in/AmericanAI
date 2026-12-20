@@ -79,6 +79,7 @@ pub mod simple_start;
 pub mod staffing;
 pub mod storage_health;
 pub mod task_cost;
+pub mod thinking;
 pub mod undo_hooks;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
@@ -548,6 +549,11 @@ impl AppCore {
             &db,
         )
         .with_events(bus.clone());
+        // Outermost: how hard each employee's model thinks, if the owner chose.
+        let run_models = thinking::ThinkingModels::new(
+            run_models,
+            thinking::ThinkingStore::new(db.pool().clone()),
+        );
         let engine = Engine::new(
             &db,
             bus.clone(),

@@ -165,6 +165,7 @@ impl Assistant {
                 temperature: Some(0.0),
                 json_schema: None,
                 cache_breakpoints: vec![],
+                effort: None,
             };
             let request = RoutingRequest::new(chat, "assistant").with_context(CallContext {
                 employee_id: None,
