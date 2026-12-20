@@ -5,6 +5,7 @@ import { Announcer } from "@/components/Announcer";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Toasts } from "@/components/Toasts";
 import { PrereqPopup } from "@/features/prereq-popup/PrereqPopup";
+import { UpdateBanner } from "@/features/updates/UpdateBanner";
 import { prereqApi } from "@/lib/api-prereqs";
 import { Button } from "@/components/ui";
 import { focusProgrammatically } from "@/lib/focusReturn";
@@ -87,6 +88,7 @@ export function AppShell() {
             </div>
           )}
           <AuditBanner />
+          <UpdateBanner />
           <div className="app-content">
             <Outlet />
           </div>

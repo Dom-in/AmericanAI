@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Status } from "@/components/ui";
+import { VersionControl } from "@/features/updates/VersionControl";
 import { announce } from "@/lib/announce";
 import { isSelectable } from "@/lib/models";
-import { useAccounts, useEmergencyStop, useModels, useSystemInfo, useWorkCounts } from "@/lib/queries";
+import { useAccounts, useEmergencyStop, useModels, useWorkCounts } from "@/lib/queries";
 import { useActiveTurnCount } from "@/lib/turns";
 import { t, useT } from "@/lib/i18n";
 
@@ -13,7 +14,6 @@ export function StatusBar() {
   const accounts = useAccounts();
   const models = useModels();
   const stop = useEmergencyStop();
-  const system = useSystemInfo();
   const generating = useActiveTurnCount();
   const work = useWorkCounts();
   const waitingForYou = work.data ? work.data.pending_approvals + work.data.reviewing_tasks : 0;
@@ -79,12 +79,7 @@ export function StatusBar() {
       </div>
       <div className="statusbar-group">
         {stop.data && <Status tone={stop.data.engaged ? "danger" : "ok"}>{stop.data.engaged ? t("app.activityHalted") : t("app.activityAllowed")}</Status>}
-        {system.data && (
-          <span className="faint num">
-            v{system.data.app_version}
-            {system.data.debug_build ? " dev" : ""}
-          </span>
-        )}
+        <VersionControl />
       </div>
     </footer>
   );

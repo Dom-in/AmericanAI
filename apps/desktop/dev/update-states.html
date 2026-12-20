@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Screenshot harness for the update banner and version control. Dev server only:
+     `vite build` bundles index.html alone, so this page never ships in the app. -->
+<html lang="en" data-theme="dark" data-accent="cobalt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="dark light" />
+    <title>AmericanAI update states (harness)</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // No Tauri here: just enough for the title bar's window controls to render. Every call is refused.
+      window.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+        invoke: () => Promise.reject(new Error("No backend in the screenshot harness")),
+        transformCallback: () => 0,
+      };
+    </script>
+    <script type="module" src="/dev/update-states.tsx"></script>
+  </body>
+</html>
