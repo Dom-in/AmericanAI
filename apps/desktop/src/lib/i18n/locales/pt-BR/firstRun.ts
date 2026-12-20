@@ -96,4 +96,7 @@ export default {
   "hire.allow": "Ao começar, você permite que o aplicativo {app} escreva as respostas de {name} neste chat. Ele não recebe nenhuma ferramenta ali.",
   "hire.allowCompany": "Se você já tem uma empresa chamada {company}, ao começar você também permite nela aplicativos externos como {app}, depois que autorizar cada funcionário.",
   "hire.allowPlan": "Ao começar, você permite que seus funcionários usem seu plano do ChatGPT, mesmo quando você não está. O trabalho deles conta no seu plano. Você pode desligar isso nas contas de IA.",
+  "problem.planLeft": "Seus funcionários agora podem usar seu plano do ChatGPT, e não foi possível desfazer isso: {reason} Você pode desligar isso nas contas de IA.",
+  "hire.checking": "Verificando quais empresas você já tem",
+  "hire.companiesFailed": "Não foi possível carregar suas empresas. Isso é necessário para começar, porque pode mudar as regras de uma empresa.",
 };

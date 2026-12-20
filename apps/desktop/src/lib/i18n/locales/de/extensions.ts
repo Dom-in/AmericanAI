@@ -288,4 +288,5 @@ export default {
   skillsRules: "Ein Skill erreicht einen Mitarbeiter nur, wenn sein Paket freigegeben und eingeschaltet ist, der Skill ihm zugewiesen ist und sowohl das Unternehmen als auch der Mitarbeiter ihn nutzen dürfen.",
   noPackagesBody: "Fügen Sie schriftliche Anweisungen von diesem Computer hinzu, lesen Sie sie und wählen Sie, wer sie bekommt.",
   changeWho: "Auswählen, wer ihn bekommt",
+  withdrawnApps: "Arbeit, die dort noch läuft, wird gestoppt.",
 };

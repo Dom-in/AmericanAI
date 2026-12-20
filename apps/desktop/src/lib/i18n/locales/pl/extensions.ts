@@ -288,4 +288,5 @@ export default {
   skillsRules: "Umiejętność trafia do pracownika tylko wtedy, gdy jej pakiet jest zatwierdzony i włączony, umiejętność jest mu przypisana, a korzystać z niej może zarówno firma, jak i pracownik.",
   noPackagesBody: "Dodaj spisane instrukcje z tego komputera, przeczytaj je i wybierz, kto je dostanie.",
   changeWho: "Wybierz, kto ją dostanie",
+  withdrawnApps: "Trwająca tam praca zostaje zatrzymana.",
 };

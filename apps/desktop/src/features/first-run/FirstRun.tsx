@@ -30,6 +30,8 @@ export interface FirstRunProps {
   looking: boolean;
   /** Companies there are already, for what "Start" changes in one of them. */
   companies?: readonly Pick<Company, "name" | "policy">[];
+  /** They could not be loaded: tries again. */
+  onCompanies?: () => void;
   catalog: readonly ProviderDescriptor[];
   /** Reads the connected models and local servers again. */
   onRefresh: () => Promise<unknown>;
@@ -175,6 +177,7 @@ export function FirstRun(props: FirstRunProps) {
           models={models}
           busy={busy === "start"}
           companies={props.companies}
+          onCompanies={props.onCompanies}
           onChange={update}
           onModel={(m) => update({ pick: { accountId: m.account_id, modelId: m.model_id } })}
           onStart={() => start(model)}

@@ -288,4 +288,5 @@ export default {
   skillsRules: "En färdighet når en medarbetare bara när paketet är godkänt och påslaget, färdigheten är tilldelad medarbetaren och både företaget och medarbetaren får använda den.",
   noPackagesBody: "Lägg till skrivna instruktioner från den här datorn, läs dem och välj vem som får dem.",
   changeWho: "Välj vem som får den",
+  withdrawnApps: "Arbete som fortfarande pågår där stoppas.",
 };

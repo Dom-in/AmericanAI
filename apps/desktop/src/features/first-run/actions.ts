@@ -18,8 +18,8 @@ export interface StartBackend {
   discover: (id: string) => Promise<DiscoveryReport>;
   models: () => Promise<StartModel[]>;
   begin: (r: SimpleStartRequest) => Promise<SimpleStarted>;
-  /** Lets employees use the owner's ChatGPT plan. */
-  allowPlan: (accountId: string) => Promise<unknown>;
+  /** Lets employees use the owner's ChatGPT plan, or takes that back. */
+  allowPlan: (accountId: string, allowed: boolean) => Promise<unknown>;
 }
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; problem: Problem };
@@ -74,15 +74,28 @@ export async function connectDemo(b: StartBackend, models: readonly StartOption[
 
 /**
  * "Start": create the company and the employee. `plan`: the ChatGPT account whose plan the owner
- * lets employees use with this click; without that the first answer would be refused.
+ * lets employees use with this click; without that the first answer would be refused. When nothing
+ * was started after all, that is taken back.
  */
 export async function begin(b: StartBackend, request: SimpleStartRequest, plan: string | null = null): Promise<Outcome<SimpleStarted>> {
+  let allowed = false;
   try {
-    if (plan) await b.allowPlan(plan);
+    if (plan) {
+      await b.allowPlan(plan, true);
+      allowed = true;
+    }
     return ok(await b.begin(request));
   } catch (e) {
     const err = toAppError(e);
+    let detail = err.message;
+    if (plan && allowed) {
+      try {
+        await b.allowPlan(plan, false);
+      } catch (undo) {
+        detail += ` ${t("firstRun.problem.planLeft", { reason: toAppError(undo).message })}`;
+      }
+    }
     // Refused before anything was made, usually because the AI went away.
-    return no(t("firstRun.problem.begin"), err.message, err.code === "invalid" ? "other_ai" : "retry");
+    return no(t("firstRun.problem.begin"), detail, err.code === "invalid" ? "other_ai" : "retry");
   }
 }

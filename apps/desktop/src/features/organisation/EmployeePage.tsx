@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Files } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
@@ -37,10 +37,18 @@ export function EmployeePage() {
       title={p ? p.employee.name : tt("org.employee")}
       description={p ? `${p.employee.title} · ${ROLE_LABEL[p.employee.role_kind]} at ${p.company_name}` : undefined}
       actions={
-        <Link to="/employees" className="btn btn-ghost">
-          <ArrowLeft size={14} aria-hidden />
-          <span>{tt("org.allEmployees")}</span>
-        </Link>
+        <>
+          {p && (
+            <Link to={`/files?employee=${p.employee.id}`} className="btn btn-ghost">
+              <Files size={14} aria-hidden />
+              <span>{tt("fileLibrary.title")}</span>
+            </Link>
+          )}
+          <Link to="/employees" className="btn btn-ghost">
+            <ArrowLeft size={14} aria-hidden />
+            <span>{tt("org.allEmployees")}</span>
+          </Link>
+        </>
       }
     >
       {profile.error && <ErrorState error={profile.error} title={tt("org.employeeLoadFailed")} onRetry={() => void profile.refetch()} />}

@@ -44,7 +44,7 @@ const backend: StartBackend = {
   discover: api.modelsDiscover,
   models: simpleStartApi.models,
   begin: simpleStartApi.begin,
-  allowPlan: (id) => chatgptApi.setBackgroundUse(id, true),
+  allowPlan: (id, allowed) => chatgptApi.setBackgroundUse(id, allowed),
 };
 
 export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (path: string) => void; firstLaunch?: boolean }) {
@@ -114,6 +114,7 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
         looking={probes.isFetching || own.isPending || plans.isPending}
         catalog={catalog.data ?? []}
         companies={companies.data}
+        onCompanies={companies.error ? () => void companies.refetch() : undefined}
         onRefresh={refresh}
         onFreeKey={() => setOverlay("free-key")}
         onOther={() => setOverlay("account")}

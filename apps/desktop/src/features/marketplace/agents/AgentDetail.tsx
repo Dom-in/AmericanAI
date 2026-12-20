@@ -318,7 +318,7 @@ export function ModelFitSection({ agentKey, spec }: { agentKey: string; spec: Jo
       {list.length > 1 && (
         <Field label={t("marketplaceAgents.forCompany")}>
           {(p) => (
-            <select className="input agent-company-select" value={companyId ?? ""} onChange={(e) => setPicked(e.target.value)} {...p}>
+            <select className="select agent-company-select" value={companyId ?? ""} onChange={(e) => setPicked(e.target.value)} {...p}>
               {list.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

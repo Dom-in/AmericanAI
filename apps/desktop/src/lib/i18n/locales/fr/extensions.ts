@@ -288,4 +288,5 @@ export default {
   skillsRules: "Une compétence n'atteint un employé que lorsque son paquet est approuvé et activé, que la compétence lui est attribuée et que l'entreprise comme l'employé peuvent l'utiliser.",
   noPackagesBody: "Ajoutez des instructions écrites depuis cet ordinateur, lisez-les et choisissez qui les reçoit.",
   changeWho: "Choisir qui la reçoit",
+  withdrawnApps: "Le travail encore en cours y est arrêté.",
 };

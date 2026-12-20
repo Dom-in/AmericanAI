@@ -86,7 +86,7 @@ describe("the owner's own account", () => {
 });
 
 describe("the owner's ChatGPT plan", () => {
-  const models = [raw("gpt", "plan"), raw("gpt", "other-plan"), raw("m", "key")];
+  const models = [raw("gpt", "plan", "plan"), raw("gpt", "other-plan", "plan"), raw("m", "key")];
 
   it("is said to be a plan, not a charge for each use, and asks before employees use it", () => {
     const options = withPlans(models, [plan("plan"), plan("other-plan", { active: false })]);

@@ -9,7 +9,7 @@ export default {
   tooLong: "Anteckningen får vara högst {max} tecken",
   guidanceOnly: "En anteckning är vägledning. Den ändrar inte vad medarbetaren får göra.",
   hintWorking: "Läses vid körningens nästa steg, mellan modellanrop. Körningen fortsätter.",
-  hintIdle: "Ingen körning pågår nu: anteckningen väntar på nästa körning av uppgiften.",
+  hintIdle: "Ingen arbetar med detta nu. Anteckningen väntar tills arbetet börjar igen.",
   deliveredAt: "Levererad vid steg {step}",
   notDelivered: "Inte levererad (körningen avslutades)",
   pendingStep: "Väntar: läses vid nästa steg",
