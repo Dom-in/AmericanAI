@@ -131,6 +131,11 @@ task_merge_check
 merge_waits
 project_merge_rule
 project_merge_rule_set
+attachment_add
+attachment_remove
+attachment_open
+conversation_attachments
+attachments_check
 learning_set_enabled
 automation_templates
 automations_list

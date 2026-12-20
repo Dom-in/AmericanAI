@@ -81,8 +81,14 @@ async fn a_backup_restores_through_a_restart() {
     // Step 1: the plan describes what would be replaced and changes nothing.
     let plan = core.restore_plan(&report.path, None).await.unwrap();
     assert!(plan.description.database.exists);
-    assert_eq!(plan.description.roots.len(), 1);
-    assert_eq!(plan.description.roots[0].name, "workspaces");
+    let mut roots: Vec<&str> = plan
+        .description
+        .roots
+        .iter()
+        .map(|r| r.name.as_str())
+        .collect();
+    roots.sort_unstable();
+    assert_eq!(roots, ["attachments", "workspaces"]);
     assert_eq!(plan.description.backup_id, report.backup_id);
 
     // Step 2 needs the plan's token, once.

@@ -4,8 +4,10 @@
 //! ([`aai_gateway::ContentPart`]). Nothing here knows about a vendor wire
 //! format, which is why the account/model can change between any two turns.
 
+use crate::attachments::{AttachmentId, AttachmentStore, AttachmentTarget};
 use aai_core::id::{AccountId, MessageId};
 use aai_gateway::{ContentPart, InfoSource, ProviderKind, Role, StopReason};
+use aai_security::UserId;
 use aai_storage::sqlx::{self, Row, SqlitePool};
 use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
@@ -294,6 +296,31 @@ impl ConversationStore {
         reply: Option<ReplyMeta>,
         error: Option<TurnError>,
     ) -> Result<ConversationMessage, StorageError> {
+        self.append_in(id, role, content, reply, error, None).await
+    }
+
+    /// Append a user message together with the files `by` picked for it:
+    /// both are stored or neither is.
+    pub(crate) async fn append_with_files(
+        &self,
+        id: ConversationId,
+        content: Vec<ContentPart>,
+        files: &[AttachmentId],
+        by: UserId,
+    ) -> Result<ConversationMessage, StorageError> {
+        self.append_in(id, Role::User, content, None, None, Some((files, by)))
+            .await
+    }
+
+    async fn append_in(
+        &self,
+        id: ConversationId,
+        role: Role,
+        content: Vec<ContentPart>,
+        reply: Option<ReplyMeta>,
+        error: Option<TurnError>,
+        files: Option<(&[AttachmentId], UserId)>,
+    ) -> Result<ConversationMessage, StorageError> {
         let now = aai_core::now();
         // IMMEDIATE: this transaction reads then writes. A deferred one fails at once with
         // "database is locked" when another connection writes in between (the busy timeout
@@ -326,6 +353,10 @@ impl ConversationStore {
             .bind(ts(now))
             .execute(&mut *tx)
             .await?;
+        if let Some((files, by)) = files {
+            let target = AttachmentTarget::ConversationMessage(msg.id);
+            AttachmentStore::link(&mut tx, files, &target, by).await?;
+        }
         sqlx::query("UPDATE conversations SET updated_at = ? WHERE id = ?")
             .bind(ts(now))
             .bind(id.to_string())

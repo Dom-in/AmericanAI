@@ -63,6 +63,7 @@ dependencies = [
  "aai-undo",
  "aai-workforce",
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "futures",
  "getrandom 0.4.4",

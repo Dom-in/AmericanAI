@@ -11,6 +11,7 @@ pub mod activity;
 pub mod agent_market;
 pub mod apps;
 pub mod assistant;
+pub mod attachments;
 pub mod audit;
 pub mod automations;
 pub mod backups;
