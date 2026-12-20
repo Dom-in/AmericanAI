@@ -236,7 +236,7 @@ pub const COMPANY_DATA_NOT_EXPORTED: &[(&str, &str)] = &[
         "in-flight agent state is not portable; an imported company starts with no running agents",
     ),
     (
-        "tool_approvals, tool_audit, model_usage, router_model_stats",
+        "tool_approvals, tool_approval_edits, tool_audit, model_usage, router_model_stats",
         "audit and usage records belong to the installation that produced them",
     ),
     (

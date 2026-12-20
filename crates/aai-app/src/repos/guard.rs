@@ -4,7 +4,7 @@
 //! retargeting.
 
 use super::approvals::{ApprovalStore, RepoApprovalKind, RepoApprovalStatus};
-use aai_ciwatch::{CiError, CiResult, OwnerAlert, OwnerNotifier, WorkGate};
+use aai_ciwatch::{CiError, CiResult, CommentAlert, OwnerAlert, OwnerNotifier, WorkGate};
 use aai_comms::{EntityRefs, NewNotification, NotificationKind, NotificationService, Severity};
 use aai_core::RiskLevel;
 use aai_core::id::EmployeeId;
@@ -283,6 +283,29 @@ impl OwnerNotifier for AppGuards {
         .dedupe_key(format!(
             "ci-watch:{}:{}:{}",
             alert.repository_id, alert.pr_number, alert.head_sha
+        ));
+        self.notifications
+            .notify(n)
+            .await
+            .map_err(|e| CiError::App(format!("notification: {e}")))?;
+        Ok(())
+    }
+
+    async fn comment_tasks_exhausted(&self, alert: &CommentAlert) -> CiResult<()> {
+        let n = NewNotification::new(
+            NotificationKind::AgentBlocked,
+            Severity::Warning,
+            format!("PR #{} keeps getting review comments", alert.pr_number),
+        )
+        .body(alert.message())
+        .entities(EntityRefs {
+            task: alert.last_task,
+            employee: Some(alert.employee_id),
+            ..Default::default()
+        })
+        .dedupe_key(format!(
+            "pr-comments:{}:{}:{}",
+            alert.repository_id, alert.pr_number, alert.newest_comment
         ));
         self.notifications
             .notify(n)

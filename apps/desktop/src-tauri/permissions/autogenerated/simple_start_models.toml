@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-simple-start-models"
+description = "Enables the simple_start_models command without any pre-configured scope."
+commands.allow = ["simple_start_models"]
+
+[[permission]]
+identifier = "deny-simple-start-models"
+description = "Denies the simple_start_models command without any pre-configured scope."
+commands.deny = ["simple_start_models"]
