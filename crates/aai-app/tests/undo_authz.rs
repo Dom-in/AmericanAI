@@ -566,8 +566,9 @@ async fn approvals_and_guard_holds_are_limited_to_the_users_companies() {
     let w = world().await;
     let ada = w.employee().await;
     let folder = w.dir.path().join(w.company.to_string());
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("old.txt"), "stale").unwrap();
+    // Deleting a whole folder is what the destructive-command guard holds.
+    std::fs::create_dir_all(folder.join("old")).unwrap();
+    std::fs::write(folder.join("old/a.txt"), "stale").unwrap();
     w.mock
         .push(MockStep::Respond(ChatResponse {
             model: "m".into(),
@@ -576,7 +577,7 @@ async fn approvals_and_guard_holds_are_limited_to_the_users_companies() {
                 content: vec![ContentPart::ToolCall {
                     id: "d1".into(),
                     name: "fs_delete".into(),
-                    arguments: json!({"path": "old.txt"}),
+                    arguments: json!({"path": "old", "recursive": true}),
                 }],
             },
             stop_reason: StopReason::ToolUse,
