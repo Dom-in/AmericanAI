@@ -416,6 +416,10 @@ export interface TurnRequest {
   text: string | null;
   account_id: AccountId;
   model_id: string;
+  /** Ids of stored files that go with the new message (`api-attachments.ts`). */
+  attachments?: string[];
+  /** The owner was shown that files already in the chat go to this account for the first time. */
+  older_files_ok?: boolean;
 }
 
 export type CancelReason = "user" | "emergency_stop";
