@@ -317,7 +317,7 @@ export function testCostNote(billing: TestBilling, connection: ConnectionKind = 
 
 // ---- Credits and limits -------------------------------------------------------------
 
-export const BALANCE_NOT_AVAILABLE = "Not available from this provider";
+export const BALANCE_NOT_AVAILABLE = "This AI service does not show it";
 export const RATE_LIMITS_NOT_PUBLISHED = "Not published";
 
 /** Remaining credits, or the plain "not available" line. Never estimated. */
