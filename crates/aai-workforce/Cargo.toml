@@ -34,6 +34,8 @@ aai-memory.workspace = true
 # Tools from owner-approved MCP servers (mcp_tools.rs) and installed skills (skill_tools.rs).
 aai-mcp.workspace = true
 aai-skills.workspace = true
+# Audit entries for each recorded run network limit (net_scopes/store.rs).
+aai-security.workspace = true
 # The repository's AGENTS.md and similar files as fenced project notes (project_notes.rs).
 aai-projectkit.workspace = true
 # Real Windows application testing for employees (wintest_tools.rs).
