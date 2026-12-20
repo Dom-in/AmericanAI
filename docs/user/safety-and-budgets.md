@@ -119,6 +119,12 @@ is refused or stopped when the budget is used up.
   cap, unless you allow it for that company;
 - a cap cannot be set below what was already spent.
 
+Answers an employee writes in the chat through your own Claude sign-in do
+**not** add to these caps, also not to a cap on tokens: they use your Claude
+plan, which has its own limits. What Claude Code reports using is kept with
+each answer, apart from what you were billed. A cap that is already reached
+still stops such answers.
+
 ## Also see
 
 - [Approvals and safety](../user-guide/approvals-and-safety.md) in the

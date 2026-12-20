@@ -90,6 +90,7 @@ pub const MATRIX: &[Row] = &[
     row(Action::RunRewind,                "run.rewind",                 H, false, [Yes, Yes,       Sc,        No,      No ]),
     row(Action::FilesRestore,             "files.restore",              H, false, [Yes, Yes,       Sc,        No,      No ]),
     row(Action::RunNote,                  "run.note",                   L, false, [Yes, Yes,       Sc,        No,      No ]),
+    row(Action::EmployeeMessage,          "employee.message",           L, false, [Yes, Yes,       Sc,        No,      No ]),
     row(Action::ApprovalView,             "approval.view",              L, false, [Yes, Yes,       Sc,        Sc,      Sc ]),
     row(Action::ApprovalReject,           "approval.reject",            L, false, [Yes, Yes,       Sc,        Sc,      No ]),
     row(Action::ApproveLow,               "approval.approve_low",       L, false, [Yes, Yes,       Sc,        Sc,      No ]),
