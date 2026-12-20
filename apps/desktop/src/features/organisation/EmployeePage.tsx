@@ -22,6 +22,7 @@ import { t as tt } from "@/lib/i18n";
 import { EditEmployeeDialog } from "./EditEmployeeDialog";
 import { EmployeeAbilitiesPanel } from "./EmployeeAbilitiesPanel";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
+import { ThinkingControl } from "@/features/thinking/ThinkingControl";
 import { EmployeeDetailsPanel, EmployeeHero, type EmployeeAction } from "./EmployeeDetailsPanel";
 import { EmployeeHistoryPanels } from "./EmployeeHistoryPanels";
 import "./employee.css";
@@ -130,6 +131,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
           <FallbackChainEditor api={fallbackChainApi} employeeId={e.id} onSaved={() => void client.invalidateQueries({ queryKey: queryKeys.staffing })} />
         </Disclosure>
       )}
+      {!retired && <ThinkingControl scope={{ scope: "employee", id: e.id }} />}
       <Disclosure title={tt("planFirst.title")} summary={tt("companyScreens.planFirstHint")}>
         <PlanFirstSetting scope={{ scope: "employee", id: e.id }} />
       </Disclosure>
