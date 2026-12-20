@@ -44,4 +44,13 @@ export default {
   "reports.copy": "Kopiera rapporten",
   "reports.showAll": "Visa allt som registrerats",
   "usage.nUnpriced": {"one":"{count} utan pris","other":"{count} utan pris"},
+  show: "Visa",
+  hide: "Dölj",
+  "budgets.title": "Utgiftsgränser",
+  "budgets.description": "Bestäm hur mycket dina AI-medarbetare får spendera. Arbete de gör på egen hand stannar vid gränsen.",
+  "budgets.needYou": "Behöver ditt beslut",
+  "budgets.history": "Tidigare varningar och stopp",
+  "budgets.per.daily": "{limit} per dag",
+  "budgets.per.monthly": "{limit} per månad",
+  "budgets.usedOf": "{used} av {limit} använt",
 };
