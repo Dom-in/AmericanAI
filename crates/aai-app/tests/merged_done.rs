@@ -10,7 +10,9 @@ use aai_git::provider::MergeStrategy;
 use aai_git::service::{NewConnectedRepo, NewGitAccount};
 use aai_git::{RepoPolicy, RepositoryId};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
-use aai_security::{Actor, AuditQuery};
+use aai_security::{
+    Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role, Secret, SessionAuthority,
+};
 use aai_tasks::{NewProject, NewTask, TaskPrState, TaskStatus};
 use chrono::Duration;
 use serde_json::{Value, json};
@@ -101,6 +103,7 @@ async fn github() -> (String, Arc<Mutex<Hosted>>) {
 
 struct World {
     core: AppCore,
+    authority: SessionAuthority,
     owner: Actor,
     company: CompanyId,
     project: ProjectId,
@@ -188,6 +191,7 @@ async fn world() -> World {
         .id;
     World {
         core,
+        authority,
         owner: session.actor(),
         company,
         project,
@@ -376,4 +380,60 @@ async fn the_rule_is_a_persons_choice_and_is_audited() {
         audit.entries
     );
     assert_eq!(w.accept(id).await, TaskStatus::Completed);
+}
+
+#[tokio::test]
+async fn someone_limited_to_another_company_sees_and_changes_nothing() {
+    let w = world().await;
+    let id = w.handed_in(&["it works"], TracePrState::Open).await;
+    w.accept(id).await;
+    let other = w
+        .core
+        .org
+        .create_company(NewCompany::named("Other"))
+        .await
+        .unwrap()
+        .id;
+    let password = "Outsider-long-Passw0rd";
+    let user = w
+        .core
+        .security
+        .create_user(
+            &w.owner,
+            NewUser {
+                display_name: "Outsider".into(),
+                role: Role::Manager,
+                scope: CompanyScope::only([other]),
+                credential: NewCredential::password(password.to_string()),
+            },
+        )
+        .await
+        .unwrap();
+    let (session, _) = w
+        .authority
+        .login(user.id, &Secret::new(password.to_string()))
+        .await
+        .unwrap();
+    let outsider = session.actor();
+    assert!(
+        w.core
+            .merge_waits_for(&outsider, None)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let waits = w.core.merge_waits_for(&w.owner, None).await.unwrap();
+    assert_eq!(waits.len(), 1);
+    w.host(pull("closed", true));
+    let asked = w.requests();
+    let check = w.core.task_merge_check(&outsider, id).await.unwrap_err();
+    assert_eq!(check.code(), "permission_denied", "{check}");
+    assert_eq!(w.requests(), asked);
+    let set = w
+        .core
+        .project_merge_rule_set(&outsider, w.project, false)
+        .await
+        .unwrap_err();
+    assert_eq!(set.code(), "permission_denied", "{set}");
+    assert!(w.core.project_merge_rule(w.project).await.unwrap().required);
 }
