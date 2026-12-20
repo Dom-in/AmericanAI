@@ -1,6 +1,7 @@
 /** One message. The owner's are accent pills on the right; everyone else's quiet cards on the left. */
-import { AlertTriangle, Copy, FileText, Link2, RotateCcw } from "lucide-react";
-import { memo, type ReactNode } from "react";
+import { AlertTriangle, Check, Copy, FileText, Link2, RotateCcw } from "lucide-react";
+import { memo } from "react";
+import { Link } from "react-router";
 import { Button, IconButton, cx } from "@/components/ui";
 import { Markdown } from "@/features/workspace/Markdown";
 import type { ChatMessage, ChatMessageKind } from "@/lib/api-chat";
@@ -8,6 +9,7 @@ import { copyText } from "@/lib/clipboard";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { Outgoing } from "./data";
+import { taskOf, type QuestionState } from "./work";
 
 /** Kinds worth naming above the text; plain chat and the owner's own words are not. */
 const NAMED: ReadonlySet<ChatMessageKind> = new Set<ChatMessageKind>([
@@ -34,10 +36,12 @@ interface Props {
   name: string;
   first: boolean;
   last: boolean;
-  children?: ReactNode;
+  /** Set on a question put to the owner. */
+  question: QuestionState | null;
+  onAnswer: () => void;
 }
 
-export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, children }: Props) {
+export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer }: Props) {
   const t = useT();
   const time = formatClock(m.created_at);
   if (m.author.type === "system") {
@@ -48,9 +52,11 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
     );
   }
   const mine = m.author.type === "owner";
+  const task = mine || m.kind === "chat" ? null : taskOf(m);
+  const asks = !mine && NEEDS_OWNER.has(m.kind) && !question?.answered;
   return (
     <article className={cx("bubble-row", mine ? "is-mine" : "is-theirs", first && "is-first", last && "is-last")} aria-label={t(mine ? "chat.fromYouAt" : "chat.fromAt", { name, time })}>
-      <div className={cx("bubble", !mine && NEEDS_OWNER.has(m.kind) && "needs-owner")}>
+      <div className={cx("bubble", asks && "needs-owner")}>
         {!mine && NAMED.has(m.kind) && <p className="bubble-kind">{t(`chat.kind.${m.kind}`)}</p>}
         {/* An employee's words are untrusted: the safe renderer ignores HTML, opens no link and loads no image. */}
         {mine ? <p className="bubble-plain selectable">{m.body}</p> : <Markdown text={m.body} />}
@@ -66,7 +72,22 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
             ))}
           </ul>
         )}
-        {children}
+        {(question || task) && (
+          <div className="ask-foot">
+            {question?.answered && (
+              <span className="muted">
+                <Check size={13} aria-hidden /> {t("chat.answered")}
+              </span>
+            )}
+            {question && !question.answered && (
+              <Button size="sm" variant="primary" onClick={onAnswer}>
+                {t("chat.answer")}
+              </Button>
+            )}
+            {task && <Link to={`/tasks/${task}`}>{t("chat.openTask")}</Link>}
+            {question?.blocking && !question.answered && <span className="muted">{t("chat.cannotGoOn", { name })}</span>}
+          </div>
+        )}
       </div>
       <div className="bubble-side">
         <time className="num" dateTime={m.created_at} title={formatDateTime(m.created_at)}>
@@ -77,7 +98,12 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
       </div>
     </article>
   );
-});
+}, sameBubble);
+
+/** Messages already shown are not rendered again while the rest of the page updates. */
+function sameBubble(a: Props, b: Props): boolean {
+  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
+}
 
 /** A message on its way, or one that did not go out. */
 export function OutgoingBubble({ message: m, onRetry, onPutBack }: { message: Outgoing; onRetry: () => void; onPutBack: () => void }) {

@@ -9,7 +9,7 @@ import { Skeleton, cx } from "@/components/ui";
 import { SplitView } from "@/components/SplitView";
 import { useCurrentCompany } from "@/lib/company";
 import { useT } from "@/lib/i18n";
-import { useOrgView } from "@/lib/queries";
+import { useModels, useOrgView, useRun } from "@/lib/queries";
 import { ChatTabs, ModelInUse } from "./ChatTabs";
 import { Conversation, NoConversation } from "./Conversation";
 import { useChatList, useFirstModel } from "./data";
@@ -81,7 +81,7 @@ export function ChatPage() {
       <ChatTabs tabs={open} activeId={person.employee_id} onClose={close} onNew={findSomeone} peopleHidden={hidden} onShowPeople={() => setHidden(false)}>
         <HeaderModel key={person.employee_id} person={person} />
       </ChatTabs>
-      <Conversation key={person.employee_id} person={person} />
+      <Conversation key={person.employee_id} person={person} people={people} />
     </>
   ) : list.isPending ? (
     <div className="conversation-none">
@@ -133,6 +133,11 @@ export function ChatPage() {
 function HeaderModel({ person }: { person: Person }) {
   const t = useT();
   const first = useFirstModel(person.employee_id);
+  const models = useModels();
+  const run = useRun(person.activity.presence === "working" ? person.activity.run_id : null);
+  const now = run.data?.run.current_model;
+  // While they work, the model that really answers (it can differ after a fallback).
+  if (now) return <ModelInUse person={person} model={models.data?.find((m) => m.info.model_id === now.model_id)?.info.display_name ?? now.model_id} now />;
   return <ModelInUse person={person} model={first === null ? null : first === "automatic" ? t("chat.modelAutomatic") : first.name} now={false} />;
 }
 
