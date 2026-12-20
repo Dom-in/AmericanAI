@@ -231,7 +231,7 @@ describe("CI badges", () => {
 describe("stale branches", () => {
   it("refuses branches still in use", () => {
     expect(cleanupEligibility(stale("a")).allowed).toBe(true);
-    expect(cleanupEligibility(stale("b", { has_active_worktree: true })).reason).toMatch(/worktree/);
+    expect(cleanupEligibility(stale("b", { has_active_worktree: true })).reason).toMatch(/working copy/);
     expect(cleanupEligibility(stale("c", { on_remote: false, local: false })).allowed).toBe(false);
     expect(cleanupCandidates([stale("a"), stale("b", { has_active_worktree: true })])).toEqual(["a"]);
   });
