@@ -70,9 +70,22 @@ impl Assistant {
             apply_result: None,
             apply_note: None,
         };
+        let suggestion = p.kind == StaffProposalKind::AddTask;
+        let (max_pending, max_today) = if suggestion {
+            (
+                limits.max_waiting_suggestions_per_company,
+                limits.max_suggestions_per_company_per_day,
+            )
+        } else {
+            (
+                limits.max_pending_per_company,
+                limits.max_drafts_per_company_per_day,
+            )
+        };
         let draft_limits = DraftLimits {
-            max_pending: i64::from(limits.max_pending_per_company),
-            max_today: i64::from(limits.max_drafts_per_company_per_day),
+            suggestion,
+            max_pending: i64::from(max_pending),
+            max_today: i64::from(max_today),
             day_ago: now - TimeDelta::days(1),
         };
         match self

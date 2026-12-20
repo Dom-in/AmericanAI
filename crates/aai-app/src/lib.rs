@@ -48,6 +48,7 @@ mod run_access;
 pub mod search;
 pub mod spend_check_in;
 pub mod steer;
+pub mod suggested_work;
 pub mod team;
 pub mod team_chat;
 mod undo_snapshots;

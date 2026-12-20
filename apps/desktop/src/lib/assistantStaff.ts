@@ -41,6 +41,8 @@ export function staffDetail(action: StaffAction): string[] {
       return [t("assistant.staffAutomationLine", { name: action.name, schedule: action.schedule }), t("assistant.staffCreatesTask", { title: action.task_title })];
     case "raise_budget":
       return [t("assistant.staffBudgetLine", { from: money(action.current_monthly_usd), to: money(action.new_monthly_usd) })];
+    case "add_task":
+      return [t("suggestedWork.byAfter", { name: action.employee_name, task: action.after_task_title })];
   }
 }
 

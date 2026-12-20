@@ -12,10 +12,11 @@ use sqlx::{Row, SqlitePool};
 /// `?1` now, `?2` company (NULL for all).
 const EXPIRE: &str = "UPDATE assistant_staff_proposals SET status = 'expired', decided_at = ?1 \
      WHERE status = 'pending' AND expires_at <= ?1 AND (?2 IS NULL OR company_id = ?2)";
-const COUNT_PENDING: &str =
-    "SELECT COUNT(*) FROM assistant_staff_proposals WHERE company_id = ? AND status = 'pending'";
-const COUNT_SINCE: &str =
-    "SELECT COUNT(*) FROM assistant_staff_proposals WHERE company_id = ? AND created_at >= ?";
+/// Suggested tasks (`add_task`) and the other proposals are counted apart.
+const COUNT_PENDING: &str = "SELECT COUNT(*) FROM assistant_staff_proposals \
+     WHERE company_id = ? AND status = 'pending' AND (kind = 'add_task') = ?";
+const COUNT_SINCE: &str = "SELECT COUNT(*) FROM assistant_staff_proposals \
+     WHERE company_id = ? AND created_at >= ? AND (kind = 'add_task') = ?";
 const COUNT_DUPLICATE: &str = "SELECT COUNT(*) FROM assistant_staff_proposals \
      WHERE company_id = ? AND dedupe_key = ? AND status = 'pending'";
 const INSERT: &str = "INSERT INTO assistant_staff_proposals (id, company_id, kind, summary, action, \
@@ -77,6 +78,8 @@ pub(crate) enum Decided {
 }
 
 pub(crate) struct DraftLimits {
+    /// Count suggested tasks (true) or the other proposals (false).
+    pub suggestion: bool,
     pub max_pending: i64,
     pub max_today: i64,
     pub day_ago: DateTime<Utc>,
@@ -129,6 +132,7 @@ impl StaffStore {
             .map_err(db_err)?;
         let pending: i64 = sqlx::query_scalar(COUNT_PENDING)
             .bind(&company)
+            .bind(limits.suggestion)
             .fetch_one(&mut *tx)
             .await
             .map_err(db_err)?;
@@ -138,6 +142,7 @@ impl StaffStore {
             let today: i64 = sqlx::query_scalar(COUNT_SINCE)
                 .bind(&company)
                 .bind(ts(limits.day_ago))
+                .bind(limits.suggestion)
                 .fetch_one(&mut *tx)
                 .await
                 .map_err(db_err)?;

@@ -13,6 +13,7 @@ use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult};
 use aai_org::{Approver, CompanyPatch, EmployeePatch, RecruitmentDecision, RecruitmentRequest};
 use aai_security::{Action, Actor, Resource};
+use aai_tasks::{NewTask, ProjectStatus, TaskStatus};
 use serde_json::json;
 
 /// What the owner chose in the accept dialog.
@@ -166,6 +167,49 @@ impl AppCore {
                     choices,
                 )
                 .await
+            }
+            StaffAction::AddTask {
+                company_id,
+                employee_id,
+                employee_name,
+                after_task_id,
+                after_task_title,
+                title,
+                description,
+            } => {
+                self.security
+                    .require_and_record(
+                        actor,
+                        Action::TaskCreate,
+                        &Resource::Task {
+                            company: *company_id,
+                            task: None,
+                        },
+                        json!({ "title": title, "suggested_by": employee_id, "via": "staff_proposal" }),
+                    )
+                    .await?;
+                let mut new = NewTask::new(*company_id, title.clone());
+                // Backlog: no scheduler or timer picks it up; the owner starts it.
+                new.status = Some(TaskStatus::Backlog);
+                new.assignee = Some(*employee_id);
+                new.description = format!(
+                    "{description}\n\n---\nSuggested by {employee_name} after finishing \"{after_task_title}\"."
+                );
+                // In the finished task's project, unless that project ended.
+                if let Some(id) = self.tasks.get_task(*after_task_id).await?.project {
+                    let project = self.tasks.get_project(id).await?;
+                    if !matches!(
+                        project.status,
+                        ProjectStatus::Completed | ProjectStatus::Cancelled
+                    ) {
+                        new.project = Some(id);
+                    }
+                }
+                let task = self.owner_tasks().create_task(new).await?;
+                Ok(format!(
+                    "The task \"{}\" was added to the backlog, not started",
+                    task.title
+                ))
             }
         }
     }

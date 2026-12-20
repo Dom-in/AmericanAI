@@ -648,6 +648,8 @@ pub fn run() {
             commands::assistant::assistant_staff_proposals,
             commands::assistant::assistant_accept_staff_proposal,
             commands::assistant::assistant_reject_staff_proposal,
+            commands::suggested_work::suggested_work,
+            commands::suggested_work::suggested_work_set,
             commands::checkup::checkup_run,
             commands::checkup::checkup_apply_fix,
             commands::checkup::storage_report,
