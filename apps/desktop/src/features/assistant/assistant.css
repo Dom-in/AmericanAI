@@ -59,6 +59,12 @@
   padding: var(--s3) var(--s4);
   border-radius: var(--r-lg);
 }
+.assistant-msg-ok > .msg-body,
+.assistant-msg-warn > .msg-body,
+.assistant-msg-danger > .msg-body {
+  padding: 0;
+  background: none;
+}
 .assistant-msg-ok {
   background: var(--ok-soft);
 }

@@ -1,5 +1,5 @@
 /** The message box under a conversation: send, stop and the model it will use. */
-import { CircleStop, Send } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -55,12 +55,12 @@ export function Composer({ draft, onDraft, onSend, onStop, generating, stopping,
           disabled={blocked !== null && !generating}
         />
         {generating ? (
-          <Button variant="danger-quiet" icon={CircleStop} onClick={onStop} busy={stopping} title={t("workspace.stopTitle")}>
-            {t("workspace.stop")}
+          <Button className="composer-go is-stop" icon={Square} onClick={onStop} busy={stopping} title={t("workspace.stopTitle")}>
+            <span className="sr-only">{t("workspace.stop")}</span>
           </Button>
         ) : (
-          <Button variant="primary" icon={Send} onClick={onSend} disabled={blocked !== null || draft.trim() === ""}>
-            {t("workspace.send")}
+          <Button className="composer-go" variant="primary" icon={ArrowUp} title={t("workspace.send")} onClick={onSend} disabled={blocked !== null || draft.trim() === ""}>
+            <span className="sr-only">{t("workspace.send")}</span>
           </Button>
         )}
       </div>
