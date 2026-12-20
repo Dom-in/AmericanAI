@@ -1,10 +1,11 @@
 //! Which commands are destructive, after wrappers and aliases are followed.
 
+use super::extra::ExtraPattern;
 use super::lex::{self, Command, Word};
 use super::{DestructiveFinding, DestructiveKind};
 use regex::Regex;
 use std::collections::HashMap;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 mod delete;
 mod git;
@@ -19,9 +20,15 @@ use shells::{define_ps_alias, powershell};
 /// as unreadable instead.
 const MAX_DEPTH: usize = 6;
 
-/// Aliases defined earlier in the same script: name -> replacement words.
+/// What one scan knows besides the command text: aliases defined earlier in
+/// the same script (name -> replacement words), git aliases from the
+/// repository config, and the owner's extra "always ask" patterns.
 #[derive(Default)]
-pub(crate) struct Aliases(HashMap<String, Vec<String>>);
+pub(crate) struct Aliases(
+    pub(crate) HashMap<String, Vec<String>>,
+    pub(crate) HashMap<String, String>,
+    pub(crate) Arc<Vec<ExtraPattern>>,
+);
 
 fn rx(p: &str) -> Regex {
     Regex::new(p).unwrap_or_else(|e| panic!("destructive-guard pattern {p:?}: {e}"))
@@ -90,6 +97,7 @@ fn finding(kind: DestructiveKind, words: &[&str], targets: Vec<String>) -> Destr
         command,
         targets,
         whole_tree: false,
+        pattern: None,
     }
 }
 
@@ -239,6 +247,12 @@ pub(crate) fn scan_command(
         return;
     }
     let name = program_name(&program.text);
+    let lower: Vec<String> = args.iter().map(|a| a.text.to_lowercase()).collect();
+    if let Some(p) = aliases.2.iter().find(|p| p.matches(&name, &lower)) {
+        let mut f = finding(DestructiveKind::OwnerPattern, &all, vec![]);
+        f.pattern = Some(p.text.clone());
+        out.push(f);
+    }
     if let Some(expansion) = aliases.0.get(&name).cloned() {
         let mut words: Vec<Word> = expansion
             .into_iter()
@@ -254,7 +268,6 @@ pub(crate) fn scan_command(
         scan_command(&expanded, depth + 1, aliases, out);
         return;
     }
-    let lower: Vec<String> = args.iter().map(|a| a.text.to_lowercase()).collect();
     match name.as_str() {
         "set-alias" | "sal" | "new-alias" | "nal" => define_ps_alias(&lower, args, aliases),
         "alias" => {

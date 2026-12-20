@@ -47,6 +47,7 @@ pub mod catalog;
 pub mod change_audit;
 pub mod company_settings;
 pub mod ext_agents;
+pub mod guard_settings;
 pub mod jobs;
 pub mod plan_first;
 pub mod project_setup;
@@ -198,6 +199,9 @@ pub struct AppCore {
     /// The owner behind the assistant's latest authorised request; plans it
     /// starts are requested by them.
     assistant_owner: Arc<std::sync::RwLock<Option<String>>>,
+    /// The owner's extra "always ask" patterns for the destructive-command
+    /// guard, shared with `shell.run` (see `guard_settings`).
+    guard_extras: aai_tools::GuardExtras,
 
     // ---- integration (INTEGRATION_PLAN.md §2) ----------------------------
     /// The credential store the gateway, MCP and git tokens use.
@@ -360,6 +364,8 @@ impl AppCore {
         // Kept on AppCore for repository sync, CI watching and connecting
         // repositories (GitService is Clone and shares its state).
         let git = git_service.clone();
+        let guard_extras = aai_tools::GuardExtras::default();
+        guard_extras.set(guard_settings::stored_patterns(&db).await);
         let mut toolkit = ToolkitServices::new(db.clone());
         toolkit.browser = Some(BrowserService::new(
             db.clone(),
@@ -377,7 +383,10 @@ impl AppCore {
         register_workforce_tools(
             &mut registry,
             WorkforceToolServices {
-                builtins: BuiltinConfig::default(),
+                builtins: BuiltinConfig {
+                    guard_extras: guard_extras.clone(),
+                    ..BuiltinConfig::default()
+                },
                 toolkit,
                 // Worktrees live inside each company's workspace: the same
                 // directory the run's workspace is derived from below.
@@ -669,6 +678,7 @@ impl AppCore {
             skills,
             assistant,
             assistant_owner,
+            guard_extras,
             secrets,
             git,
             git_tokens,

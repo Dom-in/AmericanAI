@@ -332,6 +332,8 @@ grant_create_standing
 grant_revoke
 grant_set_forbid_standing
 grants_hard_refused
+guard_overview
+guard_set_patterns
 grant_options
 # plan first
 plan_first_get

@@ -330,3 +330,54 @@ async fn a_pre_approved_install_command_that_uninstalls_still_asks() {
     assert_ne!(r.status, ToolStatus::ApprovalPending, "{r:?}");
     assert_eq!(install.asked.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn a_git_alias_from_the_repository_config_is_read() {
+    let s = setup().await;
+    // An employee could have written this with `git config alias.tidy ...`.
+    s.f.write(
+        ".git/config",
+        "[alias]\n\ttidy = clean -fdx\n\tsafe = push --force\n",
+    );
+    let ctx = s.ctx();
+    for cmd in ["git tidy", "git safe origin main"] {
+        let r = s.invoke(&ctx, "shell.run", command(cmd)).await;
+        assert_eq!(r.status, ToolStatus::ApprovalPending, "{cmd}: {r:?}");
+    }
+    let r = s
+        .invoke(
+            &ctx,
+            "shell.run",
+            json!({"program": "git", "args": ["tidy"]}),
+        )
+        .await;
+    assert_eq!(r.status, ToolStatus::ApprovalPending, "{r:?}");
+}
+
+#[tokio::test]
+async fn the_owners_extra_patterns_always_ask() {
+    let mut s = setup().await;
+    let extras = aai_tools::GuardExtras::default();
+    let mut registry = ToolRegistry::new(s.f.db.pool().clone());
+    aai_tools::register_builtins(
+        &mut registry,
+        aai_tools::BuiltinConfig {
+            guard_extras: extras.clone(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let as_dyn: Arc<dyn UndoSnapshot> = s.snapshots.clone();
+    s.f.registry = registry.with_undo_snapshots(as_dyn);
+    let ctx = s.ctx();
+    let cmd = "sudo terraform -chdir=infra destroy -auto-approve";
+
+    // Set after the registry was built: the shared list is read per call.
+    extras.set(aai_tools::parse_patterns(&["terraform destroy".into()]).unwrap());
+    let r = s.invoke(&ctx, "shell.run", command(cmd)).await;
+    assert_eq!(r.status, ToolStatus::ApprovalPending, "{r:?}");
+    let note = r.data["grant_note"].as_str().unwrap();
+    assert!(note.contains("terraform destroy"), "{note}");
+    // Standing grants are not consulted for it.
+    assert_eq!(s.grants.asked.load(Ordering::SeqCst), 0);
+}

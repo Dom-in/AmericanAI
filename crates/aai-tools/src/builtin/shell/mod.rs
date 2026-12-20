@@ -30,6 +30,8 @@ use std::time::Duration;
 pub struct ShellRun {
     descriptor: ToolDescriptor,
     policy: ShellPolicy,
+    /// The owner's extra "always ask" patterns, shared with the settings.
+    extras: destructive::GuardExtras,
 }
 
 /// The two accepted argument shapes.
@@ -88,6 +90,11 @@ impl Invocation {
 
 impl ShellRun {
     pub fn new(policy: ShellPolicy) -> Self {
+        Self::with_guard(policy, destructive::GuardExtras::default())
+    }
+
+    /// [`ShellRun::new`] that also asks about the owner's extra patterns.
+    pub fn with_guard(policy: ShellPolicy, extras: destructive::GuardExtras) -> Self {
         let mut descriptor = describe(
             "shell.run",
             "Run command",
@@ -118,7 +125,11 @@ impl ShellRun {
             Effect::External,
         );
         descriptor.limits.max_output_bytes = policy.max_output_bytes * 2 + 4096;
-        Self { descriptor, policy }
+        Self {
+            descriptor,
+            policy,
+            extras,
+        }
     }
 
     /// Classify the call as it would run in `cwd` (project files there and
@@ -341,15 +352,21 @@ impl Tool for ShellRun {
 
     fn destructive(&self, ctx: &ToolContext, args: &Value) -> Option<Destructive> {
         let invocation = Invocation::parse(args).ok()?;
+        // A cwd that does not resolve is refused by `assess` before this runs.
+        let cwd = Self::working_dir(ctx, args).ok()?;
+        // Always read, also for commands that do not name git in plain
+        // text (an encoded command can still run a git alias).
+        let cx = destructive::Context {
+            extra: self.extras.get(),
+            git_aliases: destructive::gitconfig::repo_aliases(&cwd, ctx.workspace.root()),
+        };
         let findings = match &invocation {
-            Invocation::Script(script) => destructive::in_script(script),
-            Invocation::Direct { program, args } => destructive::in_direct(program, args),
+            Invocation::Script(script) => destructive::in_script_with(script, &cx),
+            Invocation::Direct { program, args } => destructive::in_direct_with(program, args, &cx),
         };
         if findings.is_empty() {
             return None;
         }
-        // A cwd that does not resolve is refused by `assess` before this runs.
-        let cwd = Self::working_dir(ctx, args).ok()?;
         Some(destructive_plan(ctx.workspace.root(), &cwd, &findings))
     }
 

@@ -480,6 +480,8 @@ pub fn run() {
             commands::grants::grant_revoke,
             commands::grants::grant_set_forbid_standing,
             commands::grants::grants_hard_refused,
+            commands::grants::guard_overview,
+            commands::grants::guard_set_patterns,
             commands::grants::grant_options,
             commands::plan_first::plan_first_get,
             commands::plan_first::plan_first_set,

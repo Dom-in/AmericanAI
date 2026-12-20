@@ -40,6 +40,10 @@ pub mod workspace;
 
 pub use approval::{ApprovalId, ApprovalRequest, ApprovalStatus, ApprovalStore, args_digest};
 pub use audit::{AuditDecision, AuditLog, AuditOutcome, AuditRecord};
+pub use builtin::shell_policy::destructive::extra::MAX_PATTERNS as MAX_GUARD_PATTERNS;
+pub use builtin::shell_policy::destructive::{
+    DestructiveKind, ExtraPattern, GuardExtras, PatternError, parse_patterns,
+};
 pub use builtin::{
     BuiltinConfig, CommandClass, ProgramRule, ProjectFacts, Routine, ShellPolicy, register_builtins,
 };

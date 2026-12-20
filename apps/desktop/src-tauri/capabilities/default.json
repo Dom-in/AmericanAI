@@ -334,6 +334,8 @@
     "allow-grant-revoke",
     "allow-grant-set-forbid-standing",
     "allow-grants-hard-refused",
+    "allow-guard-overview",
+    "allow-guard-set-patterns",
     "allow-grant-options",
     "allow-plan-first-get",
     "allow-plan-first-set",
