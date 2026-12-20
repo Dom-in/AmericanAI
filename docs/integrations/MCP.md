@@ -79,4 +79,6 @@ The manager publishes changes as `settings_changed` with `event` and
 - Tests against third-party MCP servers (the test server is part of this
   crate) and for the HTTP transport at integration level.
 - Resources, prompts, sampling, elicitation: tools only.
-- OAuth for remote servers was not seen in the code.
+- Browser sign-in for remote servers is built (`crates/aai-mcp/src/oauth`) and
+  tested against a local fake server only. No real service has been tried, so
+  none is listed as working.

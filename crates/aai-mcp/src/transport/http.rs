@@ -14,11 +14,12 @@
 //!   messages, cancellation by `notifications/cancelled`.
 //!
 //! Not implemented: resuming a broken stream with `Last-Event-ID` (a broken
-//! stream fails the request), the 2024-11-05 HTTP+SSE transport, and OAuth.
+//! stream fails the request) and the 2024-11-05 HTTP+SSE transport.
 //! Redirects are never followed, so credentials cannot be forwarded to
 //! another origin.
 
 use crate::error::{McpError, McpResult};
+use crate::oauth::challenge::Challenge;
 use crate::protocol::headers::encode_header_value;
 use crate::protocol::jsonrpc::{self, Incoming};
 use crate::protocol::version::Era;
@@ -31,11 +32,11 @@ use crate::transport::{
 use async_trait::async_trait;
 use futures::StreamExt;
 use parking_lot::{Mutex, RwLock};
-use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
-use reqwest::{Response, StatusCode};
+use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
+use reqwest::{Method, Response, StatusCode};
 use serde_json::Value;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
@@ -47,8 +48,19 @@ const SESSION_HEADER: &str = "mcp-session-id";
 const VERSION_HEADER: &str = "mcp-protocol-version";
 const ERROR_BODY_LIMIT: usize = 64 * 1024;
 
+/// Where the access token of a signed-in server comes from. Asked for every
+/// request, so a token can be renewed while the connection lives.
+#[async_trait]
+pub(crate) trait BearerSource: Send + Sync {
+    /// `refused` is the token the server has just answered with 401.
+    async fn token(&self, refused: Option<&str>) -> McpResult<String>;
+    /// The server wants rights the token does not carry.
+    async fn more_scopes_needed(&self, scopes: Vec<String>);
+}
+
 struct Inner {
     client: reqwest::Client,
+    bearer: OnceLock<Arc<dyn BearerSource>>,
     url: reqwest::Url,
     /// Configured headers with secrets already substituted. Never logged.
     base_headers: HeaderMap,
@@ -101,6 +113,7 @@ impl HttpTransport {
         Ok(Self {
             inner: Arc::new(Inner {
                 client,
+                bearer: OnceLock::new(),
                 url,
                 base_headers,
                 protocol: RwLock::new(ProtocolState::default()),
@@ -115,6 +128,12 @@ impl HttpTransport {
                 limits,
             }),
         })
+    }
+
+    /// Authorise every request with a token from `source`.
+    pub(crate) fn with_bearer_source(self, source: Arc<dyn BearerSource>) -> Self {
+        self.inner.bearer.get_or_init(|| source);
+        self
     }
 }
 
@@ -210,13 +229,9 @@ impl Transport for HttpTransport {
                         headers.insert(name, value);
                     }
                     inner
-                        .client
-                        .get(inner.url.clone())
-                        .headers(headers)
-                        .send()
+                        .send(Method::GET, headers, None)
                         .await
                         .map(|r| (r, None))
-                        .map_err(transport_error)
                 }
             };
             let reason = match opened {
@@ -294,16 +309,11 @@ impl Transport for HttpTransport {
             {
                 headers.insert(name, value);
             }
-            let request = self
-                .inner
-                .client
-                .delete(self.inner.url.clone())
-                .headers(headers)
-                .send();
+            let request = self.inner.send(Method::DELETE, headers, None);
             match tokio::time::timeout(Duration::from_secs(3), request).await {
                 Ok(Ok(_)) => {}
                 Ok(Err(error)) => {
-                    tracing::debug!(error = %error.without_url(), "terminating the MCP session failed")
+                    tracing::debug!(%error, "terminating the MCP session failed")
                 }
                 Err(_) => tracing::debug!("terminating the MCP session timed out"),
             }
