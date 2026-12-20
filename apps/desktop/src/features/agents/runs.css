@@ -1,0 +1,316 @@
+/*
+ * The run view and its work lines (features/agents). This file loads before or after the
+ * shared styles depending on the screen, so overrides of shared classes use two classes.
+ */
+
+/* ---- Work lines: one quiet line that opens to a block (WorkLine.tsx) ------------- */
+
+.work-line {
+  min-width: 0;
+  margin: 0;
+  border-radius: var(--r-lg);
+}
+.work-line[open] {
+  background: var(--bg-hover);
+}
+.work-line-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: var(--h-sm);
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r-lg);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  line-height: var(--lh-18);
+}
+summary.work-line-row {
+  cursor: pointer;
+  list-style: none;
+}
+summary.work-line-row::-webkit-details-marker {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  summary.work-line-row:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+.work-line-icon,
+.work-line-meta,
+.work-line-chevron {
+  flex: none;
+}
+.work-line-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-line-meta {
+  font-size: var(--t-12);
+}
+.work-line-chevron {
+  color: var(--text-faint);
+}
+.work-line[open] > summary > .work-line-chevron {
+  transform: rotate(90deg);
+}
+.work-line-body {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3) var(--s3);
+}
+/* A step's own line: its number and figures, quieter than the calls below it. */
+.step-line > .work-line-row {
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}
+.tool-held {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  font-size: var(--t-13);
+}
+.tool-io {
+  display: grid;
+  gap: var(--s1);
+  font-size: var(--t-12);
+}
+.tool-io-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ---- Run numbers (StepTrace.tsx) --------------------------------------------------- */
+
+.step-trace-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  font-size: var(--t-12);
+}
+.step-trace-grid dt {
+  color: var(--text-muted);
+}
+.step-trace-grid dd {
+  margin: 0;
+}
+.step-trace-requests {
+  margin-top: var(--s2);
+  font-size: var(--t-12);
+}
+.step-trace-heading {
+  margin: 0;
+  font-size: var(--t-13);
+}
+
+/* Run view: runs beside a reading column (features/agents/RunPage). */
+/* The run page uses SplitView; the page scrolls, not the panes, so the side
+   list and the run header can stay in view while reading. */
+.split.run-split {
+  height: auto;
+}
+.run-split > .split-list,
+.run-split > .split-detail {
+  overflow: visible;
+}
+.run-split > .split-list {
+  padding-right: var(--s4);
+}
+.run-split > .split-detail {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  padding-left: var(--s4);
+}
+@container (max-width: 720px) {
+  .run-split > .split-list {
+    display: none;
+  }
+  .run-split > .split-detail {
+    padding-left: 0;
+  }
+}
+.run-side {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--s3);
+  max-height: calc(100vh - var(--s5) * 4);
+  overflow-y: auto;
+}
+.run-side-title {
+  margin: 0 0 var(--s1);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: 600;
+}
+.run-side-item {
+  display: grid;
+  gap: 2px;
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  color: inherit;
+  font-size: var(--t-12);
+  text-decoration: none;
+}
+.run-side-item:hover {
+  background: var(--bg-hover);
+}
+.run-side-item.is-current {
+  background: var(--bg-hover);
+}
+.run-side-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  min-width: 0;
+}
+.run-side-name {
+  font-size: var(--t-13);
+  font-weight: 600;
+}
+.run-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.run-header-main {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.run-header-title {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.run-header-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  margin: 0;
+  font-size: var(--t-12);
+}
+.run-header-facts dt {
+  color: var(--text-muted);
+}
+.run-header-facts dd {
+  margin: 0;
+}
+.run-header-reason {
+  margin: 0;
+  font-size: var(--t-13);
+}
+
+/* The transcript as one calm, readable column. */
+.run-reading .panel-body {
+  display: grid;
+  justify-items: center;
+}
+.flow {
+  display: grid;
+  gap: var(--s4);
+  width: 100%;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-reading .note-composer {
+  width: 100%;
+  max-width: 760px;
+}
+.flow .flow {
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+.flow-step,
+.flow-message {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+.flow-user {
+  padding: var(--s3);
+  border-radius: var(--r-lg);
+  background: var(--bg-hover);
+}
+/* An owner note: the owner's own message, so it is an accent bubble on the right. */
+.flow-owner {
+  justify-items: end;
+}
+.flow-owner > .prose {
+  max-width: 85%;
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-xl);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* Not read yet: outlined until the run picks it up. */
+.flow-pending > .prose {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text);
+}
+.flow-notes {
+  margin-top: var(--s4);
+}
+.flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 24px;
+}
+.flow-step > .flow-head {
+  align-items: flex-start;
+}
+/* "Rewind to here" stays out of the way until its step is pointed at or focused. */
+@media (hover: hover) and (pointer: fine) {
+  .flow-step > .flow-head > .btn {
+    opacity: 0;
+  }
+  .flow-step:hover > .flow-head > .btn,
+  .flow-step > .flow-head > .btn:focus-visible {
+    opacity: 1;
+  }
+}
+.flow-role {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: 600;
+}
+.flow-calls {
+  margin: 0;
+  font-size: var(--t-12);
+}
+/* Lines are padded for their hover block; pull them out so their text lines up with the prose. */
+.flow-tools {
+  display: grid;
+  gap: var(--s0);
+  margin: 0 calc(-1 * var(--s2));
+}
+.flow-head > .step-line {
+  flex: 1;
+  margin-left: calc(-1 * var(--s2));
+}
+.flow-head > .step-line:last-child {
+  margin-right: calc(-1 * var(--s2));
+}

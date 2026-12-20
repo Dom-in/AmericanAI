@@ -170,6 +170,7 @@ impl Assistant {
                 employee_id: None,
                 task_id: None,
                 purpose: Some("assistant".into()),
+                ..Default::default()
             });
             let routed = self.inner.router.chat(&request).await.map_err(|e| {
                 tracing::warn!(error = %e, "assistant: no model answered");

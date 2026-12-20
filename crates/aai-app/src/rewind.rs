@@ -17,7 +17,7 @@ use crate::change_audit::ChangeRecord;
 use aai_core::id::RunId;
 use aai_core::{CoreError, CoreResult, Event, EventKind};
 use aai_runtime::{ArchivedMessage, ExecutionStatus, RewindTo, ToolEffect, ToolExecution};
-use aai_security::{Action, Actor, Resource};
+use aai_security::{Action, Actor};
 use aai_undo::{RestoreOptions, RestoreRecord, RewindAction, RewindFile, UndoError};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -162,9 +162,17 @@ impl AppCore {
         }
     }
 
-    /// What rewinding `run_id` to after step `to_step` would do.
-    pub async fn rewind_preview(&self, run_id: RunId, to_step: u32) -> CoreResult<RewindPreview> {
+    /// What rewinding `run_id` to after step `to_step` would do. Reading it
+    /// needs `run.view` in the run's company (`run_access`).
+    pub async fn rewind_preview(
+        &self,
+        actor: &Actor,
+        run_id: RunId,
+        to_step: u32,
+    ) -> CoreResult<RewindPreview> {
         let run = self.engine.store().get(run_id).await?;
+        self.require_run(actor, Action::RunView, run.id, run.employee_id)
+            .await?;
         let plan = self.engine.rewind_plan(run_id, to_step).await?;
         let files = self
             .undo
@@ -189,12 +197,7 @@ impl AppCore {
     /// overwritten without `force`.
     pub async fn rewind_run(&self, actor: &Actor, req: RewindRequest) -> CoreResult<RewindOutcome> {
         let run = self.engine.store().get(req.run_id).await?;
-        let resource = Resource::Run {
-            company: self.run_company(run.id, run.employee_id).await?,
-            run: Some(run.id),
-        };
-        self.security
-            .require(actor, Action::RunRewind, &resource)
+        self.require_run(actor, Action::RunRewind, run.id, run.employee_id)
             .await?;
         let Some(person) = actor.human() else {
             return Err(CoreError::PermissionDenied(
@@ -289,7 +292,8 @@ impl AppCore {
     }
 
     /// The archived branches of a run, oldest first.
-    pub async fn run_rewinds(&self, run_id: RunId) -> CoreResult<Vec<RewindBranch>> {
+    pub async fn run_rewinds(&self, actor: &Actor, run_id: RunId) -> CoreResult<Vec<RewindBranch>> {
+        self.require_run_view(actor, run_id).await?;
         Ok(self
             .engine
             .store()

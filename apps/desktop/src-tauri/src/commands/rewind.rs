@@ -1,6 +1,8 @@
 //! Rewind a run to step N (aai-app rewind.rs). aai-app authorises it as
 //! `run.rewind` (role, company scope, session and policy; refusals audited),
 //! audits it with one `files.restore` entry per file, and lists what happened outside the workspace as not undone.
+//! The preview and the archived branches are reads, authorised as `run.view`
+//! in the run's company.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
@@ -15,7 +17,8 @@ pub async fn run_rewind_preview(
     run_id: RunId,
     to_step: u32,
 ) -> ApiResult<RewindPreview> {
-    Ok(state.core.rewind_preview(run_id, to_step).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.rewind_preview(&actor, run_id, to_step).await?)
 }
 
 #[tauri::command]
@@ -33,5 +36,6 @@ pub async fn run_rewinds(
     state: State<'_, AppState>,
     run_id: RunId,
 ) -> ApiResult<Vec<RewindBranch>> {
-    Ok(state.core.run_rewinds(run_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.run_rewinds(&actor, run_id).await?)
 }
