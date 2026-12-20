@@ -25,7 +25,5 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     // Style tests read CSS as text (?raw); CSS imported by components stays unprocessed.
     css: { include: [/tokens\.css/, /\.css\?raw$/] },
-    // Tests read these two stylesheets as text (?raw); other CSS stays unprocessed.
-    css: { include: [/tokens\.css/, /avatar\.css/] },
   },
 });
