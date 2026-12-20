@@ -1,0 +1,8 @@
+# Commands of the recovery window (src/recovery, capabilities/recovery.json).
+# Kept apart from commands.list: neither window may call the other's commands.
+recovery_overview
+recovery_backups
+recovery_log
+recovery_open_folder
+recovery_start
+recovery_reset_layout

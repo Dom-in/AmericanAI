@@ -1,0 +1,151 @@
+//! The recovery window: opened instead of the app after repeated failed
+//! starts (or with `--recovery`). The database stays closed and no
+//! [`crate::state::AppState`] exists, so no app command can do anything.
+//!
+//! The window has its own page (`recovery.html`), label and capability file
+//! (`capabilities/recovery.json`): it reaches the commands in
+//! `recovery-commands.list` and nothing else, and the main window reaches
+//! none of them.
+
+pub mod commands;
+
+use aai_app::recovery::starts::{RECOVERY_ARG, Starts};
+use std::path::{Path, PathBuf};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tracing_appender::non_blocking::WorkerGuard;
+
+const WINDOW_LABEL: &str = "recovery";
+const MAIN_LABEL: &str = "main";
+
+/// Where the recovery commands look. Managed only while recovering.
+pub struct RecoveryState {
+    pub data_dir: PathBuf,
+    pub log_dir: PathBuf,
+}
+
+/// Decide how this start goes and count it.
+pub fn begin(data_dir: &Path) -> Starts {
+    let asked = std::env::args_os().any(|a| a == RECOVERY_ARG);
+    let starts = Starts::begin(data_dir, asked);
+    tracing::info!(mode = ?starts.mode(), unfinished_starts = starts.failed(), "start mode");
+    starts
+}
+
+/// Open the recovery window and nothing else.
+pub fn open(
+    app: &mut tauri::App,
+    starts: Starts,
+    state: RecoveryState,
+    log_guard: WorkerGuard,
+) -> Result<(), Box<dyn std::error::Error>> {
+    app.manage(starts);
+    app.manage(state);
+    app.manage(log_guard);
+    // Ordinary window borders: it can be moved and closed even if its page fails to load.
+    WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("recovery.html".into()))
+        .title("AmericanAI")
+        .inner_size(760.0, 780.0)
+        .min_inner_size(480.0, 480.0)
+        .center()
+        .build()?;
+    tracing::warn!("opened the recovery window instead of the app");
+    Ok(())
+}
+
+/// The app's own window, as configured in `tauri.conf.json` (`create: false`
+/// there, so that it does not flash up before the recovery window).
+pub fn open_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == MAIN_LABEL)
+        .ok_or("tauri.conf.json does not describe the main window")?;
+    WebviewWindowBuilder::from_config(app.handle(), config)?.build()?;
+    Ok(())
+}
+
+/// Put the saved appearance and navigation choices back to the defaults when
+/// the owner asked for it in the recovery window. The choice about update
+/// checks is not layout and stays.
+pub async fn apply_layout_reset(starts: &Starts, core: &aai_app::AppCore) {
+    if !starts.layout_reset_asked() {
+        return;
+    }
+    let reset = async {
+        let kept = core.preferences().await?.auto_check_updates;
+        core.set_preferences(aai_app::Preferences {
+            auto_check_updates: kept,
+            ..Default::default()
+        })
+        .await
+    };
+    if let Err(e) = reset.await {
+        tracing::error!(error = %e, "the layout could not be reset; it is tried again at the next start");
+        return;
+    }
+    tracing::info!("the layout was reset as asked in the recovery window");
+    if let Err(e) = starts.set_layout_reset(false) {
+        tracing::warn!(error = %e, "the layout reset could not be marked as done");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    fn listed(text: &str) -> Vec<&str> {
+        text.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .collect()
+    }
+
+    /// The recovery window reaches its own commands and no app command, and
+    /// the main window reaches no recovery command.
+    #[test]
+    fn the_recovery_window_is_granted_only_its_own_commands() {
+        let own = listed(include_str!("../../recovery-commands.list"));
+        let capability: serde_json::Value =
+            serde_json::from_str(include_str!("../../capabilities/recovery.json")).unwrap();
+        assert_eq!(
+            capability["windows"],
+            serde_json::json!([super::WINDOW_LABEL])
+        );
+        let granted: Vec<String> = capability["permissions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                p.as_str()
+                    .unwrap()
+                    .trim_start_matches("allow-")
+                    .replace('-', "_")
+            })
+            .collect();
+        assert_eq!(granted, own);
+
+        let app = listed(include_str!("../../commands.list"));
+        let handler = include_str!("../lib.rs");
+        for command in &own {
+            assert!(!app.contains(command), "{command} is also an app command");
+            assert!(
+                handler.contains(&format!("recovery::commands::{command},")),
+                "{command} is not registered"
+            );
+        }
+    }
+
+    #[test]
+    fn both_capabilities_are_active_and_the_main_window_is_opened_by_us() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        assert_eq!(
+            config["app"]["security"]["capabilities"],
+            serde_json::json!(["default", "recovery"])
+        );
+        let windows = config["app"]["windows"].as_array().unwrap();
+        assert_eq!(windows.len(), 1);
+        assert_eq!(windows[0]["label"], super::MAIN_LABEL);
+        assert_eq!(windows[0]["create"], false);
+    }
+}

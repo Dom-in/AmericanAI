@@ -5,6 +5,7 @@ import { HashRouter } from "react-router";
 import { App } from "@/app/App";
 import { applyAppearance, readCachedAppearance } from "@/app/appearance";
 import { initDisplay } from "@/app/display";
+import { StartupSignals } from "@/features/recovery/StartupSignals";
 import { initLocale } from "@/lib/i18n";
 import { createQueryClient } from "@/lib/queries";
 import "@/styles/tokens.css";
@@ -33,6 +34,7 @@ void initLocale().then(() => {
       <QueryClientProvider client={createQueryClient()}>
         <HashRouter>
           <App />
+          <StartupSignals />
         </HashRouter>
       </QueryClientProvider>
     </StrictMode>,

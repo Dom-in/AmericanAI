@@ -1,0 +1,20 @@
+/* Safe mode notice: a small card over the bottom left corner, above the status bar. */
+.safe-mode {
+  position: fixed;
+  left: var(--s4);
+  bottom: calc(var(--statusbar-h) + var(--s4));
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  max-width: min(460px, calc(100vw - 2 * var(--s4)));
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-2);
+}
+.safe-mode > svg,
+.safe-mode > .btn {
+  flex: none;
+}

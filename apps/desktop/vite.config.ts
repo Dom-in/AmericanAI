@@ -17,6 +17,10 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: false,
+    rolldownOptions: {
+      // recovery.html is the window shown instead of the app after repeated failed starts.
+      input: ["index.html", "recovery.html"].map((page) => fileURLToPath(new URL(page, import.meta.url))),
+    },
     // The bundle is loaded from disk inside the app, not over a network.
     chunkSizeWarningLimit: 900,
   },
