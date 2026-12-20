@@ -474,6 +474,8 @@
     "allow-assistant-staff-proposals",
     "allow-assistant-accept-staff-proposal",
     "allow-assistant-reject-staff-proposal",
+    "allow-suggested-work",
+    "allow-suggested-work-set",
     "allow-checkup-run",
     "allow-checkup-apply-fix",
     "allow-storage-report",

@@ -479,6 +479,9 @@ assistant_review_company
 assistant_staff_proposals
 assistant_accept_staff_proposal
 assistant_reject_staff_proposal
+# suggested work
+suggested_work
+suggested_work_set
 # checkup
 checkup_run
 checkup_apply_fix
