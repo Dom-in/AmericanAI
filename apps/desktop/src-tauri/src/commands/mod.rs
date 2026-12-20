@@ -15,6 +15,7 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod companies;
+pub mod context_meter;
 pub mod extensions;
 pub mod handbook;
 pub mod learning;

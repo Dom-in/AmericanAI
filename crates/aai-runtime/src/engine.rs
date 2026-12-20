@@ -35,6 +35,7 @@ use std::time::Duration;
 
 mod approval;
 mod calls;
+mod compaction;
 mod loops;
 mod notes;
 mod recovery;
@@ -42,6 +43,7 @@ mod rewind;
 mod run_loop;
 mod transitions;
 
+pub use compaction::{CompactionReach, RunContext};
 pub use loops::{LoopGuardConfig, LoopGuardState};
 pub use notes::{DeliveredNote, owner_note_text};
 pub use rewind::{REWOUND_STATUS, RewindTo, rewind_notice};
@@ -112,6 +114,8 @@ pub struct Engine {
     control: Arc<dyn RunControl>,
     cfg: EngineConfig,
     executing: Arc<Mutex<HashSet<RunId>>>,
+    /// Working runs the owner asked to compact (see `engine/compaction.rs`).
+    compacting: Arc<Mutex<HashSet<RunId>>>,
     shaper: Arc<dyn RequestShaper>,
 }
 
@@ -184,6 +188,7 @@ impl Engine {
             control,
             cfg,
             executing: Arc::default(),
+            compacting: Arc::default(),
             shaper: Arc::new(NoShaping),
         }
     }

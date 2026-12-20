@@ -106,6 +106,10 @@ impl Engine {
                 continue;
             }
 
+            // Also here: "Compact now", asked for while the run was working.
+            self.settle_compaction_request(&mut run, &transcript)
+                .await?;
+
             if run.state.steps >= self.cfg.max_steps {
                 let reason = format!(
                     "step limit of {} reached without completing",
@@ -260,6 +264,9 @@ impl Engine {
                     }
                 }
             }
+        }
+        if run.status.is_terminal() {
+            self.drop_compaction_request(run.id)?;
         }
         Ok(report(run, act))
     }

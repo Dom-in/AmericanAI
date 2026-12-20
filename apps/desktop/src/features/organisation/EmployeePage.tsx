@@ -13,6 +13,7 @@ import { toast } from "@/lib/toast";
 import { ROLE_LABEL } from "@/lib/work";
 import { LessonsPanel } from "./LessonsPanel";
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
+import { ContextMeter } from "@/features/context-meter/ContextMeter";
 import { WakeRulesPanel } from "@/features/pauses/WakeRulesPanel";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
 import { fallbackChainApi } from "@/lib/api-staffing";
@@ -102,6 +103,8 @@ function Profile({ view }: { view: EmployeeProfileView }) {
           </ul>
         )}
       </Panel>
+
+      <ContextMeter target={{ employee: e.id }} />
 
       <Panel title={tt("org.openTasks")} flush>
         {view.open_tasks.length === 0 ? (

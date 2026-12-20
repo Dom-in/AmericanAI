@@ -394,6 +394,8 @@
     "allow-run-rewind-preview",
     "allow-run-rewind",
     "allow-run-rewinds",
+    "allow-context-meter",
+    "allow-context-compact",
     "allow-note-send",
     "allow-run-notes",
     "allow-task-notes",
