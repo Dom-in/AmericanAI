@@ -155,7 +155,7 @@ export default {
   laneEmpty: "Aucune tâche",
   laneHidden: "Masquées par les filtres",
   laneDrop: "Déposez ici pour déplacer",
-  openInbox: "Ouvrir dans Relectures",
+  openInbox: "Ouvrir dans Approbations",
   approvalsLoadFailed: "Les demandes en attente n'ont pas pu être chargées",
   reloadApprovals: "Recharger",
   viewLabel: "Vue",

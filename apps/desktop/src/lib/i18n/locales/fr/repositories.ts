@@ -68,7 +68,7 @@ export default {
   "class.leaseMismatchDetail": "Attendu {expected}, trouvé {found}.",
   "class.pushBlocked": "Push non autorisé",
   "class.needsApproval": "Requiert votre approbation",
-  "class.needsApprovalDetail": "Le push attend dans Validations.",
+  "class.needsApprovalDetail": "Le push attend dans Approbations.",
   "class.otherBase": "Sur une autre base",
   "class.otherBaseDetail": "Basée sur {base} ; laissée telle quelle jusqu'à ce que vous la déplaciez.",
   "class.beingMoved": "En cours de déplacement",

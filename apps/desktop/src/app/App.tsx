@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Route, Routes, useNavigate } from "react-router";
-import { ErrorState } from "@/components/ui";
+import { Navigate, Route, Routes, useNavigate } from "react-router";
+import { ErrorState, Skeleton } from "@/components/ui";
 import { hasBackend } from "@/lib/api";
 import { useBackendEvents, useCompanies, usePreferences, useSessionState } from "@/lib/queries";
 import { firstRunDone, shouldShowFirstRun } from "@/features/first-run/gate";
@@ -9,7 +9,7 @@ import { LifecycleHost } from "@/features/lifecycle/LifecycleHost";
 import { LockScreen } from "./LockScreen";
 import { AppShell } from "./AppShell";
 import { applyAppearance } from "./appearance";
-import { NAV_AREAS } from "./nav";
+import { CHAT_PATH, NAV_AREAS } from "./nav";
 import { LIVE_ROUTES } from "./routes";
 import { PlannedPage } from "@/features/planned/PlannedPage";
 import { Monogram, Wordmark } from "@/components/Logo";
@@ -66,26 +66,29 @@ function ConnectedApp() {
   return (
     <Routes key={locale}>
       <Route element={<AppShell />}>
+        <Route
+          path="/"
+          element={
+            firstRun === null && !companies.isError ? (
+              <Skeleton />
+            ) : firstRun ? (
+              // First launch with no company: the setup flow, until it is finished.
+              <Suspense fallback={null}>
+                <FirstRunScreen
+                  onFinish={() => {
+                    setFirstRun(false);
+                    void navigate("/");
+                  }}
+                />
+              </Suspense>
+            ) : (
+              // The app opens in the chat.
+              <Navigate to={CHAT_PATH} replace />
+            )
+          }
+        />
         {LIVE_ROUTES.map((r) => (
-          <Route
-            key={r.path}
-            path={r.path}
-            element={
-              // First launch with no company: the home screen is the setup flow until it is finished.
-              r.path === "/" && firstRun ? (
-                <Suspense fallback={null}>
-                  <FirstRunScreen
-                    onFinish={() => {
-                      setFirstRun(false);
-                      void navigate("/");
-                    }}
-                  />
-                </Suspense>
-              ) : (
-                r.element
-              )
-            }
-          />
+          <Route key={r.path} path={r.path} element={r.element} />
         ))}
         {NAV_AREAS.filter((a) => a.status === "planned").map((a) => (
           <Route key={a.id} path={a.path} element={<PlannedPage area={a} />} />

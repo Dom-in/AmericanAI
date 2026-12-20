@@ -1,5 +1,5 @@
 export default {
-  title: "Journal d'audit",
+  title: "Journal de sécurité",
   description: "La piste de sécurité infalsifiable : chaque décision prise par une personne, chaque refus et les événements liés à la sécurité. Chaque entrée est chaînée à la précédente.",
   whoActed: "Qui a agi",
   anyone: "N'importe qui",

@@ -6,7 +6,7 @@ export default {
   partlyContinued: "{started} fortgesetzt, {failed} nicht möglich",
   unknownReason: "unbekannter Grund",
   retryFailed: "Wartende Läufe konnten nicht wiederholt werden",
-  title: "Agenten",
+  title: "Wer arbeitet",
   description: "Alle Läufe in Ihren Unternehmen: Wer arbeitet, mit welchem Modell, und wer aufgehalten wird und warum.",
   hideKey: "Statuslegende ausblenden",
   statusKey: "Statuslegende",

@@ -23,7 +23,7 @@ export default {
   goodToKnow: "Bon à savoir",
   source: "Source",
   acknowledge: "J'ai lu les limites et l'utilisation de mes données",
-  pasteLead: "Copiez la clé depuis {name} et collez-la ici. Elle est ajoutée à l'onglet Agents comme nouvelle connexion.",
+  pasteLead: "Copiez la clé depuis {name} et collez-la ici. Elle est ajoutée à Comptes IA comme nouvelle connexion.",
   keyLabel: "Clé API {name}",
   keyHint: "Envoyée une seule fois au magasin d'identifiants du système d'exploitation. Vous ne la reverrez pas.",
   connected: "{name} est connecté avec votre clé gratuite.",

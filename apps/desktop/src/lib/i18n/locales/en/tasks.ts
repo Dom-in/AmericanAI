@@ -155,7 +155,7 @@ export default {
   laneEmpty: "No tasks here",
   laneHidden: "Hidden by the filters",
   laneDrop: "Drop here to move",
-  openInbox: "Open in Reviews",
+  openInbox: "Open in Approvals",
   approvalsLoadFailed: "The held requests could not be loaded",
   reloadApprovals: "Reload",
   viewLabel: "View",

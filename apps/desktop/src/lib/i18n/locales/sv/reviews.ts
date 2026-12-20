@@ -1,5 +1,5 @@
 export default {
-  title: "Granskningar",
+  title: "Godkännanden",
   description: "Det som väntar på ditt beslut: åtgärder som en medarbetare inte får ta på egen hand, och färdigt arbete att kontrollera.",
   approvals: "Godkännanden",
   keyMove: "flytta",
