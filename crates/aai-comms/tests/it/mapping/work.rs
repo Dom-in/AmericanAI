@@ -335,3 +335,22 @@ fn model_and_provider_switches() {
         )
     );
 }
+
+#[test]
+fn a_held_automation_asks_the_owner() {
+    let held = must(
+        EventKind::WorkflowNeedsApproval,
+        "Workflow \"Weekly post\" is waiting for a decision",
+        json!({"workflow_run_id": "run-9", "step_id": "ask", "workflow_name": "Weekly post", "prompt": "Publish it?"}),
+    );
+    assert_eq!(
+        (held.kind, held.severity),
+        (NotificationKind::ApprovalNeeded, Severity::Warning)
+    );
+    assert_eq!(held.title, "Automation needs your answer: Weekly post");
+    assert_eq!(held.body, "Publish it?");
+    assert_eq!(
+        held.dedupe_key.as_deref(),
+        Some("automation_approval:run-9:ask")
+    );
+}

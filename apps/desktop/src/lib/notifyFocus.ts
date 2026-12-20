@@ -23,6 +23,8 @@ export function screenForPath(pathname: string): { screen: string; id?: string }
       return { screen: "reviews" };
     case "assistant":
       return { screen: "assistant" };
+    case "automations":
+      return { screen: "automations" };
     case "connections":
       return { screen: "accounts" };
     case "settings":

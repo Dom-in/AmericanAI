@@ -384,6 +384,7 @@ impl AutomationService {
                 EventKind::WorkflowTriggered
                     | EventKind::WorkflowCompleted
                     | EventKind::WorkflowFailed
+                    | EventKind::WorkflowNeedsApproval
             )
         ) && incoming.payload.get("workflow_id").and_then(Value::as_str)
             == Some(wf.id.to_string().as_str());

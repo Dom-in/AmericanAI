@@ -19,6 +19,7 @@ export default {
   "group.critical": "Críticos",
   "group.info": "Boas notícias",
   "kind.tool_approval": "Aprovação necessária",
+  "kind.automation_approval": "Uma automação precisa da sua resposta",
   "kind.plan_decision": "Plano precisa de uma decisão",
   "kind.review": "Trabalho pronto para revisão",
   "kind.assistant_proposal": "Proposta do assistente",

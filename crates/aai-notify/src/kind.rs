@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub enum NotifyKind {
     // Waiting on the owner.
     ToolApproval,
+    /// An automation run is held at a step until the owner answers.
+    AutomationApproval,
     PlanDecision,
     Review,
     AssistantProposal,
@@ -55,8 +57,9 @@ pub enum KindClass {
 }
 
 impl NotifyKind {
-    pub const ALL: [NotifyKind; 22] = [
+    pub const ALL: [NotifyKind; 23] = [
         Self::ToolApproval,
+        Self::AutomationApproval,
         Self::PlanDecision,
         Self::Review,
         Self::AssistantProposal,
@@ -83,9 +86,8 @@ impl NotifyKind {
     pub fn class(self) -> KindClass {
         use NotifyKind::*;
         match self {
-            ToolApproval | PlanDecision | Review | AssistantProposal | InboxMessage => {
-                KindClass::WaitingOnYou
-            }
+            ToolApproval | AutomationApproval | PlanDecision | Review | AssistantProposal
+            | InboxMessage => KindClass::WaitingOnYou,
             RunFailed | RunBlocked | RunStalled | TaskFailed | TaskBlocked | BudgetIncident
             | MissingTool | UsageLimit | AccountProblem => KindClass::Problem,
             EmergencyStop | AllAccountsAuthFailed => KindClass::Critical,
@@ -107,6 +109,7 @@ impl NotifyKind {
         use NotifyKind::*;
         match self {
             ToolApproval => "Approval needed",
+            AutomationApproval => "Automation needs your answer",
             PlanDecision => "Plan needs a decision",
             Review => "Work ready for review",
             AssistantProposal => "Assistant proposal",
@@ -136,6 +139,7 @@ impl NotifyKind {
         use NotifyKind::*;
         match self {
             ToolApproval => "approvals waiting",
+            AutomationApproval => "automations waiting for you",
             PlanDecision => "plans need a decision",
             Review => "reviews waiting",
             AssistantProposal => "assistant proposals",
@@ -165,6 +169,7 @@ impl NotifyKind {
         use NotifyKind::*;
         match self {
             ToolApproval => "approval waiting",
+            AutomationApproval => "automation waiting for you",
             PlanDecision => "plan needs a decision",
             Review => "review waiting",
             AssistantProposal => "assistant proposal",
@@ -239,6 +244,7 @@ impl NotifyKind {
         use NotifyKind::*;
         Some(match kind {
             "tool_approval" => ToolApproval,
+            "automation_approval" => AutomationApproval,
             "plan_decision" => PlanDecision,
             "assistant_proposal" => AssistantProposal,
             "inbox_message" => InboxMessage,
