@@ -410,6 +410,7 @@ async fn every_way_of_removing_the_permission_stops_running_work() {
         worktree: Worktree::open(&wt_path, &root).unwrap(),
         prompt: "add hello".into(),
         base_ref: Some("base".into()),
+        permissions: None,
     };
     // Starts a run and waits until the fake app is working. Each run has its
     // own app entry and heartbeat file, so an earlier run cannot answer for it.
