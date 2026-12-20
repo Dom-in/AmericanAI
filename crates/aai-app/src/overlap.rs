@@ -232,7 +232,10 @@ impl AppCore {
     pub async fn predict_footprint(&self, task: &Task) -> Footprint {
         let text = aai_tasks::overlap::task_text(task);
         let root = self.company_root(task.company);
-        if !root.is_dir() {
+        // Nothing to look up: no need to index the workspace.
+        let nothing_named = aai_tasks::overlap::path_mentions(&text).is_empty()
+            && aai_tasks::overlap::symbol_mentions(&text).is_empty();
+        if nothing_named || !root.is_dir() {
             return aai_tasks::overlap::predict_from_text(&text);
         }
         let cache = self
