@@ -96,6 +96,7 @@ impl World {
 async fn one_click_signs_in_turns_the_app_on_and_keeps_the_account_private() {
     let log = LogCapture::default();
     let _guard = log.start();
+    tracing::info!("capture works");
     let w = World::new("ok").await;
     let before = w.view().await;
     assert_eq!(before.account, Some(AccountState::SignedOut));
@@ -127,7 +128,7 @@ async fn one_click_signs_in_turns_the_app_on_and_keeps_the_account_private() {
     let audit = format!("{audit:?}");
     assert!(audit.contains("sign_in") && audit.contains("sign_out"));
     let logged = log.text();
-    assert!(!logged.is_empty());
+    assert!(logged.contains("capture works"));
     let shown = serde_json::to_string(&after).unwrap();
     for secret in PRIVATE {
         for (place, text) in [("log", &logged), ("audit", &audit), ("screen", &shown)] {
@@ -198,13 +199,27 @@ async fn the_default_reaches_only_new_employees_who_may_run_agent_apps() {
         .create_company(NewCompany::named("Studio"))
         .await
         .unwrap();
-    let hire = |name: &'static str, tools: Vec<String>| {
+    let allow = async |tools: Vec<String>| {
+        let mut policy = company.policy.clone();
+        policy.allowed_tools.extend(tools);
+        let patch = CompanyPatch {
+            policy: Some(policy),
+            ..Default::default()
+        };
+        core.org.update_company(company.id, patch).await.unwrap();
+    };
+    let hire = async |name: &str, tools: Vec<String>| {
         let mut new = NewEmployee::new(company.id, name, "Developer", RoleKind::Specialist);
         new.profile.tool_permissions = tools;
-        core.org.hire_employee(new)
+        core.org.hire_employee(new).await.unwrap().id
     };
+    let on = async |e: EmployeeId| core.ext_agent_staffing(e).await.unwrap();
     let may = || vec![PERM_EXTERNAL_AGENT.to_string()];
-    let before = hire("Early", may()).await.unwrap();
+    assert!(!w.view().await.employees_allowed);
+    allow(may()).await;
+    assert!(w.view().await.employees_allowed);
+
+    let before = hire("Early", may()).await;
     // Not in use yet, so it cannot be the default.
     assert!(matches!(
         core.vendor_set_default(owner, Some(ID)).await,
@@ -214,35 +229,20 @@ async fn the_default_reaches_only_new_employees_who_may_run_agent_apps() {
     core.vendor_set_default(owner, Some(ID)).await.unwrap();
     assert!(w.view().await.default_for_new);
 
-    let after = hire("Late", may()).await.unwrap();
-    let without = hire("Writer", vec![]).await.unwrap();
-    let on = |e: EmployeeId| core.ext_agent_staffing(e);
-    assert_eq!(on(before.id).await.unwrap(), None);
-    assert_eq!(on(without.id).await.unwrap(), None);
-    // Nobody works through it while the company's policy does not allow it.
-    assert_eq!(on(after.id).await.unwrap(), None);
-    assert!(!w.view().await.employees_allowed);
-    let mut policy = company.policy.clone();
-    policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
-    core.org
-        .update_company(
-            company.id,
-            CompanyPatch {
-                policy: Some(policy),
-                ..Default::default()
-            },
-        )
-        .await
-        .unwrap();
-    assert!(w.view().await.employees_allowed);
-    assert_eq!(on(after.id).await.unwrap().as_deref(), Some(ID));
-    assert_eq!(on(before.id).await.unwrap(), None);
-    assert_eq!(on(without.id).await.unwrap(), None);
+    let after = hire("Late", may()).await;
+    let without = hire("Writer", vec![]).await;
+    assert_eq!(on(before).await, None);
+    assert_eq!(on(without).await, None);
+    assert_eq!(on(after).await.as_deref(), Some(ID));
+    // Nobody works through it once the company's policy forbids it.
+    allow(vec![]).await;
+    assert_eq!(on(after).await, None);
+    allow(may()).await;
     // Set by hand wins, and the default can be taken back.
-    core.ext_agent_set_staffing(owner, after.id, None)
+    core.ext_agent_set_staffing(owner, after, None)
         .await
         .unwrap();
-    assert_eq!(on(after.id).await.unwrap(), None);
+    assert_eq!(on(after).await, None);
     core.vendor_set_default(owner, None).await.unwrap();
     assert!(!w.view().await.default_for_new);
 }
