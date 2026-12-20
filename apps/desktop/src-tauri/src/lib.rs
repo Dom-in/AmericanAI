@@ -652,7 +652,11 @@ pub fn run() {
         .setup(move |app| {
             setup(app)?;
             let handle = app.handle().clone();
-            instance.watch(move || lifecycle::show_window(&handle));
+            instance.watch(move || {
+                if !recovery::show_window(&handle) {
+                    lifecycle::show_window(&handle);
+                }
+            });
             app.manage(instance);
             Ok(())
         })
@@ -679,16 +683,14 @@ pub fn run() {
         }
     };
     app.run(|handle, event| {
-        if let tauri::RunEvent::Exit = event
-            && let Some(state) = handle.try_state::<AppState>()
-        {
-            lifecycle::before_exit(handle);
         if !matches!(event, tauri::RunEvent::Exit) {
             return;
         }
+        lifecycle::before_exit(handle);
         if let Some(starts) = handle.try_state::<Starts>() {
             starts.note_exit();
         }
+        // Absent while the recovery window is open.
         if let Some(state) = handle.try_state::<AppState>() {
             tauri::async_runtime::block_on(async {
                 state.stop_automation().await;
@@ -698,10 +700,10 @@ pub fn run() {
                 state.presence.shutdown().await;
                 desk_phone::shutdown(handle).await;
             });
-            // Last: a restart may start the next process now.
-            if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
-                instance.release();
-            }
+        }
+        // Last: a restart may start the next process now.
+        if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
+            instance.release();
         }
     });
 }

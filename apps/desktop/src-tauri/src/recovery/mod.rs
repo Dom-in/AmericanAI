@@ -52,6 +52,18 @@ pub fn open(
     Ok(())
 }
 
+/// A second start while the recovery window is open brings it to the front.
+/// False when it is not open.
+pub fn show_window(app: &tauri::AppHandle) -> bool {
+    let Some(window) = app.get_webview_window(WINDOW_LABEL) else {
+        return false;
+    };
+    if let Err(e) = window.unminimize().and_then(|()| window.set_focus()) {
+        tracing::error!(error = %e, "the recovery window could not be brought to the front");
+    }
+    true
+}
+
 /// The app's own window, as configured in `tauri.conf.json` (`create: false`
 /// there, so that it does not flash up before the recovery window).
 pub fn open_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
