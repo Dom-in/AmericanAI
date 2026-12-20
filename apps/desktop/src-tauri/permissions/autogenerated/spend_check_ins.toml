@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spend-check-ins"
+description = "Enables the spend_check_ins command without any pre-configured scope."
+commands.allow = ["spend_check_ins"]
+
+[[permission]]
+identifier = "deny-spend-check-ins"
+description = "Denies the spend_check_ins command without any pre-configured scope."
+commands.deny = ["spend_check_ins"]

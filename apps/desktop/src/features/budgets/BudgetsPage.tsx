@@ -11,6 +11,8 @@ import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { CapsPanel } from "./CapsPanel";
 import { IncidentsPanel } from "./IncidentsPanel";
+import { SpendCheckInSetting } from "@/features/spend-check-in/SpendCheckInSetting";
+import { SpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import "./budgets.css";
 
 export function BudgetsPage() {
@@ -19,7 +21,9 @@ export function BudgetsPage() {
       <CompanyGate>
         {(companyId) => (
           <>
+            <SpendCheckIns companyId={companyId} />
             <CapsPanel companyId={companyId} />
+            <SpendCheckInSetting companyId={companyId} />
             <IncidentsPanel companyId={companyId} />
             <UnpricedPanel companyId={companyId} />
           </>

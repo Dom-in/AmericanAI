@@ -60,6 +60,7 @@ pub mod runs;
 pub mod skill_market;
 pub mod skill_proposals;
 pub mod staffing;
+pub mod spend_check_in;
 pub mod steer;
 pub mod task_cost;
 pub mod undo;

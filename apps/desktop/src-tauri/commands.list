@@ -325,6 +325,10 @@ budget_remove_cap
 budget_set_allow_unpriced
 budget_incidents
 budget_resolve_incident
+spend_check_in_amount
+spend_check_in_set
+spend_check_ins
+spend_check_in_answer
 # task cost
 task_cost_preview
 task_spend_meter

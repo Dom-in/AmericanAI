@@ -39,6 +39,7 @@ pub mod reviews;
 pub mod rewind;
 mod run_access;
 pub mod search;
+pub mod spend_check_in;
 pub mod steer;
 pub mod team;
 mod undo_snapshots;

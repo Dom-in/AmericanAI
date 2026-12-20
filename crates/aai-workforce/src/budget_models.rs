@@ -10,7 +10,8 @@
 //!   code [`BUDGET_BLOCKED`] and `retry_after` set to when the period resets,
 //!   so the runtime parks it in `WaitingForResources` instead of switching to
 //!   another model (every model is under the same cap). A newly opened incident
-//!   is published as `BudgetBlocked`.
+//!   is published as `BudgetBlocked`, and so is a task's spend check-in, once,
+//!   when the task asks.
 //!
 //! Everything an agent run does is unattended (`Origin::Unattended`): the owner's
 //! own chat does not go through the runtime. A failed check fails closed: the
@@ -21,7 +22,7 @@
 //! A model with no known price gives an unpriced estimate, which `aai-budget`
 //! blocks under a money cap unless the company allows unpriced usage.
 
-use aai_budget::{BudgetGate, Decision, Estimate, IncidentRef, Origin};
+use aai_budget::{BlockReason, BudgetGate, Decision, Estimate, IncidentRef, Origin};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_core::{Event, EventBus, EventKind};
 use aai_gateway::{CallContext, ChatRequest, ChatResponse, Gateway};
@@ -140,7 +141,7 @@ impl BudgetedModels {
         let estimate = self.estimate(model, req).await?;
         let decision = self
             .gate
-            .check(company, employee, Origin::Unattended, estimate)
+            .check_task(company, employee, ctx.task_id, Origin::Unattended, estimate)
             .await
             .map_err(|e| e.to_string())?;
         Ok(Some((company, decision)))
@@ -154,15 +155,25 @@ impl BudgetedModels {
         ctx: &CallContext,
         incidents: &[IncidentRef],
     ) {
-        let Some(bus) = &self.bus else { return };
         let new: Vec<String> = incidents
             .iter()
             .filter(|i| i.newly_opened)
             .map(|i| i.id.to_string())
             .collect();
-        if new.is_empty() {
-            return;
+        if !new.is_empty() {
+            self.send(kind, summary, company, ctx, &new);
         }
+    }
+
+    fn send(
+        &self,
+        kind: EventKind,
+        summary: String,
+        company: CompanyId,
+        ctx: &CallContext,
+        incident_ids: &[String],
+    ) {
+        let Some(bus) = &self.bus else { return };
         bus.publish(Event::new(
             kind,
             summary,
@@ -170,7 +181,7 @@ impl BudgetedModels {
                 "company_id": company.to_string(),
                 "employee_id": ctx.employee_id.map(|e: EmployeeId| e.to_string()),
                 "task_id": ctx.task_id.map(|t: TaskId| t.to_string()),
-                "incident_ids": new,
+                "incident_ids": incident_ids,
             }),
         ));
     }
@@ -222,13 +233,25 @@ impl ModelClient for BudgetedModels {
                 },
             ))) => {
                 let message = reason.message();
-                self.publish(
-                    EventKind::BudgetBlocked,
-                    format!("Work paused by a budget: {message}"),
-                    company,
-                    ctx,
-                    &incidents,
-                );
+                if let BlockReason::SpendCheckIn { newly_asked, .. } = &reason {
+                    if *newly_asked {
+                        self.send(
+                            EventKind::BudgetBlocked,
+                            format!("A task waits for your answer: {message}"),
+                            company,
+                            ctx,
+                            &[],
+                        );
+                    }
+                } else {
+                    self.publish(
+                        EventKind::BudgetBlocked,
+                        format!("Work paused by a budget: {message}"),
+                        company,
+                        ctx,
+                        &incidents,
+                    );
+                }
                 let wait = resumes_at
                     .and_then(|t| (t - aai_core::now()).to_std().ok())
                     .filter(|d| !d.is_zero());
