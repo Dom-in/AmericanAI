@@ -4,13 +4,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Button } from "@/components/ui";
 import { failText } from "@/components/LoadProblem";
-import { Markdown } from "@/features/workspace/Markdown";
 import { chatApi, type ChatDelivery, type ChatReply } from "@/lib/api-chat";
 import { queryKeys } from "@/lib/events";
 import { formatInt, formatLatency, formatUsd } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useLiveText } from "./data";
+import { RichReply } from "./rich/RichReply";
 import { tokensOf, type Held } from "./replies";
 
 /** Text an employee is writing right now. It is replaced by the finished message. */
@@ -21,7 +21,7 @@ export function DraftBubble({ employeeId, reply, fresh }: { employeeId: string; 
     // Not announced while it grows: the finished message is read out once.
     <article className="bubble-row is-theirs is-first is-last">
       <div className="bubble">
-        <Markdown text={text} />
+        <RichReply text={text} streaming />
       </div>
     </article>
   );

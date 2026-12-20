@@ -4,12 +4,12 @@ import { memo, useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, cx } from "@/components/ui";
 import { AnswerFacts } from "./Answers";
-import { Markdown } from "@/features/workspace/Markdown";
 import type { ChatMessage, ChatMessageKind, ChatReply } from "@/lib/api-chat";
 import { copyText } from "@/lib/clipboard";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { Outgoing } from "./data";
+import { RichReply } from "./rich/RichReply";
 import { taskOf, type QuestionState } from "./work";
 
 /** Kinds worth naming above the text; plain chat and the owner's own words are not. */
@@ -64,7 +64,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
       <div className={cx("bubble", asks && "needs-owner")}>
         {!mine && NAMED.has(m.kind) && <p className="bubble-kind">{t(`chat.kind.${m.kind}`)}</p>}
         {/* An employee's words are untrusted: the safe renderer ignores HTML, opens no link and loads no image. */}
-        {mine ? <p className="bubble-plain selectable">{m.body}</p> : <Markdown text={m.body} />}
+        {mine ? <p className="bubble-plain selectable">{m.body}</p> : <RichReply text={m.body} />}
         {m.attachments.length > 0 && (
           <ul className="bubble-files" aria-label={t("chat.attachments")}>
             {m.attachments.map((a, i) => (

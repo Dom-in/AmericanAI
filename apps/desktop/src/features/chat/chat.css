@@ -5,7 +5,6 @@
 
 .chat {
   --chat-measure: 780px;
-  --bubble-r: 18px;
   --bubble-tail: 6px;
   background: var(--bg-app);
 }
@@ -631,8 +630,9 @@
   min-width: 0;
   max-width: min(86%, 660px);
   padding: 10px var(--s4);
-  border-radius: var(--bubble-r);
-  background: var(--bg-surface);
+  border-radius: var(--r-bubble);
+  background: var(--bubble-peer);
+  color: var(--on-bubble-peer);
   font-size: var(--t-14);
   line-height: 22px;
 }
@@ -640,15 +640,15 @@
   border-bottom-left-radius: var(--bubble-tail);
 }
 .bubble-row.is-mine .bubble {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--bubble-own);
+  color: var(--on-bubble-own);
 }
 .bubble-row.is-mine.is-last .bubble {
   border-bottom-right-radius: var(--bubble-tail);
 }
 .bubble-row.is-mine ::selection {
-  background: var(--on-accent);
-  color: var(--accent);
+  background: var(--on-bubble-own);
+  color: var(--bubble-own);
 }
 .bubble-row.is-sending .bubble {
   opacity: 0.7;
