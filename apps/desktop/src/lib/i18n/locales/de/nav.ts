@@ -90,6 +90,8 @@ export default {
   "area.settings.description": "Erscheinungsbild, Datenspeicherort und Informationen zu dieser Installation.",
   "area.backups.label": "Sicherungen",
   "area.backups.description": "Sichern Sie Ihre Daten jetzt, kopieren Sie Sicherungen an einen anderen Ort und stellen Sie eine wieder her, zuerst mit einer Schutzkopie.",
+  "area.files.label": "Dateien",
+  "area.files.description": "Alles, was deine Mitarbeiter erstellt oder geändert haben, Neuestes zuerst.",
   "area.undo.label": "Änderungen rückgängig machen",
   "area.undo.description": "Die Dateien, die jeder Lauf geändert hat, und das Zurücksetzen einer Datei oder eines ganzen Laufs auf den Stand davor, mit Bestätigung.",
   "area.budgets.label": "Ausgabenlimits",
