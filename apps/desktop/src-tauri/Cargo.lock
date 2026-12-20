@@ -877,6 +877,7 @@ dependencies = [
  "aai-projectkit",
  "aai-router",
  "aai-runtime",
+ "aai-security",
  "aai-skills",
  "aai-storage",
  "aai-tasks",

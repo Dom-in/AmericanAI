@@ -174,7 +174,8 @@ pub struct AppCore {
     /// owner-approved call still meets its hard-refused list.
     grant_check: Arc<dyn aai_tools::GrantCheck>,
     /// Each run's network limit from its third-party skills (written by the
-    /// skills preparer, read by run tools and by owner-approved calls).
+    /// skills preparer, read by run tools and by owner-approved calls; kept
+    /// in the database, migration 0075).
     network_scopes: Arc<aai_workforce::RunNetworkScopes>,
     turns: chat::TurnRegistry,
     work: work::WorkState,
@@ -455,7 +456,22 @@ impl AppCore {
             &project_setup,
             Arc::new(grant_check::PolicyGrants::new(grant_policy.clone())),
         ));
-        let network_scopes = Arc::new(aai_workforce::RunNetworkScopes::new());
+        // Kept in the database (and audited) so a run waiting for a person's
+        // approval keeps its limit across a restart; loaded before any run
+        // can continue, narrowed to the grants in force now.
+        let network_scopes = Arc::new(aai_workforce::RunNetworkScopes::persistent(
+            aai_workforce::ScopeStore::new(db.pool().clone(), security.audit().clone()),
+        ));
+        let loaded = network_scopes.load(&skills).await?;
+        if loaded != aai_workforce::LoadedScopes::default() {
+            tracing::info!(
+                restored = loaded.restored,
+                narrowed = loaded.narrowed,
+                closed = loaded.closed,
+                dropped = loaded.dropped,
+                "run network limits loaded"
+            );
+        }
         // Tools of MCP servers that are no longer open are not offered to models.
         let run_tools = Arc::new(
             RegistryTools::new(

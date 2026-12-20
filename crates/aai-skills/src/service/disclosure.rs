@@ -239,6 +239,22 @@ impl SkillService {
         })
     }
 
+    /// The network hosts the owner currently grants `package_id`: those of
+    /// its active version when it is installed, enabled and approved, and
+    /// none otherwise (also when it is not installed at all). Used to narrow
+    /// a run's recorded network limit after a restart; it never widens one.
+    pub async fn granted_network_hosts(&self, package_id: &str) -> SkillResult<Vec<String>> {
+        match self.store.package(package_id).await? {
+            Some(package) if package.enabled => Ok(self
+                .granted_permissions(package_id)
+                .await?
+                .network_hosts
+                .into_iter()
+                .collect()),
+            _ => Ok(Vec::new()),
+        }
+    }
+
     /// What this skill may ask the tool layer for.
     ///
     /// The result is the skill's own `allowed-tools` request intersected with

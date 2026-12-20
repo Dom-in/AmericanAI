@@ -455,10 +455,13 @@ impl RunPreparer for SkillPreparer {
         }
         let applied = self.apply(run.id).await;
         if let Some(scopes) = &self.network_scopes {
-            scopes.set(
-                run.id,
-                crate::net_scopes::scope_after_prepare(run, &applied),
-            );
+            scopes
+                .record(
+                    run.id,
+                    crate::net_scopes::scope_after_prepare(run, &applied),
+                    "the run's skills were prepared from the owner's package grants",
+                )
+                .await;
         }
         match applied {
             Ok(ctx) => {
@@ -484,7 +487,7 @@ impl RunPreparer for SkillPreparer {
         if run.status.is_terminal()
             && let Some(scopes) = &self.network_scopes
         {
-            scopes.remove(run.id);
+            scopes.record(run.id, None, "the run ended").await;
         }
     }
 }

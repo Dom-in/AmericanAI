@@ -64,7 +64,7 @@ pub use models::{
     AgentModelPolicy, DEFAULT_FALLBACK_ORDER_KEY, FallbackEntry, RetryConfig, RoutedModels,
     default_fallback_order, set_default_fallback_order,
 };
-pub use net_scopes::RunNetworkScopes;
+pub use net_scopes::{LoadedScopes, RunNetworkScopes, ScopeRecord, ScopeStore};
 pub use org::{OrgStaff, model_policy};
 pub use pause::{
     ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, check_and_record as check_pause,
