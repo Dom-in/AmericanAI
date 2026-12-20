@@ -1,0 +1,15 @@
+export default {
+  quote: "Citera",
+  quoteMessage: "Citera det här meddelandet",
+  replyingTo: "Svar till {name}",
+  removeQuote: "Ta bort citatet",
+  quoted: "Citat:",
+  openQuoted: "Gå till det citerade meddelandet",
+  pin: "Fäst {name} högst upp",
+  unpin: "Lossa {name}",
+  pinFailed: "Fästningen ändrades inte",
+  markUnread: "Markera som oläst",
+  unreadFromHere: "Markera som oläst härifrån",
+  markedUnread: "Markerat som oläst",
+  markUnreadFailed: "Det gick inte att markera som oläst",
+};

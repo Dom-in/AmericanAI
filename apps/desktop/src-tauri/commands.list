@@ -406,6 +406,10 @@ team_chat_list
 team_chat_page
 team_chat_post
 team_chat_mark_read
+team_chat_pins
+team_chat_set_pinned
+team_chat_mark_unread
+team_chat_reply
 # bundle
 bundle_export
 bundle_preview
