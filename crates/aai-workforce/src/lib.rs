@@ -16,6 +16,7 @@ mod cancel;
 mod company_git;
 mod dispatch;
 mod external;
+mod goals;
 mod handbook;
 mod learning;
 mod mcp_tools;
@@ -52,6 +53,11 @@ pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
 };
 pub use external::{ExternalOutcome, ExternalWork};
+pub use goals::{
+    GOAL_BEGIN, GOAL_END, GOAL_TITLE_MAX_CHARS, GOAL_WHY_MAX_CHARS, Goal, GoalEdit, GoalId,
+    GoalPreparer, GoalStatus, GoalStore, GoalTarget, GoalVia, ProjectGoal, TaskGoal, render_goal,
+    with_goal,
+};
 pub use handbook::{
     HANDBOOK_BEGIN, HANDBOOK_END, HANDBOOK_MAX_CHARS, HANDBOOK_NOTE_MAX_CHARS, HandbookEdit,
     HandbookPreparer, HandbookStore, HandbookVersion, render_handbook, strip_handbook,

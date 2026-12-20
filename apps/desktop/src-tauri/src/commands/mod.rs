@@ -16,6 +16,7 @@ pub mod backups;
 pub mod chat;
 pub mod companies;
 pub mod extensions;
+pub mod goals;
 pub mod handbook;
 pub mod learning;
 pub mod models;

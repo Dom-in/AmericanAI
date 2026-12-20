@@ -17,6 +17,7 @@ pub mod checkup;
 mod context_shaping;
 pub mod conversations;
 pub mod extensions;
+pub mod goals;
 mod grant_check;
 pub mod grant_choices;
 pub mod handbook;
@@ -494,6 +495,14 @@ impl AppCore {
         // Tasks that need a plan first: only reading until a person approves it.
         let run_tools =
             Arc::new(plan_first.gate(run_tools, tasks.clone(), aai_runtime::RunStore::new(&db)));
+        // Each activation is told the company goal its task works towards.
+        let goal_preparer = Arc::new(
+            aai_workforce::GoalPreparer::new(
+                aai_workforce::GoalStore::new(db.pool().clone()),
+                aai_runtime::RunStore::new(&db),
+            )
+            .wrapping(run_tools.clone()),
+        );
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
         let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
@@ -586,7 +595,7 @@ impl AppCore {
                                 .with_network_scopes(network_scopes.clone())
                                 .wrapping(Arc::new(
                                     LearningPreparer::new(learning.clone(), engine.store().clone())
-                                        .wrapping(run_tools),
+                                        .wrapping(goal_preparer),
                                 )),
                             )),
                         )),

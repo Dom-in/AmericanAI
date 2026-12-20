@@ -93,6 +93,9 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+company_goals
+company_goal_save
+company_goal_link
 learning_set_enabled
 automation_templates
 automations_list

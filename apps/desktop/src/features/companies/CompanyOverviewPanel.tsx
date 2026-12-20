@@ -1,4 +1,5 @@
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
+import { GoalsPanel } from "@/features/goals/GoalsPanel";
 import { CompanyPausePanel, CompanyPausedMark } from "@/features/pauses/CompanyPausePanel";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -128,6 +129,8 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
           )}
         </>
       )}
+
+      <GoalsPanel company={company} />
 
       <HandbookPanel company={company} />
 
