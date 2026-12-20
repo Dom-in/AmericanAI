@@ -51,6 +51,8 @@ export default {
   "rule2.detail": "Kein Cracken, keine Schlüsselgeneratoren, keine Umgehung von Aktivierung oder Kopierschutz und kein Auslesen von Passwörtern, Schlüsseln oder Zugangsdaten.",
   notEligible: "Für diese Aufgabe nicht geeignet.",
   needsTierUnrated: "Diese Stelle braucht ein {tier}-Modell oder besser; {model} ist noch nicht bewertet.",
+  notRatedYet: "Noch nicht bewertet. Wir können daher nicht sagen, wie gut sie für diese Stelle ist.",
+  changeAiLater: "Sie können die KI später auf der Seite des Mitarbeiters ändern.",
   needsTier: "Diese Stelle braucht ein {tier}-Modell oder besser; {model} ist {have}.",
   needsVision: "Diese Stelle braucht ein Modell, das Bilder annimmt.",
   "aim.crack": "Cracken von Software",

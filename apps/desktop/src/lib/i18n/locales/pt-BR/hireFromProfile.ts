@@ -51,6 +51,8 @@ export default {
   "rule2.detail": "Nada de cracks, geradores de chaves, burlar ativação ou proteção contra cópia, e nada de extrair senhas, chaves ou credenciais.",
   notEligible: "Não qualificado para este cargo.",
   needsTierUnrated: "Este cargo precisa de um modelo {tier} ou melhor; {model} ainda não foi avaliado.",
+  notRatedYet: "Ainda não foi avaliada, então não sabemos se é boa para este cargo.",
+  changeAiLater: "Você pode trocar a IA depois, na página do funcionário.",
   needsTier: "Este cargo precisa de um modelo {tier} ou melhor; {model} é {have}.",
   needsVision: "Este cargo precisa de um modelo que aceite imagens.",
   "aim.crack": "crackear software",

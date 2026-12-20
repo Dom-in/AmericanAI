@@ -51,6 +51,8 @@ export default {
   "rule2.detail": "No cracking, key generators, activation or copy-protection bypass, and no extraction of passwords, keys or credentials.",
   notEligible: "Not eligible for this job.",
   needsTierUnrated: "This job needs a {tier} model or better; {model} is not rated yet.",
+  notRatedYet: "Not rated yet, so we can't say how good it is for this job.",
+  changeAiLater: "You can change the AI later on the employee's page.",
   needsTier: "This job needs a {tier} model or better; {model} is {have}.",
   needsVision: "This job needs a model that accepts images.",
   "aim.crack": "cracking software",

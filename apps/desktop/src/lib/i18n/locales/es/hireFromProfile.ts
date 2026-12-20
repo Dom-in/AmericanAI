@@ -51,6 +51,8 @@ export default {
   "rule2.detail": "Nada de cracks, generadores de claves, eludir activaciones o protecciones anticopia, ni extraer contraseñas, claves o credenciales.",
   notEligible: "No apto para este puesto.",
   needsTierUnrated: "Este puesto necesita un modelo {tier} o superior; {model} aún no está calificado.",
+  notRatedYet: "Aún no está calificada, así que no podemos decir si es buena para este puesto.",
+  changeAiLater: "Puedes cambiar la IA más tarde en la página del empleado.",
   needsTier: "Este puesto necesita un modelo {tier} o superior; {model} es {have}.",
   needsVision: "Este puesto necesita un modelo que acepte imágenes.",
   "aim.crack": "crackear software",

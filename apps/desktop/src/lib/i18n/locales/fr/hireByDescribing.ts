@@ -47,4 +47,6 @@ export default {
   back: "Retour",
   save: "Enregistrer et choisir son IA",
   saveFailed: "Le poste n'a pas été enregistré",
+  kept: "Le poste « {title} » a été conservé",
+  keptWhere: "Personne n'a été embauché. Pour embaucher plus tard, choisissez « {describe} », puis « {pick} ».",
 };
