@@ -66,12 +66,13 @@ function ConnectedApp() {
             path={r.path}
             element={
               // First launch with no company: the home screen is the setup flow until it is finished.
-              r.path === "/" && firstRun ? (
+              r.path === "/" && firstRun && !firstRunDone() ? (
                 <Suspense fallback={null}>
                   <FirstRunScreen
-                    onFinish={() => {
+                    firstLaunch
+                    onFinish={(path) => {
                       setFirstRun(false);
-                      void navigate("/");
+                      void navigate(path);
                     }}
                   />
                 </Suspense>
