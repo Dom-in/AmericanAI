@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "checked": "2026-12-19",
+  "checked": "2026-12-20",
   "apps": [
     {
       "id": "github",
@@ -408,6 +408,2364 @@
       ],
       "example_prompts": [],
       "price_note": "Telegram does not charge for bots. AmericanAI does not charge for it.",
+      "subscription_note": null
+    },
+    {
+      "id": "microsoft-learn",
+      "name": "Microsoft Learn docs",
+      "publisher": "Microsoft",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search and read Microsoft's own documentation and code samples.",
+      "description": "Microsoft's official documentation server. An employee can search Microsoft Learn, open a page in full and look for code samples. Read-only: an employee can look things up but change nothing.",
+      "website": "https://learn.microsoft.com",
+      "privacy_url": "https://www.microsoft.com/en-us/privacy/privacystatement",
+      "source_url": "https://github.com/MicrosoftDocs/mcp",
+      "docs_url": "https://github.com/MicrosoftDocs/mcp",
+      "license": "CC-BY-4.0 (documentation repository); hosted by Microsoft",
+      "connect": {
+        "kind": "remote",
+        "url": "https://learn.microsoft.com/api/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search Microsoft documentation and code samples", "access": "read" },
+        { "group": "Read a documentation page", "access": "read" }
+      ],
+      "example_prompts": [
+        "How do I set a timeout on an Azure Function?",
+        "Find an official C# sample for uploading a blob."
+      ],
+      "price_note": "AmericanAI does not charge for it. Microsoft says it asks for no key, no login and no payment.",
+      "subscription_note": null
+    },
+    {
+      "id": "deepwiki",
+      "name": "DeepWiki",
+      "publisher": "Cognition",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Ask questions about any public GitHub repository.",
+      "description": "Cognition's public server for DeepWiki. An employee can read generated documentation about public GitHub repositories and ask questions about them. The documentation is written by AI, so check what matters in the code. Private repositories are not covered here.",
+      "website": "https://deepwiki.com",
+      "privacy_url": "https://cognition.com/legal/privacy-policy",
+      "source_url": "https://docs.devin.ai/work-with-devin/deepwiki-mcp",
+      "docs_url": "https://docs.devin.ai/work-with-devin/deepwiki-mcp",
+      "license": "Proprietary hosted service (Cognition terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.deepwiki.com/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "List the topics documented for a public repository", "access": "read" },
+        { "group": "Read that documentation and ask questions about it", "access": "read" }
+      ],
+      "example_prompts": [
+        "How does routing work in the facebook/react repository?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Cognition's documentation says it costs nothing and needs no sign-in.",
+      "subscription_note": null
+    },
+    {
+      "id": "cloudflare-docs",
+      "name": "Cloudflare docs",
+      "publisher": "Cloudflare",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search Cloudflare's current documentation.",
+      "description": "Cloudflare's official documentation server. It answers from Cloudflare's reference pages and does not touch your account; the separate Cloudflare app does that.",
+      "website": "https://developers.cloudflare.com",
+      "privacy_url": "https://www.cloudflare.com/privacypolicy/",
+      "source_url": "https://github.com/cloudflare/mcp-server-cloudflare",
+      "docs_url": "https://github.com/cloudflare/mcp-server-cloudflare",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "remote",
+        "url": "https://docs.mcp.cloudflare.com/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search Cloudflare documentation", "access": "read" }
+      ],
+      "example_prompts": [
+        "What are the size limits of a Cloudflare Worker?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Its documentation asks for no key or account and names no price.",
+      "subscription_note": null
+    },
+    {
+      "id": "aws-knowledge",
+      "name": "AWS Knowledge",
+      "publisher": "Amazon Web Services",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search AWS documentation and guidance.",
+      "description": "Amazon's hosted knowledge server for AWS. An employee can search and read AWS documentation and guidance. It needs no AWS account and cannot reach yours. AWS limits how often it can be called.",
+      "website": "https://aws.amazon.com",
+      "privacy_url": "https://aws.amazon.com/privacy/",
+      "source_url": "https://github.com/awslabs/mcp/tree/main/src/aws-knowledge-mcp-server",
+      "docs_url": "https://github.com/awslabs/mcp/tree/main/src/aws-knowledge-mcp-server",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "remote",
+        "url": "https://knowledge-mcp.global.api.aws",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search and read AWS documentation", "access": "read" }
+      ],
+      "example_prompts": [
+        "Which AWS regions offer Bedrock?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Its documentation asks for no key or account and names no price.",
+      "subscription_note": null
+    },
+    {
+      "id": "context7",
+      "name": "Context7",
+      "publisher": "Upstash",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Current documentation and examples for programming libraries.",
+      "description": "Upstash's server for up-to-date library documentation. An employee names a library and gets matching documentation and code examples. Connected here without a key, so Upstash's lower rate limits apply.",
+      "website": "https://context7.com",
+      "privacy_url": "https://context7.com/privacy",
+      "source_url": "https://github.com/upstash/context7",
+      "docs_url": "https://github.com/upstash/context7",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Find a library and read its documentation", "access": "read" }
+      ],
+      "example_prompts": [
+        "Show the current way to define a route in Next.js."
+      ],
+      "price_note": "AmericanAI does not charge for it. It works without a key at lower limits; Upstash sets the terms of higher ones.",
+      "subscription_note": null
+    },
+    {
+      "id": "exa",
+      "name": "Exa web search",
+      "publisher": "Exa",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search the web and read pages as clean text.",
+      "description": "Exa's hosted search server. An employee can search the web and read pages as text. Connected here without a key, so Exa's lower limits apply and Exa Agent is not available. Web pages are untrusted content.",
+      "website": "https://exa.ai",
+      "privacy_url": "https://exa.ai/privacy-policy",
+      "source_url": "https://github.com/exa-labs/exa-mcp-server",
+      "docs_url": "https://github.com/exa-labs/exa-mcp-server",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.exa.ai/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search the web", "access": "read" },
+        { "group": "Read web pages as text", "access": "read" }
+      ],
+      "example_prompts": [
+        "Find three recent articles about heat pump subsidies in Germany."
+      ],
+      "price_note": "AmericanAI does not charge for it. Exa lets it be used without a key within rate limits; higher limits need an Exa account.",
+      "subscription_note": null
+    },
+    {
+      "id": "astro-docs",
+      "name": "Astro docs",
+      "publisher": "Astro",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search the current documentation of the Astro web framework.",
+      "description": "The Astro project's documentation server. The project says its search uses the kapa.ai service.",
+      "website": "https://astro.build",
+      "privacy_url": null,
+      "source_url": "https://github.com/withastro/docs/blob/main/src/content/docs/en/guides/build-with-ai.mdx",
+      "docs_url": "https://docs.astro.build/en/guides/build-with-ai/",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.docs.astro.build/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search Astro documentation", "access": "read" }
+      ],
+      "example_prompts": [
+        "How do content collections work in Astro?"
+      ],
+      "price_note": "AmericanAI does not charge for it. The Astro project says it costs nothing.",
+      "subscription_note": null
+    },
+    {
+      "id": "svelte-docs",
+      "name": "Svelte docs",
+      "publisher": "Svelte",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Svelte and SvelteKit documentation for employees who write code.",
+      "description": "The Svelte project's official server, for work on Svelte and SvelteKit code. The project says it does not log or store code sent to it.",
+      "website": "https://svelte.dev",
+      "privacy_url": null,
+      "source_url": "https://svelte.dev/docs/ai/remote-setup",
+      "docs_url": "https://svelte.dev/docs/ai/remote-setup",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.svelte.dev/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Read Svelte and SvelteKit documentation", "access": "read" }
+      ],
+      "example_prompts": [
+        "Explain when to use $derived in Svelte 5."
+      ],
+      "price_note": "AmericanAI does not charge for it. Its documentation asks for no key or account and names no price.",
+      "subscription_note": null
+    },
+    {
+      "id": "nuxt-docs",
+      "name": "Nuxt docs",
+      "publisher": "Nuxt",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Nuxt documentation, modules, releases and hosting guides.",
+      "description": "The Nuxt project's official server. An employee can read documentation pages, blog posts, release notes, hosting guides and the list of Nuxt modules.",
+      "website": "https://nuxt.com",
+      "privacy_url": null,
+      "source_url": "https://nuxt.com/docs/4.x/guide/ai/mcp",
+      "docs_url": "https://nuxt.com/docs/4.x/guide/ai/mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://nuxt.com/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Read Nuxt documentation, blog posts and release notes", "access": "read" },
+        { "group": "Look up Nuxt modules and hosting providers", "access": "read" }
+      ],
+      "example_prompts": [
+        "Which Nuxt modules help with images?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Its documentation says the tools are public and need no sign-in.",
+      "subscription_note": null
+    },
+    {
+      "id": "openai-docs",
+      "name": "OpenAI developer docs",
+      "publisher": "OpenAI",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search and read OpenAI's developer documentation.",
+      "description": "OpenAI's official documentation server. Read-only access to developer documentation: it does not call OpenAI's models and does not use an OpenAI account.",
+      "website": "https://developers.openai.com",
+      "privacy_url": "https://openai.com/policies/privacy-policy/",
+      "source_url": "https://developers.openai.com/learn/docs-mcp",
+      "docs_url": "https://developers.openai.com/learn/docs-mcp",
+      "license": "Proprietary hosted service (OpenAI terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://developers.openai.com/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search and read OpenAI developer documentation", "access": "read" }
+      ],
+      "example_prompts": [
+        "What does the Responses API return when a tool is called?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Its documentation asks for no key or account and names no price.",
+      "subscription_note": null
+    },
+    {
+      "id": "grep-code-search",
+      "name": "Grep code search",
+      "publisher": "Vercel",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search code in public GitHub repositories.",
+      "description": "Vercel's server for grep.app, a search engine for public GitHub code. Good for finding how others use a function. Code it finds has its own licences, so look before you copy.",
+      "website": "https://grep.app",
+      "privacy_url": "https://vercel.com/legal/privacy-notice",
+      "source_url": "https://vercel.com/blog/grep-a-million-github-repositories-via-mcp",
+      "docs_url": "https://vercel.com/blog/grep-a-million-github-repositories-via-mcp",
+      "license": "Proprietary hosted service (Vercel terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.grep.app",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search code in public GitHub repositories", "access": "read" }
+      ],
+      "example_prompts": [
+        "Find real examples of useSyncExternalStore in TypeScript."
+      ],
+      "price_note": "AmericanAI does not charge for it. Its documentation asks for no key or account and names no price.",
+      "subscription_note": null
+    },
+    {
+      "id": "wikidata",
+      "name": "Wikidata",
+      "publisher": "Wikimedia",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Look up facts and their sources in Wikidata.",
+      "description": "The Wikidata project's server for its open database of facts. An employee can search, inspect entries and run queries. Anyone can edit Wikidata, so check important facts at their source.",
+      "website": "https://www.wikidata.org",
+      "privacy_url": "https://foundation.wikimedia.org/wiki/Policy:Privacy_policy",
+      "source_url": "https://www.wikidata.org/wiki/Wikidata:MCP",
+      "docs_url": "https://www.wikidata.org/wiki/Wikidata:MCP",
+      "license": "Hosted by Wikimedia (see its documentation page)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://wd-mcp.wmcloud.org/mcp/",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search and inspect Wikidata entries", "access": "read" },
+        { "group": "Run queries over Wikidata", "access": "read" }
+      ],
+      "example_prompts": [
+        "List the capitals of the EU member states with their population."
+      ],
+      "price_note": "AmericanAI does not charge for it. Its documentation asks for no key or account and names no price.",
+      "subscription_note": null
+    },
+    {
+      "id": "data-gouv-fr",
+      "name": "data.gouv.fr",
+      "publisher": "data.gouv.fr (French government)",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search France's public open data.",
+      "description": "The official server of France's open data portal. An employee can search datasets and the organisations that publish them. Most data is in French.",
+      "website": "https://www.data.gouv.fr",
+      "privacy_url": null,
+      "source_url": "https://github.com/datagouv/datagouv-mcp",
+      "docs_url": "https://github.com/datagouv/datagouv-mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.data.gouv.fr/mcp",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search datasets, data services and organisations", "access": "read" },
+        { "group": "Read details of published data", "access": "read" }
+      ],
+      "example_prompts": [
+        "Find datasets about electric car charging points in France."
+      ],
+      "price_note": "AmericanAI does not charge for it. The portal says its public server is open to everyone without restrictions.",
+      "subscription_note": null
+    },
+    {
+      "id": "kiwi-flights",
+      "name": "Kiwi.com flight search",
+      "publisher": "Kiwi.com",
+      "provenance": "official",
+      "category": "other",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search flights and get booking links.",
+      "description": "Kiwi.com's flight search. An employee can search flights by place, date and number of travellers and bring back links. Booking and paying happen on Kiwi.com, by you.",
+      "website": "https://www.kiwi.com",
+      "privacy_url": "https://www.kiwi.com/en/pages/content/privacy/",
+      "source_url": "https://www.kiwi.com/stories/kiwi-mcp-connector/",
+      "docs_url": "https://www.kiwi.com/stories/kiwi-mcp-connector/",
+      "license": "Proprietary hosted service (Kiwi.com terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.kiwi.com",
+        "auth": { "kind": "none" }
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search flights and prices", "access": "read" }
+      ],
+      "example_prompts": [
+        "Find a morning flight from Warsaw to Lisbon next Friday."
+      ],
+      "price_note": "AmericanAI does not charge for it. Kiwi.com says the connector adds no cost to its prices. Flights cost what Kiwi.com charges.",
+      "subscription_note": null
+    },
+    {
+      "id": "chrome-devtools",
+      "name": "Chrome DevTools",
+      "publisher": "Google",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "1.17.0",
+      "summary": "Inspect a web page in Chrome: errors, network and speed.",
+      "description": "Google's server for Chrome's developer tools, run on this computer with npx. It opens Chrome to check pages, so Chrome and Node.js must be installed. Started with Google's switch that turns usage statistics off. Its speed tools may send page addresses to a Google service. Pages it opens are untrusted content.",
+      "website": "https://developer.chrome.com/docs/devtools",
+      "privacy_url": "https://policies.google.com/privacy",
+      "source_url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+      "docs_url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+      "license": "BSD-3-Clause",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "chrome-devtools-mcp@1.17.0", "--no-usage-statistics"],
+        "env": {}
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Read pages, console messages and network requests", "access": "read" },
+        { "group": "Measure how fast a page loads", "access": "read" },
+        { "group": "Click, type and run scripts in pages", "access": "write" }
+      ],
+      "example_prompts": [
+        "Open our start page and list the errors in the console."
+      ],
+      "price_note": "Free and open source. It runs on this computer.",
+      "subscription_note": null
+    },
+    {
+      "id": "web-fetch",
+      "name": "Web page reader",
+      "publisher": "Model Context Protocol project",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "2026.12.18",
+      "summary": "Fetch a web address and read it as plain text.",
+      "description": "The reference fetch server of the Model Context Protocol project, run on this computer with uvx (from the Python tool uv). It reads one address at a time and does not run a page's scripts. What it fetches is untrusted content.",
+      "website": "https://modelcontextprotocol.io",
+      "privacy_url": null,
+      "source_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch",
+      "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "uv",
+        "command": "uvx",
+        "args": ["mcp-server-fetch==2026.12.18"],
+        "env": {}
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Fetch a web address and read its text", "access": "read" }
+      ],
+      "example_prompts": [
+        "Read https://example.com and sum it up in two sentences."
+      ],
+      "price_note": "Free and open source. It runs on this computer; the websites it reads have their own terms.",
+      "subscription_note": null
+    },
+    {
+      "id": "time",
+      "name": "Time and time zones",
+      "publisher": "Model Context Protocol project",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "2026.12.18",
+      "summary": "The current time, and conversion between time zones.",
+      "description": "The reference time server of the Model Context Protocol project, run on this computer with uvx (from the Python tool uv).",
+      "website": "https://modelcontextprotocol.io",
+      "privacy_url": null,
+      "source_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/time",
+      "docs_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/time",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "uv",
+        "command": "uvx",
+        "args": ["mcp-server-time==2026.12.18"],
+        "env": {}
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Tell the time in any time zone and convert between zones", "access": "read" }
+      ],
+      "example_prompts": [
+        "What time is it in Tokyo when it is 9:00 in Warsaw?"
+      ],
+      "price_note": "Free and open source. It runs on this computer.",
+      "subscription_note": null
+    },
+    {
+      "id": "markitdown",
+      "name": "MarkItDown",
+      "publisher": "Microsoft",
+      "provenance": "official",
+      "category": "documents",
+      "featured": false,
+      "version": "0.0.1a9",
+      "summary": "Turn files and web pages into plain Markdown text.",
+      "description": "Microsoft's converter, run on this computer with uvx (from the Python tool uv). It reads the address or file it is given with your Windows user's rights, so keep it behind your approval. This is an early (alpha) version.",
+      "website": "https://github.com/microsoft/markitdown",
+      "privacy_url": "https://www.microsoft.com/en-us/privacy/privacystatement",
+      "source_url": "https://github.com/microsoft/markitdown/tree/main/packages/markitdown-mcp",
+      "docs_url": "https://github.com/microsoft/markitdown/tree/main/packages/markitdown-mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "uv",
+        "command": "uvx",
+        "args": ["markitdown-mcp==0.0.1a9"],
+        "env": {}
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Convert a file or web address to Markdown", "access": "read" }
+      ],
+      "example_prompts": [
+        "Turn this PDF into text and list its headings."
+      ],
+      "price_note": "Free and open source. It runs on this computer.",
+      "subscription_note": null
+    },
+    {
+      "id": "shopify-dev",
+      "name": "Shopify developer docs",
+      "publisher": "Shopify",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "1.19.8",
+      "summary": "Shopify's developer documentation for building apps and themes.",
+      "description": "Shopify's official developer server, run on this computer with npx. It connects to Shopify's developer resources and does not sign in to a shop.",
+      "website": "https://shopify.dev",
+      "privacy_url": "https://www.shopify.com/legal/privacy",
+      "source_url": "https://shopify.dev/docs/api/ai-toolkit",
+      "docs_url": "https://shopify.dev/docs/api/ai-toolkit",
+      "license": "ISC",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@shopify/dev-mcp@1.19.8"],
+        "env": {}
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Search Shopify's developer documentation", "access": "read" }
+      ],
+      "example_prompts": [
+        "How do I read a product's price with the Admin API?"
+      ],
+      "price_note": "AmericanAI does not charge for it, and Shopify's documentation says it needs no sign-in.",
+      "subscription_note": null
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "publisher": "Cloudflare",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Websites, domains, Workers and other settings in your Cloudflare account.",
+      "description": "Cloudflare's official server for its whole API. What it can do is decided by the API token, up to changing live websites and domains, so start with a token that only reads. Cloudflare says tokens limited to certain IP addresses do not work here.",
+      "website": "https://www.cloudflare.com",
+      "privacy_url": "https://www.cloudflare.com/privacypolicy/",
+      "source_url": "https://github.com/cloudflare/mcp",
+      "docs_url": "https://github.com/cloudflare/mcp",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.cloudflare.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Cloudflare API token",
+          "help_url": "https://dash.cloudflare.com/profile/api-tokens",
+          "hint": "Give it only the permissions employees need."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search Cloudflare documentation and API", "access": "read" },
+        { "group": "Read what the token allows", "access": "read" },
+        { "group": "Change or delete what the token allows", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "List the DNS records of our domain.",
+        "Which Workers were changed this week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Cloudflare costs is set by your Cloudflare plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "hugging-face",
+      "name": "Hugging Face",
+      "publisher": "Hugging Face",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Find AI models, datasets, papers and demos.",
+      "description": "Hugging Face's official server. With a token an employee can search models, datasets, papers and demo apps. A token that may write can also create repositories and start computing jobs.",
+      "website": "https://huggingface.co",
+      "privacy_url": "https://huggingface.co/privacy",
+      "source_url": "https://github.com/huggingface/hf-mcp-server",
+      "docs_url": "https://huggingface.co/docs/hub/agents-mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://huggingface.co/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Hugging Face access token",
+          "help_url": "https://huggingface.co/docs/hub/agents-mcp",
+          "hint": "A read token keeps employees to reading."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search models, datasets, papers and demos", "access": "read" },
+        { "group": "Create repositories and run jobs, if the token may write", "access": "write" }
+      ],
+      "example_prompts": [
+        "Find small speech-to-text models that understand Polish."
+      ],
+      "price_note": "AmericanAI does not charge for it. Hugging Face sets its own prices for paid plans and computing.",
+      "subscription_note": null
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "publisher": "Supabase",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Databases, functions and logs in your Supabase projects.",
+      "description": "Supabase's official server. An employee can look at tables, run SQL, read logs and deploy functions. It can change real data. Supabase advises connecting a live project only when the task needs it, so start with a test project.",
+      "website": "https://supabase.com",
+      "privacy_url": "https://supabase.com/privacy",
+      "source_url": "https://supabase.com/docs/guides/ai-tools/mcp",
+      "docs_url": "https://supabase.com/docs/guides/ai-tools/mcp",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.supabase.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Supabase personal access token",
+          "help_url": "https://supabase.com/docs/guides/ai-tools/mcp",
+          "hint": "Supabase calls a token limited to one project a scoped token."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read tables, logs and project settings", "access": "read" },
+        { "group": "Search Supabase documentation", "access": "read" },
+        { "group": "Create projects, branches and functions", "access": "write" },
+        { "group": "Run SQL that changes or deletes data", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which tables have no row level security?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Supabase costs is set by your Supabase plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "neon",
+      "name": "Neon",
+      "publisher": "Neon",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Postgres databases, branches and SQL in your Neon projects.",
+      "description": "Neon's official server. An employee can list projects and branches, run SQL and make changes to databases. Ask it to work on a branch, not on your main data.",
+      "website": "https://neon.com",
+      "privacy_url": "https://neon.com/privacy-policy",
+      "source_url": "https://github.com/neondatabase/mcp-server-neon",
+      "docs_url": "https://github.com/neondatabase/mcp-server-neon",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.neon.tech/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Neon API key",
+          "help_url": "https://console.neon.tech/app/settings?modal=create_api_key",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "List projects, branches and tables", "access": "read" },
+        { "group": "Create projects and branches", "access": "write" },
+        { "group": "Run SQL that changes or deletes data", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Show the five slowest queries in the shop database."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Neon costs is set by your Neon plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "motherduck",
+      "name": "MotherDuck",
+      "publisher": "MotherDuck",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Ask questions of your MotherDuck databases in SQL.",
+      "description": "MotherDuck's official server for DuckDB in the cloud. An employee can run SQL, build charts called Dives and schedule jobs. It can also write to databases.",
+      "website": "https://motherduck.com",
+      "privacy_url": "https://motherduck.com/privacy-policy/",
+      "source_url": "https://motherduck.com/docs/sql-reference/mcp/",
+      "docs_url": "https://motherduck.com/docs/sql-reference/mcp/",
+      "license": "Proprietary hosted service (MotherDuck terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.motherduck.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "MotherDuck access token",
+          "help_url": "https://motherduck.com/docs/sql-reference/mcp/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read databases and run queries", "access": "read" },
+        { "group": "Create charts and scheduled jobs", "access": "write" },
+        { "group": "Run SQL that changes data", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "What were our ten best-selling products in November?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What MotherDuck costs is set by your MotherDuck plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "render",
+      "name": "Render",
+      "publisher": "Render",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Services, deploys, logs and databases on Render.",
+      "description": "Render's official server. An employee can look at services, deploys and logs, and run read-only SQL on your Render databases. A Render API key reaches only the workspace and rights you give it.",
+      "website": "https://render.com",
+      "privacy_url": "https://render.com/privacy",
+      "source_url": "https://render.com/docs/mcp-server",
+      "docs_url": "https://render.com/docs/mcp-server",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.render.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Render API key",
+          "help_url": "https://dashboard.render.com/u/settings?add-api-key",
+          "hint": "Choose one workspace and the fewest permissions."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read services, deploys, logs and metrics", "access": "read" },
+        { "group": "Run read-only SQL on a Render database", "access": "read" },
+        { "group": "Create services and change their settings", "access": "write" }
+      ],
+      "example_prompts": [
+        "Why did the last deploy of the api service fail?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Render costs is set by your Render plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "digitalocean",
+      "name": "DigitalOcean",
+      "publisher": "DigitalOcean",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Servers, apps, databases and billing in your DigitalOcean account.",
+      "description": "DigitalOcean's official server, through its single address for all its services. It can create things that cost money and delete things you need, so begin with a token that only reads.",
+      "website": "https://www.digitalocean.com",
+      "privacy_url": "https://www.digitalocean.com/legal/privacy-policy",
+      "source_url": "https://github.com/digitalocean-labs/mcp-digitalocean",
+      "docs_url": "https://docs.digitalocean.com/reference/mcp/configure-mcp/",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.digitalocean.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "DigitalOcean API token",
+          "help_url": "https://cloud.digitalocean.com/account/api/tokens",
+          "hint": "Choose only the scopes employees need."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read servers, apps, databases, balance and invoices", "access": "read" },
+        { "group": "Create and change them", "access": "write" },
+        { "group": "Delete them", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "What did we spend on DigitalOcean last month?"
+      ],
+      "price_note": "AmericanAI does not charge for it. DigitalOcean charges its usual prices for everything an employee creates.",
+      "subscription_note": null
+    },
+    {
+      "id": "posthog",
+      "name": "PostHog",
+      "publisher": "PostHog",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Product analytics, feature flags, experiments and errors.",
+      "description": "PostHog's official server. An employee can ask about usage, read errors and surveys, and create or change dashboards, feature flags and experiments.",
+      "website": "https://posthog.com",
+      "privacy_url": "https://posthog.com/privacy",
+      "source_url": "https://posthog.com/docs/model-context-protocol",
+      "docs_url": "https://posthog.com/docs/model-context-protocol",
+      "license": "Proprietary hosted service (PostHog terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.posthog.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "PostHog personal API key",
+          "help_url": "https://us.posthog.com/settings/user-api-keys?preset=mcp_server",
+          "hint": "Use PostHog's \"MCP Server\" preset, which limits the key to one project."
+        }
+      ],
+      "capabilities": [
+        { "group": "Query trends, funnels, errors and surveys", "access": "read" },
+        { "group": "Create and change dashboards, feature flags and experiments", "access": "write" }
+      ],
+      "example_prompts": [
+        "How many people finished sign-up last week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. PostHog does not bill the connection itself, but says some of its AI tools count as PostHog AI spend.",
+      "subscription_note": null
+    },
+    {
+      "id": "postman",
+      "name": "Postman",
+      "publisher": "Postman",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "API collections, environments and workspaces in Postman.",
+      "description": "Postman's official server, in its small \"minimal\" tool set. An employee can work with collections, environments and workspaces. Postman's EU server has a different address and does not work with this entry.",
+      "website": "https://www.postman.com",
+      "privacy_url": "https://www.postman.com/legal/privacy-policy/",
+      "source_url": "https://github.com/postmanlabs/postman-mcp-server",
+      "docs_url": "https://github.com/postmanlabs/postman-mcp-server",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.postman.com/minimal",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Postman API key",
+          "help_url": "https://postman.postman.co/settings/me/api-keys",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read collections, environments and workspaces", "access": "read" },
+        { "group": "Create and update them", "access": "write" }
+      ],
+      "example_prompts": [
+        "List the requests in the Billing API collection."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Postman costs is set by your Postman plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "apify",
+      "name": "Apify",
+      "publisher": "Apify",
+      "provenance": "official",
+      "category": "automation",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Run ready-made web scrapers and automations, called Actors.",
+      "description": "Apify's official server. An employee can search Apify's store, run Actors, schedule them and read their results. Some Actors charge for use. Results from the web are untrusted content.",
+      "website": "https://apify.com",
+      "privacy_url": "https://docs.apify.com/legal/privacy-policy",
+      "source_url": "https://docs.apify.com/mcp",
+      "docs_url": "https://docs.apify.com/mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.apify.com",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Apify API token",
+          "help_url": "https://docs.apify.com/account/api-tokens",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search Actors and Apify documentation", "access": "read" },
+        { "group": "Read runs, logs and results", "access": "read" },
+        { "group": "Run and schedule Actors", "access": "write" }
+      ],
+      "example_prompts": [
+        "Collect the opening hours of ten bakeries in Kraków."
+      ],
+      "price_note": "AmericanAI does not charge for it. Runs use your Apify plan, and some Actors charge extra.",
+      "subscription_note": null
+    },
+    {
+      "id": "firecrawl",
+      "name": "Firecrawl",
+      "publisher": "Firecrawl",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Read, search and crawl websites as clean text.",
+      "description": "Firecrawl's hosted server. With a key an employee can read pages, search the web and go through whole sites. Large crawls can use many credits. Web pages are untrusted content.",
+      "website": "https://www.firecrawl.dev",
+      "privacy_url": "https://www.firecrawl.dev/privacy-policy",
+      "source_url": "https://github.com/firecrawl/firecrawl-mcp-server",
+      "docs_url": "https://github.com/firecrawl/firecrawl-mcp-server",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.firecrawl.dev/v2/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Firecrawl API key",
+          "help_url": "https://www.firecrawl.dev/app/api-keys",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read single pages and search the web", "access": "read" },
+        { "group": "List and crawl the pages of a site", "access": "read" },
+        { "group": "Create and remove page monitors", "access": "write" }
+      ],
+      "example_prompts": [
+        "Read our competitor's pricing page and make a table."
+      ],
+      "price_note": "AmericanAI does not charge for it. Firecrawl counts credits; your Firecrawl plan sets how many you have.",
+      "subscription_note": null
+    },
+    {
+      "id": "tavily",
+      "name": "Tavily",
+      "publisher": "Tavily",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Web search made for AI, with page reading and crawling.",
+      "description": "Tavily's hosted server. An employee can search the web, pull text out of pages and map or crawl a site. Web pages are untrusted content.",
+      "website": "https://www.tavily.com",
+      "privacy_url": "https://www.tavily.com/privacy",
+      "source_url": "https://github.com/tavily-ai/tavily-mcp",
+      "docs_url": "https://github.com/tavily-ai/tavily-mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.tavily.com/mcp/",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Tavily API key",
+          "help_url": "https://app.tavily.com/home",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search the web", "access": "read" },
+        { "group": "Extract text from pages, map and crawl sites", "access": "read" }
+      ],
+      "example_prompts": [
+        "What changed in EU battery rules this year? Give sources."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Tavily costs is set by your Tavily plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "publisher": "Perplexity",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Answers from the web with sources.",
+      "description": "Perplexity's official server. An employee can search the web and get researched answers with sources. It uses a Perplexity API key, so check what each request costs.",
+      "website": "https://www.perplexity.ai",
+      "privacy_url": null,
+      "source_url": "https://github.com/perplexityai/modelcontextprotocol",
+      "docs_url": "https://github.com/perplexityai/modelcontextprotocol",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.perplexity.ai/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Perplexity API key",
+          "help_url": "https://console.perplexity.ai",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search the web and answer questions with sources", "access": "read" }
+      ],
+      "example_prompts": [
+        "Compare three electric cargo bikes under 3000 euros."
+      ],
+      "price_note": "AmericanAI does not charge for it. Perplexity sets the prices of its API.",
+      "subscription_note": null
+    },
+    {
+      "id": "jina",
+      "name": "Jina AI",
+      "publisher": "Jina AI",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Read web pages and PDFs, and search the web and papers.",
+      "description": "Jina AI's official server. An employee can read pages and PDFs as text and search the web, arXiv and SSRN. Web pages are untrusted content.",
+      "website": "https://jina.ai",
+      "privacy_url": "https://jina.ai/legal/",
+      "source_url": "https://github.com/jina-ai/MCP",
+      "docs_url": "https://github.com/jina-ai/MCP",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.jina.ai/v1",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Jina API key",
+          "help_url": "https://jina.ai/?sui=apikey",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read web pages and PDFs", "access": "read" },
+        { "group": "Search the web, images, arXiv and SSRN", "access": "read" }
+      ],
+      "example_prompts": [
+        "Find arXiv papers on tidy data from this year."
+      ],
+      "price_note": "AmericanAI does not charge for it. Jina AI counts tokens on your key and sets the prices.",
+      "subscription_note": null
+    },
+    {
+      "id": "fireflies",
+      "name": "Fireflies",
+      "publisher": "Fireflies.ai",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search meeting transcripts, summaries and action items.",
+      "description": "Fireflies' official server. An employee can search your meetings, read transcripts and summaries, and share or rename meetings. Meetings can hold private things about other people, so think about who gets access.",
+      "website": "https://fireflies.ai",
+      "privacy_url": "https://fireflies.ai/privacy-policy",
+      "source_url": "https://docs.fireflies.ai/getting-started/mcp-configuration",
+      "docs_url": "https://docs.fireflies.ai/getting-started/mcp-configuration",
+      "license": "Proprietary hosted service (Fireflies.ai terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.fireflies.ai/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Fireflies API key",
+          "help_url": "https://guide.fireflies.ai/hc/en-us/articles/360020249198-How-to-access-the-Fireflies-API-key",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search meetings and read transcripts and summaries", "access": "read" },
+        { "group": "Read meeting statistics", "access": "read" },
+        { "group": "Share, rename and move meetings", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which action items did I get in this week's meetings?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Fireflies costs is set by your Fireflies plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "resend",
+      "name": "Resend",
+      "publisher": "Resend",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Send e-mail and manage templates, contacts and broadcasts.",
+      "description": "Resend's official server. An employee can send real e-mail from your domain, so keep sending behind your approval.",
+      "website": "https://resend.com",
+      "privacy_url": "https://resend.com/legal/privacy-policy",
+      "source_url": "https://github.com/resend/resend-mcp",
+      "docs_url": "https://github.com/resend/resend-mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.resend.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Resend API key",
+          "help_url": "https://resend.com/api-keys",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read e-mails, contacts and delivery figures", "access": "read" },
+        { "group": "Send e-mail and broadcasts", "access": "write" },
+        { "group": "Create and change templates and contacts", "access": "write" },
+        { "group": "Remove templates and broadcasts", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "How many of yesterday's e-mails bounced?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Resend costs is set by your Resend plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "sanity",
+      "name": "Sanity",
+      "publisher": "Sanity",
+      "provenance": "official",
+      "category": "documents",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Content in your Sanity website or app.",
+      "description": "Sanity's official server. An employee can search, create and edit content, and set up projects. Some of its tools use Sanity's AI credits.",
+      "website": "https://www.sanity.io",
+      "privacy_url": "https://www.sanity.io/legal/privacy",
+      "source_url": "https://www.sanity.io/docs/ai/mcp-server",
+      "docs_url": "https://www.sanity.io/docs/ai/mcp-server",
+      "license": "Proprietary hosted service (Sanity terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.sanity.io",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Sanity API token",
+          "help_url": "https://www.sanity.io/docs/ai/mcp-server",
+          "hint": "Made at sanity.io/manage."
+        }
+      ],
+      "capabilities": [
+        { "group": "Query and read content", "access": "read" },
+        { "group": "Create and edit content", "access": "write" },
+        { "group": "Create projects and upload media", "access": "write" }
+      ],
+      "example_prompts": [
+        "List the articles that have no summary."
+      ],
+      "price_note": "AmericanAI does not charge for it. Your Sanity plan sets the price, and some tools use Sanity AI credits.",
+      "subscription_note": null
+    },
+    {
+      "id": "polar",
+      "name": "Polar",
+      "publisher": "Polar",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Products, orders, customers and subscriptions in Polar.",
+      "description": "Polar's official server for your live organisation. It can change what you sell and what customers have, so start with read permissions only.",
+      "website": "https://polar.sh",
+      "privacy_url": "https://polar.sh/legal/privacy-policy",
+      "source_url": "https://polar.sh/docs/integrate/mcp",
+      "docs_url": "https://polar.sh/docs/integrate/mcp",
+      "license": "Proprietary hosted service (Polar terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.polar.sh/mcp/polar-mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Polar organization access token",
+          "help_url": "https://polar.sh/docs/integrate/oat",
+          "hint": "Choose only the scopes employees need."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search Polar's API and read orders, customers and products", "access": "read" },
+        { "group": "Change what the token allows", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "How many subscriptions started this month?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Polar sets the fees for sales made through it.",
+      "subscription_note": null
+    },
+    {
+      "id": "tally",
+      "name": "Tally",
+      "publisher": "Tally",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Make Tally forms and read their answers.",
+      "description": "Tally's official server, which Tally still calls a beta. An employee can build forms and read answers, and also delete them. Answers can contain personal data.",
+      "website": "https://tally.so",
+      "privacy_url": "https://tally.so/help/privacy-policy",
+      "source_url": "https://developers.tally.so/api-reference/mcp",
+      "docs_url": "https://developers.tally.so/api-reference/mcp",
+      "license": "Proprietary hosted service (Tally terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.tally.so/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Tally API key",
+          "help_url": "https://developers.tally.so/api-reference/api-keys",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read forms and answers", "access": "read" },
+        { "group": "Build and edit forms", "access": "write" },
+        { "group": "Delete forms and answers", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Make a short feedback form for our workshop."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Tally costs is set by your Tally plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "raindrop",
+      "name": "Raindrop.io",
+      "publisher": "Raindrop.io",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Your saved bookmarks and collections.",
+      "description": "Raindrop.io's official server, which it still calls a beta and offers to Pro users only. An employee can read and manage your bookmarks.",
+      "website": "https://raindrop.io",
+      "privacy_url": null,
+      "source_url": "https://developer.raindrop.io/mcp/mcp",
+      "docs_url": "https://developer.raindrop.io/mcp/mcp",
+      "license": "Proprietary hosted service (Raindrop.io terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.raindrop.io/rest/v2/ai/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Raindrop.io access token",
+          "help_url": "https://developer.raindrop.io/mcp/mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search and read bookmarks", "access": "read" },
+        { "group": "Manage bookmarks", "access": "write" }
+      ],
+      "example_prompts": [
+        "Find my saved articles about interviews."
+      ],
+      "price_note": "AmericanAI does not charge for it. Raindrop.io offers it to Pro users only.",
+      "subscription_note": null
+    },
+    {
+      "id": "consensus",
+      "name": "Consensus",
+      "publisher": "Consensus",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Find peer-reviewed papers and what they say.",
+      "description": "Consensus' official server. An employee can search scientific papers and get cited answers. Your Consensus plan decides how many papers and how much text come back.",
+      "website": "https://consensus.app",
+      "privacy_url": "https://consensus.app/home/privacy-policy/",
+      "source_url": "https://docs.consensus.app/consensus-mcp",
+      "docs_url": "https://docs.consensus.app/consensus-mcp",
+      "license": "Proprietary hosted service (Consensus terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.consensus.app/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Consensus API key",
+          "help_url": "https://docs.consensus.app/consensus-mcp",
+          "hint": "Made in Consensus under API & MCP Dashboard."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search peer-reviewed papers", "access": "read" },
+        { "group": "Get cited answers and tables from papers", "access": "read" }
+      ],
+      "example_prompts": [
+        "What do studies say about standing desks and back pain?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Consensus costs is set by your Consensus plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "langfuse",
+      "name": "Langfuse (EU cloud)",
+      "publisher": "Langfuse",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Watch and test AI apps: traces, prompts and scores.",
+      "description": "Langfuse's official server on its main cloud address. An employee can read traces and metrics and manage prompts, datasets and scores. Projects on Langfuse's US, Japanese or HIPAA cloud, or on your own server, have other addresses and do not work with this entry.",
+      "website": "https://langfuse.com",
+      "privacy_url": "https://langfuse.com/privacy",
+      "source_url": "https://langfuse.com/docs/api-and-data-platform/features/mcp-server",
+      "docs_url": "https://langfuse.com/docs/api-and-data-platform/features/mcp-server",
+      "license": "Proprietary hosted service (Langfuse terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://cloud.langfuse.com/api/public/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Langfuse secret key",
+          "help_url": "https://langfuse.com/docs/api-and-data-platform/features/mcp-server",
+          "hint": "The secret key that starts with sk-lf-."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read traces, metrics and prompts", "access": "read" },
+        { "group": "Create and change prompts, datasets, scores and dashboards", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which prompt version had the lowest score this week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Langfuse costs is set by your Langfuse plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "buildkite",
+      "name": "Buildkite",
+      "publisher": "Buildkite",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Builds, jobs, logs and pipelines in Buildkite.",
+      "description": "Buildkite's official server, at the address that takes an API token. The scopes of the token decide which tools work.",
+      "website": "https://buildkite.com",
+      "privacy_url": "https://buildkite.com/about/legal/privacy-policy/",
+      "source_url": "https://buildkite.com/docs/apis/mcp-server",
+      "docs_url": "https://buildkite.com/docs/apis/mcp-server",
+      "license": "Proprietary hosted service (Buildkite terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.buildkite.com/direct",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Buildkite API access token",
+          "help_url": "https://buildkite.com/docs/apis/mcp-server",
+          "hint": "Choose read scopes unless employees must change builds."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read builds, jobs, logs and test results", "access": "read" },
+        { "group": "Change builds and pipelines, if the token allows it", "access": "write" }
+      ],
+      "example_prompts": [
+        "Why did the last build on main fail?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Buildkite costs is set by your Buildkite plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "telnyx",
+      "name": "Telnyx",
+      "publisher": "Telnyx",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Work with your Telnyx phone and messaging account.",
+      "description": "Telnyx' official server for its API. Telnyx warns that some actions are billed or change the account, so keep them behind your approval.",
+      "website": "https://telnyx.com",
+      "privacy_url": "https://telnyx.com/privacy-policy",
+      "source_url": "https://developers.telnyx.com/docs/development/mcp/remote-mcp",
+      "docs_url": "https://developers.telnyx.com/docs/development/mcp/remote-mcp",
+      "license": "Proprietary hosted service (Telnyx terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.telnyx.com/v2/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Telnyx API key",
+          "help_url": "https://developers.telnyx.com/docs/development/mcp/remote-mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read what your Telnyx account holds", "access": "read" },
+        { "group": "Take actions in the account, some of which are billed", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which phone numbers do we have at Telnyx?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Telnyx charges for what its actions use.",
+      "subscription_note": null
+    },
+    {
+      "id": "honeycomb",
+      "name": "Honeycomb",
+      "publisher": "Honeycomb",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Ask questions of your app's traces and metrics.",
+      "description": "Honeycomb's official server for its US region. An employee can query your data, look into problems and set up boards and alerts. EU accounts use another address and do not work with this entry.",
+      "website": "https://www.honeycomb.io",
+      "privacy_url": "https://www.honeycomb.io/privacy",
+      "source_url": "https://docs.honeycomb.io/integrations/mcp/configuration-guide",
+      "docs_url": "https://docs.honeycomb.io/integrations/mcp/configuration-guide",
+      "license": "Proprietary hosted service (Honeycomb terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.honeycomb.io/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Honeycomb management key",
+          "help_url": "https://docs.honeycomb.io/integrations/mcp/configuration-guide",
+          "hint": "Enter it as KEY_ID:SECRET_KEY, with the Model Context Protocol and Environments scopes."
+        }
+      ],
+      "capabilities": [
+        { "group": "Query traces and metrics", "access": "read" },
+        { "group": "Create boards, triggers and goals, if the key may write", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which endpoint got slower since Monday?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Honeycomb costs is set by your Honeycomb plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "intercom",
+      "name": "Intercom",
+      "publisher": "Intercom",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Customer conversations, contacts and help articles.",
+      "description": "Intercom's official server for its US region. An employee can search conversations, contacts and articles, and change articles and add notes. It holds customers' personal data.",
+      "website": "https://www.intercom.com",
+      "privacy_url": "https://www.intercom.com/legal/privacy",
+      "source_url": "https://developers.intercom.com/docs/guides/mcp",
+      "docs_url": "https://developers.intercom.com/docs/guides/mcp",
+      "license": "Proprietary hosted service (Intercom terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.intercom.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Intercom access token",
+          "help_url": "https://developers.intercom.com/docs/guides/mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search conversations, contacts and articles", "access": "read" },
+        { "group": "Edit articles and add notes to conversations", "access": "write" }
+      ],
+      "example_prompts": [
+        "What do customers ask most about invoices?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Intercom costs is set by your Intercom plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "brevo",
+      "name": "Brevo",
+      "publisher": "Brevo",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "E-mail, SMS and WhatsApp campaigns, and contacts.",
+      "description": "Brevo's official server. An employee can look at contacts and make and send campaigns to real people, so keep sending behind your approval.",
+      "website": "https://www.brevo.com",
+      "privacy_url": "https://www.brevo.com/legal/privacypolicy/",
+      "source_url": "https://developers.brevo.com/docs/mcp-protocol",
+      "docs_url": "https://developers.brevo.com/docs/mcp-protocol",
+      "license": "Proprietary hosted service (Brevo terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.brevo.com/v1/brevo/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Brevo MCP key",
+          "help_url": "https://developers.brevo.com/docs/mcp-protocol",
+          "hint": "In Brevo, make an API key with \"Create MCP server API key\" turned on."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read contacts and campaign results", "access": "read" },
+        { "group": "Create campaigns and change contacts", "access": "write" },
+        { "group": "Send campaigns", "access": "write" }
+      ],
+      "example_prompts": [
+        "How many contacts joined our newsletter this month?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Brevo costs is set by your Brevo plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "linkup",
+      "name": "Linkup",
+      "publisher": "Linkup",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Web search with sources, and page reading.",
+      "description": "Linkup's official server. An employee can search the web, look deeper into a question and read pages. Web pages are untrusted content.",
+      "website": "https://www.linkup.so",
+      "privacy_url": "https://www.linkup.so/privacy-policy",
+      "source_url": "https://docs.linkup.so/pages/integrations/mcp/mcp",
+      "docs_url": "https://docs.linkup.so/pages/integrations/mcp/mcp",
+      "license": "Proprietary hosted service (Linkup terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.linkup.so/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Linkup API key",
+          "help_url": "https://app.linkup.so",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search the web and research a question", "access": "read" },
+        { "group": "Read web pages", "access": "read" }
+      ],
+      "example_prompts": [
+        "Who won the latest public tender for trams in Wrocław?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Linkup sets its own prices for searches.",
+      "subscription_note": null
+    },
+    {
+      "id": "circleci",
+      "name": "CircleCI",
+      "publisher": "CircleCI",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Runs, logs and test results in CircleCI.",
+      "description": "CircleCI's hosted server. An employee can look into failed runs and rerun or cancel workflows, with the rights of the CircleCI user the token belongs to.",
+      "website": "https://circleci.com",
+      "privacy_url": "https://circleci.com/legal/privacy/",
+      "source_url": "https://circleci.com/docs/guides/toolkit/connecting-to-the-circleci-mcp-server/",
+      "docs_url": "https://circleci.com/docs/guides/toolkit/connecting-to-the-circleci-mcp-server/",
+      "license": "Proprietary hosted service (CircleCI terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.circleci.com/v1/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "CircleCI personal API token",
+          "help_url": "https://app.circleci.com/settings/user/tokens",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read runs, logs and results", "access": "read" },
+        { "group": "Rerun and cancel workflows", "access": "write" }
+      ],
+      "example_prompts": [
+        "Why did the last pipeline fail?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What CircleCI costs is set by your CircleCI plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "upstash",
+      "name": "Upstash",
+      "publisher": "Upstash",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Redis, queues and vector databases at Upstash.",
+      "description": "Upstash's hosted server. An employee can read figures and manage databases, backups and queues. It can also rename databases and create ones that cost money.",
+      "website": "https://upstash.com",
+      "privacy_url": "https://upstash.com/trust/privacy.pdf",
+      "source_url": "https://upstash.com/docs/agent-resources/mcp",
+      "docs_url": "https://upstash.com/docs/agent-resources/mcp",
+      "license": "Proprietary hosted service (Upstash terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.upstash.com/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Upstash e-mail and API key",
+          "help_url": "https://console.upstash.com/account/api",
+          "hint": "Enter them together, like you@example.com:YOUR_KEY."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read databases, figures and backups", "access": "read" },
+        { "group": "Create databases, branches and backups", "access": "write" },
+        { "group": "Rename or replace databases", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which Redis database has the most traffic?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Upstash costs is set by your Upstash plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "gitlab",
+      "name": "GitLab.com",
+      "publisher": "GitLab",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Projects, issues, merge requests and pipelines on GitLab.com.",
+      "description": "GitLab's official server on GitLab.com. It takes a fine-grained personal access token; GitLab refuses the older kind and project or group tokens. A GitLab on your own server has another address and does not work with this entry.",
+      "website": "https://gitlab.com",
+      "privacy_url": "https://about.gitlab.com/privacy/",
+      "source_url": "https://docs.gitlab.com/user/model_context_protocol/mcp_server/",
+      "docs_url": "https://docs.gitlab.com/user/model_context_protocol/mcp_server/",
+      "license": "Proprietary hosted service (GitLab terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://gitlab.com/api/v4/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "GitLab fine-grained personal access token",
+          "help_url": "https://docs.gitlab.com/user/model_context_protocol/mcp_server/",
+          "hint": "It needs Execute on \"MCP tool\" plus the rights for what employees should do."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read projects, issues and merge requests", "access": "read" },
+        { "group": "Create and change issues and merge requests, if the token allows it", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which merge requests wait for my review?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What GitLab costs is set by your GitLab plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "zapier",
+      "name": "Zapier",
+      "publisher": "Zapier",
+      "provenance": "official",
+      "category": "automation",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Let an employee use apps you connected in Zapier.",
+      "description": "Zapier's official server. You make a server at mcp.zapier.com, choose the actions it may take, and copy its connection token. Whoever has the token can use every action on it, so add only what is needed.",
+      "website": "https://zapier.com",
+      "privacy_url": "https://zapier.com/privacy",
+      "source_url": "https://docs.zapier.com/mcp/overview/how-connections-work",
+      "docs_url": "https://docs.zapier.com/mcp/overview/how-connections-work",
+      "license": "Proprietary hosted service (Zapier terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.zapier.com/api/v1/connect",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Zapier connection token",
+          "help_url": "https://mcp.zapier.com",
+          "hint": "Made for one server at mcp.zapier.com."
+        }
+      ],
+      "capabilities": [
+        { "group": "Look things up in the apps you added", "access": "read" },
+        { "group": "Take the actions you added, such as sending messages", "access": "write" }
+      ],
+      "example_prompts": [
+        "Add this lead to our sales sheet."
+      ],
+      "price_note": "AmericanAI does not charge for it. Zapier says successful calls use tasks from your Zapier plan from 5 January 2027.",
+      "subscription_note": null
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry",
+      "publisher": "Sentry",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "4.9.0",
+      "summary": "Errors, issues and performance in Sentry.",
+      "description": "Sentry's server, run on this computer with npx (Node.js 22.15 or later). Sentry calls this its legacy way; it takes a token, while the newer ones sign in. Some of its search tools also need an AI key of their own, which this screen does not ask for.",
+      "website": "https://sentry.io",
+      "privacy_url": "https://sentry.io/privacy/",
+      "source_url": "https://github.com/getsentry/sentry-mcp",
+      "docs_url": "https://github.com/getsentry/sentry-mcp",
+      "license": "FSL-1.1-ALv2",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@sentry/mcp-server@4.9.0"],
+        "env": { "SENTRY_AUTH_TOKEN": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Sentry user auth token",
+          "help_url": "https://github.com/getsentry/sentry-mcp#readme",
+          "hint": "The page lists the scopes it needs."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read issues, errors and projects", "access": "read" },
+        { "group": "Change issues and projects, if the token allows it", "access": "write" }
+      ],
+      "example_prompts": [
+        "What are the five most frequent errors today?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Sentry costs is set by your Sentry plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "heroku",
+      "name": "Heroku",
+      "publisher": "Heroku (Salesforce)",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "1.3.0",
+      "summary": "Apps, add-ons, pipelines and databases on Heroku.",
+      "description": "Heroku's official server, run on this computer with npx (Node.js 20 or later). It can deploy, create paid add-ons and run SQL that changes data, so keep changes behind your approval.",
+      "website": "https://www.heroku.com",
+      "privacy_url": "https://www.salesforce.com/company/legal/privacy/",
+      "source_url": "https://github.com/heroku/heroku-mcp-server",
+      "docs_url": "https://github.com/heroku/heroku-mcp-server",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@heroku/mcp-server@1.3.0"],
+        "env": { "HEROKU_API_KEY": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Heroku API key",
+          "help_url": "https://devcenter.heroku.com/articles/heroku-mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read apps, add-ons, logs and databases", "access": "read" },
+        { "group": "Deploy apps and add paid add-ons", "access": "write" },
+        { "group": "Run SQL that changes data", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which of our Heroku apps restarted last night?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Heroku charges its usual prices for apps and add-ons.",
+      "subscription_note": null
+    },
+    {
+      "id": "brave-search",
+      "name": "Brave Search",
+      "publisher": "Brave",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "2.2.0",
+      "summary": "Web, news, image and local search from Brave.",
+      "description": "Brave's official server, run on this computer with npx (Node.js 22 or later). Some kinds of search need a bigger Brave plan. Web pages are untrusted content.",
+      "website": "https://brave.com/search/api/",
+      "privacy_url": "https://search.brave.com/help/privacy-policy",
+      "source_url": "https://github.com/brave/brave-search-mcp-server",
+      "docs_url": "https://github.com/brave/brave-search-mcp-server",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@brave/brave-search-mcp-server@2.2.0"],
+        "env": { "BRAVE_API_KEY": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Brave Search API key",
+          "help_url": "https://api-dashboard.search.brave.com/app/keys",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search the web, news, images, videos and places", "access": "read" }
+      ],
+      "example_prompts": [
+        "Find news about our town from the last week."
+      ],
+      "price_note": "AmericanAI does not charge for it. Your Brave Search API plan sets the price.",
+      "subscription_note": null
+    },
+    {
+      "id": "deepl",
+      "name": "DeepL",
+      "publisher": "DeepL",
+      "provenance": "official",
+      "category": "documents",
+      "featured": false,
+      "version": "1.3.16",
+      "summary": "Translate text and documents with DeepL.",
+      "description": "DeepL's official server, run on this computer with npx (Node.js 18 or later). It can translate text and files and manage glossaries. Text goes to DeepL to be translated.",
+      "website": "https://www.deepl.com",
+      "privacy_url": "https://www.deepl.com/en/privacy",
+      "source_url": "https://github.com/DeepL/deepl-mcp-server",
+      "docs_url": "https://github.com/DeepL/deepl-mcp-server",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "deepl-mcp-server@1.3.16"],
+        "env": { "DEEPL_API_KEY": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "DeepL API key",
+          "help_url": "https://www.deepl.com/pro-api",
+          "hint": "A key from a DeepL API plan."
+        }
+      ],
+      "capabilities": [
+        { "group": "Translate text and documents", "access": "read" },
+        { "group": "Create glossaries", "access": "write" },
+        { "group": "Delete glossaries", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Translate this reply into formal German."
+      ],
+      "price_note": "AmericanAI does not charge for it. Your DeepL API plan sets the price.",
+      "subscription_note": null
+    },
+    {
+      "id": "pinecone",
+      "name": "Pinecone",
+      "publisher": "Pinecone",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "0.4.0",
+      "summary": "Search and fill Pinecone vector databases.",
+      "description": "Pinecone's official server, run on this computer with npx (Node.js 22 or later). Made for developers: it can search Pinecone's documentation and work with your indexes.",
+      "website": "https://www.pinecone.io",
+      "privacy_url": "https://www.pinecone.io/privacy/",
+      "source_url": "https://github.com/pinecone-io/pinecone-mcp",
+      "docs_url": "https://github.com/pinecone-io/pinecone-mcp",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@pinecone-database/mcp@0.4.0"],
+        "env": { "PINECONE_API_KEY": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Pinecone API key",
+          "help_url": "https://app.pinecone.io",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search documentation and indexes", "access": "read" },
+        { "group": "Create indexes and add records", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which indexes do we have, and what is in them?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Pinecone costs is set by your Pinecone plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "mailgun",
+      "name": "Mailgun",
+      "publisher": "Mailgun (Sinch)",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "2.5.0",
+      "summary": "Send e-mail and read delivery figures with Mailgun.",
+      "description": "Mailgun's official server, run on this computer with npx (Node.js 20 or later). It can send real e-mail, so keep sending behind your approval. Mailgun says none of its tools deletes anything.",
+      "website": "https://www.mailgun.com",
+      "privacy_url": "https://www.mailgun.com/legal/privacy-policy/",
+      "source_url": "https://github.com/mailgun/mailgun-mcp-server",
+      "docs_url": "https://github.com/mailgun/mailgun-mcp-server",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@mailgun/mcp-server@2.5.0"],
+        "env": { "MAILGUN_API_KEY": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Mailgun API key",
+          "help_url": "https://app.mailgun.com/settings/api_security",
+          "hint": "Use a key that has only the access the job needs."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read domains, deliveries, bounces and complaints", "access": "read" },
+        { "group": "Send e-mail and change lists and settings", "access": "write" }
+      ],
+      "example_prompts": [
+        "Why did mails to example.com bounce yesterday?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Mailgun costs is set by your Mailgun plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "bright-data",
+      "name": "Bright Data",
+      "publisher": "Bright Data",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "5.1.0",
+      "summary": "Search the web and read pages as text.",
+      "description": "Bright Data's official server, run on this computer with npx (Node.js 20 or later). Make sure you are allowed to collect what you ask for: websites have their own rules, and people's data is protected by law.",
+      "website": "https://brightdata.com",
+      "privacy_url": "https://brightdata.com/privacy",
+      "source_url": "https://github.com/brightdata/brightdata-mcp",
+      "docs_url": "https://github.com/brightdata/brightdata-mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@brightdata/mcp@5.1.0"],
+        "env": { "API_TOKEN": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Bright Data API token",
+          "help_url": "https://brightdata.com/cp/setting/users",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search the web", "access": "read" },
+        { "group": "Read web pages as text", "access": "read" }
+      ],
+      "example_prompts": [
+        "Read this product page and list its sizes."
+      ],
+      "price_note": "AmericanAI does not charge for it. Bright Data includes a monthly number of requests and sets the price of more.",
+      "subscription_note": null
+    },
+    {
+      "id": "xero",
+      "name": "Xero",
+      "publisher": "Xero",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "0.0.18",
+      "summary": "Invoices, contacts, accounts and reports in Xero.",
+      "description": "Xero's official server, run on this computer with npx. It can create and change bookkeeping records. It needs a Xero \"custom connection\"; Xero suggests trying it with its demo company first.",
+      "website": "https://www.xero.com",
+      "privacy_url": "https://www.xero.com/legal/privacy/",
+      "source_url": "https://github.com/XeroAPI/xero-mcp-server",
+      "docs_url": "https://github.com/XeroAPI/xero-mcp-server",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@xeroapi/xero-mcp-server@0.0.18"],
+        "env": { "XERO_CLIENT_ID": "client_id", "XERO_CLIENT_SECRET": "client_secret" }
+      },
+      "needs": [
+        {
+          "id": "client_id",
+          "kind": "api_token",
+          "label": "Xero client ID",
+          "help_url": "https://developer.xero.com/documentation/guides/oauth2/custom-connections/",
+          "hint": "From a custom connection in Xero's developer site."
+        },
+        {
+          "id": "client_secret",
+          "kind": "api_token",
+          "label": "Xero client secret",
+          "help_url": "https://developer.xero.com/documentation/guides/oauth2/custom-connections/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read invoices, contacts, accounts, quotes and reports", "access": "read" },
+        { "group": "Create and change invoices, quotes, contacts and journals", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which invoices are more than 30 days late?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Xero costs is set by your Xero plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB",
+      "publisher": "MongoDB",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "3.6.0",
+      "summary": "Look into a MongoDB database, without changing it.",
+      "description": "MongoDB's official server, run on this computer with npx (Node.js 22.13 or later). Started in its read-only mode and with its usage reports turned off.",
+      "website": "https://www.mongodb.com",
+      "privacy_url": "https://www.mongodb.com/legal/privacy/privacy-policy",
+      "source_url": "https://github.com/mongodb-js/mongodb-mcp-server",
+      "docs_url": "https://github.com/mongodb-js/mongodb-mcp-server",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "mongodb-mcp-server@3.6.0", "--readOnly", "--telemetry", "disabled"],
+        "env": { "MDB_MCP_CONNECTION_STRING": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "MongoDB connection string",
+          "help_url": "https://github.com/mongodb-js/mongodb-mcp-server#readme",
+          "hint": "It contains the password. A database user with read rights only is safest."
+        }
+      ],
+      "capabilities": [
+        { "group": "List databases and collections", "access": "read" },
+        { "group": "Run queries and explain them", "access": "read" }
+      ],
+      "example_prompts": [
+        "How many orders came in per day last week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. The database costs what your MongoDB plan or your own server costs.",
+      "subscription_note": null
+    },
+    {
+      "id": "monday",
+      "name": "monday.com",
+      "publisher": "monday.com",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "3.3.1",
+      "summary": "Boards, items and updates in monday.com.",
+      "description": "monday.com's official server, run on this computer with npx. The token works with your monday.com user's rights.",
+      "website": "https://monday.com",
+      "privacy_url": "https://monday.com/l/privacy/privacy-policy/",
+      "source_url": "https://github.com/mondaycom/mcp",
+      "docs_url": "https://github.com/mondaycom/mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@mondaydotcomorg/monday-api-mcp@3.3.1"],
+        "env": { "MONDAY_TOKEN": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "monday.com personal API token",
+          "help_url": "https://github.com/mondaycom/mcp#readme",
+          "hint": "In monday.com, under \"My access tokens\" in the Developers page."
+        }
+      ],
+      "capabilities": [
+        { "group": "Find and read boards and items", "access": "read" },
+        { "group": "Create and change boards, groups, items and updates", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which items on the Launch board are stuck?"
+      ],
+      "price_note": "AmericanAI does not charge for it. monday.com says it comes with all its plans.",
+      "subscription_note": null
+    },
+    {
+      "id": "qdrant",
+      "name": "Qdrant",
+      "publisher": "Qdrant",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "0.8.1",
+      "summary": "Store and find notes by meaning in a Qdrant database.",
+      "description": "Qdrant's official example server, run on this computer with uvx (from the Python tool uv). It can save text and find it again by meaning.",
+      "website": "https://qdrant.tech",
+      "privacy_url": "https://qdrant.tech/legal/privacy-policy/",
+      "source_url": "https://github.com/qdrant/mcp-server-qdrant",
+      "docs_url": "https://github.com/qdrant/mcp-server-qdrant",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "local",
+        "runtime": "uv",
+        "command": "uvx",
+        "args": ["mcp-server-qdrant==0.8.1"],
+        "env": { "QDRANT_URL": "url", "QDRANT_API_KEY": "token" }
+      },
+      "needs": [
+        {
+          "id": "url",
+          "kind": "setting",
+          "label": "Qdrant address",
+          "help_url": null,
+          "hint": "The https address of your Qdrant cluster."
+        },
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Qdrant API key",
+          "help_url": "https://github.com/qdrant/mcp-server-qdrant#readme",
+          "hint": "A read-only key keeps employees to searching."
+        }
+      ],
+      "capabilities": [
+        { "group": "Find stored text by meaning", "access": "read" },
+        { "group": "Store text", "access": "write" }
+      ],
+      "example_prompts": [
+        "Find our notes about the spring campaign."
+      ],
+      "price_note": "AmericanAI does not charge for it. Qdrant Cloud is priced by Qdrant; your own Qdrant server is yours.",
+      "subscription_note": null
+    },
+    {
+      "id": "datadog",
+      "name": "Datadog",
+      "publisher": "Datadog",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Logs, monitors, dashboards and incidents from Datadog.",
+      "description": "Datadog's official server for its US1 site (datadoghq.com). An employee can search logs, metrics and monitors, and create or change them if your Datadog role allows it. Accounts on another Datadog site use another address and do not work with this entry.",
+      "website": "https://www.datadoghq.com",
+      "privacy_url": "https://www.datadoghq.com/legal/privacy/",
+      "source_url": "https://docs.datadoghq.com/mcp_server/setup/",
+      "docs_url": "https://docs.datadoghq.com/mcp_server/setup/",
+      "license": "Proprietary hosted service (Datadog terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.datadoghq.com/v1/mcp",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Datadog personal access token",
+          "help_url": "https://docs.datadoghq.com/account_management/personal-access-tokens/",
+          "hint": "You choose its scopes and end date when you create it, one year at most. Your Datadog role needs the mcp_read permission, and mcp_write to change things."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search logs, monitors and dashboards", "access": "read" },
+        { "group": "Create and change monitors and other resources, if your role allows it", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which monitors went off last night, and why?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Datadog costs is set by your Datadog plan.",
       "subscription_note": null
     }
   ]
