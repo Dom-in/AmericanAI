@@ -6,9 +6,11 @@ use aai_app::AppCore;
 use aai_app::simple_start::{SimpleStartRequest, StartAi, StartCost};
 use aai_comms::{Page, Participant};
 use aai_core::CoreError;
-use aai_core::id::{AccountId, CompanyId};
+use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_extagent::{PERM_EXTERNAL_AGENT, presets};
-use aai_gateway::{InfoSource, MockProvider, ModelInfo, NewAccount, Pricing, ProviderKind, Role};
+use aai_gateway::{
+    InfoSource, MockProvider, MockStep, ModelInfo, NewAccount, Pricing, ProviderKind,
+};
 use aai_org::RoleKind;
 use aai_security::{
     Actor, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret, SessionAuthority,
@@ -350,19 +352,40 @@ async fn the_owners_claude_account_answers_in_the_chat_after_one_start() {
         "nothing is sent before the owner's message"
     );
 
-    core.team_chat_post(&owner, made.employee_id, "Hello")
-        .await
-        .unwrap();
+    answered(&core, &owner, made.employee_id).await;
+}
+
+/// The owner writes, and the employee's answer arrives in the same chat.
+async fn answered(core: &AppCore, owner: &Actor, employee: EmployeeId) {
+    core.team_chat_post(owner, employee, "Hello").await.unwrap();
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
     loop {
-        let p = page().await.unwrap();
+        let p = core
+            .team_chat_page(owner, employee, Page::default())
+            .await
+            .unwrap();
         if p.messages.len() == 2 {
-            assert_eq!(p.messages[1].author, Participant::Employee(e.id));
-            break;
+            assert_eq!(p.messages[1].author, Participant::Employee(employee));
+            return;
         }
         assert!(tokio::time::Instant::now() < deadline, "no answer: {p:#?}");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+#[tokio::test]
+async fn an_employee_on_a_connected_model_answers_in_the_chat() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let owner = owner(&core).await;
+    let (acc, mock) = account(&core, ProviderKind::OpenAi, vec![listed("gpt", 1)]).await;
+    let made = core
+        .simple_start_begin(&owner, &request(acc, "gpt"))
+        .await
+        .unwrap();
+    assert!(mock.requests().is_empty());
+    mock.push(MockStep::Text("Good morning.".into()));
+    answered(&core, &owner, made.employee_id).await;
 }
 
 #[tokio::test]
