@@ -21,12 +21,15 @@
 //!   notes for a run's instructions.
 //! - [`buildres`]: shared build folder, concurrent-build limit and free-disk
 //!   guard for huge workspaces.
+//! - [`actions`]: the owner's approved setup script and commands, pinned by
+//!   hash, and their runs (migration `0101_repo_actions.sql`).
 //! - [`store`]: persistence (migration `0045_project_profiles.sql`).
 //!
 //! Repository content is untrusted throughout: it is parsed or fenced as
 //! data, never followed as instructions. See `WIRING.md` for how the app and
 //! the workforce use this crate.
 
+pub mod actions;
 pub mod agentfiles;
 pub mod buildres;
 pub mod commit;

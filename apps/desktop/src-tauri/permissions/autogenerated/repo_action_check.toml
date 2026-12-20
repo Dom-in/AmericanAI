@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repo-action-check"
+description = "Enables the repo_action_check command without any pre-configured scope."
+commands.allow = ["repo_action_check"]
+
+[[permission]]
+identifier = "deny-repo-action-check"
+description = "Denies the repo_action_check command without any pre-configured scope."
+commands.deny = ["repo_action_check"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repo-actions"
+description = "Enables the repo_actions command without any pre-configured scope."
+commands.allow = ["repo_actions"]
+
+[[permission]]
+identifier = "deny-repo-actions"
+description = "Denies the repo_actions command without any pre-configured scope."
+commands.deny = ["repo_actions"]

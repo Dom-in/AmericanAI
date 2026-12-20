@@ -65,6 +65,16 @@ pub async fn run_process(
     spec: ProcessSpec,
     cancel: &CancellationToken,
 ) -> Result<ProcessOutput, ToolError> {
+    run_process_tapped(spec, cancel, None).await
+}
+
+/// [`run_process`] that also copies everything printed to `tap` as it
+/// arrives. The tap keeps what was printed when the process is cancelled.
+pub async fn run_process_tapped(
+    spec: ProcessSpec,
+    cancel: &CancellationToken,
+    tap: Option<&OutputTap>,
+) -> Result<ProcessOutput, ToolError> {
     let started = Instant::now();
     let mut cmd = Command::new(&spec.program);
     cmd.args(&spec.args)
@@ -102,8 +112,8 @@ pub async fn run_process(
         .take()
         .ok_or_else(|| ToolError::Execution("child stderr was not captured".into()))?;
     let cap = spec.max_output_bytes;
-    let out_task = tokio::spawn(capture(stdout, cap));
-    let err_task = tokio::spawn(capture(stderr, cap));
+    let out_task = tokio::spawn(capture(stdout, cap, tap.cloned()));
+    let err_task = tokio::spawn(capture(stderr, cap, tap.cloned()));
 
     enum End {
         Exited(std::process::ExitStatus),
@@ -174,7 +184,11 @@ struct Captured {
 
 /// Drain a stream completely (so the child never blocks on a full pipe) while
 /// retaining at most `cap` bytes: the first half and the most recent half.
-async fn capture<R: AsyncRead + Unpin>(mut reader: R, cap: usize) -> std::io::Result<Captured> {
+async fn capture<R: AsyncRead + Unpin>(
+    mut reader: R,
+    cap: usize,
+    tap: Option<OutputTap>,
+) -> std::io::Result<Captured> {
     let head_cap = cap / 2;
     let tail_cap = cap - head_cap;
     let mut head: Vec<u8> = Vec::new();
@@ -187,6 +201,9 @@ async fn capture<R: AsyncRead + Unpin>(mut reader: R, cap: usize) -> std::io::Re
             break;
         }
         let mut chunk = &buf[..n];
+        if let Some(tap) = &tap {
+            tap.push(chunk);
+        }
         if head.len() < head_cap {
             let take = (head_cap - head.len()).min(chunk.len());
             head.extend_from_slice(&chunk[..take]);
@@ -212,6 +229,9 @@ async fn capture<R: AsyncRead + Unpin>(mut reader: R, cap: usize) -> std::io::Re
 }
 
 mod env;
+mod tap;
+
+pub use tap::OutputTap;
 
 pub use env::{find_program, is_secret_env_name, scrubbed_env, tool_env};
 #[cfg(test)]

@@ -1,0 +1,513 @@
+//! Repository actions through AppCore with real processes and a real git
+//! checkout: approving exact text, running it in the repository's folder and
+//! in a task's worktree, what is refused, stopping, and using a run as proof.
+
+use aai_app::AppCore;
+use aai_app::repo_actions::{
+    ApprovedRepoAction, RepoActionDraft, RepoActionKind, RepoActionRun, RepoActionRunStatus,
+};
+use aai_core::CoreError;
+use aai_core::id::{CompanyId, TaskId};
+use aai_git::pr::TemplateVars;
+use aai_git::service::NewConnectedRepo;
+use aai_git::worktree::NewWorktree;
+use aai_git::{GitCli, PrMode, RepoPolicy, RepositoryId, Templates};
+use aai_org::NewCompany;
+use aai_security::{Actor, AuditQuery};
+use aai_storage::sqlx;
+use aai_tasks::{EvidenceKind, NewTask};
+use aai_workforce::CompanyGit;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use uuid::Uuid;
+
+fn git(dir: &Path, args: &[&str]) {
+    let st = std::process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .unwrap();
+    assert!(st.success(), "git {args:?}");
+}
+
+struct World {
+    core: AppCore,
+    owner: Actor,
+    company: CompanyId,
+    repo: RepositoryId,
+    clone: PathBuf,
+    _dir: tempfile::TempDir,
+}
+
+async fn world() -> World {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let authority = core.security.take_session_authority().unwrap();
+    authority.bootstrap_owner("Owner", None).await.unwrap();
+    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let company = core
+        .org
+        .create_company(NewCompany::named("Studio"))
+        .await
+        .unwrap()
+        .id;
+    let clone = dir.path().join("clone");
+    std::fs::create_dir_all(clone.join("scripts")).unwrap();
+    std::fs::write(clone.join("a.txt"), "a\n").unwrap();
+    std::fs::write(clone.join("scripts/note.txt"), "one\n").unwrap();
+    git(&clone, &["init", "-q", "-b", "main"]);
+    git(&clone, &["add", "."]);
+    git(&clone, &["commit", "-q", "-m", "feat: start"]);
+    let repo = core
+        .git
+        .connect_repository(NewConnectedRepo {
+            account_id: None,
+            project_id: None,
+            owner: "acme".into(),
+            name: "demo".into(),
+            default_branch: Some("main".into()),
+            local_path: Some(clone.clone()),
+            pr_mode: PrMode::AutoPr,
+            merge_strategy: aai_git::provider::MergeStrategy::Squash,
+            policy: RepoPolicy::default(),
+            templates: Templates::default(),
+        })
+        .await
+        .unwrap()
+        .id;
+    World {
+        core,
+        owner,
+        company,
+        repo,
+        clone,
+        _dir: dir,
+    }
+}
+
+fn draft(kind: RepoActionKind, name: &str, command: &str) -> RepoActionDraft {
+    RepoActionDraft {
+        kind,
+        name: name.into(),
+        command: command.into(),
+        working_directory: None,
+        timeout_secs: Some(60),
+    }
+}
+
+impl World {
+    async fn approve(&self, d: RepoActionDraft) -> ApprovedRepoAction {
+        let check = self
+            .core
+            .repo_action_check(&self.owner, self.repo, d)
+            .await
+            .unwrap();
+        assert_eq!(check.refused, None);
+        self.core
+            .repo_action_approve(&self.owner, self.repo, check.draft, &check.sha256, None)
+            .await
+            .unwrap()
+    }
+
+    async fn run(
+        &self,
+        a: &ApprovedRepoAction,
+        task: Option<TaskId>,
+    ) -> Result<RepoActionRun, CoreError> {
+        self.core
+            .repo_action_run(&self.owner, a.id, &a.sha256, task)
+            .await
+    }
+
+    async fn until(&self, id: Uuid, what: impl Fn(&RepoActionRun) -> bool) -> RepoActionRun {
+        let start = Instant::now();
+        loop {
+            let r = self
+                .core
+                .repo_action_run_get(&self.owner, id)
+                .await
+                .unwrap();
+            if what(&r) {
+                return r;
+            }
+            assert!(start.elapsed() < Duration::from_secs(60), "{r:?}");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    async fn ended(&self, id: Uuid) -> RepoActionRun {
+        self.until(id, |r| r.status != RepoActionRunStatus::Running)
+            .await
+    }
+
+    /// A task with one criterion and its own worktree.
+    async fn task_with_folder(&self) -> (TaskId, PathBuf) {
+        let mut new = NewTask::new(self.company, "Fix it");
+        new.spec.acceptance_criteria = vec!["tests pass".into()];
+        let task = self.core.owner_tasks().create_task(new).await.unwrap().id;
+        let git = CompanyGit::new(
+            self.core.db.clone(),
+            self.core.git.clone(),
+            GitCli::new(),
+            self.core.workspaces_dir(),
+        );
+        let w = git
+            .worktrees(self.company)
+            .unwrap()
+            .create(NewWorktree {
+                repo_root: self.clone.clone(),
+                repository_id: Some(self.repo),
+                base_ref: "main".into(),
+                vars: TemplateVars {
+                    task_id: Some(task),
+                    title: "Fix it".into(),
+                    employee: "Ada".into(),
+                    employee_id: None,
+                    issue_number: None,
+                    summary: String::new(),
+                },
+                branch: None,
+            })
+            .await
+            .unwrap();
+        (task, w.path)
+    }
+
+    async fn audited(&self, kind: &str) -> usize {
+        self.core
+            .security
+            .query_audit(&self.owner, &AuditQuery::default())
+            .await
+            .unwrap()
+            .entries
+            .iter()
+            .filter(|e| e.details["repo_action"] == kind)
+            .count()
+    }
+}
+
+#[tokio::test]
+async fn an_approved_action_runs_and_its_real_output_is_kept() {
+    let w = world().await;
+    let a = w
+        .approve(draft(RepoActionKind::Test, "Version", "git --version"))
+        .await;
+    let run = w.run(&a, None).await.unwrap();
+    assert_eq!(run.status, RepoActionRunStatus::Running);
+    let end = w.ended(run.id).await;
+    assert_eq!(
+        (end.status, end.exit_code),
+        (RepoActionRunStatus::Passed, Some(0))
+    );
+    assert!(end.output.contains("git version"), "{}", end.output);
+    assert!(end.head_commit.is_some() && !end.uncommitted);
+
+    let bad = w
+        .approve(draft(RepoActionKind::Test, "Bad", "echo no; exit 3"))
+        .await;
+    let end = w.ended(w.run(&bad, None).await.unwrap().id).await;
+    assert_eq!(
+        (end.status, end.exit_code),
+        (RepoActionRunStatus::Failed, Some(3))
+    );
+    assert!(end.output.contains("no"));
+
+    let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
+    assert_eq!((view.actions.len(), view.runs.len()), (2, 2));
+    assert!(view.actions.iter().all(|a| a.needs_approval.is_none()));
+    assert_eq!(w.audited("approve").await, 2);
+    assert_eq!(w.audited("run").await, 2);
+}
+
+#[tokio::test]
+async fn only_a_person_approves_and_only_the_text_they_saw() {
+    let w = world().await;
+    let d = draft(RepoActionKind::Other, "Note", "git log -1 scripts/note.txt");
+    let check = w
+        .core
+        .repo_action_check(&w.owner, w.repo, d.clone())
+        .await
+        .unwrap();
+    assert_eq!(check.pinned_files.len(), 1);
+
+    let by_system = w
+        .core
+        .repo_action_approve(&Actor::System, w.repo, d.clone(), &check.sha256, None)
+        .await;
+    assert!(
+        matches!(by_system, Err(CoreError::PermissionDenied(_))),
+        "{by_system:?}"
+    );
+    // Another command under the hash that was shown.
+    let other = RepoActionDraft {
+        command: "git log -2 scripts/note.txt".into(),
+        ..d.clone()
+    };
+    let swapped = w
+        .core
+        .repo_action_approve(&w.owner, w.repo, other, &check.sha256, None)
+        .await;
+    assert!(
+        matches!(swapped, Err(CoreError::Conflict(_))),
+        "{swapped:?}"
+    );
+
+    let a = w.approve(d.clone()).await;
+    assert!(matches!(
+        w.core
+            .repo_action_run(&Actor::System, a.id, &a.sha256, None)
+            .await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    assert!(matches!(
+        w.core
+            .repo_action_run(&w.owner, a.id, &check.sha256[1..], None)
+            .await,
+        Err(CoreError::Conflict(_))
+    ));
+
+    // A file the command names changed: it does not run until looked at.
+    std::fs::write(w.clone.join("scripts/note.txt"), "two\n").unwrap();
+    let e = w.run(&a, None).await.unwrap_err();
+    assert!(e.to_string().contains("scripts/note.txt"), "{e}");
+    let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
+    assert!(view.actions[0].needs_approval.is_some() && view.runs.is_empty());
+    let check = w.core.repo_action_check(&w.owner, w.repo, d).await.unwrap();
+    let again = w
+        .core
+        .repo_action_approve(&w.owner, w.repo, check.draft, &check.sha256, Some(a.id))
+        .await
+        .unwrap();
+    assert_eq!(again.id, a.id);
+    w.ended(w.run(&again, None).await.unwrap().id).await;
+
+    // A row changed behind the app's back does not run.
+    sqlx::query("UPDATE repo_actions SET command='git --version'")
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    assert!(matches!(
+        w.run(&again, None).await,
+        Err(CoreError::Conflict(_))
+    ));
+}
+
+#[tokio::test]
+async fn the_shell_guard_decides_what_can_be_an_action() {
+    let w = world().await;
+    for command in [
+        // Hard-refused, destructive, and destructive behind something else.
+        "Format-Volume -DriveLetter D",
+        "git push --force",
+        "echo ok; git reset --hard HEAD~3",
+        "Remove-Item -Recurse -Force src",
+    ] {
+        let d = draft(RepoActionKind::Other, "x", command);
+        let check = w
+            .core
+            .repo_action_check(&w.owner, w.repo, d.clone())
+            .await
+            .unwrap();
+        assert!(check.refused.is_some(), "{command}");
+        let r = w
+            .core
+            .repo_action_approve(&w.owner, w.repo, d, &check.sha256, None)
+            .await;
+        assert!(
+            matches!(r, Err(CoreError::PermissionDenied(_))),
+            "{command}: {r:?}"
+        );
+    }
+    assert_eq!(w.audited("approve").await, 0);
+}
+
+#[tokio::test]
+async fn stopping_and_the_emergency_stop_end_a_server_and_keep_its_output() {
+    let w = world().await;
+    let a = w
+        .approve(draft(
+            RepoActionKind::Server,
+            "Dev",
+            "echo started; sleep 120; echo late",
+        ))
+        .await;
+    for emergency in [false, true] {
+        let run = w.run(&a, None).await.unwrap();
+        // Live output while it runs, and one at a time per folder.
+        w.until(run.id, |r| r.output.contains("started")).await;
+        assert!(matches!(w.run(&a, None).await, Err(CoreError::Conflict(_))));
+        if emergency {
+            w.core.set_emergency_stop(true).await.unwrap();
+        } else {
+            w.core.repo_action_run_stop(&w.owner, run.id).await.unwrap();
+        }
+        let end = w.ended(run.id).await;
+        assert_eq!(end.status, RepoActionRunStatus::Stopped);
+        assert!(end.output.contains("started") && !end.output.contains("late"));
+    }
+    // Nothing starts while the stop is on.
+    assert!(matches!(w.run(&a, None).await, Err(CoreError::Conflict(_))));
+    let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
+    assert_eq!(view.runs.len(), 2);
+    w.core.set_emergency_stop(false).await.unwrap();
+    let run = w.run(&a, None).await.unwrap();
+    w.core.repo_action_run_stop(&w.owner, run.id).await.unwrap();
+    w.ended(run.id).await;
+}
+
+#[tokio::test]
+async fn a_time_limit_ends_a_run() {
+    let w = world().await;
+    let a = w
+        .approve(RepoActionDraft {
+            timeout_secs: Some(1),
+            ..draft(RepoActionKind::Test, "Slow", "echo a; sleep 120")
+        })
+        .await;
+    let end = w.ended(w.run(&a, None).await.unwrap().id).await;
+    assert_eq!(end.status, RepoActionRunStatus::TimedOut);
+}
+
+#[tokio::test]
+async fn a_run_in_the_tasks_folder_becomes_proof_only_while_the_files_are_the_same() {
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    let a = w
+        .approve(draft(RepoActionKind::Test, "Tests", "git --version"))
+        .await;
+    let prove =
+        |run: Uuid, criterion: u32| w.core.repo_action_use_as_proof(&w.owner, run, criterion);
+
+    // A run outside the task's folder proves nothing about it.
+    let elsewhere = w.ended(w.run(&a, None).await.unwrap().id).await;
+    assert!(matches!(
+        prove(elsewhere.id, 0).await,
+        Err(CoreError::Invalid(_))
+    ));
+
+    std::fs::write(folder.join("a.txt"), "changed\n").unwrap();
+    let run = w.ended(w.run(&a, Some(task)).await.unwrap().id).await;
+    assert!(
+        run.uncommitted && run.folder.contains("worktrees"),
+        "{run:?}"
+    );
+    assert!(matches!(prove(run.id, 1).await, Err(CoreError::Invalid(_))));
+
+    // The work moved on: the old result is not proof for it.
+    std::fs::write(folder.join("new.txt"), "x").unwrap();
+    assert!(matches!(
+        prove(run.id, 0).await,
+        Err(CoreError::Conflict(_))
+    ));
+    std::fs::remove_file(folder.join("new.txt")).unwrap();
+
+    assert!(matches!(
+        w.core
+            .repo_action_use_as_proof(&Actor::System, run.id, 0)
+            .await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    let proven = prove(run.id, 0).await.unwrap();
+    assert_eq!(proven.proof_criterion, Some(0));
+    let detail = w.core.tasks.task_detail(task).await.unwrap();
+    assert!(detail.unverified_criteria.is_empty());
+    let evidence = detail.task.result.unwrap().evidence;
+    assert_eq!(evidence.len(), 1);
+    assert_eq!(evidence[0].kind, EvidenceKind::Test);
+    assert!(evidence[0].description.contains("exit code 0"));
+    assert_eq!(
+        evidence[0].reference,
+        Some(format!("repo-action-run:{}", run.id))
+    );
+
+    // A command naming a file that differs in the task's folder from what
+    // was approved does not run there.
+    let names_a = w
+        .approve(draft(RepoActionKind::Test, "Names a", "echo a.txt"))
+        .await;
+    assert!(matches!(
+        w.run(&names_a, Some(task)).await,
+        Err(CoreError::Conflict(_))
+    ));
+
+    // A failed run and a run that changes tracked files cannot be proof.
+    // (New files a run makes, like build output, are part of what it proved.)
+    std::fs::write(folder.join("a.txt"), "a\n").unwrap();
+    for command in ["exit 1", "echo more >> a.txt"] {
+        let a = w
+            .approve(draft(RepoActionKind::Test, command, command))
+            .await;
+        let run = w.ended(w.run(&a, Some(task)).await.unwrap().id).await;
+        assert!(
+            matches!(prove(run.id, 0).await, Err(CoreError::Invalid(_))),
+            "{command}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_task_of_another_company_is_refused() {
+    let w = world().await;
+    let a = w
+        .approve(draft(RepoActionKind::Test, "Tests", "git --version"))
+        .await;
+    // The repository belongs to the first company through a project.
+    let project = w
+        .core
+        .owner_tasks()
+        .create_project(aai_tasks::NewProject::new(w.company, "P"))
+        .await
+        .unwrap()
+        .id;
+    sqlx::query("UPDATE git_repositories SET project_id=?")
+        .bind(project.to_string())
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    let other = w
+        .core
+        .org
+        .create_company(NewCompany::named("Other"))
+        .await
+        .unwrap()
+        .id;
+    let task = w
+        .core
+        .owner_tasks()
+        .create_task(NewTask::new(other, "Theirs"))
+        .await
+        .unwrap()
+        .id;
+    assert!(matches!(
+        w.run(&a, Some(task)).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+}
+
+#[tokio::test]
+async fn a_run_the_app_lost_is_shown_as_interrupted() {
+    let w = world().await;
+    let a = w
+        .approve(draft(RepoActionKind::Server, "Dev", "echo up; sleep 120"))
+        .await;
+    let run = w.run(&a, None).await.unwrap();
+    // What a restart finds: the row says running, nothing runs it.
+    w.core.repo_action_run_stop(&w.owner, run.id).await.unwrap();
+    w.ended(run.id).await;
+    sqlx::query("UPDATE repo_action_runs SET status='running', finished_at=NULL")
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
+    assert_eq!(view.runs[0].status, RepoActionRunStatus::Interrupted);
+}

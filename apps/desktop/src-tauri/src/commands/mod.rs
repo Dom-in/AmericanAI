@@ -67,6 +67,7 @@ pub mod prereqs;
 pub mod presence;
 pub mod project_setup;
 pub mod questions;
+pub mod repo_actions;
 pub mod repo_sync;
 pub mod rewind;
 pub mod router;

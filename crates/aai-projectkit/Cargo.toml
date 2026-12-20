@@ -16,7 +16,7 @@ aai-tools.workspace = true
 # The verified human `Actor` behind install requests (a session the UI cannot forge).
 aai-security.workspace = true
 sqlx.workspace = true
-tokio = { workspace = true, features = ["sync", "time"] }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
