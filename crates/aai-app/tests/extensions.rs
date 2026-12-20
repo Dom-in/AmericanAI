@@ -453,3 +453,51 @@ async fn agent_apps_are_allowed_like_any_other_grant() {
     let held = core.org.effective_tools(ada).await.unwrap();
     assert!(!held.iter().any(|t| t == apps));
 }
+
+/// Letting a company work through the owner's own account is the owner's
+/// decision. An admin or a manager of that company is refused.
+#[tokio::test]
+async fn only_the_owner_lets_a_company_use_the_agent_apps() {
+    use aai_security::{CompanyScope, NewCredential, NewUser, Role, Secret};
+    let password = |name: &str| format!("{name}-long-Passw0rd");
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let company = company(&core).await;
+    let authority = core.security.take_session_authority().unwrap();
+    let boot = authority
+        .bootstrap_owner("Olga", Some(NewCredential::password(password("Olga"))))
+        .await
+        .unwrap();
+    let sign_in = async |user, name: &str| {
+        let secret = Secret::new(password(name));
+        let (session, _) = authority.login(user, &secret).await.unwrap();
+        session.actor()
+    };
+    let owner = sign_in(boot.owner.id, "Olga").await;
+    let apps = aai_extagent::PERM_EXTERNAL_AGENT;
+    for (name, role, scope) in [
+        ("Ann", Role::Admin, CompanyScope::All),
+        ("Mona", Role::Manager, CompanyScope::only([company])),
+    ] {
+        let new = NewUser {
+            display_name: name.into(),
+            role,
+            scope,
+            credential: NewCredential::password(password(name)),
+        };
+        let user = core.security.create_user(&owner, new).await.unwrap();
+        let actor = sign_in(user.id, name).await;
+        let refused = core
+            .extension_grant_set(&actor, company, None, apps, true)
+            .await;
+        assert!(refused.is_err(), "{name} must not allow it");
+        let policy = core.org.get_company(company).await.unwrap().policy;
+        assert!(!policy.allowed_tools.iter().any(|t| t == apps), "{name}");
+    }
+
+    core.extension_grant_set(&owner, company, None, apps, true)
+        .await
+        .unwrap();
+    let policy = core.org.get_company(company).await.unwrap().policy;
+    assert!(policy.allowed_tools.iter().any(|t| t == apps));
+}
