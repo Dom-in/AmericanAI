@@ -21,16 +21,23 @@ reading the source and the tests.
 
 ## What a user can actually do
 
-Only this: connect AI provider accounts and local model servers, chat with
-their models, and view usage and activity. Everything else in this index is
-engine code or work in progress.
+As of v0.1.1 on `dev`, most of the app is connected: companies, tasks, runs,
+reviews, budgets, undo and rewind, the Marketplace, the phone link and more.
+The root [README](../../README.md) lists what a user can do today, and its
+"Known limitations" section lists what is not connected yet. The status
+columns in the tables below are from 2026-12-17 and lag the code; the
+architecture documents were not revised for v0.1.1.
 
 | Document | Covers |
 |----------|--------|
 | [User guide](../user-guide/index.md) | How to use the app, for the owner |
 | [Getting started](../user-guide/getting-started.md) | First account, first company, first task |
 | [Accounts and models](../user-guide/accounts-and-models.md) | API keys versus subscriptions; fallback order; limits |
+| [Approvals and safety](../user-guide/approvals-and-safety.md) | Approvals, emergency stop, audit log, app lock |
+| [Extensions](../user-guide/extensions.md) | MCP servers and skills |
 | [Troubleshooting](../user-guide/troubleshooting.md) | Common errors and what to do |
+| [Plain-language guide](../user/GETTING_STARTED.md) | Short owner's guide with "available now" and "coming soon" labels |
+| [Companies and hiring](../user/companies-and-hiring.md), [Connecting AI](../user/connecting-ai.md), [Repositories](../user/repositories.md), [Safety and budgets](../user/safety-and-budgets.md), [Telegram and Discord](../user/telegram-and-discord.md) | The plain-language guide's topic pages |
 
 ## Architecture
 
@@ -110,6 +117,30 @@ application.
 The event kinds `workflow_triggered`, `workflow_completed` and
 `workflow_failed` exist for the automation engine; nothing published them
 when the event catalogue was compiled.
+
+## Research
+
+| Document | Subject |
+|----------|---------|
+| [FEATURE_GAPS.md](../research/FEATURE_GAPS.md) | User-demand feature gaps FG-01 to FG-15, with sources (added for v0.1.1) |
+| [RUFLO.md](../research/RUFLO.md) | Study of ruflo and candidates RF-01 to RF-08 (added for v0.1.1) |
+| [COMPETITORS.md](../research/COMPETITORS.md) | Similar agent apps compared |
+| [TECHNOLOGY_DECISIONS.md](../research/TECHNOLOGY_DECISIONS.md) | Why each technology was chosen |
+| [RESEARCH.md](../research/RESEARCH.md) | Earlier research notes |
+
+## More integrations, development and translation documents
+
+| Document | Subject |
+|----------|---------|
+| [MUST_SUPPORT.md](../integrations/MUST_SUPPORT.md) | Products the owner requires, and per-vendor sign-in terms |
+| [PROVIDER_TRACKER.md](../integrations/PROVIDER_TRACKER.md) | Which subscriptions may be used, and how |
+| [TOKEN_SAVING.md](../integrations/TOKEN_SAVING.md) | Token-saving options per provider |
+| [DISCORD_PRESENCE.md](../integrations/DISCORD_PRESENCE.md) | Discord presence: what is shared and how to turn it off |
+| [RELEASE.md](../development/RELEASE.md) | Building the installer, WebView2, updates, code signing |
+| [INTEGRATION_PLAN.md](../development/INTEGRATION_PLAN.md) | Plan for wiring crates and screens into the app |
+| [TOKEN_AUDIT.md](../development/TOKEN_AUDIT.md) | Where AmericanAI's own prompts spend tokens |
+| [docs/i18n/README.md](../i18n/README.md) | Translation guide; also [GLOSSARY.md](../i18n/GLOSSARY.md) and [ERROR_CODES.md](../i18n/ERROR_CODES.md) |
+| [UI_DIRECTION.md](../design/UI_DIRECTION.md) | UI direction brief |
 
 ## Other documentation in the repository
 

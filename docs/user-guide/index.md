@@ -43,7 +43,7 @@ restart, until you release it.
 ## Finding your way
 
 The rail on the left groups the screens: Home, Company, Work, Chat, AI Resources,
-Build, Knowledge, Insight and Settings. Press **Ctrl+K** to search for any screen
+Build, Knowledge, Marketplace, Insight and Settings. Press **Ctrl+K** to search for any screen
 or command. The bell in the title bar shows notifications (completed tasks,
 blocked or failed work, approval requests). The status bar at the bottom shows
 how many employees are working and how many items are waiting for you.
@@ -70,4 +70,5 @@ work interrupted when the app closed), then what is in progress.
 
 These screens appear in the navigation marked as planned and do nothing yet:
 Communication, Bridge Network, Repositories, Development, Testing, Knowledge
-Base and Marketplace.
+Base and the Marketplace **Agents** tab. The Marketplace **Skills** and **Apps**
+tabs work; the root [README](../../README.md#marketplace) describes them.
