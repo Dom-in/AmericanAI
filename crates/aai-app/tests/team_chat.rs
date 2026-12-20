@@ -200,7 +200,7 @@ async fn a_post_is_the_owners_is_audited_and_is_not_unread_for_them() {
     let audit = w.audited(AuditOutcome::Allowed).await;
     assert_eq!(audit.len(), 1, "reading the list is not a change");
     assert_eq!(audit[0].details["body"], json!("Use dev, please"));
-    assert_eq!(audit[0].details["message_id"], json!(sent.id));
+    assert_eq!(audit[0].details["from"], json!("owner"));
     assert_eq!(audit[0].company_id, Some(w.company.to_string()));
 
     // The employee reads it in the inbox their tool shows.
@@ -221,14 +221,15 @@ async fn another_companys_conversations_are_refused_and_the_refusal_is_audited()
     let w = world().await;
     let ada = w.hire(w.company, "Ada").await;
     let bo = w.hire(w.other, "Bo").await;
-    let mine = w.says(ada, "For the manager").await;
+    w.says(ada, "For the owner").await;
     let theirs = w.says(bo, "Company secret").await;
     let manager = w.user("Mia", UserRole::Manager).await;
 
     let list = w.core.team_chat_list(&manager).await.unwrap();
     assert_eq!(list.companies.len(), 1);
     assert_eq!(list.companies[0].id, w.company);
-    assert_eq!(list.unread, 1, "nothing of the other company is counted");
+    assert_eq!(list.unread, 0, "the owner's unread messages are not theirs");
+    let mine = w.core.team_chat_post(&manager, ada, "Hi").await.unwrap();
     assert!(w.audited(AuditOutcome::Denied).await.is_empty());
 
     let denied = |r: Result<(), CoreError>| {
@@ -246,7 +247,7 @@ async fn another_companys_conversations_are_refused_and_the_refusal_is_audited()
     // Nor through a message id of the other conversation.
     for p in [Page::before(theirs.id, 5), Page::after(theirs.id, 5)] {
         let r = core.team_chat_page(&manager, ada, p).await;
-        assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+        assert!(r.is_err(), "{r:?}");
     }
     let r = core.team_chat_mark_read(&manager, ada, theirs.id).await;
     assert!(r.is_err());
@@ -325,4 +326,52 @@ async fn the_state_comes_from_the_run_and_a_cancelled_task_waits_for_nobody() {
         .await
         .unwrap();
     assert_eq!(w.row(ada).await.activity.presence, ChatPresence::Idle);
+}
+
+#[tokio::test]
+async fn an_admin_writes_as_themselves_and_never_as_the_owner() {
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let admin = w.user("Abe", UserRole::Admin).await;
+    let abe = Participant::Person(admin.human().unwrap().user_id().as_uuid());
+    let core = &w.core;
+    core.team_chat_post(&w.owner, ada, "Salaries are private")
+        .await
+        .unwrap();
+    let sent = core.team_chat_post(&admin, ada, "Hello Ada").await.unwrap();
+    assert_eq!(sent.author, abe);
+    let audit = w.audited(AuditOutcome::Allowed).await;
+    assert!(
+        audit
+            .iter()
+            .any(|a| a.details["from"] == json!(abe.key()) && a.details["body"] == "Hello Ada")
+    );
+
+    // Ada answers Abe: unread for Abe, not for the owner.
+    core.comms
+        .post(NewMessage::chat(sent.channel_id, ada.into(), "Hello Abe"))
+        .await
+        .unwrap();
+    let theirs = core
+        .team_chat_page(&admin, ada, Page::default())
+        .await
+        .unwrap();
+    let bodies: Vec<_> = theirs.messages.iter().map(|m| m.body.as_str()).collect();
+    assert_eq!(bodies, ["Hello Ada", "Hello Abe"]);
+    assert_eq!(core.team_chat_list(&admin).await.unwrap().unread, 1);
+    let owners = core
+        .team_chat_page(&w.owner, ada, Page::default())
+        .await
+        .unwrap();
+    assert_eq!(owners.messages.len(), 1);
+    assert_eq!(owners.messages[0].author, Participant::Owner);
+    assert_eq!(w.row(ada).await.unread, 0);
+
+    // Nor can they reach the owner's conversation around the list.
+    let direct = core
+        .comms
+        .list_messages(owners.channel_id.unwrap(), abe, Page::default());
+    assert!(direct.await.is_err());
+    let forged = NewMessage::chat(owners.channel_id.unwrap(), abe, "hi");
+    assert!(core.comms.post(forged).await.is_err());
 }

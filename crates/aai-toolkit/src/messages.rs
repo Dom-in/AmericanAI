@@ -591,6 +591,7 @@ impl Tool for MessageEscalate {
             Participant::Owner => "the owner".to_string(),
             Participant::Employee(id) => format!("your manager (employee {id})"),
             Participant::System => "the system".to_string(),
+            Participant::Person(_) => "a person".to_string(),
         };
         Ok(ToolOutput::text(format!(
             "Escalated to {to_text} (message {}). Continue with work that does not depend on the answer, or wait for a reply in your inbox.",

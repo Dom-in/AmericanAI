@@ -1,5 +1,5 @@
 /**
- * The owner's conversations with employees (aai-app team_chat.rs; src-tauri
+ * The signed-in person's own conversations with employees (aai-app team_chat.rs; src-tauri
  * commands/team_chat.rs). Needs a signed-in person; every message posted is
  * audited. A message never approves anything and never changes what an
  * employee may do. Same mirroring rules as `api.ts`.
@@ -13,7 +13,12 @@ export type MessageId = Uuid;
 export type ChannelId = Uuid;
 
 /** aai-comms `Participant`. */
-export type ChatParticipant = { type: "owner" } | { type: "system" } | { type: "employee"; id: EmployeeId };
+export type ChatParticipant =
+  | { type: "owner" }
+  | { type: "system" }
+  /** Another signed-in person, by user id. */
+  | { type: "person"; id: Uuid }
+  | { type: "employee"; id: EmployeeId };
 
 /** aai-comms `MessageKind`. */
 export type ChatMessageKind =

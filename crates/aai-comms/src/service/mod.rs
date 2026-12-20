@@ -229,7 +229,9 @@ impl CommsService {
             (Participant::Employee(e), ChannelKind::Task(task)) => {
                 self.ensure_in_task_company(channel, task, e).await
             }
-            (Participant::Employee(_), _) => self.ensure_member(channel.id, who).await,
+            (Participant::Employee(_) | Participant::Person(_), _) => {
+                self.ensure_member(channel.id, who).await
+            }
         }
     }
 
@@ -250,7 +252,9 @@ impl CommsService {
             (ChannelKind::Announcements, Participant::Employee(e)) => {
                 self.ensure_can_announce(channel, e).await
             }
-            (_, Participant::Employee(_)) => self.ensure_member(channel.id, who).await,
+            (_, Participant::Employee(_) | Participant::Person(_)) => {
+                self.ensure_member(channel.id, who).await
+            }
         }
     }
 

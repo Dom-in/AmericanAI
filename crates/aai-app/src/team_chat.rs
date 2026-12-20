@@ -4,14 +4,17 @@
 //!
 //! Every call is authorised as `employee.message` (a signed-in person, role
 //! and company scope); refusals are audited by the security service and
-//! every message posted is audited with its text, like an owner note.
+//! every message is audited with its text before it is stored.
+//!
+//! Everyone has conversations of their own. Only an owner writes as the
+//! owner; an admin or a manager writes as themselves, with their own unread
+//! counts, and sees nothing of the owner's conversations here.
 //!
 //! What an employee writes is untrusted text to show. What the owner writes
 //! is a message: it never approves a held call and never changes a grant,
 //! a budget or a pause. Those have their own commands and checks.
 
 use crate::AppCore;
-use crate::change_audit::ChangeRecord;
 use aai_comms::{
     CommsError, CommsEvent, DirectSummary, LastMessage, Message, NewMessage, Page, Participant,
 };
@@ -19,7 +22,7 @@ use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, Ru
 use aai_core::{CoreError, CoreResult, Event, EventKind};
 use aai_org::Employee;
 use aai_runtime::{AgentStatus, Run};
-use aai_security::{Action, Actor, Decision, Resource};
+use aai_security::{Action, Actor, Decision, Resource, Role};
 use aai_storage::sqlx;
 use serde::Serialize;
 use serde_json::json;
@@ -112,6 +115,17 @@ pub struct ChatPage {
     pub unread: u64,
 }
 
+/// Who `actor` is in a conversation: the owner only with the owner's role.
+fn speaker(actor: &Actor) -> CoreResult<Participant> {
+    let person = actor.human().ok_or_else(|| {
+        CoreError::PermissionDenied("only a signed-in person can use the chat".into())
+    })?;
+    Ok(match person.role() {
+        Role::Owner => Participant::Owner,
+        _ => Participant::Person(person.user_id().as_uuid()),
+    })
+}
+
 impl AppCore {
     async fn chat_employee(&self, actor: &Actor, id: EmployeeId) -> CoreResult<Employee> {
         let employee = self.org.get_employee(id).await?;
@@ -151,7 +165,7 @@ impl AppCore {
         }
         let mut directs: HashMap<EmployeeId, DirectSummary> = self
             .comms
-            .direct_summaries(Participant::Owner)
+            .direct_summaries(speaker(actor)?)
             .await?
             .into_iter()
             .filter_map(|d| Some((d.other.employee_id()?, d)))
@@ -267,6 +281,7 @@ impl AppCore {
         page: Page,
     ) -> CoreResult<ChatPage> {
         self.chat_employee(actor, employee).await?;
+        let me = speaker(actor)?;
         let mut out = ChatPage {
             employee_id: employee,
             channel_id: None,
@@ -275,31 +290,21 @@ impl AppCore {
             last_read_message_id: None,
             unread: 0,
         };
-        let Some(channel) = self
-            .comms
-            .find_direct_channel(Participant::Owner, employee.into())
-            .await?
-        else {
+        let Some(channel) = self.comms.find_direct_channel(me, employee.into()).await? else {
             return Ok(out);
         };
-        self.chat_cursor_in(channel.id, page.before.or(page.after))
+        self.chat_cursor_in(me, channel.id, page.before.or(page.after))
             .await?;
-        let got = self
-            .comms
-            .list_messages(channel.id, Participant::Owner, page)
-            .await?;
+        let got = self.comms.list_messages(channel.id, me, page).await?;
         out.channel_id = Some(channel.id);
         out.messages = got.messages;
         out.has_more = got.has_more;
         out.last_read_message_id = self
             .comms
-            .read_state(channel.id, Participant::Owner)
+            .read_state(channel.id, me)
             .await?
             .map(|s| s.last_read_message_id);
-        out.unread = self
-            .comms
-            .unread_count(channel.id, Participant::Owner)
-            .await?;
+        out.unread = self.comms.unread_count(channel.id, me).await?;
         Ok(out)
     }
 
@@ -307,13 +312,14 @@ impl AppCore {
     /// place. One whose message was deleted still works.
     async fn chat_cursor_in(
         &self,
+        me: Participant,
         channel: ChannelId,
         cursor: Option<MessageId>,
     ) -> CoreResult<()> {
         let Some(id) = cursor else {
             return Ok(());
         };
-        match self.comms.get_message(id, Participant::Owner).await {
+        match self.comms.get_message(id, me).await {
             Ok(m) if m.channel_id != channel => Err(CoreError::Invalid(
                 "that message belongs to another conversation".into(),
             )),
@@ -322,7 +328,8 @@ impl AppCore {
         }
     }
 
-    /// Write to an employee as the owner. Audited as `employee.message`.
+    /// Write to an employee as the signed-in person. Audited as
+    /// `employee.message`, before it is stored: without a record nothing is sent.
     pub async fn team_chat_post(
         &self,
         actor: &Actor,
@@ -339,26 +346,20 @@ impl AppCore {
         if body.trim().is_empty() {
             return Err(CoreError::Invalid("the message is empty".into()));
         }
-        let channel = self
-            .comms
-            .direct_channel(Participant::Owner, employee.into())
+        let me = speaker(actor)?;
+        let channel = self.comms.direct_channel(me, employee.into()).await?;
+        self.security
+            .require_and_record(
+                actor,
+                Action::EmployeeMessage,
+                &chat_resource(to.company_id, Some(employee)),
+                json!({ "channel_id": channel.id, "from": me.key(), "body": body.trim() }),
+            )
             .await?;
         let message = self
             .comms
-            .post(NewMessage::chat(channel.id, Participant::Owner, body))
+            .post(NewMessage::chat(channel.id, me, body))
             .await?;
-        self.record_change(
-            actor,
-            ChangeRecord::new(Action::EmployeeMessage.as_str(), "employee")
-                .id(employee)
-                .company(to.company_id)
-                .details(json!({
-                    "message_id": message.id,
-                    "channel_id": channel.id,
-                    "body": message.body,
-                })),
-        )
-        .await;
         Ok(message)
     }
 
@@ -371,7 +372,7 @@ impl AppCore {
         upto: MessageId,
     ) -> CoreResult<u64> {
         let to = self.chat_employee(actor, employee).await?;
-        let me = Participant::Owner;
+        let me = speaker(actor)?;
         let channel = self
             .comms
             .find_direct_channel(me, employee.into())
@@ -393,7 +394,7 @@ impl AppCore {
         Ok(unread)
     }
 
-    /// Announce changes in the owner's direct conversations on the bus,
+    /// Announce changes in people's direct conversations with employees on the bus,
     /// whoever wrote: this module or an employee's tool. Ids only.
     pub(crate) fn spawn_message_events(&self) {
         let mut rx = self.comms.subscribe();
@@ -438,10 +439,10 @@ impl AppCore {
         message: MessageId,
     ) -> CoreResult<()> {
         let members = self.comms.members(channel).await?;
-        let with_owner = members.iter().any(|m| m.participant == Participant::Owner);
+        let with_person = members.iter().any(|m| m.participant.is_human());
         let employee = members.iter().find_map(|m| m.participant.employee_id());
         let is_direct = self.comms.channel(channel).await?.kind == aai_comms::ChannelKind::Direct;
-        let (true, true, Some(employee)) = (with_owner, is_direct, employee) else {
+        let (true, true, Some(employee)) = (with_person, is_direct, employee) else {
             return Ok(());
         };
         let e = self.org.get_employee(employee).await?;
