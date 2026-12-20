@@ -4,6 +4,11 @@
 //! service and integration tests all construct one of these; none of them
 //! reach into subsystems' internals.
 
+// A test-profile build changes where secrets go and what the app may find;
+// it is for debug builds only and must never reach a release.
+#[cfg(all(feature = "test-profile", not(debug_assertions)))]
+compile_error!("test-profile is for debug builds only; a release must never contain it");
+
 pub mod activity;
 mod adapters;
 pub mod admin;

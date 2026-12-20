@@ -38,12 +38,17 @@ pub fn check(folder: Option<OsString>, real: &[PathBuf]) -> Result<TestProfile, 
     if !folder.is_absolute() {
         return Err("the test profile must be a full path".into());
     }
+    // A share, even \\localhost\C$, is another spelling of a local folder
+    // that the checks below cannot compare.
+    local_drive(&folder)?;
     if !folder.is_dir() {
         return Err("the test profile folder does not exist".into());
     }
     let real: Vec<PathBuf> = real.iter().map(|r| resolved(r)).collect::<Result<_, _>>()?;
     let refuse_real = |path: &Path| {
         let path = resolved(path)?;
+        // Also after links: one may lead to a share or a mapped network drive.
+        local_drive(&path)?;
         if real
             .iter()
             .any(|r| path.starts_with(r) || r.starts_with(&path))
@@ -61,6 +66,24 @@ pub fn check(folder: Option<OsString>, real: &[PathBuf]) -> Result<TestProfile, 
     refuse_real(&profile.data)?;
     refuse_real(&profile.browser)?;
     Ok(profile)
+}
+
+/// On Windows, only a path that starts with a drive letter, like `D:\`.
+fn local_drive(path: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        let on_a_drive = matches!(
+            path.components().next(),
+            Some(Component::Prefix(p))
+                if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+        );
+        if !on_a_drive {
+            return Err("the test profile must be on a local drive, like D:\\test".into());
+        }
+    }
+    let _ = path;
+    Ok(())
 }
 
 /// The real place of `path`, in one spelling. What does not exist yet is added
@@ -225,6 +248,25 @@ mod tests {
         }
         // A neighbour with a similar name is fine.
         assert!(ask(&t.make("Roaming/com.example.test"), &list).is_ok());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn shares_are_refused_even_when_they_are_this_computer() {
+        let t = Temp::new("shares");
+        let drive = t.0.to_string_lossy().chars().next().unwrap();
+        let rest = &t.0.to_string_lossy()[2..];
+        for share in [
+            format!(r"\\localhost\{drive}${rest}"),
+            format!(r"\\127.0.0.1\{drive}${rest}"),
+            format!(r"\\?\UNC\localhost\{drive}${rest}"),
+            r"\\server\share\folder".to_string(),
+        ] {
+            let refused = ask(Path::new(&share), &[]).unwrap_err();
+            assert!(refused.contains("local drive"), "{share}: {refused}");
+        }
+        // The same folder by its drive letter is fine.
+        assert!(ask(&t.0, &[]).is_ok());
     }
 
     #[test]
