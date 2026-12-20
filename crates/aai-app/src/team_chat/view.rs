@@ -13,7 +13,7 @@ use crate::views::RunSummary;
 use aai_comms::Participant;
 use aai_core::id::{EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreResult, RiskLevel};
-use aai_runtime::ModelRef;
+use aai_runtime::{AgentStatus, ModelRef};
 use aai_security::Actor;
 use aai_tasks::{TaskFilter, TaskStatus};
 use aai_tools::{ApprovalRequest, ApprovalStatus};
@@ -69,6 +69,8 @@ pub struct ReplyView {
     pub state: ReplyState,
     /// What it waits for, or why it stopped.
     pub reason: Option<String>,
+    /// While it waits: for what, as a code the screens put into words.
+    pub waits_for: Option<HoldCause>,
     /// The text so far, while an agent program writes it; more follows as
     /// [`super::ChatDelta`].
     pub draft: Option<String>,
@@ -225,7 +227,16 @@ impl AppCore {
             None if executing => (ReplyState::Working, None),
             None => (r.state, r.reason),
         };
+        let waits_for = match &r.run {
+            Some(run) if state == ReplyState::Waiting => match run.status {
+                AgentStatus::WaitingForApproval => Some(HoldCause::Approval),
+                AgentStatus::WaitingForResources => Some(HoldCause::NoModel),
+                _ => None,
+            },
+            _ => None,
+        };
         ReplyView {
+            waits_for,
             draft: self.chat.cli.draft(r.employee_id, &r.id),
             id: r.id,
             path: r.path,

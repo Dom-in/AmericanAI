@@ -3,7 +3,7 @@
  * All of it is recorded by the backend (`ChatPage.deliveries` and `.replies`); nothing is
  * guessed from what an employee wrote. No JSX; unit tested in `replies.test.ts`.
  */
-import type { ChatDelivery, ChatMessage, ChatPage, ChatReply, ChatReplyUsage } from "@/lib/api-chat";
+import type { ChatDelivery, ChatHoldCause, ChatMessage, ChatPage, ChatQueued, ChatReply, ChatReplyUsage } from "@/lib/api-chat";
 import type { RunSummary } from "@/lib/api";
 
 /** Pages come newest first; what a newer page says about a message or reply wins. */
@@ -30,6 +30,7 @@ export function joinDraft(draft: string, heard: string): string {
 
 export interface Held {
   needs: ChatDelivery["needs"];
+  cause: ChatHoldCause | null;
   reason: string | null;
 }
 
@@ -38,15 +39,47 @@ export function heldOf(deliveries: ReadonlyMap<string, ChatDelivery>): Held | nu
   const held = [...deliveries.values()].filter((d) => d.state === "held");
   if (held.length === 0) return null;
   const first = held.find((d) => d.needs !== null) ?? held[held.length - 1]!;
-  return { needs: first.needs, reason: first.reason };
+  return { needs: first.needs, cause: first.cause ?? null, reason: first.reason };
 }
 
-/** On its way but not read: said under the last message, when that is the owner's. */
-export function onItsWay(messages: readonly ChatMessage[], deliveries: ReadonlyMap<string, ChatDelivery>): ChatDelivery | null {
-  const last = messages[messages.length - 1];
-  if (last?.author.type !== "owner") return null;
-  const d = deliveries.get(last.id);
-  return d && (d.state === "waiting" || d.state === "next_step") ? d : null;
+/** The owner's messages nobody has read yet, by id: they can still be changed or removed. Only the newest page lists them. */
+export function queuedOf(pages: readonly ChatPage[] | undefined): Map<string, ChatQueued> {
+  return new Map((pages?.[0]?.queue ?? []).map((q) => [q.message_id, q]));
+}
+
+const CAUSES: ReadonlySet<string> = new Set<ChatHoldCause>([
+  "emergency_stop",
+  "paused",
+  "company_stopped",
+  "left",
+  "wakes_off",
+  "busy",
+  "company_limit",
+  "budget",
+  "usage_limit",
+  "no_model",
+  "approval",
+  "allow",
+  "sign_in",
+  "install",
+  "not_allowed",
+  "stopped_by_you",
+  "app_closed",
+  "failed",
+]);
+
+/**
+ * The plain-words text for why a message waits or is held. A code this screen does not know
+ * yet, or none (messages from before codes were kept), gets a general text; the app's own
+ * English reason is then shown beside it.
+ */
+export function causeKey(cause: string | null): { key: string; known: boolean } {
+  return cause !== null && CAUSES.has(cause) ? { key: `chat.cause.${cause}`, known: true } : { key: "chat.cause.other", known: false };
+}
+
+/** The answer still under way, writing or waiting, if there is one. */
+export function underWay(replies: readonly ChatReply[]): ChatReply | null {
+  return replies.findLast((r) => r.ended_at === null && (r.state === "working" || r.state === "waiting")) ?? null;
 }
 
 /** The newest answer, when it ended without a message and nothing was written since. */

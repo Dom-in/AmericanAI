@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueState, matchesAssignee, matchesScope, matchesText } from "./due";
+import { dueState, isChatAnswer, matchesAssignee, matchesScope, matchesText } from "./due";
 
 const now = new Date("2026-12-20T12:00:00Z");
 
@@ -40,5 +40,13 @@ describe("filters", () => {
     expect(matchesScope("cancelled", "finished")).toBe(true);
     expect(matchesScope("ready", "finished")).toBe(false);
     expect(matchesScope("ready", "all") && matchesScope("failed", "all")).toBe(true);
+  });
+});
+
+describe("isChatAnswer", () => {
+  it("knows the tasks made to answer a chat message", () => {
+    expect(isChatAnswer({ spec: { kind: "chat_reply" } })).toBe(true);
+    expect(isChatAnswer({ spec: { kind: null } })).toBe(false);
+    expect(isChatAnswer({ spec: { kind: "research" } })).toBe(false);
   });
 });

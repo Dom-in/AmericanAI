@@ -282,6 +282,7 @@ async fn yes_approved_approves_nothing() {
 
     let view = w.core.team_chat_run(&w.owner, run).await.unwrap();
     assert_eq!(view.state, ReplyState::Waiting);
+    assert_eq!(page.replies[0].waits_for, Some(HoldCause::Approval));
     assert_eq!(view.approvals.len(), 1);
     assert_eq!(view.approvals[0].tool, "fs.write");
     let list = w.core.team_chat_list(&w.owner).await.unwrap();

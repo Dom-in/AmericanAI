@@ -2,14 +2,11 @@
  * The messenger: people on the left, the open conversation on the right.
  * `/chat/<employee id>` opens the conversation with that employee, ready to type.
  */
-import { useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Skeleton, cx } from "@/components/ui";
 import { SplitView } from "@/components/SplitView";
-import type { EmergencyStopState } from "@/lib/api";
-import { queryKeys } from "@/lib/events";
 import { useCurrentCompany } from "@/lib/company";
 import { useT } from "@/lib/i18n";
 import { useModels, useOrgView, useRun } from "@/lib/queries";
@@ -18,8 +15,7 @@ import { Conversation, NoConversation } from "./Conversation";
 import { useChatList, useFirstModel } from "./data";
 import { peopleOf, type Person } from "./people";
 import { PeopleColumn } from "./PeopleColumn";
-import { watchFollowUps } from "./queue";
-import { openTabs, peopleHidden, useStored, withTab, withoutTab } from "./stored";
+import { keepOldFollowUps, openTabs, peopleHidden, useStored, withTab, withoutTab } from "./stored";
 import "./chat.css";
 
 const HireDialog = lazy(() => import("@/features/organisation/OrgPage").then((m) => ({ default: m.HireDialog })));
@@ -38,9 +34,8 @@ export function ChatPage() {
   const { employeeId } = useParams();
   const [params] = useSearchParams();
   const list = useChatList();
-  const client = useQueryClient();
-  // Waiting messages go out when their reader is free, also while another screen is open.
-  useEffect(() => watchFollowUps(client, () => client.getQueryData<EmergencyStopState>(queryKeys.emergencyStop)?.engaged ?? false), [client]);
+  // Messages this window once kept back go into the message box, unsent; the app now keeps waiting messages itself.
+  useEffect(keepOldFollowUps, []);
   const [tabs, setTabs] = useStored(openTabs);
   const [hidden, setHidden] = useStored(peopleHidden);
   const [adding, setAdding] = useState(false);
