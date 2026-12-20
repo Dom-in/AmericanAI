@@ -868,7 +868,7 @@ mod tests {
             .await
             .unwrap();
         assert!(!out.success());
-        let err = String::from_utf8_lossy(&out.stderr).to_lowercase();
+        let err = out.stderr.to_lowercase();
         if err.contains("cannot run ssh") || err.contains("not found") {
             return; // no ssh on this machine
         }
