@@ -8,11 +8,13 @@ import { queryKeys } from "@/lib/events";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { PACKAGE_STATUS, VERSION_STATE, permissionItems } from "@/lib/extensions";
 import { EarlierVersionsButton } from "@/features/skill-versions/EarlierVersions";
+import { SkillTestsButton } from "@/features/skill-versions/SkillTests";
 import { useCompanies, useSkillPackages } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { SkillAssignments } from "./SkillAssignments";
 import { SkillInstallDialog } from "./SkillInstallDialog";
 import { SkillProposalsPanel } from "./SkillProposalsPanel";
+import { isOfficialPackage } from "@/features/marketplace/skills/logic";
 import { SkillReviewDialog } from "./SkillReviewDialog";
 import "./extensions.css";
 import { useT } from "@/lib/i18n";
@@ -109,7 +111,7 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
     <Panel
       title={
         <>
-          {p.name} {p.first_party ? <Badge>{t("extensions.builtIn")}</Badge> : <Badge tone="warn">{t("extensions.fromPublisher", { publisher: p.publisher || t("extensions.unknownPublisher") })}</Badge>} <Status tone={status.tone}>{status.label}</Status>
+          {p.name} {p.first_party ? <Badge>{t("extensions.builtIn")}</Badge> : isOfficialPackage(p.id) ? <Badge tone="ok">{t("marketplace.provenance.official")}</Badge> : <Badge tone="warn">{t("extensions.fromPublisher", { publisher: p.publisher || t("extensions.unknownPublisher") })}</Badge>} <Status tone={status.tone}>{status.label}</Status>
         </>
       }
       flush
@@ -167,6 +169,8 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
                     <span className="faint">{t("extensions.namesTools", { tools: s.allowed_tools.join(", ") })}</span>
                   </>
                 )}
+                <br />
+                <SkillTestsButton packageId={p.id} skill={s.skill.name} />
               </span>
               <SkillAssignments packageId={p.id} name={s.skill.name} assignments={view.assignments.filter((a) => a.skill.name === s.skill.name)} names={names} />
             </li>

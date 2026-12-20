@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-suggested-work-set"
+description = "Enables the suggested_work_set command without any pre-configured scope."
+commands.allow = ["suggested_work_set"]
+
+[[permission]]
+identifier = "deny-suggested-work-set"
+description = "Denies the suggested_work_set command without any pre-configured scope."
+commands.deny = ["suggested_work_set"]

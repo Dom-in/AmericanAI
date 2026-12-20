@@ -179,6 +179,12 @@ mcp_set_tool_approval
 skill_review
 skill_versions
 skill_version_restore
+skill_tests
+skill_testers
+skill_test_save
+skill_test_delete
+skill_test_start
+skill_test_judge
 skill_stage
 skill_marketplace
 skill_suggested_sources
@@ -189,6 +195,10 @@ skill_source_refresh
 skill_market_add
 skill_market_remove_builtin
 skill_essentials_add
+skill_add_to
+skill_remove_from
+skill_placements
+skill_official_remove
 skill_approve
 skill_reject
 skill_uninstall
@@ -345,6 +355,8 @@ analysis_authorisation_get
 git_accounts_list
 github_connect
 github_access
+github_saved_access
+github_repositories
 github_disconnect
 github_open_page
 git_connect_repository
@@ -450,6 +462,14 @@ github_watches_list
 github_watch_create
 automation_run_options_set
 automation_ask_set
+# updates to Discord channels
+update_posts_list
+update_post_create
+update_post_update
+update_post_set_enabled
+update_post_remove
+update_post_test
+update_post_repository_private
 # skill proposals
 skill_proposals_list
 skill_proposal_get
@@ -471,6 +491,9 @@ assistant_review_company
 assistant_staff_proposals
 assistant_accept_staff_proposal
 assistant_reject_staff_proposal
+# suggested work
+suggested_work
+suggested_work_set
 # checkup
 checkup_run
 checkup_apply_fix
@@ -490,9 +513,12 @@ file_library_preview
 run_rewind_preview
 run_rewind
 run_rewinds
-# owner notes to a running employee
 context_meter
 context_compact
+# employees' questions to the owner
+questions_open
+question_answer
+# owner notes to a running employee
 note_send
 run_notes
 task_notes

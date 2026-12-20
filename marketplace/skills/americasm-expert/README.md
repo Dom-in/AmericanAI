@@ -1,4 +1,4 @@
-# AmericasM Expert (built-in skill)
+# AmericasM Expert
 
 Teaches an AI employee to work on AmericasM (Lua 5.4 API, natives, events,
 `resource.toml`, WebView2 NUI, server administration, FiveM migration) from the
@@ -15,18 +15,14 @@ time, so answers follow the current release.
 | Search and read the cache | `fs.search`, `fs.read`, `fs.write` (for `fetched.txt`) | file tools |
 | Work on Vonsek/AmericasM | git tools, `build.cargo` | the role's git and build grants |
 
-Network scope: `americasm.tech`, and `github.com` read-only. This is declared
-in the skill's `metadata.network-hosts` and `compatibility` and checked by the
-crate's tests.
+Hosts it expects to use: `americasm.tech`, and `github.com` read-only, as named
+in `metadata.network-hosts`.
 
 ## Known gaps
 
-- **Permissions are not enforced per skill.** The built-in package is approved
-  with no permissions, and a skill that lists `allowed-tools` the package was
-  not granted is refused at load time, so this skill declares no
-  `allowed-tools`. The tools come from the employee's role, and the host limit
-  is advisory: to enforce it, use the company or employee domain rules that
-  `web.fetch` applies (`http.fetch` has no per-host allowlist).
+- **The host list is not enforced for official skills.** It tells the owner what
+  to expect. The employee's own role, company and web rules decide what it can
+  reach. The skill declares no `allowed-tools`; the tools come from the role.
 - **No "download to file" tool.** `http.fetch` returns the body to the model
   (up to 1 MiB, no byte ranges) and `web.fetch` caps at 60,000 characters with
   no offset. Caching the 320 KB file therefore needs `shell.run`. Without it the

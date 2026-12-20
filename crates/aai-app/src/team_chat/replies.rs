@@ -459,17 +459,20 @@ impl AppCore {
             return Err(CoreError::Internal("a reply has no task".into()));
         };
         // A held action is decided with its own buttons, never by a message.
-        let undecided = match self.dispatcher.open_run(task).await? {
-            Some(run) if run.status == AgentStatus::WaitingForApproval => {
-                !self.dispatcher.approval_decided(&run).await?
-            }
-            _ => false,
+        // Nor is a question answered by one: its card sends the answer.
+        let (undecided, asks) = match self.dispatcher.open_run(task).await? {
+            Some(run) if run.status == AgentStatus::WaitingForApproval => (
+                !self.dispatcher.approval_decided(&run).await?,
+                crate::questions::waits_for_answer(&run),
+            ),
+            _ => (false, false),
         };
-        let why = undecided.then(|| {
-            Why::new(
+        let why = undecided.then(|| match asks {
+            true => Why::new(HoldCause::Question, "answer the question first"),
+            false => Why::new(
                 HoldCause::Approval,
                 "an action waits for your decision first",
-            )
+            ),
         });
         self.chat_hand_over(&waiting, task, Some(&reply.id), why.as_ref())
             .await?;
@@ -678,7 +681,7 @@ impl AppCore {
 
     /// The emergency stop is on: nothing that has not been read goes out by
     /// itself any more, also not when the stop is released.
-    pub(crate) async fn chat_hold_everything(&self) {
+    pub(crate) async fn chat_hold_everything(&self) -> bool {
         let held = async {
             let store = self.chat_store();
             for task in store.tasks_with_unread().await? {
@@ -689,9 +692,15 @@ impl AppCore {
         }
         .await;
         match held {
-            Ok(employees) => employees.into_iter().for_each(|e| self.chat_changed(e)),
+            Ok(employees) => {
+                employees.into_iter().for_each(|e| self.chat_changed(e));
+                true
+            }
             // The stop itself is in force: nothing can start either way.
-            Err(e) => tracing::error!(error = %e, "unsent messages could not be put on hold"),
+            Err(e) => {
+                tracing::error!(error = %e, "unsent messages could not be put on hold");
+                false
+            }
         }
     }
 

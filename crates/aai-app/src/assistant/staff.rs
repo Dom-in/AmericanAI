@@ -6,13 +6,14 @@
 //! accepting person. What happened is recorded on the proposal with
 //! `record_staff_outcome`, failures included: there is no silent success.
 
-use crate::AppCore;
-use aai_assistant::{StaffAction, StaffProposal, StaffProposalId};
+use crate::{AppCore, Readable};
+use aai_assistant::{StaffAction, StaffFilter, StaffProposal, StaffProposalId};
 use aai_automation::{Schedule, ScheduleSpec};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_org::{Approver, CompanyPatch, EmployeePatch, RecruitmentDecision, RecruitmentRequest};
 use aai_security::{Action, Actor, Resource};
+use aai_tasks::{NewTask, ProjectStatus, TaskStatus};
 use serde_json::json;
 
 /// What the owner chose in the accept dialog.
@@ -26,6 +27,31 @@ pub struct AcceptChoices {
 }
 
 impl AppCore {
+    /// The staff proposals `actor` may see, newest first: of the company the
+    /// filter names, which they must be allowed to view, or else of every
+    /// company they may view. Every proposal belongs to a company.
+    pub async fn assistant_staff_proposals(
+        &self,
+        actor: &Actor,
+        filter: StaffFilter,
+    ) -> CoreResult<Vec<StaffProposal>> {
+        if let Some(company) = filter.company {
+            return self
+                .reading(actor, Readable::Company(company))
+                .await?
+                .assistant
+                .staff_proposals(filter)
+                .await;
+        }
+        let companies: Vec<CompanyId> = self
+            .companies_for(actor)
+            .await?
+            .iter()
+            .map(|c| c.id)
+            .collect();
+        self.assistant.staff_proposals_of(filter, &companies).await
+    }
+
     /// Accept a staff proposal and carry it out. Returns the proposal with
     /// its recorded outcome (`apply_result` / `apply_note`). A refused or
     /// stale draft is an error and stays pending; a failure while applying
@@ -166,6 +192,49 @@ impl AppCore {
                     choices,
                 )
                 .await
+            }
+            StaffAction::AddTask {
+                company_id,
+                employee_id,
+                employee_name,
+                after_task_id,
+                after_task_title,
+                title,
+                description,
+            } => {
+                self.security
+                    .require_and_record(
+                        actor,
+                        Action::TaskCreate,
+                        &Resource::Task {
+                            company: *company_id,
+                            task: None,
+                        },
+                        json!({ "title": title, "suggested_by": employee_id, "via": "staff_proposal" }),
+                    )
+                    .await?;
+                let mut new = NewTask::new(*company_id, title.clone());
+                // Backlog: no scheduler or timer picks it up; the owner starts it.
+                new.status = Some(TaskStatus::Backlog);
+                new.assignee = Some(*employee_id);
+                new.description = format!(
+                    "{description}\n\n---\nSuggested by {employee_name} after finishing \"{after_task_title}\"."
+                );
+                // In the finished task's project, unless that project ended.
+                if let Some(id) = self.tasks.get_task(*after_task_id).await?.project {
+                    let project = self.tasks.get_project(id).await?;
+                    if !matches!(
+                        project.status,
+                        ProjectStatus::Completed | ProjectStatus::Cancelled
+                    ) {
+                        new.project = Some(id);
+                    }
+                }
+                let task = self.owner_tasks().create_task(new).await?;
+                Ok(format!(
+                    "The task \"{}\" was added to the backlog, not started",
+                    task.title
+                ))
             }
         }
     }

@@ -5,7 +5,7 @@ import type { SkillPermissions } from "@/lib/api-extensions";
 import type { MarketItem, Marketplace, TrustState } from "./api";
 
 /** Category ids in display order (aai-skills market.rs `CATEGORIES`), then "other". */
-export const SKILL_CATEGORIES = ["productivity", "documents", "design", "research", "data-analytics", "automation", "coding", "other"] as const;
+export const SKILL_CATEGORIES = ["productivity", "documents", "design", "research", "data-analytics", "automation", "coding", "marketing-sales", "support", "business-admin", "education", "community", "other"] as const;
 
 /** Item id the Essentials pack uses in the URL. */
 export const ESSENTIALS_ID = "essentials";
@@ -33,9 +33,19 @@ export function byCategory(items: readonly MarketItem[]): { category: string; it
   })).filter((g) => g.items.length > 0);
 }
 
-/** The shell's badge. Official only for built-ins; anything claiming the name otherwise is unverified. */
+/** Downloaded from this project and checked against the list inside the app. */
+export function isOfficialDownload(item: MarketItem): boolean {
+  return item.official && item.origin.kind === "official";
+}
+
+/** Ids only the app itself can give a package (aai-skills official.rs). */
+export function isOfficialPackage(packageId: string): boolean {
+  return packageId.startsWith("americanai.");
+}
+
+/** The shell's badge. Official is never a source's to claim; anything claiming the name otherwise is unverified. */
 export function provenanceOf(item: MarketItem): Provenance {
-  if (item.official && item.origin.kind === "built_in" && !item.impersonation) return "official";
+  if (item.official && item.origin.kind !== "source" && !item.impersonation) return "official";
   if (item.impersonation) return "unverified";
   return item.trust.state === "trusted" ? "community" : "unverified";
 }

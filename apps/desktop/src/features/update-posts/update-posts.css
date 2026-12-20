@@ -1,0 +1,22 @@
+/* Updates to Discord channels. Tokens only. */
+
+.update-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin: 0;
+}
+.update-how {
+  margin: 0;
+  padding-left: var(--s5);
+  list-style: disc;
+}
+.update-how li + li {
+  margin-top: var(--s1);
+}
+.update-recent {
+  margin-top: var(--s2);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}

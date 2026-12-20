@@ -510,8 +510,9 @@ pub fn emergency_stop(app: &AppHandle) {
             let state = app.state::<AppState>();
             system::engage_stop(&state, "engaged from the tray menu").await
         };
-        if let Err(e) = result {
-            report(&app, e);
+        // The window says that the stop is not saved yet (it reads the state).
+        if !result.saved {
+            show_window(&app);
         }
         app.state::<Lifecycle>().changed.notify_one();
     });

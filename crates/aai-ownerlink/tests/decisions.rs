@@ -309,3 +309,88 @@ async fn untrusted_text_is_plain_redacted_and_capped() {
     assert!(!text.contains(&"a".repeat(36)), "secret redacted: {text}");
     assert!(text.chars().count() <= text::MAX_MESSAGE_CHARS);
 }
+
+fn stops(h: &Harness) -> usize {
+    h.rec.stops.lock().unwrap().len()
+}
+
+async fn sql(h: &Harness, statement: &'static str) {
+    sqlx::query(statement).execute(h.db.pool()).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_answer_to_stop_says_when_it_was_not_saved() {
+    let h = Harness::paired(test_config()).await;
+    h.rec
+        .stop_unsaved
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    h.fake.text(OWNER, "/stop", true);
+    h.link.poll_once().await.unwrap();
+    h.link.flush_outbox().await.unwrap();
+    assert_eq!(last_sent(&h)["text"], text::STOPPED_NOT_SAVED_TEXT);
+}
+
+#[tokio::test]
+async fn stop_works_and_is_answered_once_when_nothing_can_be_written() {
+    let h = Harness::paired(test_config()).await;
+    h.rec
+        .stop_unsaved
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    // An expired pairing code is cleared when a text is read; that write
+    // must not come before the stop either.
+    h.link.begin_pairing(&h.owner).await.unwrap();
+    h.clock.advance_secs(24 * 3600);
+    for statement in [
+        "CREATE TRIGGER no_outbox BEFORE INSERT ON owner_link_outbox BEGIN SELECT RAISE(FAIL, 'full'); END",
+        "CREATE TRIGGER no_channel BEFORE UPDATE ON owner_link_channels BEGIN SELECT RAISE(FAIL, 'full'); END",
+    ] {
+        sql(&h, statement).await;
+    }
+    let before = h.fake.sent().len();
+    // This one fails (its answer cannot be queued) and must not hold up the stop.
+    h.fake.text(OWNER, "hello", true);
+    h.fake.text(OWNER, "/stop", true);
+
+    // The message cannot be confirmed, so it is read again: no second stop
+    // and no second answer.
+    for _ in 0..3 {
+        assert!(h.link.poll_once().await.is_err());
+        assert_eq!(stops(&h), 1);
+        assert_eq!(h.fake.sent().len(), before + 1);
+        assert_eq!(last_sent(&h)["text"], text::STOPPED_NOT_SAVED_TEXT);
+    }
+
+    sql(&h, "DROP TRIGGER no_outbox").await;
+    sql(&h, "DROP TRIGGER no_channel").await;
+    h.link.poll_once().await.unwrap();
+    assert_eq!(stops(&h), 1);
+    // The next "/stop" is a new one.
+    h.fake.text(OWNER, "/stop", true);
+    h.link.poll_once().await.unwrap();
+    assert_eq!(stops(&h), 2);
+}
+
+#[tokio::test]
+async fn stop_is_read_while_the_queue_cannot_be_written() {
+    let h = Harness::paired(test_config()).await;
+    h.link
+        .notify(&approval("ap-9", RiskLevel::Low, false))
+        .await
+        .unwrap();
+    sql(
+        &h,
+        "CREATE TRIGGER no_tokens BEFORE INSERT ON owner_link_tokens BEGIN SELECT RAISE(FAIL, 'full'); END",
+    )
+    .await;
+    assert!(h.link.flush_outbox().await.is_err());
+    h.fake.text(OWNER, "/stop", true);
+    let runner = spawn(h.link.clone());
+    for _ in 0..500 {
+        if stops(&h) == 1 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    runner.shutdown().await;
+    assert_eq!(stops(&h), 1);
+}

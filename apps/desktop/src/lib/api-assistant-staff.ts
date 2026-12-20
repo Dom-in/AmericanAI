@@ -65,11 +65,13 @@ export type StaffAction =
   | { type: "hire_employee"; company_id: CompanyId; name: string; title: string; role_kind: RoleKind; description: string; manager_id: EmployeeId | null }
   | { type: "change_instructions"; company_id: CompanyId; employee_id: EmployeeId; employee_name: string; current_description: string; new_description: string }
   | { type: "add_automation"; company_id: CompanyId; employee_id: EmployeeId | null; name: string; schedule: string; task_title: string; task_description: string }
-  | { type: "raise_budget"; company_id: CompanyId; current_monthly_usd: number | null; new_monthly_usd: number };
+  | { type: "raise_budget"; company_id: CompanyId; current_monthly_usd: number | null; new_monthly_usd: number }
+  /** A follow-up task an employee suggested; see `api-suggested-work.ts`. */
+  | { type: "add_task"; company_id: CompanyId; employee_id: EmployeeId; employee_name: string; after_task_id: Uuid; after_task_title: string; title: string; description: string };
 
 export type StaffProposalKind = StaffAction["type"];
 export type StaffProposalStatus = "pending" | "accepted" | "rejected" | "expired";
-export type StaffDrafter = "assistant" | "owner" | "system";
+export type StaffDrafter = "assistant" | "owner" | "system" | "employee";
 export type ApplyResult = "applied" | "failed";
 
 /** `StaffProposal`. */

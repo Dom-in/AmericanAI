@@ -1,6 +1,7 @@
 /** What a connected token reaches and may do, with the way to fix what is missing. */
 import { Status, type Tone } from "@/components/ui";
 import type { AccountAccess, RightState, TokenRight } from "@/lib/api-github-account";
+import { formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
 const SHOWN = 6;
@@ -18,6 +19,7 @@ export function AccessReport({ access }: { access: AccountAccess }) {
   const state = (right: TokenRight, s: RightState) => (s === "missing" ? t(`githubAccount.fix.${right}`) : t(`githubAccount.state.${s}`));
   return (
     <div className="gh-report">
+      <p className="field-hint">{t("githubAccount.checkedAt", { date: formatDateTime(access.checked_at) })}</p>
       <section>
         <h3>{t("githubAccount.reach")}</h3>
         {names.length === 0 ? (

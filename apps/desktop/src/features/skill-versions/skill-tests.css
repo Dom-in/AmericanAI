@@ -1,0 +1,53 @@
+/* Saved tests of a skill and their tries. */
+
+.skill-tests,
+.skill-test-runs {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skill-tests {
+  margin-top: var(--s4);
+}
+.skill-tests > li {
+  display: grid;
+  gap: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border-subtle);
+}
+.skill-test-runs {
+  gap: var(--s2);
+  padding-left: var(--s3);
+  border-left: 1px solid var(--border-subtle);
+}
+.skill-test-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.skill-test-head .row-actions {
+  flex: none;
+}
+.skill-tests p {
+  margin: 0;
+}
+.skill-test-input,
+.skill-test-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.skill-test-input {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.skill-test-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}

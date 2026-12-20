@@ -44,6 +44,8 @@ pub(crate) struct StageOptions {
     pub expect: Option<(String, String)>,
     /// SHA-256 an index promised for the archive file.
     pub archive_sha256: Option<String>,
+    /// An official marketplace skill. Only `service/official.rs` sets this.
+    pub official: Option<super::official::OfficialPackage>,
 }
 
 fn remove_dir_if_present(dir: &Path) -> SkillResult<()> {

@@ -143,6 +143,30 @@ pub fn parse_external_checks(json: &Value) -> CiResult<Vec<CheckInfo>> {
     Ok(out)
 }
 
+/// The latest commit status of each context, from the combined status.
+/// GitHub's `state` over all of them is not used: it is `pending` when there
+/// are none.
+pub fn parse_statuses(json: &Value) -> CiResult<Vec<CheckInfo>> {
+    array(json, "statuses")?
+        .iter()
+        .map(|s| {
+            let (status, conclusion) = match str_field(s, "state")?.as_str() {
+                "pending" => ("pending", None),
+                "success" => ("completed", Some("success")),
+                // `failure` and `error`
+                _ => ("completed", Some("failure")),
+            };
+            Ok(CheckInfo {
+                name: str_field(s, "context")?,
+                app: "commit status".into(),
+                status: status.into(),
+                conclusion: conclusion.map(str::to_string),
+                title: s["description"].as_str().map(str::to_string),
+            })
+        })
+        .collect()
+}
+
 pub fn parse_jobs(json: &Value) -> CiResult<Vec<JobInfo>> {
     array(json, "jobs")?
         .iter()

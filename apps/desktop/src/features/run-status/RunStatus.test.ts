@@ -75,6 +75,14 @@ describe("RunStatusView", () => {
   });
 });
 
+it("sends a question to where it is answered, without talking of an approval", () => {
+  const out = html({ phase: "waiting", reason: "approval", blocked_by: "approval", keep_going: null, approval_id: "question:q1" });
+  expect(out).toContain("Ada has a question for you");
+  expect(out).toContain('href="/questions"');
+  expect(out).not.toMatch(/approve|reject|\/reviews/i);
+  expect(html({ phase: "waiting", reason: "approval", blocked_by: "approval", keep_going: null, approval_id: "a1" })).toContain('href="/reviews"');
+});
+
 describe("RunStatus", () => {
   const mounted = (line: Partial<RunStatusLine>, showFinished: boolean) => {
     const client = new QueryClient();

@@ -21,7 +21,7 @@ const VERBS: readonly (readonly [RegExp, string])[] = [
   [/^(web_fetch|http_|browser)/, "web"],
   [/^git/, "git"],
   [/^(task_|employee_assign)/, "task"],
-  [/^message_/, "message"],
+  [/^(message_|owner_ask)/, "message"],
   [/^memory_/, "memory"],
   [/^(record_progress|plan_|report_)/, "note"],
 ];

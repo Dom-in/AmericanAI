@@ -334,7 +334,7 @@ export interface SyncRun {
 
 // ---- aai-ciwatch ----------------------------------------------------------------
 
-export type CiState = "unknown" | "none" | "pending" | "passed" | "failed" | "cancelled" | "infrastructure" | "action_required";
+export type CiState = "unknown" | "none" | "pending" | "passed" | "failed" | "cancelled" | "infrastructure" | "action_required" | "partly_read";
 
 export interface FlakyRecord {
   head_sha: string;
