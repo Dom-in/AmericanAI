@@ -25,6 +25,7 @@ fn action_list_is_complete_and_every_action_has_exactly_one_row() {
             | TaskUpdate
             | TaskCancel
             | TaskDelete
+            | RunView
             | RunRewind
             | FilesRestore
             | RunNote

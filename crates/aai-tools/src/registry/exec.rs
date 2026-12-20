@@ -13,6 +13,11 @@ use aai_core::{Event, EventKind, RiskLevel};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+/// In the `AgentBlocked` event and the result of a held call: whether the
+/// destructive-command guard held it. The text on the card is for people;
+/// this is what code looks at.
+pub const HELD_BY_GUARD: &str = "held_by_guard";
+
 /// A call to hold for a person's decision.
 pub(super) struct Held<'d> {
     pub descriptor: &'d ToolDescriptor,
@@ -20,6 +25,8 @@ pub(super) struct Held<'d> {
     pub risk: RiskLevel,
     /// Why no grant covered it (from the grant check), for the approval card.
     pub note: Option<String>,
+    /// Held by the destructive-command guard, whatever the policy says.
+    pub destructive: bool,
 }
 
 impl ToolRegistry {
@@ -139,6 +146,7 @@ impl ToolRegistry {
             assessment,
             risk,
             note,
+            destructive,
         } = held;
         let ctx = attempt.ctx;
         let existing = match self
@@ -209,6 +217,7 @@ impl ToolRegistry {
                     "task_id": ctx.task_id,
                     "company_id": ctx.company_id,
                     "grant_note": note,
+                    HELD_BY_GUARD: destructive,
                 }),
             ));
         }
@@ -225,6 +234,7 @@ impl ToolRegistry {
             "risk": risk,
             "summary": request.summary,
             "grant_note": note,
+            HELD_BY_GUARD: destructive,
         });
         result
     }

@@ -42,7 +42,7 @@ async fn a_quota_error_mid_run_hands_over_and_does_not_repeat_finished_tool_call
     let view = w.core.task_view(task).await.unwrap();
     assert_eq!(view.runs.len(), 1, "the same run continued");
     assert_eq!(view.runs[0].status, AgentStatus::Completed);
-    let detail = w.core.run_detail(view.runs[0].id).await.unwrap();
+    let detail = w.core.run_detail(&w.owner, view.runs[0].id).await.unwrap();
     assert!(
         detail.handovers.iter().any(|h| matches!(
             &h.reason,

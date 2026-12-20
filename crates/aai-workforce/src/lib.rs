@@ -6,7 +6,7 @@
 //! over the registry assembled by [`register_workforce_tools`].
 
 mod automation;
-mod blocks;
+pub mod blocks;
 mod bridge_backend;
 mod bridge_models;
 mod bridge_stop;

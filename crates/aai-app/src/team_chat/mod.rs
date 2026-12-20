@@ -17,14 +17,16 @@
 //! a budget or a pause. Those have their own commands and checks.
 
 mod cli;
+mod context;
 mod replies;
 mod store;
 mod view;
 
 pub use cli::ChatDelta;
+pub(crate) use context::ChatPreparer;
 pub use replies::CHAT_REPLY_KIND;
 pub(crate) use replies::ChatState;
-pub use store::{ChatNeed, ReplyPath, ReplyState};
+pub use store::{ChatNeed, ReplyPath, ReplyState, ReplyUsage};
 pub use view::{
     ChatRunView, DelegatedView, DeliveryView, HeldAction, MessageDelivery, PlanView, ReplyView,
     ToolCount,

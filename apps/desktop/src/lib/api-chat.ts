@@ -179,6 +179,21 @@ export interface ChatDelivery {
 /** aai-app `ReplyState`, from the state of the run, never from its words. */
 export type ChatReplyState = "working" | "waiting" | "done" | "stopped";
 
+/** aai-app `ReplyUsage`. */
+export interface ChatReplyUsage {
+  agent_id: string;
+  /** `null`: not reported. */
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
+  /** The program's own estimate at API list prices, not a bill. */
+  api_list_price_usd: number | null;
+  duration_ms: number;
+  /** Always false: the app's token and money limits do not include it. Say so beside it. */
+  counted_in_limits: boolean;
+}
+
 /** aai-app `ReplyView`. */
 export interface ChatReply {
   id: string;
@@ -198,6 +213,8 @@ export interface ChatReply {
   /** Model turns taken. */
   steps: number;
   tools: { tool: string; calls: number; not_succeeded: number }[];
+  /** `cli` only, as the program reported it; show it apart from billed spend. */
+  usage: ChatReplyUsage | null;
   started_at: IsoDateTime;
   ended_at: IsoDateTime | null;
 }

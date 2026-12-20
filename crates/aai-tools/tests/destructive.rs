@@ -138,6 +138,7 @@ async fn a_destructive_command_asks_even_when_everything_is_allowed() {
         assert_eq!(r.status, ToolStatus::ApprovalPending, "{cmd}: {r:?}");
         let note = r.data["grant_note"].as_str().unwrap_or_default();
         assert!(note.contains("Destructive action"), "{cmd}: {note}");
+        assert_eq!(r.data[aai_tools::HELD_BY_GUARD], true, "{cmd}");
         assert!(note.contains("standing approvals do not apply"), "{cmd}");
         assert!(
             r.data["summary"]

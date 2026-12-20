@@ -4,7 +4,7 @@
 //! itself, and no share of work done is computed.
 
 use super::replies::state_of_run;
-use super::store::{ChatNeed, Delivery, DeliveryRow, ReplyPath, ReplyRow, ReplyState};
+use super::store::{ChatNeed, Delivery, DeliveryRow, ReplyPath, ReplyRow, ReplyState, ReplyUsage};
 use crate::AppCore;
 use crate::run_wall::{WallCall, call_target};
 use crate::views::RunSummary;
@@ -74,6 +74,9 @@ pub struct ReplyView {
     /// Model turns taken.
     pub steps: u32,
     pub tools: Vec<ToolCount>,
+    /// For an agent program's answer, as it reported it. Engine runs have
+    /// their own trace.
+    pub usage: Option<ReplyUsage>,
     pub started_at: DateTime<Utc>,
     pub ended_at: Option<DateTime<Utc>>,
 }
@@ -234,6 +237,7 @@ impl AppCore {
                     not_succeeded,
                 })
                 .collect(),
+            usage: r.usage,
             started_at: r.started_at,
             ended_at: r.ended_at,
         }
@@ -244,7 +248,7 @@ impl AppCore {
         let store = self.engine.store();
         let record = store.get(run).await?;
         self.chat_employee(actor, record.employee_id).await?;
-        let summary = self.run_detail(run).await?.run;
+        let summary = self.run_detail(actor, run).await?.run;
         let calls = store
             .executions(run)
             .await?

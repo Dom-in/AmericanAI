@@ -164,7 +164,8 @@ impl AppCore {
     }
 
     /// The notes a run read and those still waiting that it may take.
-    pub async fn run_notes(&self, run_id: RunId) -> CoreResult<Vec<NoteView>> {
+    pub async fn run_notes(&self, actor: &Actor, run_id: RunId) -> CoreResult<Vec<NoteView>> {
+        self.require_run_view(actor, run_id).await?;
         let store = self.engine.store();
         let run = store.get(run_id).await?;
         let mut out = Vec::new();
@@ -184,7 +185,8 @@ impl AppCore {
     }
 
     /// Every note of a task, oldest first.
-    pub async fn task_notes(&self, task_id: TaskId) -> CoreResult<Vec<NoteView>> {
+    pub async fn task_notes(&self, actor: &Actor, task_id: TaskId) -> CoreResult<Vec<NoteView>> {
+        self.require_task_view(actor, task_id).await?;
         Ok(self
             .engine
             .store()
