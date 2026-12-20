@@ -22,7 +22,7 @@ export default {
   "why.not": "Begärs inte: inställningar, hemligheter och ändringar i GitHubs egna arbetsflödesfiler.",
   step2: "2. Klistra in den här",
   token: "Token",
-  tokenHint: "Kontrolleras mot GitHub och sparas sedan i Windows Autentiseringshanteraren. Den visas aldrig igen.",
+  tokenHint: "Kontrolleras med GitHub och sparas sedan i datorns skyddade lösenordslager. Den visas aldrig igen.",
   submit: "Anslut",
   failed: "Det gick inte att ansluta GitHub",
   "refused.empty": "Klistra in token från GitHub först.",

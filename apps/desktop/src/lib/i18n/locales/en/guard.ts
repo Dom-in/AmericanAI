@@ -1,7 +1,7 @@
 export default {
   title: "Destructive-command guard",
   alwaysOn: "Always on",
-  body: "These commands always wait for your one-time approval, under every approval policy. Standing and run grants never apply to them, and the guard cannot be turned off.",
+  body: "These commands always wait for your one-time approval, whatever else you have allowed. \"Always allow\" never covers them, and this protection cannot be turned off.",
   loadFailed: "Could not load the guard",
   coversTitle: "What it always asks about",
   "kind.recursive_delete": "Deletes a folder and everything in it",

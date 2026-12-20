@@ -12,7 +12,7 @@ export default {
   noFailures: "bez niepowodzeń",
   inputTokens: "Tokeny wejściowe",
   outputTokens: "Tokeny wyjściowe",
-  asReported: "według danych dostawców",
+  asReported: "według danych usług AI",
   knownCost: "Znany koszt",
   acrossPriced: {"one": "z {count} wycenionego żądania", "few": "z {count} wycenionych żądań", "many": "z {count} wycenionych żądań", "other": "z {count} wycenionego żądania"},
   unknownCostRequests: "Żądania o nieznanym koszcie",
@@ -43,5 +43,5 @@ export default {
   usagePerPeriod: "Użycie w okresach",
   tokensIn: "Tokeny we",
   tokensOut: "Tokeny wy",
-  unknownCostNote: {"one": "{count} udane żądanie użyło modelu bez zapisanego cennika lub dostawca nie podał liczby tokenów. Jego koszt jest nieznany, więc rzeczywista suma jest wyższa niż znany koszt. Ustaw ceny modelu w Modelach AI, aby wyceniać przyszłe żądania.", "few": "{count} udane żądania użyły modelu bez zapisanego cennika lub dostawca nie podał liczby tokenów. Ich koszt jest nieznany, więc rzeczywista suma jest wyższa niż znany koszt. Ustaw ceny modelu w Modelach AI, aby wyceniać przyszłe żądania.", "many": "{count} udanych żądań użyło modelu bez zapisanego cennika lub dostawca nie podał liczby tokenów. Ich koszt jest nieznany, więc rzeczywista suma jest wyższa niż znany koszt. Ustaw ceny modelu w Modelach AI, aby wyceniać przyszłe żądania.", "other": "{count} udanego żądania użyto z modelem bez zapisanego cennika lub dostawca nie podał liczby tokenów. Koszt jest nieznany, więc rzeczywista suma jest wyższa niż znany koszt. Ustaw ceny modelu w Modelach AI, aby wyceniać przyszłe żądania."},
+  unknownCostNote: {"one": "{count} udane zapytanie ma nieznany koszt: model nie ma zapisanej ceny albo usługa AI nie podała liczby tokenów. Rzeczywista suma jest wyższa niż znany koszt. Ustaw ceny w Modelach AI, aby liczyć przyszłe zapytania.", "few": "{count} udane zapytania mają nieznany koszt: model nie ma zapisanej ceny albo usługa AI nie podała liczby tokenów. Rzeczywista suma jest wyższa niż znany koszt. Ustaw ceny w Modelach AI, aby liczyć przyszłe zapytania.", "many": "{count} udanych zapytań ma nieznany koszt: model nie ma zapisanej ceny albo usługa AI nie podała liczby tokenów. Rzeczywista suma jest wyższa niż znany koszt. Ustaw ceny w Modelach AI, aby liczyć przyszłe zapytania.", "other": "{count} udanego zapytania ma nieznany koszt: model nie ma zapisanej ceny albo usługa AI nie podała liczby tokenów. Rzeczywista suma jest wyższa niż znany koszt. Ustaw ceny w Modelach AI, aby liczyć przyszłe zapytania."},
 };

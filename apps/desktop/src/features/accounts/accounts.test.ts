@@ -90,7 +90,7 @@ describe("AccountItem", () => {
       const id = /aria-describedby="([^"]+)"/.exec(html)?.[1];
       expect(id).toBeTruthy();
       expect(html).toContain(`id="${id}"`);
-      expect(html).toContain("May or may not be billed by the provider");
+      expect(html).toContain("This AI service may or may not charge for it");
     }
   });
 
@@ -108,7 +108,7 @@ describe("AccountItem", () => {
 
   it("keeps every setting and action under Details", () => {
     const html = item(account("degraded", { monthly_limit_usd: 25, default_model: "llama", account_group: "Team" }), CLOUD, true);
-    for (const text of ["API key stored", "https://api.groq.example/v1", "llama", "Team", "Clear error and cooldown", "Change", "Remove account", CLOUD.notes]) expect(html).toContain(text);
+    for (const text of ["API key stored", "https://api.groq.example/v1", "llama", "Team", "Clear the error and use it again", "Change", "Remove account", CLOUD.notes]) expect(html).toContain(text);
     expect(html).toContain("25");
   });
 });

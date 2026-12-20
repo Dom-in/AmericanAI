@@ -3,7 +3,7 @@ export default {
   review: "Sprawdź umiejętność",
   reviewTitle: "Sprawdź umiejętność, zanim zostanie użyta",
   later: "Zdecyduję później",
-  wasRejected: "Umiejętność z tego przebiegu została przez ciebie odrzucona.",
+  wasRejected: "Umiejętność z tej pracy została przez ciebie odrzucona.",
   ready: "Umiejętność {skill} jest gotowa do użycia.",
   scheduleTitle: "Uruchamiaj tę umiejętność według planu",
   scheduleIntro: "Za każdym razem jeden pracownik dostaje nowe zadanie i wykonuje je zgodnie z umiejętnością „{skill}”.",
