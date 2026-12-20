@@ -63,8 +63,5 @@ pub async fn agent_model_fit(
     company_id: CompanyId,
 ) -> ApiResult<Vec<HireModelOption>> {
     let actor = state.owner.current().await?.actor();
-    Ok(state
-        .core
-        .agent_model_fit(&actor, &key, company_id)
-        .await?)
+    Ok(state.core.agent_model_fit(&actor, &key, company_id).await?)
 }
