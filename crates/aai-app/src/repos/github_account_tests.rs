@@ -48,6 +48,7 @@ fn answer(request: &str) -> (u16, serde_json::Value) {
             json!({"message": "Resource not accessible by personal access token"}),
         ),
         ("GET", "/repos/octo-owner/shop/actions/runs") => (200, json!({"workflow_runs": []})),
+        ("GET", "/repos/octo-owner/shop/commits/main/status") => (200, json!({"statuses": []})),
         ("GET", "/repos/octo-owner/shop/issues") => (200, json!([])),
         _ => (404, json!({"message": "Not Found"})),
     }
@@ -185,6 +186,7 @@ async fn connecting_stores_the_token_once_and_names_the_missing_right() {
             RightState::Granted,
             RightState::Missing,
             RightState::Granted,
+            RightState::Granted,
             RightState::Granted
         ]
     );
@@ -277,6 +279,14 @@ async fn only_a_signed_in_person_connects_checks_or_disconnects() {
                 .await
                 .map(drop),
             w.core.github_access(actor, account.id).await.map(drop),
+            w.core
+                .github_saved_access(actor, account.id)
+                .await
+                .map(drop),
+            w.core
+                .github_repositories(actor, account.id)
+                .await
+                .map(drop),
             w.core.disconnect_github(actor, account.id).await,
             w.core.open_github_page(actor, GithubPage::NewToken).await,
         ];
@@ -286,4 +296,30 @@ async fn only_a_signed_in_person_connects_checks_or_disconnects() {
     }
     assert_eq!(w.seen.lock().unwrap().len(), asked, "GitHub was not asked");
     assert_eq!(w.stored(account.id).as_deref(), Some(GOOD));
+}
+
+/// Opening the repository window or the account again sends no test request.
+#[tokio::test]
+async fn the_rights_are_tried_once_and_on_request() {
+    let w = World::new().await;
+    let posts = || {
+        let seen = w.seen.lock().unwrap();
+        seen.iter().filter(|l| l.starts_with("POST")).count()
+    };
+    let GithubConnection::Connected {
+        account,
+        access: Some(access),
+    } = w.connect(GOOD, None).await
+    else {
+        panic!("not connected");
+    };
+    let tried = posts();
+    assert!(tried > 0);
+    let names = w.core.github_repositories(&w.owner, account.id).await;
+    assert_eq!(names.unwrap(), vec!["octo-owner/shop"]);
+    let saved = w.core.github_saved_access(&w.owner, account.id).await;
+    assert_eq!(saved.unwrap().as_ref(), Some(&*access));
+    assert_eq!(posts(), tried);
+    let again = w.core.github_access(&w.owner, account.id).await.unwrap();
+    assert!(posts() > tried && again.checked_at >= access.checked_at);
 }

@@ -45,6 +45,8 @@ export default {
   "ci.action_required.title": "Супровідник має схвалити запуск workflow на GitHub.",
   "ci.no_ci.label": "Немає CI",
   "ci.no_ci.title": "Для останнього коміту немає ні запуску workflow, ні перевірки.",
+  "ci.partly_read.label": "Прочитано не все",
+  "ci.partly_read.title": "Частину результатів перевірок не вдалося прочитати з цим токеном GitHub, тому це не вважається успіхом. Усі результати видно в pull request на GitHub.",
   "ci.not_checked.label": "Не перевірено",
   "ci.not_checked.title": "CI ще не перевірено.",
   "ci.attemptsUsed": "Використано спроб виправлення: {n} з {max}",

@@ -10,7 +10,8 @@ use super::GitService;
 use crate::error::{GitError, GitResult};
 use crate::ids::GitAccountId;
 use crate::provider::{GitProvider, RepoQuery, RepoRef, Repository};
-use serde::Serialize;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 
 /// Repositories asked for; more are only said to exist.
 const LISTED: u32 = 100;
@@ -20,14 +21,14 @@ const MAX_TRIED: usize = 8;
 /// Where to create a fine-grained token with exactly the rights in
 /// [`NEEDED_RIGHTS`] filled in (GitHub, "Pre-filling fine-grained personal
 /// access token details using URL parameters"). Metadata is added by GitHub.
-pub const NEW_TOKEN_PAGE: &str = "https://github.com/settings/personal-access-tokens/new?name=AmericanAI&description=Lets+AmericanAI+copy+code%2C+push+branches%2C+open+pull+requests+and+read+test+results&expires_in=90&contents=write&pull_requests=write&actions=read&issues=read";
+pub const NEW_TOKEN_PAGE: &str = "https://github.com/settings/personal-access-tokens/new?name=AmericanAI&description=Lets+AmericanAI+copy+code%2C+push+branches%2C+open+pull+requests+and+read+test+results&expires_in=90&contents=write&pull_requests=write&actions=read&issues=read&statuses=read";
 /// Where fine-grained tokens are changed and revoked.
 pub const TOKENS_PAGE: &str = "https://github.com/settings/personal-access-tokens";
 /// Where classic tokens are changed and revoked.
 pub const CLASSIC_TOKENS_PAGE: &str = "https://github.com/settings/tokens";
 
 /// A right the features in this app need.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TokenRight {
     /// Contents, read and write: clone, fetch, push branches, merge.
@@ -38,18 +39,21 @@ pub enum TokenRight {
     Actions,
     /// Issues, read: start automations from new issues and labels.
     Issues,
+    /// Commit statuses, read: results of test services that report them.
+    Statuses,
 }
 
 /// The smallest set the wired features use. Administration is left
 /// out: branch protection is reported as unknown without it.
-pub const NEEDED_RIGHTS: [TokenRight; 4] = [
+pub const NEEDED_RIGHTS: [TokenRight; 5] = [
     TokenRight::Contents,
     TokenRight::PullRequests,
     TokenRight::Actions,
     TokenRight::Issues,
+    TokenRight::Statuses,
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RightState {
     Granted,
@@ -59,14 +63,14 @@ pub enum RightState {
     Unknown,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RightCheck {
     pub right: TokenRight,
     pub state: RightState,
 }
 
 /// The two kinds of personal access token GitHub issues.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TokenKind {
     /// Limited to chosen repositories and rights.
@@ -91,14 +95,14 @@ impl TokenKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReachableRepository {
     pub full_name: String,
     pub private: bool,
 }
 
 /// What a token reaches and may do, as GitHub answered just now.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountAccess {
     /// `None`: not one of the two known formats (an Enterprise server).
     pub token_kind: Option<TokenKind>,
@@ -108,11 +112,19 @@ pub struct AccountAccess {
     /// The repository the rights were tried on.
     pub tried_on: Option<String>,
     pub rights: Vec<RightCheck>,
+    pub checked_at: DateTime<Utc>,
 }
 
 impl GitService {
-    /// Ask the provider what this account's stored token can reach and do.
-    /// Changes nothing, here or there.
+    /// The result of the last [`account_access`](Self::account_access), from
+    /// the database; nothing is asked. `None`: not checked yet.
+    pub async fn saved_account_access(&self, id: GitAccountId) -> GitResult<Option<AccountAccess>> {
+        self.require_account(id).await?;
+        Ok(self.accounts.saved_access(id).await?)
+    }
+
+    /// Ask the provider what this account's stored token can reach and do,
+    /// and keep the answer. Changes nothing there.
     pub async fn account_access(&self, id: GitAccountId) -> GitResult<AccountAccess> {
         let account = self.require_account(id).await?;
         let token_kind = self
@@ -128,7 +140,7 @@ impl GitService {
             })
             .await?;
         let (tried_on, rights) = try_rights(provider.as_ref(), &page.items).await?;
-        Ok(AccountAccess {
+        let access = AccountAccess {
             token_kind,
             more: page.next.is_some(),
             repositories: page
@@ -141,7 +153,10 @@ impl GitService {
                 .collect(),
             tried_on,
             rights,
-        })
+            checked_at: aai_core::now(),
+        };
+        self.accounts.save_access(id, Some(&access)).await?;
+        Ok(access)
     }
 }
 
@@ -194,6 +209,7 @@ async fn try_rights(
         TokenRight::PullRequests,
         TokenRight::Actions,
         TokenRight::Issues,
+        TokenRight::Statuses,
     ] {
         rights.push(RightCheck {
             right,
@@ -266,7 +282,8 @@ mod tests {
                 "contents=write",
                 "pull_requests=write",
                 "actions=read",
-                "issues=read"
+                "issues=read",
+                "statuses=read"
             ]
         );
         assert_eq!(rights.len(), NEEDED_RIGHTS.len());

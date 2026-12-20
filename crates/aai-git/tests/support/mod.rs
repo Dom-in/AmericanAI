@@ -45,6 +45,9 @@ pub struct State_ {
     pub pulls: Vec<Value>,
     pub statuses: Vec<Value>,
     pub check_runs: Vec<Value>,
+    /// Workflow runs instead of the default one, and the jobs of every run.
+    pub runs: Option<Vec<Value>>,
+    pub jobs: Vec<Value>,
     pub reviews: Vec<Value>,
     pub branch_protected: bool,
     /// Response of GET …/protection: (status, body).
@@ -613,7 +616,15 @@ async fn create_release(
     (StatusCode::CREATED, Json(rel)).into_response()
 }
 
-async fn workflow_runs() -> Json<Value> {
+async fn run_jobs(State(s): State<Fake>) -> Json<Value> {
+    let st = s.lock();
+    Json(json!({"total_count": st.jobs.len(), "jobs": st.jobs}))
+}
+
+async fn workflow_runs(State(s): State<Fake>) -> Json<Value> {
+    if let Some(runs) = s.lock().runs.clone() {
+        return Json(json!({"total_count": runs.len(), "workflow_runs": runs}));
+    }
     Json(json!({"total_count": 1, "workflow_runs": [{
         "id": 555, "name": "CI", "head_branch": "main", "head_sha": "abc", "event": "push", "status": "completed", "conclusion": "success",
         "html_url": "https://example.test/runs/555", "created_at": ts(T0), "updated_at": ts(T0 + 60)
@@ -661,6 +672,7 @@ pub async fn fake_github() -> Fake {
             get(list_releases).post(create_release),
         )
         .route("/repos/{o}/{r}/actions/runs", get(workflow_runs))
+        .route("/repos/{o}/{r}/actions/runs/{id}/jobs", get(run_jobs))
         .layer(axum::middleware::from_fn_with_state(fake.clone(), gate))
         .with_state(fake.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

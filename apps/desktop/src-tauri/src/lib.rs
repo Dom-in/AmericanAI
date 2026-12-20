@@ -559,6 +559,8 @@ pub fn run() {
             commands::git::git_accounts_list,
             commands::git::github_connect,
             commands::git::github_access,
+            commands::git::github_saved_access,
+            commands::git::github_repositories,
             commands::git::github_disconnect,
             commands::git::github_open_page,
             commands::git::git_connect_repository,

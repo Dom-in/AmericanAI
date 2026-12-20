@@ -204,6 +204,8 @@ describe("CI badges", () => {
     expect(ciBadge("infrastructure").kind).toBe("infrastructure");
     expect(ciBadge("action_required").kind).toBe("action_required");
     expect(ciBadge("none").kind).toBe("no_ci");
+    // Green as far as it could be read is not "passing".
+    expect(ciBadge("partly_read")).toMatchObject({ kind: "partly_read", tone: "warn", label: "Some checks not read" });
     expect(ciBadge("unknown").kind).toBe("not_checked");
     expect(ciBadge(null).kind).toBe("not_checked");
     expect(ciBadge("failed").tone).toBe("danger");
