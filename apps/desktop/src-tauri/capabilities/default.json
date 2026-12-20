@@ -413,6 +413,7 @@
     "allow-github-watches-list",
     "allow-github-watch-create",
     "allow-automation-run-options-set",
+    "allow-automation-ask-set",
     "allow-skill-proposals-list",
     "allow-skill-proposal-get",
     "allow-skill-proposal-edit",
