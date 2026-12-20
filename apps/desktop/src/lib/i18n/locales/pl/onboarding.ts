@@ -119,7 +119,7 @@ export default {
   "phase.waiting_review.label": "Gotowe do przeglądu",
   "phase.waiting_review.text": "Pracownik zgłasza, że skończył. Przeczytaj wynik, sprawdź go względem każdego kryterium akceptacji, a potem zakończ zadanie lub odeślij je z uwagami.",
   "phase.reviewed.label": "Przejrzane",
-  "phase.reviewed.text": "Wynik jest sprawdzony, a zadanie gotowe. Wynik i cały przebieg zostają przy zadaniu.",
+  "phase.reviewed.text": "Wynik jest sprawdzony, a zadanie gotowe. Wynik i cała historia zostają przy zadaniu.",
   "phase.failed.label": "Niepowodzenie",
   "phase.failed.text": "Próba się nie powiodła. Zadanie pokazuje przyczynę; usuń ją (często chodzi o model lub konto) i uruchom zadanie ponownie.",
   "review.noTask": "Nie ma zadania do uruchomienia.",

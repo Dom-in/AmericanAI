@@ -362,3 +362,145 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
         PERM_EXTERNAL_AGENT,
     );
 }
+
+type Running = tokio::task::JoinHandle<aai_core::CoreResult<RunOutcome>>;
+
+#[tokio::test]
+async fn every_way_of_removing_the_permission_stops_running_work() {
+    let (core, owner, dir) = world().await;
+    let company = core
+        .org
+        .create_company(NewCompany::named("Studio"))
+        .await
+        .unwrap();
+    let allowing = |allow: bool| {
+        let mut policy = company.policy.clone();
+        policy.allowed_tools.retain(|t| t != PERM_EXTERNAL_AGENT);
+        if allow {
+            policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+        }
+        CompanyPatch {
+            policy: Some(policy),
+            ..Default::default()
+        }
+    };
+    core.admin_update_company(&owner, company.id, allowing(true))
+        .await
+        .unwrap();
+    let hire = |name: &str| {
+        let mut e = NewEmployee::new(company.id, name, "Developer", RoleKind::Specialist);
+        e.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+        e
+    };
+    let ada = core.org.hire_employee(hire("Ada")).await.unwrap().id;
+    let cy = core.org.hire_employee(hire("Cy")).await.unwrap().id;
+    core.ext_agent_set_repo_trusted(&owner, company.id, "repo-1", true)
+        .await
+        .unwrap();
+    let root = dir.path().join("worktrees");
+    std::fs::create_dir_all(&root).unwrap();
+    let wt_path = worktree(&root).path().to_path_buf();
+    let input = |employee, launch: &str| ExtRunInput {
+        company: company.id,
+        employee,
+        launch_ref: launch.into(),
+        repository: "repo-1".into(),
+        spec_id: format!("slow-{launch}"),
+        worktree: Worktree::open(&wt_path, &root).unwrap(),
+        prompt: "add hello".into(),
+        base_ref: Some("base".into()),
+    };
+    // Starts a run and waits until the fake app is working. Each run has its
+    // own app entry and heartbeat file, so an earlier run cannot answer for it.
+    #[allow(clippy::async_yields_async)]
+    let start = async |employee, launch: &str| {
+        let beat = dir.path().join(format!("beat-{launch}"));
+        let mut slow = fake_spec(&format!("slow-{launch}"));
+        slow.args = vec![
+            "spawn-child".into(),
+            beat.display().to_string(),
+            "{prompt_file}".into(),
+        ];
+        core.ext_agent_save(&owner, slow).await.unwrap();
+        if let RunOutcome::NeedsApproval { request } =
+            core.ext_agent_run(input(employee, launch)).await.unwrap()
+        {
+            core.ext_agent_decide(&owner, &request.id, true)
+                .await
+                .unwrap();
+        }
+        let run = tokio::spawn({
+            let (core, input) = (core.clone(), input(employee, launch));
+            async move { core.ext_agent_run(input).await }
+        });
+        while !beat.exists() {
+            assert!(!run.is_finished(), "{launch} ended before it started");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        run
+    };
+    let stopped = async |run: Running, why: &str| {
+        let ended = tokio::time::timeout(Duration::from_secs(30), run)
+            .await
+            .unwrap_or_else(|_| panic!("{why}: the run goes on"))
+            .unwrap();
+        match ended {
+            Err(e) => assert!(
+                e.to_string().contains("the process tree was killed"),
+                "{why}: {e}"
+            ),
+            other => panic!("{why}: expected a stopped run, got {other:?}"),
+        }
+    };
+    let goes_on = async |run: &Running, why: &str| {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(!run.is_finished(), "{why}");
+    };
+
+    // The company stops allowing the agent apps in its own settings.
+    let run = start(ada, "c1").await;
+    let mut other = company.policy.clone();
+    other.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+    other.recruitment_requires_approval = !other.recruitment_requires_approval;
+    core.admin_update_company(
+        &owner,
+        company.id,
+        CompanyPatch {
+            policy: Some(other),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    goes_on(&run, "a policy change that keeps the permission").await;
+    core.admin_update_company(&owner, company.id, allowing(false))
+        .await
+        .unwrap();
+    stopped(run, "the company's settings").await;
+    core.admin_update_company(&owner, company.id, allowing(true))
+        .await
+        .unwrap();
+
+    // The employee is suspended; editing their name is not.
+    let run = start(ada, "c2").await;
+    core.admin_update_employee(
+        &owner,
+        ada,
+        aai_org::EmployeePatch {
+            name: Some("Ada L".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    goes_on(&run, "a new name keeps the permission").await;
+    core.admin_set_employee_status(&owner, ada, aai_org::EmploymentStatus::Suspended)
+        .await
+        .unwrap();
+    stopped(run, "suspension").await;
+
+    // The employee is retired.
+    let run = start(cy, "c3").await;
+    core.admin_retire_employee(&owner, cy).await.unwrap();
+    stopped(run, "retirement").await;
+}

@@ -162,7 +162,7 @@ impl AppCore {
             }
         } else if !granted && tool == PERM_EXTERNAL_AGENT {
             // The gate reads the permission only when an app starts.
-            self.ext_agents.stop_for(company, employee);
+            self.stop_ext_work_no_longer_allowed(company).await;
         }
         r
     }

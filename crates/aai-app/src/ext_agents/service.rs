@@ -80,17 +80,19 @@ impl ExtAgents {
         }
     }
 
-    /// The permission was taken back: cancel what runs on it, for one employee
-    /// or (`None`) the whole company. Call it after the change is saved: a
-    /// run is listed before the gate reads the permission, so one that starts
-    /// in between is either seen here or refused there.
-    pub(crate) fn stop_for(&self, company: CompanyId, employee: Option<EmployeeId>) {
+    /// The employees with external work in flight in `company`, each with
+    /// the cancellation of that work.
+    pub(crate) fn running_in(&self, company: CompanyId) -> Vec<(EmployeeId, CancellationToken)> {
         match self.runs.lock() {
             Ok(runs) => runs
                 .values()
-                .filter(|r| r.company == company && employee.is_none_or(|e| e == r.employee))
-                .for_each(|r| r.cancel.cancel()),
-            Err(_) => tracing::error!("external run list poisoned; runs not cancelled"),
+                .filter(|r| r.company == company)
+                .map(|r| (r.employee, r.cancel.clone()))
+                .collect(),
+            Err(_) => {
+                tracing::error!("external run list poisoned; runs not checked");
+                Vec::new()
+            }
         }
     }
 
