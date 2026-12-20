@@ -100,7 +100,7 @@ function profile(id: string, over: Partial<PackageAgent> = {}): PackageAgent {
 }
 
 function pkg(id: string, over: Partial<MarketItem> = {}, profiles: PackageAgent[] = []): AgentPackage {
-  return { market: marketItem(id, over), granted: profiles.length ? { ...none, tools: ["fs.read"] } : null, profiles };
+  return { market: marketItem(id, over), granted: profiles.length ? { ...none, tools: ["fs.read"] } : null, profiles, problem: null };
 }
 
 function market(builtins: BuiltinAgent[], packages: AgentPackage[] = []): AgentMarketplace {

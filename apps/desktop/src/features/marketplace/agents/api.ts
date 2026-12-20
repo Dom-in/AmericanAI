@@ -60,6 +60,8 @@ export interface AgentPackage {
   granted: SkillPermissions | null;
   /** Only for an installed, approved and enabled package. */
   profiles: PackageAgent[];
+  /** Why its agents could not be read (for example, the package was quarantined). English, from the backend. */
+  problem: string | null;
 }
 
 export interface AgentMarketplace {

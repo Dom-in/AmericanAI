@@ -167,6 +167,8 @@ function PackageDetail({ pkg, provenance, category, onAdd, dialog }: { pkg: Agen
               </ul>
             )}
           </>
+        ) : pkg.problem ? (
+          <p className="muted selectable">{pkg.problem}</p>
         ) : pkg.profiles.length === 0 ? (
           <p className="muted">{t("marketplaceAgents.noProfiles")}</p>
         ) : null}
