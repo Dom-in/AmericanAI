@@ -1,5 +1,5 @@
 export default {
-  title: "Log de auditoria",
+  title: "Registro de segurança",
   description: "A trilha de segurança à prova de adulteração: cada decisão de uma pessoa, cada recusa e eventos relevantes para a segurança. Cada entrada é encadeada à anterior.",
   whoActed: "Quem agiu",
   anyone: "Qualquer um",

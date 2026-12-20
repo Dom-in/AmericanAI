@@ -7,7 +7,7 @@ mod profile;
 mod status;
 
 pub(crate) use company::validate_budget;
-pub use company::{Company, CompanyPatch, CompanyPolicy, NewCompany};
+pub use company::{Company, CompanyPatch, CompanyPolicy, MAX_REVIEW_BACKLOG_LIMIT, NewCompany};
 pub use department::{Department, NewDepartment};
 pub use employee::{Employee, EmployeePatch, EmployeeSummary, NewEmployee, RoleKind};
 pub use profile::{

@@ -8,6 +8,19 @@
 > (`apps/desktop/src/lib/notifyFocus.ts` calls it on route change). Click-through
 > uses the focus fallback below (`aai://navigate`). The sections below are the
 > original plan and still describe the flow.
+>
+> **v0.1.2: focus mode, digest and reminders.** `NotifyPrefs::focus` (`off`,
+> `decisions_only`, `digest`) routes each kind through `route()`: decisions
+> (`NotifyKind::needs_decision`), budget stops and critical kinds always go
+> the immediate path; in `digest` the rest is batched into one
+> `ToastPurpose::Digest` toast every `digest_every_mins` (15, 30 or 60),
+> released by `flush` and held through quiet hours; in `decisions_only` it is
+> dropped (`DropReason::FocusMode`). `NotifyPolicy::remind(waiting, now, focus)`
+> gets the digest's attention items with their `since` and returns at most one
+> `ToastPurpose::Reminder` toast per tick for decisions that waited
+> `remind_after_hours` (default 4, `null` off). Reminders only word a toast;
+> nothing times out into an approval or an answer. A second sink (the phone)
+> can tell digests and reminders apart by `Toast::purpose`.
 
 `aai-notify` decides whether a "waiting on you" item raises an OS toast, words
 it, and suggests a taskbar badge. It shows nothing itself. The desktop app

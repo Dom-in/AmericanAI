@@ -102,6 +102,23 @@ impl NotifyKind {
         self.class() == KindClass::Chatty
     }
 
+    /// The owner has to decide or answer before work goes on: a held tool
+    /// call, a plan awaiting approval or answers (clarifications), a message
+    /// addressed to the owner. These are the items stale reminders cover.
+    pub fn needs_decision(self) -> bool {
+        matches!(
+            self,
+            Self::ToolApproval | Self::PlanDecision | Self::InboxMessage
+        )
+    }
+
+    /// Always notified at once, whatever the focus mode: decisions, budget
+    /// stops and critical items (the emergency stop and its failures, every
+    /// account failing to sign in). Everything else may be batched.
+    pub fn is_urgent(self) -> bool {
+        self.needs_decision() || self.is_critical() || self == Self::BudgetIncident
+    }
+
     /// The fixed title of a single-item toast.
     pub fn label(self) -> &'static str {
         use NotifyKind::*;

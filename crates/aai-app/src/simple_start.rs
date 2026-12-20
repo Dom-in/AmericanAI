@@ -13,13 +13,14 @@
 
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
+use crate::company_writes::Change;
 use crate::conversations::{Conversation, ConversationId, NewConversation};
 use crate::staffing::staffing_err;
 use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_models::{Capability, infer};
 use aai_org::{Company, Employee, NewCompany, NewEmployee, RoleKind};
-use aai_security::Actor;
+use aai_security::{Action, Actor, Resource};
 use aai_staffing::{
     AvailableModel, Chain, ChainStep, FailureCondition, ModelCatalogue, Position, Price, Tier,
     TryStep, TryTarget,
@@ -171,7 +172,11 @@ impl AppCore {
     /// filled in from the rules' own suggestion (nothing is saved), and the
     /// newest comes first where a provider reports neither rating nor price.
     /// The test provider comes last. Empty when nothing usable is connected.
-    pub async fn simple_start_models(&self) -> CoreResult<Vec<StartModel>> {
+    /// For someone who may see the accounts.
+    pub async fn simple_start_models(&self, actor: &Actor) -> CoreResult<Vec<StartModel>> {
+        self.security
+            .require(actor, Action::AccountView, &Resource::Account(None))
+            .await?;
         let pool = self.connected_pool().await?;
         let stats = self.staffing_review_stats().await?;
         let tiers: HashMap<_, _> = self
@@ -319,9 +324,15 @@ impl AppCore {
     }
 
     /// An empty conversation with an employee that already has a model chain
-    /// (the boss the "New company" wizard just hired). Calls no model.
-    pub async fn simple_start_chat(&self, employee: EmployeeId) -> CoreResult<Conversation> {
+    /// (the boss the "New company" wizard just hired). Calls no model. For
+    /// someone who may give that company work.
+    pub async fn simple_start_chat(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+    ) -> CoreResult<Conversation> {
         let e = self.org.get_employee(employee).await?;
+        self.changing(actor, Change::NewTask(e.company_id)).await?;
         let company = self.org.get_company(e.company_id).await?;
         let chain = self
             .staffing
@@ -360,7 +371,9 @@ impl AppCore {
     }
 
     /// The company to hire into: the one asked for, the one an earlier
-    /// attempt left behind (same name, nobody else in it), or a new one.
+    /// attempt left behind (same name, nobody else in it), or a new one. One
+    /// that exists needs the right to hire there, also when the employee turns
+    /// out to exist already, and one the actor may not see is never matched.
     async fn start_company(
         &self,
         actor: &Actor,
@@ -369,15 +382,17 @@ impl AppCore {
         title: &str,
     ) -> CoreResult<Company> {
         if let Some(id) = req.company_id {
+            self.may_hire_into(actor, id).await?;
             return Ok(self.org.get_company(id).await?);
         }
         let wanted = req.company_name.trim();
-        for c in self.org.list_companies().await? {
+        for c in self.companies_for(actor).await? {
             if c.name != wanted {
                 continue;
             }
             let people = self.org.list_employees(c.id, true).await?;
             if people.iter().all(|e| e.name == name && e.title == title) {
+                self.may_hire_into(actor, c.id).await?;
                 return Ok(c);
             }
         }
@@ -390,6 +405,17 @@ impl AppCore {
             },
         )
         .await
+    }
+
+    async fn may_hire_into(&self, actor: &Actor, company: CompanyId) -> CoreResult<()> {
+        let resource = Resource::Employee {
+            company,
+            employee: None,
+        };
+        self.security
+            .require(actor, Action::EmployeeHire, &resource)
+            .await?;
+        Ok(())
     }
 
     async fn start_employee(

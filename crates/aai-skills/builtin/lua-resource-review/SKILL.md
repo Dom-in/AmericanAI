@@ -1,7 +1,7 @@
 ---
 name: lua-resource-review
 description: Review a Lua game-mode resource - manifest, server and client split, events, exports - for correctness, per-tick performance and security, starting from the rule that client events are never trusted. Use when reviewing or writing a Lua resource or script for a multiplayer game server framework, or when a resource is slow, desyncs or is being abused by players.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

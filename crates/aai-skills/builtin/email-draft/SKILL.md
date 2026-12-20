@@ -1,7 +1,7 @@
 ---
 name: email-draft
 description: Draft a clear business email or reply with a purpose-first opening, the facts the reader needs, one explicit ask and a tone that fits the relationship. Use when asked to write, reply to, shorten or soften an email, a follow-up, a request or a difficult message.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

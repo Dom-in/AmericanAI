@@ -1,5 +1,5 @@
 export default {
-  title: "Budgets",
+  title: "Ausgabenlimits",
   description: "Ausgaben- und Token-Obergrenzen für jedes Unternehmen und jeden Mitarbeiter. Die Zahlen stammen aus der erfassten Nutzung; unbekannte Kosten werden als unbekannt angezeigt, nie als 0 $.",
   caps: "Obergrenzen",
   addCap: "Obergrenze hinzufügen",

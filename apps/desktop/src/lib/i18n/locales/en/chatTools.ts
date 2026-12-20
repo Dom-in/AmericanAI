@@ -1,0 +1,15 @@
+export default {
+  quote: "Quote",
+  quoteMessage: "Quote this message",
+  replyingTo: "Answering {name}",
+  removeQuote: "Remove the quote",
+  quoted: "Quoted:",
+  openQuoted: "Go to the quoted message",
+  pin: "Pin {name} to the top",
+  unpin: "Unpin {name}",
+  pinFailed: "The pin was not changed",
+  markUnread: "Mark as unread",
+  unreadFromHere: "Mark unread from here",
+  markedUnread: "Marked as unread",
+  markUnreadFailed: "Could not mark it as unread",
+};

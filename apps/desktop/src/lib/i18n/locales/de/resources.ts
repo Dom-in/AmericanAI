@@ -1,5 +1,5 @@
 export default {
-  title: "KI-Ressourcen",
+  title: "KI-Status und Limits",
   description: "Alle Konten und lokalen Modellserver, die Ihre Mitarbeiter nutzen können: Zustand, Abkühlphasen, letzte Fehler, erfasste Nutzung und Kosten, die tatsächlich bekannten Limits, wer sie gerade nutzt und in welcher Reihenfolge sie versucht werden.",
   loadFailed: "KI-Ressourcen konnten nicht geladen werden",
   noAccount: "Kein KI-Konto ist verbunden",

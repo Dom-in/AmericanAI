@@ -28,6 +28,7 @@ export default {
   alsoShow: "Також показувати",
   elapsedLabel: "Час від запуску AmericanAI",
   buttonLabel: "Кнопка «Спробувати AmericanAI», що веде до проєкту на GitHub",
+  buttonHint: "Discord не показує цю кнопку вам. Інші бачать її у вашому профілі.",
   preview: "Попередній перегляд",
   notSaved: "Зміну не збережено: {error}",
   previewUnavailable: "Попередній перегляд зараз недоступний.",

@@ -19,6 +19,7 @@ mod company_writes;
 mod context_shaping;
 pub mod conversations;
 pub mod draft_cards;
+pub mod employee_memory;
 pub mod extensions;
 mod grant_check;
 pub mod grant_choices;
@@ -44,6 +45,7 @@ mod run_access;
 pub mod search;
 pub mod steer;
 pub mod team;
+pub mod team_chat;
 mod undo_snapshots;
 pub mod views;
 pub mod work;
@@ -56,6 +58,7 @@ pub mod change_audit;
 pub mod company_settings;
 pub mod ext_agents;
 pub mod guard_settings;
+pub mod helper_apps;
 pub mod jobs;
 pub mod plan_first;
 pub mod project_setup;
@@ -68,12 +71,14 @@ pub mod safety;
 // v0.1.2: from one connected AI to the first chat.
 pub mod simple_start;
 pub mod staffing;
+pub mod storage_health;
 pub mod task_cost;
 pub mod undo_hooks;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
 mod overlap_git;
 mod overlap_tools;
+pub mod review_throttle;
 // v0.1.1: desktop toasts.
 pub mod desktop_notify;
 // v0.1.1: the owner's phone link.
@@ -164,6 +169,9 @@ pub struct AppCore {
     /// The tool registry: gatekeeper, approvals and audit log.
     pub tools: Arc<ToolRegistry>,
     pub notifications: NotificationService,
+    /// Messages between the owner and employees (the same service the
+    /// employees' `message.*` tools post through; see `team_chat`).
+    pub comms: CommsService,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
     /// checked here before they are applied. Its session authority is taken
     /// once by the desktop command layer; nothing that runs for an AI
@@ -252,6 +260,8 @@ pub struct AppCore {
     pub bundle: aai_bundle::BundleServices,
     /// Project detection, check plans, prerequisites and installs (aai-projectkit).
     pub project_setup: project_setup::ProjectSetup,
+    /// Claude Code, Codex CLI and Git, installed on the owner's click (aai-projectkit).
+    pub helper_apps: helper_apps::HelperService,
     /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).
     pub ext_agents: ext_agents::ExtAgents,
     /// Repository sync, CI watch and their approval queue (see `repos`).
@@ -288,6 +298,7 @@ impl AppCore {
         core.backups = Some(Arc::new(
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
+        core.spawn_storage_sampler();
         Ok(core)
     }
 
@@ -395,7 +406,7 @@ impl AppCore {
         toolkit.memory = Some(memory);
         toolkit.tasks = Some(tasks.clone());
         let automation_comms = comms.clone();
-        toolkit.comms = Some(comms);
+        toolkit.comms = Some(comms.clone());
         register_workforce_tools(
             &mut registry,
             WorkforceToolServices {
@@ -725,6 +736,7 @@ impl AppCore {
             dispatcher,
             tools,
             notifications,
+            comms,
             security,
             planner,
             integrity: Arc::default(),
@@ -762,6 +774,7 @@ impl AppCore {
             digest,
             bundle,
             project_setup,
+            helper_apps: helper_apps::HelperService::new(Arc::new(helper_apps::ThisComputer)),
             ext_agents,
             repos,
         };
@@ -769,6 +782,8 @@ impl AppCore {
         ext_work.bind(core.clone());
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
+        core.spawn_message_events();
+        core.spawn_review_throttle_follower();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
         // Delegated work is followed for the life of the process; reports
@@ -838,11 +853,18 @@ impl AppCore {
         if !stop {
             self.cancellation.release();
         }
+        // Held tasks do not start by themselves after a stop. Marked before
+        // the release and after the stop, so no start slips in between.
+        if !stop {
+            self.work.review.hold_for_owner();
+        }
         self.emergency_stop.store(stop, Ordering::SeqCst);
         if stop {
+            self.work.review.hold_for_owner();
             self.cancellation.stop_all();
             // External agent CLIs and their visible windows are killed too.
             self.ext_agents.stop_all();
+            self.helper_apps.stop_all();
         }
         if stop {
             let halted = self.turns.cancel_all(CancelReason::EmergencyStop);

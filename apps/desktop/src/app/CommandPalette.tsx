@@ -6,10 +6,11 @@ import { Kbd, cx } from "@/components/ui";
 import { debouncedAnnouncer, resultCountText } from "@/lib/announce";
 import { captureFocus } from "@/lib/focusReturn";
 import { cycleIndex, filterCommands, groupBySection, type PaletteCommand } from "@/lib/palette";
-import { usePreferenceState } from "@/lib/queries";
+import { usePreferenceState, useWorkCounts } from "@/lib/queries";
 import { useSearchCommands } from "@/features/search/useSearchCommands";
 import { useAppActions } from "./actions";
 import { NAV_AREAS, ROADMAP, hubById } from "./nav";
+import { loadUsage, recentIds, recordUse, saveUsage, usageBoost, type Usage } from "./paletteUsage";
 import { useT } from "@/lib/i18n";
 
 interface Props {
@@ -19,9 +20,10 @@ interface Props {
   onEngageStop: () => void;
   onRequestResume: () => void;
   onToggleSidebar: () => void;
+  onShowShortcuts?: () => void;
 }
 
-export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar }: Props) {
+export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, onShowShortcuts }: Props) {
   const t = useT();
   const navigate = useNavigate();
   const actions = useAppActions();
@@ -30,6 +32,8 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [usage, setUsage] = useState<Usage>(loadUsage);
+  const counts = useWorkCounts().data;
 
   const commands = useMemo<PaletteCommand[]>(() => {
     const darkNow = document.documentElement.dataset.theme !== "light";
@@ -38,10 +42,14 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
       { id: "act-add-account", section: t("app.sectionActions"), title: t("app.addAccount"), keywords: "provider api key connect", run: actions.openAddAccount },
       { id: "act-discover", section: t("app.sectionActions"), title: t("app.discoverAll"), keywords: "refresh test connection sync", run: () => void actions.discoverAll() },
       { id: "act-theme", section: t("app.sectionActions"), title: darkNow ? t("app.lightTheme") : t("app.darkTheme"), keywords: "toggle theme appearance dark light", run: () => update({ theme: darkNow ? "light" : "dark" }) },
+      ...(onShowShortcuts ? [{ id: "act-shortcuts", section: t("app.sectionActions"), title: t("app.shortcutsTitle"), shortcut: "Ctrl+/", keywords: "keys keyboard help hotkeys", run: onShowShortcuts }] : []),
       { id: "act-sidebar", section: t("app.sectionActions"), title: preferences.nav_collapsed ? t("app.showSectionList") : t("app.hideSectionList"), shortcut: "Ctrl+B", keywords: "sidebar navigation collapse expand", run: onToggleSidebar },
       stopEngaged
         ? { id: "act-resume", section: t("app.sectionActions"), title: t("app.releaseEmergencyStop"), keywords: "resume allow", run: onRequestResume }
         : { id: "act-stop", section: t("app.sectionActions"), title: t("app.engageEmergencyStop"), hint: t("app.haltsNow"), shortcut: "Ctrl+Shift+E", keywords: "halt kill panic", run: onEngageStop },
+    ];
+    const create: PaletteCommand[] = [
+      { id: "new-company", section: t("app.sectionCreate"), title: t("app.newCompany"), keywords: "create company organisation template", run: () => navigate("/companies/new") },
     ];
     const go: PaletteCommand[] = NAV_AREAS.map((a) => ({
       id: `go-${a.id}`,
@@ -51,14 +59,38 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
       keywords: a.keywords,
       run: () => navigate(a.path),
     }));
-    return [...act, ...go];
+    return [...create, ...act, ...go];
     // `open` is a dependency so theme-dependent titles are recomputed each time the palette opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, open]);
+  }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, onShowShortcuts, open]);
 
   // Records found by global search follow the matching commands and areas.
   const search = useSearchCommands(query, open);
-  const results = useMemo(() => [...filterCommands(commands, query), ...search.commands], [commands, query, search.commands]);
+  const results = useMemo(() => {
+    const now = Date.now();
+    if (query.trim() !== "") {
+      const matched = [...filterCommands(commands, query, (c) => usageBoost(usage[c.id], now)), ...search.commands];
+      if (matched.length > 0) return matched;
+      // Nothing matched: offer to ask the main assistant instead of a dead end.
+      const question = query.trim();
+      return [
+        {
+          id: "ask-assistant",
+          section: t("app.sectionAsk"),
+          title: t("app.askAssistant", { query: question }),
+          run: () => navigate("/assistant", { state: { draft: question } }),
+        },
+      ];
+    }
+    // An empty query starts with what was used last and what is waiting, then everything else.
+    const byId = new Map(commands.map((c) => [c.id, c]));
+    const recent = recentIds(usage, 5, (id) => byId.has(id)).map((id) => ({ ...byId.get(id)!, id: `recent-${id}`, section: t("app.sectionRecent") }));
+    const needs: PaletteCommand[] = [];
+    if (counts?.pending_approvals) needs.push({ id: "needs-approvals", section: t("app.sectionNeedsYou"), title: t("app.approvalsWaiting", { count: counts.pending_approvals }), run: () => navigate("/reviews") });
+    if (counts?.reviewing_tasks) needs.push({ id: "needs-review", section: t("app.sectionNeedsYou"), title: t("app.workToCheck", { count: counts.reviewing_tasks }), run: () => navigate("/reviews") });
+    if (counts?.blocked_tasks) needs.push({ id: "needs-blocked", section: t("app.sectionNeedsYou"), title: t("app.tasksBlocked", { count: counts.blocked_tasks }), run: () => navigate("/tasks") });
+    return [...recent, ...needs, ...commands];
+  }, [commands, query, search.commands, usage, counts, navigate, t]);
   const groups = useMemo(() => groupBySection(results), [results]);
   // Grouping can reorder relative to `results`; index against the rendered order.
   const ordered = useMemo(() => groups.flatMap((g) => g.commands), [groups]);
@@ -100,6 +132,13 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
 
   const runCommand = (command: PaletteCommand | undefined) => {
     if (!command) return;
+    // Remember areas, actions and create commands (not search hits or one-off rows) for next time.
+    const id = command.id.replace(/^recent-/, "");
+    if (commands.some((c) => c.id === id)) {
+      const next = recordUse(usage, id, Date.now());
+      setUsage(next);
+      saveUsage(next);
+    }
     onClose();
     command.run();
   };

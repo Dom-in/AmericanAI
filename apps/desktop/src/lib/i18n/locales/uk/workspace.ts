@@ -91,7 +91,7 @@ export default {
   blockedChoose: "Виберіть модель, щоб надсилати повідомлення.",
   elapsedS: "{s} с",
   elapsedMin: "{m} хв {s} с",
-  composerPlaceholder: "Повідомлення. Enter — надіслати, Shift+Enter — новий рядок.",
+  composerPlaceholder: "Повідомлення",
   message: "Повідомлення",
   stopTitle: "Зупинити генерування (Esc)",
   stop: "Зупинити",

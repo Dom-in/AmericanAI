@@ -16,3 +16,14 @@
   flex-wrap: wrap;
   gap: var(--s1);
 }
+
+/* MCP servers: what to do next leads, then the facts, then the buttons. */
+.server-next {
+  margin: 0 0 var(--s4);
+}
+.server-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: var(--s4) 0 var(--s2);
+}

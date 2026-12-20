@@ -1,5 +1,5 @@
 export default {
-  title: "Budżety",
+  title: "Limity wydatków",
   description: "Limity wydatków i tokenów dla każdej firmy i każdego pracownika. Dane pochodzą z zapisanego użycia; nieznany koszt jest pokazywany jako nieznany, nigdy jako 0 $.",
   caps: "Limity",
   addCap: "Dodaj limit",

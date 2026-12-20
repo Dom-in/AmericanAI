@@ -1,15 +1,18 @@
 import { ClipboardCheck, Inbox, ShieldQuestion } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Link } from "react-router";
 import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Segmented, Skeleton } from "@/components/ui";
 import { RiskMark } from "@/components/work";
 import { List, ListRow } from "@/components/ListRow";
 import { SplitView } from "@/components/SplitView";
 import { EditedText } from "@/features/draft-cards/DraftText";
 import { useDraftEdits } from "@/features/draft-cards/useDraftCard";
+import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
 import type { InboxItem } from "@/lib/api-review-inbox";
 import { formatRelative, humanize } from "@/lib/format";
 import { useApprovalsDecided, useReviewInbox } from "@/lib/queries";
 import { formatNumber, t as tt, tr } from "@/lib/i18n";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { InboxEntry } from "./InboxEntry";
 import { filterInbox, keepSelection, type InboxTab } from "./inbox-logic";
 
@@ -71,10 +74,8 @@ export function ReviewsPage() {
           <h2 id="approvals-heading">{tt("reviewInbox.heading")}</h2>
           <Segmented label={tt("reviewInbox.tabsLabel")} value={tab} options={tabs} onChange={setTab} />
         </header>
-        {inbox.data && items.length > 0 && tab !== "decided" && (
-          <p className="muted">
-            {tt("reviewInbox.summary", { total: formatNumber(items.length), unseen: formatNumber(inbox.data.unseen), changed: formatNumber(inbox.data.changed_since_seen) })}
-          </p>
+        {inbox.data && inbox.data.changed_since_seen > 0 && tab !== "decided" && (
+          <p className="tone-warn">{tt("reviewInbox.changedCount", { count: inbox.data.changed_since_seen })}</p>
         )}
         {inbox.error && <ErrorState error={inbox.error} title={tt("reviewInbox.loadFailed")} onRetry={() => void inbox.refetch()} />}
         {inbox.isPending && tab !== "decided" && (
@@ -86,9 +87,16 @@ export function ReviewsPage() {
           <Decided decided={decided} />
         ) : inbox.data && items.length === 0 ? (
           <div className="panel">
-            <EmptyState icon={Inbox} title={tt("reviewInbox.empty")}>
-              <p>{tt("reviews.noApprovalsBody")}</p>
-              <p>{tt("reviews.noReviewsBody")}</p>
+            <EmptyState
+              icon={Inbox}
+              title={tt("reviewInbox.empty")}
+              actions={
+                <Link to="/tasks" className="btn btn-primary">
+                  <span>{tt("reviewInbox.seeTasks")}</span>
+                </Link>
+              }
+            >
+              <p>{tt("reviewInbox.emptyBody")}</p>
             </EmptyState>
           </div>
         ) : inbox.data && shown.length === 0 ? (
@@ -112,17 +120,19 @@ export function ReviewsPage() {
                       <InboxRow key={item.key} item={item} selected={item === current} onSelect={() => select(i, "row")} />
                     ))}
                   </List>
-                  <p className="faint key-legend">
-                    <Kbd>J</Kbd>
-                    <Kbd>K</Kbd> {tt("reviews.keyMove")} · <Kbd>Enter</Kbd> {tt("reviewInbox.keyOpen")}
-                    {approvals > 0 && (
-                      <>
-                        {" "}
-                        · <Kbd>Alt+A</Kbd> {tt("reviews.keyAllow")} · <Kbd>D</Kbd> {tt("reviews.keyDeny")}
-                      </>
-                    )}
-                  </p>
-                  {approvals > 0 && <p className="faint">{tt("reviewInbox.allowKeyWhy")}</p>}
+                  <MoreOptions label={tt("reviewInbox.shortcuts")}>
+                    <p className="faint key-legend">
+                      <Kbd>J</Kbd>
+                      <Kbd>K</Kbd> {tt("reviews.keyMove")} · <Kbd>Enter</Kbd> {tt("reviewInbox.keyOpen")}
+                      {approvals > 0 && (
+                        <>
+                          {" "}
+                          · <Kbd>Alt+A</Kbd> {tt("reviews.keyAllow")} · <Kbd>D</Kbd> {tt("reviews.keyDeny")}
+                        </>
+                      )}
+                    </p>
+                    {approvals > 0 && <p className="faint">{tt("reviewInbox.allowKeyWhy")}</p>}
+                  </MoreOptions>
                 </div>
               }
               detail={
@@ -145,7 +155,16 @@ function InboxRow({ item, selected, onSelect }: { item: InboxItem; selected: boo
     <ListRow
       leading={<Icon size={15} aria-hidden className="inbox-row-icon" />}
       title={item.title}
-      meta={`${tt(`reviewInbox.kind.${item.kind}`)} · ${formatRelative(item.since)}`}
+      meta={
+        item.kind === "tool_approval" ? (
+          <>
+            <span className="sr-only">{tt(`reviewInbox.kind.${item.kind}`)} · </span>
+            <WaitingSince since={item.since} short />
+          </>
+        ) : (
+          `${tt(`reviewInbox.kind.${item.kind}`)} · ${formatRelative(item.since)}`
+        )
+      }
       trailing={
         <span className="inbox-row-end">
           <RiskMark risk={item.risk.level} />

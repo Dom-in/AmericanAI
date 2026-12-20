@@ -43,6 +43,9 @@ pub struct Preferences {
     /// Ids of pinned navigation areas, in display order.
     pub pinned: Vec<String>,
     pub nav_collapsed: bool,
+    /// Every group of screens on the rail. Off by default: a new user sees
+    /// five buttons and finds the rest under "More".
+    pub show_all_features: bool,
     /// Check for a new signed release once at startup. `None`: never chosen
     /// (first-run setup not finished, or a document saved before 0.1.1).
     /// Checking never downloads or installs anything by itself.
@@ -112,6 +115,7 @@ mod tests {
                     "accounts".into(),
                 ],
                 nav_collapsed: true,
+                show_all_features: true,
                 auto_check_updates: Some(false),
             })
             .await

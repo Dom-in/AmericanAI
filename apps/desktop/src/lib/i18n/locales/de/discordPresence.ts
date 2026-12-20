@@ -28,6 +28,7 @@ export default {
   alsoShow: "Außerdem zeigen",
   elapsedLabel: "Zeit seit dem Start von AmericanAI",
   buttonLabel: "Eine Schaltfläche „AmericanAI ausprobieren“, die zum Projekt auf GitHub führt",
+  buttonHint: "Discord zeigt diese Schaltfläche nicht Ihnen selbst. Andere sehen sie auf Ihrem Profil.",
   preview: "Vorschau",
   notSaved: "Die Änderung wurde nicht gespeichert: {error}",
   previewUnavailable: "Die Vorschau ist gerade nicht verfügbar.",

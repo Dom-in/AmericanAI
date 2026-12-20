@@ -1,109 +1,155 @@
 /**
  * Rendering tests. vitest runs in node without a DOM library, so these render
- * to static markup and inspect it; behaviour is covered in logic.test.ts.
+ * to static markup and inspect it; behaviour is covered in actions and flow.
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it } from "vitest";
+import { LOCALES, setLocale, t } from "@/lib/i18n";
+import type { StartBackend } from "./actions";
+import { FIRST_JOBS, FirstJobs, jobText } from "./FirstJobs";
 import { FirstRun, type FirstRunProps } from "./FirstRun";
-import { EMPTY_CONNECTIONS, initialState } from "./logic";
-import { S, SIGN_IN_VENDORS } from "./strings";
-import type { Connections, FirstRunAdapter, FirstRunState } from "./types";
+import { model, probe, service } from "./fixtures.test-data";
+import { EMPTY_PROGRESS, SHOWN_CHOICES } from "./flow";
+import { appLocaleAdapter } from "./locale";
+import type { Progress } from "./types";
 
-const noop = () => {};
-const adapter: FirstRunAdapter = {
-  onLocale: noop,
-  getConnections: async () => EMPTY_CONNECTIONS,
-  addApiKey: noop,
-  saveApiKey: noop,
-  openExternal: noop,
-  startCompanyWizard: noop,
-  saveExtras: noop,
-  finish: noop,
+const never = () => {
+  throw new Error("rendering must call nothing");
 };
-const render = (extra: Partial<FirstRunProps> = {}) => renderToStaticMarkup(createElement(FirstRun, { adapter, ...extra }));
-const at = (step: FirstRunState["step"], more: Partial<FirstRunState> = {}): FirstRunState => ({ ...initialState(), step, ...more });
+const backend: StartBackend = { addAccount: never, removeAccount: never, discover: never, models: never, begin: never };
+const render = (patch: Partial<FirstRunProps> = {}) =>
+  renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(FirstRun, {
+        backend,
+        locale: appLocaleAdapter(),
+        models: [],
+        probes: [],
+        looking: false,
+        catalog: [service("open_router")],
+        onRefresh: never,
+        onFreeKey: never,
+        onOther: never,
+        onStarted: never,
+        onSkip: never,
+        ...patch,
+      }),
+    ),
+  );
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
-const nextDisabled = (html: string) => /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Next/.test(html);
+const ways = (html: string) => [...html.matchAll(/class="start-way"[\s\S]*?<strong>(.*?)<\/strong>/g)].map((m) => m[1]);
+const at = (step: Progress["step"], patch: Partial<Progress> = {}): Progress => ({ ...EMPTY_PROGRESS, step, pick: { accountId: "a", modelId: "m" }, ...patch });
 
-describe("FirstRun", () => {
-  it("lists languages by native name as a radio group with one Tab stop", () => {
-    const html = render({ adapter: { ...adapter, currentLocale: "pl" } });
+afterEach(() => setLocale("en"));
+
+describe("step 1, connect", () => {
+  it("offers practice mode and a key when nothing was found, and says what each costs", () => {
+    const html = render();
+    expect(ways(html)).toEqual(["Just look around", "I have an API key"]);
     const text = textOf(html);
-    expect(text).toContain("Step 1 of 5: Language");
-    for (const name of ["English", "Polski", "Svenska", "Deutsch", "Español", "Français", "Українська", "Português (Brasil)"]) expect(text).toContain(name);
-    expect(html).toContain('role="radiogroup"');
-    expect(html).toMatch(/aria-checked="true" lang="pl"/);
-    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
-    expect(nextDisabled(html)).toBe(false);
+    expect(text).toContain("It's not a real AI: the replies are made up");
+    expect(text).toContain("Most services charge you for each use");
+    expect(text).toContain("Step 1 of 3");
   });
 
-  it("uses the adapter's locales when given", () => {
-    const text = textOf(render({ adapter: { ...adapter, locales: [{ code: "sv", nativeName: "Svenska" }] } }));
-    expect(text).toContain("Svenska");
-    expect(text).not.toContain("Polski");
-  });
-
-  it("shows the three ways to connect and blocks Next until one is connected or skipped", () => {
-    const html = render({ initialState: at("connect") });
+  it("puts accounts first, then this computer, shows three ways and keeps the key last", () => {
+    const html = render({ accounts: [{ id: "x", node: createElement("div", null, "ACCOUNT CARD") }], probes: [probe("ollama"), probe("lm_studio")] });
     const text = textOf(html);
-    for (const t of [S.apiKeyTitle, S.signInTitle, S.localTitle, S.freeKeyLink, S.needsApp, "Ollama", "LM Studio", S.skipAi, S.skipAiNote, S.needOne]) expect(text).toContain(t);
-    for (const v of SIGN_IN_VENDORS) expect(text).toContain(v.name);
-    expect(text).not.toMatch(/Gemini CLI|Freebuff|Muse/);
-    expect(nextDisabled(html)).toBe(true);
-    expect(nextDisabled(render({ initialState: at("connect", { skipAi: true }) }))).toBe(false);
+    expect(html.match(/<li>/g)).toHaveLength(SHOWN_CHOICES);
+    expect(text.indexOf("ACCOUNT CARD")).toBeLessThan(text.indexOf("Use Ollama"));
+    expect(ways(html)).toEqual(["Use Ollama", "Use LM Studio"]);
+    expect(text).toContain("More ways to connect");
   });
 
-  it("shows install and sign-in state from the adapter", () => {
-    const c: Connections = {
-      apiKeys: 1,
-      signIn: [
-        { vendor: "claude_code", install: "installed", signedIn: true },
-        { vendor: "antigravity", install: "missing", signedIn: null },
-      ],
-      local: [{ runtime: "ollama", running: true, models: 2 }],
-    };
-    const html = render({ initialState: at("connect"), initialConnections: c });
-    const text = textOf(html);
-    expect(text).toContain("3 options connected");
-    expect(text).toContain(S.installState.installed);
-    expect(text).toContain(S.installState.missing);
-    expect(text).toContain(S.getApp("Antigravity"));
-    expect(text).not.toContain(S.getApp("Claude Code"));
-    expect(text).toContain("Running, 2 models");
-    expect(text).not.toContain(S.skipAi);
-    expect(nextDisabled(html)).toBe(false);
+  it("offers an account that is already connected with one click, and its cost", () => {
+    const text = textOf(render({ models: [model("m", "a", "local")] }));
+    expect(text).toContain("Use Account a");
+    expect(text).toContain("Runs on this computer, with no charge per message");
   });
 
-  it("offers the vendor's own sign-in only when the adapter supports it", () => {
-    const c: Connections = { ...EMPTY_CONNECTIONS, signIn: [{ vendor: "antigravity", install: "installed", signedIn: false }] };
-    expect(textOf(render({ initialState: at("connect"), initialConnections: c }))).not.toContain(S.openSignIn("Antigravity"));
-    expect(textOf(render({ adapter: { ...adapter, openVendorSignIn: noop }, initialState: at("connect"), initialConnections: c }))).toContain(S.openSignIn("Antigravity"));
+  it("says what to do about a server without models", () => {
+    expect(textOf(render({ probes: [probe("ollama", { models: [] })] }))).toContain("Download one in Ollama");
   });
 
-  it("asks for the company wizard or a skip", () => {
-    const html = render({ initialState: at("company") });
-    expect(textOf(html)).toContain(S.companyWizard);
-    expect(textOf(html)).toContain(S.companySkip);
-    expect(nextDisabled(html)).toBe(true);
-    expect(textOf(render({ initialState: at("company", { company: "skipped" }) }))).toContain(S.companySkipNote);
+  it("has no sign-in button as long as there is no account card", () => {
+    expect(textOf(render())).not.toMatch(/Claude|ChatGPT|sign in|coming soon/i);
   });
 
-  it("shows the extras with Discord and update checks on, Telegram for later", () => {
-    const html = render({ initialState: at("extras") });
-    const text = textOf(html);
-    expect(html.match(/role="switch" aria-checked="true"/g)).toHaveLength(2);
-    expect(html).toMatch(/<label class="field-label" for="[^"]+">Show AmericanAI on my Discord profile/);
-    for (const t of [S.discordHint, S.telegramBody, S.updatesHint]) expect(text).toContain(textOf(t));
+  it("comes back here when the chosen AI is gone", () => {
+    expect(textOf(render({ initialProgress: at("hire") }))).toContain("Connect an AI");
+  });
+});
+
+describe("step 2, what is needed", () => {
+  it("is one box and four examples, and says nothing is sent", () => {
+    const html = render({ initialProgress: at("goal") });
+    expect(html.match(/<textarea/g)).toHaveLength(1);
+    expect(html.match(/class="start-example"/g)).toHaveLength(4);
+    expect(textOf(html)).toContain("Nothing is sent yet");
+  });
+});
+
+describe("step 3, the employee", () => {
+  const hire = (patch: Partial<Progress> = {}) => render({ models: [model("m", "a")], initialProgress: at("hire", { goal: "Plan my week", ...patch }) });
+
+  it("shows who, with which AI, what it costs and what needs a permission, on one card", () => {
+    const text = textOf(hire());
+    for (const part of ["Alex", "Planner", "Model m (Account a)", "The service charges you for each use", "needs your permission first", "Nothing is sent until you press Send"]) expect(text).toContain(part);
+    expect(hire()).not.toContain("<input");
   });
 
-  it("summarises the choices on Done", () => {
-    const html = render({ initialState: at("done", { locale: "sv", skipAi: true, company: "skipped" }) });
-    const text = textOf(html);
-    expect(text).toContain("Svenska");
-    expect(text).toContain(S.sumNone);
-    expect(text).toContain(S.onBasic);
-    expect(text).toContain(S.finish);
-    expect(text).not.toContain(S.back);
+  it("keeps what the owner changed", () => {
+    expect(textOf(hire({ name: "Ola", title: "Coach" }))).toMatch(/Ola Coach/);
+  });
+});
+
+describe("every step", () => {
+  it("has the language at the top and a way out", () => {
+    for (const step of ["connect", "goal", "hire"] as const) {
+      const html = render({ models: [model("m", "a")], initialProgress: at(step) });
+      for (const l of LOCALES) expect(html).toContain(`>${l.name}</option>`);
+      expect(textOf(html)).toContain("Skip for now");
+    }
+  });
+
+  it("shows a problem with one button that helps", () => {
+    for (const fix of ["retry", "look_again", "other_key", "other_ai", "more_ways"] as const) {
+      const html = render({ initialProblem: { title: "It failed", detail: "Because", fix } });
+      const note = /role="alert">([\s\S]*?)<\/button>/.exec(html.slice(html.indexOf("start-problem")))?.[1] ?? "";
+      expect(textOf(note)).toContain("It failed");
+      expect(note.match(/<button/g)).toHaveLength(1);
+      expect(textOf(note)).toContain(t(`firstRun.fix.${fix}`));
+    }
+  });
+
+  it.each(LOCALES.map((l) => l.code))("uses no technical words in %s", async (code) => {
+    await setLocale(code);
+    const text = ["connect", "goal", "hire"].map((step) => textOf(render({ models: [model("m", "a")], initialProgress: at(step as Progress["step"]) }))).join(" ");
+    expect(text).not.toMatch(/gateway|base url|endpoint|provider|\bgrant\b|staffing|firstRun\./i);
+  });
+});
+
+describe("the first chat", () => {
+  const starter = { conversationId: "c", employee: "Alex", title: "Planner", goal: "Plan my week" };
+  const jobs = (demo = false) => textOf(renderToStaticMarkup(createElement(FirstJobs, { starter, demo, onChoose: never })));
+
+  it("opens with a welcome from the app and three ways to begin", () => {
+    const text = jobs();
+    expect(text).toContain("Hi, I'm Alex");
+    expect(text).toContain("written by the app");
+    expect(text).toContain("A choice only fills the message box");
+    for (const j of FIRST_JOBS) expect(text).toContain(t(`firstRun.job.${j}.label`));
+    expect(FIRST_JOBS).toHaveLength(3);
+    expect(text).not.toContain("practice mode");
+    expect(jobs(true)).toContain("practice mode");
+  });
+
+  it("builds each job from the owner's own words", () => {
+    expect(jobText("questions", " Plan my week ")).toBe(`Plan my week\n\n${t("firstRun.job.questions.text")}`);
+    expect(jobText("plan", "")).toBe(t("firstRun.job.plan.text"));
   });
 });

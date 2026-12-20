@@ -1,6 +1,7 @@
 //! Reading tasks: by id, by filter, by page, and workload and timing figures.
 
 use super::*;
+use std::collections::HashMap;
 
 impl TaskRepo {
     pub async fn get(&self, id: TaskId) -> Result<Option<Task>, StorageError> {
@@ -171,6 +172,43 @@ impl TaskRepo {
                 ))
             })
             .collect()
+    }
+
+    /// Tasks per status across companies, read from the status index alone.
+    pub async fn status_counts(&self) -> Result<HashMap<TaskStatus, usize>, StorageError> {
+        let rows: Vec<(String, i64)> =
+            sqlx::query_as("SELECT status, COUNT(*) FROM tasks GROUP BY status")
+                .fetch_all(&self.pool)
+                .await?;
+        rows.into_iter()
+            .map(|(status, n)| Ok((parse_enum(&status)?, usize::try_from(n).unwrap_or(0))))
+            .collect()
+    }
+
+    /// Id and title of every task of a company, without the rest of the row.
+    pub async fn titles(&self, company: CompanyId) -> Result<Vec<(TaskId, String)>, StorageError> {
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT id, title FROM tasks WHERE company_id = ?")
+                .bind(company.to_string())
+                .fetch_all(&self.pool)
+                .await?;
+        rows.into_iter()
+            .map(|(id, title)| Ok((parse_id(&id, "task")?, title)))
+            .collect()
+    }
+
+    /// Completed tasks by recorded completion time, newest first.
+    pub async fn completed_since(&self, since: DateTime<Utc>) -> Result<Vec<Task>, StorageError> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            // `+status`: a filter, not an index choice; walk completed_at so
+            // that only the period asked for is read.
+            "SELECT {COLS} FROM tasks WHERE completed_at >= ? AND +status = 'completed' \
+             ORDER BY completed_at DESC, id"
+        )))
+        .bind(ts(since))
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(from_row).collect()
     }
 
     /// Every task below `root` (children, grandchildren, ...) in `company`,

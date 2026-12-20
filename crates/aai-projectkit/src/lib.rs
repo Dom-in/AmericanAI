@@ -11,6 +11,8 @@
 //! - [`prereq`]: are cargo/rustc, the .NET SDK, Node, pwsh and git present,
 //!   in plain words; [`install`]: the owner-requested install flow with fixed
 //!   winget recipes.
+//! - [`helper`]: Claude Code, Codex CLI and Git, installed or updated after
+//!   the owner's click, without a company or an employee.
 //! - [`rules`], [`commit`], [`prbody`]: the fenced rules pack for employees,
 //!   a commit-message validator, and PR bodies with a "How I tested" section
 //!   from recorded checks.
@@ -30,6 +32,7 @@ pub mod buildres;
 pub mod commit;
 pub mod detect;
 pub mod error;
+pub mod helper;
 pub mod install;
 pub mod plan;
 pub mod prbody;

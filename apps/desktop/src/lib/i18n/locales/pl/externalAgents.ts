@@ -1,5 +1,5 @@
 export default {
-  title: "Aplikacje agentów",
+  title: "Aplikacje AI na tym komputerze",
   description: "Narzędzia CLI dostawców, które mogą uruchamiać Twoi pracownicy: zalogowane Twoim kontem przez CLI dostawcy lub kluczem API, który zapisałeś.",
   checkAgain: "Sprawdź ponownie",
   waiting: "Czeka na Twoją zgodę",

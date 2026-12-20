@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueState, matchesAssignee, matchesText } from "./due";
+import { dueState, matchesAssignee, matchesScope, matchesText } from "./due";
 
 const now = new Date("2026-12-20T12:00:00Z");
 
@@ -31,5 +31,14 @@ describe("filters", () => {
     expect(matchesAssignee("e1", "none")).toBe(false);
     expect(matchesAssignee("e1", "e1")).toBe(true);
     expect(matchesAssignee("e2", "e1")).toBe(false);
+  });
+  it("splits open from finished work, and shows both under all", () => {
+    expect(matchesScope("in_progress", "open")).toBe(true);
+    expect(matchesScope("paused", "open")).toBe(true);
+    expect(matchesScope("failed", "open")).toBe(false);
+    expect(matchesScope("completed", "finished")).toBe(true);
+    expect(matchesScope("cancelled", "finished")).toBe(true);
+    expect(matchesScope("ready", "finished")).toBe(false);
+    expect(matchesScope("ready", "all") && matchesScope("failed", "all")).toBe(true);
   });
 });

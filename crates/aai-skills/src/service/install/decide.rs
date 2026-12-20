@@ -1,4 +1,4 @@
-//! Review decisions: approve, reject, enable, roll back and uninstall.
+//! Review decisions: approve, reject, enable and uninstall.
 
 use super::*;
 
@@ -105,14 +105,8 @@ impl SkillService {
             )));
         }
 
-        // Keep the installed version and one rollback target; drop older superseded versions.
-        for other in self.store.versions(package_id).await? {
-            let keep = other.version.version == version
-                || Some(&other.version.version) == previous.as_ref();
-            if !keep && other.version.state == VersionState::Superseded {
-                self.remove_version_files_and_row(&other).await?;
-            }
-        }
+        self.prune_superseded(package_id, previous.as_deref())
+            .await?;
 
         let withheld = v.requested.minus(&approval.granted);
         self.record(
@@ -204,80 +198,6 @@ impl SkillService {
             )
             .await?;
         }
-        self.package(package_id).await
-    }
-
-    /// Return to the previously approved version.
-    ///
-    /// The target's files are verified against the hash approved for it; the
-    /// permissions granted to that version apply again. The version rolled
-    /// back from becomes the new rollback target (unless it was quarantined).
-    pub async fn rollback(&self, package_id: &str) -> SkillResult<Package> {
-        let package = self.package_row(package_id).await?;
-        let Some(target) = package.previous_version.clone() else {
-            return Err(SkillError::Conflict(format!(
-                "{package_id} has no earlier approved version to roll back to"
-            )));
-        };
-        let row = self.version_row(package_id, &target).await?;
-        if row.version.state != VersionState::Superseded {
-            return Err(SkillError::Conflict(format!(
-                "{package_id} {target} is {}; it cannot be restored",
-                row.version.state.as_str()
-            )));
-        }
-        let approved_hash = row.version.approved_hash.clone().unwrap_or_default();
-        if let Err(reason) = self.check_integrity(&row, &approved_hash).await? {
-            self.quarantine(package_id, &target, &reason).await?;
-            return Err(SkillError::Quarantined {
-                package: package_id.into(),
-                version: target,
-                reason,
-            });
-        }
-        let current = package.active_version.clone();
-        let current_state = match &current {
-            Some(c) => self
-                .store
-                .version(package_id, c)
-                .await?
-                .map(|r| r.version.state),
-            None => None,
-        };
-        let new_previous = if current_state == Some(VersionState::Approved) {
-            current.clone()
-        } else {
-            None
-        };
-        let restored = self
-            .store
-            .restore_version(
-                package_id,
-                &target,
-                current.as_deref(),
-                new_previous.as_deref(),
-                (&row.version.manifest.name, &row.version.manifest.publisher),
-            )
-            .await?;
-        if !restored {
-            return Err(SkillError::Conflict(format!(
-                "{package_id} {target} changed while rolling back; try again"
-            )));
-        }
-        self.record(
-            "package_rolled_back",
-            Some(package_id),
-            Some(&target),
-            format!(
-                "{package_id} rolled back to {target}{}",
-                current
-                    .as_ref()
-                    .map(|c| format!(" from {c}"))
-                    .unwrap_or_default()
-            ),
-            json!({ "from_version": current, "to_version": target }),
-        )
-        .await?;
         self.package(package_id).await
     }
 

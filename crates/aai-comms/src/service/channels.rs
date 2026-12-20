@@ -255,7 +255,7 @@ impl CommsService {
     }
 
     /// `condition` is always a constant from this module; the value is bound.
-    async fn channel_where(
+    pub(super) async fn channel_where(
         &self,
         condition: &'static str,
         value: &str,
