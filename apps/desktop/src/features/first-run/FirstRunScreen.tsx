@@ -60,6 +60,8 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
   const refresh = async () => {
     void probes.refetch();
     void client.invalidateQueries({ queryKey: queryKeys.accounts });
+    // Also the chat's own model list, so the employee's AI is there when the chat opens.
+    void client.invalidateQueries({ queryKey: queryKeys.models });
     await models.refetch();
   };
   const close = () => {

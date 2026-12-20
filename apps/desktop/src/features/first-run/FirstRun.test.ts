@@ -126,12 +126,10 @@ describe("every step", () => {
     }
   });
 
-  it("uses no technical words in any language", async () => {
-    for (const l of LOCALES) {
-      await setLocale(l.code);
-      const text = ["connect", "goal", "hire"].map((step) => textOf(render({ models: [model("m", "a")], initialProgress: at(step as Progress["step"]) }))).join(" ");
-      expect(text, l.code).not.toMatch(/gateway|base url|endpoint|provider|\bgrant\b|staffing|firstRun\./i);
-    }
+  it.each(LOCALES.map((l) => l.code))("uses no technical words in %s", async (code) => {
+    await setLocale(code);
+    const text = ["connect", "goal", "hire"].map((step) => textOf(render({ models: [model("m", "a")], initialProgress: at(step as Progress["step"]) }))).join(" ");
+    expect(text).not.toMatch(/gateway|base url|endpoint|provider|\bgrant\b|staffing|firstRun\./i);
   });
 });
 
