@@ -86,9 +86,12 @@
 .mc-filters {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
-  padding: var(--s3);
-  border: 1px solid var(--border);
+  gap: var(--s1);
+}
+.mc-filter-more {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
   border-radius: var(--r-lg);
   background: var(--bg-surface);
 }
@@ -154,10 +157,13 @@
   font-size: var(--t-12);
 }
 
+/* One rounded surface with hairlines between models, not a box around each. */
 .mc-list {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
 }
 .mc-list[aria-busy="true"] {
   opacity: 0.7;
@@ -166,24 +172,44 @@
 .mc-row {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
-  padding: var(--s3) var(--s4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--bg-surface);
+  gap: var(--s1);
+  padding: var(--s3) var(--s4) var(--s2);
+}
+.mc-row + .mc-row {
+  border-top: 1px solid var(--border-subtle);
+}
+/* Access and price, at the end of the name line. */
+.mc-glance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  min-height: var(--h-sm);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.mc-row-disabled .mc-glance {
+  color: var(--text-faint);
+}
+.mc-row > .disclosure {
+  padding-left: calc(var(--h-sm) + var(--s3));
+}
+/* The details repeat access and price with their sources, so the short line steps aside. */
+.mc-row:has(> .disclosure > .disclosure-toggle[aria-expanded="true"]) .mc-glance {
+  display: none;
 }
 .mc-row-disabled .mc-row-title h3,
 .mc-row-disabled .mc-facts {
   color: var(--text-muted);
 }
-.mc-row-unavailable {
-  border-style: dashed;
+.mc-row-unavailable .mc-row-title h3 {
+  color: var(--text-muted);
 }
 
 .mc-row-head {
   display: flex;
   align-items: flex-start;
-  gap: var(--s2);
+  gap: var(--s1) var(--s3);
   flex-wrap: wrap;
 }
 .mc-row-title {
@@ -212,6 +238,7 @@
   align-items: center;
   gap: var(--s1h);
   flex-wrap: wrap;
+  min-height: var(--h-sm);
 }
 
 .mc-star {
@@ -335,6 +362,7 @@
 
 .mc-limits {
   margin: 0;
+  padding-left: calc(var(--h-sm) + var(--s3));
   color: var(--text-muted);
   font-size: var(--t-12);
 }

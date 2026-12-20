@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-merge-status"
+description = "Enables the task_merge_status command without any pre-configured scope."
+commands.allow = ["task_merge_status"]
+
+[[permission]]
+identifier = "deny-task-merge-status"
+description = "Denies the task_merge_status command without any pre-configured scope."
+commands.deny = ["task_merge_status"]

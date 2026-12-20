@@ -95,7 +95,7 @@ describe("the components", () => {
     expect(sendOff(render("short", true))).toBe(true);
     const long = render("a".repeat(MAX_NOTE_CHARS + 5), false);
     expect(sendOff(long)).toBe(true);
-    expect(long).toContain("4005 of 4000 characters");
+    expect(long).toContain(`${MAX_NOTE_CHARS + 5} of ${MAX_NOTE_CHARS} characters`);
   });
 
   it("list each part once to pick from", () => {

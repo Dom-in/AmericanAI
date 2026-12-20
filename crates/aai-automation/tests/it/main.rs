@@ -11,6 +11,7 @@ mod hooks;
 mod precheck_faults;
 mod prechecks;
 mod recovery;
+mod run_options;
 mod scheduling;
 mod webhooks;
 mod workflows;

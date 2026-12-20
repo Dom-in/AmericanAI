@@ -91,7 +91,7 @@ export default {
   blockedChoose: "Wählen Sie ein Modell, um Nachrichten zu senden.",
   elapsedS: "{s} s",
   elapsedMin: "{m} min {s} s",
-  composerPlaceholder: "Nachricht. Eingabe zum Senden, Umschalt+Eingabe für eine neue Zeile.",
+  composerPlaceholder: "Nachricht",
   message: "Nachricht",
   stopTitle: "Erzeugung stoppen (Esc)",
   stop: "Stopp",

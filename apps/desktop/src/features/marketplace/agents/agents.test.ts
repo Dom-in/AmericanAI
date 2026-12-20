@@ -164,12 +164,14 @@ describe("Agents tab helpers", () => {
 });
 
 describe("Agents tab", () => {
-  it("shows featured official agents, then categories, with the model class", () => {
+  it("shows featured official agents once, then the others", () => {
     const out = text(createElement(AgentsListView, { market: market([builtin("code_reviewer", { meta: { category: "quality", featured: true, recommended_skills: [], never: null } })], [pkg("acme.audit")]), query: "", category: null }));
     expect(out).toContain("Featured");
-    expect(out).toContain("Quality");
+    expect(out).toContain("More agents");
+    expect(out.indexOf("More agents")).toBeLessThan(out.indexOf("Pack acme.audit"));
+    expect(out.split("code reviewer does careful work.")).toHaveLength(2);
     expect(out).toContain("Official");
-    expect(out).toContain("Model class: Strong");
+    expect(out).not.toContain("Strong");
     expect(out).toContain("Add to company");
     expect(out).toContain("Pack acme.audit");
     expect(out).toContain("Unverified");

@@ -28,6 +28,7 @@ export default {
   alsoShow: "Mostrar também",
   elapsedLabel: "Tempo desde que o AmericanAI iniciou",
   buttonLabel: "Um botão Experimente o AmericanAI com link para o projeto no GitHub",
+  buttonHint: "O Discord não mostra este botão para você. As outras pessoas o veem no seu perfil.",
   preview: "Prévia",
   notSaved: "A alteração não foi salva: {error}",
   previewUnavailable: "A prévia não está disponível agora.",

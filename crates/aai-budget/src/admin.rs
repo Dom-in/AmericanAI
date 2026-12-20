@@ -347,7 +347,7 @@ async fn used_units(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn audit(
+pub(crate) fn audit(
     action: &str,
     resource_kind: &str,
     resource_id: String,

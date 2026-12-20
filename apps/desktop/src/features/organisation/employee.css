@@ -1,0 +1,27 @@
+/* EmployeePage.tsx: the head of a profile. */
+.employee-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.employee-hero-text {
+  display: grid;
+  flex: 1 1 280px;
+  gap: var(--s2);
+  min-width: 0;
+}
+.employee-hero-text h2 {
+  margin: 0;
+  font-size: var(--t-16);
+  line-height: var(--lh-24);
+}
+.employee-hero-text p {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--text-muted);
+}

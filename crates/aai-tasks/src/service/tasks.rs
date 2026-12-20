@@ -189,6 +189,7 @@ pub(crate) fn task_payload(task: &Task) -> serde_json::Value {
         "parent_id": task.parent,
         "assignee_id": task.assignee,
         "status": task.status,
+        "task_kind": task.spec.kind,
     })
 }
 

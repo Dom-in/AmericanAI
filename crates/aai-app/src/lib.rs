@@ -14,19 +14,23 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod checkup;
+pub mod cli_chat;
 mod company_scope;
 mod company_writes;
+pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
 pub mod draft_cards;
 pub mod employee_memory;
 pub mod extensions;
+pub mod goals;
 mod grant_check;
 pub mod grant_choices;
 pub mod handbook;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
+pub mod merged_done;
 pub mod model_probe;
 pub mod models;
 mod planner_adapters;
@@ -42,6 +46,7 @@ pub mod reviews;
 pub mod rewind;
 mod run_access;
 pub mod search;
+pub mod spend_check_in;
 pub mod steer;
 pub mod team;
 pub mod team_chat;
@@ -61,9 +66,11 @@ pub mod helper_apps;
 pub mod jobs;
 pub mod plan_first;
 pub mod project_setup;
+pub mod recovery;
 pub mod repos;
 pub mod run_hooks;
 pub mod run_report_hooks;
+pub mod run_status;
 pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
@@ -172,6 +179,8 @@ pub struct AppCore {
     /// Messages between the owner and employees (the same service the
     /// employees' `message.*` tools post through; see `team_chat`).
     pub comms: CommsService,
+    /// Whose messages are being taken up right now (see `team_chat`).
+    pub(crate) chat: team_chat::ChatState,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
     /// checked here before they are applied. Its session authority is taken
     /// once by the desktop command layer; nothing that runs for an AI
@@ -268,6 +277,11 @@ pub struct AppCore {
     pub repos: repos::RepoServices,
 }
 
+/// The operating system's credential store, under this application's name.
+pub fn credential_store() -> KeyringStore {
+    KeyringStore::new("AmericanAI")
+}
+
 impl AppCore {
     /// Open the application against a data directory, using the OS credential store.
     ///
@@ -276,7 +290,7 @@ impl AppCore {
     /// is kept (see [`backups::startup`]). An error here means the database
     /// was deliberately not opened; its message says why.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
-        Self::open_with_secrets(data_dir, Arc::new(KeyringStore::new("AmericanAI"))).await
+        Self::open_with_secrets(data_dir, Arc::new(credential_store())).await
     }
 
     /// [`AppCore::open`] with a given credential store (tests use an in-memory one).
@@ -515,6 +529,14 @@ impl AppCore {
         // Tasks that need a plan first: only reading until a person approves it.
         let run_tools =
             Arc::new(plan_first.gate(run_tools, tasks.clone(), aai_runtime::RunStore::new(&db)));
+        // Each activation is told the company goal its task works towards.
+        let goal_preparer = Arc::new(
+            aai_workforce::GoalPreparer::new(
+                aai_workforce::GoalStore::new(db.pool().clone()),
+                aai_runtime::RunStore::new(&db),
+            )
+            .wrapping(run_tools.clone()),
+        );
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
         let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
@@ -570,6 +592,9 @@ impl AppCore {
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
+        // A reply in the chat also gets the conversation it belongs to.
+        let chat_context =
+            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), goal_preparer);
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
@@ -612,7 +637,7 @@ impl AppCore {
                                 )))
                                 .wrapping(Arc::new(
                                     LearningPreparer::new(learning.clone(), engine.store().clone())
-                                        .wrapping(run_tools),
+                                        .wrapping(Arc::new(chat_context)),
                                 )),
                             )),
                         )),
@@ -725,6 +750,7 @@ impl AppCore {
             tools,
             notifications,
             comms,
+            chat: Default::default(),
             security,
             planner,
             integrity: Arc::default(),
@@ -859,6 +885,7 @@ impl AppCore {
             if halted > 0 {
                 tracing::warn!(halted, "emergency stop halted running chat turns");
             }
+            self.chat_hold_everything().await;
         }
         let (kind, msg) = if stop {
             (

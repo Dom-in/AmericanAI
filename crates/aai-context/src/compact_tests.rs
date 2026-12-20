@@ -253,3 +253,56 @@ fn summary_is_fenced_and_a_fake_fence_in_tool_output_cannot_close_it() {
     assert!(summary.ends_with("\n</earlier_conversation_summary>"));
     assert_eq!(summary.matches("<earlier_conversation_summary>").count(), 1);
 }
+
+#[test]
+fn compacting_through_a_point_keeps_pairs_pins_and_the_latest_units() {
+    let c = HeuristicCounter;
+    let digest = DigestSummariser::default();
+    let size =
+        |es: &[Entry]| -> u32 { es.iter().map(|e| c.count_message(&e.message).tokens).sum() };
+    let mut compacted = 0;
+    for seed in 1..200 {
+        let h = random_history(&mut Rng::new(seed));
+        let through = compaction_boundary(&h, 3);
+        // Far below the budget: only the request makes it happen.
+        let s = settings(u32::MAX, 3);
+        assert!(plan_compaction(&h, &s, &c).is_none());
+        let Some(done) = compact_through(&h, through, &s, &c, &digest).unwrap() else {
+            continue;
+        };
+        compacted += 1;
+        assert!(size(&done.entries) < size(&h), "seed {seed}");
+        assert_eq!(done.entries.len() + done.archived.len(), h.len() + 1);
+        assert!(done.archived.iter().all(|e| !e.kind.is_pinned()));
+        // What comes after the point is sent as it was.
+        assert!(done.entries.ends_with(&h[through..]), "seed {seed}");
+        for (id, (call, results)) in pairing(&done.entries) {
+            assert!(call.is_some() && !results.is_empty(), "seed {seed}: {id}");
+        }
+        // The summarised part stays the same as the history grows.
+        let mut longer = h.clone();
+        longer.push(Entry::turn(Message::user("more")));
+        let again = compact_through(&longer, through, &s, &c, &digest)
+            .unwrap()
+            .unwrap();
+        assert!(again.entries.starts_with(&done.entries), "seed {seed}");
+    }
+    assert!(compacted > 100, "{compacted}");
+}
+
+#[test]
+fn a_short_history_has_nothing_to_compact() {
+    let h = vec![
+        Entry::pinned(Message::user("TASK"), EntryKind::Task),
+        Entry::turn(Message::assistant("ok")),
+        Entry::turn(Message::user("thanks")),
+    ];
+    assert_eq!(compaction_boundary(&h, 6), 0);
+    // A summary longer than the two words it replaces is not used.
+    let s = settings(u32::MAX, 0);
+    let through = compaction_boundary(&h, 0);
+    assert_eq!(through, 3);
+    let digest = DigestSummariser::default();
+    let done = compact_through(&h, through, &s, &HeuristicCounter, &digest).unwrap();
+    assert!(done.is_none());
+}

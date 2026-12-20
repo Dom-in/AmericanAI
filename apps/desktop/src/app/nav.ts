@@ -112,13 +112,16 @@ export const HUBS: readonly Hub[] = [
 ];
 
 /** The screen the app opens in, and the first button on the rail. */
-export const CHAT_PATH = "/workspace";
+export const CHAT_PATH = "/chat";
 
 export const NAV_AREAS: readonly NavArea[] = [
   { id: "home", path: "/home", label: "Home", icon: Home, hub: "home", status: "live", phase: 1,
     description: "Live overview of connected accounts, available models, today's usage and recent activity.", keywords: "dashboard overview" },
-  { id: "workspace", path: CHAT_PATH, label: "Chat", icon: MessagesSquare, hub: "chat", status: "live", phase: 1,
-    description: "Chat with any connected model and switch model or account in the middle of a conversation.", keywords: "chat conversation prompt ai workspace employees messages" },
+  { id: "chat", path: CHAT_PATH, label: "Chat", icon: MessagesSquare, hub: "chat", status: "live", phase: 3,
+    description: "Talk to the people who work for you: give them work, answer their questions and see what they are doing.", keywords: "messages messenger employees team conversation" },
+  // Pins and links use this id and path, so both stay as they are.
+  { id: "workspace", path: "/workspace", label: "Model chat", icon: Sparkles, hub: "chat", status: "live", phase: 1,
+    description: "Chat with any connected model and switch model or account in the middle of a conversation.", keywords: "chat conversation prompt ai workspace" },
   { id: "assistant", path: "/assistant", label: "Main assistant", icon: BotMessageSquare, hub: "home", status: "live", phase: 3,
     description: "Ask one assistant for anything: it sends the work to the right company and reports back when it is done or needs you.", keywords: "assistant delegate delegation reports pause automatic" },
 
@@ -184,12 +187,12 @@ export const NAV_AREAS: readonly NavArea[] = [
 
   // The Marketplace: one page with a tab per kind (features/marketplace). Each area flips to
   // "live" when its tab is registered there; until then its path shows the planned page.
+  { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace", status: "live", phase: 6,
+    description: "Ready-made agent profiles to add to a company's hiring options: official ones from AmericanAI and reviewed packages from your sources.", keywords: "marketplace store agents employee templates profiles roles hire hiring" },
   { id: "marketplaceSkills", path: "/marketplace/skills", label: "Skills", icon: Sparkles, hub: "marketplace", status: "live", phase: 6,
     description: "Skills published by others: what each one does, who made it and what it may use, before you install it.", keywords: "marketplace store skills plugins browse install" },
   { id: "marketplaceApps", path: "/marketplace/apps", label: "Apps", icon: Plug, hub: "marketplace", status: "live", phase: 6,
     description: "Connect GitHub, Linear, Notion and other apps: what each can do, what it needs from you, and who may use it.", keywords: "marketplace store apps plugins integrations connect github linear notion trello slack telegram" },
-  { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace", status: "live", phase: 6,
-    description: "Ready-made agent profiles to add to a company's hiring options: official ones from AmericanAI and reviewed packages from your sources.", keywords: "marketplace store agents employee templates profiles roles hire hiring" },
 
   { id: "analytics", path: "/analytics", label: "Analytics", icon: BarChart3, hub: "insight", status: "live", phase: 1,
     description: "Usage and cost by account and by model over time, from recorded requests.", keywords: "usage cost tokens spend" },
@@ -292,7 +295,7 @@ export interface Rail {
 }
 
 /** What a new user sees, plus Settings at the foot: five icons in all. */
-const SIMPLE_AREAS = ["workspace", "tasks", "activity"] as const;
+const SIMPLE_AREAS = ["chat", "tasks", "activity"] as const;
 
 /**
  * The rail for this moment. Simple by default; `showAll` puts every group on it. Approvals

@@ -96,6 +96,15 @@ impl TaskService {
                 open,
             });
         }
+        // Last, so that this refusal means everything else holds
+        // (see `complete_or_await_merge`).
+        let pull_requests = self.blocking_pull_requests(task).await?;
+        if !pull_requests.is_empty() {
+            return Err(TaskError::PullRequestNotMerged {
+                task: task.id,
+                pull_requests,
+            });
+        }
         Ok(())
     }
 }

@@ -6,8 +6,8 @@
 //!
 //! | Change | Needs |
 //! |---|---|
-//! | Anything that lets more be spent: raising or removing a cap, raise and resume, allowing unpriced usage | `Role::Owner` |
-//! | Anything that restricts or acknowledges: a new or lower cap, keep paused, dismiss, blocking unpriced usage | `Role::Manager` or above |
+//! | Anything that lets more be spent: raising or removing a cap, raise and resume, allowing unpriced usage, raising or turning off spend check-ins, letting a task keep going | `Role::Owner` |
+//! | Anything that restricts or acknowledges: a new or lower cap, keep paused, dismiss, blocking unpriced usage, turning on or lowering spend check-ins | `Role::Manager` or above |
 //!
 //! In both cases the person's company scope must include the company.
 
@@ -52,7 +52,8 @@ pub(crate) fn authorize(
     if human.role() < needed {
         return Err(BudgetError::PermissionDenied(match effect {
             Effect::Loosens => {
-                "only an owner can raise or remove a budget cap or allow unpriced usage".into()
+                "only an owner can raise or remove a budget cap, allow unpriced usage or loosen a spend \
+                 check-in".into()
             }
             Effect::Tightens => "budget changes need a manager, admin or owner".into(),
         }));

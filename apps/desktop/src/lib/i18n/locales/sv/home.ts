@@ -58,4 +58,11 @@ export default {
   doneToday: "Klart idag",
   doneLoadFailed: "Avslutade uppgifter kunde inte läsas in",
   noneDoneToday: "Ingen uppgift har slutförts idag.",
+  workingNow: "Arbetar nu",
+  startFromTasks: "Starta arbete från Uppgifter.",
+  nSteps: {"one": "{count} steg", "other": "{count} steg"},
+  gatewayAccounts: "Aktiverade AI-konton: {count}",
+  gatewayModels: "tillgängliga modeller: {count}",
+  noCompanyTitle: "Skapa ditt första företag",
+  noCompanyBody: "Ett företag samlar dina AI-anställda och deras arbete. När det finns visas här vad som väntar på dig och vem som arbetar.",
 };

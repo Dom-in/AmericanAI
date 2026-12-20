@@ -59,6 +59,11 @@ pub struct RunState {
     pub output_tokens: u64,
     /// Why the run is waiting, paused, blocked or failed.
     pub status_reason: Option<String>,
+    /// What stopped the run, as the runtime saw it. Unlike `status_reason`,
+    /// which can hold an agent's own words, this is never the model's say.
+    /// `None` while the run works, and where the status alone tells it all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_cause: Option<StopCause>,
     /// Final answer when completed.
     pub result: Option<String>,
     /// A handover report was written and the next model has not yet responded.
@@ -75,6 +80,42 @@ pub struct RunState {
     /// The loop breaker's memory of recent calls (see `LoopGuardConfig`).
     #[serde(default)]
     pub loop_guard: LoopGuardState,
+    /// The owner asked for the older messages to be condensed ("Compact
+    /// now"): how far. The stored transcript keeps them all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compaction: Option<CompactionMark>,
+}
+
+/// Transcript messages before `messages` are sent to the model as a summary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompactionMark {
+    pub messages: u32,
+    pub at: DateTime<Utc>,
+}
+
+/// What the runtime recorded when it stopped a run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum StopCause {
+    /// The run took the most steps a run may take.
+    StepLimit,
+    /// The loop breaker parked it for repeating the same call.
+    LoopBreaker,
+    /// The agent reported a blocker.
+    Blocker,
+    /// No model can serve it now. `code` is the failure's stable identifier
+    /// (`ModelFailure::code`): the last model's own failure when there was
+    /// one, otherwise why none was chosen.
+    Model { code: String },
+    /// The provider refused the request itself; another model would not help.
+    RequestRejected { code: String },
+    /// An external agent's launch was refused.
+    LaunchRefused,
+    /// A person rewound it.
+    Rewound,
+    /// Written by a newer version of the application.
+    #[serde(other)]
+    Unknown,
 }
 
 /// A tool call held for a person's decision.

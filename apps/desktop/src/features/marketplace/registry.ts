@@ -12,7 +12,7 @@ export interface MarketplaceCategory {
   label: string;
 }
 
-/** What the shell hands to a tab's list: the search box and the chosen category chip. */
+/** What the shell hands to a tab's list: the search box and the chosen category. */
 export interface MarketplaceListProps {
   query: string;
   /** `null` for "All". */
@@ -30,7 +30,11 @@ export interface MarketplaceTab {
   order: number;
   /** Localised tab label (a function so it follows the current language). */
   label: () => string;
-  /** Category chips for this tab, localised. */
+  /** One plain sentence under the tabs: what this tab is for. */
+  hint?: () => string;
+  /** How many items match a search (a hook; `null` while loading or unavailable), so one search covers every tab. */
+  useMatches?: (query: string) => number | null;
+  /** Categories to choose from in this tab, localised. */
   categories: () => MarketplaceCategory[];
   List: ComponentType<MarketplaceListProps>;
   /** The page for one item: `/marketplace/<id>/<itemId>`. */

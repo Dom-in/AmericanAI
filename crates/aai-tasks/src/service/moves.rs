@@ -40,6 +40,8 @@ pub enum MoveRefusalKind {
     UnverifiedCriteria,
     /// Subtasks are still open; see `open_subtasks`.
     OpenSubtasks,
+    /// The task's pull request is not merged yet.
+    PullRequestNotMerged,
     /// The target status needs an assignee and the task has none.
     NeedsAssignee,
     /// The stored result records a failure or failing tests, so it cannot complete.

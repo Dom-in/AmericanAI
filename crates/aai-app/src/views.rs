@@ -403,6 +403,19 @@ impl AppCore {
         Ok(out)
     }
 
+    /// Tasks waiting for a review. Work that was accepted already and only
+    /// waits for its merge is left out (see `merged_done`).
+    async fn reviewing_briefs(
+        &self,
+        look: &Lookup,
+        company: Option<CompanyId>,
+    ) -> CoreResult<Vec<TaskBrief>> {
+        let accepted = self.accepted_awaiting_merge(company).await?;
+        let mut briefs = look.briefs(TaskStatus::Reviewing, company);
+        briefs.retain(|b| !accepted.contains(&b.id));
+        Ok(briefs)
+    }
+
     pub async fn company_overview(&self, company: CompanyId) -> CoreResult<CompanyOverview> {
         let look = self.lookup(Some(company)).await?;
         let record = look
@@ -424,7 +437,7 @@ impl AppCore {
                 .await?
                 .len(),
             blocked_tasks: look.briefs(TaskStatus::Blocked, Some(company)),
-            reviewing_tasks: look.briefs(TaskStatus::Reviewing, Some(company)),
+            reviewing_tasks: self.reviewing_briefs(&look, Some(company)).await?,
             company: record,
         })
     }
@@ -462,7 +475,7 @@ impl AppCore {
         Ok(Briefing {
             companies,
             pending_approvals: pending.into_iter().map(|r| look.approval(r)).collect(),
-            reviewing_tasks: look.briefs(TaskStatus::Reviewing, None),
+            reviewing_tasks: self.reviewing_briefs(&look, None).await?,
             blocked_tasks: look.briefs(TaskStatus::Blocked, None),
             failed_tasks: look.briefs(TaskStatus::Failed, None),
             waiting_runs: self
@@ -478,10 +491,12 @@ impl AppCore {
         // Read after every event for the status bar: counted in SQL.
         let tasks = self.tasks.status_counts().await?;
         let count = |s: TaskStatus| tasks.get(&s).copied().unwrap_or(0);
+        let accepted = self.accepted_awaiting_merge(None).await?.len();
         Ok(WorkCounts {
             working: self.running_map().len(),
             pending_approvals: self.tools.approvals().list_pending(None).await?.len(),
-            reviewing_tasks: count(TaskStatus::Reviewing),
+            // Accepted work that only waits for its merge needs no review.
+            reviewing_tasks: count(TaskStatus::Reviewing).saturating_sub(accepted),
             blocked_tasks: count(TaskStatus::Blocked),
             waiting_runs: self.engine.waiting_for_resources().await?.len(),
         })
@@ -527,7 +542,7 @@ impl AppCore {
     pub async fn reviews_pending(&self, company: Option<CompanyId>) -> CoreResult<Vec<TaskView>> {
         let look = self.lookup(company).await?;
         let mut out = Vec::new();
-        for brief in look.briefs(TaskStatus::Reviewing, company) {
+        for brief in self.reviewing_briefs(&look, company).await? {
             out.push(self.task_view(brief.id).await?);
         }
         Ok(out)

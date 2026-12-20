@@ -271,3 +271,49 @@ fn tools_more_only_loads_offered_tools() {
     assert!(next.tools.iter().any(|t| t.name == "web_read"));
     assert!(!next.tools.iter().any(|t| t.name == "rm_rf_everything"));
 }
+
+#[test]
+fn compact_now_condenses_up_to_the_offered_point_and_stays_there() {
+    // Automatic compaction off: what is condensed is what the owner asked.
+    let shaper = ContextShaper::new(ContextPolicy {
+        compact_history: false,
+        ..Default::default()
+    });
+    let mut run = run();
+    let mut t = transcript();
+    let before = shaper.transcript(&run, &t);
+    let offer = shaper.compaction_offer(&run, &t).expect("a long history");
+    assert_eq!(
+        shaper.transcript(&run, &t),
+        before,
+        "an offer changes nothing"
+    );
+
+    run.state.compaction = Some(aai_runtime::CompactionMark {
+        messages: offer.messages,
+        at: aai_core::now(),
+    });
+    let after = shaper.transcript(&run, &t);
+    let size = |ms: &[Message]| HeuristicCounter.count_messages(ms).tokens;
+    assert_eq!(size(&before) - size(&after), offer.frees_tokens);
+    assert_eq!(after[0], t[0], "the run's instruction is kept");
+    assert!(after[1].text().contains("The full record is kept"));
+    assert_eq!(
+        shaper.compaction_offer(&run, &t),
+        None,
+        "nothing more to free"
+    );
+
+    // The next step adds to the end: the condensed part does not change.
+    t.push(Message::assistant("Next."));
+    let next = shaper.transcript(&run, &t);
+    assert_eq!(next[..after.len()], after[..]);
+}
+
+#[test]
+fn compact_now_is_not_offered_for_a_short_conversation() {
+    let shaper = ContextShaper::new(ContextPolicy::default());
+    assert_eq!(shaper.compaction_offer(&run(), &transcript()[..9]), None);
+    let chat: Vec<Message> = (0..20).map(|_| Message::user("ok")).collect();
+    assert_eq!(shaper.compaction_offer(&run(), &chat), None);
+}

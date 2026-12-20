@@ -291,6 +291,21 @@ fn values_named_like_secrets_are_removed_from_text() {
         ("--token=abc123 --verbose", "--token=[redacted] --verbose"),
         ("pin: 0451", "pin: [redacted]"),
         ("passwd=0000", "passwd=[redacted]"),
+        // A harmless name in front must not hide the sensitive one.
+        (
+            "login failed: password=abc123",
+            "login failed: password=[redacted]",
+        ),
+        (
+            "see https://host.test/cb?password=abc123&x=1",
+            "see https://host.test/cb?password=[redacted]&x=1",
+        ),
+        ("msg=\"token=abc123 sent\"", "msg=\"token=[redacted] sent\""),
+        ("a=b=secret=abc123", "a=b=secret=[redacted]"),
+        (
+            "password=abc:pin=12 user=bob",
+            "password=[redacted] user=bob",
+        ),
     ] {
         assert_eq!(redact(text), expect, "{text}");
     }

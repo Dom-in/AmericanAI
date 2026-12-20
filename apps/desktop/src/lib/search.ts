@@ -1,5 +1,6 @@
 /** Global search in the command palette: where a result leads and how results become palette rows. */
 import type { SearchHit, SearchKind, SearchTarget } from "./api-search";
+import { tr } from "./i18n";
 
 export const SEARCH_SECTION: Record<SearchKind, string> = {
   company: "Companies",
@@ -9,6 +10,10 @@ export const SEARCH_SECTION: Record<SearchKind, string> = {
   conversation: "Conversations",
   message: "Messages",
 };
+for (const k of Object.keys(SEARCH_SECTION) as SearchKind[]) {
+  const english = SEARCH_SECTION[k];
+  Object.defineProperty(SEARCH_SECTION, k, { enumerable: true, configurable: true, get: () => tr(`records.search.section.${k}`, english) });
+}
 
 /** The route a result opens, or null when no screen shows it. */
 export function searchHref(target: SearchTarget): string | null {

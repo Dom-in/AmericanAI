@@ -43,6 +43,7 @@ pub mod seams;
 mod status;
 pub mod store;
 pub mod text;
+pub mod users;
 mod watcher;
 
 pub use api::{Fetched, GitHubApi, LogTail, RestGitHub};
@@ -57,4 +58,5 @@ pub use seams::{
 };
 pub use store::{CiStore, Claim};
 pub use text::{FENCE_SOURCE, FixTaskRequest, OwnerAlert};
+pub use users::{GitHubUser, find_user};
 pub use watcher::{CiWatcher, PrOutcome, TickReport};

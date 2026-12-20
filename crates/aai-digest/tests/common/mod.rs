@@ -268,3 +268,48 @@ pub async fn usage(
     .await
     .unwrap();
 }
+
+/// An automation run in `status` at its step `ask`.
+pub async fn automation_run(
+    db: &Db,
+    id: &str,
+    company: Option<&str>,
+    status: &str,
+    prompt: &str,
+    asked: &str,
+) {
+    sqlx::query(
+        "INSERT INTO automation_workflows (id, company_id, name, trigger_kind, version, definition, created_at, updated_at) \
+         VALUES (?, ?, 'Weekly post', 'manual', 1, '{}', ?, ?)",
+    )
+    .bind(format!("w-{id}"))
+    .bind(company)
+    .bind(asked)
+    .bind(asked)
+    .execute(db.pool())
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO automation_runs (id, workflow_id, workflow_version, company_id, trigger_kind, trigger, status, current_step, created_at) \
+         VALUES (?, ?, 1, ?, 'manual', '{}', ?, 'ask', ?)",
+    )
+    .bind(id)
+    .bind(format!("w-{id}"))
+    .bind(company)
+    .bind(status)
+    .bind(asked)
+    .execute(db.pool())
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO automation_step_runs (run_id, step_id, seq, status, approval, started_at) \
+         VALUES (?, 'ask', 0, 'waiting_approval', json_object('prompt', ?, 'requested_at', ?), ?)",
+    )
+    .bind(id)
+    .bind(prompt)
+    .bind(asked)
+    .bind(asked)
+    .execute(db.pool())
+    .await
+    .unwrap();
+}

@@ -431,3 +431,32 @@ async fn corrupt_rows_are_errors_not_gaps() {
         .unwrap_err();
     assert!(err.to_string().contains("apocalyptic"), "{err}");
 }
+
+#[tokio::test]
+async fn a_held_automation_waits_on_the_owner_until_it_is_decided() {
+    let db = db().await;
+    let held = "waiting_approval";
+    automation_run(&db, "g1", Some("c1"), held, "Publish it?", &at("02:00")).await;
+    automation_run(&db, "g2", None, held, "Send it?", &at("01:00")).await;
+    automation_run(&db, "g3", Some("c1"), "cancelled", "Old", &at("01:00")).await;
+
+    let items = attention(&db).await;
+    assert_eq!(items.len(), 2, "decided runs do not wait");
+    assert_eq!(items[0].link.id, "g2", "waiting longest first");
+    assert!(items[0].company.is_none());
+    let item = &items[1];
+    assert_eq!(
+        (item.kind, item.urgency),
+        (AttentionKind::AutomationApproval, Urgency::Decide)
+    );
+    assert_eq!(item.title, "Weekly post");
+    assert_eq!(item.detail.as_deref(), Some("Publish it?"));
+    assert_eq!(item.company.as_ref().unwrap().id, "c1");
+    assert_eq!(item.link.route.as_deref(), Some("/automations"));
+
+    let waiting = DigestReader::new(&db)
+        .waiting_on_you(OWNER, &aai_digest::BadgeOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(waiting.count, 2);
+}

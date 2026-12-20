@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vendor-sign-out"
+description = "Enables the vendor_sign_out command without any pre-configured scope."
+commands.allow = ["vendor_sign_out"]
+
+[[permission]]
+identifier = "deny-vendor-sign-out"
+description = "Denies the vendor_sign_out command without any pre-configured scope."
+commands.deny = ["vendor_sign_out"]

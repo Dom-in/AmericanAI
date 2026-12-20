@@ -22,6 +22,20 @@ pub(super) fn descriptor(k: ProviderKind) -> Option<ProviderDescriptor> {
             "https://api.openai.com/v1",
             "OpenAI Platform API key. A ChatGPT subscription does not include API access.",
         ),
+        // Connected only by "Continue with ChatGPT", never by a typed key or
+        // address, so it is not offered in the dialog that asks for those.
+        ChatGptPlan => D {
+            protocol: Protocol::ChatGptPlan,
+            requires_api_key: false,
+            discovery: Discovery::Native,
+            adapter_ready: false,
+            ..D::cloud(
+                k,
+                "ChatGPT plan",
+                "https://api.openai.com/v1",
+                "Uses your own ChatGPT plan. Connect it with Continue with ChatGPT; there is no API key to enter.",
+            )
+        },
         Gemini => D::cloud(
             k,
             "Google Gemini",

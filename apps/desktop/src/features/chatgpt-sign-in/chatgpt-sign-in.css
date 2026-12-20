@@ -1,0 +1,91 @@
+/* "Use your ChatGPT plan" card. Tokens only (pnpm lint:tokens). The
+   vendor-signin classes are the same as on the Claude card
+   (external-agents/vendor-sign-in.css), so both look alike. */
+
+.vendor-signin {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  padding: var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  font-size: var(--t-14);
+  line-height: var(--lh-20);
+}
+.vendor-signin p {
+  margin: 0;
+}
+.vendor-signin-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.vendor-signin-main {
+  width: 100%;
+  min-height: var(--s10);
+  justify-content: center;
+  border-radius: var(--r-lg);
+}
+.vendor-signin-note {
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  line-height: var(--lh-18);
+}
+.vendor-signin-result.is-warn {
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--text);
+}
+.vendor-signin-wait {
+  display: grid;
+  gap: var(--s2);
+}
+.vendor-signin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.chatgpt-consent {
+  display: grid;
+  gap: var(--s1);
+  text-align: start;
+}
+.chatgpt-consent button {
+  text-align: start;
+}
+/* OpenAI shows this button in black or white, not in an app's own colour. */
+.chatgpt-continue.btn,
+.chatgpt-continue.btn:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg-surface);
+}
+.chatgpt-others {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  width: 100%;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+.chatgpt-other {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  width: 100%;
+}
+.chatgpt-plan-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  line-height: var(--lh-18);
+}

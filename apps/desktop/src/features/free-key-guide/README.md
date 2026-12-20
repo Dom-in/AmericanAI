@@ -53,6 +53,8 @@ import { findProvider, newAccountFor } from "@/features/free-key-guide/logic";
 </Dialog>
 ```
 
+- `features/accounts/FreeKeyDialog.tsx` (Connect an AI) is the mounted example; it passes `bare`, since the
+  dialog already shows the title.
 - `onKeyReady` should throw on failure; the guide shows the message and lets
   the owner paste again. Do not keep the key after the call.
 - `newAccountFor` fills only fields the gateway stores (`NewAccount` in

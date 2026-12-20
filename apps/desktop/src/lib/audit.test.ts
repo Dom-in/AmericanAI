@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { NO_AUDIT_FILTERS, actorLabel, auditQuery, describeAnchor } from "./audit";
+import { NO_AUDIT_FILTERS, actionLabel, actorLabel, auditQuery, describeAnchor, hiddenFilterCount } from "./audit";
 
 describe("audit log viewer", () => {
+  it("reads action codes in words", () => {
+    expect(actionLabel("approval.approve_high")).toBe("Approval: approve high");
+    expect(actionLabel("work.task.review")).toBe("Work: task review");
+    expect(actionLabel("sign_in")).toBe("Sign in");
+  });
+
+  it("counts the filters that are folded away, not the outcome", () => {
+    expect(hiddenFilterCount({ ...NO_AUDIT_FILTERS, outcome: "denied" })).toBe(0);
+    expect(hiddenFilterCount({ ...NO_AUDIT_FILTERS, actorKind: "employee", actorId: "e1", action: "  " })).toBe(2);
+  });
+
   it("sends only the filters that are set, plus the page cursor", () => {
     expect(auditQuery(NO_AUDIT_FILTERS, null)).toEqual({ limit: 50 });
     expect(auditQuery({ ...NO_AUDIT_FILTERS, actorKind: "employee", action: " task. ", companyId: "c1", outcome: "denied" }, 120, 10)).toEqual({

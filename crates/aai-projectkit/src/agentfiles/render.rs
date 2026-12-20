@@ -22,6 +22,8 @@ const GUARDED: &[&str] = &[
     "installed-skills",
     "skill",
     "lessons-from-review",
+    "company-goal",
+    "company-handbook",
     "earlier_conversation_summary",
     "system",
 ];

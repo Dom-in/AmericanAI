@@ -17,6 +17,8 @@
 //!   policy, stop/pause, checked before every launch.
 //! * [`diff`]: after the run, git's view of the worktree is the change set,
 //!   so the normal review gate applies.
+//! * [`chat`]: one chat answer from the owner's own Claude Code, started with
+//!   no tools in an empty folder.
 //! * [`connect`]: installed? version? signed in? and the vendor's own login
 //!   window. Never installs anything; never reads vendor credential files.
 //!
@@ -27,6 +29,7 @@
 
 pub mod argcheck;
 pub mod auth;
+pub mod chat;
 pub mod connect;
 pub mod diff;
 pub mod env;
@@ -39,6 +42,7 @@ pub mod policy;
 pub mod presets;
 mod report;
 pub mod runner;
+pub mod signin;
 pub mod spec;
 pub mod store;
 pub mod terminal;
@@ -54,7 +58,7 @@ pub use launch::{
 pub use parse::{
     AgentEvent, LimitNotice, Usage, UsageWindow, fence_for_model, parse_output, usage_windows,
 };
-pub use paths::{PRIVATE_DIR, PromptFile, Worktree, resolve_executable};
+pub use paths::{PRIVATE_DIR, PromptFile, Worktree, locate_cli, resolve_executable};
 pub use policy::{
     LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, PERM_EXTERNAL_AGENT, check_launch,
 };

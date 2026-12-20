@@ -1,7 +1,7 @@
 //! Where things may live: the executable, the worktree, the prompt file.
 
 use crate::error::{ExtAgentError, ExtResult};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// Folder inside the worktree for AmericanAI's own files (the prompt). It
@@ -52,6 +52,60 @@ pub fn resolve_executable(executable: &str, path_var: Option<&OsStr>) -> ExtResu
         }
     }
     Err(missing(format!("{} on PATH", names.join(" / "))))
+}
+
+/// [`resolve_executable`], and for a known vendor's CLI given by its bare name
+/// also the folders its installers document. A CLI installed while this app
+/// runs is otherwise not found until the next restart (PATH is read once),
+/// and some installers do not change PATH at all.
+pub fn locate_cli(
+    executable: &str,
+    path_var: Option<&OsStr>,
+    env: &dyn Fn(&str) -> Option<OsString>,
+) -> ExtResult<PathBuf> {
+    let on_path = resolve_executable(executable, path_var);
+    if !matches!(on_path, Err(ExtAgentError::CliMissing { .. }))
+        || Path::new(executable).is_absolute()
+        || !crate::argcheck::is_known_vendor(executable)
+    {
+        return on_path;
+    }
+    let dirs = std::env::join_paths(install_dirs(env))
+        .map_err(|e| ExtAgentError::refused(Path::new(executable), e.to_string()))?;
+    // The message of the PATH search is the one worth showing.
+    resolve_executable(executable, Some(&dirs)).or(on_path)
+}
+
+/// Where the vendors' installers, npm, WinGet and Homebrew put a CLI.
+fn install_dirs(env: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+    let under = |var: &str, rest: &[&str]| {
+        env(var).map(|base| {
+            let mut dir = PathBuf::from(base);
+            dir.extend(rest);
+            dir
+        })
+    };
+    if cfg!(windows) {
+        [
+            under("USERPROFILE", &[".local", "bin"]),
+            under("APPDATA", &["npm"]),
+            under("LOCALAPPDATA", &["Microsoft", "WinGet", "Links"]),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    } else {
+        [
+            under("HOME", &[".local", "bin"]),
+            under("HOME", &[".claude", "local"]),
+            Some("/opt/homebrew/bin".into()),
+            Some("/usr/local/bin".into()),
+            Some("/usr/bin".into()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
 }
 
 /// An employee's worktree, validated: an existing directory, strictly inside
@@ -173,5 +227,39 @@ impl Drop for PromptFile {
         if let Err(e) = std::fs::remove_file(&self.path) {
             tracing::warn!(path = %self.path.display(), error = %e, "prompt file not removed");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_vendor_cli_is_found_where_its_installer_put_it() {
+        let home = tempfile::tempdir().unwrap();
+        let bin = home.path().join(".local").join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        for name in ["claude", "someothertool"] {
+            let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+            std::fs::write(bin.join(file), b"").unwrap();
+        }
+        let env = |name: &str| {
+            matches!(name, "USERPROFILE" | "HOME").then(|| home.path().as_os_str().to_owned())
+        };
+        let found = locate_cli("claude", None, &env).unwrap();
+        assert_eq!(found.parent(), Some(bin.as_path()));
+        // Only the vendors' own CLIs are looked for outside PATH.
+        assert!(matches!(
+            locate_cli("someothertool", None, &env),
+            Err(ExtAgentError::CliMissing { .. })
+        ));
+        // PATH comes first.
+        let first = tempfile::tempdir().unwrap();
+        let on_path = first
+            .path()
+            .join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&on_path, b"").unwrap();
+        let path = first.path().as_os_str();
+        assert_eq!(locate_cli("claude", Some(path), &env).unwrap(), on_path);
     }
 }

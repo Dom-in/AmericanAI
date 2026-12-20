@@ -5,24 +5,70 @@
 use super::{gate, require_human};
 use crate::AppCore;
 use aai_core::CoreResult;
+use aai_core::event::EventBus;
 use aai_core::id::{CompanyId, EmployeeId};
+use aai_extagent::PERM_EXTERNAL_AGENT;
 use aai_git::ConnectedRepo;
+use aai_org::OrgService;
 use aai_security::{Action, Actor, Resource};
 use aai_storage::Db;
-use serde::Serialize;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 fn staffing_key(employee: EmployeeId) -> String {
     format!("ext_agent.staffing.{employee}")
 }
 
-/// The external agent an employee is staffed on, if any.
-pub(crate) async fn staffed_on(db: &Db, employee: EmployeeId) -> CoreResult<Option<String>> {
+const DEFAULT_KEY: &str = "ext_agent.default_for_new";
+
+/// The agent the owner chose for new employees, and since when.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(super) struct DefaultAgent {
+    pub agent: String,
+    since: DateTime<Utc>,
+}
+
+pub(super) async fn default_agent(db: &Db) -> CoreResult<Option<DefaultAgent>> {
     Ok(db
+        .settings()
+        .get::<Option<DefaultAgent>>(DEFAULT_KEY)
+        .await?
+        .flatten())
+}
+
+pub(super) async fn set_default_agent(db: &Db, agent: Option<&str>) -> CoreResult<()> {
+    let value = agent.map(|agent| DefaultAgent {
+        agent: agent.to_string(),
+        since: Utc::now(),
+    });
+    db.settings().set(DEFAULT_KEY, &value).await?;
+    Ok(())
+}
+
+/// The external agent an employee works through, if any: what was set for
+/// them, or else the owner's default if they were hired after it was chosen
+/// and may run agent apps (anyone else would only be refused at the launch gate).
+pub(crate) async fn staffed_on(db: &Db, employee: EmployeeId) -> CoreResult<Option<String>> {
+    if let Some(set) = db
         .settings()
         .get::<Option<String>>(&staffing_key(employee))
         .await?
-        .flatten())
+    {
+        return Ok(set);
+    }
+    let Some(default) = default_agent(db).await? else {
+        return Ok(None);
+    };
+    let org = OrgService::new(db.clone(), EventBus::default());
+    let e = org.get_employee(employee).await?;
+    let allowed = e.created_at >= default.since
+        && org
+            .effective_tools(employee)
+            .await?
+            .iter()
+            .any(|t| t == PERM_EXTERNAL_AGENT);
+    Ok(allowed.then_some(default.agent))
 }
 
 /// A connected repository as the external-agents screen shows it.
