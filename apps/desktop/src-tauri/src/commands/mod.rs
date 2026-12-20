@@ -17,6 +17,7 @@ pub mod backups;
 pub mod chat;
 pub mod chat_tools;
 pub mod companies;
+pub mod context_meter;
 pub mod draft_cards;
 pub mod extensions;
 pub mod goals;

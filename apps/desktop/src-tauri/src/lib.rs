@@ -607,6 +607,8 @@ pub fn run() {
             commands::rewind::run_rewind_preview,
             commands::rewind::run_rewind,
             commands::rewind::run_rewinds,
+            commands::context_meter::context_meter,
+            commands::context_meter::context_compact,
             commands::steer::note_send,
             commands::steer::run_notes,
             commands::steer::task_notes,

@@ -17,6 +17,7 @@ pub mod checkup;
 pub mod cli_chat;
 mod company_scope;
 mod company_writes;
+pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
 pub mod draft_cards;

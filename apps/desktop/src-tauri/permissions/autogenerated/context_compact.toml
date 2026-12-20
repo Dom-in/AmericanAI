@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-context-compact"
+description = "Enables the context_compact command without any pre-configured scope."
+commands.allow = ["context_compact"]
+
+[[permission]]
+identifier = "deny-context-compact"
+description = "Denies the context_compact command without any pre-configured scope."
+commands.deny = ["context_compact"]

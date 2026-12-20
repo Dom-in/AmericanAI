@@ -451,6 +451,8 @@ run_rewind_preview
 run_rewind
 run_rewinds
 # owner notes to a running employee
+context_meter
+context_compact
 note_send
 run_notes
 task_notes
