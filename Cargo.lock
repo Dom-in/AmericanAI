@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "aai-analytics"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "aai-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-analytics",
  "aai-assistant",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "aai-assistant"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -101,7 +101,7 @@ dependencies = [
 
 [[package]]
 name = "aai-automation"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "aai-backup"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -145,7 +145,7 @@ dependencies = [
 
 [[package]]
 name = "aai-bridge"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -173,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "aai-browser"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "aai-budget"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -214,7 +214,7 @@ dependencies = [
 
 [[package]]
 name = "aai-bundle"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-automation",
  "aai-core",
@@ -236,7 +236,7 @@ dependencies = [
 
 [[package]]
 name = "aai-checkup"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-backup",
  "aai-bridge",
@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "aai-ciwatch"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-git",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "aai-codeindex"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -297,7 +297,7 @@ dependencies = [
 
 [[package]]
 name = "aai-comms"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "aai-context"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-gateway",
  "serde",
@@ -325,7 +325,7 @@ dependencies = [
 
 [[package]]
 name = "aai-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "serde",
@@ -338,7 +338,7 @@ dependencies = [
 
 [[package]]
 name = "aai-digest"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -351,7 +351,7 @@ dependencies = [
 
 [[package]]
 name = "aai-e2e"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-app",
  "aai-core",
@@ -373,7 +373,7 @@ dependencies = [
 
 [[package]]
 name = "aai-extagent"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -400,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "aai-gateway"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -422,7 +422,7 @@ dependencies = [
 
 [[package]]
 name = "aai-git"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -446,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "aai-jobs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-org",
@@ -463,7 +463,7 @@ dependencies = [
 
 [[package]]
 name = "aai-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -491,7 +491,7 @@ dependencies = [
 
 [[package]]
 name = "aai-memory"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "aai-models"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -526,7 +526,7 @@ dependencies = [
 
 [[package]]
 name = "aai-notify"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-storage",
  "chrono",
@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "aai-org"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -556,7 +556,7 @@ dependencies = [
 
 [[package]]
 name = "aai-ownerlink"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "aai-planner"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "aai-presence"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-storage",
  "serde",
@@ -611,7 +611,7 @@ dependencies = [
 
 [[package]]
 name = "aai-projectkit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-git",
@@ -638,7 +638,7 @@ dependencies = [
 
 [[package]]
 name = "aai-proptests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-bridge",
  "aai-gateway",
@@ -654,7 +654,7 @@ dependencies = [
 
 [[package]]
 name = "aai-reposync"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-git",
@@ -675,7 +675,7 @@ dependencies = [
 
 [[package]]
 name = "aai-researchkit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -693,7 +693,7 @@ dependencies = [
 
 [[package]]
 name = "aai-retools"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -711,7 +711,7 @@ dependencies = [
 
 [[package]]
 name = "aai-router"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "aai-runreport"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "aai-runtime"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -766,7 +766,7 @@ dependencies = [
 
 [[package]]
 name = "aai-security"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -791,7 +791,7 @@ dependencies = [
 
 [[package]]
 name = "aai-skills"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "aai-staffing"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -835,7 +835,7 @@ dependencies = [
 
 [[package]]
 name = "aai-storage"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "chrono",
@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "aai-tasks"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -868,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "aai-toolkit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-browser",
  "aai-comms",
@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "aai-tools"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "aai-undo"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -934,7 +934,7 @@ dependencies = [
 
 [[package]]
 name = "aai-wintest"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -956,7 +956,7 @@ dependencies = [
 
 [[package]]
 name = "aai-workforce"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aai-automation",
  "aai-bridge",
