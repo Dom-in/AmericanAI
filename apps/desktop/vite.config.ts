@@ -28,6 +28,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Tests that load all eight languages are slow on a busy PC; 5 seconds is not enough there.
+    testTimeout: 30_000,
     include: ["src/**/*.test.ts"],
     // Style tests read CSS as text (?raw); CSS imported by components stays unprocessed.
     css: { include: [/tokens\.css/, /\.css\?raw$/] },
