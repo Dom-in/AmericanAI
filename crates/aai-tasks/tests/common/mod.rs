@@ -38,6 +38,23 @@ impl Fx {
         fx
     }
 
+    /// A fixture on a database file, for tests that reopen it (a restart).
+    pub async fn on_disk(path: &std::path::Path) -> Self {
+        let db = Db::open(path).await.unwrap();
+        let bus = EventBus::new(4096);
+        let events = bus.subscribe();
+        let svc = TaskService::new(db.clone(), bus);
+        let mut fx = Self {
+            db,
+            svc,
+            events,
+            company: CompanyId::new(),
+            clock: None,
+        };
+        fx.company = fx.add_company("Acme").await;
+        fx
+    }
+
     /// A fixture whose service runs on a clock the test moves by hand
     /// ([`Fx::advance`]), starting at the real current time.
     pub async fn with_manual_clock() -> Self {
