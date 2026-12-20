@@ -31,11 +31,15 @@ function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): Rea
 const agents = () => import("@/features/agents/AgentsPage");
 const org = () => import("@/features/organisation/OrgPage");
 const marketplace = () => import("@/features/marketplace/MarketplacePage");
+const chat = () => import("@/features/chat/ChatPage");
 
 export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   // "/" is not a screen: App.tsx sends it to the chat, or to the setup on first launch.
   { path: "/home", element: lazyPage(() => import("@/features/home/HomePage"), (m) => m.HomePage) },
   { path: "/welcome", element: lazyPage(() => import("@/features/onboarding/OnboardingPage"), (m) => m.OnboardingPage) },
+  // The messenger. `/chat/<employee id>` opens that conversation with the message box focused.
+  { path: "/chat", element: lazyPage(chat, (m) => m.ChatPage) },
+  { path: "/chat/:employeeId", element: lazyPage(chat, (m) => m.ChatPage) },
   { path: "/workspace", element: <WorkspacePage /> },
   { path: "/workspace/:conversationId", element: <WorkspacePage /> },
   { path: "/assistant", element: lazyPage(() => import("@/features/assistant/AssistantPage"), (m) => m.AssistantPage) },
