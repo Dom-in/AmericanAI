@@ -36,7 +36,10 @@ async fn notices_survive_a_restart_and_an_ended_task_still_names_its_waiters() {
     );
     let notices = OverlapNotices::new(&fx.db);
     let held = notice(fx.company, b, a, OverlapKind::Held);
-    notices.set_start(b, &[held.clone()]).await.unwrap();
+    notices
+        .set_start(b, std::slice::from_ref(&held))
+        .await
+        .unwrap();
     notices
         .set_start(c, &[notice(fx.company, c, a, OverlapKind::Warned)])
         .await
