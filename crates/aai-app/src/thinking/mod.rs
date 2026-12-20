@@ -18,6 +18,7 @@ pub use store::ThinkingChange;
 pub(crate) use store::ThinkingStore;
 
 use crate::AppCore;
+use crate::change_audit::ChangeRecord;
 use crate::conversations::ConversationId;
 use aai_core::id::{AccountId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
@@ -154,16 +155,30 @@ impl AppCore {
             }
         }
         let store = self.thinking();
-        if let Some(resource) = resource {
-            let before = store.get(scope).await?;
-            self.security
-                .require_and_record(
+        let before = store.get(scope).await?;
+        let change = json!({ "thinking_level": { "before": before, "after": level } });
+        match (scope, resource) {
+            (ThinkingScope::Employee(_), Some(resource)) => {
+                self.security
+                    .require_and_record(actor, Action::EmployeeUpdate, &resource, change)
+                    .await?;
+            }
+            (ThinkingScope::Conversation(id), _) => {
+                // Recorded like the employee's choice. The conversation's
+                // model choice is not audited; this changes what it costs.
+                self.record_change(
                     actor,
-                    Action::EmployeeUpdate,
-                    &resource,
-                    json!({ "thinking_level": { "before": before, "after": level } }),
+                    ChangeRecord::new("conversation.thinking_level", "conversation")
+                        .id(id)
+                        .details(change),
                 )
-                .await?;
+                .await;
+            }
+            (ThinkingScope::Employee(_), None) => {
+                return Err(CoreError::Internal(
+                    "an employee's thinking level without its resource".into(),
+                ));
+            }
         }
         store
             .set(scope, level, &format!("user:{}", person.user_id()))

@@ -7,6 +7,7 @@ use aai_app::AppCore;
 use aai_app::chat::TurnRequest;
 use aai_app::conversations::NewConversation;
 use aai_app::thinking::{ThinkingCost, ThinkingScope};
+use aai_budget::{Limit, Period, Scope};
 use aai_core::CoreError;
 use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_gateway::*;
@@ -80,6 +81,35 @@ impl World {
         self.core.org.hire_employee(e).await.unwrap().id
     }
 
+    async fn audited(&self, what: &str) -> usize {
+        let audit = self
+            .core
+            .security
+            .audit()
+            .query(&AuditQuery::default())
+            .await
+            .unwrap();
+        audit
+            .entries
+            .iter()
+            .filter(|e| format!("{e:?}").contains(what))
+            .count()
+    }
+
+    async fn task_run(&self, employee: EmployeeId) {
+        let mut new = NewTask::new(self.company, "Write the guide");
+        new.status = Some(TaskStatus::Ready);
+        let t = self.core.owner_tasks().create_task(new).await.unwrap();
+        self.core
+            .owner_tasks()
+            .assign(t.id, employee)
+            .await
+            .unwrap();
+        self.mock.push(MockStep::Text("Done.".into()));
+        self.core.start_task_work(t.id).await.unwrap();
+        assert!(self.core.wait_for_idle(Duration::from_secs(20)).await);
+    }
+
     async fn say(&self, scope: ThinkingScope, model: &str) {
         let ThinkingScope::Conversation(conversation_id) = scope else {
             panic!("not a conversation")
@@ -92,6 +122,8 @@ impl World {
                     text: Some("hi".into()),
                     account_id: self.account,
                     model_id: model.into(),
+                    attachments: vec![],
+                    older_files_ok: false,
                 },
                 |_| {},
             )
@@ -134,28 +166,13 @@ async fn an_employees_choice_reaches_their_runs_and_is_audited() {
         .await
         .unwrap();
     assert_eq!((v.level, v.used), (Some(Effort::High), Some(Effort::High)));
-    let audit = w
-        .core
-        .security
-        .audit()
-        .query(&AuditQuery::default())
-        .await
-        .unwrap();
-    assert!(
-        audit
-            .entries
-            .iter()
-            .any(|e| format!("{e:?}").contains("thinking_level")),
+    assert_eq!(
+        w.audited("thinking_level").await,
+        1,
         "the change is audited"
     );
 
-    let mut new = NewTask::new(w.company, "Write the guide");
-    new.status = Some(TaskStatus::Ready);
-    let t = w.core.owner_tasks().create_task(new).await.unwrap();
-    w.core.owner_tasks().assign(t.id, ada).await.unwrap();
-    w.mock.push(MockStep::Text("Done.".into()));
-    w.core.start_task_work(t.id).await.unwrap();
-    assert!(w.core.wait_for_idle(Duration::from_secs(20)).await);
+    w.task_run(ada).await;
     let first = w.mock.requests().first().cloned().expect("a model call");
     assert_eq!(first.effort, Some(Effort::High));
 }
@@ -182,6 +199,11 @@ async fn a_conversations_choice_reaches_only_its_own_turns() {
         .set_thinking_level(&w.owner, with, Some(Effort::High))
         .await
         .unwrap();
+    assert_eq!(
+        w.audited("conversation.thinking_level").await,
+        1,
+        "a conversation's choice is audited too"
+    );
     w.say(with, "m").await;
     w.say(without, "m").await;
     // The owner switches to a model without levels: nothing is sent.
@@ -199,4 +221,44 @@ async fn a_conversations_choice_reaches_only_its_own_turns() {
         .await
         .unwrap();
     assert_eq!(v.level, None);
+}
+
+/// The budget is checked with the output a level allows, not the 1,024
+/// tokens assumed for a call without a limit.
+#[tokio::test]
+async fn the_budget_counts_the_output_a_thinking_level_allows() {
+    let w = world(vec![model("m", &["low", "high", "max"])]).await;
+    let ada = w.hire().await;
+    w.core
+        .budget
+        .set_cap(
+            Scope::company(w.company),
+            Period::Monthly,
+            Limit::Tokens { tokens: 20_000 },
+            &w.owner,
+        )
+        .await
+        .unwrap();
+
+    // Without a level the run fits: its request has no output limit of its own.
+    w.task_run(ada).await;
+    let first = w.mock.requests();
+    assert_eq!(
+        first.len(),
+        1,
+        "a call that 1,024 output tokens fit is made"
+    );
+    assert_eq!((first[0].max_tokens, first[0].effort), (None, None));
+
+    // At `max` the same call may write 64,000 tokens, more than the cap.
+    w.core
+        .set_thinking_level(&w.owner, ThinkingScope::Employee(ada), Some(Effort::Max))
+        .await
+        .unwrap();
+    w.task_run(ada).await;
+    assert_eq!(
+        w.mock.requests().len(),
+        1,
+        "the budget gate stops the call before it reaches the model"
+    );
 }

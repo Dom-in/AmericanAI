@@ -102,7 +102,7 @@ impl AnthropicProvider {
         }
         let mut body = json!({
             "model": req.model,
-            "max_tokens": req.max_tokens.unwrap_or_else(|| effort::anthropic_max_tokens(req.effort, DEFAULT_MAX_TOKENS)),
+            "max_tokens": req.max_tokens.or_else(|| effort::output_limit(req.effort)).unwrap_or(DEFAULT_MAX_TOKENS),
             "messages": messages,
         });
         if let Some(e) = req.effort {

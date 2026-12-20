@@ -107,7 +107,11 @@ impl BudgetedModels {
 
     async fn estimate(&self, model: &ModelRef, req: &ChatRequest) -> Result<Estimate, String> {
         let input = req.estimate_tokens();
-        let output = req.max_tokens.unwrap_or(DEFAULT_OUTPUT_RESERVE);
+        // What the adapter will really allow: a thinking level raises it.
+        let output = req
+            .max_tokens
+            .or_else(|| aai_gateway::effort::output_limit(req.effort))
+            .unwrap_or(DEFAULT_OUTPUT_RESERVE);
         let pricing = self
             .gateway
             .models(Some(model.account_id))

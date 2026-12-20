@@ -18,7 +18,7 @@
 //!
 //! The level is a fixed word from this file, never text from a model.
 
-use crate::spec::{ExternalAgentSpec, RunStyle};
+use crate::spec::{ExternalAgentSpec, OutputFormat, RunStyle};
 use aai_core::effort::Effort::{High, Low, Max, Medium, Xhigh};
 use aai_core::effort::{Effort, EffortSupport, fit};
 use std::ffi::OsString;
@@ -27,7 +27,10 @@ use std::path::Path;
 /// The levels this agent's CLI takes, or `None` when it has no known flag
 /// or the owner's template already sets one.
 pub fn support(spec: &ExternalAgentSpec) -> Option<EffortSupport> {
+    // Over the Agent Client Protocol the program is not started with the
+    // documented one-shot flags, so none is added.
     if spec.run_style != RunStyle::Headless
+        || spec.output_format == OutputFormat::AgentClientProtocol
         || spec
             .args
             .iter()

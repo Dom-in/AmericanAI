@@ -101,16 +101,21 @@ pub(crate) fn write_openai_style(kind: Option<ProviderKind>, effort: Effort, bod
     }
 }
 
-/// `max_tokens` for an Anthropic request that chose a level but no limit.
-/// The limit covers thinking and answer together, and Anthropic asks for "a
-/// large `max_tokens`" at `high` and above, so the usual default would cut
-/// answers off. Every Claude model with levels allows 64,000 or more
+/// The output limit a request with this level and no `max_tokens` of its
+/// own may use. The Anthropic adapter sends it as `max_tokens`: the limit
+/// covers thinking and answer together, and Anthropic asks for "a large
+/// `max_tokens`" at `high` and above, so the usual default would cut answers
+/// off. Every Claude model with levels allows 64,000 or more
 /// (<https://platform.claude.com/docs/en/models/overview>, "Max output").
-pub(crate) fn anthropic_max_tokens(effort: Option<Effort>, usual: u32) -> u32 {
+///
+/// Budget checks price the output with this same value, for every provider:
+/// a model that thinks this hard may write that much even where the adapter
+/// sends no limit, and an estimate must never be lower than what is sent.
+pub fn output_limit(effort: Option<Effort>) -> Option<u32> {
     match effort {
-        Some(High) => 32_000,
-        Some(Xhigh | Max) => 64_000,
-        _ => usual,
+        Some(High) => Some(32_000),
+        Some(Xhigh | Max) => Some(64_000),
+        _ => None,
     }
 }
 
