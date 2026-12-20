@@ -169,6 +169,7 @@ export function DiscordPresenceView({ settings, status, preview, nowMs, saveErro
           <dd className="dp-switches">
             <Switch checked={settings.show_elapsed_time} disabled={off} onChange={(on) => onChange(withChange(settings, "show_elapsed_time", on))} label={t("discordPresence.elapsedLabel")} />
             <Switch checked={settings.show_button} disabled={off} onChange={(on) => onChange(withChange(settings, "show_button", on))} label={t("discordPresence.buttonLabel")} />
+            <p className="field-hint">{t("discordPresence.buttonHint")}</p>
           </dd>
         </dl>
         <div className="dp-preview">
