@@ -469,6 +469,8 @@ pub fn run() {
             commands::agent_market::agent_remove_from_company,
             commands::agent_market::company_hiring_options,
             commands::agent_market::agent_model_fit,
+            commands::agent_market::employee_template_preview,
+            commands::agent_market::employee_template_save,
             commands::jobs::analysis_authorisation_record,
             commands::jobs::analysis_authorisation_revoke,
             commands::jobs::analysis_authorisation_get,

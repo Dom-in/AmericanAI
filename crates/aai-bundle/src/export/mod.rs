@@ -11,7 +11,10 @@
 //! values or references, Bridge devices, employee status and timestamps.
 
 mod automation;
+mod employee;
 mod extras;
+
+pub use employee::{EmployeeTemplate, KnownNames};
 
 use crate::error::BundleResult;
 use crate::integrity::integrity_for;
