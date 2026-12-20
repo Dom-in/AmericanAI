@@ -14,7 +14,7 @@ import { marketKeys, skillMarketApi, type MarketItem, type Marketplace } from ".
 import { appCardLink, appName, useAppConnected } from "./appLinks";
 import { AddButton, EssentialsButton, useReviewDialog } from "./actions";
 import { CATEGORY_ICON } from "./icons";
-import { ESSENTIALS_ID, byCategory, featuredItems, filterItems, isAgentOnly, provenanceOf } from "./logic";
+import { ESSENTIALS_ID, byCategory, featuredItems, filterItems, isAgentOnly, isOfficialDownload, provenanceOf } from "./logic";
 import { SourcesPanel } from "./SourcesPanel";
 import "./skills.css";
 
@@ -57,7 +57,7 @@ export function SkillsListView({ market, query, category }: { market: Marketplac
               />
             )}
             {featured.map((i) => (
-              <SkillCard key={`featured-${i.key}`} item={i} onReview={review.open} />
+              <SkillCard key={`featured-${i.key}`} item={i} onReview={review.open} onAddTo={review.addTo} />
             ))}
           </CardGrid>
         </MarketSection>
@@ -75,7 +75,7 @@ export function SkillsListView({ market, query, category }: { market: Marketplac
           <MarketSection key={g.category} title={t(`marketplaceSkills.category.${g.category}`)}>
             <CardGrid label={t(`marketplaceSkills.category.${g.category}`)}>
               {g.items.map((i) => (
-                <SkillCard key={i.key} item={i} onReview={review.open} />
+                <SkillCard key={i.key} item={i} onReview={review.open} onAddTo={review.addTo} />
               ))}
             </CardGrid>
           </MarketSection>
@@ -87,7 +87,7 @@ export function SkillsListView({ market, query, category }: { market: Marketplac
   );
 }
 
-export function SkillCard({ item, onReview }: { item: MarketItem; onReview: (packageId: string, version: string) => void }) {
+export function SkillCard({ item, onReview, onAddTo }: { item: MarketItem; onReview: (packageId: string, version: string) => void; onAddTo: (item: MarketItem) => void }) {
   const t = useT();
   return (
     <MarketCard
@@ -99,7 +99,7 @@ export function SkillCard({ item, onReview }: { item: MarketItem; onReview: (pac
       summary={item.summary}
       icon={CATEGORY_ICON[item.category] ?? BookOpen}
       meta={<CardNotes item={item} />}
-      action={<AddButton item={item} onReview={onReview} />}
+      action={<AddButton item={item} onReview={onReview} onAddTo={onAddTo} />}
     />
   );
 }
@@ -114,6 +114,7 @@ function CardNotes({ item }: { item: MarketItem }) {
           {t("marketplaceSkills.impersonation")}
         </Badge>
       )}
+      {isOfficialDownload(item) && item.state.state === "added" && <Badge tone="ok">{t("officialSkills.downloaded")}</Badge>}
       {item.update && <Badge tone="warn">{t("marketplaceSkills.updateBadge", { version: item.update.version })}</Badge>}
       {item.requires_apps
         .filter((a) => !isAppConnected(a))

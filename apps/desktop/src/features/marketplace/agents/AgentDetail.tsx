@@ -108,7 +108,7 @@ function PackageDetail({ pkg, provenance, category, onAdd, dialog }: { pkg: Agen
     { label: t("marketplaceAgents.info.trust"), value: t(`marketplaceAgents.trust.${m.trust.state}`) },
     { label: t("marketplaceAgents.info.version"), value: m.version },
     { label: t("marketplaceAgents.info.updated"), value: m.updated },
-    { label: t("marketplaceAgents.info.source"), value: m.origin.kind === "built_in" ? t("marketplaceAgents.builtInSource") : `${m.origin.name} (${m.origin.location})` },
+    { label: t("marketplaceAgents.info.source"), value: m.origin.kind === "source" ? `${m.origin.name} (${m.origin.location})` : m.origin.kind === "official" ? m.origin.url : t("marketplaceAgents.builtInSource") },
     { label: t("marketplaceAgents.info.package"), value: m.package_id },
   ];
   return (

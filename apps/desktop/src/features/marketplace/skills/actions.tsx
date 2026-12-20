@@ -1,10 +1,11 @@
 /**
  * Add / Added / In review. Adding a built-in switches it on for everyone;
- * adding a source's package fetches it into the normal review, where the
- * owner approves it. Approval never happens here.
+ * an official skill or a source's package is fetched into the normal review,
+ * where the owner approves it. Approval never happens here. After an official
+ * skill is approved, the owner is asked who should have it.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus } from "lucide-react";
+import { Check, Download, Plus, RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 import { extensionsApi, type SkillReview } from "@/lib/api-extensions";
@@ -12,18 +13,24 @@ import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { SkillReviewDialog } from "@/features/extensions/SkillReviewDialog";
+import { AddToDialog, type GiveSkill } from "./AddToDialog";
 import { skillMarketApi, type EssentialsPack, type MarketItem } from "./api";
+import { isOfficialDownload } from "./logic";
 
 export function useRefreshSkills() {
   const client = useQueryClient();
   return () => void client.invalidateQueries({ queryKey: queryKeys.extensions });
 }
 
+/** Start of the package id of every official download (aai-skills official.rs). */
+const OFFICIAL_DOWNLOAD_PREFIX = "americanai.market.";
+
 /** The review dialog for a fetched version, opened from a card or the detail page. */
-export function useReviewDialog(): { open: (packageId: string, version: string) => void; show: (r: SkillReview) => void; dialog: ReactNode } {
+export function useReviewDialog(): { open: (packageId: string, version: string) => void; show: (r: SkillReview) => void; addTo: (item: MarketItem) => void; dialog: ReactNode } {
   const t = useT();
   const refresh = useRefreshSkills();
   const [review, setReview] = useState<SkillReview | null>(null);
+  const [give, setGive] = useState<GiveSkill | null>(null);
   const load = useMutation({
     mutationFn: ({ packageId, version }: { packageId: string; version: string }) => extensionsApi.skillReview(packageId, version),
     onSuccess: setReview,
@@ -32,19 +39,36 @@ export function useReviewDialog(): { open: (packageId: string, version: string) 
   return {
     open: (packageId, version) => load.mutate({ packageId, version }),
     show: setReview,
+    addTo: (item) => item.skill && setGive({ packageId: item.package_id, skill: item.skill, name: item.name }),
     dialog: (
-      <SkillReviewDialog
-        review={review}
-        onClose={() => {
-          setReview(null);
-          refresh();
-        }}
-      />
+      <>
+        <SkillReviewDialog
+          review={review}
+          onClose={() => {
+            setReview(null);
+            refresh();
+          }}
+          onApproved={(r) => {
+            // A first download: nobody has it yet, so ask who should.
+            const skill = r.skills[0]?.skill.name;
+            if (skill && !r.version.diff && r.package.id.startsWith(OFFICIAL_DOWNLOAD_PREFIX)) setGive({ packageId: r.package.id, skill, name: r.version.manifest.name });
+          }}
+        />
+        {give && <AddToDialog give={give} onClose={() => setGive(null)} />}
+      </>
     ),
   };
 }
 
-export function AddButton({ item, onReview, onShowReview }: { item: MarketItem; onReview: (packageId: string, version: string) => void; onShowReview?: (r: SkillReview) => void }) {
+export interface AddButtonProps {
+  item: MarketItem;
+  onReview: (packageId: string, version: string) => void;
+  onShowReview?: (r: SkillReview) => void;
+  /** Opens the "Add to" choice for a downloaded official skill. */
+  onAddTo?: (item: MarketItem) => void;
+}
+
+export function AddButton({ item, onReview, onShowReview, onAddTo }: AddButtonProps) {
   const t = useT();
   const refresh = useRefreshSkills();
   const add = useMutation({
@@ -68,6 +92,21 @@ export function AddButton({ item, onReview, onShowReview }: { item: MarketItem; 
       </Button>
     );
   }
+  const download = isOfficialDownload(item);
+  if (item.state.state === "added" && item.update) {
+    return (
+      <Button size="sm" variant="primary" icon={RefreshCw} busy={add.isPending} onClick={() => add.mutate()} aria-label={t("officialSkills.updateLabel", { name: item.name, version: item.update.version })}>
+        {t("officialSkills.update")}
+      </Button>
+    );
+  }
+  if (item.state.state === "added" && download && onAddTo) {
+    return (
+      <Button size="sm" variant="primary" icon={Plus} onClick={() => onAddTo(item)} aria-label={t("officialSkills.addToLabel", { name: item.name })}>
+        {t("officialSkills.addTo")}
+      </Button>
+    );
+  }
   if (item.state.state === "added") {
     return (
       <Button size="sm" icon={Check} disabled aria-label={t("marketplaceSkills.addedLabel", { name: item.name })}>
@@ -76,8 +115,15 @@ export function AddButton({ item, onReview, onShowReview }: { item: MarketItem; 
     );
   }
   return (
-    <Button size="sm" variant="primary" icon={Plus} busy={add.isPending} onClick={() => add.mutate()} aria-label={t("marketplaceSkills.addLabel", { name: item.name })}>
-      {t("marketplaceSkills.add")}
+    <Button
+      size="sm"
+      variant="primary"
+      icon={download ? Download : Plus}
+      busy={add.isPending}
+      onClick={() => add.mutate()}
+      aria-label={t(download ? "officialSkills.downloadLabel" : "marketplaceSkills.addLabel", { name: item.name })}
+    >
+      {t(download ? "officialSkills.download" : "marketplaceSkills.add")}
     </Button>
   );
 }
