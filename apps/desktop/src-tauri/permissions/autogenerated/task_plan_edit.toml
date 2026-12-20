@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-plan-edit"
+description = "Enables the task_plan_edit command without any pre-configured scope."
+commands.allow = ["task_plan_edit"]
+
+[[permission]]
+identifier = "deny-task-plan-edit"
+description = "Denies the task_plan_edit command without any pre-configured scope."
+commands.deny = ["task_plan_edit"]

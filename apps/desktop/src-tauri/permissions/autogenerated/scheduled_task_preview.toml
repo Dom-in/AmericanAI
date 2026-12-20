@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-scheduled-task-preview"
+description = "Enables the scheduled_task_preview command without any pre-configured scope."
+commands.allow = ["scheduled_task_preview"]
+
+[[permission]]
+identifier = "deny-scheduled-task-preview"
+description = "Denies the scheduled_task_preview command without any pre-configured scope."
+commands.deny = ["scheduled_task_preview"]

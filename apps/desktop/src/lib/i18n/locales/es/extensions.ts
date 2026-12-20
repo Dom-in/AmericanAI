@@ -45,6 +45,8 @@ export default {
   allowCompanyFirst: "permítelo primero para la empresa",
   grantsLoadFailed: "No se pudieron cargar los permisos",
   noGrants: "No hay servidores MCP ni habilidades que conceder",
+  agentApps: "Apps de IA en este PC",
+  agentAppsHint: "Trabajar con una app como Claude Code, con tu propia cuenta",
   skillBadge: "Habilidad",
   switchFor: "{label} para {name}",
   mcpTitle: "Servidores MCP",

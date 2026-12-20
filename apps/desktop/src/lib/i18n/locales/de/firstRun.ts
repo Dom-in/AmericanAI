@@ -91,4 +91,9 @@ export default {
   "fix.other_key": "Schlüssel erneut eingeben",
   "fix.other_ai": "Andere KI wählen",
   "fix.more_ways": "Andere Möglichkeiten ansehen",
+  "cost.plan": "Nutzt deinen eigenen Tarif innerhalb seiner Grenzen. AmericanAI berechnet nichts extra.",
+  "hire.yourAccount": "dein Konto",
+  "hire.allow": "Mit „Starten“ erlaubst du der App {app}, die Antworten von {name} in diesem Chat zu schreiben. Werkzeuge bekommt sie dort nicht.",
+  "hire.allowCompany": "Wenn du schon eine Firma namens {company} hast, erlaubt „Starten“ dort auch fremde Apps wie {app}, sobald du es einzelnen Mitarbeitern erlaubst.",
+  "hire.allowPlan": "Mit „Starten“ erlaubst du deinen Mitarbeitern, deinen ChatGPT-Tarif zu nutzen, auch wenn du weg bist. Ihre Arbeit zählt auf deinen Tarif. Du kannst das unter „KI-Konten“ wieder ausschalten.",
 };

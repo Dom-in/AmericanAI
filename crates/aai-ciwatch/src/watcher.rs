@@ -5,6 +5,7 @@ use crate::error::{CiError, CiResult, truncate};
 use crate::model::{CiState, WatchConfig, WatchSettings};
 use crate::seams::{ClientFactory, FixTaskSink, OwnerNotifier, RepoSelection, WorkGate};
 use crate::store::{CiStore, EnabledRepo, PrRow};
+use crate::users::{GitHubUser, find_user};
 use aai_core::id::TaskId;
 use aai_git::RepositoryId;
 use chrono::{DateTime, Utc};
@@ -101,14 +102,44 @@ impl CiWatcher {
         self.store.set_settings(repo, settings, now).await
     }
 
-    /// Owner settings for tasks from review comments. Checks them first.
+    /// Owner settings for tasks from review comments. Checks them, and looks
+    /// up on GitHub every login that was not listed before; nothing is saved
+    /// when one cannot be found. A login that stays listed keeps the account
+    /// it was looked up as. Only comments written from now on count for
+    /// accounts that were not active before.
     pub async fn set_comment_settings(
         &self,
         repo: RepositoryId,
         settings: CommentSettings,
         now: DateTime<Utc>,
     ) -> CiResult<()> {
-        self.store.set_comment_settings(repo, settings, now).await
+        let s = settings.checked()?;
+        let (was_enabled, _, before) = self
+            .store
+            .stored_comment_settings(repo)
+            .await?
+            .unwrap_or_default();
+        let mut users = Vec::with_capacity(s.reviewers.len());
+        let mut api = None;
+        for login in &s.reviewers {
+            if let Some((id, known)) = before.known(login).and_then(|r| Some((r.id?, r))) {
+                users.push(GitHubUser {
+                    login: known.login.clone(),
+                    id,
+                });
+                continue;
+            }
+            if api.is_none() {
+                api = Some(self.clients.client_for(repo).await?.1);
+            }
+            if let Some(api) = &api {
+                users.push(find_user(api.as_ref(), login).await?);
+            }
+        }
+        let reviewers = before.updated(was_enabled, users, now);
+        self.store
+            .save_comment_settings(repo, s.enabled, s.max_fix_tasks, &reviewers, now)
+            .await
     }
 
     /// Poll every due PR on enabled, selected repositories once: first CI,

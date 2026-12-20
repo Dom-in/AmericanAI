@@ -15,12 +15,12 @@ export function jobText(job: (typeof FIRST_JOBS)[number], goal: string): string 
   return goal.trim() ? `${goal.trim()}\n\n${ask}` : ask;
 }
 
-export function FirstJobs({ starter, demo, onChoose }: { starter: Starter; demo: boolean; onChoose: (text: string) => void }) {
+export function FirstJobs({ starter, onChoose }: { starter: Starter; onChoose: (text: string) => void }) {
   return (
     <section className="start-welcome" aria-label={t("firstRun.welcome.label")}>
       <p className="start-hello">{t("firstRun.welcome.hello", { name: starter.employee, title: starter.title })}</p>
       <p>{starter.goal ? t("firstRun.welcome.ready") : t("firstRun.welcome.open")}</p>
-      {demo && <p className="start-note">{t("firstRun.welcome.demo")}</p>}
+      {starter.demo && <p className="start-note">{t("firstRun.welcome.demo")}</p>}
       <ul className="start-jobs">
         {FIRST_JOBS.map((job) => (
           <li key={job}>

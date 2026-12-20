@@ -5,6 +5,7 @@
 //! * [`register_job_tools`]: the reverse-engineering tools behind the
 //!   owner's recorded authorisation ([`JobsAuthoriser`]), the research
 //!   notebook and the code index, registered at start.
+//! * `describe`: a job draft from the owner's description.
 //! * `hire`: preview, eligible models and the owner's confirmed hire.
 //! * the connected models a hire may be offered come from
 //!   [`AppCore::connected_pool`](crate::AppCore::connected_pool) (staffing).
@@ -16,12 +17,14 @@
 //!   authorisation for a task.
 
 mod authorisation;
+mod describe;
 mod hire;
 pub mod market;
 mod proposals;
 pub mod template;
 
 pub use aai_jobs::HiringOrigin;
+pub use describe::{AiPart, AiSkip, DraftRequest, DraftedJob};
 pub use hire::{
     HireModelOption, HireModelRef, HireOutcome, HirePreview, ProfileHire, StatedPurpose,
 };

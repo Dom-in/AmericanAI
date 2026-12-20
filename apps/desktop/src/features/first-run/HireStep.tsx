@@ -3,9 +3,10 @@ import { ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button, Field } from "@/components/ui";
-import type { StartModel } from "@/lib/api-simple-start";
+import type { Company } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { costNote } from "./ConnectStep";
+import type { StartOption } from "./flow";
 
 export interface HireValues {
   name: string;
@@ -14,21 +15,28 @@ export interface HireValues {
 }
 
 export interface HireStepProps extends HireValues {
-  model: StartModel;
-  models: readonly StartModel[];
+  model: StartOption;
+  models: readonly StartOption[];
   busy: boolean;
+  /** Companies there are already. */
+  companies?: readonly Pick<Company, "name" | "policy">[];
   /** Rendering tests: start with the details open. */
   initialDetails?: boolean;
   onChange: (patch: Partial<HireValues>) => void;
-  onModel: (m: StartModel) => void;
+  onModel: (m: StartOption) => void;
   onStart: () => void;
   onBack: () => void;
 }
 
-const keyOf = (m: StartModel) => `${m.account_id}\n${m.model_id}`;
+/** `PERM_EXTERNAL_AGENT`: employees of the company may work through vendor apps. */
+const EXTERNAL_APPS = "external_agent.run";
 
-export function HireStep({ name, title, company, model, models, busy, initialDetails = false, onChange, onModel, onStart, onBack }: HireStepProps) {
+const keyOf = (m: StartOption) => `${m.account_id}\n${m.model_id}`;
+
+export function HireStep({ name, title, company, model, models, busy, companies = [], initialDetails = false, onChange, onModel, onStart, onBack }: HireStepProps) {
   const [details, setDetails] = useState(initialDetails);
+  // An earlier company with this name is used again, and its policy is changed when it needs to be.
+  const changesCompany = model.ai.kind === "agent" && companies.some((c) => c.name === company.trim() && !c.policy.allowed_tools.includes(EXTERNAL_APPS));
   const ready = name.trim() !== "" && title.trim() !== "" && company.trim() !== "";
   return (
     <form
@@ -110,6 +118,9 @@ export function HireStep({ name, title, company, model, models, busy, initialDet
           {t("firstRun.back")}
         </Button>
       </div>
+      {model.ai.kind === "agent" && <p className="start-note">{t("firstRun.hire.allow", { app: model.provider_name, name })}</p>}
+      {changesCompany && <p className="start-note">{t("firstRun.hire.allowCompany", { app: model.provider_name, company: company.trim() })}</p>}
+      {model.asks_plan && <p className="start-note">{t("firstRun.hire.allowPlan")}</p>}
       <p className="start-note">{t("firstRun.hire.next")}</p>
     </form>
   );

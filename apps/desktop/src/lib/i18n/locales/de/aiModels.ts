@@ -1,0 +1,16 @@
+export default {
+  description: "Die KI-Modelle deiner verbundenen Konten. Wähle eines aus, um Details zu ändern oder es auszuschalten.",
+  catalogDescription: "Alle Modelle deiner verbundenen KI-Dienste. Markiere deine Favoriten mit einem Stern und schalte aus, was nicht genutzt werden soll. Preise und kostenlose Nutzung stehen hier nur so, wie der Dienst sie angibt.",
+  refresh: "Liste aktualisieren",
+  addByHand: "Manuell hinzufügen",
+  connect: "KI verbinden",
+  emptyBody: "Aktualisiere die Liste, um zu sehen, welche Modelle deine Konten anbieten.",
+  emptyNoAccount: "Verbinde zuerst eine KI. Ihre Modelle erscheinen dann hier.",
+  moreFilters: "Weitere Filter",
+  details: "Details",
+  colFrom: "Von",
+  colCanDo: "Kann",
+  nothingReported: "Nicht angegeben",
+  priceUnknown: "Preis unbekannt",
+  useModel: "{name} verwenden",
+};

@@ -95,7 +95,7 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
   return (
     <article ref={cardRef} className="approval-card" data-approval tabIndex={0} aria-keyshortcuts="Alt+A D J K" onKeyDown={onKeyDown} aria-label={tt("reviews.requestFrom", { name: view.employee_name ?? tt("reviews.anEmployee"), summary: r.summary })}>
       <header className="approval-who">
-        <Avatar name={view.employee_name ?? "?"} />
+        <Avatar id={r.employee_id ?? undefined} name={view.employee_name ?? "?"} />
         <div className="approval-who-text">
           <strong>
             {view.employee_name ? (

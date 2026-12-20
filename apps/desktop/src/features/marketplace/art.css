@@ -1,0 +1,48 @@
+/* Pictures of marketplace items: official app logos, letter tiles and skill icons. */
+
+.market-art {
+  flex: none;
+  width: var(--s10);
+  height: var(--s10);
+}
+/* A logo is shown bare, with space around it and never in a frame. */
+.market-logo {
+  display: block;
+  padding: var(--s0);
+  object-fit: contain;
+}
+[data-theme="dark"] .market-logo-light,
+[data-theme="light"] .market-logo-dark {
+  display: none;
+}
+.market-tile {
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  background: var(--market-hue);
+  color: var(--on-tile);
+  font-size: var(--t-20);
+  font-weight: var(--w-strong);
+}
+.market-tile svg {
+  width: 68%;
+  height: 68%;
+}
+.market-detail-head > .market-art {
+  width: var(--s12);
+  height: var(--s12);
+}
+.market-hue-0 { --market-hue: var(--tile-0); }
+.market-hue-1 { --market-hue: var(--tile-1); }
+.market-hue-2 { --market-hue: var(--tile-2); }
+.market-hue-3 { --market-hue: var(--tile-3); }
+.market-hue-4 { --market-hue: var(--tile-4); }
+.market-hue-5 { --market-hue: var(--tile-5); }
+/* Mixes of two tiles, so each skill category has its own colour. */
+.market-hue-6 { --market-hue: color-mix(in srgb, var(--tile-3), var(--tile-4)); }
+.market-hue-7 { --market-hue: color-mix(in srgb, var(--tile-0), var(--tile-2)); }
+.market-hue-8 { --market-hue: color-mix(in srgb, var(--tile-0), var(--tile-4)); }
+.market-hue-9 { --market-hue: color-mix(in srgb, var(--tile-1), var(--tile-5)); }
+.market-hue-10 { --market-hue: color-mix(in srgb, var(--tile-3), var(--tile-5)); }
+.market-hue-11 { --market-hue: color-mix(in srgb, var(--tile-0), var(--tile-1)); }
+.market-hue-12 { --market-hue: color-mix(in srgb, var(--tile-2), var(--tile-5)); }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chatgpt-accounts"
+description = "Enables the chatgpt_accounts command without any pre-configured scope."
+commands.allow = ["chatgpt_accounts"]
+
+[[permission]]
+identifier = "deny-chatgpt-accounts"
+description = "Denies the chatgpt_accounts command without any pre-configured scope."
+commands.deny = ["chatgpt_accounts"]

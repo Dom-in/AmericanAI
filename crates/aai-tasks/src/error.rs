@@ -1,6 +1,7 @@
 //! Errors of the task engine.
 
 use crate::graph::GraphError;
+use crate::merge_gate::TaskPullRequest;
 use crate::status::{ProjectStatus, TaskStatus};
 use crate::verification::UnverifiedCriterion;
 use aai_core::CoreError;
@@ -43,6 +44,14 @@ pub enum TaskError {
     /// A parent cannot complete while subtasks are neither Completed nor Cancelled.
     #[error("task {task} cannot be completed: {} subtask(s) still open: {}", .open.len(), join(.open))]
     OpenSubtasks { task: TaskId, open: Vec<TaskId> },
+
+    /// The task's work is in a pull request that was not merged (as the
+    /// hosting service reports it), and its project waits for the merge.
+    #[error("the task can be done only after its pull request is merged: {}", join(.pull_requests))]
+    PullRequestNotMerged {
+        task: TaskId,
+        pull_requests: Vec<TaskPullRequest>,
+    },
 
     /// Adding the dependency would create a cycle. `path` starts and ends at the same task.
     #[error("dependency cycle: {rendered}")]
@@ -150,6 +159,7 @@ impl From<TaskError> for CoreError {
             | TaskError::DependenciesIncomplete { .. }
             | TaskError::UnverifiedCriteria { .. }
             | TaskError::OpenSubtasks { .. }
+            | TaskError::PullRequestNotMerged { .. }
             | TaskError::DependencyCycle { .. }
             | TaskError::ClaimRejected { .. }
             | TaskError::DelegationCapped { .. }

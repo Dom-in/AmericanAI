@@ -1,0 +1,16 @@
+export default {
+  description: "Os modelos de IA que suas contas conectadas oferecem. Escolha um para mudar os detalhes ou desativá-lo.",
+  catalogDescription: "Todos os modelos dos seus serviços de IA conectados. Marque com estrela os favoritos e desative os que não quer usar. Preços e uso gratuito aparecem somente como cada serviço informa.",
+  refresh: "Atualizar lista",
+  addByHand: "Adicionar manualmente",
+  connect: "Conectar uma IA",
+  emptyBody: "Atualize a lista para ver quais modelos suas contas oferecem.",
+  emptyNoAccount: "Primeiro conecte uma IA. Os modelos dela aparecerão aqui.",
+  moreFilters: "Mais filtros",
+  details: "Detalhes",
+  colFrom: "Origem",
+  colCanDo: "Sabe fazer",
+  nothingReported: "Não informado",
+  priceUnknown: "Preço desconhecido",
+  useModel: "Usar {name}",
+};

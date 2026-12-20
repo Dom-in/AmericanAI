@@ -33,6 +33,7 @@ export default {
   "tool.deploy": "Розгортання",
   "tool.task.manage": "Керування завданнями",
   "tool.message.send": "Надсилання повідомлень",
+  "tool.research.notebook": "Ведення дослідницького записника",
   "tool.re.analyze": "Статичний реверс-інжиніринг (усі інструменти re.*)",
   "tool.re.identify": "Тип файлу, розмір і хеші",
   "tool.re.headers": "Структура, секції, імпорти й експорти",

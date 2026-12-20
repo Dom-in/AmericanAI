@@ -13,6 +13,7 @@ import { useOrgView, useProject } from "@/lib/queries";
 import { TASK_STATUS } from "@/lib/work";
 import { TaskDialog } from "@/features/tasks/TaskDialog";
 import { MilestoneDialog, ProjectDialog } from "./ProjectDialogs";
+import { MergeRuleSwitch } from "@/features/merged-done/MergedDone";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { t as tt, tr } from "@/lib/i18n";
 
@@ -259,6 +260,10 @@ function ProjectBody({ view }: { view: ProjectView }) {
           </Panel>
         </MoreOptions>
       )}
+
+      <MoreOptions label={tt("mergedDone.cardTitle")}>
+        <MergeRuleSwitch projectId={project.id} />
+      </MoreOptions>
 
       {editing && <ProjectDialog companyId={project.company} project={project} onClose={() => setEditing(false)} />}
       {addingMilestone && <MilestoneDialog projectId={project.id} onClose={() => setAddingMilestone(false)} />}

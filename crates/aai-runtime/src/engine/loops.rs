@@ -208,8 +208,13 @@ impl Engine {
                 if !run.state.notes.blockers.contains(&reason) {
                     run.state.notes.blockers.push(reason.clone());
                 }
-                self.set_status(run, AgentStatus::Blocked, Some(reason.clone()))
-                    .await?;
+                self.stop(
+                    run,
+                    AgentStatus::Blocked,
+                    reason.clone(),
+                    StopCause::LoopBreaker,
+                )
+                .await?;
                 self.publish(
                     EventKind::AgentLoopDetected,
                     format!(

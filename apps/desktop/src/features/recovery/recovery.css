@@ -1,0 +1,91 @@
+/* The recovery window (recovery.html): one calm column, no app frame. */
+.recovery {
+  box-sizing: border-box;
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--s8) var(--s6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  background: var(--bg-app);
+}
+.recovery > * {
+  flex: none;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.recovery h1 {
+  font-size: var(--t-24);
+  line-height: var(--lh-32);
+  font-weight: var(--w-bold);
+}
+.recovery h2 {
+  font-size: var(--t-14);
+  line-height: var(--lh-20);
+  font-weight: var(--w-strong);
+}
+.recovery-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.recovery-reason {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+}
+.recovery-reason p {
+  overflow-wrap: anywhere;
+}
+.recovery-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+.recovery-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.recovery-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.recovery-list li {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  padding-block: var(--s1);
+}
+.recovery-log summary {
+  cursor: pointer;
+}
+.recovery-log pre {
+  max-height: 260px;
+  overflow: auto;
+  margin-top: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--t-12);
+  line-height: var(--lh-18);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.recovery-foot {
+  font-size: var(--t-12);
+  overflow-wrap: anywhere;
+}

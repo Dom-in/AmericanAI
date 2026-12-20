@@ -11,22 +11,27 @@
 //! like a held tool call). An automation acts as the system, never as the
 //! owner, and cannot approve anything itself.
 
+mod ask;
 pub mod calendar;
 pub mod github;
 mod hooks;
+pub mod plain;
+mod run_options;
 pub mod skill_schedule;
 pub mod templates;
 mod wiring;
 
+pub use aai_automation::ask::{AskStep, Unanswered};
 pub use aai_automation::hooks::{HookAction, HookSpec, OwnerEvent};
 pub(crate) use calendar::RunCostFromHistory;
 pub(crate) use hooks::{HookActions, LateEngine, hook_catalog};
+pub use run_options::{RunAfterView, SourceState};
 pub(crate) use wiring::{AutomationSecrets, LateWorkStarter};
 
 // What the command layer needs without depending on the engine crates itself.
 pub use aai_automation::{
-    PendingApproval as AutomationApproval, RunDetail as AutomationRunDetail, Workflow, WorkflowId,
-    WorkflowRun, WorkflowRunId,
+    PendingApproval as AutomationApproval, RunDetail as AutomationRunDetail, RunOptions, Workflow,
+    WorkflowId, WorkflowRun, WorkflowRunId,
 };
 pub use aai_workforce::AutomationHandle;
 
@@ -70,6 +75,9 @@ pub struct AutomationView {
     pub stats: WorkflowStats,
     /// The next scheduled time, for an enabled scheduled automation.
     pub next_run_at: Option<DateTime<Utc>>,
+    pub run_options: RunOptions,
+    /// The automation it runs after, instead of on its own trigger.
+    pub run_after: Option<RunAfterView>,
 }
 
 /// A run with the name of its automation.
@@ -135,8 +143,10 @@ impl AppCore {
         let mut names: HashMap<CompanyId, String> = HashMap::new();
         let on_github = self.repos.github.watched().await?;
         let now = aai_core::now();
+        let links = self.automation.run_after_links().await?;
         let mut out = Vec::with_capacity(workflows.len());
         for wf in workflows {
+            let source = links.get(&wf.id).copied();
             let company_name = match wf.spec.company {
                 Some(c) => Some(match names.get(&c) {
                     Some(n) => n.clone(),
@@ -149,7 +159,7 @@ impl AppCore {
                 None => None,
             };
             let next_run_at = match (&wf.spec.trigger, wf.spec.enabled) {
-                (Trigger::Schedule { schedule }, true) => {
+                (Trigger::Schedule { schedule }, true) if source.is_none() => {
                     schedule.compile().ok().and_then(|c| c.next_after(now))
                 }
                 _ => None,
@@ -166,6 +176,11 @@ impl AppCore {
                 availability,
                 company_name,
                 next_run_at,
+                run_options: RunOptions::of(&wf.spec, source),
+                run_after: match source {
+                    Some(source) => Some(self.run_after_view(source).await?),
+                    None => None,
+                },
                 workflow: wf,
             });
         }

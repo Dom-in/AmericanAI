@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "@/lib/i18n";
 import { clearStarter, saveStarter, starterFor } from "@/lib/starter";
-import { model, probe, service } from "./fixtures.test-data";
-import { EMPTY_PROGRESS, clearProgress, emptyServers, exampleOf, findPick, hasProgress, keyServices, loadProgress, localChoices, readyChoices, saveProgress, serviceOfKey } from "./flow";
+import { model as raw, option as model, plan, probe, service, signIn } from "./fixtures.test-data";
+import { accountOption, EMPTY_PROGRESS, clearProgress, emptyServers, exampleOf, findPick, hasProgress, keyServices, loadProgress, localChoices, planOption, readyChoices, saveProgress, serviceOfKey, withPlans } from "./flow";
 
 const kept = new Map<string, string>();
 beforeEach(() => {
@@ -68,9 +68,45 @@ describe("what is offered", () => {
   });
 });
 
+describe("the owner's own account", () => {
+  it("is an AI to answer with once signed in on a plan", () => {
+    expect(accountOption(signIn(), "your account")).toMatchObject({ display_name: "Claude", cost: "plan", ai: { kind: "agent", agent_id: "claude-code" } });
+    expect(accountOption(signIn({ account: { state: "signed_in", billing: "not_reported", ends_at: null } }), "")).not.toBeNull();
+  });
+
+  it("is not offered while signing in, signed out, switched off or charged per use", () => {
+    const no: Parameters<typeof signIn>[0][] = [{ in_use: false }, { account: { state: "signed_out" } }, { account: { state: "unknown" } }, { running: { via: "browser", until: "" } }, { account: { state: "signed_in", billing: "api_key", ends_at: null } }];
+    for (const patch of no) expect(accountOption(signIn(patch), ""), JSON.stringify(patch)).toBeNull();
+    expect(accountOption(undefined, "")).toBeNull();
+  });
+
+  it("is listed by its own card, not a second time", () => {
+    expect(readyChoices([accountOption(signIn(), "")!, model("m", "a")]).map((m) => m.model_id)).toEqual(["m"]);
+  });
+});
+
+describe("the owner's ChatGPT plan", () => {
+  const models = [raw("gpt", "plan"), raw("gpt", "other-plan"), raw("m", "key")];
+
+  it("is said to be a plan, not a charge for each use, and asks before employees use it", () => {
+    const options = withPlans(models, [plan("plan"), plan("other-plan", { active: false })]);
+    expect(options.map((m) => [m.account_id, m.cost, m.asks_plan ?? false])).toEqual([["plan", "plan", true], ["key", "metered", false]]);
+    expect(withPlans(models, [plan("plan", { background_use: true })])[0]!.asks_plan).toBe(false);
+    expect(readyChoices(options).map((m) => m.account_id), "listed by its own card").toEqual(["key"]);
+  });
+
+  it("is a way to connect only when OpenAI lets it work", () => {
+    const use = (p: ReturnType<typeof plan>[]) => planOption(withPlans(models, p), p)?.account_id ?? null;
+    expect(use([plan("plan")])).toBe("plan");
+    for (const state of ["limit_reached", "not_eligible", "plan_not_allowed", "signed_out", "problem"] as const) expect(use([plan("plan", { state })])).toBeNull();
+    expect(use([plan("without-models")])).toBeNull();
+    expect(use([])).toBeNull();
+  });
+});
+
 describe("what the chat is handed", () => {
-  it("belongs to one conversation and goes with the first message", () => {
-    const s = { conversationId: "c1", employee: "Alex", title: "Writer", goal: "a post" };
+  it("belongs to one employee and goes with the first message", () => {
+    const s = { employeeId: "c1", employee: "Alex", title: "Writer", goal: "a post", demo: false };
     saveStarter(s);
     expect(starterFor("c2")).toBeNull();
     expect(starterFor("c1")).toEqual(s);

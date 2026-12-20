@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-github-watch-create"
+description = "Enables the github_watch_create command without any pre-configured scope."
+commands.allow = ["github_watch_create"]
+
+[[permission]]
+identifier = "deny-github-watch-create"
+description = "Denies the github_watch_create command without any pre-configured scope."
+commands.deny = ["github_watch_create"]

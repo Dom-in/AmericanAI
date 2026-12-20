@@ -62,6 +62,15 @@ impl Step {
         self
     }
 
+    /// The name shown to people: the step's own, or its id.
+    pub fn label(&self) -> &str {
+        if self.name.trim().is_empty() {
+            &self.id
+        } else {
+            &self.name
+        }
+    }
+
     /// Override the workflow's retry policy. Only action steps retry; on any
     /// other kind this does nothing.
     pub fn with_retry(mut self, policy: RetryPolicy) -> Self {
@@ -147,13 +156,17 @@ pub enum StepKind {
         #[serde(default)]
         on_timeout: Option<String>,
     },
-    /// Pause until a human approves or rejects. On rejection (or timeout) the
-    /// run continues at `on_reject`, or is cancelled / failed when there is none.
+    /// Pause until a human approves or rejects. On rejection (or a timeout
+    /// that denies) the run continues at `on_reject`, or is cancelled / failed
+    /// when there is none.
     Approval {
         /// What the approver is asked; `{{ }}` placeholders are rendered.
         prompt: String,
         #[serde(default)]
         timeout_secs: Option<u64>,
+        /// What `timeout_secs` without an answer means.
+        #[serde(default)]
+        if_unanswered: IfUnanswered,
         #[serde(default)]
         on_reject: Option<String>,
     },
@@ -179,6 +192,18 @@ impl StepKind {
             StepKind::Stop { .. } => "stop",
         }
     }
+}
+
+/// What an approval step does when its timeout passes without an answer.
+/// Approving is deliberately not one of the choices: only a person approves.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IfUnanswered {
+    /// Treat it as a no.
+    #[default]
+    Deny,
+    /// Keep waiting, and ask again every `timeout_secs`.
+    Remind,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

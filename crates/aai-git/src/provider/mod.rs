@@ -20,6 +20,7 @@ pub use types::*;
 
 use crate::accounts::GitAccount;
 use crate::error::{GitError, GitResult};
+use crate::service::{RightState, TokenRight};
 use crate::token::TokenStore;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -39,6 +40,12 @@ pub trait GitProvider: Send + Sync {
     /// Repositories the account can access, including organisation and private ones.
     async fn list_repositories(&self, query: &RepoQuery) -> GitResult<Page<Repository>>;
     async fn get_repository(&self, repo: &RepoRef) -> GitResult<Repository>;
+
+    /// Whether the token holds `right` on `repo`, found out without changing
+    /// anything there. `Unknown` when the answer does not say.
+    async fn probe_right(&self, _repo: &RepoRef, _right: TokenRight) -> GitResult<RightState> {
+        Ok(RightState::Unknown)
+    }
 
     /// Issues ordered by update time, oldest first. Pull requests are excluded
     /// unless `query.include_pull_requests`.

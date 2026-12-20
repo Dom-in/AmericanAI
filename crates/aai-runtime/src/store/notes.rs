@@ -16,7 +16,7 @@ use super::*;
 use chrono::{DateTime, Utc};
 
 /// Longest note accepted, in characters.
-pub const MAX_NOTE_CHARS: usize = 4000;
+pub const MAX_NOTE_CHARS: usize = 16_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -43,6 +43,8 @@ pub struct NewNote {
     pub body: String,
     /// The verified person who sent it, e.g. `user <id>`.
     pub sent_by: String,
+    /// How the employee is told who writes, when it is not the owner.
+    pub sender: Option<String>,
     pub channel: NoteChannel,
 }
 
@@ -53,6 +55,8 @@ pub struct OwnerNote {
     pub run_id: Option<RunId>,
     pub body: String,
     pub sent_by: String,
+    /// `None`: the owner.
+    pub sender: Option<String>,
     pub channel: NoteChannel,
     pub sent_at: DateTime<Utc>,
     pub status: NoteStatus,
@@ -66,7 +70,7 @@ pub struct OwnerNote {
 /// The columns `note_from` reads, as a literal so queries stay `&'static str`.
 macro_rules! note_cols {
     () => {
-        "id, task_id, run_id, body, sent_by, channel, sent_at, status, \
+        "id, task_id, run_id, body, sent_by, sender, channel, sent_at, status, \
          delivered_run_id, delivered_step, delivered_seq, delivered_at"
     };
 }
@@ -95,6 +99,7 @@ impl RunStore {
             run_id: n.run_id,
             body: body.to_string(),
             sent_by: n.sent_by.clone(),
+            sender: n.sender.clone(),
             channel: n.channel,
             sent_at: aai_core::now(),
             status: NoteStatus::Queued,
@@ -104,19 +109,31 @@ impl RunStore {
             delivered_at: None,
         };
         sqlx::query(
-            "INSERT INTO owner_notes (id, task_id, run_id, body, sent_by, channel, sent_at, status)
-             VALUES (?,?,?,?,?,?,?,'queued')",
+            "INSERT INTO owner_notes (id, task_id, run_id, body, sent_by, sender, channel, sent_at, status)
+             VALUES (?,?,?,?,?,?,?,?,'queued')",
         )
         .bind(&note.id)
         .bind(note.task_id.map(|t| t.to_string()))
         .bind(note.run_id.map(|r| r.to_string()))
         .bind(&note.body)
         .bind(&note.sent_by)
+        .bind(&note.sender)
         .bind(enum_str(&note.channel)?)
         .bind(ts(note.sent_at))
         .execute(&self.pool)
         .await?;
         Ok(note)
+    }
+
+    /// Take back a note no run has read. `false` when one has (or it does
+    /// not exist): it then stays as it is.
+    pub async fn withdraw_note(&self, id: &str) -> Result<bool, RuntimeError> {
+        let gone = sqlx::query("DELETE FROM owner_notes WHERE id=? AND status='queued'")
+            .bind(id)
+            .execute(&self.pool)
+            .await?
+            .rows_affected();
+        Ok(gone > 0)
     }
 
     /// Queued notes that `run` may take, oldest first: those for its task,
@@ -246,6 +263,7 @@ fn note_from(r: &sqlx::sqlite::SqliteRow) -> Result<OwnerNote, RuntimeError> {
             .transpose()?,
         body: r.get("body"),
         sent_by: r.get("sent_by"),
+        sender: r.get("sender"),
         channel: enum_parse(r.get("channel"))?,
         sent_at: parse_ts(r.get("sent_at"))?,
         status: enum_parse(r.get("status"))?,

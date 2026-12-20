@@ -94,14 +94,14 @@ async fn a_claim_counts_once_and_caps_only_when_enforced() {
     let a = run(&db, wf).await;
     assert_eq!(
         store
-            .claim_model_run(a, wf, &limits(true), t)
+            .claim_model_run(a, ClaimFor::Run, wf, &limits(true), t)
             .await
             .unwrap(),
         ModelClaim::Granted
     );
     assert_eq!(
         store
-            .claim_model_run(a, wf, &limits(true), t)
+            .claim_model_run(a, ClaimFor::Run, wf, &limits(true), t)
             .await
             .unwrap(),
         ModelClaim::AlreadyGranted,
@@ -110,7 +110,7 @@ async fn a_claim_counts_once_and_caps_only_when_enforced() {
     let b = run(&db, wf).await;
     assert_eq!(
         store
-            .claim_model_run(b, wf, &limits(true), t)
+            .claim_model_run(b, ClaimFor::Run, wf, &limits(true), t)
             .await
             .unwrap(),
         ModelClaim::Denied {
@@ -121,7 +121,7 @@ async fn a_claim_counts_once_and_caps_only_when_enforced() {
     );
     assert_eq!(
         store
-            .claim_model_run(b, wf, &limits(false), t)
+            .claim_model_run(b, ClaimFor::Run, wf, &limits(false), t)
             .await
             .unwrap(),
         ModelClaim::Granted

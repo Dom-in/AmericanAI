@@ -9,6 +9,9 @@
 //! accounts are `account.manage`. When the change then fails, that is
 //! recorded too.
 
+mod chatgpt;
+pub use chatgpt::ChatGptSignInDone;
+
 use crate::AppCore;
 use aai_core::id::{AccountId, CompanyId, DepartmentId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
@@ -31,7 +34,7 @@ fn normalized(policy: &CompanyPolicy) -> CompanyPolicy {
 impl AppCore {
     /// Run `apply` after every one of `checks` was authorised and recorded;
     /// record a failure of `apply` against the first check.
-    async fn audited<T, F>(
+    pub(crate) async fn audited<T, F>(
         &self,
         actor: &Actor,
         checks: &[(Action, Resource, Value)],
@@ -120,11 +123,21 @@ impl AppCore {
         template_id: &str,
         options: TemplateOptions,
     ) -> CoreResult<InstantiatedCompany> {
-        let checks = [(
+        let mut checks = vec![(
             Action::CompanyCreate,
             Resource::App,
             json!({ "template": template_id }),
         )];
+        let default = CompanyPolicy::default();
+        if let Some(policy) = &options.policy
+            && normalized(policy) != normalized(&default)
+        {
+            checks.push((
+                Action::PolicyChange,
+                Resource::Policy,
+                json!({ "change": "company_policy", "before": default, "after": policy }),
+            ));
+        }
         self.audited(actor, &checks, async {
             Ok(self
                 .org

@@ -3,17 +3,23 @@
 //! second try makes no second company, and that no model is called.
 
 use aai_app::AppCore;
-use aai_app::simple_start::{SimpleStartRequest, StartCost};
+use aai_app::simple_start::{SimpleStartRequest, StartAi, StartCost};
+use aai_comms::{Page, Participant};
 use aai_core::CoreError;
-use aai_core::id::{AccountId, CompanyId};
-use aai_gateway::{InfoSource, MockProvider, ModelInfo, NewAccount, Pricing, ProviderKind, Role};
+use aai_core::id::{AccountId, CompanyId, EmployeeId};
+use aai_extagent::{PERM_EXTERNAL_AGENT, presets};
+use aai_gateway::{
+    InfoSource, MockProvider, MockStep, ModelInfo, NewAccount, Pricing, ProviderKind,
+};
 use aai_org::RoleKind;
 use aai_security::{
     Actor, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret, SessionAuthority,
 };
 use aai_staffing::{ModelKey, Tier};
 use serde_json::json;
+use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 async fn owner(core: &AppCore) -> Actor {
     let authority = core.security.take_session_authority().unwrap();
@@ -59,8 +65,10 @@ fn request(account: AccountId, model: &str) -> SimpleStartRequest {
         employee_name: "Ola".into(),
         employee_title: "Asystentka".into(),
         goal: "Odpisywanie na maile klientów".into(),
-        account_id: account,
-        model_id: model.into(),
+        ai: StartAi::Model {
+            account_id: account,
+            model_id: model.into(),
+        },
     }
 }
 
@@ -150,19 +158,6 @@ async fn beginning_creates_one_specialist_without_tools_and_calls_no_model() {
     assert!(e.profile.tool_permissions.is_empty());
     assert!(core.staffing.chain(e.id).await.unwrap().is_some());
 
-    let thread = core
-        .conversation_thread(made.conversation_id)
-        .await
-        .unwrap();
-    assert!(
-        thread.messages.is_empty(),
-        "the owner sends the first message"
-    );
-    assert_eq!(thread.conversation.account_id, Some(acc));
-    assert_eq!(thread.conversation.model_id.as_deref(), Some("gpt"));
-    let persona = thread.conversation.system_prompt.unwrap();
-    assert!(persona.contains("Ola, Asystentka at Moja firma"));
-    assert!(persona.contains("maile klientów"));
     assert!(mock.requests().is_empty(), "no model was called");
 }
 
@@ -213,7 +208,7 @@ async fn only_a_signed_in_person_can_begin() {
 }
 
 #[tokio::test]
-async fn hiring_into_an_existing_company_and_opening_a_chat_with_them() {
+async fn hiring_into_an_existing_company_makes_no_other() {
     let core = AppCore::open_in_memory().await.unwrap();
     let owner = owner(&core).await;
     let (acc, mock) = account(&core, ProviderKind::OpenAi, vec![listed("gpt", 1)]).await;
@@ -230,14 +225,6 @@ async fn hiring_into_an_existing_company_and_opening_a_chat_with_them() {
     assert_eq!(made.company_id, company.id);
     assert_eq!(core.org.list_companies().await.unwrap().len(), 1);
 
-    let chat = core
-        .simple_start_chat(&owner, made.employee_id)
-        .await
-        .unwrap();
-    assert_eq!(chat.account_id, Some(acc));
-    assert_eq!(chat.title, "Ola");
-    let thread = core.conversation_thread(chat.id).await.unwrap();
-    assert!(thread.messages.iter().all(|m| m.role != Role::User));
     assert!(mock.requests().is_empty());
 }
 
@@ -305,14 +292,16 @@ async fn an_existing_company_is_reused_only_by_someone_who_may_hire_there() {
         for req in [&by_id, &request(acc, "gpt")] {
             denied(core.simple_start_begin(who, req).await.unwrap_err());
         }
-        denied(
-            core.simple_start_chat(who, made.employee_id)
-                .await
-                .unwrap_err(),
-        );
     }
     denied(core.simple_start_models(&viewer).await.unwrap_err());
-    assert_eq!(core.conversations().list().await.unwrap().len(), 1);
+    assert_eq!(
+        core.org
+            .list_employees(made.company_id, true)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
 
     let manager = person(
         &core,
@@ -324,4 +313,104 @@ async fn an_existing_company_is_reused_only_by_someone_who_may_hire_there() {
     .await;
     let again = core.simple_start_begin(&manager, &by_id).await.unwrap();
     assert_eq!(again.employee_id, made.employee_id);
+}
+
+/// A signed-in stand-in for Claude Code, and a request to work through it.
+async fn claude(core: &AppCore, owner: &Actor, dir: &Path) -> SimpleStartRequest {
+    let exe = dir.join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(env!("CARGO_BIN_EXE_aai-app-fake-cli"), &exe).unwrap();
+    std::fs::write(dir.join("signed-in"), "yes").unwrap();
+    let mut spec = presets::claude_code_subscription();
+    spec.executable = exe.to_string_lossy().into_owned();
+    core.ext_agent_save(owner, spec).await.unwrap();
+    SimpleStartRequest {
+        ai: StartAi::Agent {
+            agent_id: "claude-code".into(),
+        },
+        ..request(AccountId::new(), "")
+    }
+}
+
+#[tokio::test]
+async fn the_owners_claude_account_answers_in_the_chat_after_one_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let owner = owner(&core).await;
+    let req = claude(&core, &owner, dir.path()).await;
+
+    let made = core.simple_start_begin(&owner, &req).await.unwrap();
+    let again = core.simple_start_begin(&owner, &req).await.unwrap();
+    assert_eq!(made, again, "a second try makes no second employee");
+    let e = core.org.get_employee(made.employee_id).await.unwrap();
+    assert_eq!(e.profile.tool_permissions, [PERM_EXTERNAL_AGENT]);
+    let page = || core.team_chat_page(&owner, made.employee_id, Page::default());
+    let before = page().await.unwrap();
+    assert!(
+        before.messages.is_empty() && before.replies.is_empty(),
+        "nothing is sent before the owner's message"
+    );
+
+    answered(&core, &owner, made.employee_id).await;
+}
+
+/// The owner writes, and the employee's answer arrives in the same chat.
+async fn answered(core: &AppCore, owner: &Actor, employee: EmployeeId) {
+    core.team_chat_post(owner, employee, "Hello").await.unwrap();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        let p = core
+            .team_chat_page(owner, employee, Page::default())
+            .await
+            .unwrap();
+        if p.messages.len() == 2 {
+            assert_eq!(p.messages[1].author, Participant::Employee(employee));
+            return;
+        }
+        assert!(tokio::time::Instant::now() < deadline, "no answer: {p:#?}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test]
+async fn an_employee_on_a_connected_model_answers_in_the_chat() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let owner = owner(&core).await;
+    let (acc, mock) = account(&core, ProviderKind::OpenAi, vec![listed("gpt", 1)]).await;
+    let made = core
+        .simple_start_begin(&owner, &request(acc, "gpt"))
+        .await
+        .unwrap();
+    assert!(mock.requests().is_empty());
+    mock.push(MockStep::Text("Good morning.".into()));
+    answered(&core, &owner, made.employee_id).await;
+}
+
+#[tokio::test]
+async fn an_app_that_is_signed_out_on_an_api_key_or_unable_to_chat_creates_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let owner = owner(&core).await;
+    let req = claude(&core, &owner, dir.path()).await;
+    let refused = async |req: &SimpleStartRequest| {
+        let e = core.simple_start_begin(&owner, req).await.unwrap_err();
+        assert!(matches!(e, CoreError::Invalid(_)), "{e:?}");
+    };
+    std::fs::write(dir.path().join("mode"), "api-key").unwrap();
+    refused(&req).await;
+    std::fs::remove_file(dir.path().join("mode")).unwrap();
+    std::fs::remove_file(dir.path().join("signed-in")).unwrap();
+    refused(&req).await;
+    let other = SimpleStartRequest {
+        ai: StartAi::Agent {
+            agent_id: "antigravity".into(),
+        },
+        ..req
+    };
+    refused(&other).await;
+    assert!(core.org.list_companies().await.unwrap().is_empty());
 }

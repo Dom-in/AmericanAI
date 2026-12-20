@@ -17,13 +17,25 @@ use super::trigger::{SkipReason, TriggerOutcome};
 use crate::action::RunContext;
 use crate::error::AutomationResult;
 use crate::hooks::{MAX_HOOK_CHAIN, hook_chain};
-use crate::ids::WorkflowId;
+use crate::ids::{WorkflowId, WorkflowRunId};
 use crate::model::{TriggerInfo, TriggerKind};
 use crate::store::Guard;
 use serde_json::json;
 
 /// Signal-style topic recorded on runs started by another automation.
 pub const STARTED_BY_AUTOMATION: &str = "automation.started";
+
+/// The finished or running automation a chained run comes from.
+pub(super) struct StartedBy<'a> {
+    pub workflow: WorkflowId,
+    pub run: WorkflowRunId,
+    /// What started that run; carries the chain so far.
+    pub trigger: &'a TriggerInfo,
+    /// De-duplication key: one start per key and target.
+    pub key: String,
+    pub topic: &'static str,
+    pub summary: String,
+}
 
 impl AutomationService {
     /// Start `target` on behalf of the run in `from`. The new run's payload
@@ -34,10 +46,31 @@ impl AutomationService {
         target: WorkflowId,
         from: &RunContext,
     ) -> AutomationResult<TriggerOutcome> {
-        let mut chain = hook_chain(&from.trigger.payload);
-        chain.push(from.workflow_id);
-        if target == from.workflow_id || chain.contains(&target) || chain.len() >= MAX_HOOK_CHAIN {
-            tracing::warn!(workflow = %target, from = %from.workflow_id, depth = chain.len(), "automation: hook loop refused");
+        self.start_chained(
+            target,
+            StartedBy {
+                workflow: from.workflow_id,
+                run: from.run_id,
+                trigger: &from.trigger,
+                key: format!("hook:{}:{}", from.run_id, from.step_id),
+                topic: STARTED_BY_AUTOMATION,
+                summary: format!("Started by automation \"{}\"", from.workflow_name),
+            },
+        )
+        .await
+    }
+
+    /// Start `target` because of another automation's run, with every
+    /// barrier described above.
+    pub(super) async fn start_chained(
+        &self,
+        target: WorkflowId,
+        by: StartedBy<'_>,
+    ) -> AutomationResult<TriggerOutcome> {
+        let mut chain = hook_chain(&by.trigger.payload);
+        chain.push(by.workflow);
+        if chain.contains(&target) || chain.len() >= MAX_HOOK_CHAIN {
+            tracing::warn!(workflow = %target, from = %by.workflow, depth = chain.len(), "automation: hook loop refused");
             return Ok(TriggerOutcome::Skipped(SkipReason::HookLoop {
                 chain: chain.iter().map(ToString::to_string).collect(),
             }));
@@ -48,32 +81,31 @@ impl AutomationService {
         {
             return Ok(TriggerOutcome::Skipped(SkipReason::Held { detail: reason }));
         }
-        let key = format!("hook:{}:{}", from.run_id, from.step_id);
-        let origin = from
+        let origin = by
             .trigger
             .payload
             .get("origin_event")
             .cloned()
-            .or_else(|| from.trigger.event.clone())
+            .or_else(|| by.trigger.event.clone())
             .unwrap_or(serde_json::Value::Null);
         let trigger = TriggerInfo {
             kind: TriggerKind::Event,
             payload: json!({
                 "hook_chain": chain,
-                "started_by_run": from.run_id,
-                "started_by_workflow": from.workflow_id,
+                "started_by_run": by.run,
+                "started_by_workflow": by.workflow,
                 "origin_event": origin,
             }),
             event: Some(json!({
-                "id": key,
+                "id": by.key,
                 "kind": null,
-                "topic": STARTED_BY_AUTOMATION,
+                "topic": by.topic,
                 "at": self.now(),
-                "summary": format!("Started by automation \"{}\"", from.workflow_name),
+                "summary": by.summary,
             })),
-            actor: Some(format!("automation:{}", from.workflow_id)),
+            actor: Some(format!("automation:{}", by.workflow)),
         };
-        self.admit(&wf, trigger, Guard::Event { event_id: key })
+        self.admit(&wf, trigger, Guard::Event { event_id: by.key })
             .await
     }
 }

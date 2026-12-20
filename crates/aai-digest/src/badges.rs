@@ -40,6 +40,7 @@ impl DigestReader {
         let mut waiting_total = Count::default();
         for statement in [
             sql::BADGE_APPROVALS,
+            sql::BADGE_AUTOMATIONS,
             sql::BADGE_REVIEWS,
             sql::BADGE_PLANS,
             sql::BADGE_PROPOSALS,

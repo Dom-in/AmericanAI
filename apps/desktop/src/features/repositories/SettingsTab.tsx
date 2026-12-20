@@ -7,6 +7,7 @@ import { toast } from "@/lib/toast";
 import { BranchName, Loaded, useAdapterLoad } from "./common";
 import { DEFAULT_BRANCH_PATTERN, INTERVAL_OPTIONS, SAMPLE_VARS, MAX_CI_FIX_ATTEMPTS, MIN_CI_FIX_ATTEMPTS, diffSettings, formatInterval, isEmptyPatch, patternPreview, validateFixAttempts, validateInterval, validateMode } from "./logic";
 import type { CiWatchSettings, RemoteMode, RepoSyncSettings, RepoSyncView, RepositoriesApi, UpdateStrategy } from "./types";
+import { PrCommentsPanel } from "../pr-comments/PrCommentsPanel";
 import { WorkBranchPicker } from "./WorkBranchPicker";
 import { useT } from "@/lib/i18n";
 
@@ -179,6 +180,7 @@ export function SettingsTab({ api, view, employees, onChanged }: SettingsTabProp
       </div>
 
       {view.settings.selected_for_agents && <CiWatchPanel api={api} view={view} />}
+      {view.settings.selected_for_agents && <PrCommentsPanel repositoryId={view.repository_id} employees={employees} />}
     </div>
   );
 }

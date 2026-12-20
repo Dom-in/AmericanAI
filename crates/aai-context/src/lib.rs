@@ -16,6 +16,7 @@
 //! | History compaction with intact tool pairs | [`compact`] |
 //! | "Unchanged since turn N" for repeat reads | [`reads`] |
 //! | `max_tokens` and thinking budgets per task kind | [`caps`] |
+//! | What fills a request, by kind | [`meter`] |
 //! | Settings, overrides and the savings report | [`policy`] |
 //!
 //! Token figures are estimates unless a provider's counter was plugged in;
@@ -26,6 +27,7 @@ pub mod caps;
 pub mod cmdout;
 pub mod compact;
 mod fence;
+pub mod meter;
 pub mod policy;
 pub mod reads;
 pub mod tokens;
@@ -40,8 +42,10 @@ pub use caps::{CapSuggestion, OutputCap, TaskKind, default_caps, step_caps, sugg
 pub use cmdout::{CommandKind, Filtered, detect_command, filter_command_output, shape_tool_output};
 pub use compact::{
     Compacted, CompactionPlan, CompactionSettings, DigestSummariser, Entry, EntryKind, Summariser,
-    SummaryError, apply_compaction, compact, plan_compaction,
+    SummaryError, apply_compaction, compact, compact_through, compaction_boundary, plan_compaction,
+    plan_compaction_through,
 };
+pub use meter::{ContextMeasure, ContextPart, ContextShare, measure_context};
 pub use policy::{ContextPolicy, PolicyOverride, Saving, SavingsReport, Technique};
 pub use reads::{ReadOutcome, ReadTracker};
 pub use tokens::{

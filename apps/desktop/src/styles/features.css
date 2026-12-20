@@ -178,12 +178,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.models-table td:nth-child(5),
-.models-table td:nth-child(7) {
+.models-table td:nth-child(4),
+.models-table td:nth-child(5) {
   white-space: nowrap;
-}
-.models-table td:nth-child(5) small {
-  white-space: normal;
 }
 .model-name {
   display: flex;
@@ -196,14 +193,10 @@
   font-size: var(--t-12);
 }
 
-.cap-row,
-.cap-legend {
+.cap-row {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--s1);
-}
-.cap-legend {
-  align-items: center;
 }
 .cap {
   display: inline-flex;

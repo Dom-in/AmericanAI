@@ -5,12 +5,14 @@ import { useSearchParams } from "react-router";
 import { useAppActions } from "@/app/actions";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Button, ErrorState, Page, Section, Skeleton } from "@/components/ui";
+import { ChatGptSignIn } from "@/features/chatgpt-sign-in";
 import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount } from "@/lib/api";
 import { connectionApi, needsPaidConsent, testBillingText } from "@/lib/api-connection";
 import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
 import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { GitHubAccounts } from "@/features/github-account/GitHubAccounts";
 import { AccountDialog } from "./AccountDialog";
 import { AccountItem } from "./AccountItem";
 import { ConnectWays } from "./ConnectWays";
@@ -163,6 +165,8 @@ export function AccountsPage() {
         <ConnectWays connected={rows.length > 0} onEnterKey={() => setAdding(true)} onFreeKey={() => setFreeKey(true)} onPractice={() => void actions.addMockAccount()} />
       )}
 
+      <GitHubAccounts />
+
       {(adding || editing) && catalog.data && (
         <AccountDialog
           catalog={catalog.data}
@@ -173,6 +177,7 @@ export function AccountsPage() {
             setEditing(null);
           }}
           onAdded={(account) => void discover(account)}
+          signIn={<ChatGptSignIn compact onConnected={() => setAdding(false)} />}
         />
       )}
 

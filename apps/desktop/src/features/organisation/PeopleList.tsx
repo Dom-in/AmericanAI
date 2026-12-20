@@ -120,7 +120,7 @@ function Person({ row }: { row: EmployeeRow }) {
       className="person"
       to={`/employees/${e.id}`}
       dim={e.status === "retired"}
-      leading={<Avatar name={e.name} size="lg" />}
+      leading={<Avatar id={e.id} name={e.name} size="lg" />}
       title={
         <span className="person-name">
           <strong className="truncate">{e.name}</strong>

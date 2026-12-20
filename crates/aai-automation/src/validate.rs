@@ -7,7 +7,7 @@
 
 use crate::action::ActionCatalog;
 use crate::condition::Condition;
-use crate::model::{SCHEMA_VERSION, StepKind, Trigger, WorkflowSpec};
+use crate::model::{IfUnanswered, SCHEMA_VERSION, StepKind, Trigger, WorkflowSpec};
 use crate::path::Path;
 use crate::template;
 use crate::webhook::token_is_well_formed;
@@ -21,6 +21,8 @@ use steps::*;
 
 /// Most steps a single workflow may have.
 pub const MAX_STEPS: usize = 200;
+/// Shortest interval between reminders of one unanswered approval.
+pub const MIN_REMIND_SECS: u64 = 15 * 60;
 const MAX_NAME_LEN: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

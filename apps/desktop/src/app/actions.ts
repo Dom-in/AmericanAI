@@ -8,6 +8,7 @@ import { failureCopy } from "@/lib/failures";
 import { isSelectable } from "@/lib/models";
 import { toast } from "@/lib/toast";
 import { t } from "@/lib/i18n";
+import { CHAT_PATH } from "./nav";
 
 /** Name given to the offline demo account. */
 export const MOCK_ACCOUNT_NAME = "Offline mock";
@@ -16,7 +17,10 @@ export function useAppActions() {
   const client = useQueryClient();
   const navigate = useNavigate();
 
-  /** Start a conversation on the most recently used model that is still selectable, and open it. */
+  /** The people list, to pick whom to write to. */
+  const writeToSomeone = useCallback(() => void navigate(`${CHAT_PATH}?people=1`), [navigate]);
+
+  /** Start a model chat on the most recently used model that is still selectable, and open it. */
   const newConversation = useCallback(async () => {
     try {
       const [conversations, models] = await Promise.all([
@@ -72,7 +76,7 @@ export function useAppActions() {
     }
   }, []);
 
-  const openAddAccount = useCallback(() => navigate("/accounts?add=1"), [navigate]);
+  const openAddAccount = useCallback(() => navigate("/connections?add=1"), [navigate]);
 
-  return { newConversation, discoverAll, addMockAccount, openAddAccount };
+  return { writeToSomeone, newConversation, discoverAll, addMockAccount, openAddAccount };
 }

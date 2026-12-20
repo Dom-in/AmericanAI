@@ -5,7 +5,7 @@
  * goes through review and approval again.
  */
 import { useMutation } from "@tanstack/react-query";
-import { BookOpen, Package } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { Link } from "react-router";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
@@ -17,8 +17,8 @@ import { marketplacePath, type MarketplaceDetailProps } from "../registry";
 import { skillMarketApi, type MarketItem, type Marketplace, type TrustState } from "./api";
 import { appCardLink, appName, useAppConnected } from "./appLinks";
 import { AddButton, EssentialsButton, useRefreshSkills, useReviewDialog } from "./actions";
-import { CATEGORY_ICON } from "./icons";
 import { ESSENTIALS_ID, essentialsItems, findItem, isEmptyPermissions, provenanceOf, widens } from "./logic";
+import { EssentialsIcon, SkillIcon } from "./SkillIcon";
 import { useMarketplace } from "./SkillsList";
 import "./skills.css";
 
@@ -82,7 +82,7 @@ function ItemDetail({ item }: { item: MarketItem }) {
           provenance={provenanceOf(item)}
           version={item.version}
           summary={item.summary}
-          icon={CATEGORY_ICON[item.category] ?? BookOpen}
+          icon={<SkillIcon item={item} />}
           actions={
             <>
               <AddButton item={item} onReview={review.open} onShowReview={review.show} />
@@ -209,7 +209,7 @@ function EssentialsDetail({ market }: { market: Marketplace }) {
           provenance="official"
           version={market.essentials.version}
           summary={t("marketplaceSkills.essentialsSummary", { count: items.length })}
-          icon={Package}
+          icon={<EssentialsIcon />}
           actions={<EssentialsButton essentials={market.essentials} />}
         />
       }

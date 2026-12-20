@@ -140,15 +140,16 @@ describe("turn events applied to the thread cache", () => {
 });
 
 describe("shell logic", () => {
-  it("has all 41 areas with unique ids and paths", () => {
-    expect(NAV_AREAS).toHaveLength(41);
-    expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(41);
-    expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(41);
-    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "workflows", "undo", "connections", "resources", "budgets", "models", "modelCatalog", "providers", "local", "externalAgents", "mcp", "repositories", "skills", "marketplaceAgents", "marketplaceSkills", "marketplaceApps", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
+  it("has all 43 areas with unique ids and paths", () => {
+    expect(NAV_AREAS).toHaveLength(43);
+    expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(43);
+    expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(43);
+    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "chat", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "workflows", "files", "undo", "connections", "resources", "budgets", "models", "modelCatalog", "providers", "local", "externalAgents", "mcp", "repositories", "skills", "marketplaceAgents", "marketplaceSkills", "marketplaceApps", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
   });
   it("maps locations to areas", () => {
     expect(areaForPath("/home")?.id).toBe("home");
     expect(areaForPath("/")).toBeUndefined(); // "/" only redirects to the chat
+    expect(areaForPath("/chat/abc")?.id).toBe("chat");
     expect(areaForPath("/workspace/abc")?.id).toBe("workspace");
     expect(areaForPath("/nowhere")).toBeUndefined();
   });
@@ -249,7 +250,7 @@ describe("hubs", () => {
     expect(hubLanding("resources").status).toBe("live");
     expect(hubLanding("resources", "local").id).toBe("local");
     expect(hubLanding("resources", "not-an-area").status).toBe("live");
-    expect(hubLanding("chat").id).toBe("workspace");
+    expect(hubLanding("chat").id).toBe("chat");
   });
   it("marks a hub planned only when nothing in it is built", () => {
     expect(hubIsPlanned("chat")).toBe(false);

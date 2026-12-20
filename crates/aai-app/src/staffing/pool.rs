@@ -12,7 +12,7 @@ use super::draft::staffing_err;
 use crate::model_probe::probe_facts_of;
 use crate::{AppCore, ModelEntry};
 use aai_core::CoreResult;
-use aai_gateway::{Gateway, HealthStatus};
+use aai_gateway::{Gateway, HealthStatus, ProviderKind};
 use aai_models::CatalogStore;
 use aai_staffing::{
     Capabilities, ConnectedPool, ConnectionKind, ConnectionStatus, ModelFacts, ModelKey, PoolEntry,
@@ -74,6 +74,7 @@ pub(crate) async fn pool_of(
                 .unwrap_or_default();
             let price = match &info.pricing {
                 _ if e.local => Price::Local,
+                _ if e.provider == ProviderKind::ChatGptPlan => Price::Subscription,
                 Some(p) if p.is_free() => Price::FreeTier,
                 Some(p) => Price::paid(p.input_per_mtok, p.output_per_mtok),
                 None => Price::Unknown,
@@ -92,6 +93,8 @@ pub(crate) async fn pool_of(
                 connection_id: e.model.account_id,
                 kind: if e.local {
                     ConnectionKind::Local
+                } else if e.provider == ProviderKind::ChatGptPlan {
+                    ConnectionKind::Subscription
                 } else {
                     ConnectionKind::ApiKey
                 },

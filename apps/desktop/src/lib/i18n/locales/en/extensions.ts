@@ -45,6 +45,8 @@ export default {
   allowCompanyFirst: "allow it for the company first",
   grantsLoadFailed: "Permissions could not be loaded",
   noGrants: "No MCP servers or skills to allow",
+  agentApps: "Agent apps on this PC",
+  agentAppsHint: "Work through an app such as Claude Code, with your own account",
   skillBadge: "Skill",
   switchFor: "{label} for {name}",
   mcpTitle: "MCP servers",

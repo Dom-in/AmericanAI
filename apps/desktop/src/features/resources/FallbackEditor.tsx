@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, GripVertical, Plus, RotateCcw, Save, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { Button, IconButton, Panel, Switch, cx } from "@/components/ui";
 import type { AccountResource, FallbackEntry, SampleTask } from "@/lib/api-resources";
 import { resourcesApi } from "@/lib/api-resources";
@@ -73,7 +74,7 @@ export function FallbackEditor({ accounts, saved }: { accounts: AccountResource[
 
   return (
     <Panel
-      title={t("resources.fallbackOrder")}
+      title={t("aiResources.orderTitle")}
       className="fallback-panel"
       actions={
         dirty ? (
@@ -88,7 +89,7 @@ export function FallbackEditor({ accounts, saved }: { accounts: AccountResource[
         ) : null
       }
     >
-      <div className="fallback-grid">
+      <div className="fallback-body">
         <div>
           {draft.length === 0 ? (
             <p className="muted">{t("resources.noOrder")}</p>
@@ -153,7 +154,9 @@ export function FallbackEditor({ accounts, saved }: { accounts: AccountResource[
           {dirty && <p className="faint">{t("resources.notSaved")}</p>}
         </div>
 
-        <RoutingPreviewPanel order={draft} />
+        <Disclosure inline title={t("aiResources.trySample")}>
+          <RoutingPreviewPanel order={draft} />
+        </Disclosure>
       </div>
     </Panel>
   );

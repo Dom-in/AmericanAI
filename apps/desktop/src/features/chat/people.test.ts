@@ -61,6 +61,15 @@ describe("groupPeople", () => {
     expect(groupPeople(list, NO_FILTER)[1]?.companyName).toBe("Studio");
     expect(groupPeople({ ...list, companies: [list.companies[0]!] }, NO_FILTER)[1]?.companyName).toBeNull();
   });
+  it("puts pinned people first, in the order they were pinned, and nowhere else", () => {
+    const all = peopleOf(list);
+    const [a, b] = [all[2]!.employee_id, all[0]!.employee_id];
+    const groups = groupPeople(list, NO_FILTER, [a, "no-such-id", b]);
+    expect(groups[0]).toMatchObject({ key: "pinned", title: "Pinned" });
+    expect(groups[0]!.people.map((p) => p.employee_id)).toEqual([a, b]);
+    expect(groups.flatMap((g) => g.people)).toHaveLength(all.length);
+    expect(groupPeople(list, { ...NO_FILTER, text: "nobody" }, [a])).toEqual([]);
+  });
   it("filters by tab, words, state and company", () => {
     const names = (f: object) => groupPeople(list, { ...NO_FILTER, ...f }).flatMap((g) => g.people.map((p) => p.name));
     expect(names({ tab: "unread" })).toEqual(["Felix", "Mira"]);
@@ -83,6 +92,7 @@ describe("rows", () => {
   });
   it("shows a message on one line without Markdown marks", () => {
     expect(plainPreview("## Plan\n\n1. **Check** the `page`\n- [docs](https://x.y)\n```ts\ncode\n```")).toBe("Plan Check the page docs code");
+    expect(plainPreview("Here:\n\n| Name | Why |\n| --- | :---: |\n| A | b |")).toBe("Here: Name Why A b");
     expect(previewText(null)).toBe("No messages yet");
     expect(previewText(said("2026-12-20T10:00:00Z", "**Do** it", "owner"))).toBe("You: Do it");
   });
