@@ -19,6 +19,7 @@ export default {
   noMatchTitle: "Ingen app matchar",
   noMatchBody: "Prova andra ord eller en annan kategori.",
   checked: "Varje post kontrollerades mot utgivarens källa den {date}.",
+  trademarks: "Namn och logotyper tillhör sina ägare. Att de visas betyder inte samarbete eller stöd.",
   connected: "Ansluten",
   needsReview: "Nya verktyg att granska",
   connect: "Anslut",

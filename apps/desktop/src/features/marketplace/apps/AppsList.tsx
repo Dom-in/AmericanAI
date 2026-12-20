@@ -5,6 +5,7 @@ import type { AppCard, AppsOverview } from "@/lib/api-apps";
 import { t, useT } from "@/lib/i18n";
 import { CardGrid, MarketCard, MarketSection } from "../components";
 import { marketplacePath, type MarketplaceListProps } from "../registry";
+import { AppLogo } from "./AppLogo";
 import { featuredApps, filterApps, needsSummary } from "./logic";
 import { useApps } from "./links";
 import "./apps.css";
@@ -47,6 +48,7 @@ export function AppsListView({ data, error, loading, onRetry, query, category }:
         </MarketSection>
       )}
       <p className="muted market-note">{t("marketplaceApps.checked", { date: data.checked })}</p>
+      <p className="muted market-note">{t("marketplaceApps.trademarks")}</p>
     </>
   );
 }
@@ -71,6 +73,7 @@ function AppCardView({ card }: { card: AppCard }) {
       provenance={app.provenance}
       version={app.version}
       summary={app.summary}
+      icon={<AppLogo id={app.id} name={app.name} />}
       action={action}
       meta={<span className="muted">{t(`marketplaceApps.needsShort.${needsSummary(app)}`)}</span>}
     />

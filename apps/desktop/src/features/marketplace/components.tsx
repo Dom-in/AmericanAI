@@ -4,7 +4,7 @@
  * nothing here invents counts, ratings or popularity.
  */
 import { ArrowLeft, ExternalLink, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Badge, cx, type Tone } from "@/components/ui";
 import { t } from "@/lib/i18n";
@@ -28,8 +28,13 @@ export function ProvenanceBadge({ provenance }: { provenance: Provenance }) {
   );
 }
 
+/** An icon to put in the standard square, or a finished picture (an app's logo, a skill's tile) shown as it is. */
+export type ItemArt = LucideIcon | ReactElement;
+
 /** A square with the item's icon, or its initial when it has none. */
-export function ItemIcon({ name, icon: Icon }: { name: string; icon?: LucideIcon }) {
+export function ItemIcon({ name, icon }: { name: string; icon?: ItemArt }) {
+  if (isValidElement(icon)) return icon;
+  const Icon = icon as LucideIcon | undefined;
   return (
     <span className="market-icon" aria-hidden>
       {Icon ? <Icon size={18} /> : name.trim().charAt(0).toUpperCase()}
@@ -45,7 +50,7 @@ export interface MarketCardProps {
   /** Shown as given ("2.7.0", "hosted"); omitted when unknown. */
   version?: string | null;
   summary: string;
-  icon?: LucideIcon;
+  icon?: ItemArt;
   /** The card's action (Connect, Connected, Install...). Clicks on it do not open the item. */
   action?: ReactNode;
   /** Small notes under the summary (what it needs, how it connects). */
