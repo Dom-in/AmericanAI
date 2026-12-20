@@ -371,6 +371,7 @@ skill_proposal_edit
 skill_proposal_approve
 skill_proposal_reject
 skill_save_run
+skill_schedule_create
 skill_curator_plan
 skill_curator_apply
 skill_upkeep

@@ -13,6 +13,7 @@
 
 pub mod calendar;
 mod hooks;
+pub mod skill_schedule;
 pub mod templates;
 mod wiring;
 
