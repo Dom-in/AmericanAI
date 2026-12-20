@@ -663,7 +663,7 @@ impl AppCore {
 
     /// The emergency stop is on: nothing that has not been read goes out by
     /// itself any more, also not when the stop is released.
-    pub(crate) async fn chat_hold_everything(&self) {
+    pub(crate) async fn chat_hold_everything(&self) -> bool {
         let held = async {
             let store = self.chat_store();
             for task in store.tasks_with_unread().await? {
@@ -674,9 +674,15 @@ impl AppCore {
         }
         .await;
         match held {
-            Ok(employees) => employees.into_iter().for_each(|e| self.chat_changed(e)),
+            Ok(employees) => {
+                employees.into_iter().for_each(|e| self.chat_changed(e));
+                true
+            }
             // The stop itself is in force: nothing can start either way.
-            Err(e) => tracing::error!(error = %e, "unsent messages could not be put on hold"),
+            Err(e) => {
+                tracing::error!(error = %e, "unsent messages could not be put on hold");
+                false
+            }
         }
     }
 

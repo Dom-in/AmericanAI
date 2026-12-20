@@ -1580,6 +1580,8 @@ export interface Preferences {
 
 export interface EmergencyStopState {
   engaged: boolean;
+  /** False: the stop holds now but could not be saved yet, so a restart may lose it. The app keeps trying. */
+  saved: boolean;
   /** Chat turns generating right now. */
   active_turns: number;
 }

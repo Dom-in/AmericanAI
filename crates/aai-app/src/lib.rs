@@ -21,6 +21,7 @@ pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
 pub mod draft_cards;
+pub mod emergency_stop;
 pub mod employee_memory;
 pub mod extensions;
 pub mod file_library;
@@ -121,7 +122,7 @@ pub use work::{
 use aai_automation::AutomationService;
 use aai_browser::{BrowserConfig, BrowserService};
 use aai_comms::{CommsService, NotificationService};
-use aai_core::{CoreError, CoreResult, Event, EventBus, EventKind};
+use aai_core::{CoreError, CoreResult, EventBus};
 use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
 use aai_git::{DefaultProviderFactory, GitCli, GitService};
 use aai_mcp::McpManager;
@@ -143,9 +144,8 @@ use aai_workforce::{
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 
-const SETTING_EMERGENCY_STOP: &str = "emergency_stop";
 const SETTING_INSTALLATION_ID: &str = "installation_id";
 
 /// A random id created with the database and kept in it. It scopes this
@@ -197,6 +197,8 @@ pub struct AppCore {
     /// The one emergency-stop flag: chat turns, new task work, runs in flight
     /// and tool execution all read this same value.
     emergency_stop: Arc<AtomicBool>,
+    /// Whether the stop is saved, and what keeps it in order (see `emergency_stop`).
+    stop: Arc<emergency_stop::StopState>,
     /// Cancels employees' tool calls that are already running: all of them on
     /// the emergency stop, one run's on Stop.
     cancellation: aai_workforce::RunCancellation,
@@ -353,7 +355,7 @@ impl AppCore {
         let gateway = Gateway::new(&db, secrets.clone(), bus.clone());
         let stopped = db
             .settings()
-            .get::<bool>(SETTING_EMERGENCY_STOP)
+            .get::<bool>(emergency_stop::SETTING_EMERGENCY_STOP)
             .await?
             .unwrap_or(false);
         let emergency_stop = Arc::new(AtomicBool::new(stopped));
@@ -757,6 +759,7 @@ impl AppCore {
             staff,
             workspaces,
             emergency_stop,
+            stop: Arc::default(),
             cancellation,
             grant_check,
             network_scopes,
@@ -845,59 +848,6 @@ impl AppCore {
                 }
             }
         });
-    }
-
-    pub fn is_stopped(&self) -> bool {
-        self.emergency_stop.load(Ordering::SeqCst)
-    }
-
-    /// Engage or release the global emergency stop. Persisted, so it survives restarts.
-    ///
-    /// While engaged: chat turns in flight are cancelled and new ones refused;
-    /// task work cannot start; employee runs in flight pause after the step
-    /// they are on; and the tool gatekeeper denies every call.
-    pub async fn set_emergency_stop(&self, stop: bool) -> CoreResult<()> {
-        self.db
-            .settings()
-            .set(SETTING_EMERGENCY_STOP, &stop)
-            .await?;
-        // Tool calls already running are cancelled too (their process trees
-        // are killed), not left to run to their time limit. On release the
-        // fresh token is in place before work can start again.
-        if !stop {
-            self.cancellation.release();
-        }
-        // Held tasks do not start by themselves after a stop. Marked before
-        // the release and after the stop, so no start slips in between.
-        if !stop {
-            self.work.review.hold_for_owner();
-        }
-        self.emergency_stop.store(stop, Ordering::SeqCst);
-        if stop {
-            self.work.review.hold_for_owner();
-            self.cancellation.stop_all();
-            // External agent CLIs and their visible windows are killed too.
-            self.ext_agents.stop_all();
-            self.helper_apps.stop_all();
-        }
-        if stop {
-            let halted = self.turns.cancel_all(CancelReason::EmergencyStop);
-            if halted > 0 {
-                tracing::warn!(halted, "emergency stop halted running chat turns");
-            }
-            self.chat_hold_everything().await;
-        }
-        let (kind, msg) = if stop {
-            (
-                EventKind::EmergencyStop,
-                "Emergency stop engaged: all agent activity halted",
-            )
-        } else {
-            (EventKind::EmergencyResume, "Emergency stop released")
-        };
-        self.bus
-            .publish(Event::new(kind, msg, serde_json::Value::Null));
-        Ok(())
     }
 
     // ---- conversations ---------------------------------------------------
