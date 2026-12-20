@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { List, ListRow } from "@/components/ListRow";
 import { LoadProblem } from "@/components/LoadProblem";
 import { Badge, Button, EmptyState, Panel, Skeleton, Switch } from "@/components/ui";
-import { RiskMark } from "@/components/work";
+import { Avatar, RiskMark } from "@/components/work";
 import { grantsApi, type Grant } from "@/lib/api-grants";
 import { formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { GRANTS_KEY, GRANT_TONE, grantState, sortGrants } from "@/lib/grants";
@@ -30,64 +30,48 @@ export function GrantsPanel({ companyId }: { companyId: string }) {
           <p>{t("permissions.noGrantsBody")}</p>
         </EmptyState>
       ) : (
-        <div className="table-wrap">
-          <table className="table" aria-label={t("permissions.grants")}>
-            <thead>
-              <tr>
-                <th scope="col">{t("permissions.col.employee")}</th>
-                <th scope="col">{t("permissions.col.what")}</th>
-                <th scope="col">{t("permissions.col.risk")}</th>
-                <th scope="col">{t("permissions.col.state")}</th>
-                <th scope="col" className="num">{t("permissions.col.used")}</th>
-                <th scope="col" aria-label={t("permissions.col.actions")} />
-              </tr>
-            </thead>
-            <tbody>
-              {sortGrants(list.data, now).map((g) => {
-                const state = grantState(g, now);
-                return (
-                  <tr key={g.id}>
-                    <td>
-                      <Link to={`/employees/${g.employee}`}>{nameOf(g.employee) ?? t("permissions.employee")}</Link>
-                    </td>
-                    <td>
-                      <div className="cell-stack">
-                        <span className="selectable">{g.summary}</span>
-                        <span className="faint">
-                          <span className="mono">{g.tool}</span> · {humanize(g.action)} · {t(`permissions.kind.${g.kind}`)}
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <RiskMark risk={g.max_risk} />
-                    </td>
-                    <td>
-                      <div className="cell-stack">
-                        <Badge tone={GRANT_TONE[state]}>{t(`permissions.state.${state}`)}</Badge>
-                        <span className="faint" title={formatDateTime(g.expires_at)}>
-                          {state === "revoked" && g.revoked_at ? t("permissions.revokedWhen", { when: formatRelative(g.revoked_at) }) : t("permissions.expires", { when: formatDateTime(g.expires_at) })}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="num">
-                      <div className="cell-stack">
-                        <span>{plural("permissions.uses", g.use_count)}</span>
-                        {g.last_used_at && <span className="faint">{formatRelative(g.last_used_at)}</span>}
-                      </div>
-                    </td>
-                    <td>
-                      {state === "active" && (
-                        <Button size="sm" variant="danger-quiet" onClick={() => setRevoking(g)}>
-                          {t("permissions.revoke")}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <List label={t("permissions.grants")}>
+          {sortGrants(list.data, now).map((g) => {
+            const state = grantState(g, now);
+            const name = nameOf(g.employee) ?? t("permissions.employee");
+            return (
+              <ListRow
+                key={g.id}
+                className="grant"
+                to={`/employees/${g.employee}`}
+                dim={state !== "active"}
+                leading={<Avatar name={name} size="lg" />}
+                title={
+                  <span className="grant-title">
+                    <strong>{name}</strong> <span>{g.summary}</span>
+                  </span>
+                }
+                meta={
+                  <>
+                    {t(`permissions.kind.${g.kind}`)} · {plural("permissions.uses", g.use_count)}
+                    {g.last_used_at && ` · ${formatRelative(g.last_used_at)}`} · <span className="mono">{g.tool}</span> · {humanize(g.action)}
+                  </>
+                }
+                trailing={
+                  <>
+                    <RiskMark risk={g.max_risk} />
+                    <span className="grant-state">
+                      <Badge tone={GRANT_TONE[state]}>{t(`permissions.state.${state}`)}</Badge>
+                      <span className="faint">{state === "revoked" && g.revoked_at ? t("permissions.revokedWhen", { when: formatRelative(g.revoked_at) }) : t("permissions.expires", { when: formatDateTime(g.expires_at) })}</span>
+                    </span>
+                  </>
+                }
+                actions={
+                  state === "active" ? (
+                    <Button size="sm" variant="danger-quiet" onClick={() => setRevoking(g)}>
+                      {t("permissions.revoke")}
+                    </Button>
+                  ) : undefined
+                }
+              />
+            );
+          })}
+        </List>
       )}
       {revoking && <RevokeDialog grant={revoking} onClose={() => setRevoking(null)} />}
     </Panel>

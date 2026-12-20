@@ -16,4 +16,5 @@ export default {
   extensionsHint: "Vilka tillagda appar och färdigheter företaget får använda.",
   pausesHint: "Stoppa nytt arbete för en avdelning eller person och se tidigare pauser.",
   pausesActive: "Pausat just nu: {count}",
+  guardHint: "Att ta bort hela mappar eller databaser och liknande kommandon frågar dig alltid först. Det går inte att stänga av.",
 };

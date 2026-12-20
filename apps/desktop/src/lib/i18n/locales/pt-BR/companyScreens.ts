@@ -16,4 +16,5 @@ export default {
   extensionsHint: "Quais aplicativos e habilidades adicionados esta empresa pode usar.",
   pausesHint: "Pare o trabalho novo de um departamento ou de uma pessoa e veja as pausas anteriores.",
   pausesActive: "Em pausa agora: {count}",
+  guardHint: "Apagar pastas ou bancos de dados inteiros e comandos parecidos sempre perguntam a você antes. Isso não pode ser desligado.",
 };

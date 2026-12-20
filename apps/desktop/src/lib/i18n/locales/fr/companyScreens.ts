@@ -16,4 +16,5 @@ export default {
   extensionsHint: "Les applications et compétences ajoutées que cette entreprise peut utiliser.",
   pausesHint: "Suspendez le nouveau travail d'un service ou d'une personne, et voyez les pauses passées.",
   pausesActive: "En pause actuellement : {count}",
+  guardHint: "Supprimer des dossiers ou des bases de données entières et autres commandes du même genre demandent toujours votre accord. Impossible de le désactiver.",
 };

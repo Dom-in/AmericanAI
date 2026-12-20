@@ -16,4 +16,5 @@ export default {
   extensionsHint: "Z jakich dodanych aplikacji i umiejętności ta firma może korzystać.",
   pausesHint: "Wstrzymaj nową pracę w dziale lub u jednej osoby i zobacz wcześniejsze pauzy.",
   pausesActive: "Teraz wstrzymane: {count}",
+  guardHint: "Usuwanie całych folderów lub baz danych i podobne polecenia zawsze wymagają Twojej zgody. Nie da się tego wyłączyć.",
 };
