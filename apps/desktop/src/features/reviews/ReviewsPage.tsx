@@ -4,6 +4,7 @@ import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Segmented, Skeleton } 
 import { RiskMark } from "@/components/work";
 import { List, ListRow } from "@/components/ListRow";
 import { SplitView } from "@/components/SplitView";
+import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
 import type { InboxItem } from "@/lib/api-review-inbox";
 import { formatRelative, humanize } from "@/lib/format";
 import { useApprovalsDecided, useReviewInbox } from "@/lib/queries";
@@ -143,7 +144,11 @@ function InboxRow({ item, selected, onSelect }: { item: InboxItem; selected: boo
     <ListRow
       leading={<Icon size={15} aria-hidden className="inbox-row-icon" />}
       title={item.title}
-      meta={`${tt(`reviewInbox.kind.${item.kind}`)} · ${formatRelative(item.since)}`}
+      meta={
+        <>
+          {tt(`reviewInbox.kind.${item.kind}`)} · {item.kind === "tool_approval" ? <WaitingSince since={item.since} /> : formatRelative(item.since)}
+        </>
+      }
       trailing={
         <span className="inbox-row-end">
           <RiskMark risk={item.risk.level} />

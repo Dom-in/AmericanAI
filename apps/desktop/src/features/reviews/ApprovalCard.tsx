@@ -6,12 +6,12 @@ import { Button, ErrorState } from "@/components/ui";
 import { api, type ApprovalOutcome, type ApprovalView } from "@/lib/api";
 import { reviewInboxApi } from "@/lib/api-review-inbox";
 import { queryKeys } from "@/lib/events";
-import { formatRelative } from "@/lib/format";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { toast } from "@/lib/toast";
 import { prettyArguments } from "@/lib/work";
 import { t as tt } from "@/lib/i18n";
 import { GrantChoices } from "@/features/permissions/GrantChoices";
+import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
 
 function reportOutcome(outcome: ApprovalOutcome, approved: boolean) {
   const continued = outcome.resumed ? tt("reviews.continuing") : tt("reviews.notContinued", { reason: outcome.not_resumed_reason ?? tt("reviews.noReason") });
@@ -110,7 +110,8 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
                 </Link>
               </>
             )}
-            {` · ${tt("reviews.asked", { when: formatRelative(r.created_at) })}`}
+            {" · "}
+            <WaitingSince since={r.created_at} />
           </small>
         </div>
         <RiskMark risk={r.risk} />
