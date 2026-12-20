@@ -10,7 +10,7 @@ use super::speaker;
 use super::store::{Delivery, HoldCause, QueueRow};
 use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource, retried, text_facts};
 use crate::AppCore;
-use aai_comms::{Message, Participant};
+use aai_comms::{Message, NewNotification, NotificationKind, Participant, Severity};
 use aai_core::id::{EmployeeId, MessageId};
 use aai_core::{CoreError, CoreResult};
 use aai_security::{Action, Actor};
@@ -207,7 +207,28 @@ impl AppCore {
             }
         }
         tracing::error!(error = %last, "a queued note could neither be changed nor taken back");
+        // The run may still read the old text: the chat shows it again.
+        if let Err(e) = self.comms.edit_message(id, me, &q.message.body).await {
+            tracing::error!(error = %e, "the old text could not be put back in the chat either");
+            self.tell_texts_differ(id).await;
+        }
         Err(last)
+    }
+
+    /// The chat shows a text the employee will not read: tell the owner.
+    async fn tell_texts_differ(&self, message: MessageId) {
+        let note = NewNotification::new(
+            NotificationKind::SystemNotice,
+            Severity::Warning,
+            "A chat message shows other words than the employee will read",
+        )
+        .body(format!(
+            "You changed a message the employee has not read yet. The app could not change the copy they will read, and could not put your old words back in the chat. They will read your old words. Send the new words again if they matter. Message: {message}."
+        ))
+        .dedupe_key(format!("chat-texts-differ:{message}"));
+        if let Err(e) = self.notifications.notify(note).await {
+            tracing::error!(error = %e, "could not tell the owner that a chat message differs from what the employee reads");
+        }
     }
 
     /// The run read the old text: the conversation shows it again.
