@@ -78,4 +78,7 @@ export default {
   "overlap.serialize": "Varna och kör dem efter varandra",
   "overlap.warn": "Varna och kör dem samtidigt",
   overlapHint: "Innan uppgifter körs parallellt förutsägs vilka filer var och en ändrar. Medan de körs hålls en andra skribent av en fil kvar eller varnas, och raderar aldrig en annan uppgifts filer.",
+  reviewLimitLabel: "Håll nytt arbete när så här många objekt väntar på min granskning",
+  reviewLimitHint: "Lämna tomt för ingen gräns (standard). Från 1 till {max}. Medan din granskningskö (hållna åtgärder och inlämnat arbete) har så här många objekt väntar nya uppgiftsstarter; pågående arbete fortsätter. Hållna uppgifter startar igen när kön minskar.",
+  reviewLimitInvalid: "Ange ett heltal från 1 till {max}, eller lämna tomt.",
 };

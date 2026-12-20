@@ -25,7 +25,8 @@ import { Link } from "react-router";
 import type { AgentStatus, EmploymentStatus, Priority, RiskLevel, RunSummary, TaskStatus } from "@/lib/api";
 import { useCurrentCompany } from "@/lib/company";
 import { formatRelative, formatTokens } from "@/lib/format";
-import { AGENT_STATUS, EMPLOYMENT, PRIORITY, RISK, TASK_STATUS, hueSlot, initials } from "@/lib/work";
+import { AGENT_STATUS, EMPLOYMENT, PRIORITY, RISK, TASK_STATUS } from "@/lib/work";
+import { CompanyAvatar, EmployeeAvatar, UnknownAvatar } from "./avatar";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Status, cx } from "./ui";
 import { t } from "@/lib/i18n";
 
@@ -49,13 +50,16 @@ const AGENT_ICON: Record<string, LucideIcon> = {
   failed: XCircle,
 };
 
-/** Monogram tile for a person or company. The colour slot is derived from the name, so it is stable. */
-export function Avatar({ name, size = "md", square }: { name: string; size?: "sm" | "md" | "lg"; square?: boolean }) {
-  return (
-    <span className={cx("avatar", `avatar-${size}`, `avatar-hue-${hueSlot(name)}`, square && "avatar-square")} aria-hidden>
-      {initials(name)}
-    </span>
-  );
+/**
+ * The picture beside a person's or company's written name: a bird, or with `square` a birdhouse.
+ * Pass `id` where the screen has it, so the picture survives a rename; until then the name decides.
+ */
+export function Avatar({ name, id, size = "md", square }: { name: string; id?: string; size?: "sm" | "md" | "lg"; square?: boolean }) {
+  const seed = id ?? name.trim();
+  // Screens pass "?" while a name is missing: that is nobody, so it gets no face.
+  if (seed === "" || seed === "?") return <UnknownAvatar size={size} />;
+  const Picture = square ? CompanyAvatar : EmployeeAvatar;
+  return <Picture id={seed} name={name} size={size} decorative />;
 }
 
 /** One of the sixteen run statuses: its own icon and label, coloured by tone. */

@@ -154,7 +154,7 @@ export function FallbackEditor({ accounts, saved }: { accounts: AccountResource[
           {dirty && <p className="faint">{t("resources.notSaved")}</p>}
         </div>
 
-        <Disclosure label={t("aiResources.trySample")}>
+        <Disclosure inline title={t("aiResources.trySample")}>
           <RoutingPreviewPanel order={draft} />
         </Disclosure>
       </div>

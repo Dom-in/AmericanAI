@@ -52,7 +52,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.agent-status-accent { background: var(--accent-soft); color: var(--info); }
+.agent-status-accent { background: var(--info-soft); color: var(--info); }
 .agent-status-warn { background: var(--warn-soft); color: var(--warn); }
 .agent-status-ok { background: var(--ok-soft); color: var(--ok); }
 .agent-status-danger { background: var(--danger-soft); color: var(--danger); }
@@ -720,6 +720,9 @@ a.btn {
   gap: var(--s3);
   min-width: 0;
 }
+.task-head-actions > .select {
+  width: auto;
+}
 
 .timeline {
   margin: 0;
@@ -736,6 +739,108 @@ a.btn {
 .timeline time,
 .timeline .faint {
   font-size: var(--t-12);
+}
+
+/* Rare controls behind one quiet line (features/tasks/MoreOptions.tsx). */
+.more-options > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: fit-content;
+  min-height: var(--h-md);
+  padding: 0 var(--s3) 0 var(--s2);
+  border-radius: var(--r-md);
+  color: var(--text-muted);
+  font-weight: var(--w-medium);
+  cursor: pointer;
+  list-style: none;
+}
+.more-options > summary::-webkit-details-marker {
+  display: none;
+}
+.more-options > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--s1);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.more-options[open] > summary::before {
+  transform: rotate(45deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .more-options > summary:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+.more-options-body {
+  display: grid;
+  gap: var(--s5);
+  padding-top: var(--s4);
+}
+
+/* The task list sits on the page itself: hairlines between rows, no box around them. */
+.task-list {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.task-tools {
+  display: grid;
+  gap: var(--s2);
+}
+.task-tools > [hidden] {
+  display: none;
+}
+.task-list .table th {
+  background: var(--bg-app);
+  font-weight: var(--w-medium);
+}
+.task-list .table td {
+  height: 52px;
+  border-bottom-color: var(--border-subtle);
+}
+.task-list .table :is(th, td):first-child {
+  padding-left: var(--s2);
+}
+.task-list .table :is(th, td):last-child {
+  padding-right: var(--s2);
+}
+.task-list-foot {
+  padding: 0 var(--s2);
+  font-size: var(--t-12);
+}
+.task-suggestions .fact-list {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.task-suggestions .fact-list > li {
+  padding-block: var(--s3);
+}
+.task-suggestion-why {
+  display: block;
+  font-size: var(--t-12);
+}
+/* "Who should do it?" on a task nobody has yet. */
+.task-give {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+.task-give label {
+  font-weight: var(--w-strong);
+}
+.task-give .select {
+  width: auto;
+  min-width: 220px;
 }
 
 /* ---- Board ----------------------------------------------------------------- */
@@ -1043,6 +1148,10 @@ a.btn {
 }
 .inbox-risk-spacer {
   flex: 1;
+}
+.inbox-why {
+  display: grid;
+  gap: var(--s2);
 }
 .inbox-reasons,
 .inbox-comment-list {

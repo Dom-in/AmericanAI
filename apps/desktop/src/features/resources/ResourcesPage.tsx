@@ -80,7 +80,7 @@ export function ResourcesPage() {
 
           <FallbackEditor accounts={data.accounts} saved={data.fallback_order} />
 
-          <Disclosure label={t("aiResources.howCounted")}>
+          <Disclosure inline title={t("aiResources.howCounted")}>
             <div className="resources-foot">
               <p>{t("aiResources.limitNote")}</p>
               <p>{t("resources.foot", { dayStart: formatDateTime(data.day_start), monthStart: formatDateTime(data.month_start) })}</p>
@@ -186,7 +186,7 @@ function AccountCard({ resource: r }: { resource: AccountResource }) {
         {usable.length === 0 && <p className="faint">{t("resources.noModel")}</p>}
       </section>
 
-      <Disclosure label={t("aiResources.details")}>
+      <Disclosure inline title={t("aiResources.details")}>
         <p className="faint">{access.note}</p>
         {r.limits.length === 0 && (
           <p className="muted">

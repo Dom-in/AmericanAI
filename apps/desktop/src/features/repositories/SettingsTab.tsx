@@ -2,6 +2,7 @@
 import { Save } from "lucide-react";
 import { useState } from "react";
 import { Button, Field, Panel, Segmented, Switch } from "@/components/ui";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { toast } from "@/lib/toast";
 import { BranchName, Loaded, useAdapterLoad } from "./common";
 import { DEFAULT_BRANCH_PATTERN, INTERVAL_OPTIONS, SAMPLE_VARS, MAX_CI_FIX_ATTEMPTS, MIN_CI_FIX_ATTEMPTS, diffSettings, formatInterval, isEmptyPatch, patternPreview, validateFixAttempts, validateInterval, validateMode } from "./logic";
@@ -80,89 +81,93 @@ export function SettingsTab({ api, view, employees, onChanged }: SettingsTabProp
       <Panel title={t("repositories.settings.newBranchesTitle")}>
         <div className="rp-form">
           <Switch checked={draft.allow_new_branches} onChange={(v) => set({ allow_new_branches: v })} label={t("repositories.settings.mayCreate")} />
-          {draft.allow_new_branches ? (
-            <Field
-              label={t("repositories.settings.pattern")}
-              error={patternError}
-              hint={
-                <>
-                  {t("repositories.settings.variables")} <span className="mono">{"{employee}"}</span>, <span className="mono">{"{task-slug}"}</span>, <span className="mono">{"{task-id}"}</span>. {t("repositories.settings.prefixHint", { prefix: "dom/" })}
-                </>
-              }
-            >
-              {(p) => <input {...p} className="input mono" value={draft.branch_pattern} placeholder={DEFAULT_BRANCH_PATTERN} spellCheck={false} onChange={(e) => set({ branch_pattern: e.currentTarget.value })} />}
-            </Field>
-          ) : (
-            <p className="muted">{t("repositories.settings.noNewBranches", { branch: view.work_branch })}</p>
-          )}
-          {draft.allow_new_branches && preview.name && (
-            <p className="rp-preview" aria-live="polite">
-              <span className="muted">{t("repositories.settings.example", { employee: SAMPLE_VARS.employee, task: SAMPLE_VARS.task_title })} </span>
-              <BranchName name={preview.name} />
-            </p>
-          )}
+          {!draft.allow_new_branches && <p className="muted">{t("repositories.settings.noNewBranches", { branch: view.work_branch })}</p>}
         </div>
       </Panel>
 
-      <Panel title={t("repositories.settings.whereTitle")}>
-        <div className="rp-form">
-          <Segmented
-            label={t("repositories.settings.whereTitle")}
-            value={draft.mode.mode}
-            options={[
-              { value: "direct", label: t("repositories.settings.direct") },
-              { value: "fork", label: t("repositories.settings.fork") },
-            ]}
-            onChange={(m) => set({ mode: m === "direct" ? { mode: "direct" } : { mode: "fork", upstream_remote: fork?.upstream_remote ?? "upstream", upstream_url: fork?.upstream_url ?? null } })}
-          />
-          {fork ? (
-            <>
-              <p className="muted">{t("repositories.settings.forkBody", { branch: view.work_branch })}</p>
-              <Field label={t("repositories.settings.upstreamName")} error={modeError}>
-                {(p) => <input {...p} className="input mono" value={fork.upstream_remote} spellCheck={false} onChange={(e) => set({ mode: { ...fork, upstream_remote: e.currentTarget.value } })} />}
+      {/* Closed unless a value inside is wrong or far from the usual. */}
+      <MoreOptions startOpen={Boolean(patternError || modeError || intervalError || fork)}>
+        {draft.allow_new_branches && (
+          <Panel title={t("repositories.settings.pattern")}>
+            <div className="rp-form">
+              <Field
+                label={t("repositories.settings.pattern")}
+                error={patternError}
+                hint={
+                  <>
+                    {t("repositories.settings.variables")} <span className="mono">{"{employee}"}</span>, <span className="mono">{"{task-slug}"}</span>, <span className="mono">{"{task-id}"}</span>. {t("repositories.settings.prefixHint", { prefix: "dom/" })}
+                  </>
+                }
+              >
+                {(p) => <input {...p} className="input mono" value={draft.branch_pattern} placeholder={DEFAULT_BRANCH_PATTERN} spellCheck={false} onChange={(e) => set({ branch_pattern: e.currentTarget.value })} />}
               </Field>
-              <Field label={t("repositories.settings.upstreamUrl")} optional hint={t("repositories.settings.upstreamUrlHint")}>
-                {(p) => <input {...p} className="input mono" value={fork.upstream_url ?? ""} placeholder="https://github.com/owner/name.git" spellCheck={false} onChange={(e) => set({ mode: { ...fork, upstream_url: e.currentTarget.value || null } })} />}
-              </Field>
-            </>
-          ) : (
-            <p className="muted">{t("repositories.settings.directBody", { branch: view.work_branch })}</p>
-          )}
-        </div>
-      </Panel>
-
-      <Panel title={t("repositories.settings.keepTitle")}>
-        <div className="rp-form">
-          <div className="field">
-            <span className="field-label">{t("repositories.settings.whenMoves", { branch: view.work_branch })}</span>
+              {preview.name && (
+                <p className="rp-preview" aria-live="polite">
+                  <span className="muted">{t("repositories.settings.example", { employee: SAMPLE_VARS.employee, task: SAMPLE_VARS.task_title })} </span>
+                  <BranchName name={preview.name} />
+                </p>
+              )}
+            </div>
+          </Panel>
+        )}
+        <Panel title={t("repositories.settings.whereTitle")}>
+          <div className="rp-form">
             <Segmented
-              label={t("repositories.settings.strategy")}
-              value={draft.strategy}
+              label={t("repositories.settings.whereTitle")}
+              value={draft.mode.mode}
               options={[
-                { value: "rebase", label: t("repositories.outcome.rebased") },
-                { value: "merge", label: t("repositories.outcome.merged") },
+                { value: "direct", label: t("repositories.settings.direct") },
+                { value: "fork", label: t("repositories.settings.fork") },
               ]}
-              onChange={(s) => set({ strategy: s })}
+              onChange={(m) => set({ mode: m === "direct" ? { mode: "direct" } : { mode: "fork", upstream_remote: fork?.upstream_remote ?? "upstream", upstream_url: fork?.upstream_url ?? null } })}
             />
-            <p className="field-hint">
-              {t(draft.strategy === "rebase" ? "repositories.settings.rebaseHint" : "repositories.settings.mergeHint")}
-            </p>
-          </div>
-          <Field label={t("repositories.settings.checkFor")} error={intervalError}>
-            {(p) => (
-              <select {...p} className="select" value={draft.interval_seconds} onChange={(e) => set({ interval_seconds: Number(e.currentTarget.value) })}>
-                {intervalOptions.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+            {fork ? (
+              <>
+                <p className="muted">{t("repositories.settings.forkBody", { branch: view.work_branch })}</p>
+                <Field label={t("repositories.settings.upstreamName")} error={modeError}>
+                  {(p) => <input {...p} className="input mono" value={fork.upstream_remote} spellCheck={false} onChange={(e) => set({ mode: { ...fork, upstream_remote: e.currentTarget.value } })} />}
+                </Field>
+                <Field label={t("repositories.settings.upstreamUrl")} optional hint={t("repositories.settings.upstreamUrlHint")}>
+                  {(p) => <input {...p} className="input mono" value={fork.upstream_url ?? ""} placeholder="https://github.com/owner/name.git" spellCheck={false} onChange={(e) => set({ mode: { ...fork, upstream_url: e.currentTarget.value || null } })} />}
+                </Field>
+              </>
+            ) : (
+              <p className="muted">{t("repositories.settings.directBody", { branch: view.work_branch })}</p>
             )}
-          </Field>
-        </div>
-      </Panel>
+          </div>
+        </Panel>
 
-      {view.settings.selected_for_agents && <CiWatchPanel api={api} view={view} />}
+        <Panel title={t("repositories.settings.keepTitle")}>
+          <div className="rp-form">
+            <div className="field">
+              <span className="field-label">{t("repositories.settings.whenMoves", { branch: view.work_branch })}</span>
+              <Segmented
+                label={t("repositories.settings.strategy")}
+                value={draft.strategy}
+                options={[
+                  { value: "rebase", label: t("repositories.outcome.rebased") },
+                  { value: "merge", label: t("repositories.outcome.merged") },
+                ]}
+                onChange={(s) => set({ strategy: s })}
+              />
+              <p className="field-hint">
+                {t(draft.strategy === "rebase" ? "repositories.settings.rebaseHint" : "repositories.settings.mergeHint")}
+              </p>
+            </div>
+            <Field label={t("repositories.settings.checkFor")} error={intervalError}>
+              {(p) => (
+                <select {...p} className="select" value={draft.interval_seconds} onChange={(e) => set({ interval_seconds: Number(e.currentTarget.value) })}>
+                  {intervalOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
+        </Panel>
+      </MoreOptions>
 
       <div className="rp-actions">
         <Button variant="ghost" disabled={!dirty || busy} onClick={() => setDraft(draftOf(view.settings))}>
@@ -172,6 +177,8 @@ export function SettingsTab({ api, view, employees, onChanged }: SettingsTabProp
           {t("repositories.settings.save")}
         </Button>
       </div>
+
+      {view.settings.selected_for_agents && <CiWatchPanel api={api} view={view} />}
     </div>
   );
 }

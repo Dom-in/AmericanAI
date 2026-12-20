@@ -1,0 +1,15 @@
+export default {
+  quote: "Cytuj",
+  quoteMessage: "Cytuj tę wiadomość",
+  replyingTo: "Odpowiedź dla: {name}",
+  removeQuote: "Usuń cytat",
+  quoted: "Cytat:",
+  openQuoted: "Przejdź do cytowanej wiadomości",
+  pin: "Przypnij na górze: {name}",
+  unpin: "Odepnij: {name}",
+  pinFailed: "Nie udało się zmienić przypięcia",
+  markUnread: "Oznacz jako nieprzeczytane",
+  unreadFromHere: "Oznacz jako nieprzeczytane od tego miejsca",
+  markedUnread: "Oznaczono jako nieprzeczytane",
+  markUnreadFailed: "Nie udało się oznaczyć jako nieprzeczytane",
+};

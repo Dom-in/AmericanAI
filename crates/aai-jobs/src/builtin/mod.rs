@@ -1,11 +1,19 @@
 //! The built-in job profiles, as static data (one module per profile, since
 //! the working instructions are long).
 
+mod accessibility_reviewer;
 mod code_reviewer;
 mod data_analyst;
+mod dependency_maintainer;
 mod devops_engineer;
+mod incident_analyst;
+mod issue_triager;
+mod localisation_specialist;
+mod performance_engineer;
 mod product_manager;
+mod project_coordinator;
 mod qa_tester;
+mod release_manager;
 mod researcher;
 mod reverse_engineer;
 mod security_auditor;
@@ -91,6 +99,14 @@ const ALL: &[&StaticJob] = &[
     &code_reviewer::JOB,
     &product_manager::JOB,
     &devops_engineer::JOB,
+    &release_manager::JOB,
+    &issue_triager::JOB,
+    &accessibility_reviewer::JOB,
+    &dependency_maintainer::JOB,
+    &performance_engineer::JOB,
+    &localisation_specialist::JOB,
+    &incident_analyst::JOB,
+    &project_coordinator::JOB,
 ];
 
 /// Every built-in profile, Researcher and Reverse Engineer first.

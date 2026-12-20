@@ -225,7 +225,7 @@ export function LocalPage() {
           </ul>
         </Panel>
       )}
-      <Disclosure label={tt("aiLocal.howSearch")}>
+      <Disclosure inline title={tt("aiLocal.howSearch")}>
         <div className="local-about">
           <p>
             {tt("local.detectionNote")} <Link to="/connections?add=1">{tt("nav.area.connections.label")}</Link>.
@@ -299,7 +299,7 @@ export function LocalPage() {
         )}
       </Panel>
       {localModels.length > 0 && (
-        <Disclosure label={tt("aiLocal.aboutCheck")}>
+        <Disclosure inline title={tt("aiLocal.aboutCheck")}>
           <div className="local-about">
             <p>{tt("localProbe.note")}</p>
             <select className="select" aria-label={tt("localProbe.bound")} title={tt("localProbe.bound")} value={bound} onChange={(e) => setBound(Number(e.target.value))}>

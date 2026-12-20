@@ -22,8 +22,10 @@ pub enum Theme {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Accent {
-    /// Warm terracotta, the default since 0.1.2.
+    /// The product's own orange, the default since 0.1.2.
     #[default]
+    Orange,
+    /// Warm terracotta.
     Clay,
     Cobalt,
     Teal,
@@ -41,6 +43,9 @@ pub struct Preferences {
     /// Ids of pinned navigation areas, in display order.
     pub pinned: Vec<String>,
     pub nav_collapsed: bool,
+    /// Every group of screens on the rail. Off by default: a new user sees
+    /// five buttons and finds the rest under "More".
+    pub show_all_features: bool,
     /// Check for a new signed release once at startup. `None`: never chosen
     /// (first-run setup not finished, or a document saved before 0.1.1).
     /// Checking never downloads or installs anything by itself.
@@ -97,6 +102,7 @@ mod tests {
         let core = AppCore::open_in_memory().await.unwrap();
         assert_eq!(core.preferences().await.unwrap(), Preferences::default());
         assert_eq!(Preferences::default().theme, Theme::Dark);
+        assert_eq!(Preferences::default().accent, Accent::Orange);
 
         let saved = core
             .set_preferences(Preferences {
@@ -109,6 +115,7 @@ mod tests {
                     "accounts".into(),
                 ],
                 nav_collapsed: true,
+                show_all_features: true,
                 auto_check_updates: Some(false),
             })
             .await
@@ -131,6 +138,17 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(rx.try_recv().unwrap().kind, EventKind::SettingsChanged);
+    }
+
+    #[test]
+    fn a_saved_accent_survives_a_new_default() {
+        for (json, accent) in [
+            (r#"{"accent":"cobalt"}"#, Accent::Cobalt),
+            (r#"{"accent":"clay"}"#, Accent::Clay),
+        ] {
+            let p: Preferences = serde_json::from_str(json).unwrap();
+            assert_eq!(p.accent, accent);
+        }
     }
 
     #[test]

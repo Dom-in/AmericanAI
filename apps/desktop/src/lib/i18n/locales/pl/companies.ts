@@ -78,4 +78,7 @@ export default {
   "overlap.serialize": "Ostrzegaj i uruchamiaj je po kolei",
   "overlap.warn": "Ostrzegaj i uruchamiaj je jednocześnie",
   overlapHint: "Zanim zadania ruszą równolegle, przewidywane są pliki, które każde zmieni. Podczas pracy drugi piszący do pliku jest wstrzymywany lub ostrzegany i nigdy nie usuwa plików innego zadania.",
+  reviewLimitLabel: "Wstrzymuj nową pracę, gdy tyle pozycji czeka na mój przegląd",
+  reviewLimitHint: "Zostaw puste, aby nie ustawiać limitu (domyślnie). Od 1 do {max}. Gdy kolejka przeglądów (wstrzymane akcje i oddana praca) ma tyle pozycji, nowe zadania czekają ze startem; trwająca praca jest kontynuowana. Wstrzymane zadania ruszają ponownie, gdy kolejka się zmniejszy.",
+  reviewLimitInvalid: "Wpisz liczbę całkowitą od 1 do {max} albo zostaw puste.",
 };

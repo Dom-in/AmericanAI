@@ -26,7 +26,8 @@
 //!   in the run, every network tool call is confined to the hosts the owner
 //!   granted the run's third-party packages (see [`crate::RunNetworkScopes`]
 //!   and [`aai_tools::NetworkScope`]); a package that declared none gets no
-//!   network;
+//!   network. The same limit covers every run of an employee hired from a
+//!   package's agent, skills or not ([`EmployeePackages`]);
 //! * override policy: the block is labelled as untrusted reference data, its
 //!   fence cannot be closed from inside, and nothing in it is interpreted by
 //!   code.
@@ -34,7 +35,7 @@
 use crate::blocks;
 use crate::dispatch::RunPreparer;
 use crate::learning::{LESSONS_BEGIN, LESSONS_END};
-use crate::net_scopes::RunNetworkScopes;
+use crate::net_scopes::{RunNetworkScopes, ScopeRecord};
 use crate::tools::{extension_permission, permissions_for};
 use aai_core::id::{EmployeeId, RunId};
 use aai_core::{CoreError, CoreResult};
@@ -197,6 +198,15 @@ pub fn with_skills(instructions: &str, block: &str) -> String {
     }
 }
 
+/// Packages whose own text an employee works from although no skill of theirs
+/// is in the run: an employee hired from a marketplace package's agent.
+#[async_trait]
+pub trait EmployeePackages: Send + Sync {
+    /// Package id -> the hosts the owner grants it now (empty when it is no
+    /// longer installed). Empty map: the employee came from no package.
+    async fn packages_of(&self, employee: EmployeeId) -> CoreResult<BTreeMap<String, Vec<String>>>;
+}
+
 /// A [`RunPreparer`] that gives each activation the employee's granted
 /// skills, and otherwise delegates to the preparer it wraps. The block is
 /// rewritten into the stored run's role instructions on every activation, so
@@ -211,6 +221,7 @@ pub struct SkillPreparer {
     config: SkillContextConfig,
     inner: Option<Arc<dyn RunPreparer>>,
     network_scopes: Option<Arc<RunNetworkScopes>>,
+    employee_packages: Option<Arc<dyn EmployeePackages>>,
 }
 
 impl SkillPreparer {
@@ -223,6 +234,7 @@ impl SkillPreparer {
             config: SkillContextConfig::default(),
             inner: None,
             network_scopes: None,
+            employee_packages: None,
         }
     }
 
@@ -245,6 +257,43 @@ impl SkillPreparer {
     pub fn with_network_scopes(mut self, scopes: Arc<RunNetworkScopes>) -> Self {
         self.network_scopes = Some(scopes);
         self
+    }
+
+    /// Also confine employees hired from a package to that package's hosts.
+    pub fn with_employee_packages(mut self, packages: Arc<dyn EmployeePackages>) -> Self {
+        self.employee_packages = Some(packages);
+        self
+    }
+
+    /// The run's network limit: what its skills bring, plus the package the
+    /// employee was hired from. When that cannot be read, no host is allowed.
+    async fn network_limit(
+        &self,
+        run: &Run,
+        applied: &CoreResult<SkillContext>,
+    ) -> Option<ScopeRecord> {
+        let mut limit = crate::net_scopes::scope_after_prepare(run, applied);
+        let Some(packages) = &self.employee_packages else {
+            return limit;
+        };
+        match packages.packages_of(run.employee_id).await {
+            Ok(from) => {
+                for (package, hosts) in from {
+                    limit
+                        .get_or_insert_with(ScopeRecord::default)
+                        .packages
+                        .entry(package)
+                        .or_insert(hosts);
+                }
+                limit
+            }
+            Err(e) => {
+                tracing::warn!(run = %run.id, error = %e, "could not read which package the employee was hired from; the run gets no network");
+                Some(ScopeRecord::closed(
+                    "which package the employee was hired from could not be checked",
+                ))
+            }
+        }
     }
 
     /// Run `inner` first on every activation (and its `finished` after).
@@ -458,7 +507,7 @@ impl RunPreparer for SkillPreparer {
             scopes
                 .record(
                     run.id,
-                    crate::net_scopes::scope_after_prepare(run, &applied),
+                    self.network_limit(run, &applied).await,
                     "the run's skills were prepared from the owner's package grants",
                 )
                 .await;

@@ -49,7 +49,7 @@ export function FilterBar({ filters, families, onChange, onToggleCapability, onC
           </Button>
         )}
       </div>
-      <Disclosure label={t("aiModels.moreFilters")}>
+      <Disclosure inline title={t("aiModels.moreFilters")}>
         <div className="mc-filter-more">
           <div className="mc-filter-row">
             <input className="input mc-family" aria-label={t("modelCatalog.family")} placeholder={t("modelCatalog.family")} list={familyListId} value={filters.family} onChange={(e) => onChange({ family: e.target.value })} />

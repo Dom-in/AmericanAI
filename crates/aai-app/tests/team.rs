@@ -79,6 +79,14 @@ async fn stop_holds_a_companys_work_until_start_and_done_today_counts_real_compl
     let done = core.tasks_completed_since(hour_ago).await.unwrap();
     assert_eq!(done.len(), 1);
     assert_eq!(done[0].id, task);
+    assert_eq!(done[0].assignee_name.as_deref(), Some("Ada"));
+    // A finished task is no longer read in full, but its runs still name it.
+    let runs = core.agent_runs(Some(company), 20).await.unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].task_title.as_deref(), Some("Tidy the docs"));
+    let overview = core.company_overview(company).await.unwrap();
+    assert_eq!(overview.task_stats.counts.total, 1);
+    assert_eq!(core.briefing().await.unwrap().companies[0].open_tasks, 0);
     let later = aai_core::now() + chrono::Duration::hours(1);
     assert!(core.tasks_completed_since(later).await.unwrap().is_empty());
 }

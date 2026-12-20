@@ -115,10 +115,10 @@ describe("WizardBody", () => {
     expect(html).toContain('id="cw-template-warn"');
   });
 
-  it("step 2: nothing connected shows a way to the Agents tab", () => {
+  it("step 2: nothing connected shows a way to AI accounts", () => {
     const html = render({ initialDraft: filledDraft(), initialStep: 1, pool: { status: "ready", data: { pool: { items: [], checked_at: "x" }, report: { minimum_tier: null, steps: {} } } } });
     expect(html).toContain("No agents connected yet");
-    expect(html).toContain("Open the Agents tab");
+    expect(html).toContain("Open AI accounts");
     expect(buttonTag(html, "Next")).toContain("disabled");
   });
 
@@ -141,7 +141,7 @@ describe("WizardBody", () => {
     expect(html).toContain("Ask me");
     expect(html).toContain("Automatically, within the rules");
     expect(html).toContain("I&#x27;ll do it myself");
-    expect(html).toContain("The boss can only use agents you connected in the Agents tab.");
+    expect(html).toContain("The boss can only use agents you connected in AI accounts.");
     expect(html).toContain("can never give a manager position a weak model");
     expect(html).toMatch(/<input type="radio"[^>]*name="cw-mode"[^>]*checked=""[^>]*>/);
   });

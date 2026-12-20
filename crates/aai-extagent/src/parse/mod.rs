@@ -31,6 +31,22 @@ pub struct Usage {
     /// named several (then no single price applies).
     #[serde(default)]
     pub model: Option<String>,
+    /// These figures already include every earlier usage event of the run.
+    #[serde(default)]
+    pub running_total: bool,
+}
+
+impl Usage {
+    fn is_zero(&self) -> bool {
+        [
+            self.input_tokens,
+            self.output_tokens,
+            self.cache_read_tokens,
+            self.cache_write_tokens,
+        ]
+        .iter()
+        .all(|n| n.unwrap_or(0) == 0)
+    }
 }
 
 /// The CLI hit a usage limit, a billing problem or lost its login. The run
@@ -176,11 +192,18 @@ pub fn final_text(events: &[AgentEvent]) -> Option<(String, bool)> {
     })
 }
 
-/// Summed usage over every usage event.
+/// Usage over every usage event: added up, except that a running total
+/// replaces what came before it (unless it is zeroed, as after a crash).
 pub fn total_usage(events: &[AgentEvent]) -> Option<Usage> {
     let mut total: Option<Usage> = None;
     for e in events {
         if let AgentEvent::Usage(u) = e {
+            if u.running_total {
+                if total.is_none() || !u.is_zero() {
+                    total = Some(u.clone());
+                }
+                continue;
+            }
             let t = total.get_or_insert_with(Usage::default);
             add(&mut t.input_tokens, u.input_tokens);
             add(&mut t.output_tokens, u.output_tokens);

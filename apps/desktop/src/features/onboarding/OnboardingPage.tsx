@@ -9,6 +9,8 @@ import { Link, useNavigate } from "react-router";
 import { Button, ErrorState, Page, Skeleton, Status, cx, type Tone } from "@/components/ui";
 import { plural, useT } from "@/lib/i18n";
 import { ONBOARDING_STEPS, setOnboardingDismissed, type OnboardingProgress, type StepId } from "@/lib/onboarding";
+import { useCompanies } from "@/lib/queries";
+import { FirstRunScreen } from "@/features/first-run/FirstRunScreen";
 import { useOnboarding } from "./useOnboarding";
 import { AiStep } from "./AiStep";
 import { LanguageStep } from "./LanguageStep";
@@ -16,7 +18,21 @@ import { CompanyStep, TaskStep } from "./WorkSteps";
 import { PHASES, ReviewStep } from "./ReviewStep";
 import "./onboarding.css";
 
+/** `/welcome`: the guided start while there is no company, the checklist after that. */
 export function OnboardingPage() {
+  const navigate = useNavigate();
+  const companies = useCompanies();
+  // Decided once, so the company made on the way does not swap the screen.
+  const [start, setStart] = useState<boolean | null>(null);
+  const count = companies.data?.length;
+  useEffect(() => {
+    if (start === null && count !== undefined) setStart(count === 0);
+  }, [start, count]);
+  if (start) return <FirstRunScreen onFinish={(path) => void navigate(path)} />;
+  return <Checklist />;
+}
+
+function Checklist() {
   const t = useT();
   const navigate = useNavigate();
   const { progress, error, retry } = useOnboarding();

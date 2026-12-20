@@ -6,12 +6,13 @@ import { NOTIFY_KIND_GROUPS, notifyApi, type NotifyGroup, type NotifyPrefs } fro
 import { t } from "@/lib/i18n";
 import { DEFAULT_QUIET_HOURS, inputToTime, kindPrefs, quietHoursValid, samePrefs, timeToInput, withKindToast } from "@/lib/notify";
 import { toast } from "@/lib/toast";
+import { FocusModeSection } from "./FocusModeSection";
 import "./notifications.css";
 
 const KEY = ["notify-prefs"] as const;
 const GROUPS = Object.keys(NOTIFY_KIND_GROUPS) as NotifyGroup[];
 
-/** Desktop notification preferences: on/off, quiet hours, critical bypass and each kind. */
+/** Desktop notification preferences: on/off, focus mode and digest, reminders, quiet hours, critical bypass and each kind. */
 export function NotificationsPanel() {
   const client = useQueryClient();
   const prefs = useQuery({ queryKey: KEY, queryFn: notifyApi.get, retry: false });
@@ -71,6 +72,7 @@ export function NotificationsPanel() {
       <div className="form">
         <Switch label={t("notifySettings.enabled")} checked={draft.enabled} onChange={(v) => set({ enabled: v })} />
         <Switch label={t("notifySettings.suppressFocused")} checked={draft.suppress_when_focused} onChange={(v) => set({ suppress_when_focused: v })} />
+        <FocusModeSection draft={draft} set={set} savedMode={prefs.data.focus} />
         <Switch label={t("notifySettings.quietHours")} checked={quiet !== null} onChange={(v) => set({ quiet_hours: v ? DEFAULT_QUIET_HOURS : null })} />
         {quiet && (
           <div className="form-row">

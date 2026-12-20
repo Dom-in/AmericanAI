@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-versions"
+description = "Enables the skill_versions command without any pre-configured scope."
+commands.allow = ["skill_versions"]
+
+[[permission]]
+identifier = "deny-skill-versions"
+description = "Denies the skill_versions command without any pre-configured scope."
+commands.deny = ["skill_versions"]

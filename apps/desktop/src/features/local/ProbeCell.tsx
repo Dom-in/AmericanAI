@@ -15,7 +15,7 @@ export function ProbeCell({ report, notRun, busy, onRun }: { report: ProbeReport
       ) : report ? (
         <>
           <Status tone={probeTone(report)}>{probeHeadline(report)}</Status>
-          <Disclosure label={t("aiLocal.details")}>
+          <Disclosure inline title={t("aiLocal.details")}>
             <div className="cell-stack">
               <small title={report.tools.detail}>{t("localProbe.tools", { verdict: verdictText(report.tools.verdict) })}</small>
               <small title={report.structured_output.detail}>{t("localProbe.json", { verdict: verdictText(report.structured_output.verdict) })}</small>

@@ -117,6 +117,10 @@ pub struct MarketItem {
     pub permissions: Option<Permissions>,
     pub network_hosts: Vec<String>,
     pub skills: Vec<String>,
+    /// Agent profiles in the package (see [`crate::ListingDetails::agents`]).
+    /// The Agents tab lists packages that have any; built-in skills have none.
+    #[serde(default)]
+    pub agents: Vec<String>,
     pub version: String,
     pub updated: Option<String>,
     pub origin: MarketOrigin,
@@ -211,6 +215,7 @@ impl SkillService {
                 permissions: Some(version.requested.clone()),
                 network_hosts: skill_network_hosts(&info.metadata),
                 skills: vec![name.clone()],
+                agents: Vec::new(),
                 version: active.clone(),
                 updated: updated.clone(),
                 origin: MarketOrigin::BuiltIn,
@@ -294,6 +299,7 @@ impl SkillService {
             permissions: d.permissions.clone(),
             network_hosts: d.network_hosts.clone(),
             skills: d.skills.clone(),
+            agents: d.agents.clone(),
             version: listing.version.clone(),
             updated: d.updated.clone(),
             origin: MarketOrigin::Source {

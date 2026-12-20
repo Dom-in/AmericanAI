@@ -1,7 +1,7 @@
 ---
 name: meeting-actions
 description: Turn meeting notes, a call transcript or a long chat thread into the decisions made, action items with an owner and a date, and the questions still open. Use when someone shares notes or a transcript and asks what was agreed, who does what, or for a follow-up summary.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"
