@@ -3,14 +3,18 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::overlap::OverlapNotice;
-use aai_app::{ActiveWork, Briefing, ResumeAttempt, RunDetail, RunSummary, WorkCounts};
+use aai_app::{ActiveWork, Briefing, Change, ResumeAttempt, RunDetail, RunSummary, WorkCounts};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use tauri::State;
 
 /// Start (or continue) work on an assigned task. Returns at once; progress arrives as events.
 #[tauri::command]
 pub async fn work_start(state: State<'_, AppState>, task_id: TaskId) -> ApiResult<ActiveWork> {
-    Ok(state.core.start_task_work(task_id).await?)
+    Ok(state
+        .changing(Change::Task(task_id))
+        .await?
+        .start_task_work(task_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -19,13 +23,21 @@ pub async fn work_assign_and_start(
     task_id: TaskId,
     employee_id: EmployeeId,
 ) -> ApiResult<ActiveWork> {
-    Ok(state.core.assign_and_start(task_id, employee_id).await?)
+    Ok(state
+        .changing(Change::Task(task_id))
+        .await?
+        .assign_and_start(task_id, employee_id)
+        .await?)
 }
 
 /// Ask an executing run to stop. It pauses after the step in flight.
 #[tauri::command]
 pub async fn work_stop(state: State<'_, AppState>, run_id: RunId) -> ApiResult<()> {
-    Ok(state.core.stop_run(run_id).await?)
+    Ok(state
+        .changing(Change::Run(run_id))
+        .await?
+        .stop_run(run_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -55,12 +67,20 @@ pub async fn work_counts(state: State<'_, AppState>) -> ApiResult<WorkCounts> {
 /// Retry every run that is waiting for a model.
 #[tauri::command]
 pub async fn work_resume_waiting(state: State<'_, AppState>) -> ApiResult<Vec<ResumeAttempt>> {
-    Ok(state.core.resume_waiting().await?)
+    Ok(state
+        .changing(Change::EveryCompany)
+        .await?
+        .resume_waiting()
+        .await?)
 }
 
 #[tauri::command]
-pub fn work_dismiss_error(state: State<'_, AppState>, task_id: TaskId) {
-    state.core.clear_work_error(task_id);
+pub async fn work_dismiss_error(state: State<'_, AppState>, task_id: TaskId) -> ApiResult<()> {
+    state
+        .changing(Change::Task(task_id))
+        .await?
+        .clear_work_error(task_id);
+    Ok(())
 }
 
 /// Unfinished runs first, then the most recently finished ones.

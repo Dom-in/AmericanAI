@@ -2,8 +2,8 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::Readable;
 use aai_app::TaskView;
+use aai_app::{Change, Readable};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId, ProjectId, TaskId};
 use aai_tasks::{
     Board, ColumnKey, MoveOutcome, NewTask, Priority, ProposedAssignment, Task, TaskCategory,
@@ -47,7 +47,12 @@ pub async fn task_get(state: State<'_, AppState>, id: TaskId) -> ApiResult<TaskV
 
 #[tauri::command]
 pub async fn task_create(state: State<'_, AppState>, task: NewTask) -> ApiResult<Task> {
-    Ok(state.core.owner_tasks().create_task(task).await?)
+    Ok(state
+        .changing(Change::NewTask(task.company))
+        .await?
+        .owner_tasks()
+        .create_task(task)
+        .await?)
 }
 
 /// Wire form of [`TaskPatch`]: a missing field means "leave unchanged",
@@ -96,7 +101,8 @@ pub async fn task_update(
     patch: TaskPatchInput,
 ) -> ApiResult<Task> {
     Ok(state
-        .core
+        .changing(Change::Task(id))
+        .await?
         .owner_tasks()
         .update_task(id, patch.into())
         .await?)
@@ -109,7 +115,13 @@ pub async fn task_transition(
     id: TaskId,
     transition: Transition,
 ) -> ApiResult<TransitionOutcome> {
-    Ok(state.core.owner_tasks().transition(id, transition).await?)
+    let change = Change::status(id, transition.to);
+    Ok(state
+        .changing(change)
+        .await?
+        .owner_tasks()
+        .transition(id, transition)
+        .await?)
 }
 
 /// Assign a task. `employee_id: null` removes its assignee.
@@ -119,7 +131,7 @@ pub async fn task_assign(
     id: TaskId,
     employee_id: Option<EmployeeId>,
 ) -> ApiResult<Task> {
-    let tasks = state.core.owner_tasks();
+    let tasks = state.changing(Change::Task(id)).await?.owner_tasks();
     Ok(match employee_id {
         Some(e) => tasks.assign(id, e).await?,
         None => tasks.unassign(id).await?,
@@ -133,7 +145,8 @@ pub async fn task_add_dependency(
     depends_on: TaskId,
 ) -> ApiResult<Task> {
     Ok(state
-        .core
+        .changing(Change::Task(id))
+        .await?
         .owner_tasks()
         .add_dependency(id, depends_on)
         .await?)
@@ -146,7 +159,8 @@ pub async fn task_remove_dependency(
     depends_on: TaskId,
 ) -> ApiResult<Task> {
     Ok(state
-        .core
+        .changing(Change::Task(id))
+        .await?
         .owner_tasks()
         .remove_dependency(id, depends_on)
         .await?)
@@ -162,7 +176,12 @@ pub async fn task_move(
     column: ColumnKey,
     interrupt: bool,
 ) -> ApiResult<MoveOutcome> {
-    Ok(state.core.board_move(id, column, interrupt).await?)
+    let change = Change::column(id, &column);
+    Ok(state
+        .changing(change)
+        .await?
+        .board_move(id, column, interrupt)
+        .await?)
 }
 
 /// The scheduler's proposals for Ready, unassigned tasks. Read-only.
