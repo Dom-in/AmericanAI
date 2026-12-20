@@ -160,4 +160,13 @@ export default {
   sendWith: "Надсилати повідомлення клавішею",
   sendEnterHint: "Shift+Enter додає новий рядок.",
   sendCtrlEnterHint: "Enter додає новий рядок, тож довгі повідомлення писати легше.",
+  sectionCreate: "Створити",
+  newCompany: "Нова компанія",
+  sectionAsk: "Запитати",
+  askAssistant: "Запитати головного асистента: «{query}»",
+  sectionRecent: "Нещодавні",
+  sectionNeedsYou: "Потребує вас",
+  approvalsWaiting: "Схвалення в очікуванні: {count}",
+  workToCheck: "Завершена робота на перевірку: {count}",
+  tasksBlocked: "Заблоковані завдання: {count}",
 };
