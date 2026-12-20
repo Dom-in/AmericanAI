@@ -154,12 +154,25 @@ pub fn plan_compaction(
     settings: &CompactionSettings,
     counter: &dyn TokenCounter,
 ) -> Option<CompactionPlan> {
+    plan_compaction_through(entries, 0, settings, counter)
+}
+
+/// As [`plan_compaction`], but every unit that ends at or before entry
+/// `through` is summarised even when the history fits the budget (a person
+/// asked for it). Pinned entries and the latest units stay as they are.
+pub fn plan_compaction_through(
+    entries: &[Entry],
+    through: usize,
+    settings: &CompactionSettings,
+    counter: &dyn TokenCounter,
+) -> Option<CompactionPlan> {
     let sizes: Vec<u32> = entries
         .iter()
         .map(|e| counter.count_message(&e.message).tokens)
         .collect();
     let before: u32 = sizes.iter().fold(0u32, |a, s| a.saturating_add(*s));
-    if before <= settings.budget_tokens {
+    let over_budget = before > settings.budget_tokens;
+    if !over_budget && through == 0 {
         return None;
     }
     let units = units(entries);
@@ -170,9 +183,11 @@ pub fn plan_compaction(
         if entries[u.clone()].iter().any(|e| e.kind.is_pinned()) {
             continue;
         }
-        let after = before - removed + settings.summary_allowance;
-        if !summarise.is_empty() && after <= settings.budget_tokens {
-            break;
+        if u.end > through {
+            let after = (before - removed).saturating_add(settings.summary_allowance);
+            if !over_budget || (!summarise.is_empty() && after <= settings.budget_tokens) {
+                break;
+            }
         }
         removed += sizes[u.clone()].iter().sum::<u32>();
         summarise.extend(u.clone());
@@ -187,6 +202,17 @@ pub fn plan_compaction(
         planned_after_tokens,
         fits: planned_after_tokens <= settings.budget_tokens,
     })
+}
+
+/// Where a compaction asked for now would end: the entry after the last unit
+/// that may be summarised while the latest `keep_latest` units stay. 0 when
+/// the history is too short. Pass it to [`compact_through`], now and for
+/// every later request, so the summarised part stays the same.
+pub fn compaction_boundary(entries: &[Entry], keep_latest: usize) -> usize {
+    let units = units(entries);
+    units[..units.len().saturating_sub(keep_latest)]
+        .last()
+        .map_or(0, |u| u.end)
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -211,12 +237,15 @@ pub fn tool_calls_in(entries: &[Entry]) -> Vec<String> {
         .collect()
 }
 
+/// How every summary record starts; also how the context meter knows one.
+pub(crate) const SUMMARY_HEADER: &str = "[Summary of ";
+
 pub fn apply_compaction(entries: &[Entry], plan: &CompactionPlan, summary: &str) -> Compacted {
     let replaced: BTreeSet<usize> = plan.summarise.iter().copied().collect();
     let archived: Vec<Entry> = plan.summarise.iter().map(|&i| entries[i].clone()).collect();
     let calls = tool_calls_in(&archived);
     let mut header = format!(
-        "[Summary of {} earlier messages, replaced to save space. The full record is kept.",
+        "{SUMMARY_HEADER}{} earlier messages, replaced to save space. The full record is kept.",
         archived.len()
     );
     if !calls.is_empty() {
@@ -322,12 +351,37 @@ pub fn compact(
     counter: &dyn TokenCounter,
     summariser: &dyn Summariser,
 ) -> Result<Option<Compacted>, SummaryError> {
-    let Some(plan) = plan_compaction(entries, settings, counter) else {
+    compact_through(entries, 0, settings, counter, summariser)
+}
+
+/// [`compact`], with everything up to entry `through` summarised whatever
+/// its size (see [`plan_compaction_through`]). When the history fits the
+/// budget anyway and the summary would not be smaller than what it
+/// replaces, nothing is changed.
+pub fn compact_through(
+    entries: &[Entry],
+    through: usize,
+    settings: &CompactionSettings,
+    counter: &dyn TokenCounter,
+    summariser: &dyn Summariser,
+) -> Result<Option<Compacted>, SummaryError> {
+    let Some(plan) = plan_compaction_through(entries, through, settings, counter) else {
         return Ok(None);
     };
     let picked: Vec<Entry> = plan.summarise.iter().map(|&i| entries[i].clone()).collect();
     let text = summariser.summarise(&picked)?;
-    Ok(Some(apply_compaction(entries, &plan, &text)))
+    let done = apply_compaction(entries, &plan, &text);
+    if plan.before_tokens <= settings.budget_tokens {
+        let after = done
+            .entries
+            .iter()
+            .map(|e| counter.count_message(&e.message).tokens)
+            .fold(0, u32::saturating_add);
+        if after >= plan.before_tokens {
+            return Ok(None);
+        }
+    }
+    Ok(Some(done))
 }
 
 #[cfg(test)]

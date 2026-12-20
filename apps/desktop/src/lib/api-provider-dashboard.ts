@@ -217,7 +217,7 @@ async function decorate(a: ProviderAccount, local: boolean): Promise<DashAccount
       () => null,
     ),
   ]);
-  return { ...a, connection: local ? "local" : "api_key", month_spend_usd: spend, models: models.map((m) => toModel(m, caps)) };
+  return { ...a, connection: local ? "local" : a.auth_method === "oauth" ? "subscription" : "api_key", month_spend_usd: spend, models: models.map((m) => toModel(m, caps)) };
 }
 
 function subscriptionRow(v: ExtAgentView, provider: string, priority: number): DashAccount {

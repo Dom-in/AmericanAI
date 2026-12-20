@@ -17,12 +17,14 @@ pub struct PhoneLinkState {
 }
 
 /// Build the link, start its loops (idle until the owner sets it up) and hand it to Tauri.
-pub fn start(app: &tauri::App, core: &AppCore) {
+/// With `run` false (a safe start) the loops are not started.
+pub fn start(app: &tauri::App, core: &AppCore, run: bool) {
     let link = core.phone_link(Arc::new(DeskActors {
         app: app.handle().clone(),
     }));
     match &link {
-        Ok(l) => tauri::async_runtime::block_on(l.start(core)),
+        Ok(l) if run => tauri::async_runtime::block_on(l.start(core)),
+        Ok(_) => tracing::info!("safe start: the phone link is not started"),
         Err(e) => tracing::error!(error = %e, "the phone link could not be prepared"),
     }
     app.manage(PhoneLinkState { link });

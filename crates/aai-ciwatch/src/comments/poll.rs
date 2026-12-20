@@ -128,7 +128,7 @@ impl CiWatcher {
         if let Some((items, etag)) = fetch_list(api, &path, row.reviews_etag.as_deref()).await? {
             let reviews = parse_reviews(&items)?;
             for a in &reviews.approvals {
-                if cr.reviewers.allows(&a.author, a.at) {
+                if cr.reviewers.allows(a.author_id, a.at) {
                     self.store.record_approval(repo_id, pr, a.id, now).await?;
                 }
             }
@@ -144,7 +144,7 @@ impl CiWatcher {
         let handled = self.store.handled(repo_id, pr).await?;
         let mut new: Vec<ReviewComment> = found
             .into_iter()
-            .filter(|c| cr.reviewers.allows(&c.author, c.created_at))
+            .filter(|c| cr.reviewers.allows(c.author_id, c.created_at))
             .filter(|c| !handled.contains(&(c.kind.as_str().to_string(), c.id)))
             .filter(|c| !c.review_id.is_some_and(|r| drafts.contains(&r)))
             .collect();

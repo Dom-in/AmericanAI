@@ -8,6 +8,7 @@
 //! * `moves` – Kanban moves (with structured refusals) and manual ordering.
 //! * `board` – custom statuses, board columns, phases.
 //! * `milestones` – milestones, their derived state and the roadmap.
+//! * `merge` – "done" waits for the merge of the task's pull requests.
 //! * `claims` – atomic claims, links, completion reports, progress notes.
 //! * `overrides` – authorised dependency overrides.
 //! * `history` – status history, time accounting and the task timeline.
@@ -18,6 +19,7 @@ mod board;
 mod claims;
 mod delegation;
 mod history;
+mod merge;
 mod milestones;
 mod moves;
 mod overrides;
@@ -49,8 +51,8 @@ use crate::actor::{Actor, AuthorityView, Origin};
 use crate::error::TaskError;
 use crate::model::{Project, Task};
 use crate::repo::{
-    BoardRepo, DelegationRepo, DependencyRepo, HistoryRepo, LinkRepo, MilestoneRepo, ProjectRepo,
-    RefRepo, SearchRepo, TaskFilter, TaskRepo,
+    BoardRepo, DelegationRepo, DependencyRepo, HistoryRepo, LinkRepo, MergeRepo, MilestoneRepo,
+    ProjectRepo, RefRepo, SearchRepo, TaskFilter, TaskRepo,
 };
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
 use aai_core::{Event, EventBus, EventKind};
@@ -88,6 +90,7 @@ struct Inner {
     milestones: MilestoneRepo,
     board: BoardRepo,
     links: LinkRepo,
+    merges: MergeRepo,
     search: SearchRepo,
     delegations: DelegationRepo,
     /// Whether the FTS5 index is usable, decided on first search.
@@ -119,6 +122,7 @@ impl TaskService {
                 milestones: MilestoneRepo::new(pool.clone()),
                 board: BoardRepo::new(pool.clone()),
                 links: LinkRepo::new(pool.clone()),
+                merges: MergeRepo::new(pool.clone()),
                 delegations: DelegationRepo::new(pool.clone()),
                 search: SearchRepo::new(pool),
                 fts_available: OnceCell::new(),
@@ -218,6 +222,10 @@ impl TaskService {
 
     pub(crate) fn links(&self) -> &LinkRepo {
         &self.inner.links
+    }
+
+    pub(crate) fn merges(&self) -> &MergeRepo {
+        &self.inner.merges
     }
 
     pub(crate) fn search_repo(&self) -> &SearchRepo {

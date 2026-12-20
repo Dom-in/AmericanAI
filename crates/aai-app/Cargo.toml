@@ -9,6 +9,7 @@ license.workspace = true
 aai-core.workspace = true
 aai-storage.workspace = true
 aai-gateway.workspace = true
+aai-oauth.workspace = true
 aai-router.workspace = true
 aai-org.workspace = true
 aai-tasks.workspace = true

@@ -40,6 +40,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const PROVIDER_LABEL: Readonly<Record<ProviderKind, string>> = {
   anthropic: "Anthropic",
   open_ai: "OpenAI",
+  chat_gpt_plan: "ChatGPT plan",
   gemini: "Google Gemini",
   xai: "xAI (Grok)",
   deep_seek: "DeepSeek",

@@ -17,6 +17,7 @@ pub mod checkup;
 pub mod cli_chat;
 mod company_scope;
 mod company_writes;
+pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
 pub mod draft_cards;
@@ -29,6 +30,7 @@ pub mod handbook;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
+pub mod merged_done;
 pub mod model_probe;
 pub mod models;
 mod planner_adapters;
@@ -44,6 +46,7 @@ pub mod reviews;
 pub mod rewind;
 mod run_access;
 pub mod search;
+pub mod spend_check_in;
 pub mod steer;
 pub mod team;
 pub mod team_chat;
@@ -63,6 +66,7 @@ pub mod helper_apps;
 pub mod jobs;
 pub mod plan_first;
 pub mod project_setup;
+pub mod recovery;
 pub mod repos;
 pub mod run_hooks;
 pub mod run_report_hooks;
@@ -272,6 +276,11 @@ pub struct AppCore {
     pub repos: repos::RepoServices,
 }
 
+/// The operating system's credential store, under this application's name.
+pub fn credential_store() -> KeyringStore {
+    KeyringStore::new("AmericanAI")
+}
+
 impl AppCore {
     /// Open the application against a data directory, using the OS credential store.
     ///
@@ -280,7 +289,7 @@ impl AppCore {
     /// is kept (see [`backups::startup`]). An error here means the database
     /// was deliberately not opened; its message says why.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
-        Self::open_with_secrets(data_dir, Arc::new(KeyringStore::new("AmericanAI"))).await
+        Self::open_with_secrets(data_dir, Arc::new(credential_store())).await
     }
 
     /// [`AppCore::open`] with a given credential store (tests use an in-memory one).
