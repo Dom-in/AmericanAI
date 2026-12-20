@@ -16,6 +16,8 @@ mod logging;
 mod recovery;
 mod startup;
 mod state;
+#[cfg(any(feature = "test-profile", test))]
+mod test_profile;
 mod updater;
 
 use aai_app::AppCore;
@@ -33,8 +35,14 @@ const MOCK_SCRIPT_ENV: &str = "AMERICANAI_MOCK_SCRIPT";
 const RESOURCE_WATCH: std::time::Duration = std::time::Duration::from_secs(30);
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let data_dir = match std::env::var_os(DATA_DIR_ENV).filter(|v| !v.is_empty()) {
-        Some(dir) => PathBuf::from(dir),
+    #[cfg(feature = "test-profile")]
+    let chosen = Some(test_profile::current().data.clone());
+    #[cfg(not(feature = "test-profile"))]
+    let chosen = std::env::var_os(DATA_DIR_ENV)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    let data_dir = match chosen {
+        Some(dir) => dir,
         None => app.path().app_data_dir()?,
     };
     if let Err(e) = std::fs::create_dir_all(&data_dir) {
@@ -193,6 +201,9 @@ pub fn run() {
     let context = tauri::generate_context!();
     // Before any window or database is opened: with a copy of the app already
     // running (perhaps behind its tray icon), show that one and end.
+    #[cfg(feature = "test-profile")]
+    let data = test_profile::start(&context.config().identifier);
+    #[cfg(not(feature = "test-profile"))]
     let data = std::env::var(DATA_DIR_ENV)
         .ok()
         .filter(|v| !v.is_empty())

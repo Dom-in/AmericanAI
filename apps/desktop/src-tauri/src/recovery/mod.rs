@@ -43,7 +43,7 @@ impl RecoveryState {
         if let Some(open) = self.restore.get() {
             return Ok(open);
         }
-        let opened = OfflineRestore::open(&self.data_dir, &aai_app::credential_store())?;
+        let opened = OfflineRestore::open(&self.data_dir, aai_app::credential_store().as_ref())?;
         Ok(self.restore.get_or_init(|| opened))
     }
 }
@@ -70,12 +70,14 @@ pub fn open(
     let config = app.config().clone();
     let window =
         WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("recovery.html".into()));
-    crate::external_links::guard(window, &config)
+    let window = crate::external_links::guard(window, &config)
         .title("AmericanAI")
         .inner_size(760.0, 780.0)
         .min_inner_size(480.0, 480.0)
-        .center()
-        .build()?;
+        .center();
+    #[cfg(feature = "test-profile")]
+    let window = crate::test_profile::mark(window);
+    window.build()?;
     tracing::warn!("opened the recovery window instead of the app");
     Ok(())
 }
@@ -103,7 +105,10 @@ pub fn open_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Erro
         .find(|w| w.label == MAIN_LABEL)
         .ok_or("tauri.conf.json does not describe the main window")?;
     let window = WebviewWindowBuilder::from_config(app.handle(), config)?;
-    crate::external_links::guard(window, app.config()).build()?;
+    let window = crate::external_links::guard(window, app.config());
+    #[cfg(feature = "test-profile")]
+    let window = crate::test_profile::mark(window);
+    window.build()?;
     Ok(())
 }
 

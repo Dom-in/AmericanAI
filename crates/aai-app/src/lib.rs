@@ -122,7 +122,7 @@ use aai_automation::AutomationService;
 use aai_browser::{BrowserConfig, BrowserService};
 use aai_comms::{CommsService, NotificationService};
 use aai_core::{CoreError, CoreResult, Event, EventBus, EventKind};
-use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
+use aai_gateway::{Gateway, MemorySecretStore, SecretStore};
 use aai_git::{DefaultProviderFactory, GitCli, GitService};
 use aai_mcp::McpManager;
 use aai_memory::MemoryService;
@@ -278,8 +278,18 @@ pub struct AppCore {
 }
 
 /// The operating system's credential store, under this application's name.
-pub fn credential_store() -> KeyringStore {
-    KeyringStore::new("AmericanAI")
+#[cfg(not(feature = "test-profile"))]
+pub fn credential_store() -> Arc<dyn SecretStore> {
+    Arc::new(aai_gateway::KeyringStore::new("AmericanAI"))
+}
+
+/// Secrets of a test profile: in memory, one store for the whole process, gone
+/// when it ends. The operating system's store is not reachable in this build.
+#[cfg(feature = "test-profile")]
+pub fn credential_store() -> Arc<dyn SecretStore> {
+    static STORE: std::sync::LazyLock<Arc<MemorySecretStore>> =
+        std::sync::LazyLock::new(Default::default);
+    STORE.clone()
 }
 
 impl AppCore {
@@ -290,7 +300,7 @@ impl AppCore {
     /// is kept (see [`backups::startup`]). An error here means the database
     /// was deliberately not opened; its message says why.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
-        Self::open_with_secrets(data_dir, Arc::new(credential_store())).await
+        Self::open_with_secrets(data_dir, credential_store()).await
     }
 
     /// [`AppCore::open`] with a given credential store (tests use an in-memory one).
@@ -982,6 +992,21 @@ impl AppCore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Checked without the operating system's store: its type is not even
+    /// imported in this build.
+    #[cfg(feature = "test-profile")]
+    #[test]
+    fn a_test_profile_keeps_secrets_in_one_store_in_memory() {
+        credential_store().set("test.profile", "made-up").unwrap();
+        // The recovery window asks for the store again and must see the same.
+        let again = credential_store();
+        assert_eq!(
+            again.get("test.profile").unwrap().as_deref(),
+            Some("made-up")
+        );
+        again.delete("test.profile").unwrap();
+    }
 
     #[tokio::test]
     async fn emergency_stop_persists_and_is_logged() {

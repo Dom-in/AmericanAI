@@ -16,6 +16,11 @@ pub fn resolve_executable(executable: &str, path_var: Option<&OsStr>) -> ExtResu
         name: executable.to_string(),
         looked_for,
     };
+    // Every look-up of a vendor's program ends here. A test must not find the
+    // owner's own, signed-in one.
+    if cfg!(feature = "test-profile") {
+        return Err(missing("nothing: this is a test profile".into()));
+    }
     let candidate = Path::new(executable);
     if candidate.is_absolute() {
         return if candidate.is_file() {
@@ -234,6 +239,23 @@ impl Drop for PromptFile {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "test-profile")]
+    #[test]
+    fn a_test_profile_finds_no_vendor_cli() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home
+            .path()
+            .join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&file, b"").unwrap();
+        for name in ["claude", file.to_str().unwrap()] {
+            assert!(matches!(
+                locate_cli(name, Some(home.path().as_os_str()), &|_: &str| None),
+                Err(ExtAgentError::CliMissing { .. })
+            ));
+        }
+    }
+
+    #[cfg(not(feature = "test-profile"))]
     #[test]
     fn a_vendor_cli_is_found_where_its_installer_put_it() {
         let home = tempfile::tempdir().unwrap();

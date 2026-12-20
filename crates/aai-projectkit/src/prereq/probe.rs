@@ -69,7 +69,12 @@ impl Prober for SystemProber {
                 args.join(" ")
             ));
         }
-        let Some(path) = find_program(program) else {
+        let found = if cfg!(feature = "test-profile") {
+            None
+        } else {
+            find_program(program)
+        };
+        let Some(path) = found else {
             return ProbeOutcome::NotFound;
         };
         let mut env = tool_env();

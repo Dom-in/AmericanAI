@@ -18,6 +18,11 @@ path = "src/lib.rs"
 name = "americanai"
 path = "src/main.rs"
 
+[features]
+# A build for trying the app without touching the installed one. Off by default; a release build
+# with it does not compile. See src/test_profile.rs.
+test-profile = ["aai-app/test-profile", "aai-presence/test-profile"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
