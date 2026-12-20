@@ -41,6 +41,9 @@ lifecycle_status
 lifecycle_prefs_set
 lifecycle_close
 lifecycle_texts_set
+startup_ready
+safe_mode_active
+safe_mode_leave
 company_templates
 company_template
 companies_list

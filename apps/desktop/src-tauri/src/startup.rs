@@ -11,8 +11,10 @@ use std::path::Path;
 pub fn message(what: &str, reason: &str, data_dir: &Path) -> String {
     format!(
         "{what}\n\nReason: {reason}\n\nData folder: {}\n\nAmericanAI cannot start without its data. Check that the folder exists, that you may write to it, \
-         that the disk is not full and that no other copy of AmericanAI is using it. Details are in the logs folder inside the data folder.",
-        data_dir.display()
+         that the disk is not full and that no other copy of AmericanAI is using it. Details are in the logs folder inside the data folder. \
+         After {} failed starts in a row a recovery window opens instead, with your backups and the log.",
+        data_dir.display(),
+        aai_app::recovery::starts::FAILED_STARTS_LIMIT
     )
 }
 

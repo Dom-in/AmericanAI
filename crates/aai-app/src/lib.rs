@@ -66,6 +66,7 @@ pub mod helper_apps;
 pub mod jobs;
 pub mod plan_first;
 pub mod project_setup;
+pub mod recovery;
 pub mod repos;
 pub mod run_hooks;
 pub mod run_report_hooks;

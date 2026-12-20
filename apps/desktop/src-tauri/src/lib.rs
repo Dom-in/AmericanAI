@@ -12,11 +12,13 @@ mod events;
 mod gate;
 mod lifecycle;
 mod logging;
+mod recovery;
 mod startup;
 mod state;
 mod updater;
 
 use aai_app::AppCore;
+use aai_app::recovery::starts::{StartMode, Starts};
 use state::AppState;
 use std::path::PathBuf;
 use tauri::Manager;
@@ -45,10 +47,20 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let log_guard = logging::init(&log_dir)?;
     tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %data_dir.display(), "starting AmericanAI");
 
+    // Counted before anything that can fail; repeated failures open the
+    // recovery window and nothing else.
+    let starts = recovery::begin(&data_dir);
+    if starts.mode() == StartMode::Recovery {
+        let state = recovery::RecoveryState { data_dir, log_dir };
+        return recovery::open(app, starts, state, log_guard);
+    }
+    recovery::open_main_window(app)?;
+
     let core = match tauri::async_runtime::block_on(AppCore::open(&data_dir)) {
         Ok(core) => core,
         Err(e) => {
             tracing::error!(error = %e, data_dir = %data_dir.display(), "could not open the application database");
+            starts.note_failure(&e.to_string());
             // Flush the log line before the process ends.
             drop(log_guard);
             startup::fail(
@@ -58,6 +70,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     };
+    tauri::async_runtime::block_on(recovery::apply_layout_reset(&starts, &core));
     if core.is_stopped() {
         tracing::warn!(
             "emergency stop is engaged from a previous session; model activity stays halted until it is released"
@@ -86,6 +99,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 Err(e) => tracing::error!(error = %e, "the mock script could not be loaded"),
             }
         }
+        if starts.is_safe() {
+            tracing::warn!(
+                "safe start: unfinished runs, automations, background checks and the phone link stay off"
+            );
+            return;
+        }
         // Runs that were mid-work when the application last stopped are
         // reconciled and continued; the events appear in the activity log.
         match core.recover_interrupted_work().await {
@@ -106,8 +125,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     // Automations start after interrupted work is reconciled, so a run they
     // trigger never races startup recovery.
-    let automation = match tauri::async_runtime::block_on(core.start_automation()) {
-        Ok(handle) => {
+    let automation = match (!starts.is_safe())
+        .then(|| tauri::async_runtime::block_on(core.start_automation()))
+    {
+        None => None,
+        Some(Ok(handle)) => {
             let r = handle.recovery();
             tracing::info!(
                 requeued = r.requeued.len(),
@@ -117,18 +139,20 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             );
             Some(handle)
         }
-        Err(e) => {
+        Some(Err(e)) => {
             tracing::error!(error = %e, "the automation engine could not start; automations will not run this session");
             None
         }
     };
     // Every background tick (resource watch, housekeeping, ...): see aai_app::background.
-    tauri::async_runtime::block_on(async {
-        core.spawn_background(aai_app::background::BackgroundConfig {
-            resource_watch: RESOURCE_WATCH,
-            ..Default::default()
-        })
-    });
+    if !starts.is_safe() {
+        tauri::async_runtime::block_on(async {
+            core.spawn_background(aai_app::background::BackgroundConfig {
+                resource_watch: RESOURCE_WATCH,
+                ..Default::default()
+            })
+        });
+    }
     let owner = tauri::async_runtime::block_on(async {
         let owner = state::OwnerSession::start(&core).await;
         // Kept for the webview: a failed or incomplete trail is shown as a banner.
@@ -141,7 +165,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Desktop toasts (v0.1.1).
     desk_notify::start(app, &core);
     // The owner's phone link (v0.1.1).
-    desk_phone::start(app, &core);
+    desk_phone::start(app, &core, !starts.is_safe());
     app.manage(log_guard);
     app.manage(AppState {
         core,
@@ -157,6 +181,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Closing the window, the tray and keeping the computer awake (v0.1.2).
     lifecycle::start(app.handle());
     tracing::info!("backend initialised");
+    starts.note_shown();
+    app.manage(starts);
     Ok(())
 }
 
@@ -220,6 +246,15 @@ pub fn run() {
             commands::lifecycle::lifecycle_prefs_set,
             commands::lifecycle::lifecycle_close,
             commands::lifecycle::lifecycle_texts_set,
+            commands::safe_mode::startup_ready,
+            commands::safe_mode::safe_mode_active,
+            commands::safe_mode::safe_mode_leave,
+            recovery::commands::recovery_overview,
+            recovery::commands::recovery_backups,
+            recovery::commands::recovery_log,
+            recovery::commands::recovery_open_folder,
+            recovery::commands::recovery_start,
+            recovery::commands::recovery_reset_layout,
             commands::companies::company_templates,
             commands::companies::company_template,
             commands::companies::companies_list,
@@ -684,7 +719,11 @@ pub fn run() {
         .setup(move |app| {
             setup(app)?;
             let handle = app.handle().clone();
-            instance.watch(move || lifecycle::show_window(&handle));
+            instance.watch(move || {
+                if !recovery::show_window(&handle) {
+                    lifecycle::show_window(&handle);
+                }
+            });
             app.manage(instance);
             Ok(())
         })
@@ -711,10 +750,15 @@ pub fn run() {
         }
     };
     app.run(|handle, event| {
-        if let tauri::RunEvent::Exit = event
-            && let Some(state) = handle.try_state::<AppState>()
-        {
-            lifecycle::before_exit(handle);
+        if !matches!(event, tauri::RunEvent::Exit) {
+            return;
+        }
+        lifecycle::before_exit(handle);
+        if let Some(starts) = handle.try_state::<Starts>() {
+            starts.note_exit();
+        }
+        // Absent while the recovery window is open.
+        if let Some(state) = handle.try_state::<AppState>() {
             tauri::async_runtime::block_on(async {
                 state.stop_automation().await;
                 // MCP server programs started this session end with the app.
@@ -723,10 +767,10 @@ pub fn run() {
                 state.presence.shutdown().await;
                 desk_phone::shutdown(handle).await;
             });
-            // Last: a restart may start the next process now.
-            if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
-                instance.release();
-            }
+        }
+        // Last: a restart may start the next process now.
+        if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
+            instance.release();
         }
     });
 }
