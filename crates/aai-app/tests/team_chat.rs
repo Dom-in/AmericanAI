@@ -63,7 +63,10 @@ impl World {
         let new = NewUser {
             display_name: name.into(),
             role,
-            scope: CompanyScope::only([self.company]),
+            scope: match role {
+                UserRole::Admin => CompanyScope::All,
+                _ => CompanyScope::only([self.company]),
+            },
             credential: NewCredential::password(password(name)),
         };
         let user = self.core.security.create_user(&self.owner, new).await;
