@@ -44,7 +44,7 @@ use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, Ru
 use aai_core::{CoreError, CoreResult, Event, EventKind};
 use aai_org::Employee;
 use aai_runtime::{AgentStatus, Run};
-use aai_security::{Action, Actor, Decision, Resource, Role};
+use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Decision, Resource, Role};
 use aai_storage::sqlx;
 use serde::Serialize;
 use serde_json::json;
@@ -427,21 +427,19 @@ impl AppCore {
         let me = speaker(actor)?;
         let channel = self.comms.direct_channel(me, to.id.into()).await?;
         let mut new = NewMessage::chat(channel.id, me, body);
-        let mut details =
-            json!({ "channel_id": channel.id, "from": me.key(), "body": body.trim() });
         if let Some(id) = quoted {
             new = new.reference_message(id);
-            details["quoted_message_id"] = json!(id);
         }
+        let resource = chat_resource(to.company_id, Some(to.id));
         self.security
-            .require_and_record(
-                actor,
-                Action::EmployeeMessage,
-                &chat_resource(to.company_id, Some(to.id)),
-                details,
-            )
+            .require(actor, Action::EmployeeMessage, &resource)
             .await?;
         let message = self.comms.post(new).await?;
+        let mut details = json!({ "change": "send", "channel_id": channel.id, "message_id": message.id, "from": me.key(), "text": text_facts(body) });
+        if let Some(id) = quoted {
+            details["quoted_message_id"] = json!(id);
+        }
+        self.chat_record(actor, &resource, details).await;
         self.chat_enqueue(actor, to, message.id).await?;
         Ok(message)
     }
@@ -567,6 +565,29 @@ const UNFINISHED: &[AgentStatus] = &[
     AgentStatus::Recovering,
     AgentStatus::Blocked,
 ];
+
+/// What the audit keeps of a chat text: its length and a hash, never the words.
+fn text_facts(body: &str) -> serde_json::Value {
+    let body = body.trim();
+    json!({ "chars": body.chars().count(), "sha256": aai_mcp::hash::sha256_hex(body.as_bytes()) })
+}
+
+impl AppCore {
+    /// Put a change to the chat on record once it is made, so a refused one
+    /// is never recorded as done. The check before it records refusals.
+    async fn chat_record(&self, actor: &Actor, resource: &Resource, details: serde_json::Value) {
+        let entry = AuditEntry::new(
+            actor,
+            Action::EmployeeMessage,
+            resource,
+            AuditOutcome::Allowed,
+        )
+        .with_details(details);
+        if let Err(e) = self.security.audit().record(entry).await {
+            tracing::error!(error = %e, "a chat message was changed but could not be recorded in the audit trail");
+        }
+    }
+}
 
 fn chat_resource(company: CompanyId, employee: Option<EmployeeId>) -> Resource {
     Resource::Employee { company, employee }

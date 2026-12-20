@@ -8,7 +8,7 @@
 use super::replies::note_body;
 use super::speaker;
 use super::store::{Delivery, HoldCause, QueueRow};
-use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource};
+use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource, text_facts};
 use crate::AppCore;
 use aai_comms::{Message, Participant};
 use aai_core::id::{EmployeeId, MessageId};
@@ -108,16 +108,9 @@ impl AppCore {
                 self.comms.get_message(message, me).await?;
                 return Err(already_read());
             };
+            let resource = chat_resource(to.company_id, Some(employee));
             self.security
-                .require_and_record(
-                    actor,
-                    Action::EmployeeMessage,
-                    &chat_resource(to.company_id, Some(employee)),
-                    json!({
-                        "change": if body.is_some() { "edit" } else { "remove" },
-                        "message_id": message, "from": me.key(), "body": body.map(str::trim),
-                    }),
-                )
+                .require(actor, Action::EmployeeMessage, &resource)
                 .await?;
             match body {
                 Some(body) => self.chat_rewrite(&q, me, body).await?,
@@ -139,30 +132,43 @@ impl AppCore {
                     store.forget(message).await?;
                 }
             }
+            // Recorded once done: a change refused as already read is not on record as made.
+            let details = match body {
+                Some(body) => {
+                    json!({ "change": "edit", "message_id": message, "from": me.key(), "text": text_facts(body) })
+                }
+                None => json!({ "change": "remove", "message_id": message, "from": me.key() }),
+            };
+            self.chat_record(actor, &resource, details).await;
         }
         self.chat_changed(employee);
         Ok(())
     }
 
     /// The note a run will read and the message stay the same text.
+    ///
+    /// The conversation changes first: if that is refused, the run still has
+    /// the text the conversation shows. If the run read the note meanwhile,
+    /// the conversation goes back to what it read.
     async fn chat_rewrite(&self, q: &QueueRow, me: Participant, body: &str) -> CoreResult<()> {
-        let notes = self.engine.store();
-        let text = |body: &str| note_body(body, q.reply_id.is_some());
-        if let Some(note) = &q.message.note_id
-            && !notes.rewrite_note(note, &text(body)).await?
-        {
-            return Err(already_read());
+        let id = q.message.message_id;
+        self.comms.edit_message(id, me, body).await?;
+        let Some(note) = &q.message.note_id else {
+            return Ok(());
+        };
+        let rewritten = self
+            .engine
+            .store()
+            .rewrite_note(note, &note_body(body, q.reply_id.is_some()))
+            .await;
+        if matches!(rewritten, Ok(true)) {
+            return Ok(());
         }
-        if let Err(e) = self
-            .comms
-            .edit_message(q.message.message_id, me, body)
-            .await
-        {
-            if let Some(note) = &q.message.note_id {
-                notes.rewrite_note(note, &text(&q.message.body)).await?;
-            }
-            return Err(e.into());
-        }
-        Ok(())
+        // Read already, or not rewritten: the conversation shows what the run has.
+        self.comms.edit_message(id, me, &q.message.body).await?;
+        Err(match rewritten {
+            Err(e) => e.into(),
+            Ok(_) => already_read(),
+        })
     }
 }
