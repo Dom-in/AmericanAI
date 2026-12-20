@@ -532,6 +532,8 @@
   min-height: 0;
 }
 .conversation-scroll {
+  /* useThreadScroll keeps the place; the browser doing it too would correct twice. */
+  overflow-anchor: none;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
