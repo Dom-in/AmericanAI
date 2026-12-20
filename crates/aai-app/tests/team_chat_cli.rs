@@ -200,7 +200,7 @@ async fn a_message_during_an_answer_waits_and_a_stop_holds_it() {
     let w = World::allowed().await;
     w.hanging().await;
     assert_eq!(w.presence().await, ChatPresence::Working);
-    let later = w.say("And another").await;
+    let later = w.say("scenario:plain And another").await;
     let is = |p: &ChatPage, state| {
         let mut d = p.deliveries.iter();
         d.any(|d| d.message_id == later.id && d.state == state && d.reason.is_some())
@@ -250,7 +250,7 @@ async fn every_reason_for_no_answer_is_told_and_keeps_the_message() {
     w.say("scenario:signed-out").await;
     let page = w.until(held).await;
     assert_eq!(page.deliveries[0].needs, Some(ChatNeed::SignIn));
-    assert_eq!(page.replies[0].state, ReplyState::Stopped);
+    assert!(page.replies.is_empty(), "nothing was written to show");
 
     let w = World::allowed().await;
     w.say("scenario:limit").await;

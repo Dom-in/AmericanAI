@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 pub const PASSWORD: &str = "a-long-Passw0rd";
+const TOOLS: [&str; 3] = ["fs.read", "fs.list", "fs.write"];
 pub const WAIT: Duration = Duration::from_secs(20);
 
 /// The mock, which can be told to hold its answers back.
@@ -83,6 +84,11 @@ pub async fn world_with(policy: ApprovalPolicy) -> World {
     core.gateway.discover_models(acc.id).await.unwrap();
     let mut new = NewCompany::named("Studio");
     new.policy.approval_policy = policy;
+    for tool in TOOLS.map(String::from) {
+        if !new.policy.allowed_tools.contains(&tool) {
+            new.policy.allowed_tools.push(tool);
+        }
+    }
     let company = core.org.create_company(new).await.unwrap().id;
     let authority = core.security.take_session_authority().unwrap();
     let secret = Some(NewCredential::password(PASSWORD));
@@ -105,7 +111,7 @@ pub async fn world_with(policy: ApprovalPolicy) -> World {
 impl World {
     pub async fn hire(&self, name: &str) -> EmployeeId {
         let mut e = NewEmployee::new(self.company, name, "Developer", RoleKind::Specialist);
-        e.profile.tool_permissions = vec!["fs.read".into(), "fs.list".into(), "fs.write".into()];
+        e.profile.tool_permissions = TOOLS.map(String::from).to_vec();
         self.core.org.hire_employee(e).await.unwrap().id
     }
 
