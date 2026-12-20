@@ -7,13 +7,15 @@ import { GapRow } from "@/components/GapRow";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
 import { PRIORITIES, TASK_STATUSES, api, type Priority, type ProposedAssignment, type Task, type TaskStatus } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
-import { formatDate, formatDateTime, formatRelative } from "@/lib/format";
+import { formatRelative } from "@/lib/format";
 import { useAssignmentProposals, useOrgView, useTasks } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { useWindowedList } from "@/lib/useWindowedList";
 import { PRIORITY, TASK_STATUS, isOpenTask, sortTasks, type TaskSort, type TaskSortKey } from "@/lib/work";
 import { GuideLink } from "@/features/onboarding/GuideEntry";
 import { TaskDialog } from "./TaskDialog";
+import { DueMark } from "./DueMark";
+import { matchesAssignee, matchesText } from "./due";
 import { t as tt, localizeFields } from "@/lib/i18n";
 
 export function TasksPage() {
@@ -66,18 +68,23 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? tt("tasks.unknown")) : "");
 
   const shown = useMemo(() => {
-    const needle = text.trim().toLowerCase();
     const filtered = (tasks.data ?? []).filter((t) => {
       if (scope === "open" ? !isOpenTask(t.status) : scope !== "all" && t.status !== scope) return false;
       if (priority && t.priority !== priority) return false;
-      if (assignee === "none" ? t.assignee !== null : assignee && t.assignee !== assignee) return false;
-      if (needle && !`${t.title} ${t.description}`.toLowerCase().includes(needle)) return false;
-      return true;
+      return matchesAssignee(t.assignee, assignee) && matchesText(t, text);
     });
     return sortTasks(filtered, sort, (id) => (id ? (names.get(id) ?? "") : ""));
   }, [tasks.data, text, scope, priority, assignee, sort, names]);
   // The backend has no paging for tasks (TaskFilter has no limit), so long lists are windowed here.
   const win = useWindowedList({ count: shown.length, estimatedRowHeight: 48 });
+
+  const filtered = text.trim() !== "" || scope !== "open" || priority !== "" || assignee !== "";
+  const clearFilters = () => {
+    setText("");
+    setScope("open");
+    setPriority("");
+    setAssignee("");
+  };
 
   const toggleSort = (key: TaskSortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "updated" ? "desc" : "asc" }));
 
@@ -119,6 +126,11 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
                 </option>
               ))}
             </select>
+            {filtered && (
+              <Button size="sm" variant="ghost" onClick={clearFilters}>
+                {tt("tasks.clearFilters")}
+              </Button>
+            )}
           </div>
         </header>
         <div className="panel-body panel-body-flush">
@@ -140,7 +152,17 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
               <p>{tt("tasks.noTasksBody")}</p>
             </EmptyState>
           ) : shown.length === 0 ? (
-            <EmptyState compact title={tt("tasks.noMatch")} />
+            <EmptyState
+              compact
+              title={filtered ? tt("tasks.noMatch") : tt("tasks.noOpen")}
+              actions={
+                <Button size="sm" onClick={filtered ? clearFilters : () => setScope("all")}>
+                  {filtered ? tt("tasks.clearFilters") : tt("tasks.showAll")}
+                </Button>
+              }
+            >
+              {!filtered && <p>{tt("tasks.noOpenBody")}</p>}
+            </EmptyState>
           ) : (
             <div className="table-wrap">
               <table aria-label={tt("tasks.title")} className="table">
@@ -178,7 +200,9 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
                         <PriorityMark priority={t.priority} />
                       </td>
                       <td>{t.assignee ? nameOf(t.assignee) : <span className="muted">{tt("tasks.unassigned")}</span>}</td>
-                      <td>{t.deadline ? <span title={formatDateTime(t.deadline)}>{formatDate(t.deadline)}</span> : <span className="muted">{tt("tasks.none")}</span>}</td>
+                      <td>
+                        <DueMark deadline={t.deadline} status={t.status} />
+                      </td>
                       <td className="faint">{formatRelative(t.updated_at)}</td>
                     </tr>
                     );
