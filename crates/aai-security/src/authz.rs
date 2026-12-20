@@ -106,7 +106,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 45] = [
+    pub const ALL: [Action; 46] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,

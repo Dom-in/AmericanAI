@@ -144,7 +144,7 @@ fn every_role_and_action_matches_the_expected_matrix() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 45 * 5);
+    assert_eq!(checked, 46 * 5);
 }
 
 #[test]
