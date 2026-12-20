@@ -25,6 +25,7 @@ use aai_org::Company;
 use aai_planner::PlanSessionId;
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::TaskStatus;
+use aai_tools::ApprovalId;
 use chrono::{DateTime, Utc};
 use std::collections::HashSet;
 
@@ -39,6 +40,8 @@ pub enum Readable {
     Task(TaskId),
     Project(ProjectId),
     Plan(PlanSessionId),
+    /// A held tool call.
+    Approval(ApprovalId),
     /// Figures over every company at once.
     EveryCompany,
 }
@@ -98,6 +101,10 @@ impl AppCore {
             }
             Readable::Task(t) => {
                 self.require_task_view(actor, t).await?;
+                return Ok(self);
+            }
+            Readable::Approval(id) => {
+                self.require_approval_view(actor, id).await?;
                 return Ok(self);
             }
             Readable::Project(p) => {
