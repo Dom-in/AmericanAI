@@ -1,0 +1,506 @@
+//! The owner's conversations with employees, over the one message store the
+//! employees' `message.*` tools already post to (aai-comms). Nothing is
+//! stored twice: this module lists, pages, posts and marks read.
+//!
+//! Every call is authorised as `employee.message` (a signed-in person, role
+//! and company scope); refusals are audited by the security service and
+//! every message posted is audited with its text, like an owner note.
+//!
+//! What an employee writes is untrusted text to show. What the owner writes
+//! is a message: it never approves a held call and never changes a grant,
+//! a budget or a pause. Those have their own commands and checks.
+
+use crate::AppCore;
+use crate::change_audit::ChangeRecord;
+use aai_comms::{
+    CommsError, CommsEvent, DirectSummary, LastMessage, Message, NewMessage, Page, Participant,
+};
+use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, RunId, TaskId};
+use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_org::Employee;
+use aai_runtime::{AgentStatus, Run};
+use aai_security::{Action, Actor, Decision, Resource};
+use aai_storage::sqlx;
+use serde::Serialize;
+use serde_json::json;
+use std::collections::{HashMap, HashSet};
+use tokio::sync::broadcast::error::RecvError;
+
+/// What an employee is doing, from the state of their unfinished runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatPresence {
+    Idle,
+    /// A run is unfinished but waits for something other than a person: a
+    /// model, the end of a pause, or a restart of interrupted work.
+    OnHold,
+    /// A worker is driving a run right now.
+    Working,
+    /// A run waits for a person: a held action to decide, or a blocker.
+    WaitingForYou,
+}
+
+/// [`ChatPresence`] with where it comes from.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChatActivity {
+    pub presence: ChatPresence,
+    /// The run's recorded reason for waiting, when it has one.
+    pub reason: Option<String>,
+    pub run_id: Option<RunId>,
+    pub task_id: Option<TaskId>,
+}
+
+impl ChatActivity {
+    const IDLE: Self = Self {
+        presence: ChatPresence::Idle,
+        reason: None,
+        run_id: None,
+        task_id: None,
+    };
+}
+
+/// One employee in the conversation list.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChatRow {
+    pub employee_id: EmployeeId,
+    pub name: String,
+    /// Their role in the company.
+    pub title: String,
+    pub department_id: Option<DepartmentId>,
+    /// They left the company: the conversation can be read, not continued.
+    pub retired: bool,
+    /// `None` until the first message.
+    pub channel_id: Option<ChannelId>,
+    pub last_message: Option<LastMessage>,
+    pub unread: u64,
+    pub activity: ChatActivity,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChatDepartment {
+    pub id: DepartmentId,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChatCompany {
+    pub id: CompanyId,
+    pub name: String,
+    pub departments: Vec<ChatDepartment>,
+    /// Hiring order. Retired employees appear only when there are messages.
+    pub employees: Vec<ChatRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChatList {
+    /// The companies this person may message.
+    pub companies: Vec<ChatCompany>,
+    /// Sum of the rows' unread counts.
+    pub unread: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChatPage {
+    pub employee_id: EmployeeId,
+    /// `None` until the first message.
+    pub channel_id: Option<ChannelId>,
+    /// Oldest first.
+    pub messages: Vec<Message>,
+    pub has_more: bool,
+    /// Where the owner had read up to; `None` when never marked.
+    pub last_read_message_id: Option<MessageId>,
+    pub unread: u64,
+}
+
+impl AppCore {
+    async fn chat_employee(&self, actor: &Actor, id: EmployeeId) -> CoreResult<Employee> {
+        let employee = self.org.get_employee(id).await?;
+        self.security
+            .require(
+                actor,
+                Action::EmployeeMessage,
+                &chat_resource(employee.company_id, Some(id)),
+            )
+            .await?;
+        Ok(employee)
+    }
+
+    /// Every conversation `actor` may have, by company. The number of
+    /// queries depends on the number of companies, not of employees.
+    pub async fn team_chat_list(&self, actor: &Actor) -> CoreResult<ChatList> {
+        let mut allowed = Vec::new();
+        let mut refused = None;
+        for company in self.org.list_companies().await? {
+            let resource = chat_resource(company.id, None);
+            match self
+                .security
+                .authorize(actor, Action::EmployeeMessage, &resource)
+                .await?
+            {
+                Decision::Allow => allowed.push(company),
+                _ => refused = Some(resource),
+            }
+        }
+        if allowed.is_empty()
+            && let Some(resource) = refused
+        {
+            // Nothing at all is theirs to read: refuse, on record.
+            self.security
+                .require(actor, Action::EmployeeMessage, &resource)
+                .await?;
+        }
+        let mut directs: HashMap<EmployeeId, DirectSummary> = self
+            .comms
+            .direct_summaries(Participant::Owner)
+            .await?
+            .into_iter()
+            .filter_map(|d| Some((d.other.employee_id()?, d)))
+            .collect();
+        let mut activity = self.chat_activity().await?;
+        let mut companies = Vec::new();
+        let mut unread = 0;
+        for company in allowed {
+            let departments = self
+                .org
+                .list_departments(company.id)
+                .await?
+                .into_iter()
+                .map(|d| ChatDepartment {
+                    id: d.id,
+                    name: d.name,
+                })
+                .collect();
+            let mut employees = Vec::new();
+            for e in self.org.list_employees(company.id, true).await? {
+                let direct = directs.remove(&e.id);
+                let retired = !e.is_employed();
+                if retired && direct.as_ref().is_none_or(|d| d.last.is_none()) {
+                    continue;
+                }
+                let row = ChatRow {
+                    activity: activity.remove(&e.id).unwrap_or(ChatActivity::IDLE),
+                    employee_id: e.id,
+                    name: e.name,
+                    title: e.title,
+                    department_id: e.department_id,
+                    retired,
+                    channel_id: direct.as_ref().map(|d| d.channel_id),
+                    unread: direct.as_ref().map_or(0, |d| d.unread),
+                    last_message: direct.and_then(|d| d.last),
+                };
+                unread += row.unread;
+                employees.push(row);
+            }
+            companies.push(ChatCompany {
+                id: company.id,
+                name: company.name,
+                departments,
+                employees,
+            });
+        }
+        Ok(ChatList { companies, unread })
+    }
+
+    /// What every employee with unfinished work is doing. What waits for a
+    /// person outranks work under way, which outranks work on hold.
+    async fn chat_activity(&self) -> CoreResult<HashMap<EmployeeId, ChatActivity>> {
+        let running: HashMap<TaskId, _> = self
+            .work_running()
+            .into_iter()
+            .map(|w| (w.task_id, w))
+            .collect();
+        let mut out: HashMap<EmployeeId, ChatActivity> = HashMap::new();
+        let mut note = |employee, a: ChatActivity| {
+            let seen = out.entry(employee).or_insert(ChatActivity::IDLE);
+            if a.presence > seen.presence {
+                *seen = a;
+            }
+        };
+        let open: Vec<AgentStatus> = UNFINISHED.to_vec();
+        let runs = self.engine.store().list_by_statuses(&open).await?;
+        // A cancelled task can leave its run unfinished: nobody waits on it.
+        let closed: HashSet<String> = sqlx::query_as::<_, (String,)>(
+            "SELECT DISTINCT t.id FROM agent_runs r JOIN tasks t ON t.id = r.task_id
+             WHERE r.status NOT IN ('completed', 'failed') AND t.status IN ('completed', 'cancelled')",
+        )
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(aai_storage::StorageError::from)?
+        .into_iter()
+        .map(|(id,)| id)
+        .collect();
+        let mut with_run = HashSet::new();
+        for run in &runs {
+            if run.task_id.is_some_and(|t| closed.contains(&t.to_string())) {
+                continue;
+            }
+            let executing = run.task_id.is_some_and(|t| running.contains_key(&t))
+                || self.engine.is_executing(run.id);
+            with_run.extend(run.task_id);
+            note(run.employee_id, run_activity(run, executing));
+        }
+        // A worker that has just been registered may not have made its run yet.
+        for work in running.values() {
+            if let Some(employee) = work.employee_id
+                && !with_run.contains(&work.task_id)
+            {
+                note(
+                    employee,
+                    ChatActivity {
+                        presence: ChatPresence::Working,
+                        reason: None,
+                        run_id: None,
+                        task_id: Some(work.task_id),
+                    },
+                );
+            }
+        }
+        Ok(out)
+    }
+
+    /// One page of the conversation with an employee. Reading marks nothing
+    /// as read and creates nothing.
+    pub async fn team_chat_page(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+        page: Page,
+    ) -> CoreResult<ChatPage> {
+        self.chat_employee(actor, employee).await?;
+        let mut out = ChatPage {
+            employee_id: employee,
+            channel_id: None,
+            messages: Vec::new(),
+            has_more: false,
+            last_read_message_id: None,
+            unread: 0,
+        };
+        let Some(channel) = self
+            .comms
+            .find_direct_channel(Participant::Owner, employee.into())
+            .await?
+        else {
+            return Ok(out);
+        };
+        self.chat_cursor_in(channel.id, page.before.or(page.after))
+            .await?;
+        let got = self
+            .comms
+            .list_messages(channel.id, Participant::Owner, page)
+            .await?;
+        out.channel_id = Some(channel.id);
+        out.messages = got.messages;
+        out.has_more = got.has_more;
+        out.last_read_message_id = self
+            .comms
+            .read_state(channel.id, Participant::Owner)
+            .await?
+            .map(|s| s.last_read_message_id);
+        out.unread = self
+            .comms
+            .unread_count(channel.id, Participant::Owner)
+            .await?;
+        Ok(out)
+    }
+
+    /// A cursor from another conversation would page from an arbitrary
+    /// place. One whose message was deleted still works.
+    async fn chat_cursor_in(
+        &self,
+        channel: ChannelId,
+        cursor: Option<MessageId>,
+    ) -> CoreResult<()> {
+        let Some(id) = cursor else {
+            return Ok(());
+        };
+        match self.comms.get_message(id, Participant::Owner).await {
+            Ok(m) if m.channel_id != channel => Err(CoreError::Invalid(
+                "that message belongs to another conversation".into(),
+            )),
+            Ok(_) | Err(CommsError::NotFound { .. }) => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Write to an employee as the owner. Audited as `employee.message`.
+    pub async fn team_chat_post(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+        body: &str,
+    ) -> CoreResult<Message> {
+        let to = self.chat_employee(actor, employee).await?;
+        if !to.is_employed() {
+            return Err(CoreError::Conflict(format!(
+                "{} no longer works here; the conversation can only be read",
+                to.name
+            )));
+        }
+        if body.trim().is_empty() {
+            return Err(CoreError::Invalid("the message is empty".into()));
+        }
+        let channel = self
+            .comms
+            .direct_channel(Participant::Owner, employee.into())
+            .await?;
+        let message = self
+            .comms
+            .post(NewMessage::chat(channel.id, Participant::Owner, body))
+            .await?;
+        self.record_change(
+            actor,
+            ChangeRecord::new(Action::EmployeeMessage.as_str(), "employee")
+                .id(employee)
+                .company(to.company_id)
+                .details(json!({
+                    "message_id": message.id,
+                    "channel_id": channel.id,
+                    "body": message.body,
+                })),
+        )
+        .await;
+        Ok(message)
+    }
+
+    /// Mark the conversation read up to and including `upto`. Returns what
+    /// is still unread. The marker never moves backwards.
+    pub async fn team_chat_mark_read(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+        upto: MessageId,
+    ) -> CoreResult<u64> {
+        let to = self.chat_employee(actor, employee).await?;
+        let me = Participant::Owner;
+        let channel = self
+            .comms
+            .find_direct_channel(me, employee.into())
+            .await?
+            .ok_or_else(|| CoreError::not_found("message", upto))?;
+        let before = self.comms.unread_count(channel.id, me).await?;
+        self.comms.mark_read(channel.id, me, Some(upto)).await?;
+        let unread = self.comms.unread_count(channel.id, me).await?;
+        if unread != before {
+            self.bus.publish(Event::new(
+                EventKind::MessagesRead,
+                format!("Messages from {} read", to.name),
+                json!({
+                    "company_id": to.company_id, "employee_id": employee,
+                    "channel_id": channel.id, "unread": unread,
+                }),
+            ));
+        }
+        Ok(unread)
+    }
+
+    /// Announce changes in the owner's direct conversations on the bus,
+    /// whoever wrote: this module or an employee's tool. Ids only.
+    pub(crate) fn spawn_message_events(&self) {
+        let mut rx = self.comms.subscribe();
+        let core = self.clone();
+        tokio::spawn(async move {
+            loop {
+                let (kind, change, channel, message) = match rx.recv().await {
+                    Ok(CommsEvent::MessagePosted(m)) => {
+                        (EventKind::MessagePosted, "posted", m.channel_id, m.id)
+                    }
+                    Ok(CommsEvent::MessageEdited(m)) => {
+                        (EventKind::MessageUpdated, "edited", m.channel_id, m.id)
+                    }
+                    Ok(CommsEvent::MessageDeleted {
+                        channel_id,
+                        message_id,
+                    }) => (EventKind::MessageUpdated, "deleted", channel_id, message_id),
+                    Ok(_) => continue,
+                    Err(RecvError::Lagged(missed)) => {
+                        tracing::warn!(missed, "message events lagged; asking screens to re-read");
+                        core.bus.publish(Event::new(
+                            EventKind::MessageUpdated,
+                            "Messages changed",
+                            json!({ "change": "many" }),
+                        ));
+                        continue;
+                    }
+                    Err(RecvError::Closed) => break,
+                };
+                if let Err(e) = core.announce_message(kind, change, channel, message).await {
+                    tracing::warn!(error = %e, message = %message, "a message could not be announced");
+                }
+            }
+        });
+    }
+
+    async fn announce_message(
+        &self,
+        kind: EventKind,
+        change: &str,
+        channel: ChannelId,
+        message: MessageId,
+    ) -> CoreResult<()> {
+        let members = self.comms.members(channel).await?;
+        let with_owner = members.iter().any(|m| m.participant == Participant::Owner);
+        let employee = members.iter().find_map(|m| m.participant.employee_id());
+        let is_direct = self.comms.channel(channel).await?.kind == aai_comms::ChannelKind::Direct;
+        let (true, true, Some(employee)) = (with_owner, is_direct, employee) else {
+            return Ok(());
+        };
+        let e = self.org.get_employee(employee).await?;
+        let summary = match change {
+            "posted" => format!("New message in the conversation with {}", e.name),
+            _ => format!("A message in the conversation with {} was {change}", e.name),
+        };
+        self.bus.publish(Event::new(
+            kind,
+            summary,
+            json!({
+                "company_id": e.company_id, "employee_id": employee,
+                "channel_id": channel, "message_id": message, "change": change,
+            }),
+        ));
+        Ok(())
+    }
+}
+
+/// Every status of a run that has not ended.
+const UNFINISHED: &[AgentStatus] = &[
+    AgentStatus::Idle,
+    AgentStatus::Available,
+    AgentStatus::Planning,
+    AgentStatus::Researching,
+    AgentStatus::Working,
+    AgentStatus::Coding,
+    AgentStatus::Testing,
+    AgentStatus::Reviewing,
+    AgentStatus::WaitingForAgent,
+    AgentStatus::WaitingForResources,
+    AgentStatus::WaitingForApproval,
+    AgentStatus::Paused,
+    AgentStatus::SwitchingModel,
+    AgentStatus::Recovering,
+    AgentStatus::Blocked,
+];
+
+fn chat_resource(company: CompanyId, employee: Option<EmployeeId>) -> Resource {
+    Resource::Employee { company, employee }
+}
+
+fn run_activity(run: &Run, executing: bool) -> ChatActivity {
+    let presence = if executing {
+        ChatPresence::Working
+    } else {
+        match run.status {
+            AgentStatus::WaitingForApproval | AgentStatus::Blocked => ChatPresence::WaitingForYou,
+            _ => ChatPresence::OnHold,
+        }
+    };
+    ChatActivity {
+        presence,
+        reason: run
+            .state
+            .status_reason
+            .clone()
+            .filter(|_| presence != ChatPresence::Working),
+        run_id: Some(run.id),
+        task_id: run.task_id,
+    }
+}

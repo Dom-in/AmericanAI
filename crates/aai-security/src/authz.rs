@@ -65,6 +65,9 @@ pub enum Action {
     FilesRestore,
     /// Send a note to a run: guidance read at its next step. Never a grant.
     RunNote,
+    /// Read and write in the owner's conversation with an AI employee.
+    /// A message is never an approval and never a grant.
+    EmployeeMessage,
     // Approval requests raised by AI employees.
     ApprovalView,
     ApprovalReject,
@@ -106,7 +109,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 46] = [
+    pub const ALL: [Action; 47] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
@@ -127,6 +130,7 @@ impl Action {
         Action::RunRewind,
         Action::FilesRestore,
         Action::RunNote,
+        Action::EmployeeMessage,
         Action::ApprovalView,
         Action::ApprovalReject,
         Action::ApproveLow,

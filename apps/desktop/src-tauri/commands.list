@@ -401,6 +401,11 @@ run_rewinds
 note_send
 run_notes
 task_notes
+# the owner's conversations with employees
+team_chat_list
+team_chat_page
+team_chat_post
+team_chat_mark_read
 # bundle
 bundle_export
 bundle_preview

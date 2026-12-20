@@ -524,6 +524,9 @@ export const EVENT_KINDS = [
   "external_agent_status_changed",
   "owner_link_status_changed",
   "checkup_completed",
+  "message_posted",
+  "message_updated",
+  "messages_read",
 ] as const;
 
 /** Kinds this build knows. The backend enum grows; unknown kinds still display (see `AppEvent.kind`). */

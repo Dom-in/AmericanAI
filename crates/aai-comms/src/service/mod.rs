@@ -18,6 +18,7 @@
 //! boundary fails closed.
 
 mod channels;
+mod directs;
 mod discussion;
 mod inbox;
 mod messages;
@@ -26,6 +27,7 @@ mod read_state;
 mod search;
 mod summaries;
 
+pub use directs::{DirectSummary, LastMessage};
 pub use discussion::{TaskDigest, estimate_tokens};
 pub use inbox::{
     DroppedMention, InboxFilter, InboxItem, InboxReason, MentionDropReason, PostOutcome,

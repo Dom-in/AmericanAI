@@ -28,6 +28,7 @@ fn action_list_is_complete_and_every_action_has_exactly_one_row() {
             | RunRewind
             | FilesRestore
             | RunNote
+            | EmployeeMessage
             | ApprovalView
             | ApprovalReject
             | ApproveLow
@@ -144,7 +145,7 @@ fn every_role_and_action_matches_the_expected_matrix() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 46 * 5);
+    assert_eq!(checked, 47 * 5);
 }
 
 #[test]
