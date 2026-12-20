@@ -7,7 +7,7 @@ import { LoadProblem } from "@/components/LoadProblem";
 import { Button, Status } from "@/components/ui";
 import { outcomesApi, type CriterionView, type OutcomeCheckIn, type OutcomeLimits, type OutcomeStart, type OutcomeView } from "@/lib/api-outcomes";
 import { formatUnits } from "@/lib/budget";
-import { formatDateTime, formatRelative } from "@/lib/format";
+import { formatDate, formatDateTime, formatRelative } from "@/lib/format";
 import { formatList, plural, useT } from "@/lib/i18n";
 import { ASK_FIRST, SITUATION_TONE, nextStep, outcomesKey, situationOf } from "@/lib/outcomes";
 import { LimitsDialog } from "./LimitsDialog";
@@ -45,7 +45,7 @@ export function OutcomeCard({ job }: { job: OutcomeView }) {
       </header>
       <p className="outcome-facts">
         <span>{job.employee_name}</span>
-        <span>{t("outcomes.due", { date: formatDateTime(job.deadline) })}</span>
+        <span title={formatDateTime(job.deadline)}>{t("outcomes.due", { date: formatDate(job.deadline) })}</span>
         <span>{t("outcomes.spent", { spent, cap })}</span>
       </p>
       {job.unpriced_requests > 0 && <p className="field-hint">{plural("outcomes.unpriced", job.unpriced_requests)}</p>}
