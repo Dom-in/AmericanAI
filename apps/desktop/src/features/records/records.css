@@ -240,3 +240,45 @@
   border-radius: var(--r-xl);
   background: var(--bg-surface);
 }
+
+/* ---- Usage and reports -------------------------------------------------------------- */
+
+.rec-panel {
+  border-color: var(--border-subtle);
+  border-radius: var(--r-xl);
+}
+.rec-panel > .panel-head {
+  min-height: 52px;
+  border-bottom: 0;
+}
+.rec-panel > .panel-body {
+  padding-top: 0;
+}
+.rec-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
+  align-items: start;
+  gap: var(--s6);
+}
+.rec-columns .table td:first-child {
+  width: 40%;
+}
+.rec-table small.tone-danger {
+  color: var(--danger);
+}
+.rec-lead {
+  display: grid;
+  gap: var(--s2);
+  max-width: 76ch;
+  font-size: var(--t-14);
+  line-height: var(--lh-24);
+}
+.rec-notes {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0 var(--s4);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  list-style: none;
+}
