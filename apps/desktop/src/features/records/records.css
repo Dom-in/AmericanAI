@@ -61,6 +61,11 @@
   list-style: none;
   min-width: 0;
 }
+/* Long logs: rows off screen cost no layout or paint. Find and screen readers still reach them. */
+.rec-day > .rec-card > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
 .rec-row {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) auto minmax(30px, auto);
