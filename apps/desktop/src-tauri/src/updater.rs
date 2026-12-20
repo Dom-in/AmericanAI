@@ -275,6 +275,10 @@ fn network_error(e: UpdaterError) -> ApiError {
 }
 
 pub fn settings<R: Runtime>(app: &AppHandle<R>) -> UpdaterSettings {
+    // No address, no check: every command then says updates are not configured.
+    if cfg!(feature = "test-profile") {
+        return UpdaterSettings::from_plugin_config(None);
+    }
     UpdaterSettings::from_plugin_config(app.config().plugins.0.get("updater"))
 }
 
