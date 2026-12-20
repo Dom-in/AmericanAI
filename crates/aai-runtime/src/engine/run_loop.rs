@@ -165,6 +165,10 @@ impl Engine {
                         .clone()
                         .unwrap_or_else(|| "agent_run".into()),
                 ),
+                // The step this request is for; recorded with its usage so
+                // the run's per-step trace reads the gateway's own rows.
+                run_id: Some(run.id),
+                run_step: Some(run.state.steps.saturating_add(1)),
             };
 
             match self.models.call(&model, &req, &ctx).await {

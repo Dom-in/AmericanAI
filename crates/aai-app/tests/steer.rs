@@ -147,14 +147,14 @@ async fn a_note_waits_for_the_next_run_is_read_as_an_owner_message_and_is_audite
     assert_eq!(audit[0].company_id, Some(w.company.to_string()));
 
     w.work(task).await;
-    let notes = w.core.task_notes(task).await.unwrap();
+    let notes = w.core.task_notes(&w.owner, task).await.unwrap();
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].state, NoteState::Delivered);
     assert_eq!(notes[0].note.delivered_step, Some(0));
 
     let run = notes[0].note.delivered_run_id.unwrap();
-    let detail = w.core.run_detail(run).await.unwrap();
-    let on_run = w.core.run_notes(run).await.unwrap();
+    let detail = w.core.run_detail(&w.owner, run).await.unwrap();
+    let on_run = w.core.run_notes(&w.owner, run).await.unwrap();
     let i = on_run[0].transcript_index.expect("in the transcript");
     let m = &detail.transcript[i];
     assert_eq!(m.role, Role::User);
@@ -196,11 +196,11 @@ async fn a_note_cannot_widen_an_employees_grants() {
     assert_eq!(after.tool_permissions, before.tool_permissions);
     assert_eq!(after, before, "the note changed nothing on the employee");
     // The note did reach the model: it was refused anyway.
-    let run = w.core.task_notes(task).await.unwrap()[0]
+    let run = w.core.task_notes(&w.owner, task).await.unwrap()[0]
         .note
         .delivered_run_id
         .unwrap();
-    let detail = w.core.run_detail(run).await.unwrap();
+    let detail = w.core.run_detail(&w.owner, run).await.unwrap();
     assert!(
         detail
             .transcript
@@ -231,7 +231,7 @@ async fn only_a_signed_in_person_can_send_a_note_and_refusals_are_audited() {
             "{actor:?}"
         );
     }
-    assert!(w.core.task_notes(task).await.unwrap().is_empty());
+    assert!(w.core.task_notes(&w.owner, task).await.unwrap().is_empty());
     assert_eq!(w.audited("run.note", AuditOutcome::Denied).await.len(), 2);
     assert!(
         w.audited("run.note", AuditOutcome::Allowed)
@@ -262,5 +262,5 @@ async fn a_note_for_a_finished_task_is_refused() {
         .await
         .unwrap_err();
     assert!(matches!(err, aai_core::CoreError::Conflict(_)), "{err}");
-    assert!(w.core.task_notes(task).await.unwrap().is_empty());
+    assert!(w.core.task_notes(&w.owner, task).await.unwrap().is_empty());
 }

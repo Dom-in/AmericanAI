@@ -44,6 +44,7 @@ impl ToolRegistry {
             assessment: &vetted.assessment,
             risk,
             note,
+            destructive: true,
         };
         self.hold_for_approval(attempt, held, args).await
     }

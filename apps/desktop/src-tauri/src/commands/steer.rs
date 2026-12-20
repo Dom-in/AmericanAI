@@ -17,11 +17,13 @@ pub async fn note_send(state: State<'_, AppState>, request: NoteRequest) -> ApiR
 /// The notes a run read and those still waiting that it may take.
 #[tauri::command]
 pub async fn run_notes(state: State<'_, AppState>, run_id: RunId) -> ApiResult<Vec<NoteView>> {
-    Ok(state.core.run_notes(run_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.run_notes(&actor, run_id).await?)
 }
 
 /// Every note sent for a task, oldest first.
 #[tauri::command]
 pub async fn task_notes(state: State<'_, AppState>, task_id: TaskId) -> ApiResult<Vec<NoteView>> {
-    Ok(state.core.task_notes(task_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.task_notes(&actor, task_id).await?)
 }

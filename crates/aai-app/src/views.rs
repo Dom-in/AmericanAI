@@ -11,6 +11,7 @@ use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::Message;
 use aai_org::{Company, CompanyStats, Department, Employee, EmployeeSummary, OrgChart};
 use aai_runtime::{AgentStatus, HandoverReport, ModelRef, ProgressNotes, Run, ToolExecution};
+use aai_security::Actor;
 use aai_tasks::{
     CompanyTaskStats, EmployeeWorkload, Priority, StatusReason, Task, TaskDetail, TaskFilter,
     TaskStatus, TimelineEntry,
@@ -197,6 +198,8 @@ pub struct RunDetail {
     pub tool_calls: Vec<AuditRecord>,
     /// The repository instruction files given to the run as project notes.
     pub project_notes: Option<aai_workforce::RunProjectNotes>,
+    /// Tokens, time and cost per step, as recorded.
+    pub trace: crate::run_trace::RunTrace,
 }
 
 const WORKING: &[AgentStatus] = &[
@@ -764,7 +767,8 @@ impl AppCore {
         })
     }
 
-    pub async fn run_detail(&self, id: RunId) -> CoreResult<RunDetail> {
+    pub async fn run_detail(&self, actor: &Actor, id: RunId) -> CoreResult<RunDetail> {
+        self.require_run_view(actor, id).await?;
         let store = self.engine.store();
         let run = store.get(id).await?;
         let mut titles = HashMap::new();
@@ -784,6 +788,14 @@ impl AppCore {
             tool_calls: self.tools.audit().for_run(id).await?,
             project_notes: aai_workforce::ProjectNotesStore::new(self.db.pool().clone())
                 .get(id)
+                .await?,
+            trace: crate::run_trace::RunTraceStore::new(self.db.clone())
+                .trace(
+                    id,
+                    self.gateway.usage(),
+                    &store.rewinds(id).await?,
+                    &self.catalog,
+                )
                 .await?,
         })
     }
