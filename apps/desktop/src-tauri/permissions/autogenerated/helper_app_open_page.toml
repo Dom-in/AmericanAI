@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-helper-app-open-page"
+description = "Enables the helper_app_open_page command without any pre-configured scope."
+commands.allow = ["helper_app_open_page"]
+
+[[permission]]
+identifier = "deny-helper-app-open-page"
+description = "Denies the helper_app_open_page command without any pre-configured scope."
+commands.deny = ["helper_app_open_page"]
