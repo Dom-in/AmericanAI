@@ -197,6 +197,7 @@ impl AppCore {
             temperature: None,
             json_schema: None,
             cache_breakpoints: Vec::new(),
+            effort: None,
         };
         if let Some(skip) = self.over_limit(company, boss, model, &request).await? {
             return Ok(Err(skip));
