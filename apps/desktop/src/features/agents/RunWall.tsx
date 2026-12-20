@@ -102,7 +102,7 @@ function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean
   return (
     <div className={selected ? "run-tile is-selected" : "run-tile"}>
       <div className="run-tile-head">
-        <Avatar name={r.employee_name} size="sm" />
+        <Avatar id={r.employee_id} name={r.employee_name} size="sm" />
         <div className="run-tile-who">
           <span className="run-tile-name">
             <Link to={`/employees/${r.employee_id}`} className="strong-link truncate">
@@ -119,7 +119,7 @@ function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean
           )}
         </div>
         {needsYou(tile) && (
-          <Link to="/reviews" className="run-tile-needs" title={t("runWall.needsYouTitle")}>
+          <Link to={r.question_id ? "/questions" : "/reviews"} className="run-tile-needs" title={r.question_id ? t("questions.needTitle", { name: r.employee_name }) : t("runWall.needsYouTitle")}>
             <Badge tone="warn">{t("runWall.needsYou")}</Badge>
           </Link>
         )}

@@ -3,6 +3,7 @@ import { GoalsPanel } from "@/features/goals/GoalsPanel";
 import { CompanyPausedMark } from "@/features/pauses/CompanyPausePanel";
 import { CompanyPauseButton, CompanyPauseSection } from "@/features/pauses/CompanyPauseSection";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
+import { SuggestedWorkPanel } from "@/features/suggested-work/SuggestedWorkPanel";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Users } from "lucide-react";
 import { Link } from "react-router";
@@ -39,7 +40,7 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
   return (
     <div className="company-overview">
       <section className="company-hero">
-        <Avatar name={company.name} size="lg" square />
+        <Avatar id={company.id} name={company.name} size="lg" square />
         <div className="company-hero-text">
           <h2 className="truncate">{company.name}</h2>
           {company.mission ? <p className="selectable">{company.mission}</p> : <p>{tt("companyScreens.noMission")}</p>}
@@ -143,6 +144,7 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
       )}
 
       <GoalsPanel company={company} />
+      <SuggestedWorkPanel companyId={company.id} />
 
       <Disclosure title={tt("handbook.title")} summary={tt("companyScreens.handbookHint")}>
         <HandbookPanel company={company} />

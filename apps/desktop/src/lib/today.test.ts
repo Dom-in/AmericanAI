@@ -28,6 +28,16 @@ describe("today panel", () => {
     expect(items[2]!.dismissTask).toBe("t1");
   });
 
+  it("lists an employee's question with the decisions, linked to where it is answered", () => {
+    const asked = { ...run("w1", "waiting_for_approval"), question_id: "q1" };
+    const items = needsYou({ ...empty, waiting_runs: [asked], reviewing_tasks: [task("r", "reviewing")] } as unknown as Briefing);
+    expect(items.map((i) => [i.key, i.to])).toEqual([
+      ["q-q1", "/questions"],
+      ["r-r", "/reviews"],
+    ]);
+    expect(items[0]).toMatchObject({ title: "Bo has a question for you", detail: "x" });
+  });
+
   it("starts today at local midnight", () => {
     const since = new Date(startOfToday(new Date(2026, 11, 18, 15, 30)));
     expect([since.getFullYear(), since.getMonth(), since.getDate(), since.getHours(), since.getMinutes()]).toEqual([2026, 11, 18, 0, 0]);

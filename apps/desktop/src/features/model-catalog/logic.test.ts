@@ -139,14 +139,14 @@ describe("price rules", () => {
     expect(v.text).toBe("$3.00 in · $15.00 out");
     expect(v.unit).toBe("per million tokens");
     expect(v.cached).toBe("$0.30 cached input");
-    expect(v.source).toBe("from the provider");
+    expect(v.source).toBe("from the AI service");
     expect(v.checked).toBe("checked 2026-12-01");
     expect(v.currencyNote).toBeNull();
   });
   it("keeps the original currency when not USD", () => {
     const v = priceView(E2.pricing);
     expect(v.text).toBe("2.00 EUR in · 6.00 EUR out");
-    expect(v.currencyNote).toBe("Price in EUR, as the provider lists it");
+    expect(v.currencyNote).toBe("Price in EUR, as the AI service lists it");
     expect(v.source).toBe("set by you");
     expect(v.sourceUrl).toBe("https://example.com/pricing");
   });
@@ -170,7 +170,7 @@ describe("tier rules", () => {
     const v = tierView(E1.access);
     expect(v.label).toBe("Free, daily limit");
     expect(v.limit).toBe("1,000 requests per day");
-    expect(v.source).toBe("from the provider");
+    expect(v.source).toBe("from the AI service");
     expect(v.sourceUrl).toBe("https://example.com/limits");
     expect(v.unverified).toBe(false);
   });

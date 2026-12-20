@@ -5,6 +5,7 @@ import { Badge, Button, ErrorState, Field, Status } from "@/components/ui";
 import { extensionsApi, type SkillReview } from "@/lib/api-extensions";
 import { queryKeys } from "@/lib/events";
 import { SEVERITY, VERSION_STATE, formatBytes, grantFrom, permissionItems, skillsRefusedFor } from "@/lib/extensions";
+import { isOfficialPackage } from "@/features/marketplace/skills/logic";
 import { toast } from "@/lib/toast";
 import { plural, useT } from "@/lib/i18n";
 
@@ -13,7 +14,7 @@ import { plural, useT } from "@/lib/i18n";
  * scan found, what it asks for. Approval grants only the boxes ticked and is
  * bound to the content shown (its hash).
  */
-export function SkillReviewDialog({ review, onClose }: { review: SkillReview | null; onClose: () => void }) {
+export function SkillReviewDialog({ review, onClose, onApproved }: { review: SkillReview | null; onClose: () => void; onApproved?: (review: SkillReview) => void }) {
   const t = useT();
   const client = useQueryClient();
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -35,7 +36,10 @@ export function SkillReviewDialog({ review, onClose }: { review: SkillReview | n
   };
   const approve = useMutation({
     mutationFn: (r: SkillReview) => extensionsApi.skillApprove(r.package.id, r.version.version, r.version.content_hash, grantFrom(r.version.requested, chosen), acknowledged),
-    onSuccess: (pkg) => done(t("extensions.installedToast", { name: pkg.name })),
+    onSuccess: (pkg, r) => {
+      done(t("extensions.installedToast", { name: pkg.name }));
+      onApproved?.(r);
+    },
   });
   const reject = useMutation({
     mutationFn: (r: SkillReview) => extensionsApi.skillReject(r.package.id, r.version.version, reason),
@@ -50,6 +54,8 @@ export function SkillReviewDialog({ review, onClose }: { review: SkillReview | n
   const refused = skillsRefusedFor(review.skills, granted.tools);
   const totalSize = v.files.reduce((n, f) => n + f.size, 0);
   const state = VERSION_STATE[v.state];
+  // Only the app itself can give a package such an id, after checking its content.
+  const official = isOfficialPackage(v.package_id);
   const busy = approve.isPending || reject.isPending;
 
   return (
@@ -58,7 +64,7 @@ export function SkillReviewDialog({ review, onClose }: { review: SkillReview | n
       onClose={onClose}
       size="lg"
       title={t("extensions.reviewTitle", { name: v.manifest.name, version: v.version })}
-      description={t("extensions.reviewDescription")}
+      description={t(official ? "officialSkills.reviewDescription" : "extensions.reviewDescription")}
       footer={
         pending ? (
           rejecting ? (
@@ -94,7 +100,11 @@ export function SkillReviewDialog({ review, onClose }: { review: SkillReview | n
           </dd>
           <dt>{t("extensions.publisher")}</dt>
           <dd>
-            {review.publisher.status === "verified" ? (
+            {official ? (
+              <>
+                {v.manifest.publisher} <Badge tone="ok">{t("marketplace.provenance.official")}</Badge> <span className="faint">{t("officialSkills.trust")}</span>
+              </>
+            ) : review.publisher.status === "verified" ? (
               <Badge tone="ok">{t("extensions.verified", { publisher: review.publisher.publisher })}</Badge>
             ) : (
               <>
@@ -105,7 +115,7 @@ export function SkillReviewDialog({ review, onClose }: { review: SkillReview | n
           <dt>{t("extensions.package")}</dt>
           <dd className="mono selectable">
             {v.package_id} {v.version}
-            {v.inferred && <span className="faint"> {t("extensions.bareFolder")}</span>}
+            {v.inferred && !official && <span className="faint"> {t("extensions.bareFolder")}</span>}
           </dd>
           <dt>{t("extensions.description")}</dt>
           <dd className="selectable">{v.manifest.description || t("extensions.none")}</dd>

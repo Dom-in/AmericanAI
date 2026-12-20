@@ -52,7 +52,7 @@ function PullRequestRow({ pr }: { pr: TaskPullRequest }) {
           {pr.repository} #{pr.number}
         </span>{" "}
         {url && (
-          <a href={url} target="_blank" rel="noreferrer noopener">
+          <a href={url} title={url} target="_blank" rel="noreferrer noopener">
             {t("mergedDone.openLink")}
           </a>
         )}

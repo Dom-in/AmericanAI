@@ -24,4 +24,9 @@ export default {
   wallTime: "Tiempo total",
   apiPrice: "A precio de lista de la API",
   apiEstimate: "unos {amount} a precio de lista de la API, no lo que se te cobró",
+  ownEstimate: "Estimación propia de Claude Code",
+  ownEstimateValue: "unos {amount}; es una estimación, no una factura",
+  ownEstimateNote: "Claude Code lo calculó por su cuenta. Una suscripción no se cobra por ejecución.",
+  ownEstimateShort: "unos {amount}, estimación propia de Claude Code, no una factura",
+  perModel: "Tokens por modelo",
 };

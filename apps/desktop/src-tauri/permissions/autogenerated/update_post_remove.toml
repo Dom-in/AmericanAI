@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-post-remove"
+description = "Enables the update_post_remove command without any pre-configured scope."
+commands.allow = ["update_post_remove"]
+
+[[permission]]
+identifier = "deny-update-post-remove"
+description = "Denies the update_post_remove command without any pre-configured scope."
+commands.deny = ["update_post_remove"]

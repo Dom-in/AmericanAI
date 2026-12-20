@@ -1,9 +1,11 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import type { HealthStatus, ProviderAccount, ProviderDescriptor } from "@/lib/api";
 import { LOCALES, loadLocale, setLocale } from "@/lib/i18n";
+import { AccountDialog } from "./AccountDialog";
 import { AccountItem } from "./AccountItem";
 import { ConnectWays } from "./ConnectWays";
 import { accountState, nextStep, placeOf, stateTone } from "./state";
@@ -36,7 +38,7 @@ function item(a: ProviderAccount, descriptor = CLOUD, initiallyOpen = false) {
   return renderToStaticMarkup(createElement(AccountItem, { account: a, descriptor, modelCount: 3, testing: false, onTest: noop, onEdit: noop, onRemove: noop, onReset: noop, onToggle: noop, initiallyOpen }));
 }
 function ways(connected: boolean) {
-  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ConnectWays, { connected, onEnterKey: noop, onFreeKey: noop, onPractice: noop })));
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(MemoryRouter, null, createElement(ConnectWays, { connected, onEnterKey: noop, onFreeKey: noop, onPractice: noop }))));
 }
 
 // Loaded before the tests, so a slow machine does not time one out.
@@ -88,7 +90,7 @@ describe("AccountItem", () => {
       const id = /aria-describedby="([^"]+)"/.exec(html)?.[1];
       expect(id).toBeTruthy();
       expect(html).toContain(`id="${id}"`);
-      expect(html).toContain("May or may not be billed by the provider");
+      expect(html).toContain("This AI service may or may not charge for it");
     }
   });
 
@@ -106,8 +108,21 @@ describe("AccountItem", () => {
 
   it("keeps every setting and action under Details", () => {
     const html = item(account("degraded", { monthly_limit_usd: 25, default_model: "llama", account_group: "Team" }), CLOUD, true);
-    for (const text of ["API key stored", "https://api.groq.example/v1", "llama", "Team", "Clear error and cooldown", "Change", "Remove account", CLOUD.notes]) expect(html).toContain(text);
+    for (const text of ["API key stored", "https://api.groq.example/v1", "llama", "Team", "Clear the error and use it again", "Change", "Remove account", CLOUD.notes]) expect(html).toContain(text);
     expect(html).toContain("25");
+  });
+});
+
+describe("AccountDialog", () => {
+  const dialog = () =>
+    renderToStaticMarkup(
+      createElement(QueryClientProvider, { client: new QueryClient() }, createElement(AccountDialog, { catalog: [CLOUD, { ...CLOUD, kind: "chat_gpt_plan", name: "ChatGPT plan" }], account: null, models: [], onClose: noop, onAdded: noop, signIn: createElement("p", null, "SIGN-IN") })),
+    );
+
+  it("has the ChatGPT plan as a sign-in, not among the services that take a key", () => {
+    expect(dialog()).toContain("Groq");
+    expect(dialog()).not.toContain("ChatGPT plan");
+    expect(dialog()).toContain("SIGN-IN");
   });
 });
 

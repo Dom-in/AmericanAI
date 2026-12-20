@@ -14,6 +14,10 @@ import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
 import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
+import { GoalReason } from "@/features/goals/GoalReason";
+import { MergeStatusCard } from "@/features/merged-done/MergedDone";
+import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
+import { SpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { pendingPlan } from "@/features/plan-first/logic";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
@@ -102,6 +106,8 @@ function TaskBody({ view }: { view: TaskView }) {
         </div>
       )}
 
+      <SpendCheckIns companyId={task.company} taskId={task.id} />
+
       <section className="panel">
         <div className="panel-body task-head">
           <div className="task-head-marks">
@@ -143,12 +149,13 @@ function TaskBody({ view }: { view: TaskView }) {
         </div>
         {ungiven && <GiveTask people={people} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />}
         <div className="panel-body">
+          <GoalReason companyId={task.company} taskId={task.id} full />
           <dl className="dl">
             {!ungiven && (
               <>
                 <dt>{tt("tasks.col.assignee.label")}</dt>
                 <dd className="inline-control">
-                  {view.assignee && <Avatar name={view.assignee.name} size="sm" />}
+                  {view.assignee && <Avatar id={view.assignee.id} name={view.assignee.name} size="sm" />}
                   <ApplySelect
                     className="select select-inline"
                     label={tt("tasks.col.assignee.label")}
@@ -206,7 +213,14 @@ function TaskBody({ view }: { view: TaskView }) {
       {task.result && (task.result.summary || task.result.failure) && (
         <Panel title={task.result.failure ? tt("tasks.resultFailed") : tt("tasks.result")}>
           {task.result.failure && <p className="tone-danger selectable">{task.result.failure.message}</p>}
-          {task.result.summary && <p className="prose selectable">{task.result.summary}</p>}
+          {task.result.summary &&
+            (open && task.assignee ? (
+              <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={task.result.summary.split("\n")} runId={null} taskId={task.id}>
+                <p className="prose selectable">{task.result.summary}</p>
+              </OwnerNoteComments>
+            ) : (
+              <p className="prose selectable">{task.result.summary}</p>
+            ))}
           {task.result.deliverables.length > 0 && (
             <ul className="plain-list">
               {task.result.deliverables.map((d) => (
@@ -218,6 +232,8 @@ function TaskBody({ view }: { view: TaskView }) {
           )}
         </Panel>
       )}
+
+      <MergeStatusCard taskId={task.id} />
 
       <div className="profile-grid">
         <Panel title={tt("tasks.fieldDescription")}>{task.description ? <p className="prose selectable">{task.description}</p> : <p className="muted">{tt("tasks.noDescription")}</p>}</Panel>

@@ -33,7 +33,7 @@ The app's UI runs in Microsoft Edge WebView2. Windows 11 and current Windows
 |------|----------------|------|
 | `downloadBootstrapper` (previous setting, Tauri default) | smallest | fails: the installer must download WebView2 |
 | `embedBootstrapper` | about +1.8 MB | fails: the bootstrapper still downloads the runtime |
-| `offlineInstaller` (chosen) | about +130 MB | works: the full runtime installer is inside |
+| `offlineInstaller` (chosen) | about +295 MB (measured 2026-12-20) | works: the full runtime installer is inside |
 | `fixedRuntime` | about +180 MB installed per app | works, but the app then ships and must patch its own browser engine |
 
 `offlineInstaller` is the only mode that installs on an offline machine
@@ -46,6 +46,20 @@ once and small update packages afterwards.
 When WebView2 is already present the bundled runtime installer is not run.
 **Not verified:** installing on a machine without WebView2 (per-user WebView2
 install without administrator rights). Test on such a VM before relying on it.
+
+### Licences of other software
+
+`pnpm tauri build` first runs `pnpm notices` (`tools/third-party-notices.mjs`), also in
+`scripts/release-build.ps1` and the release workflow. It writes
+`apps/desktop/src/features/about/third-party.generated.json` (about 1 MB, not in git) from the two
+`Cargo.lock` files and the installed npm packages. The file becomes part of the program and is
+shown in Settings → This app → About → "Licences of other software"; it is read only when opened.
+
+The build stops when a package has no licence, no licence text, or a licence that is not on the list
+in `tools/licences/rule.mjs`. Read the licence yourself before adding one to that list. CI runs the
+same rule (`--check`) on every pull request, so a release should not be the first to find out.
+The script names packages whose choice of licence matters, such as `elkjs`: GPL in the AGPL build,
+EPL-2.0 in a commercial one.
 
 ### Uninstall and user data
 

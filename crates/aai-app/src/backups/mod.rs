@@ -15,6 +15,7 @@ pub use export::{ExportedBackup, destination_problem};
 pub use startup::StartupReport;
 
 use crate::AppCore;
+use crate::attachments::ATTACHMENTS_DIR_NAME;
 use aai_backup::{
     AppliedRestore, BackupConfig, BackupKind, BackupOptions, BackupRecord, BackupReport,
     BackupService, CancelFlag, CatalogEntry, Control, DataLayout, DataRoot, MIN_PASSPHRASE_CHARS,
@@ -35,14 +36,19 @@ pub const BACKUPS_DIR_NAME: &str = "backups";
 /// Company workspaces: the files employees read and write.
 pub const WORKSPACES_DIR_NAME: &str = "workspaces";
 
-/// What a backup of this installation contains: the database and the company
-/// workspaces. Build output and dependency folders inside workspaces are left
+/// What a backup of this installation contains: the database, the company
+/// workspaces and the files attached to messages. Build output and dependency folders inside workspaces are left
 /// out (they can be rebuilt and are often large). Logs are not backed up.
 pub fn data_layout(data_dir: &Path) -> DataLayout {
-    DataLayout::new(data_dir.join(DB_FILE_NAME)).with_root(
-        DataRoot::new(WORKSPACES_DIR_NAME, data_dir.join(WORKSPACES_DIR_NAME))
-            .exclude(["target", "node_modules"]),
-    )
+    DataLayout::new(data_dir.join(DB_FILE_NAME))
+        .with_root(
+            DataRoot::new(WORKSPACES_DIR_NAME, data_dir.join(WORKSPACES_DIR_NAME))
+                .exclude(["target", "node_modules"]),
+        )
+        .with_root(DataRoot::new(
+            ATTACHMENTS_DIR_NAME,
+            data_dir.join(ATTACHMENTS_DIR_NAME),
+        ))
 }
 
 /// Which folder of the data folder a backup is in.

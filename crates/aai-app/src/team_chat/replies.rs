@@ -399,14 +399,7 @@ impl AppCore {
     ) -> CoreResult<()> {
         let store = self.chat_store();
         for m in messages {
-            let body = match reply {
-                Some(_) => m.body.clone(),
-                None => format!(
-                    "{}\n\n(The owner sent this in the chat while you work on this task. If it \
-                     needs an answer, send one with message_send, to: owner.)",
-                    m.body
-                ),
-            };
+            let body = note_body(&m.body, reply.is_some());
             let note = self
                 .engine
                 .store()
@@ -451,13 +444,19 @@ impl AppCore {
             return Err(CoreError::Internal("a reply has no task".into()));
         };
         // A held action is decided with its own buttons, never by a message.
-        let undecided = match self.dispatcher.open_run(task).await? {
-            Some(run) if run.status == AgentStatus::WaitingForApproval => {
-                !self.dispatcher.approval_decided(&run).await?
-            }
-            _ => false,
+        // Nor is a question answered by one: its card sends the answer.
+        let (undecided, asks) = match self.dispatcher.open_run(task).await? {
+            Some(run) if run.status == AgentStatus::WaitingForApproval => (
+                !self.dispatcher.approval_decided(&run).await?,
+                crate::questions::waits_for_answer(&run),
+            ),
+            _ => (false, false),
         };
-        let why = undecided.then_some("an action waits for your decision first");
+        let why = undecided.then_some(if asks {
+            "answer the question first"
+        } else {
+            "an action waits for your decision first"
+        });
         self.chat_hand_over(&waiting, task, Some(&reply.id), why)
             .await?;
         if undecided {
@@ -663,7 +662,7 @@ impl AppCore {
 
     /// The emergency stop is on: nothing that has not been read goes out by
     /// itself any more, also not when the stop is released.
-    pub(crate) async fn chat_hold_everything(&self) {
+    pub(crate) async fn chat_hold_everything(&self) -> bool {
         let held = async {
             let store = self.chat_store();
             for task in store.tasks_with_unread().await? {
@@ -674,9 +673,15 @@ impl AppCore {
         }
         .await;
         match held {
-            Ok(employees) => employees.into_iter().for_each(|e| self.chat_changed(e)),
+            Ok(employees) => {
+                employees.into_iter().for_each(|e| self.chat_changed(e));
+                true
+            }
             // The stop itself is in force: nothing can start either way.
-            Err(e) => tracing::error!(error = %e, "unsent messages could not be put on hold"),
+            Err(e) => {
+                tracing::error!(error = %e, "unsent messages could not be put on hold");
+                false
+            }
         }
     }
 
@@ -717,6 +722,19 @@ impl AppCore {
             json!({ "employee_id": employee, "change": "delivery" }),
         ));
     }
+}
+
+/// The note a message becomes. In work that is not a reply, the employee is
+/// told how to answer.
+pub(super) fn note_body(body: &str, in_reply: bool) -> String {
+    if in_reply {
+        return body.trim().to_string();
+    }
+    format!(
+        "{}\n\n(The owner sent this in the chat while you work on this task. If it needs an answer, \
+         send one with message_send, to: owner.)",
+        body.trim()
+    )
 }
 
 /// What the employee is told about the task. Anyone who may see the

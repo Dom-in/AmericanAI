@@ -6,6 +6,7 @@ import { App } from "@/app/App";
 import { applyAppearance, initComfort, readCachedAppearance } from "@/app/appearance";
 import { initDisplay } from "@/app/display";
 import { StartupSignals } from "@/features/recovery/StartupSignals";
+import { blockStrayFileDrops } from "@/lib/attachments";
 import { initLocale } from "@/lib/i18n";
 import { createQueryClient } from "@/lib/queries";
 import "@/styles/tokens.css";
@@ -24,6 +25,7 @@ import "@/styles/home.css";
 applyAppearance(readCachedAppearance());
 initDisplay();
 initComfort();
+blockStrayFileDrops();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html is missing #root");

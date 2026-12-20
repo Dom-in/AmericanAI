@@ -45,6 +45,9 @@ pub struct State_ {
     pub pulls: Vec<Value>,
     pub statuses: Vec<Value>,
     pub check_runs: Vec<Value>,
+    /// Workflow runs instead of the default one, and the jobs of every run.
+    pub runs: Option<Vec<Value>>,
+    pub jobs: Vec<Value>,
     pub reviews: Vec<Value>,
     pub branch_protected: bool,
     /// Response of GET …/protection: (status, body).
@@ -54,6 +57,10 @@ pub struct State_ {
     pub fail_next: Vec<CannedFailure>,
     pub merge_response: Option<(u16, Value)>,
     pub not_modified_served: u32,
+    /// Answer of GET /user/repos instead of the three default repositories.
+    pub repos: Option<Vec<Value>>,
+    /// `METHOD /path` of requests the token has no right for.
+    pub lacks: Vec<String>,
 }
 
 #[derive(Clone, Default)]
@@ -189,6 +196,15 @@ async fn gate(State(s): State<Fake>, req: Request, next: Next) -> Response {
         )
             .into_response();
     }
+    let wanted = format!("{} {}", req.method(), req.uri().path());
+    let lacking = s.lock().lacks.contains(&wanted);
+    if lacking {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"message": "Resource not accessible by personal access token"})),
+        )
+            .into_response();
+    }
     next.run(req).await
 }
 
@@ -224,7 +240,7 @@ fn paginate(
     (headers, slice)
 }
 
-fn repo_json(owner: &str, name: &str, private: bool) -> Value {
+pub fn repo_json(owner: &str, name: &str, private: bool) -> Value {
     json!({
         "name": name, "full_name": format!("{owner}/{name}"), "owner": {"login": owner}, "private": private,
         "default_branch": "main", "description": "A repo", "html_url": format!("https://example.test/{owner}/{name}"),
@@ -238,11 +254,14 @@ async fn user() -> Json<Value> {
 }
 
 async fn user_repos(State(s): State<Fake>, Query(q): Query<HashMap<String, String>>) -> Response {
-    let all = vec![
-        repo_json("octo-owner", "personal", true),
-        repo_json("acme", "widgets", true),
-        repo_json("acme", "public-site", false),
-    ];
+    let chosen = s.lock().repos.clone();
+    let all = chosen.unwrap_or_else(|| {
+        vec![
+            repo_json("octo-owner", "personal", true),
+            repo_json("acme", "widgets", true),
+            repo_json("acme", "public-site", false),
+        ]
+    });
     let (headers, items) = paginate(&s.base(), "/user/repos", &q, all, 30);
     (headers, Json(Value::Array(items))).into_response()
 }
@@ -416,12 +435,36 @@ async fn list_pulls(
     ))
 }
 
+/// What GitHub answers to a create request without its required fields.
+fn invalid_request() -> Response {
+    (
+        StatusCode::UNPROCESSABLE_ENTITY,
+        Json(json!({"message": "Invalid request."})),
+    )
+        .into_response()
+}
+
+async fn create_ref(
+    State(s): State<Fake>,
+    Path((o, r)): Path<(String, String)>,
+    Json(body): Json<Value>,
+) -> Response {
+    record(&s, "POST", format!("/repos/{o}/{r}/git/refs"), &body);
+    if body["ref"].is_null() {
+        return invalid_request();
+    }
+    (StatusCode::CREATED, Json(body)).into_response()
+}
+
 async fn create_pull(
     State(s): State<Fake>,
     Path((o, r)): Path<(String, String)>,
     Json(body): Json<Value>,
 ) -> Response {
     record(&s, "POST", format!("/repos/{o}/{r}/pulls"), &body);
+    if body["head"].is_null() {
+        return invalid_request();
+    }
     let mut st = s.lock();
     if st
         .pulls
@@ -573,7 +616,15 @@ async fn create_release(
     (StatusCode::CREATED, Json(rel)).into_response()
 }
 
-async fn workflow_runs() -> Json<Value> {
+async fn run_jobs(State(s): State<Fake>) -> Json<Value> {
+    let st = s.lock();
+    Json(json!({"total_count": st.jobs.len(), "jobs": st.jobs}))
+}
+
+async fn workflow_runs(State(s): State<Fake>) -> Json<Value> {
+    if let Some(runs) = s.lock().runs.clone() {
+        return Json(json!({"total_count": runs.len(), "workflow_runs": runs}));
+    }
     Json(json!({"total_count": 1, "workflow_runs": [{
         "id": 555, "name": "CI", "head_branch": "main", "head_sha": "abc", "event": "push", "status": "completed", "conclusion": "success",
         "html_url": "https://example.test/runs/555", "created_at": ts(T0), "updated_at": ts(T0 + 60)
@@ -600,6 +651,7 @@ pub async fn fake_github() -> Fake {
             delete(delete_label),
         )
         .route("/repos/{o}/{r}/issues/{n}/assignees", post(post_assignees))
+        .route("/repos/{o}/{r}/git/refs", post(create_ref))
         .route("/repos/{o}/{r}/pulls", get(list_pulls).post(create_pull))
         .route("/repos/{o}/{r}/pulls/{n}", get(get_pull).patch(patch_pull))
         .route(
@@ -620,6 +672,7 @@ pub async fn fake_github() -> Fake {
             get(list_releases).post(create_release),
         )
         .route("/repos/{o}/{r}/actions/runs", get(workflow_runs))
+        .route("/repos/{o}/{r}/actions/runs/{id}/jobs", get(run_jobs))
         .layer(axum::middleware::from_fn_with_state(fake.clone(), gate))
         .with_state(fake.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -1,6 +1,7 @@
 //! Calls held for a person's approval: waiting, deciding and resuming.
 
 use super::*;
+use crate::QUESTION_HOLD_PREFIX;
 
 impl Engine {
     /// Whether calling `run` would make progress on a run held for approval:
@@ -60,7 +61,11 @@ impl Engine {
             .held_execution(run_id, approval_id)
             .await?
             .ok_or_else(not_awaiting)?;
-        let approved = matches!(decision, ApprovalResolution::Approved { .. });
+        let (approved, outcome) = match decision {
+            ApprovalResolution::Approved { .. } => (true, "approved"),
+            ApprovalResolution::Rejected { .. } => (false, "rejected"),
+            ApprovalResolution::Answered { .. } => (false, "answered"),
+        };
         let out = decision.into_output(&held.tool);
         if !self
             .store
@@ -71,22 +76,28 @@ impl Engine {
         }
         self.publish(
             EventKind::AgentStatusChanged,
-            format!("{}'s held `{}` call was {}", run.state.identity.name, held.tool, if approved { "approved" } else { "rejected" }),
+            format!("{}'s held `{}` call was {}", run.state.identity.name, held.tool, outcome),
             &run,
             json!({"status": run.status, "approval_id": approval_id, "call_id": held.call_id, "approved": approved}),
         );
         Ok(())
     }
 
-    /// Stop the run until a person decides on the held call.
+    /// Stop the run until a person decides on the held call, or answers the
+    /// question it asked (`held` is then the question).
     pub(super) async fn await_approval(
         &self,
         run: &mut Run,
         call_id: &str,
         tool: &str,
         approval_id: String,
+        held: &str,
     ) -> Result<(), RuntimeError> {
-        let reason = format!("waiting for a person to approve `{tool}` (approval {approval_id})");
+        let reason = if approval_id.starts_with(QUESTION_HOLD_PREFIX) {
+            format!("waiting for your answer: {held}")
+        } else {
+            format!("waiting for a person to approve `{tool}` (approval {approval_id})")
+        };
         run.state.awaiting_approval = Some(AwaitedApproval {
             approval_id,
             call_id: call_id.to_string(),
@@ -106,9 +117,12 @@ impl Engine {
         name: &str,
         held: Option<ToolOutput>,
     ) -> Result<Option<ToolOutput>, RuntimeError> {
-        let approval_id = held.and_then(|o| o.held_for_approval).unwrap_or_default();
+        let (text, approval_id) = held
+            .map(|o| (o.content, o.held_for_approval.unwrap_or_default()))
+            .unwrap_or_default();
         let Some(decision) = self.tools.approval_resolution(run, &approval_id).await else {
-            self.await_approval(run, call_id, name, approval_id).await?;
+            self.await_approval(run, call_id, name, approval_id, &text)
+                .await?;
             return Ok(None);
         };
         let out = decision.into_output(name);

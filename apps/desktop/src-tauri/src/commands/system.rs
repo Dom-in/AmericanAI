@@ -1,19 +1,28 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::emergency_stop::StopEngaged;
 use serde::Serialize;
 use tauri::State;
 
 #[derive(Debug, Serialize)]
 pub struct EmergencyStopState {
     pub engaged: bool,
+    /// False: the stop holds now but could not be saved yet, so it may not
+    /// survive a restart. The app keeps trying.
+    pub saved: bool,
     /// Chat turns generating right now.
     pub active_turns: usize,
 }
 
 #[tauri::command]
 pub fn emergency_stop_get(state: State<'_, AppState>) -> EmergencyStopState {
+    stop_state(&state)
+}
+
+fn stop_state(state: &AppState) -> EmergencyStopState {
     EmergencyStopState {
         engaged: state.core.is_stopped(),
+        saved: state.core.is_stop_saved(),
         active_turns: state.core.active_turns(),
     }
 }
@@ -26,7 +35,8 @@ pub async fn emergency_stop_set(
     engaged: bool,
 ) -> ApiResult<EmergencyStopState> {
     if engaged {
-        engage_stop(&state, "engaged from the desktop app").await?;
+        // The answer below carries whether it was saved.
+        let _ = engage_stop(&state, "engaged from the desktop app").await;
     } else {
         // Releasing is a human decision and is audited.
         let actor = state.owner.current().await?.actor();
@@ -44,16 +54,14 @@ pub async fn emergency_stop_set(
         state.core.set_emergency_stop(false).await?;
         state.presence.update_state(|s| s.stopped = false);
     }
-    Ok(EmergencyStopState {
-        engaged: state.core.is_stopped(),
-        active_turns: state.core.active_turns(),
-    })
+    Ok(stop_state(&state))
 }
 
 /// Engage the emergency stop. Stopping is never blocked: engage first, then
-/// put it on record with `how` (the window or the tray menu).
-pub(crate) async fn engage_stop(state: &AppState, how: &'static str) -> ApiResult<()> {
-    state.core.set_emergency_stop(true).await?;
+/// put it on record with `how` (the window or the tray menu). The result says
+/// whether the stop was saved; it is in force either way.
+pub(crate) async fn engage_stop(state: &AppState, how: &'static str) -> StopEngaged {
+    let stop = state.core.engage_emergency_stop().await;
     state.presence.update_state(|s| s.stopped = true);
     // No signed-in owner (locked, or not set up yet) must not block the
     // stop: it is then recorded without a session, and the reason is logged.
@@ -64,15 +72,8 @@ pub(crate) async fn engage_stop(state: &AppState, how: &'static str) -> ApiResul
             None
         }
     };
-    let receipt = state
-        .core
-        .security
-        .record_emergency_stop(session.as_ref(), how)
-        .await;
-    if let Some(e) = receipt.audit_error {
-        tracing::error!(error = %e, "the emergency stop is engaged but could not be written to the audit trail");
-    }
-    Ok(())
+    state.core.record_emergency_stop(session, how.into()).await;
+    stop
 }
 
 #[derive(Debug, Serialize)]

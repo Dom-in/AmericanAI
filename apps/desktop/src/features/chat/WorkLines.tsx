@@ -12,6 +12,9 @@ import { useT } from "@/lib/i18n";
 import { useReviewInbox, useRun, useTask } from "@/lib/queries";
 import { TASK_STATUS, formatDuration } from "@/lib/work";
 import { WorkLine } from "@/features/agents/lines";
+import { ContextMeter } from "@/features/context-meter/ContextMeter";
+import { SaveAsSkillButton } from "@/features/agents/SaveAsSkillButton";
+import { QuestionCards, useOpenQuestions } from "@/features/questions/QuestionCards";
 import { ApprovalCard } from "@/features/reviews/ApprovalCard";
 import type { Person } from "./people";
 import { PersonAvatar, WorkingDots } from "./PersonAvatar";
@@ -32,7 +35,7 @@ function WhenOpened({ children }: { children: () => ReactNode }) {
   return <div ref={mark}>{opened && children()}</div>;
 }
 
-function Calls({ executions, runId }: { executions: readonly ToolExecution[]; runId: string }) {
+function Calls({ executions, runId, live = false }: { executions: readonly ToolExecution[]; runId: string; live?: boolean }) {
   const t = useT();
   return (
     <>
@@ -52,6 +55,11 @@ function Calls({ executions, runId }: { executions: readonly ToolExecution[]; ru
             </li>
           ))}
         </ol>
+      )}
+      {live && (
+        <div className="fold-context">
+          <ContextMeter target={{ run: runId }} bare />
+        </div>
       )}
       <Link to={`/agents/${runId}`} className="link-btn fold-more">
         {t("chat.fullRecord")}
@@ -74,7 +82,16 @@ export function FinishedRun({ run: r, answer }: { run: RunSummary; /** It was st
           {formatClock(endedAt(r))} · {formatDuration(took)}
         </span>
       }
-      body={<WhenOpened>{() => <RunCalls runId={r.id} />}</WhenOpened>}
+      body={<WhenOpened>{() => (
+            <>
+              <RunCalls runId={r.id} />
+              {ok && r.task_id && (
+                <div className="fold-actions">
+                  <SaveAsSkillButton runId={r.id} />
+                </div>
+              )}
+            </>
+          )}</WhenOpened>}
     >
       {t(ok ? "chat.runDone" : "chat.runFailed", { title: answer ? t("chat.answerWork") : (r.task_title ?? t("chat.someWork")) })}
       {!ok && r.status_reason && <span className="muted">: {r.status_reason}</span>}
@@ -91,16 +108,19 @@ function RunCalls({ runId }: { runId: string }) {
 }
 
 /** What the employee is doing now: steps so far, the plan, held actions, and the current state in words. */
-export function LiveWork({ person: p, detail }: { person: Person; detail: RunDetail | undefined }) {
+export function LiveWork({ person: p, detail, explained = false }: { person: Person; detail: RunDetail | undefined; /** Another line already says why they are on hold. */ explained?: boolean }) {
   const t = useT();
   const { activity } = p;
+  const questions = useOpenQuestions();
   if (activity.presence === "idle") return null;
+  // The card asks in full, so no second line says that they wait.
+  const asks = activity.presence === "waiting_for_you" && (questions.data ?? []).some((q) => q.employee_id === p.employee_id);
   const executions = detail?.executions ?? [];
   const plan = detail ? planOf(detail.notes) : null;
   return (
     <section className="live-work" aria-label={t("chat.workNow", { name: p.name })}>
       {detail && executions.length > 0 && (
-        <WorkLine body={<WhenOpened>{() => <Calls executions={executions} runId={detail.run.id} />}</WhenOpened>}>{t("chat.steps", { count: executions.length })}</WorkLine>
+        <WorkLine body={<WhenOpened>{() => <Calls executions={executions} runId={detail.run.id} live />}</WhenOpened>}>{t("chat.steps", { count: executions.length })}</WorkLine>
       )}
       {detail && plan && (
         <details className="plan-card">
@@ -125,7 +145,8 @@ export function LiveWork({ person: p, detail }: { person: Person; detail: RunDet
         </details>
       )}
       {activity.presence === "waiting_for_you" && <HeldActions person={p} />}
-      <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} />
+      {activity.presence === "waiting_for_you" && <QuestionCards employeeId={p.employee_id} />}
+      {!asks && !(explained && activity.presence === "on_hold") && <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} />}
     </section>
   );
 }

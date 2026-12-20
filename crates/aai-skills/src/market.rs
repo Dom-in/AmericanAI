@@ -71,6 +71,11 @@ pub const CATEGORIES: &[&str] = &[
     "data-analytics",
     "automation",
     "coding",
+    "marketing-sales",
+    "support",
+    "business-admin",
+    "education",
+    "community",
 ];
 /// Category of anything that names none, or one this build does not know.
 pub const OTHER_CATEGORY: &str = "other";
@@ -100,6 +105,13 @@ pub fn category_of(raw: Option<&str>) -> &'static str {
         "dataanalytics" | "data" | "analytics" | "dataandanalytics" => "data-analytics",
         "automation" | "automations" | "workflow" | "workflows" => "automation",
         "coding" | "code" | "development" | "dev" | "engineering" | "software" => "coding",
+        "marketingsales" | "marketing" | "sales" | "marketingandsales" => "marketing-sales",
+        "support" | "customersupport" => "support",
+        "businessadmin" | "business" | "finance" | "hr" | "legal" | "operations" => {
+            "business-admin"
+        }
+        "education" | "learning" | "teaching" => "education",
+        "community" | "games" | "gaming" => "community",
         _ => OTHER_CATEGORY,
     }
 }

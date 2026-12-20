@@ -22,7 +22,7 @@ const view = (over: Partial<VendorSignInView> = {}): VendorSignInView => ({
 });
 
 const nothing = () => {};
-const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () => void; install?: string } = {}) =>
+const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () => void; install?: string; employeesNote?: string } = {}) =>
   renderToStaticMarkup(
     <VendorSignInCard
       view={view(over)}
@@ -34,6 +34,7 @@ const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () =>
       onOpenPage={nothing}
       onUseApiKey={extra.onUseApiKey}
       renderInstall={extra.install ? () => <b>{extra.install}</b> : undefined}
+      employeesNote={extra.employeesNote}
     />,
   ).replaceAll("&#x27;", "'");
 
@@ -103,5 +104,13 @@ describe("VendorSignInCard", () => {
     const connected = { in_use: true, account: signedIn("plan") };
     expect(html(connected)).not.toContain("New employees use it");
     expect(html({ ...connected, employees_allowed: true })).toContain("New employees use it");
+  });
+
+  it("says where to allow employees only once connected and while no company does", () => {
+    const note = { employeesNote: "Choose who may use it" };
+    const connected = { account: signedIn("plan"), in_use: true };
+    expect(html(connected, note)).toContain("Choose who may use it");
+    expect(html({ ...connected, employees_allowed: true }, note)).not.toContain("Choose who may use it");
+    expect(html({}, note)).not.toContain("Choose who may use it");
   });
 });

@@ -32,6 +32,7 @@ use crate::text;
 use aai_gateway::SecretStore;
 use aai_security::{Actor, Clock};
 use chrono::Duration;
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::Notify;
 
@@ -57,6 +58,9 @@ pub struct OwnerLink {
     strangers: Mutex<StrangerGuard>,
     connected: Mutex<Option<Arc<dyn OwnerChannel>>>,
     wake: Notify,
+    /// Each "/stop" carried out whose message is not confirmed yet: read
+    /// again, it neither stops nor answers a second time.
+    stopped_by: Mutex<HashSet<i64>>,
 }
 
 impl OwnerLink {
@@ -84,6 +88,7 @@ impl OwnerLink {
             cfg,
             connected: Mutex::new(None),
             wake: Notify::new(),
+            stopped_by: Mutex::default(),
         }
     }
 
@@ -101,6 +106,12 @@ impl OwnerLink {
 
     pub(crate) fn strangers(&self) -> std::sync::MutexGuard<'_, StrangerGuard> {
         self.strangers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn stopped_by(&self) -> std::sync::MutexGuard<'_, HashSet<i64>> {
+        self.stopped_by
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
@@ -212,6 +223,7 @@ impl OwnerLink {
             .enable(self.kind, reference, &salt, self.clock.now())
             .await?;
         self.strangers().new_pairing();
+        self.stopped_by().clear();
         *self
             .connected
             .lock()

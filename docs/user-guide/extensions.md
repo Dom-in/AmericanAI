@@ -70,8 +70,57 @@ review checklist, handover note and research with citations.
   and who it is assigned to.
 
 A skill reaches an employee only when its package is installed and on, and both
-the company and the employee hold its grant. Installing and reviewing packages from
-other publishers is not available in this version.
+the company and the employee hold its grant.
+
+### Download a skill made by AmericanAI
+
+Some skills are not part of the app. You download the ones you want:
+
+1. Open **Marketplace > Skills** and choose **Download** on a skill. The app gets it
+   from this project's page on GitHub and checks that it is exactly the version in its
+   list. This needs an internet connection.
+2. Read the review and approve it. Nobody can use the skill yet.
+3. Choose who gets it: one employee, or everybody who works in a company now. This
+   also switches on both grants described below.
+
+A skill you have shows **Downloaded**. Its page lists who has it. There you can give it
+to more people (also to people hired later), take it away, or choose **Remove** to take
+it away from everybody and delete the download.
+
+**AmericasM Expert** used to be built in. If a company or employee of yours used it, they
+keep it, and you get a notification about the change. If the app cannot find its copy, the
+notification asks you to download the skill again.
+
+## Post project news to Discord
+
+**Marketplace > Apps > GitHub updates in Discord** posts short messages about your
+GitHub projects to one Discord channel. It only posts. It reads nothing from Discord and
+takes no orders from it.
+
+1. In Discord, open Server Settings, then Integrations, and make a webhook for the
+   channel. Copy its URL. ([Discord's guide](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks))
+2. In AmericanAI, press **Connect a channel** and paste the address.
+3. Choose repositories and what to post: pull requests opened or merged, checks
+   failed or fixed, releases, new issues. You can add work from one company: tasks
+   finished and things that need you.
+4. Press **Connect a channel**. It starts switched off. Press **Send a test**, look in
+   the channel, then switch **Posting** on.
+
+Good to know:
+
+- Treat the address like a password: anyone who has it can post to your channel. It
+  is kept in your computer's protected password store and is never shown again.
+- A private repository needs a separate yes, because everyone in the channel can
+  read the messages. If a public repository becomes private later, posting from it
+  stops until you say yes.
+- GitHub is checked every few minutes while AmericanAI is open. Only news from the
+  moment you switch it on is posted, gathered into as few messages as possible.
+- Quiet hours and the emergency stop hold posts back. News older than two days is
+  not posted.
+- If Discord gives no answer, the message is not sent again, so that nothing appears
+  twice. **Recent updates** marks it.
+- "Checks" are GitHub Actions runs. Runs from forks are left out.
+- Posts are written in English and never ping anyone.
 
 ## Grant to a company and an employee
 

@@ -123,14 +123,10 @@ p .link-btn {
     outline-color: Highlight;
   }
 }
-/* A heading that receives focus on a route change (skip link, routeFocus) is marked with an
-   underline in the accent, not a box around the title. */
+/* A page title takes the focus on a route change only so a screen reader says it. It cannot be
+   pressed, so it gets no mark: an underline there looks like a link. */
 h1[tabindex="-1"]:focus-visible {
   box-shadow: none;
-  text-decoration: underline;
-  text-decoration-color: var(--accent-line);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
 }
 
 ::selection {

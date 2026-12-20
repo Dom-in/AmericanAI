@@ -6,6 +6,8 @@
 //!
 //! - **Adding a built-in skill** switches it on for everyone (a global
 //!   assignment). Built-ins are first-party and already approved.
+//! - **Adding an official skill** downloads it and puts it in review
+//!   (`skill_official`). Adding it to a company or employee comes after that.
 //! - **Adding a source's package** fetches it, scans it and puts it in review.
 //!   Nothing is approved here: the owner approves it on the review screen.
 //! - **Sources** are added and removed by the owner. None is configured by
@@ -54,7 +56,7 @@ pub const SUGGESTED_SKILL_SOURCES: &[SuggestedSource] = &[SuggestedSource {
 pub enum MarketAdd {
     /// A built-in skill was switched on for everyone.
     Enabled { skill: String },
-    /// A source's package was fetched and waits for review.
+    /// An official skill or a source's package was fetched and waits for review.
     InReview { review: Box<Review> },
 }
 
@@ -202,8 +204,8 @@ impl AppCore {
         Ok(report)
     }
 
-    /// Add a card: switch a built-in skill on for everyone, or fetch a
-    /// source's package into review.
+    /// Add a card: switch a built-in skill on for everyone, or fetch an
+    /// official skill or a source's package into review.
     pub async fn skill_market_add(&self, actor: &Actor, key: &str) -> CoreResult<MarketAdd> {
         let market = self.skills.marketplace().await?;
         let item = market
@@ -220,6 +222,12 @@ impl AppCore {
                 self.skill_assign(actor, BUILTIN_PACKAGE_ID, &skill, AssignScope::Global, true)
                     .await?;
                 Ok(MarketAdd::Enabled { skill })
+            }
+            MarketOrigin::Official { .. } => {
+                let skill = item.skill.unwrap_or_default();
+                Ok(MarketAdd::InReview {
+                    review: Box::new(self.skill_official_download(actor, &skill).await?),
+                })
             }
             MarketOrigin::Source { source_id, .. } => {
                 let source = self.skills.source(source_id).await?;

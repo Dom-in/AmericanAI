@@ -613,6 +613,12 @@ pub fn remove_previous_state(applied: &AppliedRestore) -> BackupResult<()> {
     Ok(())
 }
 
+/// Whether `data_dir` still holds data a restore replaced (or one staged).
+/// When that cannot be read, the answer is yes.
+pub fn holds_replaced_data(data_dir: &Path) -> bool {
+    fs::exists(data_dir.join(INTERNAL_DIR_NAMES[0])).unwrap_or(true)
+}
+
 /// The last applied restore that has not been acknowledged yet.
 pub fn read_restore_result(db_path: &Path) -> BackupResult<Option<AppliedRestore>> {
     let path = result_file_path(db_path);

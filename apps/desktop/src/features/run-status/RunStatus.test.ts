@@ -1,12 +1,13 @@
 /** The closing line for every recorded reason (static markup, no DOM). */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import { KEEP_GOING_BLOCKS, RUN_REASONS, type RunStatusLine } from "@/lib/api-run-status";
+import { KEEP_GOING_BLOCKS, RUN_REASONS, runStatusKey, type RunStatusLine } from "@/lib/api-run-status";
 import { hasMessage } from "@/lib/i18n";
 import { toneOf } from "./logic";
-import { RunStatusView } from "./RunStatus";
+import { RunStatus, RunStatusView } from "./RunStatus";
 
 const LINE: RunStatusLine = {
   run_id: "run-1",
@@ -71,5 +72,30 @@ describe("RunStatusView", () => {
   it("raises an alarm only for what nobody chose", () => {
     expect(toneOf({ ...LINE, reason: "owner_pause" })).toBe("neutral");
     expect(toneOf({ ...LINE, reason: "step_limit" })).toBe("danger");
+  });
+});
+
+it("sends a question to where it is answered, without talking of an approval", () => {
+  const out = html({ phase: "waiting", reason: "approval", blocked_by: "approval", keep_going: null, approval_id: "question:q1" });
+  expect(out).toContain("Ada has a question for you");
+  expect(out).toContain('href="/questions"');
+  expect(out).not.toMatch(/approve|reject|\/reviews/i);
+  expect(html({ phase: "waiting", reason: "approval", blocked_by: "approval", keep_going: null, approval_id: "a1" })).toContain('href="/reviews"');
+});
+
+describe("RunStatus", () => {
+  const mounted = (line: Partial<RunStatusLine>, showFinished: boolean) => {
+    const client = new QueryClient();
+    client.setQueryData(runStatusKey({ runId: "run-1" }), { ...LINE, ...line });
+    const node = createElement(RunStatus, { runId: "run-1", showFinished });
+    return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, node)));
+  };
+
+  it("stays quiet about finished work where the screen says so already, never about the rest", () => {
+    const finished = { phase: "done", reason: "finished", keep_going: null } as const;
+    expect(mounted(finished, true)).toContain("Done.");
+    expect(mounted(finished, false)).toBe("");
+    expect(mounted({ phase: "done", reason: "in_review", keep_going: null }, false)).not.toBe("");
+    expect(mounted({}, false)).toContain("Keep going");
   });
 });

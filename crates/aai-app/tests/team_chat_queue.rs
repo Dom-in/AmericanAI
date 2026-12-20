@@ -1,0 +1,183 @@
+//! Messages the employee has not read: kept in order, changed or removed
+//! until they are read, and held by every kind of stop. Mock provider only.
+
+mod chat_world;
+
+use aai_app::team_chat::{ChatPage, MessageDelivery};
+use aai_comms::Page;
+use aai_core::CoreError;
+use aai_core::id::EmployeeId;
+use aai_gateway::MockStep;
+use aai_security::{Actor, AuditOutcome, AuditQuery};
+use chat_world::*;
+use serde_json::json;
+use std::sync::atomic::Ordering;
+
+/// A reply is being written, and two more messages wait for its next step.
+async fn writing(w: &World, ada: EmployeeId) -> [aai_comms::Message; 2] {
+    w.mock.push(call("fs_list", json!({"path": "."})));
+    w.shut.store(true, Ordering::SeqCst);
+    w.say(ada, "Look around").await;
+    w.model_called(0).await;
+    let one = w.say(ada, "First follow-up").await;
+    let two = w.say(ada, "Second follow-up").await;
+    w.until(ada, |p| p.queue.len() == 2 && in_run(p)).await;
+    [one, two]
+}
+
+fn in_run(p: &ChatPage) -> bool {
+    p.queue.iter().all(|q| q.state == MessageDelivery::NextStep)
+}
+
+#[tokio::test]
+async fn follow_ups_go_out_in_order_and_can_be_changed_until_read() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, two] = writing(&w, ada).await;
+    let bodies = |p: &ChatPage| -> Vec<String> { p.queue.iter().map(|q| q.body.clone()).collect() };
+    assert_eq!(
+        bodies(&w.page(ada).await),
+        ["First follow-up", "Second follow-up"]
+    );
+    let edited = w
+        .core
+        .team_chat_edit(&w.owner, ada, one.id, "  First, corrected ")
+        .await
+        .unwrap();
+    assert_eq!(edited.body, "First, corrected");
+    assert!(edited.edited_at.is_some());
+    assert_eq!(
+        bodies(&w.page(ada).await),
+        ["First, corrected", "Second follow-up"],
+        "it keeps its place"
+    );
+
+    w.open();
+    let page = w.until(ada, |p| p.messages.len() == 4).await;
+    assert!(page.queue.is_empty());
+    assert!(!w.model_saw("First follow-up"), "the old text was not read");
+    let last = w.mock.requests().pop().unwrap();
+    let text: String = last.messages.iter().map(|m| m.text() + "\n").collect();
+    let at = |s: &str| text.find(s).unwrap_or_else(|| panic!("{s} not in {text}"));
+    assert!(at("First, corrected") < at("Second follow-up"));
+    assert_eq!(w.runs().await, 1);
+
+    // Read: it stays as it was read.
+    for r in [
+        w.core
+            .team_chat_edit(&w.owner, ada, two.id, "Never mind")
+            .await
+            .map(|_| ()),
+        w.core.team_chat_remove(&w.owner, ada, two.id).await,
+    ] {
+        assert!(
+            matches!(&r, Err(CoreError::Conflict(m)) if m.contains("already read")),
+            "{r:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_removed_message_is_never_read_and_the_change_is_audited() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, _] = writing(&w, ada).await;
+    w.core
+        .team_chat_remove(&w.owner, ada, one.id)
+        .await
+        .unwrap();
+    let page = w.page(ada).await;
+    assert_eq!(page.queue.len(), 1);
+    assert!(page.messages.iter().all(|m| m.id != one.id));
+    w.open();
+    w.until(ada, |p| p.queue.is_empty()).await;
+    w.settle().await;
+    assert!(w.model_saw("Second follow-up") && !w.model_saw("First follow-up"));
+
+    let q = AuditQuery {
+        action: Some("employee.message".into()),
+        outcome: Some(AuditOutcome::Allowed),
+        ..Default::default()
+    };
+    let audit = w.core.security.audit().query(&q).await.unwrap().entries;
+    assert!(
+        audit
+            .iter()
+            .any(|a| a.details["change"] == "remove" && a.details["message_id"] == json!(one.id))
+    );
+}
+
+#[tokio::test]
+async fn both_stops_hold_the_queue_in_order_and_release_nothing() {
+    for emergency in [false, true] {
+        let w = world().await;
+        let ada = w.hire("Ada").await;
+        let [one, two] = writing(&w, ada).await;
+        if emergency {
+            w.core.set_emergency_stop(true).await.unwrap();
+        } else {
+            w.core.team_chat_stop(&w.owner, ada).await.unwrap();
+        }
+        w.open();
+        let held = |p: &ChatPage| p.queue.iter().all(|q| q.state == MessageDelivery::Held);
+        let page = w.until(ada, held).await;
+        let ids: Vec<_> = page.queue.iter().map(|q| q.message_id).collect();
+        assert_eq!(ids, [one.id, two.id]);
+        assert!(page.queue.iter().all(|q| q.reason.is_some()));
+        assert!(w.core.wait_for_idle(WAIT).await);
+        if emergency {
+            w.core.set_emergency_stop(false).await.unwrap();
+        }
+        w.settle().await;
+        assert!(held(&w.page(ada).await));
+        assert!(!w.model_saw("follow-up"), "nothing went out by itself");
+
+        // Changed while held, it stays held until the click.
+        w.core
+            .team_chat_edit(&w.owner, ada, two.id, "Second, later")
+            .await
+            .unwrap();
+        w.core
+            .team_chat_remove(&w.owner, ada, one.id)
+            .await
+            .unwrap();
+        w.settle().await;
+        assert!(held(&w.page(ada).await));
+        w.mock.push(MockStep::Text("All right.".into()));
+        assert_eq!(w.core.team_chat_send_held(&w.owner, ada).await.unwrap(), 1);
+        w.until(ada, |p| p.queue.is_empty()).await;
+        w.settle().await;
+        assert!(w.model_saw("Second, later") && !w.model_saw("First follow-up"));
+    }
+}
+
+#[tokio::test]
+async fn only_the_writer_changes_a_message() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let bo = w.hire("Bo").await;
+    let [one, _] = writing(&w, ada).await;
+    for actor in [Actor::System, Actor::Employee(ada)] {
+        let r = w.core.team_chat_edit(&actor, ada, one.id, "x").await;
+        assert!(r.is_err(), "{actor:?}");
+        assert!(w.core.team_chat_remove(&actor, ada, one.id).await.is_err());
+    }
+    let elsewhere = w.core.team_chat_remove(&w.owner, bo, one.id).await;
+    assert!(elsewhere.is_err(), "not in the conversation with Bo");
+    w.open();
+    w.until(ada, |p| p.queue.is_empty()).await;
+    // Nor can an employee's own words be changed.
+    let page = w.until(ada, |p| p.messages.len() == 4).await;
+    let answer = page.messages.last().unwrap().id;
+    let r = w
+        .core
+        .team_chat_edit(&w.owner, ada, answer, "I agree")
+        .await;
+    assert!(r.is_err());
+    let again = w
+        .core
+        .team_chat_page(&w.owner, ada, Page::default())
+        .await
+        .unwrap();
+    assert_eq!(again.messages, page.messages);
+}

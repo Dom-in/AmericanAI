@@ -31,7 +31,7 @@ export default {
   parameters: "Parametrar",
   quantisation: "Kvantisering",
   context: "Kontext",
-  capabilities: "Förmågor",
+  capabilities: "Vad den kan",
   lastVerified: "Senast verifierad",
   noLongerListed: "listas inte längre av servern",
   notReported: "inte rapporterad",

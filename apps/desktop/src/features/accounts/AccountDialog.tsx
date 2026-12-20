@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Info, Lock, Search } from "lucide-react";
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Dialog } from "@/components/Dialog";
 import { ProviderMark } from "@/components/domain";
 import { Button, Field, cx } from "@/components/ui";
@@ -21,7 +21,11 @@ interface Props {
   models: readonly ModelEntry[];
   onClose: () => void;
   onAdded: (account: ProviderAccount) => void;
+  /** Signing in with an own account, offered beside the services until one is chosen. */
+  signIn?: ReactNode;
 }
+
+const CHATGPT_PLAN = "chat_gpt_plan";
 
 interface FormState {
   displayName: string;
@@ -47,7 +51,7 @@ export function validateAccountForm(form: FormState, descriptor: ProviderDescrip
   return errors;
 }
 
-export function AccountDialog({ catalog, account, models, onClose, onAdded }: Props) {
+export function AccountDialog({ catalog, account, models, onClose, onAdded, signIn }: Props) {
   const editing = account;
   const [kind, setKind] = useState<ProviderKind | null>(editing?.provider ?? null);
   const [filter, setFilter] = useState("");
@@ -121,7 +125,8 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
     setForm((f) => ({ ...f, displayName: f.displayName || d.name.replace(/\s*\(.*\)$/, ""), baseUrl: "" }));
   };
 
-  const visible = catalog.filter((d) => `${d.name} ${d.notes}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  // A ChatGPT plan has no key and no address: it is connected by signing in, never from this list.
+  const visible = catalog.filter((d) => d.kind !== CHATGPT_PLAN && `${d.name} ${d.notes}`.toLowerCase().includes(filter.trim().toLowerCase()));
   const groups: { label: string; items: ProviderDescriptor[] }[] = [
     { label: tt("accounts.group.cloud"), items: visible.filter((d) => !d.local && d.kind !== "custom") },
     { label: tt("accounts.group.local"), items: visible.filter((d) => d.local && d.kind !== "mock") },
@@ -146,7 +151,7 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
   const formId = "account-form";
   // With no default address the owner must give one, so it is asked up front.
   const needsAddress = descriptor !== null && descriptor.protocol !== "mock" && !descriptor.default_base_url;
-  const addressField = descriptor && (
+  const addressField = descriptor && descriptor.kind !== CHATGPT_PLAN && (
     <Field
       label={tt("accounts.baseUrl")}
       optional={!!descriptor.default_base_url}
@@ -324,6 +329,7 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
           <div className="provider-empty">
             <p className="muted">{tt("accounts.chooseOnLeft")}</p>
             <p className="faint">{tt("accounts.keyNeedNote")}</p>
+            {signIn}
           </div>
         )}
       </div>

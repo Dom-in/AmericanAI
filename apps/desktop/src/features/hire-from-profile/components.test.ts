@@ -76,6 +76,15 @@ describe("HireFlow", () => {
     expect(html).toContain("The department&#x27;s head");
   });
 
+  it("offers an unrated model with one plain sentence when only the rating is missing", () => {
+    const tiny = { ...MODELS[2]!, eligible: false, unrated_choice: true, reason: "backend wording" };
+    const html = flow({ initial: { profileId: QA.id, departmentId: null, step: "details" }, initialModels: [tiny] });
+    expect(html.match(/<input[^>]*value="ollama\/tiny@acc-local"[^>]*>/)?.[0]).not.toContain("disabled");
+    expect(html).toContain("Not rated yet, so we can&#x27;t say how good it is for this job.");
+    expect(html).not.toContain("Not available:");
+    expect(html).not.toContain("backend wording");
+  });
+
   it("asks for the purpose on confirmation of an analysis job", () => {
     const html = flow({ initial: { profileId: REVERSE_ENGINEER.id, departmentId: null, step: "confirm", preferredModels: ["big"] }, initialModels: MODELS });
     expect(html).toContain("State the purpose of this work");

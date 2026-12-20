@@ -11,7 +11,8 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
 use aai_app::jobs::{
-    HireDecision, HireModelOption, HireOutcome, HirePreview, ProfileHire, SuggestedHire,
+    DraftRequest, DraftedJob, HireDecision, HireModelOption, HireOutcome, HirePreview, ProfileHire,
+    SuggestedHire,
 };
 use aai_core::id::{CompanyId, DepartmentId, TaskId};
 use aai_jobs::{AnalysisAuthorisation, AnalysisPurpose, JobProfile, JobSpec, PolicyFlag};
@@ -183,6 +184,14 @@ pub async fn job_known_tools(_state: State<'_, AppState>) -> ApiResult<KnownTool
     })
 }
 
+/// A job draft from the owner's description. Saves nothing and hires nobody;
+/// a model is asked only when the owner picked one (aai-app jobs/describe.rs).
+#[tauri::command]
+pub async fn job_draft(state: State<'_, AppState>, request: DraftRequest) -> ApiResult<DraftedJob> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.job_draft(&actor, &request).await?)
+}
+
 /// Every connected model, with whether a hire from the profile may run on it.
 #[tauri::command]
 pub async fn job_hire_models(
@@ -232,7 +241,8 @@ pub async fn job_hire_proposals_list(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<SuggestedHire>> {
-    Ok(state.core.job_hire_proposals(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.job_hire_proposals(&actor, company_id).await?)
 }
 
 #[tauri::command]

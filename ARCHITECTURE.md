@@ -42,7 +42,7 @@ commands answer "not connected yet"), **Built, not wired** (has tests;
 | `aai-storage` | Foundation | SQLite pool (WAL, sqlx), embedded migrations, event log, settings | In the app | [STORAGE.md](docs/architecture/STORAGE.md) |
 | `aai-gateway` | Foundation | Provider-neutral model API, 45 provider kinds with per-provider profiles, accounts, OS key store, registry, usage, health | In the app | [MODEL_GATEWAY.md](docs/architecture/MODEL_GATEWAY.md) |
 | `aai-security` | Foundation | `Actor` and human checks, local users and roles, authorisation, hash-chained audit trail, standing approvals (grants) | In the app (approvals, audit); grants not wired | [SECURITY_MODEL.md](docs/architecture/SECURITY_MODEL.md) |
-| `aai-oauth` | Foundation | Browser sign-in building blocks: PKCE, state, a one-shot 127.0.0.1 return address, the system browser | Wired (ChatGPT sign-in) | [lib.rs](crates/aai-oauth/src/lib.rs) |
+| `aai-oauth` | Foundation | Browser sign-in building blocks: PKCE, state, a one-shot 127.0.0.1 return address, the system browser | Wired (ChatGPT and MCP sign-in) | [lib.rs](crates/aai-oauth/src/lib.rs) |
 | `aai-tools` | Domain | Tool registry, permission and approval gatekeeper, workspace path check, file, shell, HTTP and toolchain tools | In the app (employee runs) | [docs/agents/TOOLS.md](docs/agents/TOOLS.md) |
 | `aai-router` | Domain | Account and model selection with explanations, retry, fallback chains, context fitting, stats, policies | In the app (chat and runs); fallback chains not wired | [ROUTER.md](docs/architecture/ROUTER.md) |
 | `aai-tasks` | Domain | Projects, tasks, dependency graph, evidence-gated completion, scheduler, board, milestones, history, time, pause, search | In the app | [TASKS.md](docs/architecture/TASKS.md) |

@@ -17,6 +17,7 @@ import { t, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useOpenUsage } from "./ChatGptPlanNote";
 import { chatgptKey, useChatGptAccounts } from "./useChatGptAccounts";
+import "@/features/external-agents/vendor-sign-in.css";
 import "./chatgpt-sign-in.css";
 
 export interface ChatGptSignInProps {

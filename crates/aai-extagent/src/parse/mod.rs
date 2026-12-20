@@ -4,6 +4,7 @@
 //! tool results it saw in the repository. Nothing here is ever executed, and
 //! [`fence_for_model`] is the only way the text should reach another model.
 
+mod acp;
 mod claude;
 mod gemini;
 mod generic;
@@ -34,7 +35,26 @@ pub struct Usage {
     /// These figures already include every earlier usage event of the run.
     #[serde(default)]
     pub running_total: bool,
+    /// `cost_usd` is Claude Code's running total for the whole run.
+    #[serde(default)]
+    pub cost_running_total: bool,
+    /// The same tokens per model, when the CLI reported them that way.
+    #[serde(default)]
+    pub models: Vec<ModelTokens>,
 }
+
+/// Tokens one model used in a run, as the CLI reported them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelTokens {
+    pub model: String,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>,
+}
+
+/// Most models kept for one run.
+pub(crate) const MAX_MODELS: usize = 50;
 
 impl Usage {
     fn is_zero(&self) -> bool {
@@ -127,6 +147,7 @@ pub fn parse_output(format: OutputFormat, stdout: &str) -> Vec<AgentEvent> {
             gemini::synthesise_final(&mut events);
             events
         }
+        OutputFormat::AgentClientProtocol => acp::parse(stdout),
     }
 }
 
@@ -200,7 +221,10 @@ pub fn total_usage(events: &[AgentEvent]) -> Option<Usage> {
         if let AgentEvent::Usage(u) = e {
             if u.running_total {
                 if total.is_none() || !u.is_zero() {
-                    total = Some(u.clone());
+                    let before = total.take().and_then(|t| t.cost_usd);
+                    let mut now = u.clone();
+                    now.cost_usd = now.cost_usd.or(before);
+                    total = Some(now);
                 }
                 continue;
             }
@@ -213,7 +237,11 @@ pub fn total_usage(events: &[AgentEvent]) -> Option<Usage> {
                 t.model = u.model.clone();
             }
             if let Some(c) = u.cost_usd {
-                t.cost_usd = Some(t.cost_usd.unwrap_or(0.0) + c);
+                t.cost_usd = Some(if u.cost_running_total {
+                    c
+                } else {
+                    t.cost_usd.unwrap_or(0.0) + c
+                });
             }
         }
     }

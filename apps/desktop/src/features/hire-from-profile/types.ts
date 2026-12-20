@@ -151,8 +151,11 @@ export const RE_TOOLS: readonly string[] = ["re.analyze"];
  */
 export const RE_TOOL_IDS: readonly string[] = ["re.identify", "re.headers", "re.strings", "re.hexdump", "re.entropy", "re.diff", "re.archive_list", "re.tools_detect"];
 
+/** `aai_jobs::tools::researchkit::ALL`: the research notebook. */
+export const RESEARCH_TOOLS: readonly string[] = ["research.notebook"];
+
 /** `aai_jobs::tools::known_tools()`: every tool id a profile may name. */
-export const KNOWN_TOOLS: readonly string[] = [...STANDARD_TOOLS, ...RE_TOOLS];
+export const KNOWN_TOOLS: readonly string[] = [...STANDARD_TOOLS, ...RE_TOOLS, ...RESEARCH_TOOLS];
 
 /** Limits from `aai_jobs::profile` and `aai_jobs::authorisation`. */
 export const LIMITS = {
@@ -205,6 +208,8 @@ export interface EligibleModel {
   vision: boolean;
   local: boolean;
   eligible: boolean;
+  /** Not eligible only because nobody has rated it yet: the person hiring may choose it, told so (`accept_unrated`). */
+  unrated_choice: boolean;
   /** Plain-language reason when not eligible. */
   reason: string | null;
 }
@@ -236,6 +241,8 @@ export interface HireRequest {
   model: ModelRef;
   /** Required when the profile has `requires_authorisation`. */
   stated_purpose: StatedPurpose | null;
+  /** The person was told that `model` is not rated yet and chose it anyway. */
+  accept_unrated: boolean;
 }
 
 /** Result of a hire, after `Recruiter::evaluate` / `execute` (aai-org `RecruitmentDecision`). */

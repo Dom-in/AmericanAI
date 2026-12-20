@@ -24,4 +24,9 @@ export default {
   wallTime: "Загальний час",
   apiPrice: "За прейскурантом API",
   apiEstimate: "приблизно {amount} за прейскурантом API, а не сума, яку з вас стягнули",
+  ownEstimate: "Власна оцінка Claude Code",
+  ownEstimateValue: "приблизно {amount}; це оцінка, а не рахунок",
+  ownEstimateNote: "Claude Code обчислює це самостійно. За підпискою плата за кожен запуск не стягується.",
+  ownEstimateShort: "приблизно {amount}, власна оцінка Claude Code, а не рахунок",
+  perModel: "Токени за моделями",
 };

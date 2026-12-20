@@ -40,6 +40,12 @@ pub struct Inner {
     pub checks: Vec<Value>,
     pub reviews: Vec<Value>,
     pub comments: Vec<Value>,
+    /// Answer check runs like GitHub does for a fine-grained token.
+    pub checks_forbidden: bool,
+    pub statuses: Vec<Value>,
+    pub statuses_forbidden: bool,
+    /// The reason given instead of a missing right.
+    pub refusal: Option<&'static str>,
     /// `GET /users/{login}`: lower-case login to id.
     pub users: HashMap<String, i64>,
     /// Serve whole logs even when a Range is asked for.
@@ -187,7 +193,34 @@ async fn runs(State(s): State<Fake>, req: Request) -> Response {
     )
 }
 
+fn refused(s: &Fake) -> Response {
+    let reason = s
+        .lock()
+        .refusal
+        .unwrap_or("Resource not accessible by personal access token");
+    (
+        StatusCode::FORBIDDEN,
+        axum::Json(json!({"message": reason})),
+    )
+        .into_response()
+}
+
+async fn statuses(State(s): State<Fake>, req: Request) -> Response {
+    if s.lock().statuses_forbidden {
+        return refused(&s);
+    }
+    let tag = match gate(&s, &req, true) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let st = s.lock();
+    json_with_etag(tag, json!({"state": "pending", "statuses": st.statuses}))
+}
+
 async fn checks(State(s): State<Fake>, req: Request) -> Response {
+    if s.lock().checks_forbidden {
+        return refused(&s);
+    }
     let tag = match gate(&s, &req, true) {
         Ok(t) => t,
         Err(r) => return r,
@@ -313,6 +346,7 @@ pub async fn fake_github() -> Fake {
         .route("/repos/{o}/{r}/actions/runs/{id}/jobs", get(jobs))
         .route("/repos/{o}/{r}/actions/jobs/{id}/logs", get(job_logs))
         .route("/repos/{o}/{r}/commits/{sha}/check-runs", get(checks))
+        .route("/repos/{o}/{r}/commits/{sha}/status", get(statuses))
         .route("/blob/{id}", get(blob))
         .route("/users/{login}", get(user))
         .with_state(fake.clone());

@@ -11,6 +11,7 @@ import type { MarketItem, Marketplace } from "./api";
 import { byCategory, featuredItems, filterItems, provenanceOf, widens } from "./logic";
 import { SkillDetailView } from "./SkillDetail";
 import { SkillsListView } from "./SkillsList";
+import { PlacementList } from "./WhoHasIt";
 import { tab } from "./tab";
 
 function text(el: ReactElement): string {
@@ -71,6 +72,16 @@ function listed(id: string, over: Partial<MarketItem> = {}): MarketItem {
   });
 }
 
+/** An official skill that is downloaded on request. */
+function official(skill: string, over: Partial<MarketItem> = {}): MarketItem {
+  return builtin(skill, {
+    key: `official:${skill}`,
+    package_id: `americanai.market.${skill}`,
+    origin: { kind: "official", url: `https://github.com/Dom-in/AmericanAI/tree/abc/marketplace/skills/${skill}` },
+    ...over,
+  });
+}
+
 function market(items: MarketItem[]): Marketplace {
   const builtins = items.filter((i) => i.origin.kind === "built_in");
   return {
@@ -113,13 +124,13 @@ describe("Skills tab helpers", () => {
 });
 
 describe("Skills tab", () => {
-  it("shows the Essentials pack and featured built-ins, then categories", () => {
+  it("shows the Essentials pack and featured built-ins, then the others", () => {
     const out = text(createElement(SkillsListView, { market: market([builtin("meeting-actions", { featured: true }), builtin("release-notes", { category: "documents", requires_apps: ["github"] })]), query: "", category: null }));
     expect(out).toContain("Featured");
     expect(out).toContain("AmericanAI Essentials");
     expect(out).toContain("Add all");
-    expect(out).toContain("Productivity");
-    expect(out).toContain("Documents");
+    expect(out.indexOf("More skills")).toBeGreaterThan(out.indexOf("Featured"));
+    expect(out.indexOf("More skills")).toBeLessThan(out.indexOf("Needs the GitHub app"));
     expect(out).toContain("Needs the GitHub app");
     expect(out).toContain("by AmericanAI");
     expect(out).toContain("Official");
@@ -175,5 +186,50 @@ describe("Skills tab", () => {
     expect(out).toContain("meeting actions");
     expect(out).toContain("runbook");
     expect(out).toContain("How it works");
+  });
+});
+
+describe("official downloads", () => {
+  const list = (item: MarketItem) => text(createElement(SkillsListView, { market: market([item]), query: "", category: null }));
+  const page = (item: MarketItem) => text(createElement(SkillDetailView, { market: market([item]), itemId: item.key }));
+
+  it("are offered for download, marked official and not called built in", () => {
+    const item = official("cold-email", { category: "marketing-sales", network_hosts: ["example.com"] });
+    expect(provenanceOf(item)).toBe("official");
+    expect(provenanceOf({ ...item, origin: { kind: "source", source_id: "s", name: "x", location: "y" } })).toBe("unverified");
+    const out = list(item);
+    expect(filterItems([item], "", "marketing-sales")).toEqual([item]);
+    expect(out).toContain("Download");
+    expect(out).not.toContain("Downloaded");
+    expect(out).not.toContain("AmericanAI Essentials");
+    const detail = page(item);
+    expect(detail).toContain("It is not part of the app");
+    expect(detail).toContain("Files on GitHub");
+    expect(detail).toContain("Websites it expects to use");
+    expect(detail).not.toContain("built into AmericanAI");
+    expect(detail).not.toContain("Who has it");
+  });
+
+  it("once downloaded, can be given to someone, updated and removed", () => {
+    const item = official("cold-email", { state: { state: "added" } });
+    expect(list(item)).toContain("Downloaded");
+    expect(list(item)).toContain("Add to…");
+    const detail = page(item);
+    expect(detail).toContain("Who has it");
+    expect(detail).toContain("Remove");
+    const newer = { ...item, update: { version: "1.1.0", permissions_added: none, hosts_added: [] } };
+    expect(list(newer)).toContain("Update 1.1.0");
+    expect(page(newer)).toContain("Who has it");
+  });
+
+  it("the list of who has it names people and those still without", () => {
+    const render = (placements: Parameters<typeof PlacementList>[0]["placements"]) =>
+      text(createElement(PlacementList, { name: "Cold email", placements, busy: false, onTake: () => {}, onAddRest: () => {} }));
+    expect(render([])).toContain("Nobody yet");
+    const some = { company_id: "c", company_name: "Acme", whole_company: true, employees: [{ id: "e", name: "Ada" }], total_employees: 2 };
+    expect(render([some])).toContain("1 of 2 employees");
+    expect(render([some])).toContain("Ada");
+    expect(render([some])).toContain("Add for new employees");
+    expect(render([{ ...some, whole_company: false }])).not.toContain("Add for new employees");
   });
 });

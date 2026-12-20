@@ -3,19 +3,33 @@ import type { AppAccess, AppCard, AppCategory, AppConnectionView, AppEntry, AppT
 import type { Tone } from "@/components/ui";
 import { matchesQuery } from "../registry";
 
-export const APP_CATEGORIES: readonly AppCategory[] = ["productivity", "documents", "design", "research", "data", "automation", "coding", "communication", "other"];
+export const APP_CATEGORIES: readonly AppCategory[] = ["productivity", "documents", "design", "research", "data", "automation", "coding", "hosting", "communication", "customers", "marketing", "finance", "other"];
+
+/** An app whose name was typed comes before apps that only mention the word. */
+function nameRank(name: string, query: string): number {
+  const q = query.trim().toLowerCase();
+  const n = name.toLowerCase();
+  if (!q || n === q) return 0;
+  if (n.startsWith(q)) return 1;
+  return n.includes(q) ? 2 : 3;
+}
 
 export function filterApps(cards: readonly AppCard[], query: string, category: string | null): AppCard[] {
   return cards
     .filter((c) => !category || c.app.category === category)
     .filter((c) => matchesQuery(query, c.app.name, c.app.publisher, c.app.summary, c.app.description, ...c.app.capabilities.map((k) => k.group)))
-    .sort((a, b) => a.app.name.localeCompare(b.app.name));
+    .sort((a, b) => nameRank(a.app.name, query) - nameRank(b.app.name, query) || Number(notReady(a)) - Number(notReady(b)) || a.app.name.localeCompare(b.app.name));
 }
 
 /** The featured row: entries flagged in the curated data, only when nothing is being searched. */
 export function featuredApps(cards: readonly AppCard[], query: string, category: string | null): AppCard[] {
   if (query.trim() || category) return [];
   return cards.filter((c) => c.app.featured).sort((a, b) => a.app.name.localeCompare(b.app.name));
+}
+
+/** Listed, but this version cannot connect it. */
+export function notReady(card: AppCard): boolean {
+  return card.support === "oauth_not_supported" && !card.connection;
 }
 
 /** "local" (a program on this computer), "remote" (hosted by the publisher) or "builtin". */

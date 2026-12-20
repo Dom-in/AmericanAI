@@ -5,6 +5,7 @@ import { Monogram, Wordmark } from "@/components/Logo";
 import { Button, Field } from "@/components/ui";
 import { sessionApi, type SessionState } from "@/lib/api-session";
 import { copyText } from "@/lib/clipboard";
+import { StopNotSaved } from "@/features/emergency-stop/StopNotSaved";
 import { useEmergencyStop, useSetEmergencyStop } from "@/lib/queries";
 import { newPassphraseProblem } from "@/lib/session";
 import { t, useT } from "@/lib/i18n";
@@ -160,7 +161,10 @@ function StopControl() {
     return (
       <p className="note note-warn">
         <OctagonX size={13} aria-hidden />
-        <span>{t("app.stopEngagedSignIn")}</span>
+        <span>
+          {t("app.stopEngagedSignIn")}
+          <StopNotSaved state={stop.data} />
+        </span>
       </p>
     );
   }

@@ -9,6 +9,7 @@ import { UpdateBanner } from "@/features/updates/UpdateBanner";
 import { prereqApi } from "@/lib/api-prereqs";
 import { Button } from "@/components/ui";
 import { focusProgrammatically } from "@/lib/focusReturn";
+import { StopNotSaved } from "@/features/emergency-stop/StopNotSaved";
 import { useEmergencyStop, usePreferenceState, useSetEmergencyStop } from "@/lib/queries";
 import { useAppActions } from "./actions";
 import { AuditBanner } from "./AuditBanner";
@@ -21,7 +22,6 @@ import { useChords, useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
-import { TitleBarSlotContext } from "./titleBarSlot";
 import { useT } from "@/lib/i18n";
 
 /** Moves focus to the page heading (or the main region) without changing the URL hash. */
@@ -41,7 +41,6 @@ export function AppShell() {
   const setStop = useSetEmergencyStop();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [confirmResume, setConfirmResume] = useState(false);
-  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   useIdleLock();
   useRouteFocus("main");
@@ -58,7 +57,7 @@ export function AppShell() {
       { combo: "Ctrl+K", description: t("app.cmdPalette"), run: () => setPaletteOpen((o) => !o) },
       { combo: "Ctrl+/", description: t("app.shortcutsTitle"), run: () => setSheetOpen((o) => !o) },
       { combo: "Shift+?", description: t("app.shortcutsTitle"), run: () => setSheetOpen(true) },
-      { combo: "Ctrl+N", description: t("app.newConversation"), run: () => void actions.newConversation() },
+      { combo: "Ctrl+N", description: t("app.newConversation"), run: actions.writeToSomeone },
       { combo: "Ctrl+B", description: t("app.toggleSectionList"), run: toggleSidebar },
       { combo: "Ctrl+,", description: t("app.settings"), run: () => navigate("/settings") },
       { combo: "Ctrl+Shift+E", description: t("app.emergencyStop"), run: engageStop, inDialogs: true },
@@ -75,7 +74,6 @@ export function AppShell() {
       </a>
       <TitleBar
         onOpenPalette={() => setPaletteOpen(true)}
-        slotRef={setTitleSlot}
         stopState={stop.data}
         stopPending={setStop.isPending}
         onEngageStop={engageStop}
@@ -96,6 +94,7 @@ export function AppShell() {
               <OctagonX size={16} aria-hidden />
               <div>
                 <strong>{t("app.stopEngaged")}</strong> {t("app.stopEngagedDetail")}
+                <StopNotSaved state={stop.data} />
               </div>
               <Button size="sm" onClick={requestResume}>
                 {t("app.releaseStop")}
@@ -105,9 +104,7 @@ export function AppShell() {
           <AuditBanner />
           <UpdateBanner />
           <div className="app-content">
-            <TitleBarSlotContext value={titleSlot}>
-              <Outlet />
-            </TitleBarSlotContext>
+            <Outlet />
           </div>
         </main>
       </div>
