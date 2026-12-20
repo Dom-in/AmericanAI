@@ -273,7 +273,12 @@ async fn finished_tasks_are_not_listed() {
 async fn only_an_owner_lets_more_be_spent() {
     let (f, authority) = Fixture::locked().await;
     let manager = f
-        .person(&authority, "Mia", Role::Manager, CompanyScope::All)
+        .person(
+            &authority,
+            "Mia",
+            Role::Manager,
+            CompanyScope::only([f.company]),
+        )
         .await;
     let usd = |c| Some(Money::usd_cents(c).unwrap());
     let denied = |r: Result<_, BudgetError>| matches!(r, Err(BudgetError::PermissionDenied(_)));
