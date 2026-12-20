@@ -408,3 +408,52 @@ async fn a_tool_can_be_made_to_wait_for_the_owner() {
         Err(CoreError::PermissionDenied(_))
     ));
 }
+
+/// The permission to work through an agent app on this PC is given from the
+/// same screens: the company first, then the employee, and taken back there.
+#[tokio::test]
+async fn agent_apps_are_allowed_like_any_other_grant() {
+    let (core, owner, _dir) = world().await;
+    let company = company(&core).await;
+    let ada = core
+        .org
+        .hire(NewEmployee::new(
+            company,
+            "Ada",
+            "Writer",
+            RoleKind::Specialist,
+        ))
+        .await
+        .unwrap()
+        .id;
+    let apps = aai_extagent::PERM_EXTERNAL_AGENT;
+    let row = async || {
+        let grants = core.extension_grants(company, Some(ada)).await.unwrap();
+        grants.into_iter().find(|g| g.tool == apps).unwrap()
+    };
+    let before = row().await;
+    assert_eq!(before.kind, ExtensionKind::AgentApps);
+    assert!(before.known && !before.company_allows);
+    assert_eq!(before.employee_has, Some(false));
+
+    // Not before the company allows it, and never by anyone but a person.
+    let set = async |who: &aai_security::Actor, employee, on| {
+        core.extension_grant_set(who, company, employee, apps, on)
+            .await
+    };
+    assert!(set(&owner, Some(ada), true).await.is_err());
+    assert!(
+        set(&aai_security::Actor::System, None, true)
+            .await
+            .is_err()
+    );
+    set(&owner, None, true).await.unwrap();
+    set(&owner, Some(ada), true).await.unwrap();
+    let held = core.org.effective_tools(ada).await.unwrap();
+    assert!(held.iter().any(|t| t == apps));
+
+    set(&owner, Some(ada), false).await.unwrap();
+    assert_eq!(row().await.employee_has, Some(false));
+    let held = core.org.effective_tools(ada).await.unwrap();
+    assert!(!held.iter().any(|t| t == apps));
+}

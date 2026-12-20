@@ -13,8 +13,11 @@ import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
 import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { DeliveryNote, DraftBubble, EndedSilently, HeldNotice } from "./Answers";
+import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
 import { FirstJobs } from "@/features/first-run/FirstJobs";
 import { clearStarter, starterFor } from "@/lib/starter";
+import { RunStatus } from "@/features/run-status/RunStatus";
+import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
 import { FollowUps } from "./FollowUps";
@@ -58,6 +61,11 @@ export function Conversation({ person: p, people }: { person: Person; people: re
     const ended = withoutPlainAnswers(profile.data?.recent_runs ?? [], replies).filter((r) => runFinished(r.status) && r.id !== p.activity.run_id);
     return withRuns(threadItems(messages, opened.current ?? null), pages.isSuccess ? ended : [], older);
   }, [messages, replies, profile.data, p.activity.run_id, pages.isSuccess, older]);
+
+  // One line says why work stands still: the question about money, or else what is recorded about the work.
+  const taskId = p.activity.task_id ?? profile.data?.recent_runs[0]?.task_id ?? null;
+  const asksAboutMoney = useSpendCheckIns([p.companyId]).some((c) => c.task === taskId);
+  const showStatus = !p.retired && !held && !silent && !asksAboutMoney && p.activity.presence !== "working" && p.activity.presence !== "waiting_for_you";
 
   const last = messages[messages.length - 1];
   const scroll = useThreadScroll(messages[0]?.id, `${last?.id}:${outgoing.length}:${p.activity.presence}`);
@@ -202,7 +210,9 @@ export function Conversation({ person: p, people }: { person: Person; people: re
           {held && !p.retired && <HeldNotice key={held.needs} employeeId={p.employee_id} name={p.name} held={held} />}
           {silent && <EndedSilently name={p.name} reply={silent} />}
           {answering?.path === "cli" && <DraftBubble key={answering.id} employeeId={p.employee_id} reply={answering} fresh={pages.isFetchedAfterMount} />}
-          <LiveWork person={p} detail={live.data} />
+          <LiveWork person={p} detail={live.data} explained={asksAboutMoney || (showStatus && p.activity.run_id !== null)} />
+          {showStatus && <RunStatus employeeId={p.employee_id} showWorking={false} showFinished={false} />}
+          {taskId && !p.retired && <SpendCheckIns companyId={p.companyId} taskId={taskId} />}
         </div>
       </div>
 
@@ -233,6 +243,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
           onStop={working && (runId || answering) ? () => halt.mutate(runId) : null}
           stopping={halt.isPending}
         />
+        {!p.retired && <EmployeePlanNote employeeId={p.employee_id} profile={profile.data} />}
       </div>
     </div>
   );

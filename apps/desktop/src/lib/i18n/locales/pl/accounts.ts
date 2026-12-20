@@ -13,7 +13,7 @@ export default {
   noneTitle: "Brak połączonych kont",
   useMock: "Użyj dostawcy testowego offline",
   noneBody: "Połącz dostawcę kluczem API albo serwer modeli na tym komputerze. Klucze API są przechowywane w magazynie poświadczeń systemu operacyjnego i po zapisaniu nigdy nie są ponownie wyświetlane.",
-  subscriptionNote: "Subskrypcja czatu dla konsumentów (Claude.ai, ChatGPT) to nie dostęp do API. Dostawcy wydają klucze API osobno; notatka przy każdym dostawcy w oknie dodawania mówi, gdzie.",
+  subscriptionNote: "Logowanie przez Claude lub ChatGPT korzysta z Twojego planu i jego limitów. Klucz API to co innego: usługa rozlicza go za użycie.",
   nAccounts: {"one": "{count} konto", "few": "{count} konta", "many": "{count} kont", "other": "{count} konta"},
   tableLabel: "Konta {name}",
   "col.account": "Konto",

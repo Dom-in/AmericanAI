@@ -36,6 +36,8 @@ export default {
   cancelFailed: "Det gick inte att avbryta inloggningen i {app}",
   defaultNew: "Nya medarbetare använder den",
   defaultHint: "De medarbetare du redan har påverkas inte.",
+  employeesNote: "Dina medarbetare använder inte det här kontot än.",
+  employeesChoose: "Välj vem som får använda det",
   defaultFailed: "Det gick inte att ändra vad nya medarbetare använder",
   apiTitle: "Använd en API-nyckel från {vendor} i stället",
   apiNote: "Betalas per användning till {vendor}, separat från alla planer.",

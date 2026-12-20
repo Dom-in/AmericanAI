@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApplySelect, EmptyState, ErrorState, Panel, Skeleton, Status, Switch } from "@/components/ui";
+import { ApplySelect, Button, EmptyState, ErrorState, Panel, Skeleton, Status, Switch } from "@/components/ui";
 import type { EmployeeRow } from "@/lib/api";
+import { AGENT_APPS, extensionsApi } from "@/lib/api-extensions";
 import { extAgentsApi, type ExtAgentRepo, type ExtAgentView } from "@/lib/api-ext-agents";
 import { useCurrentCompany } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
@@ -31,7 +32,7 @@ function RepoRow({ companyId, repo }: { companyId: string; repo: ExtAgentRepo })
   );
 }
 
-function StaffRow({ row, agents }: { row: EmployeeRow; agents: ExtAgentView[] }) {
+function StaffRow({ row, agents, companyAllows }: { row: EmployeeRow; agents: ExtAgentView[]; companyAllows: boolean }) {
   const client = useQueryClient();
   const id = row.employee.id;
   const key = [...queryKeys.extAgents, "staffing", id];
@@ -42,6 +43,18 @@ function StaffRow({ row, agents }: { row: EmployeeRow; agents: ExtAgentView[] })
     onError: (e: Error) => toast("error", t("externalAgents.staffFailed", { name: row.employee.name }), e.message),
   });
   const value = current.data ?? ENGINE;
+  const allowed = companyAllows && row.employee.profile.tool_permissions.includes(AGENT_APPS);
+  const allow = useMutation({
+    // The company first: the app refuses a person what their company does not allow.
+    mutationFn: async () => {
+      if (!companyAllows) await extensionsApi.setGrant(row.employee.company_id, null, AGENT_APPS, true);
+      await extensionsApi.setGrant(row.employee.company_id, id, AGENT_APPS, true);
+    },
+    onError: (e: Error) => toast("error", t("extensions.grantFailed"), e.message),
+    onSettled: () => {
+      for (const queryKey of [queryKeys.org, queryKeys.extensions, queryKeys.extAgents]) void client.invalidateQueries({ queryKey });
+    },
+  });
   return (
     <li className="ext-agent">
       <div className="ext-agent-head">
@@ -56,6 +69,14 @@ function StaffRow({ row, agents }: { row: EmployeeRow; agents: ExtAgentView[] })
           </option>
         ))}
       </ApplySelect>
+      {value !== ENGINE && !allowed && (
+        <div className="ext-agent-allow">
+          <p className="ext-agent-note">{t(companyAllows ? "externalAgents.notYetAllowed" : "externalAgents.notYetAllowedCompany", { name: row.employee.name })}</p>
+          <Button size="sm" variant="primary" onClick={() => allow.mutate()} busy={allow.isPending}>
+            {t("externalAgents.allow", { name: row.employee.name })}
+          </Button>
+        </div>
+      )}
     </li>
   );
 }
@@ -70,7 +91,7 @@ export function CompanyPanels({ agents }: { agents: ExtAgentView[] }) {
     enabled: !!companyId,
   });
   const org = useOrgView(companyId);
-  if (!companyId) return null;
+  if (!company || !companyId) return null;
   return (
     <>
       <Panel title={t("externalAgents.staffing")}>
@@ -82,7 +103,7 @@ export function CompanyPanels({ agents }: { agents: ExtAgentView[] }) {
         ) : (
           <ul className="ext-agent-list">
             {org.data.employees.map((r) => (
-              <StaffRow key={r.employee.id} row={r} agents={agents} />
+              <StaffRow key={r.employee.id} row={r} agents={agents} companyAllows={company.policy.allowed_tools.includes(AGENT_APPS)} />
             ))}
           </ul>
         )}

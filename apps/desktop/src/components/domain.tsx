@@ -80,16 +80,6 @@ export function CapabilityRow({ capabilities, only }: { capabilities: Capabiliti
   );
 }
 
-export function CapabilityLegend() {
-  return (
-    <span className="cap-legend" aria-label={t("ui.capLegend")}>
-      <CapabilityMark label={t("ui.yes")} support="yes" long={t("ui.supported")} />
-      <CapabilityMark label={t("ui.no")} support="no" long={t("ui.notSupported")} />
-      <CapabilityMark label={t("ui.unknownCap")} support="unknown" long={t("ui.notReported")} />
-    </span>
-  );
-}
-
 // ---- events -----------------------------------------------------------------
 
 export interface EventGroup {

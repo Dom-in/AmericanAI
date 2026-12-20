@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import { useAppActions } from "@/app/actions";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Button, ErrorState, Page, Section, Skeleton } from "@/components/ui";
+import { ChatGptSignIn } from "@/features/chatgpt-sign-in";
 import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount } from "@/lib/api";
 import { connectionApi, needsPaidConsent, testBillingText } from "@/lib/api-connection";
 import { queryKeys } from "@/lib/events";
@@ -173,6 +174,7 @@ export function AccountsPage() {
             setEditing(null);
           }}
           onAdded={(account) => void discover(account)}
+          signIn={<ChatGptSignIn compact onConnected={() => setAdding(false)} />}
         />
       )}
 
