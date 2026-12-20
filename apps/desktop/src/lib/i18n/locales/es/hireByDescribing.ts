@@ -47,4 +47,6 @@ export default {
   back: "Atrás",
   save: "Guardar y elegir su IA",
   saveFailed: "No se guardó el puesto",
+  kept: "El puesto «{title}» se ha guardado",
+  keptWhere: "No se ha contratado a nadie. Para contratar más tarde, elige «{describe}» y luego «{pick}».",
 };

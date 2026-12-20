@@ -51,6 +51,8 @@ export default {
   "rule2.detail": "Aucun crack, générateur de clés, contournement d'activation ou de protection anticopie, et aucune extraction de mots de passe, clés ou identifiants.",
   notEligible: "Non admissible pour ce poste.",
   needsTierUnrated: "Ce poste nécessite un modèle {tier} ou mieux ; {model} n'est pas encore évalué.",
+  notRatedYet: "Pas encore évaluée : nous ne pouvons pas dire si elle convient à ce poste.",
+  changeAiLater: "Vous pourrez changer d'IA plus tard sur la page de l'employé.",
   needsTier: "Ce poste nécessite un modèle {tier} ou mieux ; {model} est {have}.",
   needsVision: "Ce poste nécessite un modèle qui accepte les images.",
   "aim.crack": "le crack de logiciels",

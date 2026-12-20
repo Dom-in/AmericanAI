@@ -47,4 +47,6 @@ export default {
   back: "Wstecz",
   save: "Zapisz i wybierz AI",
   saveFailed: "Stanowisko nie zostało zapisane",
+  kept: "Stanowisko „{title}” zostało zachowane",
+  keptWhere: "Nikt nie został zatrudniony. Aby zatrudnić później, wybierz „{describe}”, a potem „{pick}”.",
 };
