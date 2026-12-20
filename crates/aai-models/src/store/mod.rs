@@ -7,6 +7,7 @@
 
 mod listing;
 mod manual;
+mod price;
 mod probes;
 mod row;
 mod settings;

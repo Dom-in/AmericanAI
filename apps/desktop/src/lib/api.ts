@@ -1178,7 +1178,7 @@ export interface ToolExecution {
   tool: string;
   arguments: unknown;
   effect: ToolEffect;
-  status: "started" | "succeeded" | "failed" | "uncertain";
+  status: "started" | "succeeded" | "failed" | "uncertain" | "awaiting_approval" | "cancelled";
   result: { content: string; is_error: boolean; files_modified?: string[] } | null;
   started_at: IsoDateTime;
   finished_at: IsoDateTime | null;
@@ -1451,6 +1451,43 @@ export interface RunDetail {
   tool_calls: AuditRecord[];
   /** The repository instruction files given to the run as untrusted notes (aai-workforce/src/project_notes). */
   project_notes: RunProjectNotes | null;
+  /** Tokens, time and cost per step, as recorded (aai-app/src/run_trace.rs). */
+  trace: RunTrace;
+}
+
+/** One model request a run step made, as the gateway recorded it. `null`: the provider did not report it. */
+export interface RunStepUsage {
+  step: number;
+  at: IsoDateTime;
+  account_id: AccountId;
+  model_id: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
+  cost_usd: number | null;
+  latency_ms: number;
+  success: boolean;
+  error_kind: string | null;
+}
+
+/** One launch of an external CLI agent, as the CLI reported it. */
+export interface CliLaunchUsage {
+  at: IsoDateTime;
+  agent_id: string;
+  model_id: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
+  duration_ms: number;
+  /** About this at the vendor's API list price; never what was billed. `null` without a model, tokens or price. */
+  api_list_price_usd: number | null;
+}
+
+export interface RunTrace {
+  model_requests: RunStepUsage[];
+  cli_launches: CliLaunchUsage[];
 }
 
 export type AgentFileKind = "agents_md" | "claude_md" | "gemini_md" | "copilot_instructions" | "cursor_rule" | "skill";

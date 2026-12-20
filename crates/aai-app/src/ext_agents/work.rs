@@ -105,6 +105,24 @@ fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome
     ExternalOutcome::Finished { summary, success }
 }
 
+/// Keep what the CLI reported for the run's trace. A failure to keep it is
+/// logged and does not change how the run ended.
+async fn record_trace(core: &AppCore, run: &Run, agent: &str, report: &ExternalRunReport) {
+    let provider = match core.ext_agents.store.get_spec(agent).await {
+        Ok(spec) => spec.and_then(|s| crate::run_trace::price_provider(s.spec.output_format)),
+        Err(e) => {
+            tracing::warn!(error = %e, agent, "could not read the agent spec; no list-price estimate");
+            None
+        }
+    };
+    if let Err(e) = crate::run_trace::RunTraceStore::new(core.db.clone())
+        .record_cli(run.id, report, provider)
+        .await
+    {
+        tracing::error!(error = %e, run = %run.id, "could not record the external run's usage");
+    }
+}
+
 #[async_trait]
 impl ExternalWork for ExtWork {
     async fn staffed_on(&self, employee: EmployeeId) -> CoreResult<Option<String>> {
@@ -163,7 +181,10 @@ impl ExternalWork for ExtWork {
             )
             .await?;
         Ok(match outcome {
-            RunOutcome::Finished(report) => finished(&report, &wt),
+            RunOutcome::Finished(report) => {
+                record_trace(core, run, agent, &report).await;
+                finished(&report, &wt)
+            }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
                 reason: format!(
                     "Waiting for a person to approve running {agent}: {}",

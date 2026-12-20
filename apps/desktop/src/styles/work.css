@@ -1230,3 +1230,273 @@ a.btn {
 .board-card-foot:has(.apply-select .btn) {
   flex-wrap: wrap;
 }
+/* Per-step numbers in the run transcript (features/agents/StepTrace.tsx). */
+.step-trace > summary {
+  cursor: pointer;
+  font-size: var(--t-12);
+}
+.step-trace[open] > summary {
+  margin-bottom: var(--s2);
+}
+.step-trace-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  font-size: var(--t-12);
+}
+.step-trace-grid dt {
+  color: var(--text-muted);
+}
+.step-trace-grid dd {
+  margin: 0;
+}
+.step-trace-requests {
+  margin-top: var(--s2);
+  font-size: var(--t-12);
+}
+.step-trace-heading {
+  margin: 0;
+  font-size: var(--t-13);
+}
+
+/* Run view: runs beside a reading column (features/agents/RunPage). */
+/* The run page uses SplitView; the page scrolls, not the panes, so the side
+   list and the run header can stay in view while reading. */
+.run-split {
+  height: auto;
+}
+.run-split > .split-list,
+.run-split > .split-detail {
+  overflow: visible;
+}
+.run-split > .split-list {
+  padding-right: var(--s4);
+}
+.run-split > .split-detail {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  padding-left: var(--s4);
+}
+@container (max-width: 720px) {
+  .run-split > .split-list {
+    display: none;
+  }
+  .run-split > .split-detail {
+    padding-left: 0;
+  }
+}
+.run-side {
+    display: none;
+  }
+}
+.run-split-main {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.run-side {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--s3);
+  max-height: calc(100vh - var(--s5) * 4);
+  overflow-y: auto;
+}
+.run-side-title {
+  margin: 0 0 var(--s1);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: 600;
+}
+.run-side-item {
+  display: grid;
+  gap: 2px;
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  color: inherit;
+  font-size: var(--t-12);
+  text-decoration: none;
+}
+.run-side-item:hover {
+  background: var(--bg-hover);
+}
+.run-side-item.is-current {
+  background: var(--bg-raised);
+  box-shadow: inset 2px 0 0 var(--accent-line);
+}
+.run-side-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  min-width: 0;
+}
+.run-side-name {
+  font-size: var(--t-13);
+  font-weight: 600;
+}
+.run-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.run-header-main {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.run-header-title {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.run-header-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  margin: 0;
+  font-size: var(--t-12);
+}
+.run-header-facts dt {
+  color: var(--text-muted);
+}
+.run-header-facts dd {
+  margin: 0;
+}
+.run-header-reason {
+  margin: 0;
+  font-size: var(--t-13);
+}
+
+/* The transcript as one calm, readable column. */
+.run-reading .panel-body {
+  display: grid;
+  justify-items: center;
+}
+.flow {
+  display: grid;
+  gap: var(--s4);
+  width: 100%;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flow .flow {
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+.flow-step,
+.flow-message {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+.flow-user {
+  padding: var(--s3);
+  border-radius: var(--r-lg);
+  background: var(--bg-raised);
+}
+/* An owner note: the person speaking into the run, so it reads apart from both. */
+.flow-owner {
+  padding: var(--s3);
+  border-radius: var(--r-lg);
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+}
+.flow-pending {
+  border-left-style: dashed;
+}
+.flow-notes {
+  margin-top: var(--s4);
+}
+.flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 28px;
+}
+.flow-role {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: 600;
+}
+.flow-calls {
+  margin: 0;
+  font-size: var(--t-12);
+}
+.flow-tools {
+  display: grid;
+  gap: var(--s1);
+}
+.tool-block,
+.flow-group > details {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+.flow-group > details {
+  padding-bottom: var(--s1);
+}
+.flow-group > details > .flow {
+  padding: 0 var(--s3) var(--s2);
+}
+.tool-block-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s2) var(--s3);
+  cursor: pointer;
+  font-size: var(--t-12);
+  list-style: none;
+}
+.tool-block-summary::-webkit-details-marker {
+  display: none;
+}
+.tool-block-summary:hover {
+  background: var(--bg-hover);
+}
+.tool-block-name {
+  flex: none;
+}
+.tool-block-target {
+  flex: 1;
+  min-width: 0;
+}
+.tool-block-meta {
+  flex: none;
+  margin-left: auto;
+}
+.tool-block-body {
+  display: grid;
+  gap: var(--s2);
+  padding: 0 var(--s3) var(--s3);
+}
+.tool-block-held {
+  margin: 0;
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  font-size: var(--t-13);
+}
+.tool-io {
+  display: grid;
+  gap: var(--s1);
+  font-size: var(--t-12);
+}
+.tool-io-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

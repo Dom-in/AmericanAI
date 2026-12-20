@@ -1,4 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { SplitView } from "@/components/SplitView";
+import { RunHeader } from "./RunHeader";
+import { RunSideList } from "./RunSideList";
 import { RunTranscript } from "./RunTranscript";
 import { RunWall } from "./RunWall";
 import { SaveAsSkillButton } from "./SaveAsSkillButton";
@@ -9,7 +12,7 @@ import { AgentStatusMark, RunRow } from "@/components/work";
 import { Button, EmptyState, ErrorState, Page, Panel, Segmented, Skeleton } from "@/components/ui";
 import { AGENT_STATUSES, api, type RunDetail, type RunSummary } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
-import { formatClock, formatDateTime, formatRelative, formatTokens, humanize } from "@/lib/format";
+import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useAgentRuns, useEmergencyStop, useRun } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { AGENT_STATUS, handoverReasonText, runFinished } from "@/lib/work";
@@ -151,6 +154,7 @@ export function RunPage() {
     <Page
       title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runs.runFallback") }) : t("runs.run")}
       description={d ? t("runs.started", { time: formatDateTime(d.run.created_at) }) : undefined}
+      wide
       actions={
         <>
           {d && d.run.status === "completed" && d.run.task_id && <SaveAsSkillButton runId={d.run.id} />}
@@ -161,13 +165,27 @@ export function RunPage() {
         </>
       }
     >
-      {run.error && <ErrorState error={run.error} title={t("runs.runLoadFailed")} onRetry={() => void run.refetch()} />}
-      {run.isPending && (
-        <div className="panel">
-          <Skeleton lines={6} />
-        </div>
-      )}
-      {d && <RunBody detail={d} />}
+      <SplitView
+        className="run-split"
+        storageKey="run-view"
+        defaultWidth={260}
+        minWidth={200}
+        maxWidth={420}
+        listLabel={t("runView.sideLabel")}
+        detailLabel={t("runs.run")}
+        list={<RunSideList current={runId ?? null} />}
+        detail={
+          <>
+            {run.error && <ErrorState error={run.error} title={t("runs.runLoadFailed")} onRetry={() => void run.refetch()} />}
+            {run.isPending && (
+              <div className="panel">
+                <Skeleton lines={6} />
+              </div>
+            )}
+            {d && <RunBody detail={d} />}
+          </>
+        }
+      />
     </Page>
   );
 }
@@ -195,50 +213,8 @@ function RunBody({ detail }: { detail: RunDetail }) {
   const n = detail.notes;
   return (
     <>
-      <section className="panel">
-        <div className="panel-body">
-          <dl className="dl">
-            <dt>{t("runs.status")}</dt>
-            <dd>
-              <AgentStatusMark status={r.status} /> {r.status_reason && <span className="muted selectable">{r.status_reason}</span>}
-            </dd>
-            <dt>{t("runs.employee")}</dt>
-            <dd>
-              <Link to={`/employees/${r.employee_id}`} className="link-btn">
-                {r.employee_name}
-              </Link>{" "}
-              <span className="muted">{r.employee_title}</span>
-            </dd>
-            <dt>{t("runs.task")}</dt>
-            <dd>
-              {r.task_id ? (
-                <Link to={`/tasks/${r.task_id}`} className="link-btn">
-                  {r.task_title ?? t("runs.task")}
-                </Link>
-              ) : (
-                <span className="muted">{t("runs.none")}</span>
-              )}
-            </dd>
-            <dt>{t("runs.model")}</dt>
-            <dd>
-              {r.current_model ? (
-                <>
-                  <span className="mono">{r.current_model.model_id}</span> <span className="muted">({r.current_model.provider})</span>
-                </>
-              ) : (
-                <span className="muted">{t("runs.notChosen")}</span>
-              )}
-              {r.model_switches > 0 && <span className="muted"> · {t("runs.switched", { count: r.model_switches })}</span>}
-            </dd>
-            <dt>{t("runs.steps")}</dt>
-            <dd className="num">{r.steps}</dd>
-            <dt>{t("runs.tokens")}</dt>
-            <dd className="num">{t("runs.tokensValue", { input: formatTokens(r.input_tokens), output: formatTokens(r.output_tokens) })}</dd>
-            <dt>{t("runs.finished")}</dt>
-            <dd>{r.finished_at ? formatDateTime(r.finished_at) : <span className="muted">{t("runs.notFinished")}</span>}</dd>
-          </dl>
-        </div>
-      </section>
+      <RunHeader detail={detail} />
+      <RunTranscript detail={detail} />
 
       <div className="profile-grid">
         <Panel title={t("runs.objective")}>
@@ -321,7 +297,6 @@ function RunBody({ detail }: { detail: RunDetail }) {
         )}
       </Panel>
 
-      <RunTranscript detail={detail} />
     </>
   );
 }

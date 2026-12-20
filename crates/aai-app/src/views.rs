@@ -197,6 +197,8 @@ pub struct RunDetail {
     pub tool_calls: Vec<AuditRecord>,
     /// The repository instruction files given to the run as project notes.
     pub project_notes: Option<aai_workforce::RunProjectNotes>,
+    /// Tokens, time and cost per step, as recorded.
+    pub trace: crate::run_trace::RunTrace,
 }
 
 const WORKING: &[AgentStatus] = &[
@@ -784,6 +786,14 @@ impl AppCore {
             tool_calls: self.tools.audit().for_run(id).await?,
             project_notes: aai_workforce::ProjectNotesStore::new(self.db.pool().clone())
                 .get(id)
+                .await?,
+            trace: crate::run_trace::RunTraceStore::new(self.db.clone())
+                .trace(
+                    id,
+                    self.gateway.usage(),
+                    &store.rewinds(id).await?,
+                    &self.catalog,
+                )
                 .await?,
         })
     }
