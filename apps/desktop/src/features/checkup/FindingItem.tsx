@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Wrench } from "lucide-react";
 import { useNavigate } from "react-router";
 import { failText } from "@/components/LoadProblem";
-import { Badge, Button } from "@/components/ui";
+import { Button, Status } from "@/components/ui";
 import { isNotConnected } from "@/lib/api";
 import { checkupApi, type Finding } from "@/lib/api-checkup";
 import { SEVERITY_TONE, fixRoute } from "@/lib/checkup";
@@ -26,35 +26,30 @@ export function FindingItem({ finding: f, onApplied }: { finding: Finding; onApp
     onError: (e) => (isNotConnected(e) ? toast("info", t("safety.notAvailableYet"), failText(e)) : toast("error", t("checkup.fixFailed"), failText(e))),
   });
   return (
-    <li className="stack">
-      <div className="row-actions">
-        <Badge tone={SEVERITY_TONE[f.severity]}>{t(`checkup.severity.${f.severity}`)}</Badge>
-        {f.kind === "could_not_check" && <Badge tone="warn">{t("checkup.couldNotCheck")}</Badge>}
-        <strong>{f.title}</strong>
-        <span className="faint mono">{f.id}</span>
+    <li className="checkup-item">
+      <div className="checkup-item-text">
+        <Status tone={f.kind === "could_not_check" ? "warn" : SEVERITY_TONE[f.severity]}>{f.kind === "could_not_check" ? t("checkup.couldNotCheck") : t(`checkup.severity.${f.severity}`)}</Status>
+        <h3>{f.title}</h3>
+        {f.explanation && <p>{f.explanation}</p>}
+        <details>
+          <summary>{t("checkupSimple.details")}</summary>
+          <div className="checkup-item-details selectable">
+            {f.subject && <p>{t("checkup.about", { kind: f.subject.kind, name: f.subject.name ?? f.subject.id })}</p>}
+            {f.details.map((d) => (
+              <p key={d}>{d}</p>
+            ))}
+            <p className="mono faint">{f.id}</p>
+          </div>
+        </details>
       </div>
-      {f.explanation && <p>{f.explanation}</p>}
-      {f.subject && <p className="faint">{t("checkup.about", { kind: f.subject.kind, name: f.subject.name ?? f.subject.id })}</p>}
-      {f.details.length > 0 && (
-        <ul className="plain-list faint selectable">
-          {f.details.map((d) => (
-            <li key={d}>{d}</li>
-          ))}
-        </ul>
-      )}
-      {f.fix && (
-        <div>
-          {route ? (
-            <Button size="sm" onClick={() => navigate(route)}>
-              {f.fix.label}
-            </Button>
-          ) : (
-            <Button size="sm" icon={Wrench} busy={apply.isPending} onClick={() => apply.mutate()}>
-              {f.fix.label}
-            </Button>
-          )}
-        </div>
-      )}
+      {f.fix &&
+        (route ? (
+          <Button onClick={() => navigate(route)}>{f.fix.label}</Button>
+        ) : (
+          <Button icon={Wrench} busy={apply.isPending} onClick={() => apply.mutate()}>
+            {f.fix.label}
+          </Button>
+        ))}
     </li>
   );
 }
