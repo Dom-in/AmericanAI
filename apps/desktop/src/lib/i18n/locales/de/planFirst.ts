@@ -2,7 +2,7 @@ export default {
   title: "Erst planen, dann arbeiten",
   when: "Wann ein Plan zuerst freigegeben werden muss",
   whenHint: "Der Mitarbeiter darf nur lesen und recherchieren, bis eine Person seinen Plan freigibt.",
-  "choice.inherit": "Übergeordnete Einstellung verwenden",
+  "choice.inherit": "Wie üblich",
   "choice.off": "Nie",
   "choice.always": "Jede Aufgabe",
   "choice.large": "Große oder kritische Aufgaben",

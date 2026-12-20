@@ -14,6 +14,7 @@ import { vendorSignInApi, type SignInVia, type VendorPage, type VendorSignInView
 import { queryKeys } from "@/lib/events";
 import { formatDate, t, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { SignInOffer } from "./SignInOffer";
 import { billingText, endsText, names, notOnAccount, resultText, stageOf } from "./vendorSignInLogic";
 import "./vendor-sign-in.css";
 
@@ -31,6 +32,8 @@ export interface VendorSignInProps {
   renderInstall?: (recheck: () => void) => ReactNode;
   /** Shown once connected while no company lets its employees use it: where to allow it. */
   employeesNote?: ReactNode;
+  /** The small line under the button; without it, which app the sign-in goes through. */
+  note?: string;
 }
 
 export interface VendorSignInCardProps {
@@ -46,6 +49,7 @@ export interface VendorSignInCardProps {
   onUseApiKey?: () => void;
   renderInstall?: (recheck: () => void) => ReactNode;
   employeesNote?: ReactNode;
+  note?: string;
 }
 
 function Running({ view, busy, onStart, onCancel }: Pick<VendorSignInCardProps, "view" | "busy" | "onStart" | "onCancel">) {
@@ -122,7 +126,7 @@ function Connected({ view, busy, onSignOut, onDefault, employeesNote }: Pick<Ven
 
 /** The card itself, without data fetching. */
 export function VendorSignInCard(props: VendorSignInCardProps) {
-  const { view, busy, onStart, onCheck, onOpenPage, onUseApiKey, renderInstall } = props;
+  const { view, busy, onStart, onCheck, onOpenPage, onUseApiKey, renderInstall, note } = props;
   const n = names(view);
   const stage = stageOf(view);
   const result = resultText(view);
@@ -166,11 +170,13 @@ export function VendorSignInCard(props: VendorSignInCardProps) {
               <Check size={14} aria-hidden /> {t("vendorSignIn.alreadySignedIn", n)}
             </p>
           )}
-          <Button className="vendor-signin-main" variant="primary" onClick={() => onStart(view.opens_browser ? "browser" : "window")} busy={busy}>
-            {t("vendorSignIn.use", n)}
-          </Button>
+          <SignInOffer title={t("vendorSignIn.use", n)} line={t("vendorSignIn.how", n)}>
+            <Button className="vendor-signin-main" variant="primary" onClick={() => onStart(view.opens_browser ? "browser" : "window")} busy={busy}>
+              {t("vendorSignIn.continue", n)}
+            </Button>
+          </SignInOffer>
           <p className="vendor-signin-note">
-            {t("vendorSignIn.how", n)} {t("vendorSignIn.password")}{" "}
+            {note ?? t("vendorSignIn.through", n)}{" "}
             <button type="button" className="link-btn" onClick={() => onOpenPage("terms")}>
               {t("vendorSignIn.terms", n)}
             </button>
@@ -199,7 +205,7 @@ export function VendorSignInCard(props: VendorSignInCardProps) {
   );
 }
 
-export function VendorSignIn({ agentId, onSignedIn, onUseApiKey, renderInstall, employeesNote }: VendorSignInProps) {
+export function VendorSignIn({ agentId, onSignedIn, onUseApiKey, renderInstall, employeesNote, note }: VendorSignInProps) {
   useLocale();
   const client = useQueryClient();
   const key = [...queryKeys.extAgents, "vendor-sign-in", agentId];
@@ -274,6 +280,7 @@ export function VendorSignIn({ agentId, onSignedIn, onUseApiKey, renderInstall, 
       onUseApiKey={onUseApiKey}
       renderInstall={renderInstall}
       employeesNote={employeesNote}
+      note={note}
     />
   );
 }

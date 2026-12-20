@@ -102,6 +102,15 @@ async fn an_unrated_key_offers_its_newest_chat_model_and_never_calls_it_free() {
 }
 
 #[tokio::test]
+async fn a_chatgpt_plan_is_paid_by_the_plan_not_per_use() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let owner = owner(&core).await;
+    account(&core, ProviderKind::ChatGptPlan, vec![listed("gpt-a", 1)]).await;
+    let offered = core.simple_start_models(&owner).await.unwrap();
+    assert_eq!(offered.first().unwrap().cost, StartCost::Plan);
+}
+
+#[tokio::test]
 async fn the_owners_rating_wins_and_the_test_provider_is_last() {
     let core = AppCore::open_in_memory().await.unwrap();
     let owner = owner(&core).await;

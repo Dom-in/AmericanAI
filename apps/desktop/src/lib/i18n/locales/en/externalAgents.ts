@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "share used not reported",
   usageResets: "resets {when}",
   usageSeen: "reported {when}",
+  companyStays: "Your company's rules were already changed and could not be changed back: {reason}",
 };

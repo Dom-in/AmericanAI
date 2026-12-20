@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "andel inte rapporterad",
   usageResets: "återställs {when}",
   usageSeen: "rapporterat {when}",
+  companyStays: "Företagets regler hade redan ändrats och kunde inte återställas: {reason}",
 };

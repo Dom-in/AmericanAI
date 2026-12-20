@@ -288,4 +288,5 @@ export default {
   skillsRules: "Uma habilidade só chega a um funcionário quando o pacote está aprovado e ligado, a habilidade está atribuída a ele e tanto a empresa quanto o funcionário podem usá-la.",
   noPackagesBody: "Adicione instruções escritas deste computador, leia-as e escolha quem vai recebê-las.",
   changeWho: "Escolher quem a recebe",
+  withdrawnApps: "O trabalho ainda em andamento ali é interrompido.",
 };

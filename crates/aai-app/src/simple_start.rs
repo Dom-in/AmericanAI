@@ -50,6 +50,8 @@ pub enum StartCost {
     Local,
     /// The provider lists this model at no charge. Its limits still apply.
     ListedFree,
+    /// Paid by the owner's own plan with the provider, whose limits apply.
+    Plan,
     /// The provider charges for use, or does not say what it charges.
     Metered,
     /// The built-in test provider: not a real AI.
@@ -148,6 +150,7 @@ fn cost_of(m: &AvailableModel) -> StartCost {
         _ if m.facts.key.provider == MOCK => StartCost::TestOnly,
         Price::Local => StartCost::Local,
         Price::FreeTier => StartCost::ListedFree,
+        Price::Subscription => StartCost::Plan,
         _ => StartCost::Metered,
     }
 }

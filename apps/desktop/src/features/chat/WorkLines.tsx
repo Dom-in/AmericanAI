@@ -119,9 +119,9 @@ export function LiveWork({ person: p, detail, explained = false }: { person: Per
         <WorkLine body={<WhenOpened>{() => <Calls executions={executions} runId={detail.run.id} live />}</WhenOpened>}>{t("chat.steps", { count: executions.length })}</WorkLine>
       )}
       {detail && plan && (
-        <details className="plan-card">
+        <details className={cx("plan-card", activity.presence === "on_hold" && "is-on-hold")}>
           <summary>
-            <PlanRing done={plan.done} total={plan.steps.length} />
+            {activity.presence === "on_hold" ? <Pause size={18} aria-hidden className="faint" /> : <PlanRing done={plan.done} total={plan.steps.length} />}
             <span className="plan-title truncate">{detail.run.task_title ?? t("chat.plan")}</span>
             <span className="num plan-count">
               <span aria-hidden>{`${plan.done}/${plan.steps.length}`}</span>
@@ -141,7 +141,7 @@ export function LiveWork({ person: p, detail, explained = false }: { person: Per
         </details>
       )}
       {activity.presence === "waiting_for_you" && <HeldActions person={p} />}
-      {!(explained && activity.presence === "on_hold") && <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} />}
+      {!(explained && activity.presence === "on_hold") && <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} asked={detail?.run.status === "waiting_for_approval"} />}
     </section>
   );
 }
@@ -157,7 +157,7 @@ function PlanRing({ done, total }: { done: number; total: number }) {
   );
 }
 
-function NowLine({ id, name, activity, call }: { id: string; name: string; activity: ChatActivity; call: ToolExecution | null }) {
+function NowLine({ id, name, activity, call, asked }: { id: string; name: string; activity: ChatActivity; call: ToolExecution | null; /** The card above already says what they wait for. */ asked: boolean }) {
   const t = useT();
   if (activity.presence === "working") {
     return (
@@ -174,7 +174,7 @@ function NowLine({ id, name, activity, call }: { id: string; name: string; activ
       <Pause size={15} aria-hidden className={activity.presence === "waiting_for_you" ? "tone-warn" : undefined} />
       <span>
         {text}
-        {activity.reason && <span className="faint selectable"> {activity.reason}</span>}
+        {activity.reason && !asked && <span className="faint selectable"> {activity.reason}</span>}
       </span>
     </p>
   );

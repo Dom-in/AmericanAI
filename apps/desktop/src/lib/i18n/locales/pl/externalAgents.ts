@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "wykorzystanie niepodane",
   usageResets: "reset {when}",
   usageSeen: "zgłoszono {when}",
+  companyStays: "Zasady firmy zostały już zmienione i nie udało się ich przywrócić: {reason}",
 };

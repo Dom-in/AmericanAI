@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "Anteil nicht gemeldet",
   usageResets: "wird {when} zurückgesetzt",
   usageSeen: "gemeldet {when}",
+  companyStays: "Die Regeln deiner Firma wurden schon geändert und ließen sich nicht zurücksetzen: {reason}",
 };

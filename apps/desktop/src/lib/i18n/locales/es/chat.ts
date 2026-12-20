@@ -188,4 +188,5 @@ export default {
   answerEmpty: "{name} terminó sin escribir una respuesta.",
   answerIncomplete: "Esta respuesta está incompleta.",
   answerWork: "Trabajo sobre tu mensaje",
+  answersThrough: "{name} responde mediante esta aplicación",
 };

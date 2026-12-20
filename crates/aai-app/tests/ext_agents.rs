@@ -15,6 +15,7 @@ use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_security::{Actor, AuditQuery};
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
 
 const FAKE: &str = env!("CARGO_BIN_EXE_aai-app-fake-cli");
 
@@ -309,4 +310,55 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
         "emergency stop",
     );
     core.set_emergency_stop(false).await.unwrap();
+
+    // Taking the permission back stops what runs on it, and only that.
+    let beat = dir.path().join("beat");
+    let mut slow = fake_spec("slow");
+    slow.args = vec![
+        "spawn-child".into(),
+        beat.display().to_string(),
+        "{prompt_file}".into(),
+    ];
+    core.ext_agent_save(&owner, slow).await.unwrap();
+    let slow = |launch: &str| ExtRunInput {
+        spec_id: "slow".into(),
+        ..input(ada, launch)
+    };
+    if let RunOutcome::NeedsApproval { request } = core.ext_agent_run(slow("t3")).await.unwrap() {
+        core.ext_agent_decide(&owner, &request.id, true)
+            .await
+            .unwrap();
+    }
+    let run = tokio::spawn({
+        let (core, input) = (core.clone(), slow("t3"));
+        async move { core.ext_agent_run(input).await }
+    });
+    while !beat.exists() {
+        assert!(!run.is_finished(), "it ended before it started");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let take_back = async |who| {
+        core.extension_grant_set(&owner, company.id, Some(who), PERM_EXTERNAL_AGENT, false)
+            .await
+            .unwrap();
+    };
+    take_back(bob).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(
+        !run.is_finished(),
+        "a colleague's permission is not this one"
+    );
+    take_back(ada).await;
+    let ended = tokio::time::timeout(Duration::from_secs(30), run)
+        .await
+        .expect("the run stops")
+        .unwrap();
+    match ended {
+        Ok(RunOutcome::Finished(report)) => assert_ne!(report.exit_code, Some(0)),
+        other => panic!("expected a stopped run, got {other:?}"),
+    }
+    denied(
+        core.ext_agent_run(slow("t3")).await.unwrap(),
+        PERM_EXTERNAL_AGENT,
+    );
 }

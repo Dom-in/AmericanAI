@@ -136,6 +136,21 @@ describe("what Start says it allows", () => {
     expect(atHire(model("m", "a"), [company("Northwind", [])])).not.toContain("outside apps");
   });
 
+  it("waits with Start while the companies are not known, where it could change their rules", () => {
+    const start = (m: typeof own, props: Partial<FirstRunProps>) => {
+      const html = render({ models: [m], initialProgress: at("hire", { pick: { accountId: m.account_id, modelId: m.model_id }, goal: "Plan my week" }), ...props });
+      return { off: /<button[^>]*type="submit"[^>]*>/.exec(html)![0].includes("disabled"), text: textOf(html) };
+    };
+    const loading = start(own, {});
+    expect(loading.off).toBe(true);
+    expect(loading.text).toContain("Checking which companies you already have");
+    const failed = start(own, { onCompanies: () => {} });
+    expect(failed.off).toBe(true);
+    expect(failed.text).toContain("Your companies could not be loaded");
+    expect(start(own, { companies: [] }).off).toBe(false);
+    expect(start(model("m", "a"), {}).off).toBe(false);
+  });
+
   it("asks for the ChatGPT plan where employees may not use it yet", () => {
     const [asks] = withPlans([raw("gpt", "chatgpt")], [plan("chatgpt")]);
     expect(atHire(asks!)).toContain("With Start you let your employees use your ChatGPT plan");

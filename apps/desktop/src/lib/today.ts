@@ -4,6 +4,7 @@
  */
 import type { Briefing, IsoDateTime } from "./api";
 import { AGENT_STATUS } from "./work";
+import { askText } from "./ask";
 import { t, localizeFields } from "@/lib/i18n";
 
 export type NeedKind = "approval" | "review" | "error" | "blocked" | "failed" | "waiting" | "interrupted";
@@ -34,7 +35,7 @@ localizeFields(NEED_LABEL, "lib.need", ["approval", "review", "error", "blocked"
 export function needsYou(b: Briefing): NeedItem[] {
   const items: NeedItem[] = [];
   for (const a of b.pending_approvals)
-    items.push({ key: `a-${a.request.id}`, kind: "approval", title: t("lib.wantsToUse", { name: a.employee_name ?? t("lib.anEmployee"), tool: a.request.tool }), detail: a.request.summary, to: "/reviews", dismissTask: null });
+    items.push({ key: `a-${a.request.id}`, kind: "approval", title: askText(a.request.tool, a.employee_name ?? t("lib.anEmployee")), detail: a.request.summary, to: "/reviews", dismissTask: null });
   for (const t of b.reviewing_tasks) items.push({ key: `r-${t.id}`, kind: "review", title: t.title, detail: t.assignee_name, to: "/reviews", dismissTask: null });
   for (const e of b.work_errors) items.push({ key: `e-${e.task_id}`, kind: "error", title: t("lib.workStoppedError"), detail: e.message, to: `/tasks/${e.task_id}`, dismissTask: e.task_id });
   for (const t of b.blocked_tasks) items.push({ key: `b-${t.id}`, kind: "blocked", title: t.title, detail: t.status_reason?.message ?? t.assignee_name, to: `/tasks/${t.id}`, dismissTask: null });

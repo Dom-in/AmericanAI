@@ -92,7 +92,7 @@ export function MarketplaceShell({ tabs, activeId, itemId, query, category, onQu
           <div className="market-filters">
             <p className="muted">{active.hint?.()}</p>
             {categories.length > 0 && (
-              <select className="input market-category" value={known ?? ""} aria-label={t("marketplace.categories")} onChange={(e) => onCategory(e.target.value || null)}>
+              <select className="select market-category" value={known ?? ""} aria-label={t("marketplace.categories")} onChange={(e) => onCategory(e.target.value || null)}>
                 <option value="">{t("marketplace.allCategories")}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>

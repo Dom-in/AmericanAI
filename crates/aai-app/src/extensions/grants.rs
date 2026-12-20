@@ -99,7 +99,8 @@ impl AppCore {
     }
 
     /// Allow or withdraw a grant for the company (`employee == None`) or give
-    /// or take it from an employee. Human only, authorised and audited:
+    /// or take it from an employee. Taking back the agent apps also stops what
+    /// runs in them on this grant. Human only, authorised and audited:
     /// giving an employee a grant widens its permissions.
     pub async fn extension_grant_set(
         &self,
@@ -154,6 +155,9 @@ impl AppCore {
             if let Err(audit) = self.security.audit().record(entry).await {
                 tracing::error!(error = %audit, "could not record that a grant change was not applied");
             }
+        } else if !granted && tool == PERM_EXTERNAL_AGENT {
+            // The gate reads the permission only when an app starts.
+            self.ext_agents.stop_for(company, employee);
         }
         r
     }

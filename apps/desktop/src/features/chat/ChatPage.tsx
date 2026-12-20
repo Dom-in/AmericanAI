@@ -13,9 +13,9 @@ import { queryKeys } from "@/lib/events";
 import { useCurrentCompany } from "@/lib/company";
 import { useT } from "@/lib/i18n";
 import { useModels, useOrgView, useRun } from "@/lib/queries";
-import { ChatTabs, ModelInUse } from "./ChatTabs";
+import { AppInUse, ChatTabs, ModelInUse } from "./ChatTabs";
 import { Conversation, NoConversation } from "./Conversation";
-import { useChatList, useFirstModel } from "./data";
+import { useAnswersThrough, useChatList, useFirstModel } from "./data";
 import { peopleOf, type Person } from "./people";
 import { PeopleColumn } from "./PeopleColumn";
 import { watchFollowUps } from "./queue";
@@ -143,6 +143,9 @@ function HeaderModel({ person }: { person: Person }) {
   const models = useModels();
   const run = useRun(person.activity.presence === "working" ? person.activity.run_id : null);
   const now = run.data?.run.current_model;
+  const app = useAnswersThrough(person.employee_id);
+  if (app === undefined) return null;
+  if (app) return <AppInUse person={person} app={app} />;
   // While they work, the model that really answers (it can differ after a fallback).
   if (now) return <ModelInUse person={person} model={models.data?.find((m) => m.info.model_id === now.model_id)?.info.display_name ?? now.model_id} now />;
   return <ModelInUse person={person} model={first === null ? null : first === "automatic" ? t("chat.modelAutomatic") : first.name} now={false} />;

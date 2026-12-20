@@ -288,4 +288,5 @@ export default {
   skillsRules: "A skill reaches an employee only when its package is approved and on, the skill is assigned to them, and both the company and the employee are allowed to use it.",
   noPackagesBody: "Add written instructions from this computer, read them, and choose who gets them.",
   changeWho: "Choose who gets it",
+  withdrawnApps: "Work still running there is stopped.",
 };

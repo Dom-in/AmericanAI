@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "частку не повідомлено",
   usageResets: "скидання {when}",
   usageSeen: "повідомлено {when}",
+  companyStays: "Правила компанії вже змінено, і повернути їх не вдалося: {reason}",
 };

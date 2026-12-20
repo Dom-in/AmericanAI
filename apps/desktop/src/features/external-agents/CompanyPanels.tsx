@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApplySelect, Button, EmptyState, ErrorState, Panel, Skeleton, Status, Switch } from "@/components/ui";
 import type { EmployeeRow } from "@/lib/api";
-import { AGENT_APPS, extensionsApi } from "@/lib/api-extensions";
+import { AGENT_APPS } from "@/lib/api-extensions";
 import { extAgentsApi, type ExtAgentRepo, type ExtAgentView } from "@/lib/api-ext-agents";
 import { useCurrentCompany } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { allowAgentApps } from "./allow";
 import { staffingOptions } from "./logic";
 
 const ENGINE = "";
@@ -45,11 +46,7 @@ function StaffRow({ row, agents, companyAllows }: { row: EmployeeRow; agents: Ex
   const value = current.data ?? ENGINE;
   const allowed = companyAllows && row.employee.profile.tool_permissions.includes(AGENT_APPS);
   const allow = useMutation({
-    // The company first: the app refuses a person what their company does not allow.
-    mutationFn: async () => {
-      if (!companyAllows) await extensionsApi.setGrant(row.employee.company_id, null, AGENT_APPS, true);
-      await extensionsApi.setGrant(row.employee.company_id, id, AGENT_APPS, true);
-    },
+    mutationFn: () => allowAgentApps(row.employee.company_id, id),
     onError: (e: Error) => toast("error", t("extensions.grantFailed"), e.message),
     onSettled: () => {
       for (const queryKey of [queryKeys.org, queryKeys.extensions, queryKeys.extAgents]) void client.invalidateQueries({ queryKey });

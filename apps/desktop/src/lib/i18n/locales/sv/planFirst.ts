@@ -2,7 +2,7 @@ export default {
   title: "Planera innan arbetet",
   when: "När en plan måste godkännas först",
   whenHint: "Medarbetaren får bara läsa och undersöka tills en person godkänner planen.",
-  "choice.inherit": "Använd den övergripande inställningen",
+  "choice.inherit": "Som vanligt",
   "choice.off": "Aldrig",
   "choice.always": "Varje uppgift",
   "choice.large": "Stora eller kritiska uppgifter",

@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "part non indiquée",
   usageResets: "réinitialisation {when}",
   usageSeen: "signalé {when}",
+  companyStays: "Les règles de votre entreprise avaient déjà été modifiées et n'ont pas pu être rétablies : {reason}",
 };

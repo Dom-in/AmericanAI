@@ -22,9 +22,9 @@ export function PeopleList({ org, includeRetired, onIncludeRetired }: { org: Org
   const narrowed = on > 0 || filter.text.trim() !== "";
 
   return (
-    <div className="people">
-      <div className="people-tools">
-        <label className="search people-search">
+    <div className="team">
+      <div className="team-tools">
+        <label className="search team-search">
           <Search size={14} aria-hidden />
           <span className="sr-only">{t("org.searchEmployees")}</span>
           <input className="input" placeholder={t("org.searchPlaceholder")} value={filter.text} onChange={(e) => change({ text: e.target.value })} />
@@ -38,7 +38,7 @@ export function PeopleList({ org, includeRetired, onIncludeRetired }: { org: Org
           </span>
         )}
       </div>
-      <div className="people-filters" id={filtersId} hidden={!showFilters}>
+      <div className="team-filters" id={filtersId} hidden={!showFilters}>
         <select className="select" aria-label={t("org.department")} value={filter.department} onChange={(e) => change({ department: e.target.value })}>
           <option value="">{t("org.allDepartments")}</option>
           {org.departments.map((d) => (
@@ -94,12 +94,12 @@ function Group({ group, onlyOne, company }: { group: PeopleGroup; onlyOne: boole
   const id = useId();
   const name = group.department?.name ?? (onlyOne ? company : t("companyScreens.wholeCompany"));
   return (
-    <section className="people-group">
-      <h2 className="people-group-head">
-        <button type="button" className="people-group-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+    <section className="team-group">
+      <h2 className="team-group-head">
+        <button type="button" className="team-group-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
           <span className="truncate">{name}</span>
           <span className="faint num">{group.people.length}</span>
-          <ChevronDown size={16} aria-hidden className="people-group-mark" />
+          <ChevronDown size={16} aria-hidden className="team-group-mark" />
         </button>
       </h2>
       <div id={id} hidden={!open}>
@@ -117,14 +117,14 @@ function Person({ row }: { row: EmployeeRow }) {
   const e = row.employee;
   return (
     <ListRow
-      className="person"
+      className="team-person"
       to={`/employees/${e.id}`}
       dim={e.status === "retired"}
       leading={<Avatar id={e.id} name={e.name} size="lg" />}
       title={
-        <span className="person-name">
+        <span className="team-person-name">
           <strong className="truncate">{e.name}</strong>
-          <span className="person-job truncate">{e.title}</span>
+          <span className="team-person-job truncate">{e.title}</span>
         </span>
       }
       meta={row.run?.task_title ?? (row.manager_name ? t("companyScreens.reportsTo", { name: row.manager_name }) : ROLE_LABEL[e.role_kind])}

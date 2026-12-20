@@ -1,7 +1,6 @@
 export default {
   use: "Użyj swojego konta {account}",
-  how: "Logujesz się na stronie {vendor}, przez aplikację {app} tej firmy.",
-  password: "AmericanAI nigdy nie widzi Twojego hasła.",
+  how: "Logujesz się na stronie {vendor}. AmericanAI nigdy nie widzi Twojego hasła.",
   notInstalled: "Na tym komputerze nie ma jeszcze aplikacji {app} firmy {vendor}. Jest potrzebna, aby używać tu Twojego konta.",
   getApp: "Otwórz stronę pobierania",
   checkAgain: "Sprawdź ponownie",
@@ -46,4 +45,6 @@ export default {
   terms: "Warunki {vendor}",
   pageFailed: "Nie udało się otworzyć strony",
   loadFailed: "Nie udało się sprawdzić {app}",
+  through: "Działa przez aplikację {app} firmy {vendor} na tym komputerze.",
+  continue: "Kontynuuj z {account}",
 };

@@ -21,8 +21,29 @@
   gap: var(--s2);
 }
 
-.vendor-signin-main {
+/* The button stands beside the words while there is room, else under them in full width. */
+.vendor-signin-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
   width: 100%;
+}
+.vendor-signin-words {
+  flex: 999 1 16rem;
+  min-width: 0;
+}
+.vendor-signin-words strong {
+  font-size: var(--t-16);
+  line-height: var(--lh-24);
+}
+.vendor-signin-words p {
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+
+.vendor-signin-main {
+  flex: 1 0 auto;
   min-height: var(--s10);
   justify-content: center;
   border-radius: var(--r-lg);
