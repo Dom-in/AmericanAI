@@ -11,7 +11,7 @@ export default {
   howQuiet: "Les heures calmes et l’arrêt d’urgence retiennent les publications.",
   howPing: "Les publications ne mentionnent jamais personne.",
   howPrivate: "Un dépôt privé n’est publié qu’après un oui séparé de votre part.",
-  howSecret: "L’adresse est gardée dans le gestionnaire d’identifiants de Windows et n’est plus jamais affichée. Toute personne qui l’a peut publier dans votre salon.",
+  howSecret: "L’adresse est gardée dans le coffre à mots de passe protégé de votre ordinateur et n’est plus jamais affichée. Toute personne qui l’a peut publier dans votre salon.",
   howPrice: "AmericanAI ne facture rien pour cela. Les conditions de Discord s’appliquent.",
 
   connectTitle: "Connecter un salon Discord",

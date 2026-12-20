@@ -11,7 +11,7 @@ export default {
   howQuiet: "Las horas de silencio y la parada de emergencia retienen las publicaciones.",
   howPing: "Las publicaciones nunca mencionan a nadie.",
   howPrivate: "De un repositorio privado solo se publica tras un sí aparte de tu parte.",
-  howSecret: "La dirección se guarda en el almacén de credenciales de Windows y no se vuelve a mostrar. Quien la tenga puede publicar en tu canal.",
+  howSecret: "La dirección se guarda en el almacén de contraseñas protegido de tu equipo y no se vuelve a mostrar. Quien la tenga puede publicar en tu canal.",
   howPrice: "AmericanAI no cobra por esto. Se aplican las condiciones de Discord.",
 
   connectTitle: "Conectar un canal de Discord",

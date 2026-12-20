@@ -91,7 +91,7 @@ takes no orders from it.
 Good to know:
 
 - Treat the address like a password: anyone who has it can post to your channel. It
-  is kept in Windows' credential store and is never shown again.
+  is kept in your computer's protected password store and is never shown again.
 - A private repository needs a separate yes, because everyone in the channel can
   read the messages. If a public repository becomes private later, posting from it
   stops until you say yes.

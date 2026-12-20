@@ -11,7 +11,7 @@ export default {
   howQuiet: "Tysta timmar och nödstoppet håller tillbaka inlägg.",
   howPing: "Inlägg nämner aldrig någon.",
   howPrivate: "Från ett privat repository postas inget förrän du har sagt ett separat ja.",
-  howSecret: "Adressen sparas i Windows lagring för autentiseringsuppgifter och visas aldrig igen. Den som har den kan posta i din kanal.",
+  howSecret: "Adressen sparas i datorns skyddade lösenordslager och visas aldrig igen. Den som har den kan posta i din kanal.",
   howPrice: "AmericanAI tar inte betalt för detta. Discords egna villkor gäller.",
 
   connectTitle: "Anslut en Discord-kanal",

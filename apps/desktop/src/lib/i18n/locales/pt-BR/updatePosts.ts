@@ -11,7 +11,7 @@ export default {
   howQuiet: "O horário de silêncio e a parada de emergência seguram as publicações.",
   howPing: "As publicações nunca mencionam ninguém.",
   howPrivate: "Um repositório privado só é publicado depois de um sim separado seu.",
-  howSecret: "O endereço fica no armazenamento de credenciais do Windows e nunca mais é mostrado. Quem tiver o endereço pode publicar no seu canal.",
+  howSecret: "O endereço fica no cofre de senhas protegido do seu computador e nunca mais é mostrado. Quem tiver o endereço pode publicar no seu canal.",
   howPrice: "O AmericanAI não cobra por isso. Valem os termos do Discord.",
 
   connectTitle: "Conectar um canal do Discord",

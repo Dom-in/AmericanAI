@@ -11,7 +11,7 @@ export default {
   howQuiet: "Quiet hours and the emergency stop hold posts back.",
   howPing: "Posts never ping anyone.",
   howPrivate: "A private repository is posted only after a separate yes from you.",
-  howSecret: "The address is kept in Windows' credential store and never shown again. Anyone who has it can post to your channel.",
+  howSecret: "The address is kept in your computer's protected password store and never shown again. Anyone who has it can post to your channel.",
   howPrice: "AmericanAI does not charge for this. Discord's own terms apply.",
 
   connectTitle: "Connect a Discord channel",
