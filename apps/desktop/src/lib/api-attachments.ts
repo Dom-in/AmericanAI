@@ -17,7 +17,12 @@ export interface Attachment {
 }
 
 /** `Refusal`. */
-export type AttachmentRefusal = { reason: "empty" } | { reason: "too_large"; limit_bytes: number } | { reason: "not_supported" };
+export type AttachmentRefusal =
+  | { reason: "empty" }
+  | { reason: "too_large"; limit_bytes: number }
+  | { reason: "not_supported" }
+  /** Too many files picked and not sent yet, by this person. */
+  | { reason: "too_many_waiting"; limit_files: number; limit_bytes: number };
 
 /** `AddedAttachment`. */
 export type AddedAttachment = { status: "added"; attachment: Attachment } | { status: "refused"; refusal: AttachmentRefusal };

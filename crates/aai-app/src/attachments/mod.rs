@@ -22,7 +22,8 @@ mod parts;
 mod store;
 
 pub use content::{
-    AttachmentKind, MAX_IMAGE_BYTES, MAX_PER_TARGET, MAX_TEXT_BYTES, Refusal, recognise,
+    AttachmentKind, MAX_IMAGE_BYTES, MAX_PER_TARGET, MAX_TEXT_BYTES, MAX_WAITING_BYTES,
+    MAX_WAITING_FILES, Refusal, recognise,
 };
 pub use store::{ATTACHMENTS_DIR_NAME, AttachmentStore};
 
@@ -176,7 +177,9 @@ impl AppCore {
             size_bytes: bytes.len() as u64,
             created_at: aai_core::now(),
         };
-        self.attachments.add(&attachment, &bytes, by).await?;
+        if let Some(refusal) = self.attachments.add(&attachment, &bytes, by).await? {
+            return Ok(AddedAttachment::Refused { refusal });
+        }
         Ok(AddedAttachment::Added { attachment })
     }
 
@@ -348,6 +351,28 @@ impl AppCore {
         if let Err(e) = self.attachments.delete_files(ids).await {
             tracing::warn!(error = %e, "a deleted attachment's file could not be removed yet");
         }
+    }
+
+    /// Drop files picked more than a day ago and never sent. Runs every hour
+    /// while the app is open (and before each new file), not only at start.
+    pub async fn clean_unsent_attachments(&self) -> CoreResult<usize> {
+        self.attachments.clean_unsent().await
+    }
+
+    pub(crate) fn spawn_attachment_cleaner(&self) {
+        let core = self.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(store::CLEAN_UNSENT_EVERY).await;
+                match core.clean_unsent_attachments().await {
+                    Ok(0) => {}
+                    Ok(removed) => tracing::info!(removed, "dropped files that were never sent"),
+                    Err(e) => {
+                        tracing::warn!(error = %e, "files that were never sent could not be dropped yet")
+                    }
+                }
+            }
+        });
     }
 
     /// Clean up at start. `keep_unknown`: the data folder still holds what a

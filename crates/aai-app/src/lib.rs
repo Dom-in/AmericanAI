@@ -324,6 +324,7 @@ impl AppCore {
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
         core.spawn_storage_sampler();
+        core.spawn_attachment_cleaner();
         core.sweep_attachments(restored || aai_backup::holds_replaced_data(data_dir))
             .await;
         Ok(core)

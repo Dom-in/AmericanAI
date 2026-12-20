@@ -10,6 +10,10 @@ pub const MAX_IMAGE_BYTES: usize = 3_932_160;
 pub const MAX_TEXT_BYTES: usize = 200 * 1024;
 /// Files on one message or task.
 pub const MAX_PER_TARGET: usize = 5;
+/// Files one person may have picked and not sent yet, in number and size.
+/// Four full messages of pictures fit; the data drive does not fill up.
+pub const MAX_WAITING_FILES: usize = 20;
+pub const MAX_WAITING_BYTES: usize = 40 * 1024 * 1024;
 const MAX_NAME_CHARS: usize = 120;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +47,12 @@ pub enum Refusal {
     },
     /// Neither a supported picture nor plain UTF-8 text.
     NotSupported,
+    /// The person already has this many files, or this many bytes, picked
+    /// and not sent. Sending or removing some makes room.
+    TooManyWaiting {
+        limit_files: usize,
+        limit_bytes: usize,
+    },
 }
 
 /// Recognise a file by content. Returns its kind and media type.
