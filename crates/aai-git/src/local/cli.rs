@@ -113,6 +113,11 @@ pub(crate) fn hardening_args() -> Vec<OsString> {
         // Stable, unquoted paths in output; never open a password prompt.
         "core.quotepath=off",
         "core.askPass=",
+        // No credential helper from the machine or the user (Git Credential
+        // Manager and its stored logins), on every command: an unauthenticated
+        // fetch or clone must not borrow the owner's own login. An
+        // authenticated command adds its one-shot helper after this.
+        "credential.helper=",
         // `.gitmodules` is repository content: never follow it.
         "submodule.recurse=false",
         "fetch.recurseSubmodules=false",
@@ -407,12 +412,10 @@ impl GitCli {
         c.args(hardening_args());
         let mut allowed = ALLOWED_PROTOCOLS.to_string();
         if let Some(auth) = cmd.auth {
-            // Reset the helper chain (system credential managers and anything
-            // the repository config adds), then offer the token only to URLs
-            // under the prefix. Nothing secret is in the argument list.
+            // The helper chain was reset in `hardening_args`; offer the token
+            // only to URLs under the prefix. Nothing secret is in the argument list.
             let helper = credential
                 .ok_or_else(|| GitError::invalid("authenticated command without a credential"))?;
-            c.args(["-c", "credential.helper="]);
             c.arg("-c")
                 .arg(format!("credential.{}.helper={helper}", auth.url_prefix));
             // Only the credential's own transport, plus local repositories
@@ -754,6 +757,102 @@ mod tests {
         ] {
             assert!(args.iter().any(|a| a == kv), "{kv}");
         }
+    }
+
+    /// Every command, with or without a token, starts with no credential
+    /// helper, so the one stored for the owner is never asked.
+    #[test]
+    fn every_command_resets_the_credential_helpers() {
+        let auth = GitAuth::token("https://github.com/", "ghp_HelperResetCheck0123456789");
+        let cli = GitCli::new();
+        for (cmd, helper) in [
+            (Cmd::new(["fetch", "origin"]), None),
+            (Cmd::new(["status"]), None),
+            (
+                Cmd::new(["push", "origin"]).auth(Some(&auth)),
+                Some("!true"),
+            ),
+        ] {
+            let c = cli.command(&cmd, helper).unwrap();
+            let args: Vec<String> = c
+                .as_std()
+                .get_args()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            let reset = args.iter().position(|a| a == "credential.helper=");
+            let reset = reset.expect("the helper chain is reset");
+            assert_eq!(args[reset - 1], "-c");
+            // A one-shot helper, if any, comes after the reset, or git would drop it.
+            if let Some(own) = args
+                .iter()
+                .position(|a| a.starts_with("credential.https://"))
+            {
+                assert!(own > reset, "{args:?}");
+            }
+        }
+    }
+
+    /// A real git with a stored-login helper in its global config: an
+    /// unauthenticated command against a server that asks for a login must
+    /// not call it.
+    #[tokio::test]
+    async fn a_machine_credential_helper_is_never_asked() {
+        use std::io::{Read, Write};
+        let Ok(_) = GitCli::new().version().await else {
+            return; // no git on this machine
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let marker = tmp.path().join("helper-was-asked");
+        let global = tmp.path().join("gitconfig");
+        let slash = |p: &Path| p.to_string_lossy().replace('\\', "/");
+        std::fs::write(
+            &global,
+            format!(
+                "[credential]\n\thelper = \"!f() {{ echo asked >> '{}'; }}; f\"\n",
+                slash(&marker)
+            ),
+        )
+        .unwrap();
+        // A server that answers every request with "log in, please".
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in server.incoming().take(8) {
+                let Ok(mut stream) = stream else { break };
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+            }
+        });
+        let url = format!("http://127.0.0.1:{port}/repo.git");
+        let ls_remote = |cli: GitCli| {
+            let url = url.clone();
+            async move {
+                cli.run(Cmd::new(["ls-remote", url.as_str()]).allow_failure())
+                    .await
+                    .unwrap()
+            }
+        };
+        // Proof that the helper is live: plain git asks it.
+        let plain = std::process::Command::new("git")
+            .args(["ls-remote", &url])
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", &global)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(!plain.status.success());
+        assert!(
+            marker.exists(),
+            "the planted helper did not run in plain git"
+        );
+        std::fs::remove_file(&marker).unwrap();
+        let out = ls_remote(GitCli::new().hermetic(&global)).await;
+        assert!(!out.success());
+        assert!(!marker.exists(), "the app's git asked the owner's helper");
     }
 
     /// Neither the arguments nor the environment of the git process (which
