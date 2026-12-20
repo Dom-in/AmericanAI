@@ -234,7 +234,7 @@ impl AppCore {
 }
 
 #[cfg(windows)]
-fn open_in_browser(url: &str) -> CoreResult<()> {
+pub(crate) fn open_in_browser(url: &str) -> CoreResult<()> {
     if !url.starts_with("https://") {
         return Err(CoreError::Invalid("only https pages are opened".into()));
     }
@@ -251,7 +251,7 @@ fn open_in_browser(url: &str) -> CoreResult<()> {
 }
 
 #[cfg(not(windows))]
-fn open_in_browser(url: &str) -> CoreResult<()> {
+pub(crate) fn open_in_browser(url: &str) -> CoreResult<()> {
     Err(CoreError::Invalid(format!(
         "opening a browser is only supported on Windows; open {url} yourself"
     )))
