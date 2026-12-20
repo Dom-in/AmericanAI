@@ -91,4 +91,9 @@ export default {
   "fix.other_key": "Introducir la clave de nuevo",
   "fix.other_ai": "Elegir otra IA",
   "fix.more_ways": "Ver otras formas",
+  "cost.plan": "Usa tu propio plan, dentro de sus límites. AmericanAI no cobra nada más.",
+  "hire.yourAccount": "tu cuenta",
+  "hire.allow": "Al empezar, permites que la aplicación {app} escriba las respuestas de {name} en este chat. Ahí no recibe ninguna herramienta.",
+  "hire.allowCompany": "Si ya tienes una empresa llamada {company}, al empezar también permites allí aplicaciones externas como {app}, cuando se lo autorices a cada empleado.",
+  "hire.allowPlan": "Al empezar, permites que tus empleados usen tu plan de ChatGPT, también cuando no estás. Su trabajo se descuenta de tu plan. Puedes desactivarlo en las cuentas de IA.",
 };

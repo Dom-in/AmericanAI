@@ -77,7 +77,7 @@ export function CompaniesPage() {
               return (
                 <li key={c.id}>
                   <button type="button" className={cx("company-card", company?.id === c.id && "is-selected")} aria-current={company?.id === c.id ? "true" : undefined} onClick={() => select(c.id)}>
-                    <Avatar name={c.name} square />
+                    <Avatar id={c.id} name={c.name} square />
                     <span className="company-card-text">
                       <strong className="truncate">{c.name}</strong>
                       <small className="truncate">{brief ? `${tt("org.nEmployees", { count: brief.headcount })} · ${tt("companies.nOpenTasks", { count: brief.open_tasks })}` : "…"}</small>

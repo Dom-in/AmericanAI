@@ -1,0 +1,283 @@
+//! Who may add, change, switch and remove an external agent, and who may
+//! approve the first use of a program that is not a known vendor CLI (S61).
+
+use aai_app::AppCore;
+use aai_app::ext_agents::ExtRunInput;
+use aai_core::CoreError;
+use aai_core::id::CompanyId;
+use aai_extagent::{
+    Allowance, AuthConfig, AuthMode, ExternalAgentSpec, OutputFormat, PERM_EXTERNAL_AGENT,
+    PromptDelivery, RunOutcome, RunStyle, Worktree,
+};
+use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
+use aai_security::{Actor, CompanyScope, NewCredential, NewUser, Role, Secret, SessionAuthority};
+use std::path::Path;
+use std::process::Command;
+
+const FAKE: &str = env!("CARGO_BIN_EXE_aai-app-fake-cli");
+
+fn password(name: &str) -> String {
+    format!("{name}-long-Passw0rd")
+}
+
+fn spec(id: &str) -> ExternalAgentSpec {
+    ExternalAgentSpec {
+        id: id.into(),
+        display_name: format!("Fake {id}"),
+        executable: FAKE.into(),
+        args: vec!["claude".into(), "{prompt_file}".into()],
+        prompt_delivery: PromptDelivery::FileArgument,
+        output_format: OutputFormat::ClaudeStreamJson,
+        env_passthrough: vec![],
+        timeout_secs: 60,
+        max_output_bytes: 1024 * 1024,
+        version_args: vec!["--version".into()],
+        default_model: None,
+        auth: AuthConfig {
+            mode: AuthMode::VendorLogin,
+            vendor_login: Allowance::Allowed,
+            api_key: Allowance::Allowed,
+            terms_source: "test".into(),
+            login: None,
+            status: None,
+            key: None,
+        },
+        run_style: RunStyle::Headless,
+        max_concurrent_runs: 1,
+        concurrency_warning_acknowledged: false,
+        concurrency_group: None,
+        custom_cli_acknowledged: true,
+        api_key_exposure_acknowledged: false,
+        sandbox_notes: String::new(),
+    }
+}
+
+struct World {
+    core: AppCore,
+    authority: SessionAuthority,
+    owner: Actor,
+    company: CompanyId,
+    dir: tempfile::TempDir,
+}
+
+async fn world() -> World {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let authority = core.security.take_session_authority().unwrap();
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(password("Owner"))))
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &Secret::new(password("Owner")))
+        .await
+        .unwrap()
+        .0
+        .actor();
+    let company = core
+        .org
+        .create_company(NewCompany::named("Studio"))
+        .await
+        .unwrap()
+        .id;
+    World {
+        core,
+        authority,
+        owner,
+        company,
+        dir,
+    }
+}
+
+impl World {
+    /// A signed-in person: admins see every company, the others only this one.
+    async fn person(&self, name: &str, role: Role) -> Actor {
+        let scope = if role == Role::Admin {
+            CompanyScope::All
+        } else {
+            CompanyScope::only([self.company])
+        };
+        let new = NewUser {
+            display_name: name.into(),
+            role,
+            scope,
+            credential: NewCredential::password(password(name)),
+        };
+        let user = self
+            .core
+            .security
+            .create_user(&self.owner, new)
+            .await
+            .unwrap();
+        self.authority
+            .login(user.id, &Secret::new(password(name)))
+            .await
+            .unwrap()
+            .0
+            .actor()
+    }
+
+    /// A first-use approval request for the saved agent `id`.
+    async fn first_use_request(&self, id: &str) -> String {
+        let mut policy = self
+            .core
+            .org
+            .get_company(self.company)
+            .await
+            .unwrap()
+            .policy;
+        policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+        let patch = CompanyPatch {
+            policy: Some(policy),
+            ..Default::default()
+        };
+        self.core
+            .org
+            .update_company(self.company, patch)
+            .await
+            .unwrap();
+        let mut hire = NewEmployee::new(self.company, "Ada", "Developer", RoleKind::Specialist);
+        hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+        let ada = self.core.org.hire_employee(hire).await.unwrap().id;
+        self.core
+            .ext_agent_set_repo_trusted(&self.owner, self.company, "repo-1", true)
+            .await
+            .unwrap();
+        let root = self.dir.path().join("worktrees");
+        let wt = root.join("w1");
+        std::fs::create_dir_all(&wt).unwrap();
+        git(&wt, &["init", "-q"]);
+        std::fs::write(wt.join("README.md"), "hello\n").unwrap();
+        git(&wt, &["add", "README.md"]);
+        git(&wt, &["commit", "-q", "-m", "init"]);
+        git(&wt, &["branch", "base"]);
+        let input = ExtRunInput {
+            company: self.company,
+            employee: ada,
+            launch_ref: "t1".into(),
+            repository: "repo-1".into(),
+            spec_id: id.into(),
+            worktree: Worktree::open(&wt, &root).unwrap(),
+            prompt: "add hello".into(),
+            base_ref: Some("base".into()),
+            permissions: None,
+        };
+        match self.core.ext_agent_run(input).await.unwrap() {
+            RunOutcome::NeedsApproval { request } => request.id,
+            other => panic!("the first use needs a person, got {other:?}"),
+        }
+    }
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let ok = Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .unwrap();
+    assert!(ok.success(), "git {args:?}");
+}
+
+fn refused<T: std::fmt::Debug>(r: Result<T, CoreError>, who: &str) {
+    assert!(r.is_err(), "{who} was allowed: {r:?}");
+}
+
+#[tokio::test]
+async fn only_the_owner_or_an_admin_adds_switches_or_removes_an_agent() {
+    let w = world().await;
+    let admin = w.person("Ann", Role::Admin).await;
+    w.core.ext_agent_save(&w.owner, spec("kept")).await.unwrap();
+    for (name, role) in [
+        ("Max", Role::Manager),
+        ("Mia", Role::Member),
+        ("Vic", Role::Viewer),
+    ] {
+        let p = w.person(name, role).await;
+        refused(w.core.ext_agent_save(&p, spec("new")).await, name);
+        let mut renamed = spec("kept");
+        renamed.display_name = "Renamed".into();
+        refused(w.core.ext_agent_save(&p, renamed).await, name);
+        refused(w.core.ext_agent_set_enabled(&p, "kept", false).await, name);
+        refused(w.core.ext_agent_remove(&p, "kept").await, name);
+    }
+    let kept = w.core.ext_agent_status("kept").await.unwrap();
+    assert!(kept.saved && kept.enabled);
+    assert_eq!(
+        kept.spec,
+        spec("kept"),
+        "nobody without the right changed it"
+    );
+    assert!(matches!(
+        w.core.ext_agent_status("new").await,
+        Err(CoreError::NotFound { .. })
+    ));
+
+    w.core.ext_agent_save(&admin, spec("added")).await.unwrap();
+    w.core
+        .ext_agent_set_enabled(&admin, "added", false)
+        .await
+        .unwrap();
+    assert!(w.core.ext_agent_remove(&admin, "added").await.unwrap());
+    w.core
+        .ext_agent_set_enabled(&w.owner, "kept", false)
+        .await
+        .unwrap();
+    assert!(w.core.ext_agent_remove(&w.owner, "kept").await.unwrap());
+}
+
+#[tokio::test]
+async fn what_a_saved_agent_runs_cannot_be_changed_in_place() {
+    let w = world().await;
+    w.core.ext_agent_save(&w.owner, spec("fake")).await.unwrap();
+
+    // A new name and another sign-in mode are fine.
+    let mut renamed = spec("fake");
+    renamed.display_name = "Our agent".into();
+    w.core.ext_agent_save(&w.owner, renamed).await.unwrap();
+
+    // Another program or other arguments under the same id are refused,
+    // even for the owner: remove it and add it under a new id instead.
+    let mut other_args = spec("fake");
+    other_args.display_name = "Our agent".into();
+    other_args.args.push("--more".into());
+    let mut other_program = spec("fake");
+    other_program.executable = "C:/Windows/System32/cmd.exe".into();
+    for s in [other_args, other_program] {
+        assert!(matches!(
+            w.core.ext_agent_save(&w.owner, s).await,
+            Err(CoreError::Conflict(_))
+        ));
+    }
+    let now = w.core.ext_agent_status("fake").await.unwrap().spec;
+    assert_eq!(now.display_name, "Our agent");
+    assert_eq!(now.args, spec("fake").args);
+    assert_eq!(now.executable, FAKE);
+}
+
+#[tokio::test]
+async fn the_first_use_of_an_unknown_program_needs_the_owner_or_an_admin() {
+    let w = world().await;
+    let admin = w.person("Ann", Role::Admin).await;
+    let manager = w.person("Max", Role::Manager).await;
+    let member = w.person("Mia", Role::Member).await;
+    let viewer = w.person("Vic", Role::Viewer).await;
+    w.core.ext_agent_save(&w.owner, spec("fake")).await.unwrap();
+    let request = w.first_use_request("fake").await;
+    for (who, p) in [
+        ("manager", &manager),
+        ("member", &member),
+        ("viewer", &viewer),
+    ] {
+        refused(w.core.ext_agent_decide(p, &request, true).await, who);
+    }
+    assert_eq!(w.core.ext_agent_approvals().await.unwrap().len(), 1);
+    w.core
+        .ext_agent_decide(&admin, &request, true)
+        .await
+        .unwrap();
+    assert!(w.core.ext_agent_approvals().await.unwrap().is_empty());
+}

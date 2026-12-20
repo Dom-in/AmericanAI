@@ -12,6 +12,14 @@ import { useT } from "@/lib/i18n";
 import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
 import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
+import { DeliveryNote, DraftBubble, EndedSilently, HeldNotice } from "./Answers";
+import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
+import { FirstJobs } from "@/features/first-run/FirstJobs";
+import { clearStarter, starterFor } from "@/lib/starter";
+import { RunStatus } from "@/features/run-status/RunStatus";
+import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
+import { QuoteDraft, QuoteSelection, heldUnread, useQuote } from "@/features/chat-tools";
+import type { ChatQuote } from "@/lib/api-chat-tools";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
 import { FollowUps } from "./FollowUps";
@@ -19,8 +27,9 @@ import { MessageBubble, OutgoingBubble } from "./MessageBubble";
 import { plainPreview, type Person } from "./people";
 import { PersonAvatar } from "./PersonAvatar";
 import { addFollowUp, newFollowUp } from "./queue";
+import { deliveriesOf, endedSilently, heldOf, onItsWay, repliesOf, withoutPlainAnswers } from "./replies";
 import { useDraft } from "./stored";
-import { lastIncoming, messagesOf, threadItems, timeLabel } from "./thread";
+import { lastIncoming, messagesOf, threadItems, timeLabel, READ_NOTHING } from "./thread";
 import { useThreadScroll } from "./useThreadScroll";
 import { awaitsAnswer, questionState, withRuns } from "./work";
 import { FinishedRun, LiveWork, WaitingForReplies } from "./WorkLines";
@@ -39,14 +48,26 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const opened = useRef<string | null | undefined>(undefined);
   const newest = pages.data?.pages[0];
   // A cached page may be older than what is unread, so wait for the one being fetched.
-  if (opened.current === undefined && newest && !pages.isFetching) opened.current = newest.unread > 0 ? newest.last_read_message_id : null;
+  if (opened.current === undefined && newest && !pages.isFetching) opened.current = newest.unread > 0 ? (newest.last_read_message_id ?? (newest.has_more ? null : READ_NOTHING)) : null;
   const profile = useEmployeeProfile(p.employee_id);
   const live = useRun(p.activity.presence === "idle" ? null : p.activity.run_id);
   const older = pages.hasNextPage;
+  const replies = useMemo(() => repliesOf(pages.data?.pages), [pages.data]);
+  const deliveries = useMemo(() => deliveriesOf(pages.data?.pages), [pages.data]);
+  const answers = useMemo(() => new Map(replies.map((r) => [r.message_id, r])), [replies]);
+  const answering = replies.findLast((r) => r.state === "working") ?? null;
+  const held = heldOf(deliveries);
+  const way = onItsWay(messages, deliveries);
+  const silent = held ? null : endedSilently(messages, replies);
   const items = useMemo(() => {
-    const ended = (profile.data?.recent_runs ?? []).filter((r) => runFinished(r.status) && r.id !== p.activity.run_id);
+    const ended = withoutPlainAnswers(profile.data?.recent_runs ?? [], replies).filter((r) => runFinished(r.status) && r.id !== p.activity.run_id);
     return withRuns(threadItems(messages, opened.current ?? null), pages.isSuccess ? ended : [], older);
-  }, [messages, profile.data, p.activity.run_id, pages.isSuccess, older]);
+  }, [messages, replies, profile.data, p.activity.run_id, pages.isSuccess, older]);
+
+  // One line says why work stands still: the question about money, or else what is recorded about the work.
+  const taskId = p.activity.task_id ?? profile.data?.recent_runs[0]?.task_id ?? null;
+  const asksAboutMoney = useSpendCheckIns([p.companyId]).some((c) => c.task === taskId);
+  const showStatus = !p.retired && !held && !silent && !asksAboutMoney && p.activity.presence !== "working" && p.activity.presence !== "waiting_for_you";
 
   const last = messages[messages.length - 1];
   const scroll = useThreadScroll(messages[0]?.id, `${last?.id}:${outgoing.length}:${p.activity.presence}`);
@@ -56,6 +77,11 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const marked = useRef<string | null>(null);
   const unread = p.unread > 0 || (newest?.unread ?? 0) > 0;
   const { atEnd } = scroll;
+  // Marked unread while open, it stays unread until the owner leaves. Opening it ends a hold from the list.
+  useEffect(() => {
+    heldUnread.set(p.employee_id, null);
+    return () => heldUnread.set(p.employee_id, null);
+  }, [p.employee_id]);
   const { mutate: markRead } = useMutation({
     mutationFn: (upto: string) => chatApi.markRead(p.employee_id, upto),
     onSuccess: (left, upto) => {
@@ -67,7 +93,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   });
   useEffect(() => {
     const mark = () => {
-      if (!incoming || !unread || !atEnd || marked.current === incoming.id || document.visibilityState !== "visible" || !document.hasFocus()) return;
+      if (!incoming || !unread || !atEnd || heldUnread.get(p.employee_id) || marked.current === incoming.id || document.visibilityState !== "visible" || !document.hasFocus()) return;
       marked.current = incoming.id;
       markRead(incoming.id);
     };
@@ -78,7 +104,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
       window.removeEventListener("focus", mark);
       document.removeEventListener("visibilitychange", mark);
     };
-  }, [incoming, unread, atEnd, markRead]);
+  }, [incoming, unread, atEnd, markRead, p.employee_id]);
 
   // ---- new messages are spoken once, as plain text
   const spoken = useRef<number | null>(null);
@@ -103,7 +129,11 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   }, [older, isFetchingNextPage, pages.isFetchNextPageError, fetchNextPage, scroll.scroller, messages.length]);
 
   const halt = useMutation({
-    mutationFn: (runId: string) => api.workStop(runId),
+    // An answer to a message is stopped as such: messages behind it are then held, not sent.
+    mutationFn: async (runId: string | null) => {
+      if (answering) await chatApi.stop(p.employee_id);
+      else if (runId) await api.workStop(runId);
+    },
     onSuccess: () => toast("success", t("chat.stopping", { name: p.name }), t("chat.stoppingDetail")),
     onError: (e) => toast("error", t("chat.stopFailed", { name: p.name }), failText(e)),
   });
@@ -114,14 +144,41 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const answer = useCallback(() => box.current?.focus(), []);
   // An answer to their question goes at once; anything else waits until they are free.
   const waits = useMemo(() => working && !awaitsAnswer(messages), [working, messages]);
+  const [quote, setQuote] = useQuote(p.employee_id);
+  const quoteThis = useCallback(
+    (q: ChatQuote) => {
+      setQuote(q);
+      box.current?.focus();
+    },
+    [setQuote],
+  );
+  const { scroller } = scroll;
+  const openQuoted = useCallback(
+    (id: string) => {
+      const source = scroller.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+      if (source) source.scrollIntoView({ block: "center" });
+      else toast("info", t("chatTools.quotedNotLoaded"));
+    },
+    [scroller, t],
+  );
+  const quoted = quote ? messages.find((m) => m.id === quote.message_id) : undefined;
   /** They are busy: the message waits above the box, where it can still be changed. */
   const queue = (text: string) => {
-    addFollowUp(newFollowUp(p.employee_id, text));
+    addFollowUp(newFollowUp(p.employee_id, text, quote));
+    setQuote(null);
     announce(t("chat.queued", { name: p.name }));
   };
-  const submit = (text: string) => {
+  // Set by the guided start: a welcome from the app and three first jobs.
+  const starter = useMemo(() => starterFor(p.employee_id), [p.employee_id]);
+  const choose = (text: string) => {
+    setDraft(text);
+    box.current?.focus();
+  };
+
+  const submit = (text: string, withQuote: ChatQuote | null) => {
+    clearStarter(p.employee_id);
     scroll.toEnd();
-    void send(text);
+    void send(text, withQuote);
   };
 
   return (
@@ -142,7 +199,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               )}
             </div>
           )}
-          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && <Opening person={p} />}
+          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && (starter ? <FirstJobs starter={starter} onChoose={choose} /> : <Opening person={p} />)}
 
           {items.map((item) => (
             <div key={item.key} className={cx("thread-item", `thread-${item.type}`)} data-key={item.type === "message" ? item.key : undefined}>
@@ -151,11 +208,11 @@ export function Conversation({ person: p, people }: { person: Person; people: re
                   <time dateTime={item.at}>{timeLabel(item.at)}</time>
                 </p>
               ) : item.type === "run" ? (
-                <FinishedRun run={item.run} />
+                <FinishedRun run={item.run} answer={replies.some((r) => r.run_id === item.run.id)} />
               ) : item.type === "new" ? (
                 <p className="thread-mark">{t("chat.newMessages")}</p>
               ) : (
-                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} />
+                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} />
               )}
             </div>
           ))}
@@ -166,18 +223,27 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               message={m}
               onRetry={() => {
                 drop(m.key);
-                submit(m.text);
+                submit(m.text, m.quote);
               }}
               onPutBack={() => {
                 drop(m.key);
                 setDraft([m.text, draft].filter(Boolean).join("\n\n"));
+                if (m.quote) setQuote(m.quote);
               }}
             />
           ))}
 
-          <LiveWork person={p} detail={live.data} />
+          {way && outgoing.length === 0 && <DeliveryNote name={p.name} delivery={way} />}
+          {held && !p.retired && <HeldNotice key={held.needs} employeeId={p.employee_id} name={p.name} held={held} />}
+          {silent && <EndedSilently name={p.name} reply={silent} />}
+          {answering?.path === "cli" && <DraftBubble key={answering.id} employeeId={p.employee_id} reply={answering} fresh={pages.isFetchedAfterMount} />}
+          <LiveWork person={p} detail={live.data} explained={asksAboutMoney || (showStatus && p.activity.run_id !== null)} />
+          {showStatus && <RunStatus employeeId={p.employee_id} showWorking={false} showFinished={false} />}
+          {taskId && !p.retired && <SpendCheckIns companyId={p.companyId} taskId={taskId} />}
         </div>
       </div>
+
+      {!p.retired && <QuoteSelection container={scroller} onQuote={quoteThis} />}
 
       <div className="conversation-foot">
         {scroll.away && (
@@ -189,23 +255,33 @@ export function Conversation({ person: p, people }: { person: Person; people: re
         <FollowUps
           employeeId={p.employee_id}
           name={p.name}
-          onEdit={(text) => {
+          onEdit={(text, was) => {
+            if (was) setQuote(was);
             setDraft([text, draft].filter(Boolean).join("\n\n"));
             box.current?.focus();
           }}
         />
+        {quote && !p.retired && <QuoteDraft quote={quote} author={quoted?.author.type === "owner" ? t("chatTools.you") : p.name} onRemove={() => setQuote(null)} />}
         <ChatComposer
           boxRef={box}
           name={p.name}
           draft={draft}
           onDraft={setDraft}
-          onSend={waits ? queue : submit}
+          onSend={
+            waits
+              ? queue
+              : (text) => {
+                  submit(text, quote);
+                  setQuote(null);
+                }
+          }
           sendLabel={waits ? t("chat.queueSend", { name: p.name }) : t("chat.send")}
           closed={p.retired ? t("chat.hasLeft", { name: p.name }) : null}
           note={stop.data?.engaged ? t("chat.stopEngaged", { name: p.name }) : null}
-          onStop={working && runId ? () => halt.mutate(runId) : null}
+          onStop={working && (runId || answering) ? () => halt.mutate(runId) : null}
           stopping={halt.isPending}
         />
+        {!p.retired && <EmployeePlanNote employeeId={p.employee_id} profile={profile.data} />}
       </div>
     </div>
   );

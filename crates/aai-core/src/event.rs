@@ -73,6 +73,8 @@ pub enum EventKind {
     WorkflowTriggered,
     WorkflowCompleted,
     WorkflowFailed,
+    /// An automation run is held until a person approves or rejects its step.
+    WorkflowNeedsApproval,
     // Notifications
     /// An owner notification was recorded. The payload carries ids, kind and
     /// severity only, never the notification's title or body.

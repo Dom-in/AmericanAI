@@ -9,6 +9,7 @@ license.workspace = true
 aai-core.workspace = true
 aai-storage.workspace = true
 aai-gateway.workspace = true
+aai-oauth.workspace = true
 aai-router.workspace = true
 aai-org.workspace = true
 aai-tasks.workspace = true
@@ -65,6 +66,8 @@ futures.workspace = true
 uuid.workspace = true
 reqwest.workspace = true
 async-trait.workspace = true
+# Attached files cross the webview boundary and reach providers as base64; already in the lockfile (aai-mcp).
+base64 = "0.22"
 # OS CSPRNG for the restore marker secret; already in the lockfile (aai-security, aai-bridge).
 getrandom = "0.4"
 

@@ -5,7 +5,8 @@
 //! more lists per pull request. Off until the owner switches it on and lists
 //! the GitHub logins whose comments count.
 //!
-//! - The login check runs here, on the author GitHub reports, before any
+//! - A login is looked up when it is listed, and authors are matched by the
+//!   numeric account id. The check runs here, on what GitHub reports, before any
 //!   text is used. A comment by anyone else is never stored, shown to a
 //!   model or counted.
 //! - Read: comments on lines, and the summary text of a review. Not read:

@@ -118,7 +118,7 @@ export async function call<T>(command: string, args?: Record<string, unknown>): 
 // ---- provider catalogue (aai-gateway/src/catalog.rs) -----------------------
 
 /**
- * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (45 kinds).
+ * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (46 kinds).
  * The type stays open: a newer backend may send a kind this build does not list.
  */
 export const KNOWN_PROVIDER_KINDS = [
@@ -167,6 +167,7 @@ export const KNOWN_PROVIDER_KINDS = [
   "baseten",
   "jan",
   "gpt4all",
+  "chat_gpt_plan",
 ] as const;
 
 export type KnownProviderKind = (typeof KNOWN_PROVIDER_KINDS)[number];
@@ -188,7 +189,7 @@ export interface ProviderDescriptor {
 
 // ---- accounts (aai-gateway/src/accounts.rs, gateway.rs) --------------------
 
-export type AuthMethod = "api_key" | "none";
+export type AuthMethod = "api_key" | "none" | "oauth";
 export type HealthStatus = "unknown" | "healthy" | "degraded" | "unavailable";
 
 export interface AccountHealth {
@@ -415,6 +416,10 @@ export interface TurnRequest {
   text: string | null;
   account_id: AccountId;
   model_id: string;
+  /** Ids of stored files that go with the new message (`api-attachments.ts`). */
+  attachments?: string[];
+  /** The owner was shown that files already in the chat go to this account for the first time. */
+  older_files_ok?: boolean;
 }
 
 export type CancelReason = "user" | "emergency_stop";
@@ -502,6 +507,7 @@ export const EVENT_KINDS = [
   "workflow_triggered",
   "workflow_completed",
   "workflow_failed",
+  "workflow_needs_approval",
   "notification_created",
   "budget_warning",
   "budget_blocked",
@@ -1351,6 +1357,8 @@ export interface RunSummary {
   /** A worker in this process is driving the run right now. */
   executing: boolean;
   stop_requested: boolean;
+  /** The question to the owner the run waits for, if it asked one (`api-questions`). */
+  question_id?: string | null;
 }
 
 export interface TaskBrief {

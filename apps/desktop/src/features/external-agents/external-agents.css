@@ -54,6 +54,17 @@
   gap: var(--s2);
 }
 
+/* Chosen for someone who may not use apps yet: why, and the one button that helps. */
+.ext-agent-allow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+.ext-agent-allow p {
+  flex: 1 1 20rem;
+}
+
 .acp-add {
   display: grid;
   gap: var(--s3);

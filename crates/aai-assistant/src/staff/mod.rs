@@ -1,6 +1,7 @@
 //! "Chief of staff" proposals: the assistant drafts improvements for the
 //! owner (hire an employee, change an employee's instructions, add an
-//! automation, raise a budget) and the owner decides.
+//! automation, raise a budget) and the owner decides. An employee that
+//! finished a task may suggest the next one the same way ([`suggest`]).
 //!
 //! Proposals never apply themselves. Accepting one needs a human actor (an
 //! [`aai_security::Actor::Human`], which only a verified session can
@@ -18,14 +19,19 @@
 mod review;
 mod service;
 mod store;
+pub mod suggest;
 mod validate;
 
 pub use review::{REVIEW_TOOLS, StaffReview};
 pub(crate) use store::StaffStore as StaffStoreHandle;
+pub use suggest::{
+    MAX_SUGGESTIONS_PER_DAY, SUGGESTION_MAX_TOKENS, SuggestionCheck, SuggestionCheckId,
+    SuggestionClaim, SuggestionOutcome, SuggestionSettings,
+};
 
 use crate::model::{local_id, str_enum};
 use crate::routing::{ReasonSource, fence_reason};
-use aai_core::id::{CompanyId, EmployeeId};
+use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_org::RoleKind;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -45,6 +51,7 @@ str_enum!(
         ChangeInstructions => "change_instructions",
         AddAutomation => "add_automation",
         RaiseBudget => "raise_budget",
+        AddTask => "add_task",
     }
 );
 
@@ -60,7 +67,12 @@ str_enum!(
 
 str_enum!(
     /// Who drafted a proposal.
-    StaffDrafter { Assistant => "assistant", Owner => "owner", System => "system" }
+    StaffDrafter {
+        Assistant => "assistant",
+        Owner => "owner",
+        System => "system",
+        Employee => "employee",
+    }
 );
 
 str_enum!(
@@ -114,6 +126,19 @@ pub enum StaffAction {
         current_monthly_usd: Option<f64>,
         new_monthly_usd: f64,
     },
+    /// Add a follow-up task an employee suggested (app: the task engine,
+    /// as an unstarted backlog task). The two names come from the records.
+    AddTask {
+        company_id: CompanyId,
+        /// Who suggested it, and who it is meant for.
+        employee_id: EmployeeId,
+        employee_name: String,
+        /// The finished task it follows from.
+        after_task_id: TaskId,
+        after_task_title: String,
+        title: String,
+        description: String,
+    },
 }
 
 impl StaffAction {
@@ -123,6 +148,7 @@ impl StaffAction {
             Self::ChangeInstructions { .. } => StaffProposalKind::ChangeInstructions,
             Self::AddAutomation { .. } => StaffProposalKind::AddAutomation,
             Self::RaiseBudget { .. } => StaffProposalKind::RaiseBudget,
+            Self::AddTask { .. } => StaffProposalKind::AddTask,
         }
     }
 
@@ -131,7 +157,8 @@ impl StaffAction {
             Self::HireEmployee { company_id, .. }
             | Self::ChangeInstructions { company_id, .. }
             | Self::AddAutomation { company_id, .. }
-            | Self::RaiseBudget { company_id, .. } => *company_id,
+            | Self::RaiseBudget { company_id, .. }
+            | Self::AddTask { company_id, .. } => *company_id,
         }
     }
 }
@@ -208,6 +235,10 @@ pub struct StaffLimits {
     pub max_reviews_per_company_per_day: u32,
     /// Output tokens allowed for a review.
     pub review_max_tokens: u32,
+    /// Employees' suggested tasks are counted apart from the proposals
+    /// above: how many may wait per company, and be made in a rolling day.
+    pub max_waiting_suggestions_per_company: u32,
+    pub max_suggestions_per_company_per_day: u32,
 }
 
 impl Default for StaffLimits {
@@ -219,6 +250,8 @@ impl Default for StaffLimits {
             max_per_review: 2,
             max_reviews_per_company_per_day: 2,
             review_max_tokens: 1_500,
+            max_waiting_suggestions_per_company: 3,
+            max_suggestions_per_company_per_day: MAX_SUGGESTIONS_PER_DAY,
         }
     }
 }

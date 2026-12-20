@@ -9,11 +9,11 @@ const keys = (items: { key: string }[]) => items.map((i) => i.key);
 
 describe("the rail a new user sees", () => {
   it("has five buttons: Chat, Tasks, Marketplace, Activity and Settings", () => {
-    const r = rail("/workspace");
-    expect(keys(r.main)).toEqual(["workspace", "tasks", "hub-marketplace", "activity"]);
+    const r = rail("/chat");
+    expect(keys(r.main)).toEqual(["chat", "tasks", "hub-marketplace", "activity"]);
     expect(keys(r.foot)).toEqual(["settings"]);
     expect(r.extra).toEqual([]);
-    expect(r.main.filter((i) => i.active).map((i) => i.key)).toEqual(["workspace"]);
+    expect(r.main.filter((i) => i.active).map((i) => i.key)).toEqual(["chat"]);
   });
 
   it("shows the open screen while it has no button of its own", () => {
@@ -22,13 +22,19 @@ describe("the rail a new user sees", () => {
     expect(rail("/nowhere").extra).toEqual([]);
   });
 
+  it("keeps the chat with a model under its old links and pins, beside the chat with employees", () => {
+    expect(rail("/workspace/abc").extra).toMatchObject([{ key: "workspace", to: "/workspace", active: true }]);
+    expect(moreGroups().find((g) => g.hub.id === "chat")?.areas.map((a) => a.id)).toEqual(["workspace"]);
+    expect(rail("/chat", { showAll: true }).main[0]).toMatchObject({ key: "hub-chat", to: CHAT_PATH, active: true });
+  });
+
   it("keeps the user's pins, in order and once each", () => {
     expect(keys(rail("/models", { pinned: ["models", "tasks", "gone", "reports"] }).extra)).toEqual(["models", "reports"]);
   });
 
   it("brings up Approvals by itself while something waits, with the real count", () => {
     const badges = navBadges({ working: 2, pending_approvals: 1, reviewing_tasks: 3 });
-    expect(rail("/workspace", { badges }).extra).toMatchObject([{ key: "reviews", badge: { count: 4, kind: "waiting" } }]);
+    expect(rail("/chat", { badges }).extra).toMatchObject([{ key: "reviews", badge: { count: 4, kind: "waiting" } }]);
     // Pinned as well: still one button.
     expect(keys(rail("/reviews", { badges, pinned: ["reviews"] }).extra)).toEqual(["reviews"]);
   });
@@ -46,7 +52,7 @@ describe("show all features", () => {
 
 describe("More", () => {
   it("together with the rail reaches every screen, so nothing is removed", () => {
-    const reachable = new Set([...moreGroups().flatMap((g) => g.areas.map((a) => a.id)), "workspace", "tasks", "activity", "settings", ...areasOfHub("marketplace").map((a) => a.id)]);
+    const reachable = new Set([...moreGroups().flatMap((g) => g.areas.map((a) => a.id)), "chat", "tasks", "activity", "settings", ...areasOfHub("marketplace").map((a) => a.id)]);
     for (const a of NAV_AREAS) expect(reachable, a.id).toContain(a.id);
   });
 
@@ -70,7 +76,8 @@ describe("routes", () => {
   });
 
   it("opens the app in the chat; Home has its own page", () => {
-    expect(areaForPath(CHAT_PATH)?.id).toBe("workspace");
+    expect(areaForPath(CHAT_PATH)?.id).toBe("chat");
+    expect(areaForPath(`${CHAT_PATH}/some-employee`)?.id).toBe("chat");
     expect(appSource).toContain('<Navigate to={CHAT_PATH} replace />');
     expect(areaForPath("/home")?.id).toBe("home");
     expect(areaForPath("/")).toBeUndefined();

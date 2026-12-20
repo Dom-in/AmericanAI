@@ -1,0 +1,43 @@
+/* What only the "Use your ChatGPT plan" card has; the rest is the shared card of
+   external-agents/vendor-sign-in.css. Tokens only (pnpm lint:tokens). */
+
+.chatgpt-consent {
+  display: grid;
+  gap: var(--s1);
+  text-align: start;
+}
+.chatgpt-consent button {
+  text-align: start;
+}
+/* OpenAI shows this button in black or white, not in an app's own colour. */
+.chatgpt-continue.btn,
+.chatgpt-continue.btn:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg-surface);
+}
+.chatgpt-others {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  width: 100%;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+.chatgpt-other {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  width: 100%;
+}
+.chatgpt-plan-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  line-height: var(--lh-18);
+}

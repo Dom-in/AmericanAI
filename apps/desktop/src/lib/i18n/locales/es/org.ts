@@ -35,7 +35,7 @@ export default {
   shownOf: {"one": "{shown} de {count} empleado", "other": "{shown} de {count} empleados"},
   hired: "{name} contratado",
   hireTitle: "Contratar a un empleado",
-  hireDesc: "Un empleado de IA permanente con un rol y un lugar en la cadena de mando.",
+  hireDesc: "Un empleado de IA que se queda en la empresa, con un rol y un responsable.",
   name: "Nombre",
   nameRequired: "Ponle un nombre al empleado.",
   jobTitle: "Cargo",

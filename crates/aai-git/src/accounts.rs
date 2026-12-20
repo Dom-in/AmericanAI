@@ -9,6 +9,7 @@ use crate::ids::{GitAccountId, RepositoryId, enum_parse, enum_str, parse_id, par
 use crate::policy::RepoPolicy;
 use crate::pr::{PrMode, Templates};
 use crate::provider::{MergeStrategy, ProviderKind, RepoRef};
+use crate::service::AccountAccess;
 use aai_core::id::ProjectId;
 use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
@@ -145,6 +146,35 @@ impl AccountStore {
         .fetch_all(&self.pool)
         .await?;
         rows.iter().map(account_from_row).collect()
+    }
+
+    /// Keep the last check of what the account's token can do; `None` forgets it.
+    pub async fn save_access(
+        &self,
+        id: GitAccountId,
+        access: Option<&AccountAccess>,
+    ) -> Result<(), StorageError> {
+        sqlx::query("UPDATE git_accounts SET access_json=? WHERE id=?")
+            .bind(access.map(serde_json::to_string).transpose()?)
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn saved_access(
+        &self,
+        id: GitAccountId,
+    ) -> Result<Option<AccountAccess>, StorageError> {
+        let json: Option<Option<String>> =
+            sqlx::query_scalar("SELECT access_json FROM git_accounts WHERE id=?")
+                .bind(id.to_string())
+                .fetch_optional(&self.pool)
+                .await?;
+        Ok(json
+            .flatten()
+            .map(|j| serde_json::from_str(&j))
+            .transpose()?)
     }
 
     /// Deletes the account and (by cascade) its repositories, watches and claims.

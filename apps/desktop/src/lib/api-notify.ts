@@ -8,7 +8,7 @@ import { call } from "./api";
 
 /** `NotifyKind`, in `NotifyKind::ALL` order, grouped as `KindClass` groups them. */
 export const NOTIFY_KIND_GROUPS = {
-  waiting_on_you: ["tool_approval", "plan_decision", "review", "assistant_proposal", "inbox_message"],
+  waiting_on_you: ["tool_approval", "automation_approval", "question", "plan_decision", "review", "assistant_proposal", "inbox_message"],
   problem: ["run_failed", "run_blocked", "run_stalled", "task_failed", "task_blocked", "budget_incident", "missing_tool", "usage_limit", "account_problem"],
   critical: ["emergency_stop", "all_accounts_auth_failed"],
   info: ["task_completed", "milestone_reached"],

@@ -8,6 +8,7 @@ import { toAppError } from "@/lib/api";
 import type { SimpleStarted, SimpleStartRequest, StartModel } from "@/lib/api-simple-start";
 import { failureCopy } from "@/lib/failures";
 import { t } from "@/lib/i18n";
+import type { StartOption } from "./flow";
 import type { Chosen, Problem } from "./types";
 
 /** The part of the backend used here (tests pass fakes). */
@@ -17,6 +18,8 @@ export interface StartBackend {
   discover: (id: string) => Promise<DiscoveryReport>;
   models: () => Promise<StartModel[]>;
   begin: (r: SimpleStartRequest) => Promise<SimpleStarted>;
+  /** Lets employees use the owner's ChatGPT plan. */
+  allowPlan: (accountId: string) => Promise<unknown>;
 }
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; problem: Problem };
@@ -63,15 +66,19 @@ export const connectKey = (b: StartBackend, service: ProviderDescriptor, key: st
   connect(b, { provider: service.kind, display_name: service.name.replace(/\s*\(.*\)$/, ""), api_key: key.trim() }, service.name, "more_ways");
 
 /** The built-in test provider; an earlier one is used again. */
-export async function connectDemo(b: StartBackend, models: readonly StartModel[], name: string): Promise<Outcome<Chosen>> {
+export async function connectDemo(b: StartBackend, models: readonly StartOption[], name: string): Promise<Outcome<Chosen>> {
   const there = models.find((m) => m.cost === "test_only");
   if (there) return ok({ accountId: there.account_id, modelId: there.model_id });
   return connect(b, { provider: "mock", display_name: name }, name, "retry");
 }
 
-/** "Start": create the company, the employee and an empty chat. */
-export async function begin(b: StartBackend, request: SimpleStartRequest): Promise<Outcome<SimpleStarted>> {
+/**
+ * "Start": create the company and the employee. `plan`: the ChatGPT account whose plan the owner
+ * lets employees use with this click; without that the first answer would be refused.
+ */
+export async function begin(b: StartBackend, request: SimpleStartRequest, plan: string | null = null): Promise<Outcome<SimpleStarted>> {
   try {
+    if (plan) await b.allowPlan(plan);
     return ok(await b.begin(request));
   } catch (e) {
     const err = toAppError(e);

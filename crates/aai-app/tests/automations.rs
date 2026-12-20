@@ -223,6 +223,7 @@ async fn a_held_step_waits_for_a_person_and_a_rejection_stops_the_run() {
                 StepKind::Approval {
                     prompt: "Send the notice?".into(),
                     timeout_secs: None,
+                    if_unanswered: Default::default(),
                     on_reject: None,
                 },
             )
@@ -247,6 +248,23 @@ async fn a_held_step_waits_for_a_person_and_a_rejection_stops_the_run() {
     let pending = w.core.automation_approvals().await.unwrap();
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].approval.prompt, "Send the notice?");
+    let waiting = w
+        .core
+        .digest
+        .needs_attention(
+            aai_digest::OWNER,
+            aai_core::now(),
+            &aai_digest::AttentionOptions::default(),
+        )
+        .await
+        .unwrap();
+    let item = waiting
+        .iter()
+        .find(|i| i.kind == aai_digest::AttentionKind::AutomationApproval)
+        .expect("a held automation is listed under needs you");
+    assert_eq!(item.detail.as_deref(), Some("Send the notice?"));
+    let toast = aai_app::desktop_notify::candidate_from_attention(item).unwrap();
+    assert_eq!(toast.kind, aai_notify::NotifyKind::AutomationApproval);
 
     assert!(matches!(
         w.core
@@ -365,5 +383,167 @@ async fn an_automation_starts_work_through_the_work_layer_and_the_stop_holds_it(
     let stopped = w.core.automation_run_now(&w.owner, wf.id).await.unwrap();
     assert!(stopped.run.is_none());
     assert!(stopped.skipped.unwrap().contains("emergency stop"));
+    handle.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn run_options_are_the_owners_choice_and_shown_in_the_list() {
+    use aai_app::automations::{RunOptions, SourceState};
+    use aai_automation::MissedRunPolicy;
+    let w = world().await;
+    let mut made = Vec::new();
+    for _ in 0..2 {
+        let wf = w
+            .core
+            .automation_create(&w.owner, "app-weekday-review-reminder", None, None)
+            .await
+            .unwrap();
+        made.push(
+            w.core
+                .automation_set_enabled(&w.owner, wf.id, true)
+                .await
+                .unwrap(),
+        );
+    }
+    let (first, second) = (&made[0], &made[1]);
+    let options = RunOptions {
+        missed: Some(MissedRunPolicy::Skip),
+        retries: 1,
+        first_wait_secs: 300,
+        run_after: Some(first.id),
+    };
+    assert!(matches!(
+        w.core
+            .automation_run_options_set(&aai_security::Actor::System, second.id, &options)
+            .await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    let saved = w
+        .core
+        .automation_run_options_set(&w.owner, second.id, &options)
+        .await
+        .unwrap();
+    assert_eq!(saved, options);
+
+    let find = |list: Vec<aai_app::automations::AutomationView>| {
+        list.into_iter()
+            .find(|a| a.workflow.id == second.id)
+            .unwrap()
+    };
+    let view = find(w.core.automations_list(None).await.unwrap());
+    assert_eq!(view.run_options, options);
+    assert!(view.next_run_at.is_none(), "its own schedule rests");
+    let after = view.run_after.unwrap();
+    assert_eq!(after.name.as_deref(), Some("Morning review reminder"));
+    assert_eq!(after.state, SourceState::On);
+    let now = aai_core::now();
+    let calendar = w
+        .core
+        .schedule_calendar(now, now + chrono::Duration::days(7))
+        .await
+        .unwrap();
+    assert_eq!(calendar.schedules.len(), 1);
+
+    // Deleting the first one never sends the second back to its schedule.
+    w.core.automation_delete(&w.owner, first.id).await.unwrap();
+    let view = find(w.core.automations_list(None).await.unwrap());
+    assert_eq!(view.run_after.unwrap().state, SourceState::Deleted);
+    assert!(view.next_run_at.is_none());
+
+    // Other choices can still be saved while the link is broken.
+    let kept = RunOptions {
+        retries: 0,
+        ..options.clone()
+    };
+    assert_eq!(
+        w.core
+            .automation_run_options_set(&w.owner, second.id, &kept)
+            .await
+            .unwrap(),
+        kept
+    );
+}
+
+#[tokio::test]
+async fn only_the_owner_puts_a_question_in_front_of_a_step_or_takes_it_away() {
+    use aai_app::automations::{AskStep, Unanswered};
+    let w = world().await;
+    let handle = w.core.start_automation().await.unwrap();
+    let notice = Step::action("notify", "notify.owner", json!({"title": "Asked notice"}));
+    let wf = w
+        .core
+        .automation
+        .create(WorkflowSpec::new("Notice", Trigger::Manual, vec![notice]))
+        .await
+        .unwrap();
+    let ask = AskStep {
+        question: "Send the notice?".into(),
+        if_unanswered: Unanswered::Remind { hours: 24 },
+    };
+
+    let system = aai_security::Actor::System;
+    assert!(matches!(
+        w.core
+            .automation_ask_set(&system, wf.id, "notify", Some(&ask))
+            .await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    let asked = w
+        .core
+        .automation_ask_set(&w.owner, wf.id, "notify", Some(&ask))
+        .await
+        .unwrap();
+    assert_eq!((asked.version, asked.spec.steps.len()), (2, 2));
+
+    let run = w
+        .core
+        .automation_run_now(&w.owner, wf.id)
+        .await
+        .unwrap()
+        .run
+        .unwrap();
+    wait_for(&w.core, run.id, RunStatus::WaitingApproval).await;
+    let pending = w.core.automation_approvals().await.unwrap();
+    assert_eq!(pending[0].approval.prompt, "Send the notice?");
+
+    // Nobody but the owner loosens it, and the waiting run keeps its question.
+    assert!(matches!(
+        w.core
+            .automation_ask_set(&system, wf.id, "notify", None)
+            .await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    w.core
+        .automation_ask_set(&w.owner, wf.id, "notify", None)
+        .await
+        .unwrap();
+    assert!(matches!(
+        w.core
+            .automation_ask_set(&w.owner, wf.id, "notify", None)
+            .await,
+        Err(CoreError::Conflict(_))
+    ));
+    wait_for(&w.core, run.id, RunStatus::WaitingApproval).await;
+    w.core
+        .automation_decide(&w.owner, run.id, false, None)
+        .await
+        .unwrap();
+    wait_for(&w.core, run.id, RunStatus::Cancelled).await;
+    let sent = w
+        .core
+        .notifications
+        .list(&NotificationFilter::default())
+        .await
+        .unwrap();
+    assert!(!sent.iter().any(|n| n.title == "Asked notice"));
+
+    let next = w
+        .core
+        .automation_run_now(&w.owner, wf.id)
+        .await
+        .unwrap()
+        .run
+        .unwrap();
+    wait_for(&w.core, next.id, RunStatus::Succeeded).await;
     handle.shutdown().await.unwrap();
 }

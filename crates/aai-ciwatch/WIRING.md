@@ -154,8 +154,10 @@ download cap) into `GitProvider` and implement `ClientFactory` over
 repository selection and back-off; there is no second timer. It has its own
 switch (`pr_comment_settings`), so it works with CI watch off.
 
-- Who counts: the logins the owner listed, from the moment they were listed.
-  The check is on the author GitHub reports, before any text is used.
+- Who counts: the accounts the owner listed, from the moment they were listed.
+  A login is looked up once, when it is listed (`users::find_user`), and
+  authors are matched by GitHub's numeric id. An entry without an id matches
+  nobody and is not shown; the owner lists it again.
 - What is read: `GET /pulls/{n}/reviews` and `GET /pulls/{n}/comments`, all
   pages up to 1000 entries (past that the PR reports an error instead of
   silently missing the newest). The general conversation is not read. GitHub's

@@ -23,19 +23,24 @@ mod tools;
 
 pub use context::{ContextBudget, build_request, trailing_progress};
 pub use engine::{
-    DeliveredNote, Engine, EngineConfig, LoopGuardConfig, LoopGuardState, REWOUND_STATUS, RewindTo,
-    RunControl, RunReport, StartRun, owner_note_text, rewind_notice,
+    CALL_CANCELLED, CompactionReach, DeliveredNote, Engine, EngineConfig, LoopGuardConfig,
+    LoopGuardState, REWOUND_STATUS, RewindTo, RunContext, RunControl, RunReport, StartRun,
+    owner_note_text, rewind_notice,
 };
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
-pub use shaper::{NoShaping, RequestShaper};
-pub use state::{AgentIdentity, AwaitedApproval, ProgressNotes, Run, RunState};
+pub use shaper::{CompactionOffer, NoShaping, RequestShaper};
+pub use state::{
+    AgentIdentity, AwaitedApproval, CompactionMark, ProgressNotes, Run, RunState, StopCause,
+};
 pub use status::AgentStatus;
 pub use store::{
     ArchivedMessage, ExecutionStatus, MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote,
     Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution,
 };
-pub use tools::{ApprovalResolution, NoTools, ToolEffect, ToolExecutor, ToolOutput};
+pub use tools::{
+    ApprovalResolution, NoTools, QUESTION_HOLD_PREFIX, ToolEffect, ToolExecutor, ToolOutput,
+};
 
 use aai_core::CoreError;
 
@@ -60,6 +65,10 @@ pub enum RuntimeError {
     /// decision, or has no step after the one named).
     #[error("cannot rewind: {0}")]
     CannotRewind(String),
+    /// The run's older messages cannot be condensed (it has ended, or there
+    /// is too little to gain).
+    #[error("cannot compact: {0}")]
+    CannotCompact(String),
     /// An owner note was refused (empty, too long, or for nothing).
     #[error("invalid note: {0}")]
     InvalidNote(String),
@@ -88,6 +97,7 @@ impl From<RuntimeError> for CoreError {
             RuntimeError::Corrupt(m) => CoreError::Internal(m),
             e @ RuntimeError::NotAwaitingApproval { .. } => CoreError::Conflict(e.to_string()),
             RuntimeError::CannotRewind(m) => CoreError::Conflict(m),
+            RuntimeError::CannotCompact(m) => CoreError::Conflict(m),
             RuntimeError::InvalidNote(m) => CoreError::Invalid(m),
         }
     }

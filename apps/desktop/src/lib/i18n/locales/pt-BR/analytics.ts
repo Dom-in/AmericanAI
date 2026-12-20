@@ -12,7 +12,7 @@ export default {
   noFailures: "sem falhas",
   inputTokens: "Tokens de entrada",
   outputTokens: "Tokens de saída",
-  asReported: "conforme informado pelos provedores",
+  asReported: "conforme os serviços de IA",
   knownCost: "Custo conhecido",
   acrossPriced: {"one": "em {count} solicitação com preço", "other": "em {count} solicitações com preço"},
   unknownCostRequests: "Solicitações com custo desconhecido",
@@ -43,5 +43,5 @@ export default {
   usagePerPeriod: "Uso por período",
   tokensIn: "Tokens entrada",
   tokensOut: "Tokens saída",
-  unknownCostNote: {"one": "{count} solicitação bem-sucedida usou um modelo sem preço registrado, ou o provedor não informou a contagem de tokens. O custo é desconhecido, então o total real é maior que o custo conhecido. Defina preços para o modelo em Modelos de IA para precificar solicitações futuras.", "other": "{count} solicitações bem-sucedidas usaram um modelo sem preço registrado, ou o provedor não informou a contagem de tokens. O custo é desconhecido, então o total real é maior que o custo conhecido. Defina preços para o modelo em Modelos de IA para precificar solicitações futuras."},
+  unknownCostNote: {"one": "{count} solicitação concluída tem custo desconhecido: o modelo não tem preço registrado ou o serviço de IA não informou os tokens. O total real é maior que o custo conhecido. Defina preços em Modelos de IA para contar as próximas.", "other": "{count} solicitações concluídas têm custo desconhecido: o modelo não tem preço registrado ou o serviço de IA não informou os tokens. O total real é maior que o custo conhecido. Defina preços em Modelos de IA para contar as próximas."},
 };

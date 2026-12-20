@@ -143,13 +143,13 @@ impl Store {
         Ok(())
     }
 
-    /// Store a new version of an existing workflow.
-    pub async fn update_workflow(&self, wf: &Workflow) -> AutomationResult<()> {
+    /// Store a new version of an existing workflow, if it is still as `was`.
+    pub async fn update_workflow(&self, was: &Workflow, wf: &Workflow) -> AutomationResult<()> {
         let definition = serde_json::to_string(wf)?;
         let mut tx = aai_storage::begin_write(&self.pool).await?;
-        sqlx::query(
+        let r = sqlx::query(
             "UPDATE automation_workflows SET company_id=?, name=?, enabled=?, trigger_kind=?, webhook_token=?, version=?, definition=?, updated_at=?
-             WHERE id=? AND deleted_at IS NULL",
+             WHERE id=? AND deleted_at IS NULL AND version=? AND enabled=?",
         )
         .bind(wf.spec.company.map(|c| c.to_string()))
         .bind(&wf.spec.name)
@@ -160,8 +160,15 @@ impl Store {
         .bind(&definition)
         .bind(ts(wf.updated_at))
         .bind(wf.id.to_string())
+        .bind(i64::from(was.version))
+        .bind(was.spec.enabled)
         .execute(&mut *tx)
         .await?;
+        if r.rows_affected() == 0 {
+            return Err(AutomationError::Conflict(
+                "the automation was changed in the meantime; open it again and retry".into(),
+            ));
+        }
         insert_version(&mut tx, wf, &definition).await?;
         tx.commit().await?;
         Ok(())

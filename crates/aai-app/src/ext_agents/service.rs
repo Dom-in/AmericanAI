@@ -4,9 +4,10 @@
 
 use super::{ExtRunInput, Waiting, gate};
 use aai_core::{CoreError, CoreResult};
+use aai_extagent::chat::{ChatOutcome, ChatRequest, TextSink};
 use aai_extagent::{
-    CancellationToken, ExtAgentStore, ExternalAgentRunner, LaunchContext, PermissionBroker,
-    RunOutcome, RunRequest, TerminalHandle,
+    CancellationToken, ExtAgentError, ExtAgentStore, ExtResult, ExternalAgentRunner, LaunchContext,
+    PermissionBroker, RunOutcome, RunRequest, TerminalHandle,
 };
 use aai_gateway::SecretStore;
 use aai_org::OrgService;
@@ -27,6 +28,7 @@ pub struct ExtAgents {
     terminals: Arc<Mutex<Vec<TerminalHandle>>>,
     /// Cancellation of external runs in flight, by launch ref.
     runs: Arc<Mutex<HashMap<String, CancellationToken>>>,
+    pub(super) sign_ins: super::sign_in::SignIns,
 }
 
 impl ExtAgents {
@@ -54,11 +56,13 @@ impl ExtAgents {
             waiting,
             terminals: Arc::default(),
             runs: Arc::default(),
+            sign_ins: Default::default(),
         }
     }
 
     /// Emergency stop: cancel every external run and close every window opened here.
     pub fn stop_all(&self) {
+        self.sign_ins.halt_all();
         match self.runs.lock() {
             Ok(runs) => runs.values().for_each(CancellationToken::cancel),
             Err(_) => tracing::error!("external run list poisoned; runs not cancelled"),
@@ -128,6 +132,33 @@ impl ExtAgents {
         if let RunOutcome::Finished(report) = &outcome
             && let Err(e) =
                 super::usage::record(&self.db, &agent, super::usage::from_report(report)).await
+        {
+            tracing::warn!(agent = %agent, error = %e, "the usage the CLI reported could not be kept");
+        }
+        Ok(outcome)
+    }
+
+    /// Answer one chat message (`aai_extagent::chat`). The caller's cancel
+    /// and the emergency stop both end it.
+    pub(crate) async fn chat(
+        &self,
+        mut req: ChatRequest,
+        on_text: TextSink,
+    ) -> ExtResult<ChatOutcome> {
+        let cancel = req.cancel.child_token();
+        req.cancel = cancel.clone();
+        let agent = req.spec_id.clone();
+        // Listed before the gate is asked: a stop engaged in between is seen
+        // by one of the two.
+        let run = format!("chat-{}", uuid::Uuid::now_v7());
+        self.track_run(&run, &cancel)
+            .map_err(|e| ExtAgentError::ProcessControl(e.to_string()))?;
+        let outcome = self.runner.chat(req, on_text).await;
+        self.untrack_run(&run);
+        let outcome = outcome?;
+        if let ChatOutcome::Ended(report) = &outcome
+            && let Err(e) =
+                super::usage::record(&self.db, &agent, super::usage::from_chat(report)).await
         {
             tracing::warn!(agent = %agent, error = %e, "the usage the CLI reported could not be kept");
         }

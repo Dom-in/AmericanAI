@@ -19,6 +19,8 @@ export default {
   "group.critical": "Kritisch",
   "group.info": "Gute Nachrichten",
   "kind.tool_approval": "Freigabe nötig",
+  "kind.automation_approval": "Automatisierung braucht Ihre Antwort",
+  "kind.question": "Ein Mitarbeiter hat eine Frage",
   "kind.plan_decision": "Plan braucht eine Entscheidung",
   "kind.review": "Arbeit bereit zur Prüfung",
   "kind.assistant_proposal": "Vorschlag des Assistenten",

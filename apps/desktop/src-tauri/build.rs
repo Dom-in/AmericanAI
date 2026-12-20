@@ -6,8 +6,13 @@
 //! the list cannot be called from the webview at all.
 
 fn main() {
-    println!("cargo:rerun-if-changed=commands.list");
-    let list = std::fs::read_to_string("commands.list").expect("commands.list is readable");
+    // The recovery window's commands are listed apart from the app's (src/recovery).
+    let list = ["commands.list", "recovery-commands.list"]
+        .map(|file| {
+            println!("cargo:rerun-if-changed={file}");
+            std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{file}: {e}"))
+        })
+        .join("\n");
     let commands: Vec<&'static str> = list
         .lines()
         .map(str::trim)

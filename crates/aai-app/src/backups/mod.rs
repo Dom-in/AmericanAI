@@ -15,6 +15,7 @@ pub use export::{ExportedBackup, destination_problem};
 pub use startup::StartupReport;
 
 use crate::AppCore;
+use crate::attachments::ATTACHMENTS_DIR_NAME;
 use aai_backup::{
     AppliedRestore, BackupConfig, BackupKind, BackupOptions, BackupRecord, BackupReport,
     BackupService, CancelFlag, CatalogEntry, Control, DataLayout, DataRoot, MIN_PASSPHRASE_CHARS,
@@ -35,14 +36,19 @@ pub const BACKUPS_DIR_NAME: &str = "backups";
 /// Company workspaces: the files employees read and write.
 pub const WORKSPACES_DIR_NAME: &str = "workspaces";
 
-/// What a backup of this installation contains: the database and the company
-/// workspaces. Build output and dependency folders inside workspaces are left
+/// What a backup of this installation contains: the database, the company
+/// workspaces and the files attached to messages. Build output and dependency folders inside workspaces are left
 /// out (they can be rebuilt and are often large). Logs are not backed up.
 pub fn data_layout(data_dir: &Path) -> DataLayout {
-    DataLayout::new(data_dir.join(DB_FILE_NAME)).with_root(
-        DataRoot::new(WORKSPACES_DIR_NAME, data_dir.join(WORKSPACES_DIR_NAME))
-            .exclude(["target", "node_modules"]),
-    )
+    DataLayout::new(data_dir.join(DB_FILE_NAME))
+        .with_root(
+            DataRoot::new(WORKSPACES_DIR_NAME, data_dir.join(WORKSPACES_DIR_NAME))
+                .exclude(["target", "node_modules"]),
+        )
+        .with_root(DataRoot::new(
+            ATTACHMENTS_DIR_NAME,
+            data_dir.join(ATTACHMENTS_DIR_NAME),
+        ))
 }
 
 /// Which folder of the data folder a backup is in.
@@ -189,6 +195,20 @@ impl Drop for Running<'_> {
     }
 }
 
+/// Every backup in the two folders, newest first. Reads the folders only.
+pub(crate) fn list_folders(backups_dir: &Path, safety_dir: &Path) -> CoreResult<Vec<BackupEntry>> {
+    let mut all = Vec::new();
+    for (dir, folder) in [
+        (backups_dir, BackupFolder::Backups),
+        (safety_dir, BackupFolder::Safety),
+    ] {
+        let found = aai_backup::catalog::scan_destination(dir)?;
+        all.extend(found.into_iter().map(|e| BackupEntry::new(e, folder)));
+    }
+    all.sort_by_key(|b| std::cmp::Reverse(b.created_at));
+    Ok(all)
+}
+
 fn passphrase(value: Option<String>) -> Option<Passphrase> {
     value.filter(|p| !p.is_empty()).map(Passphrase::new)
 }
@@ -200,6 +220,14 @@ impl AppCore {
                 "backups are only available when the app runs from a data folder".into(),
             )
         })
+    }
+
+    /// The newest lines of the backup activity log.
+    pub(crate) async fn backup_log(
+        &self,
+        limit: i64,
+    ) -> CoreResult<Vec<aai_backup::BackupLogEntry>> {
+        Ok(self.backup_state()?.service.log(limit).await?)
     }
 
     /// The restore applied at this start, if any.
@@ -231,20 +259,7 @@ impl AppCore {
     /// Every backup in the backups and safety-backups folders, newest first.
     pub fn backups_list(&self) -> CoreResult<Vec<BackupEntry>> {
         let b = self.backup_state()?;
-        let mut all: Vec<BackupEntry> = b
-            .service
-            .list_backups(&b.backups_dir())?
-            .into_iter()
-            .map(|e| BackupEntry::new(e, BackupFolder::Backups))
-            .chain(
-                b.service
-                    .list_backups(&b.service.config().safety_dir)?
-                    .into_iter()
-                    .map(|e| BackupEntry::new(e, BackupFolder::Safety)),
-            )
-            .collect();
-        all.sort_by_key(|b| std::cmp::Reverse(b.created_at));
-        Ok(all)
+        list_folders(&b.backups_dir(), &b.service.config().safety_dir)
     }
 
     /// Recent backup attempts, including failed and cancelled ones.

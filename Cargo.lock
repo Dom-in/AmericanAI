@@ -43,6 +43,7 @@ dependencies = [
  "aai-memory",
  "aai-models",
  "aai-notify",
+ "aai-oauth",
  "aai-org",
  "aai-ownerlink",
  "aai-planner",
@@ -63,6 +64,7 @@ dependencies = [
  "aai-undo",
  "aai-workforce",
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "futures",
  "getrandom 0.4.4",
@@ -404,9 +406,12 @@ name = "aai-gateway"
 version = "0.1.1"
 dependencies = [
  "aai-core",
+ "aai-oauth",
  "aai-storage",
  "async-trait",
+ "aws-lc-rs",
  "axum",
+ "base64 0.22.1",
  "bytes",
  "chrono",
  "futures",
@@ -468,6 +473,7 @@ version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
+ "aai-oauth",
  "aai-storage",
  "async-trait",
  "axum",
@@ -486,6 +492,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
  "uuid",
  "windows-sys 0.61.2",
 ]
@@ -495,6 +502,7 @@ name = "aai-memory"
 version = "0.1.1"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",

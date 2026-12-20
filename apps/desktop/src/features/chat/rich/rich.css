@@ -235,6 +235,60 @@
   font-family: inherit;
 }
 
+/* Diagrams */
+.rr-switch {
+  display: inline-flex;
+  margin-right: var(--s1);
+  border-radius: var(--r-md);
+  background: var(--rr-band);
+}
+.rr-switch .rr-card-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+.rr-diagram-view {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: var(--s5) var(--s4);
+}
+.rr-diagram-view .rr-card-note {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.rr-diagram-view .rr-diagram-img {
+  max-width: 100%;
+  max-height: 440px;
+  height: auto;
+  object-fit: contain;
+}
+.rr-diagram-note {
+  margin: 0;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--rr-line);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+/* In the dialog the picture keeps its own size and scrolls. */
+.rr-diagram-full {
+  max-height: 72vh;
+  overflow: auto;
+}
+.rr-diagram-full .rr-diagram-img {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+}
+/* Where Mermaid measures text: laid out, never seen, never reachable. */
+.rr-stage {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Tables */
 .rr-table {
   container-type: inline-size;

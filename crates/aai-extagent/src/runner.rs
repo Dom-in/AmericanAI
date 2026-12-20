@@ -1,6 +1,7 @@
 //! One external-agent run, end to end: policy, preparation, launch, parse,
 //! change set, fenced report. One launch is one whole task; the CLI is never
-//! used as a per-turn model endpoint for AmericanAI's own loop.
+//! used as a per-turn model endpoint for AmericanAI's own loop. (One answer in
+//! the owner's chat is a launch of its own kind: [`crate::chat`].)
 
 use crate::acp::{self, PermissionBroker};
 use crate::auth::AuthMode;
@@ -9,7 +10,7 @@ use crate::diff::{change_set, changed_since, hidden_repo_config, is_repo_config_
 use crate::env::{build_env, process_env};
 use crate::error::{ExtAgentError, ExtResult};
 use crate::launch::{LaunchPlan, StdinSource, launch_watched};
-use crate::paths::{PromptFile, Worktree, ensure_outside_worktree, resolve_executable};
+use crate::paths::{PromptFile, Worktree, ensure_outside_worktree, locate_cli};
 use crate::policy::{LaunchContext, LaunchDecision, LaunchGate, check_launch};
 pub use crate::report::{ExternalRunReport, Handover};
 use crate::report::{STDERR_KEEP, build_report, limit_watch};
@@ -62,15 +63,15 @@ pub enum RunOutcome {
 }
 
 pub struct ExternalAgentRunner {
-    store: ExtAgentStore,
-    gate: Arc<dyn LaunchGate>,
-    secrets: Arc<dyn SecretStore>,
-    env: EnvSource,
+    pub(crate) store: ExtAgentStore,
+    pub(crate) gate: Arc<dyn LaunchGate>,
+    pub(crate) secrets: Arc<dyn SecretStore>,
+    pub(crate) env: EnvSource,
     active: Arc<Mutex<HashMap<String, u32>>>,
 }
 
 /// Holds one concurrency slot until dropped.
-struct Slot {
+pub(crate) struct Slot {
     key: String,
     active: Arc<Mutex<HashMap<String, u32>>>,
 }
@@ -221,7 +222,7 @@ impl ExternalAgentRunner {
         )))
     }
 
-    fn take_slot(&self, spec: &ExternalAgentSpec) -> ExtResult<Option<Slot>> {
+    pub(crate) fn take_slot(&self, spec: &ExternalAgentSpec) -> ExtResult<Option<Slot>> {
         let key = spec.concurrency_key().to_string();
         let mut map = self
             .active
@@ -245,7 +246,7 @@ impl ExternalAgentRunner {
         req: &RunRequest,
     ) -> ExtResult<(LaunchPlan, PromptFile, Option<String>)> {
         let path_var = (self.env)("PATH");
-        let exe = resolve_executable(&spec.executable, path_var.as_deref())?;
+        let exe = locate_cli(&spec.executable, path_var.as_deref(), &*self.env)?;
         ensure_outside_worktree(&exe, &req.worktree)?;
         let key = match spec.auth.mode {
             AuthMode::VendorLogin => None,

@@ -47,8 +47,13 @@ impl Engine {
                     ),
                 )
                 .await?;
-            self.set_status(run, AgentStatus::Blocked, Some(reason.clone()))
-                .await?;
+            self.stop(
+                run,
+                AgentStatus::Blocked,
+                reason.clone(),
+                StopCause::Blocker,
+            )
+            .await?;
             self.publish(
                 EventKind::AgentBlocked,
                 format!("{} is blocked: {reason}", run.state.identity.name),
@@ -176,7 +181,8 @@ impl Engine {
         let out = self.tools.execute(run, name, args).await;
         if let Some(approval_id) = out.held_for_approval.clone() {
             self.store.hold_execution(run.id, call_id, &out).await?;
-            self.await_approval(run, call_id, name, approval_id).await?;
+            self.await_approval(run, call_id, name, approval_id, &out.content)
+                .await?;
             return Ok(None);
         }
         self.store

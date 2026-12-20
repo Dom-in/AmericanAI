@@ -19,6 +19,8 @@ export default {
   "group.critical": "Kritiskt",
   "group.info": "Goda nyheter",
   "kind.tool_approval": "Godkännande behövs",
+  "kind.automation_approval": "Automatisering behöver ditt svar",
+  "kind.question": "En medarbetare har en fråga",
   "kind.plan_decision": "Plan behöver ett beslut",
   "kind.review": "Arbete redo för granskning",
   "kind.assistant_proposal": "Förslag från assistenten",

@@ -2,3 +2,5 @@
 *.ps1 text eol=crlf
 *.png binary
 *.ico binary
+# Other companies' logos stay byte for byte as downloaded (docs/integrations/LOGOS.md).
+apps/desktop/src/features/marketplace/apps/logos/*.svg -text

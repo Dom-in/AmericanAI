@@ -8,7 +8,7 @@
 import { lazy, Suspense, type ComponentType, type ReactElement } from "react";
 import { Navigate } from "react-router";
 import { Skeleton } from "@/components/ui";
-import { WorkspacePage } from "@/features/workspace/WorkspacePage";
+import { ChatPage } from "@/features/chat/ChatPage";
 
 /** A page loaded on first visit. `pick` selects the named export from its module. */
 function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): ReactElement {
@@ -31,17 +31,17 @@ function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): Rea
 const agents = () => import("@/features/agents/AgentsPage");
 const org = () => import("@/features/organisation/OrgPage");
 const marketplace = () => import("@/features/marketplace/MarketplacePage");
-const chat = () => import("@/features/chat/ChatPage");
+const workspace = () => import("@/features/workspace/WorkspacePage");
 
 export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   // "/" is not a screen: App.tsx sends it to the chat, or to the setup on first launch.
   { path: "/home", element: lazyPage(() => import("@/features/home/HomePage"), (m) => m.HomePage) },
   { path: "/welcome", element: lazyPage(() => import("@/features/onboarding/OnboardingPage"), (m) => m.OnboardingPage) },
   // The messenger. `/chat/<employee id>` opens that conversation with the message box focused.
-  { path: "/chat", element: lazyPage(chat, (m) => m.ChatPage) },
-  { path: "/chat/:employeeId", element: lazyPage(chat, (m) => m.ChatPage) },
-  { path: "/workspace", element: <WorkspacePage /> },
-  { path: "/workspace/:conversationId", element: <WorkspacePage /> },
+  { path: "/chat", element: <ChatPage /> },
+  { path: "/chat/:employeeId", element: <ChatPage /> },
+  { path: "/workspace", element: lazyPage(workspace, (m) => m.WorkspacePage) },
+  { path: "/workspace/:conversationId", element: lazyPage(workspace, (m) => m.WorkspacePage) },
   { path: "/assistant", element: lazyPage(() => import("@/features/assistant/AssistantPage"), (m) => m.AssistantPage) },
   { path: "/companies", element: lazyPage(() => import("@/features/companies/CompaniesPage"), (m) => m.CompaniesPage) },
   { path: "/companies/new", element: lazyPage(() => import("@/features/company-wizard/NewCompanyPage"), (m) => m.NewCompanyPage) },
@@ -54,6 +54,7 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/agents", element: lazyPage(agents, (m) => m.AgentsPage) },
   { path: "/agents/:runId", element: lazyPage(agents, (m) => m.RunPage) },
   { path: "/reviews", element: lazyPage(() => import("@/features/reviews/ReviewsPage"), (m) => m.ReviewsPage) },
+  { path: "/questions", element: lazyPage(() => import("@/features/questions/QuestionsPage"), (m) => m.QuestionsPage) },
   { path: "/projects", element: lazyPage(() => import("@/features/projects/ProjectsPage"), (m) => m.ProjectsPage) },
   { path: "/projects/:projectId", element: lazyPage(() => import("@/features/projects/ProjectPage"), (m) => m.ProjectPage) },
   { path: "/planning", element: lazyPage(() => import("@/features/planning/PlanningPage"), (m) => m.PlanningPage) },
@@ -79,6 +80,7 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/settings", element: lazyPage(() => import("@/features/settings/SettingsPage"), (m) => m.SettingsPage) },
   { path: "/backups", element: lazyPage(() => import("@/features/backups/BackupsPage"), (m) => m.BackupsPage) },
   { path: "/budgets", element: lazyPage(() => import("@/features/budgets/BudgetsPage"), (m) => m.BudgetsPage) },
+  { path: "/files", element: lazyPage(() => import("@/features/file-library/FileLibraryPage"), (m) => m.FileLibraryPage) },
   { path: "/undo", element: lazyPage(() => import("@/features/undo/UndoPage"), (m) => m.UndoPage) },
   { path: "/permissions", element: lazyPage(() => import("@/features/permissions/PermissionsPage"), (m) => m.PermissionsPage) },
   { path: "/checkup", element: lazyPage(() => import("@/features/checkup/CheckupPage"), (m) => m.CheckupPage) },

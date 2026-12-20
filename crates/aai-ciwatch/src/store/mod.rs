@@ -34,6 +34,8 @@ pub struct PrRow {
     pub checks_etag: Option<String>,
     pub runs: Vec<RunInfo>,
     pub checks: Vec<CheckInfo>,
+    pub statuses_etag: Option<String>,
+    pub statuses: Vec<CheckInfo>,
     pub state: CiState,
     pub failing: Vec<String>,
     pub fix_attempts: u32,
@@ -45,7 +47,7 @@ pub struct PrRow {
     pub last_checked_at: Option<DateTime<Utc>>,
 }
 
-const PR_COLS: &str = "repository_id, pr_number, employee_id, source_task_id, head_sha, pr_etag, runs_etag, checks_etag, runs_json, checks_json, ci_state, failing_json, fix_attempts, owner_notified_at, closed_at, next_check_at, consecutive_errors, last_error, last_checked_at";
+const PR_COLS: &str = "repository_id, pr_number, employee_id, source_task_id, head_sha, pr_etag, runs_etag, checks_etag, runs_json, checks_json, statuses_etag, statuses_json, partly_read, ci_state, failing_json, fix_attempts, owner_notified_at, closed_at, next_check_at, consecutive_errors, last_error, last_checked_at";
 
 pub(crate) fn parse_id<T: FromStr>(what: &str, s: &str) -> CiResult<T> {
     s.parse()
@@ -72,8 +74,15 @@ fn pr_from_row(r: &sqlx::sqlite::SqliteRow) -> CiResult<PrRow> {
         checks_etag: r.try_get("checks_etag")?,
         runs: serde_json::from_str(r.try_get("runs_json")?)?,
         checks: serde_json::from_str(r.try_get("checks_json")?)?,
-        state: CiState::parse(&state)
-            .ok_or_else(|| CiError::Storage(format!("corrupt ci_state {state:?}")))?,
+        statuses_etag: r.try_get("statuses_etag")?,
+        statuses: serde_json::from_str(r.try_get("statuses_json")?)?,
+        // The CHECK on ci_state (migration 0046) does not know this state.
+        state: if r.try_get("partly_read")? {
+            CiState::PartlyRead
+        } else {
+            CiState::parse(&state)
+                .ok_or_else(|| CiError::Storage(format!("corrupt ci_state {state:?}")))?
+        },
         failing: serde_json::from_str(r.try_get("failing_json")?)?,
         fix_attempts: r.try_get::<i64, _>("fix_attempts")? as u32,
         owner_notified_at: opt_ts(r.try_get("owner_notified_at")?)?,
@@ -252,8 +261,15 @@ impl CiStore {
     /// Write the poll fields of `row` (attempt counter and owner flag are
     /// owned by the claim transactions and are not touched here).
     pub async fn save_poll(&self, row: &PrRow, now: DateTime<Utc>) -> CiResult<()> {
+        let partly_read = row.state == CiState::PartlyRead;
+        let stored_state = if partly_read {
+            CiState::Unknown
+        } else {
+            row.state
+        };
         sqlx::query(
             "UPDATE ci_watch_prs SET head_sha=?, pr_etag=?, runs_etag=?, checks_etag=?, runs_json=?, checks_json=?,
+               statuses_etag=?, statuses_json=?, partly_read=?,
                ci_state=?, failing_json=?, closed_at=?, next_check_at=?, consecutive_errors=?, last_error=?,
                last_checked_at=?, updated_at=? WHERE repository_id=? AND pr_number=?",
         )
@@ -263,7 +279,10 @@ impl CiStore {
         .bind(&row.checks_etag)
         .bind(serde_json::to_string(&row.runs)?)
         .bind(serde_json::to_string(&row.checks)?)
-        .bind(row.state.as_str())
+        .bind(&row.statuses_etag)
+        .bind(serde_json::to_string(&row.statuses)?)
+        .bind(partly_read)
+        .bind(stored_state.as_str())
         .bind(serde_json::to_string(&row.failing)?)
         .bind(row.closed_at.map(ts))
         .bind(row.next_check_at.map(ts))

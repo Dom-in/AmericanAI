@@ -21,6 +21,7 @@ use crate::views::{Briefing, TaskBrief, WorkCounts};
 use crate::work::ActiveWork;
 use aai_core::CoreResult;
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
+use aai_git::RepositoryId;
 use aai_org::Company;
 use aai_planner::PlanSessionId;
 use aai_security::{Action, Actor, Resource};
@@ -42,6 +43,9 @@ pub enum Readable {
     Plan(PlanSessionId),
     /// A held tool call.
     Approval(ApprovalId),
+    /// A connected repository: its project's company, or every company when
+    /// it belongs to no project.
+    Repository(RepositoryId),
     /// Figures over every company at once.
     EveryCompany,
 }
@@ -114,6 +118,13 @@ impl AppCore {
             Readable::Plan(id) => {
                 let company = self.planner.session(id).await?.company;
                 (Action::TaskView, work(company))
+            }
+            Readable::Repository(r) => {
+                let resource = match self.git.get_repository(r).await?.project_id {
+                    Some(p) => Resource::Company(self.tasks.get_project(p).await?.company),
+                    None => Resource::App,
+                };
+                (Action::CompanyView, resource)
             }
             Readable::EveryCompany => (Action::CompanyView, Resource::App),
         };
@@ -201,7 +212,8 @@ impl AppCore {
                     .list_tasks(&aai_tasks::TaskFilter::company(*id))
                     .await?;
                 let with = |s: TaskStatus| tasks.iter().filter(|t| t.status == s).count();
-                counts.reviewing_tasks += with(TaskStatus::Reviewing);
+                let accepted = self.accepted_awaiting_merge(Some(*id)).await?.len();
+                counts.reviewing_tasks += with(TaskStatus::Reviewing).saturating_sub(accepted);
                 counts.blocked_tasks += with(TaskStatus::Blocked);
             }
         }

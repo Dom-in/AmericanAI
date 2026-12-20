@@ -129,8 +129,31 @@ describe("AssistantInbox", () => {
     expect(renderHtml(createElement(StaffProposalList, { items: [proposal({})], companies: [] }))).not.toContain("Switch the automation on now");
   });
 
+  it("says for which company each suggested task is", () => {
+    const other = "0190f000-0000-7000-8000-000000000002";
+    const suggestion = (id: string, company: string) =>
+      proposal({
+        id,
+        company_id: company,
+        kind: "add_task",
+        drafted_by: "employee",
+        action: { type: "add_task", company_id: company, employee_id: "e1", employee_name: "Ada", after_task_id: "t1", after_task_title: "Write the post", title: `Idea ${id}`, description: "" },
+      });
+    const text = render(
+      createElement(StaffProposalList, {
+        items: [suggestion("one", COMPANY), suggestion("two", other)],
+        companies: [
+          { id: COMPANY, name: "Acme" },
+          { id: other, name: "Globex" },
+        ],
+      }),
+    );
+    expect(text).toMatch(/Acme Ada, after finishing "Write the post" Idea one/);
+    expect(text).toMatch(/Globex Ada, after finishing "Write the post" Idea two/);
+  });
+
   it("offers a staffing review only when there are companies", () => {
     expect(render(createElement(ReviewCompany, { companies: [] }))).toBe("");
-    expect(render(createElement(ReviewCompany, { companies: [{ id: COMPANY, name: "Acme" }] }))).toContain("Review staffing");
+    expect(render(createElement(ReviewCompany, { companies: [{ id: COMPANY, name: "Acme" }] }))).toContain("Check the team");
   });
 });

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vendor-sign-in-cancel"
+description = "Enables the vendor_sign_in_cancel command without any pre-configured scope."
+commands.allow = ["vendor_sign_in_cancel"]
+
+[[permission]]
+identifier = "deny-vendor-sign-in-cancel"
+description = "Denies the vendor_sign_in_cancel command without any pre-configured scope."
+commands.deny = ["vendor_sign_in_cancel"]

@@ -15,8 +15,8 @@ and it continues where it stopped after the app was closed.
 3. **Your first employee** (`HireStep.tsx`). Name, job, AI and what always
    needs the owner's approval. "Change details" opens the full company wizard.
 
-"Start" calls `simple_start_begin`, which creates the company, one employee
-without tools, and an empty chat. The chat opens with a fixed welcome and three
+"Start" calls `simple_start_begin`, which creates the company and one employee
+without tools, and opens `/chat/<employee>`. The chat opens with a fixed welcome and three
 first jobs (`FirstJobs.tsx`); a click only fills the message box.
 
 **No model is called before the owner sends a message.** The key test asks the
@@ -24,9 +24,15 @@ service for its model list, which costs nothing.
 
 ## Rules
 
-- Never show a way to connect that cannot answer in the chat. The cards for the
-  owner's own Claude or ChatGPT account go into `ACCOUNT_SLOTS` in
-  `FirstRunScreen.tsx` once an employee on that account can answer.
+- Never show a way to connect that cannot answer in the chat.
+- The owner's own Claude account comes first (`OwnAccount.tsx`). Signing in is
+  Claude Code's own (`VendorSignIn`); the employee then answers through it. An
+  API key inside Claude Code charges per use, so it does not count as the account.
+- The owner's own ChatGPT plan is next (`OwnChatGpt.tsx`, "Continue with
+  ChatGPT"). Never promise that a free account works. "Start" lets employees use
+  the plan and says so first, because answering in the chat counts as work.
+- When "Start" also changes the rules of a company that is already there
+  (allowing the apps on this PC), the last step says so in one line.
 - The test provider is always called a test: its replies are not a real AI.
 - Progress is kept in local storage (`flow.ts`) and never holds a key.
 - Every failure is a `Problem`: what happened, and one button that helps.

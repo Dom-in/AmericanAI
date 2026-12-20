@@ -10,6 +10,11 @@ use serde::Serialize;
 pub enum AttentionKind {
     /// A tool call held for a human decision (`tool_approvals`, pending).
     ToolApproval,
+    /// An automation run held at a step for the owner's decision
+    /// (`automation_runs`, waiting_approval).
+    AutomationApproval,
+    /// A question an employee asked the owner (`employee_questions`, open).
+    Question,
     /// A plan waiting for the owner's approval or answers (`planner_sessions`).
     PlanDecision,
     /// A delegation the main assistant only proposed (`assistant_proposals`, open).
@@ -35,8 +40,9 @@ pub enum AttentionKind {
 /// How urgent an item is. Lower sorts first. The rule, in full:
 ///
 /// 1. [`Urgency::Decide`]: work is stopped until the owner decides (held
-///    tool calls, plans awaiting approval or answers, inbox approval
-///    requests, escalations and review requests).
+///    tool calls and automation steps, employees' questions, plans awaiting
+///    approval or answers, inbox approval requests, escalations and review
+///    requests).
 /// 2. [`Urgency::Review`]: finished work waiting for review.
 /// 3. [`Urgency::Broken`]: failed, blocked, starved or stalled runs; failed
 ///    or blocked tasks; critical notifications.
@@ -62,6 +68,8 @@ pub enum Urgency {
 pub enum Screen {
     /// The review queue, which also lists held tool calls.
     Reviews,
+    /// Employees' questions to the owner.
+    Questions,
     Task,
     /// One agent run.
     Run,
@@ -71,6 +79,8 @@ pub enum Screen {
     Assistant,
     /// A comms channel. The desktop has no channel route yet.
     Channel,
+    /// The automations screen, which lists held runs at the top.
+    Automations,
     /// The notification centre (title-bar bell). No route of its own.
     Notifications,
 }
@@ -89,10 +99,12 @@ impl LinkTarget {
         let id = id.into();
         let route = match screen {
             Screen::Reviews => Some("/reviews".to_string()),
+            Screen::Questions => Some("/questions".to_string()),
             Screen::Task => Some(format!("/tasks/{id}")),
             Screen::Run => Some(format!("/agents/{id}")),
             Screen::Planning => Some(format!("/planning/{id}")),
             Screen::Assistant => Some("/assistant".to_string()),
+            Screen::Automations => Some("/automations".to_string()),
             Screen::Channel | Screen::Notifications => None,
         };
         Self { screen, id, route }
@@ -159,8 +171,8 @@ pub struct EmployeeBadge {
 }
 
 /// Badge counts for navigation. "Waiting on you" counts decisions only:
-/// held tool calls, reviews, plan decisions, unhandled inbox messages and
-/// open assistant proposals. Failures are not counted here; they are in
+/// held tool calls, employees' questions, reviews, plan decisions,
+/// unhandled inbox messages and open assistant proposals. Failures are not counted here; they are in
 /// [`AttentionItem`]s.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Badges {

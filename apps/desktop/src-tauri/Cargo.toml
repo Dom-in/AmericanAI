@@ -57,6 +57,8 @@ aai-presence = { path = "../../../crates/aai-presence" }
 aai-notify = { path = "../../../crates/aai-notify" }
 # v0.1.1: the owner's phone link.
 aai-ownerlink = { path = "../../../crates/aai-ownerlink" }
+# Web links open in the system browser (src/external_links.rs).
+aai-oauth = { path = "../../../crates/aai-oauth" }
 
 # "tray-icon": Tauri's own tray support, for working in the background (src/lifecycle/tray.rs).
 tauri = { version = "2", features = ["tray-icon"] }

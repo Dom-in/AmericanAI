@@ -1,4 +1,4 @@
-//! The drive loop, sleeps and approval gates.
+//! The drive loop and sleeps.
 
 use super::*;
 
@@ -172,22 +172,8 @@ impl AutomationService {
                     self.run_wait_for_event(&wf, &mut run, step, existing, now)
                         .await?
                 }
-                StepKind::Approval {
-                    prompt,
-                    timeout_secs,
-                    on_reject,
-                } => {
-                    self.run_gate(
-                        &wf,
-                        &mut run,
-                        step,
-                        existing,
-                        prompt,
-                        *timeout_secs,
-                        on_reject.as_deref(),
-                        now,
-                    )
-                    .await?
+                StepKind::Approval { .. } => {
+                    self.run_gate(&wf, &mut run, step, existing, now).await?
                 }
                 StepKind::Stop { outcome, message } => {
                     let mut record = existing.unwrap_or_else(|| new_step(&mut run, &step_id, now));
@@ -249,69 +235,5 @@ impl AutomationService {
         record.status = StepStatus::Sleeping;
         record.wake_at = Some(wake);
         self.suspend(wf, run, &record, RunStatus::Sleeping).await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(super) async fn run_gate(
-        &self,
-        wf: &Workflow,
-        run: &mut WorkflowRun,
-        step: &Step,
-        existing: Option<StepRun>,
-        prompt: &str,
-        timeout_secs: Option<u64>,
-        on_reject: Option<&str>,
-        now: DateTime<Utc>,
-    ) -> AutomationResult<Flow> {
-        let Some(mut record) = existing else {
-            let mut record = new_step(run, &step.id, now);
-            record.attempts = 1;
-            let doc = self.context(wf, run).await?;
-            let rendered = match template::render_str(prompt, &doc) {
-                Ok(Value::String(s)) => s,
-                Ok(other) => other.to_string(),
-                Err(e) => return self.fail(wf, run, record, e.to_string()).await,
-            };
-            record.status = StepStatus::WaitingApproval;
-            record.wake_at = timeout_secs.map(|s| after_secs(now, s));
-            record.approval = Some(ApprovalState {
-                source: ApprovalSource::Gate,
-                reference: None,
-                prompt: rendered,
-                requested_at: now,
-                decision: None,
-            });
-            return self
-                .suspend(wf, run, &record, RunStatus::WaitingApproval)
-                .await;
-        };
-        if record.status == StepStatus::WaitingApproval && record.wake_at.is_some_and(|w| w <= now)
-        {
-            record.error = Some("nobody decided before the approval timed out".to_string());
-            return match on_reject {
-                Some(target) => {
-                    self.advance(wf, run, record, StepStatus::TimedOut, Some(target))
-                        .await
-                }
-                None => {
-                    let mut record = record;
-                    record.status = StepStatus::TimedOut;
-                    record.finished_at = Some(now);
-                    record.wake_at = None;
-                    self.finish(
-                        wf,
-                        run,
-                        Some(&record),
-                        RunStatus::Failed,
-                        Some("approval timed out".to_string()),
-                    )
-                    .await?;
-                    Ok(Flow::Stop)
-                }
-            };
-        }
-        // Still undecided and not timed out: keep waiting.
-        self.suspend(wf, run, &record, RunStatus::WaitingApproval)
-            .await
     }
 }

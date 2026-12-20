@@ -15,6 +15,8 @@
 //!   the planner and the assistant can propose "hire a Reverse Engineer";
 //! * [`market`] - what the Marketplace's Agents tab shows, and the agent
 //!   profiles third-party packages ship (untrusted, hardened);
+//! * [`describe`] - a job draft from the owner's description, with or
+//!   without a model's reply; a draft is only text;
 //! * [`hire_proposal`] - builds, never applies, a hire from a profile;
 //! * [`AnalysisAuthorisation`] / [`AuthorisationGate`] - the owner's recorded
 //!   purpose and rights for reverse-engineering and audit work, enforced in
@@ -28,6 +30,7 @@
 
 mod authorisation;
 pub mod builtin;
+pub mod describe;
 mod error;
 mod gate;
 mod hire;

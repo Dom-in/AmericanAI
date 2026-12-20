@@ -1,13 +1,17 @@
 /** Server state of the chat screen. Kept fresh by the message and run events (lib/events.ts). */
+import { listen } from "@tauri-apps/api/event";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasBackend } from "@/lib/api";
-import { chatApi, type ChatPage } from "@/lib/api-chat";
+import { CHAT_DELTA_EVENT, chatApi, type ChatDelta, type ChatPage, type ChatReply } from "@/lib/api-chat";
+import { chatToolsApi, type ChatQuote } from "@/lib/api-chat-tools";
+import { quotes } from "@/features/chat-tools";
 import { fallbackChainApi } from "@/lib/api-staffing";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { joinDraft } from "./replies";
 import { drafts, withDraft } from "./stored";
 
 const PAGE = 50;
@@ -24,18 +28,46 @@ export const useChatPages = (employeeId: string) =>
     enabled: hasBackend(),
   });
 
+/**
+ * The text of an answer while it is written. `fresh`: the page was read after this screen
+ * opened. Before that its text may be old and have a gap, so nothing is shown yet.
+ */
+export function useLiveText(employeeId: string, reply: ChatReply, fresh: boolean): string {
+  const [heard, setHeard] = useState({ id: reply.id, text: "" });
+  useEffect(() => {
+    if (!hasBackend()) return;
+    let gone = false;
+    let off: (() => void) | undefined;
+    listen<ChatDelta>(CHAT_DELTA_EVENT, ({ payload: d }) => {
+      if (d.employee_id === employeeId && d.reply_id === reply.id) setHeard((h) => ({ id: d.reply_id, text: (h.id === d.reply_id ? h.text : "") + d.text }));
+    })
+      .then((stop) => (gone ? stop() : (off = stop)))
+      .catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, [employeeId, reply.id]);
+  return fresh ? joinDraft(reply.draft ?? "", heard.id === reply.id ? heard.text : "") : "";
+}
+
 export interface Outgoing {
   key: number;
   text: string;
+  /** The passage it answers. */
+  quote: ChatQuote | null;
   error: Error | null;
 }
+
+/** Posts a message, with the passage it answers if there is one. */
+export const postMessage = (employeeId: string, text: string, quote: ChatQuote | null) => (quote ? chatToolsApi.reply(employeeId, text, quote) : chatApi.post(employeeId, text));
 
 let outgoingKey = 0;
 /** Messages on their way, shown at once. A failed one stays until it is sent again or put back. */
 export function useSendMessage(employeeId: string) {
   const client = useQueryClient();
   const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
-  const post = useMutation({ mutationFn: (text: string) => chatApi.post(employeeId, text) });
+  const post = useMutation({ mutationFn: (m: { text: string; quote: ChatQuote | null }) => postMessage(employeeId, m.text, m.quote) });
   const { mutateAsync } = post;
   const open = useRef(true);
   useEffect(() => {
@@ -46,11 +78,11 @@ export function useSendMessage(employeeId: string) {
   }, []);
   const drop = useCallback((key: number) => setOutgoing((all) => all.filter((o) => o.key !== key)), []);
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, quote: ChatQuote | null = null) => {
       const key = ++outgoingKey;
-      setOutgoing((all) => [...all, { key, text, error: null }]);
+      setOutgoing((all) => [...all, { key, text, quote, error: null }]);
       try {
-        await mutateAsync(text);
+        await mutateAsync({ text, quote });
         // The sent bubble is replaced by the stored message, not shown twice or missing in between.
         await client.invalidateQueries({ queryKey: queryKeys.teamChat });
         drop(key);
@@ -60,6 +92,7 @@ export function useSendMessage(employeeId: string) {
         else {
           // The owner has moved to another conversation: the text goes back to this one's message box.
           drafts.set((d) => withDraft(d, employeeId, [text, d[employeeId]].filter(Boolean).join("\n\n")));
+          if (quote && !quotes.get(employeeId)) quotes.set(employeeId, quote);
           toast("error", t("chat.notSentDraftKept"), error.message);
         }
       }

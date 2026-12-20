@@ -240,7 +240,7 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
                       <td>
                         {t.assignee ? (
                           <span className="person-cell">
-                            <Avatar name={nameOf(t.assignee)} size="sm" />
+                            <Avatar id={t.assignee} name={nameOf(t.assignee)} size="sm" />
                             <span className="truncate">{nameOf(t.assignee)}</span>
                           </span>
                         ) : (

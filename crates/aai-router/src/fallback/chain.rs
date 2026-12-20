@@ -3,7 +3,7 @@
 
 use super::steps::StepRules;
 use aai_core::id::AccountId;
-use aai_gateway::ProviderKind;
+use aai_gateway::{ProviderAccount, ProviderKind};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -134,6 +134,18 @@ impl FallbackChain {
 
     pub fn preferred(&self) -> Option<&ChainEntry> {
         self.entries.first()
+    }
+
+    /// Whether a step names this account or its provider. A step that only
+    /// names a model names no account.
+    pub fn names(&self, account: &ProviderAccount) -> bool {
+        self.entries.iter().any(|e| {
+            e.target
+                .account_id
+                .map_or(e.target.provider == Some(account.provider), |id| {
+                    id == account.id
+                })
+        })
     }
 }
 

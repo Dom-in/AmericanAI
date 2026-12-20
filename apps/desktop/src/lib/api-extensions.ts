@@ -4,6 +4,7 @@
  * as `api.ts`. Every text a server supplies (names of tools, descriptions,
  * hints) is untrusted and is shown as the server's claim.
  */
+import type { SignInStatus } from "./api-mcp-sign-in";
 import { call, type CompanyId, type EmployeeId, type IsoDateTime, type Uuid } from "./api";
 
 export type McpServerId = Uuid;
@@ -93,6 +94,9 @@ export interface McpServerView {
   registered_at_start: string[];
   restart_needed: boolean;
   permission: string;
+  /** The browser sign-in, if there is one. */
+  sign_in: SignInStatus | null;
+  can_sign_in: boolean;
 }
 
 export interface ToolSyncReport {
@@ -211,12 +215,16 @@ export type AssignScope = { kind: "global" } | { kind: "company" | "department" 
 
 export interface ExtensionGrant {
   tool: string;
-  kind: "mcp" | "skill";
+  /** `agent_apps`: the apps on this PC that work with the owner's own account. */
+  kind: "mcp" | "skill" | "agent_apps";
   label: string;
   known: boolean;
   company_allows: boolean;
   employee_has: boolean | null;
 }
+
+/** aai-extagent `PERM_EXTERNAL_AGENT`: working through an app on this PC with the owner's account. */
+export const AGENT_APPS = "external_agent.run";
 
 export const extensionsApi = {
   mcpServers: () => call<McpServerView[]>("mcp_servers"),

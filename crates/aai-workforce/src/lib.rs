@@ -6,7 +6,7 @@
 //! over the registry assembled by [`register_workforce_tools`].
 
 mod automation;
-mod blocks;
+pub mod blocks;
 mod bridge_backend;
 mod bridge_models;
 mod bridge_stop;
@@ -16,6 +16,7 @@ mod cancel;
 mod company_git;
 mod dispatch;
 mod external;
+mod goals;
 mod handbook;
 mod learning;
 mod mcp_tools;
@@ -25,6 +26,7 @@ mod org;
 mod pause;
 mod plan_gate;
 mod project_notes;
+mod questions;
 mod run_context;
 mod skill_tools;
 mod tools;
@@ -52,6 +54,11 @@ pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
 };
 pub use external::{ExternalOutcome, ExternalWork};
+pub use goals::{
+    GOAL_BEGIN, GOAL_END, GOAL_TITLE_MAX_CHARS, GOAL_WHY_MAX_CHARS, Goal, GoalEdit, GoalId,
+    GoalPreparer, GoalStatus, GoalStore, GoalTarget, GoalVia, ProjectGoal, TaskGoal, render_goal,
+    with_goal,
+};
 pub use handbook::{
     HANDBOOK_BEGIN, HANDBOOK_END, HANDBOOK_MAX_CHARS, HANDBOOK_NOTE_MAX_CHARS, HandbookEdit,
     HandbookPreparer, HandbookStore, HandbookVersion, render_handbook, strip_handbook,
@@ -83,6 +90,11 @@ pub use plan_gate::{
 pub use project_notes::{
     ProjectNotesPreparer, ProjectNotesStore, RunCheckout, RunCheckouts, RunProjectNotes,
     TaskWorktrees, strip_project_notes, with_project_notes,
+};
+pub use questions::{
+    AnswerOutcome, AskOwnerTool, EmployeeQuestion, MAX_ANSWER_CHARS, NewQuestion, OWNER_ASK,
+    QUESTION_PREFIX, QuestionAnswer, QuestionChoice, QuestionStatus, QuestionStore, QuestionTools,
+    answer_text, hold_id,
 };
 pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{

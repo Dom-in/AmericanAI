@@ -75,13 +75,60 @@ impl Inner {
                 limit: self.limits.max_message_bytes,
             });
         }
-        self.client
-            .post(self.url.clone())
-            .headers(self.post_headers(body, extra))
-            .body(text)
-            .send()
+        self.send(Method::POST, self.post_headers(body, extra), Some(text))
             .await
-            .map_err(transport_error)
+    }
+
+    /// Send one request, authorised if the owner signed in to this server. A
+    /// token refused with 401 is renewed and the request sent once more: the
+    /// server has not acted on it.
+    pub(super) async fn send(
+        &self,
+        method: Method,
+        headers: HeaderMap,
+        body: Option<String>,
+    ) -> McpResult<Response> {
+        let Some(source) = self.bearer.get() else {
+            return self.send_with(method, headers, body, None).await;
+        };
+        let token = source.token(None).await?;
+        let mut response = self
+            .send_with(method.clone(), headers.clone(), body.clone(), Some(&token))
+            .await?;
+        if response.status() == StatusCode::UNAUTHORIZED {
+            let token = source.token(Some(&token)).await?;
+            response = self.send_with(method, headers, body, Some(&token)).await?;
+        }
+        if response.status() == StatusCode::FORBIDDEN {
+            let challenge = Challenge::from_headers(response.headers());
+            if challenge.asks_for_more_scope() {
+                source.more_scopes_needed(challenge.scopes).await;
+            }
+        }
+        Ok(response)
+    }
+
+    async fn send_with(
+        &self,
+        method: Method,
+        mut headers: HeaderMap,
+        body: Option<String>,
+        token: Option<&str>,
+    ) -> McpResult<Response> {
+        if let Some(token) = token {
+            let mut value = HeaderValue::from_str(&format!("Bearer {token}"))
+                .map_err(|_| McpError::SignIn("the token is not valid".into()))?;
+            value.set_sensitive(true);
+            headers.insert(AUTHORIZATION, value);
+        }
+        let mut request = self
+            .client
+            .request(method, self.url.clone())
+            .headers(headers);
+        if let Some(body) = body {
+            request = request.body(body);
+        }
+        request.send().await.map_err(transport_error)
     }
 
     /// Read a whole body, refusing to buffer more than `limit` bytes.

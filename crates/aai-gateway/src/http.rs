@@ -6,7 +6,18 @@ mod retry_hint;
 
 /// Shared HTTP client. Connection pools are reused across all accounts.
 pub fn client() -> reqwest::Client {
+    build(reqwest::redirect::Policy::default())
+}
+
+/// A client that never follows a redirect, for requests that carry a sign-in
+/// token: an answer cannot send the token on to another address.
+pub fn direct_client() -> reqwest::Client {
+    build(reqwest::redirect::Policy::none())
+}
+
+fn build(redirects: reqwest::redirect::Policy) -> reqwest::Client {
     reqwest::Client::builder()
+        .redirect(redirects)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(600))
         .pool_idle_timeout(Duration::from_secs(90))

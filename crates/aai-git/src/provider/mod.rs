@@ -15,11 +15,12 @@ pub(crate) mod github;
 mod http;
 mod types;
 
-pub use github::GitHubProvider;
+pub use github::{GitHubProvider, lacks_right};
 pub use types::*;
 
 use crate::accounts::GitAccount;
 use crate::error::{GitError, GitResult};
+use crate::service::{RightState, TokenRight};
 use crate::token::TokenStore;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -39,6 +40,12 @@ pub trait GitProvider: Send + Sync {
     /// Repositories the account can access, including organisation and private ones.
     async fn list_repositories(&self, query: &RepoQuery) -> GitResult<Page<Repository>>;
     async fn get_repository(&self, repo: &RepoRef) -> GitResult<Repository>;
+
+    /// Whether the token holds `right` on `repo`, found out without changing
+    /// anything there. `Unknown` when the answer does not say.
+    async fn probe_right(&self, _repo: &RepoRef, _right: TokenRight) -> GitResult<RightState> {
+        Ok(RightState::Unknown)
+    }
 
     /// Issues ordered by update time, oldest first. Pull requests are excluded
     /// unless `query.include_pull_requests`.
@@ -123,6 +130,10 @@ pub trait GitProvider: Send + Sync {
 /// providers are wired in.
 pub trait ProviderFactory: Send + Sync {
     fn provider_for(&self, account: &GitAccount) -> GitResult<Arc<dyn GitProvider>>;
+
+    /// A client for `account` that uses `token` instead of the stored one: to
+    /// check a token before anything else can use it.
+    fn provider_with(&self, account: &GitAccount, token: &str) -> GitResult<Arc<dyn GitProvider>>;
 }
 
 /// Reads the account's token from the [`TokenStore`] and builds the real client.
@@ -140,20 +151,30 @@ impl DefaultProviderFactory {
     }
 }
 
+fn require_enabled(account: &GitAccount) -> GitResult<()> {
+    if account.enabled {
+        return Ok(());
+    }
+    Err(GitError::Forbidden(format!(
+        "git account '{}' is disabled",
+        account.display_name
+    )))
+}
+
 impl ProviderFactory for DefaultProviderFactory {
     fn provider_for(&self, account: &GitAccount) -> GitResult<Arc<dyn GitProvider>> {
-        if !account.enabled {
-            return Err(GitError::Forbidden(format!(
-                "git account '{}' is disabled",
-                account.display_name
-            )));
-        }
+        require_enabled(account)?;
         let token = self.tokens.get(&account.token_ref())?.ok_or_else(|| {
             GitError::MissingCredential(format!(
                 "no token stored for git account '{}'",
                 account.display_name
             ))
         })?;
+        self.provider_with(account, &token)
+    }
+
+    fn provider_with(&self, account: &GitAccount, token: &str) -> GitResult<Arc<dyn GitProvider>> {
+        require_enabled(account)?;
         match account.provider {
             ProviderKind::GitHub => {
                 let base = account
@@ -163,7 +184,7 @@ impl ProviderFactory for DefaultProviderFactory {
                 Ok(Arc::new(GitHubProvider::with_client(
                     self.http.clone(),
                     &base,
-                    &token,
+                    token,
                 )?))
             }
             other => Err(GitError::Unsupported(format!(

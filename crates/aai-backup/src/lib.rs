@@ -88,8 +88,8 @@ mod verify;
 pub use apply::{
     AppliedRestore, ApplyOutcome, PENDING_MARKER_NAME, PendingRestore, PendingState,
     RESULT_FILE_NAME, SwapItem, apply_staged_at_startup, cancel_staged_restore,
-    pending_marker_path, read_pending, read_restore_result, remove_previous_state,
-    result_file_path,
+    holds_replaced_data, pending_marker_path, read_pending, read_restore_result,
+    remove_previous_state, result_file_path,
 };
 pub use archive_read::Limits;
 pub use backup::{
@@ -108,7 +108,7 @@ pub use manifest::{
 };
 pub use marker_key::{MIN_MARKER_SECRET_BYTES, MarkerKey};
 pub use paths::{DB_ENTRY, ExcludeSet, MANIFEST_DIGEST_ENTRY, MANIFEST_ENTRY, ROOTS_PREFIX};
-pub use planner::{BackupConfig, RestoreManager, RestorePlan, StageOptions};
+pub use planner::{BackupConfig, RestoreManager, RestorePlan, SAFETY_DIR_NAME, StageOptions};
 pub use restore::{
     DatabaseReplacement, RestoreDescription, RootReplacement, StagedRestore, describe_restore,
 };

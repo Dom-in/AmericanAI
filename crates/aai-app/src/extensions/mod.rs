@@ -13,8 +13,10 @@
 pub mod apps;
 pub mod grants;
 pub mod mcp;
+pub mod mcp_sign_in;
 pub mod skill_fetch;
 pub mod skill_market;
+pub mod skill_tests;
 pub mod skill_versions;
 pub mod skills;
 

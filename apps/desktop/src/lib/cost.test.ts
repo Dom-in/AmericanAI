@@ -30,7 +30,7 @@ describe("cost preview", () => {
     const v = previewView(preview({}));
     expect(v.hasFigure).toBe(true);
     expect(v.estimate).toBe("$0.0060 – $0.0214");
-    expect(v.price).toContain("provider-reported");
+    expect(v.price).toContain("from the AI service");
     expect(v.basis).toContain("one model call");
     expect(v.model).toBe("Anthropic · Claude X");
   });

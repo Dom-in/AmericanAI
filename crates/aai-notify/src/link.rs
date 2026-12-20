@@ -14,11 +14,15 @@ pub enum Screen {
     Home,
     /// The review queue (finished work and held tool calls).
     Reviews,
+    /// Employees' questions to the owner.
+    Questions,
     Task,
     Run,
     Planning,
     Project,
     Assistant,
+    /// The automations screen, which lists held runs at the top.
+    Automations,
     /// The notification centre (title-bar bell). No route of its own.
     Notifications,
     Accounts,
@@ -90,11 +94,13 @@ impl DeepLink {
         match self.screen {
             Screen::Home => Some("/".into()),
             Screen::Reviews => Some("/reviews".into()),
+            Screen::Questions => Some("/questions".into()),
             Screen::Task => Some(with_id("/tasks")),
             Screen::Run => Some(with_id("/agents")),
             Screen::Planning => Some(with_id("/planning")),
             Screen::Project => Some(with_id("/projects")),
             Screen::Assistant => Some("/assistant".into()),
+            Screen::Automations => Some("/automations".into()),
             Screen::Accounts => Some("/connections".into()),
             Screen::Settings => Some("/settings".into()),
             Screen::Budget => Some("/budgets".into()),
@@ -107,6 +113,8 @@ fn screen_for(kind: NotifyKind) -> Screen {
     use NotifyKind::*;
     match kind {
         ToolApproval | Review => Screen::Reviews,
+        AutomationApproval => Screen::Automations,
+        Question => Screen::Questions,
         PlanDecision => Screen::Planning,
         AssistantProposal => Screen::Assistant,
         InboxMessage | SystemNotice | Progress => Screen::Notifications,
@@ -187,7 +195,19 @@ mod tests {
             DeepLink::for_many(NotifyKind::ToolApproval).screen,
             Screen::Reviews
         );
+        assert_eq!(
+            DeepLink::for_item(NotifyKind::Question, "q1")
+                .route()
+                .as_deref(),
+            Some("/questions")
+        );
         assert_eq!(DeepLink::for_item(NotifyKind::UsageLimit, "acc1").id, None);
+        assert_eq!(
+            DeepLink::for_item(NotifyKind::AutomationApproval, "g1")
+                .route()
+                .as_deref(),
+            Some("/automations")
+        );
         assert_eq!(
             DeepLink::for_item(NotifyKind::RunFailed, "r1")
                 .route()

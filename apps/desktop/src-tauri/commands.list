@@ -4,6 +4,13 @@ account_add
 account_update
 account_remove
 account_reset_health
+chatgpt_accounts
+chatgpt_sign_in
+chatgpt_sign_in_cancel
+chatgpt_sign_out
+chatgpt_set_background_use
+chatgpt_welcome_seen
+chatgpt_open_usage
 connection_test_plan
 test_connection
 models_discover
@@ -41,6 +48,9 @@ lifecycle_status
 lifecycle_prefs_set
 lifecycle_close
 lifecycle_texts_set
+startup_ready
+safe_mode_active
+safe_mode_leave
 company_templates
 company_template
 companies_list
@@ -82,6 +92,9 @@ work_dismiss_error
 agent_runs
 run_get
 run_wall
+run_status
+employee_run_status
+run_keep_going
 briefing
 approvals_pending
 approvals_decided
@@ -106,15 +119,31 @@ employee_memory
 employee_memory_update
 employee_memory_delete
 employee_memory_forget_all
+company_goals
+company_goal_save
+company_goal_link
 # guided start
 simple_start_models
 simple_start_begin
-simple_start_chat
+# done waits for the merge
+task_merge_status
+task_merge_check
+merge_waits
+project_merge_rule
+project_merge_rule_set
+attachment_add
+attachment_remove
+attachment_open
+conversation_attachments
+attachments_check
 learning_set_enabled
 automation_templates
 automations_list
 automation_create
 automation_create_hook
+schedule_phrase_read
+scheduled_task_preview
+automation_create_scheduled_task
 automation_set_enabled
 automation_delete
 automation_run_now
@@ -133,6 +162,10 @@ mcp_servers
 mcp_server_add
 mcp_approve_launch
 mcp_refresh_tools
+mcp_sign_in_plan
+mcp_sign_in
+mcp_sign_in_cancel
+mcp_sign_out
 mcp_set_tool
 mcp_update_server
 mcp_server_remove
@@ -146,6 +179,12 @@ mcp_set_tool_approval
 skill_review
 skill_versions
 skill_version_restore
+skill_tests
+skill_testers
+skill_test_save
+skill_test_delete
+skill_test_start
+skill_test_judge
 skill_stage
 skill_marketplace
 skill_suggested_sources
@@ -242,6 +281,13 @@ ext_agent_repos
 ext_agent_set_repo_trusted
 ext_agent_staffing
 ext_agent_set_staffing
+vendor_sign_ins
+vendor_sign_in
+vendor_sign_in_start
+vendor_sign_in_cancel
+vendor_sign_out
+vendor_set_default
+vendor_open_page
 # staffing
 staffing_get_chain
 staffing_save_chain
@@ -287,6 +333,7 @@ job_profile_clone
 job_profile_update
 job_profile_delete
 job_known_tools
+job_draft
 job_hire_models
 job_hire_preview
 job_hire_confirm
@@ -302,6 +349,12 @@ analysis_authorisation_revoke
 analysis_authorisation_get
 # git
 git_accounts_list
+github_connect
+github_access
+github_saved_access
+github_repositories
+github_disconnect
+github_open_page
 git_connect_repository
 # repo sync
 repo_sync_list
@@ -358,6 +411,10 @@ budget_remove_cap
 budget_set_allow_unpriced
 budget_incidents
 budget_resolve_incident
+spend_check_in_amount
+spend_check_in_set
+spend_check_ins
+spend_check_in_answer
 # task cost
 task_cost_preview
 task_spend_meter
@@ -399,6 +456,8 @@ schedule_calendar
 automation_cost_limit_set
 github_watches_list
 github_watch_create
+automation_run_options_set
+automation_ask_set
 # skill proposals
 skill_proposals_list
 skill_proposal_get
@@ -420,6 +479,9 @@ assistant_review_company
 assistant_staff_proposals
 assistant_accept_staff_proposal
 assistant_reject_staff_proposal
+# suggested work
+suggested_work
+suggested_work_set
 # checkup
 checkup_run
 checkup_apply_fix
@@ -433,10 +495,17 @@ undo_changes
 undo_restore_run
 undo_restore_file
 undo_set_kept
+file_library_list
+file_library_preview
 # rewind a run to step N
 run_rewind_preview
 run_rewind
 run_rewinds
+context_meter
+context_compact
+# employees' questions to the owner
+questions_open
+question_answer
 # owner notes to a running employee
 note_send
 run_notes
@@ -446,6 +515,12 @@ team_chat_list
 team_chat_page
 team_chat_post
 team_chat_mark_read
+team_chat_send_held
+team_chat_allow
+team_chat_stop
+team_chat_run
+team_chat_wakes
+team_chat_set_wakes
 team_chat_pins
 team_chat_set_pinned
 team_chat_mark_unread
