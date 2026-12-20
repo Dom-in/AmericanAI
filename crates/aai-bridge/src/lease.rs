@@ -366,20 +366,55 @@ impl LeaseRepo {
         device: DeviceId,
         now: DateTime<Utc>,
     ) -> BridgeResult<(Lease, BridgeTask)> {
+        self.grant_where(task, device, now, false).await
+    }
+
+    /// [`Self::grant`], unless `device` has already declined this task.
+    ///
+    /// Automatic placement must not ask a node again that said no. Checking
+    /// the lease history beforehand is not enough: a decline can land between
+    /// that read and the grant. Here the check and the grant are one write.
+    pub async fn grant_unless_declined(
+        &self,
+        task: TaskId,
+        device: DeviceId,
+        now: DateTime<Utc>,
+    ) -> BridgeResult<(Lease, BridgeTask)> {
+        self.grant_where(task, device, now, true).await
+    }
+
+    async fn grant_where(
+        &self,
+        task: TaskId,
+        device: DeviceId,
+        now: DateTime<Utc>,
+        unless_declined: bool,
+    ) -> BridgeResult<(Lease, BridgeTask)> {
+        let declined = if unless_declined {
+            " AND NOT EXISTS (SELECT 1 FROM bridge_leases d
+                 WHERE d.task_id = bridge_tasks.task_id AND d.device_id = ? AND d.state = 'declined')"
+        } else {
+            ""
+        };
         let mut tx = aai_storage::begin_write(&self.pool).await?;
-        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+        let mut update = sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE bridge_tasks SET fencing_token = fencing_token + 1, state = 'leased', updated_at = ?
-             WHERE task_id = ? AND state = 'pending' RETURNING {TASK_COLS}"
+             WHERE task_id = ? AND state = 'pending'{declined} RETURNING {TASK_COLS}"
         )))
         .bind(ts(now))
-        .bind(task.to_string())
-        .fetch_optional(&mut *tx)
-        .await?;
+        .bind(task.to_string());
+        if unless_declined {
+            update = update.bind(device.to_string());
+        }
+        let row = update.fetch_optional(&mut *tx).await?;
         let Some(row) = row else {
             // Release the connection before querying the pool again.
             drop(tx);
             return Err(match self.task(task).await? {
                 None => BridgeError::not_found("bridge task", task),
+                Some(t) if t.state == BridgeTaskState::Pending => {
+                    BridgeError::Conflict(format!("device {device} already declined task {task}"))
+                }
                 Some(t) => {
                     BridgeError::Conflict(format!("task {task} is {:?}, not pending", t.state))
                 }
@@ -1046,8 +1081,21 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(f.repo.pending_auto_tasks(10).await.unwrap().len(), 1);
+        // Automatic placement does not ask the node that declined again.
+        assert!(matches!(
+            f.repo.grant_unless_declined(s.task_id, f.a, f.t0).await,
+            Err(BridgeError::Conflict(_))
+        ));
+        assert_eq!(
+            f.repo.task(s.task_id).await.unwrap().unwrap().state,
+            BridgeTaskState::Pending
+        );
 
-        let (l2, _) = f.repo.grant(s.task_id, f.b, f.t0).await.unwrap();
+        let (l2, _) = f
+            .repo
+            .grant_unless_declined(s.task_id, f.b, f.t0)
+            .await
+            .unwrap();
         assert!(f.repo.accept(l2.lease_id, f.b, f.t0).await.unwrap());
         let ended = f.repo.cancel_task(s.task_id, f.t0).await.unwrap().unwrap();
         assert_eq!(
