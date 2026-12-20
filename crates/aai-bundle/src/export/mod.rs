@@ -13,8 +13,10 @@
 mod automation;
 mod employee;
 mod extras;
+mod private_text;
 
-pub use employee::{EmployeeTemplate, KnownNames};
+pub use employee::{EmployeeTemplate, FoundPiece, KnownNames, Place};
+pub use private_text::{Piece, PieceKind};
 
 use crate::error::BundleResult;
 use crate::integrity::integrity_for;

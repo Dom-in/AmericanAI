@@ -10,16 +10,25 @@
 use super::hire::hiring_human;
 use super::jobs_err;
 use crate::AppCore;
-use aai_bundle::{BundleError, KnownNames};
+use aai_bundle::{BundleError, FoundPiece, KnownNames};
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
-use aai_jobs::{AgentTemplate, EmployeeJob, HiringOptions, JobSkill, agent_template};
+use aai_jobs::tools::known_tools;
+use aai_jobs::{
+    AgentTemplate, EmployeeJob, HiringOptions, JobSkill, agent_template, builtin_profiles,
+};
 use aai_org::Employee;
 use aai_security::{Actor, AuditEntry, AuditOutcome};
 use aai_skills::{MANIFEST_FILE, PackageManifest};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+
+/// The licence of this app and of the job texts it ships (the LICENSE file).
+const OWN_LICENSE: &str = env!("CARGO_PKG_LICENSE");
+/// A shorter sentence is too ordinary to say whose text it is.
+const OWN_SENTENCE_CHARS: usize = 30;
 
 /// One file of the template package.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,8 +46,15 @@ pub struct EmployeeTemplatePreview {
     /// The folder the files go into.
     pub folder_name: String,
     pub files: Vec<TemplateFile>,
-    /// What was removed or replaced, and where.
+    /// Every piece that was replaced by a notice, as the owner wrote it. For
+    /// this screen only: never stored, and a key is never repeated.
+    pub removed: Vec<FoundPiece>,
+    /// Every piece that stays although it may be private.
+    pub kept: Vec<FoundPiece>,
+    /// What else the file does not say, such as a tool left out.
     pub notes: Vec<String>,
+    /// The licence the files state, when the job uses this app's own text.
+    pub license: Option<String>,
 }
 
 fn bundle_err(e: BundleError) -> CoreError {
@@ -103,7 +119,11 @@ impl AppCore {
                 .with_details(json!({
                     "folder": target.display().to_string(),
                     "title": template.title,
-                    "removed": template.notes,
+                    // What kinds and where, never the private text itself.
+                    "removed": places(&template.removed),
+                    "kept": places(&template.kept),
+                    "notes": template.notes,
+                    "license": template.license,
                 })),
             )
             .await?;
@@ -139,6 +159,7 @@ impl AppCore {
                 .map(|u| u.display_name)
                 .collect(),
             projects: Vec::new(),
+            words: known_tools().into_iter().map(str::to_string).collect(),
         };
         for company in self.org.list_companies().await? {
             let projects = self.tasks.list_projects(company.id).await?;
@@ -149,7 +170,6 @@ impl AppCore {
             .employee_template(employee.id, &known)
             .await
             .map_err(bundle_err)?;
-        let mut notes = job.notes;
         let file = agent_template(EmployeeJob {
             title: job.title,
             instructions: job.instructions,
@@ -164,10 +184,10 @@ impl AppCore {
             needs_vision: job.needs_vision,
         })
         .map_err(jobs_err)?;
-        notes.extend(file.notes.iter().cloned());
+        let license = uses_own_text(employee).then_some(OWN_LICENSE);
         let slug = slug(&file.title);
         let agent_path = format!("agents/{slug}.json");
-        let manifest = manifest(&file, &slug, &agent_path)?;
+        let manifest = manifest(&file, &slug, &agent_path, license)?;
         Ok(EmployeeTemplatePreview {
             title: file.title,
             summary: file.summary,
@@ -182,9 +202,69 @@ impl AppCore {
                     text: file.json,
                 },
             ],
-            notes,
+            removed: job.removed,
+            kept: job.kept,
+            notes: file.notes,
+            license: license.map(str::to_string),
         })
     }
+}
+
+/// `instructions: address`, once for each kind and place.
+fn places(found: &[FoundPiece]) -> BTreeSet<String> {
+    let word = |v: serde_json::Result<serde_json::Value>| {
+        v.ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default()
+    };
+    found
+        .iter()
+        .map(|f| {
+            format!(
+                "{}: {}",
+                word(serde_json::to_value(f.place)),
+                word(serde_json::to_value(f.piece.kind))
+            )
+        })
+        .collect()
+}
+
+/// Whether the job still contains a sentence of a job this app ships: a
+/// built-in agent profile or a role of a company template. Those texts are
+/// the app's, under its licence, however the employee was hired or edited.
+fn uses_own_text(e: &Employee) -> bool {
+    let plain = |s: &str| {
+        s.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase()
+    };
+    let mut theirs = plain(&e.description);
+    for duty in &e.profile.responsibilities {
+        theirs.push('\n');
+        theirs.push_str(&plain(duty));
+    }
+    let mut own: Vec<String> = Vec::new();
+    for p in builtin_profiles() {
+        own.extend([p.spec.summary, p.spec.instructions, p.spec.deliverable]);
+        own.extend(p.spec.duties);
+    }
+    for company in aai_org::templates::all() {
+        for role in company.roles() {
+            own.push(role.description.clone());
+            own.extend(role.responsibilities.iter().cloned());
+        }
+    }
+    own.iter()
+        .flat_map(|text| text.split('\n'))
+        .flat_map(|line| line.split(". "))
+        .map(|s| {
+            plain(
+                s.trim_start_matches(['-', '*', '#', ' '])
+                    .trim_end_matches('.'),
+            )
+        })
+        .any(|s| s.chars().count() >= OWN_SENTENCE_CHARS && theirs.contains(&s))
 }
 
 /// Lower-case ASCII words joined by hyphens; `employee` when nothing is left.
@@ -205,26 +285,40 @@ fn slug(title: &str) -> String {
 }
 
 /// The package manifest, checked with the reader an importer uses. Publisher
-/// and licence are the owner's to state, so the file says they are not.
-fn manifest(file: &AgentTemplate, slug: &str, agent_path: &str) -> CoreResult<String> {
+/// and licence are the owner's to state, so the file says they are not,
+/// unless the text is this app's own (`license`).
+fn manifest(
+    file: &AgentTemplate,
+    slug: &str,
+    agent_path: &str,
+    license: Option<&str>,
+) -> CoreResult<String> {
     // A JSON string is a valid TOML basic string.
     let q = |s: &str| serde_json::Value::from(s.replace(['\n', '\r', '\t'], " ")).to_string();
     let tools: Vec<String> = file.requested_tools.iter().map(|t| q(t)).collect();
+    let note = match license {
+        Some(l) => format!(
+            "# This job uses text that comes with AmericanAI, licensed under {l}.\n\
+             # Keep that license when you share it. Fill in publisher."
+        ),
+        None => "# Fill in publisher and license before you share it.".to_string(),
+    };
     let text = format!(
         "# Exported from AmericanAI as an employee template.\n\
-         # Fill in publisher and license before you share it.\n\
+         {note}\n\
          format = 1\n\
          id = \"template.{slug}\"\n\
          name = {}\n\
          version = \"1.0.0\"\n\
          publisher = \"Not stated\"\n\
-         license = \"Not stated\"\n\
+         license = {}\n\
          description = {}\n\n\
          [contents]\n\
          role_templates = [{}]\n\n\
          [permissions]\n\
          tools = [{}]\n",
         q(&file.title),
+        q(license.unwrap_or("Not stated")),
         q(&file.summary),
         q(agent_path),
         tools.join(", "),

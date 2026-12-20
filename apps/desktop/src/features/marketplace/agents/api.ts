@@ -100,14 +100,31 @@ export interface TemplateFile {
   text: string;
 }
 
+/** Where in the job a piece was found (aai_bundle::Place). */
+export type PiecePlace = "title" | "instructions" | "duties" | "skills";
+/** What a piece is (aai_bundle::PieceKind). */
+export type PieceKind = "secret" | "path" | "address" | "email" | "id" | "number" | "company" | "person" | "project" | "file_name" | "code";
+/** A piece of the employee's own text. `text` is empty for a secret: it is never repeated. */
+export interface FoundPiece {
+  place: PiecePlace;
+  kind: PieceKind;
+  text: string;
+}
+
 /** What "Share as a template" would save (aai_app::jobs::template). */
 export interface EmployeeTemplatePreview {
   title: string;
   summary: string;
   folder_name: string;
   files: TemplateFile[];
-  /** What was removed and where. English, from the backend. */
+  /** Replaced by a notice in the files. */
+  removed: FoundPiece[];
+  /** Still in the files, although it may be private. */
+  kept: FoundPiece[];
+  /** What else the files leave out. English, from the backend. */
   notes: string[];
+  /** Set when the job uses AmericanAI's own text; the files state it. */
+  license: string | null;
 }
 
 export const employeeTemplateApi = {

@@ -3,6 +3,7 @@
 
 use aai_app::AppCore;
 use aai_app::jobs::template::EmployeeTemplatePreview;
+use aai_bundle::{FoundPiece, Piece, PieceKind, Place};
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_org::{NewCompany, NewEmployee, RoleKind, Skill};
@@ -68,6 +69,8 @@ async fn leaky_employee(w: &World) -> EmployeeId {
          Answer within one hour. Ask Tomasz about stock, or Olga Owner.\n\
          Log in with {KEY} at https://orders.bluebird.example/admin.\n\
          Price list: C:\\Users\\Olga Owner\\prices.xlsx. Mail orders@bluebird.example or call +48 601 234 567.\n\
+         Stock is on orders.bluebird.pl/admin, crm.bluebird.local and 10.0.0.5.\n\
+         Use D:\\Clients\\Contract Jan Nowicki 2026.docx. Tell Tomaszowi.\n\
          Sourdough Relaunch comes first.\n\n## Deliverable\nA confirmed order."
     );
     e.profile.responsibilities = vec!["Confirm every BLUEBIRD BAKERY order".into()];
@@ -79,6 +82,7 @@ async fn leaky_employee(w: &World) -> EmployeeId {
 }
 
 fn all_text(p: &EmployeeTemplatePreview) -> String {
+    // Not `removed` and `kept`: they are shown to the owner and never saved.
     let mut s = format!("{} {} {} {:?}", p.title, p.summary, p.folder_name, p.notes);
     for f in &p.files {
         s.push_str(&f.path);
@@ -106,13 +110,20 @@ async fn secrets_and_company_data_stay_here() {
         "tomasz",
         "olga",
         "prices.xlsx",
+        "crm.",
+        "10.0.0.5",
+        "nowicki",
+        "2026.docx",
         "orders@",
         "601 234",
         "sourdough",
         "some-paid-model",
         "12.5",
     ] {
-        assert!(!text.contains(&gone.to_lowercase()), "{gone} is in {text}");
+        assert!(
+            !text.replace("tomaszowi", "").contains(&gone.to_lowercase()),
+            "{gone} is in {text}"
+        );
     }
     for id in [id.to_string(), w.company.to_string()] {
         assert!(!text.contains(&id), "{id}");
@@ -127,10 +138,36 @@ async fn secrets_and_company_data_stay_here() {
     ] {
         assert!(text.contains(kept), "{kept} is missing from {text}");
     }
-    let notes = p.notes.join("\n");
-    for named in ["secret", "company name", "person's name", "project name"] {
-        assert!(notes.contains(named), "{named}: {notes}");
-    }
+    // The owner sees each removed piece as it was written, but never the key.
+    let removed = |kind: PieceKind, text: &str| {
+        assert!(
+            p.removed.contains(&FoundPiece {
+                place: Place::Instructions,
+                piece: Piece {
+                    kind,
+                    text: text.into()
+                },
+            }),
+            "{text}: {:?}",
+            p.removed
+        );
+    };
+    removed(PieceKind::Secret, "");
+    removed(PieceKind::Company, "Bluebird Bakery");
+    removed(PieceKind::Person, "Tomasz");
+    removed(PieceKind::Project, "Sourdough Relaunch");
+    removed(PieceKind::Address, "orders.bluebird.pl/admin");
+    removed(PieceKind::Address, "crm.bluebird.local");
+    removed(PieceKind::Address, "10.0.0.5");
+    removed(
+        PieceKind::Path,
+        "D:\\Clients\\Contract Jan Nowicki 2026.docx",
+    );
+    assert!(!format!("{p:?}").contains("ghp_"));
+    // Another form of a known name stays, and is pointed out.
+    assert_eq!(p.kept.len(), 1, "{:?}", p.kept);
+    assert_eq!(p.kept[0].piece.text, "Tomaszowi");
+    assert_eq!(p.kept[0].piece.kind, PieceKind::Person);
 }
 
 #[tokio::test]
@@ -181,6 +218,12 @@ async fn saving_writes_the_previewed_files_once_and_is_audited() {
         .unwrap()
         .entries;
     assert_eq!(audited.len(), 1);
+    // The audit trail says what kind of thing was removed, not what it was.
+    let entry = format!("{:?}", audited[0]).to_lowercase();
+    assert!(entry.contains("instructions: address"), "{entry}");
+    for private in ["bluebird", "tomasz", "10.0.0.5", "nowicki"] {
+        assert!(!entry.contains(private), "{private}: {entry}");
+    }
 
     // It comes back in like any package: staged for review, then readable.
     let review = w
@@ -207,4 +250,39 @@ async fn only_a_signed_in_owner_or_admin_exports() {
             Err(CoreError::PermissionDenied(_))
         ));
     }
+}
+
+/// The manifest of the template made from an employee with this job text.
+async fn manifest_of(w: &World, title: &str, description: String) -> (Option<String>, String) {
+    let mut e = NewEmployee::new(w.company, "Iga Lis", title, RoleKind::Specialist);
+    e.description = description;
+    let id = w.core.org.hire_employee(e).await.unwrap().id;
+    let p = w
+        .core
+        .employee_template_preview(&w.owner, id)
+        .await
+        .unwrap();
+    (p.license, p.files[0].text.clone())
+}
+
+#[tokio::test]
+async fn our_own_job_texts_keep_their_licence() {
+    let w = world().await;
+    let spec = aai_jobs::builtin_profile("builtin:release_manager")
+        .unwrap()
+        .spec;
+    let own = "license = \"AGPL-3.0-only\"";
+    let (license, text) =
+        manifest_of(&w, &spec.title, aai_jobs::employee_instructions(&spec)).await;
+    assert_eq!(license.as_deref(), Some("AGPL-3.0-only"));
+    assert!(text.contains(own), "{text}");
+    assert!(text.contains("Keep that license"), "{text}");
+    // Edited: the rest is still our text.
+    let edited = format!("Be kind.\n{}\nNever rush.", spec.instructions);
+    let (_, text) = manifest_of(&w, "Shipper", edited).await;
+    assert!(text.contains(own), "{text}");
+    // Your own words are yours to license.
+    let (license, text) = manifest_of(&w, "Baker", "Bake bread every morning.".into()).await;
+    assert_eq!(license, None);
+    assert!(text.contains("license = \"Not stated\""), "{text}");
 }

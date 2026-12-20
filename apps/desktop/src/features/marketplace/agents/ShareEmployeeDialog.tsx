@@ -10,7 +10,7 @@ import { Button, ErrorState, Field, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { t, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { employeeTemplateApi, type EmployeeTemplatePreview } from "./api";
+import { employeeTemplateApi, type EmployeeTemplatePreview, type FoundPiece } from "./api";
 
 /** Everyone employed, in every company. */
 async function employeesOfAll(): Promise<{ id: string; label: string }[]> {
@@ -92,22 +92,45 @@ export function ShareEmployeeDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** What was taken out, and the exact files. Exported for tests. */
+/** Pieces of the employee's own text, each with what it is and where it stood. */
+function Pieces({ pieces }: { pieces: FoundPiece[] }) {
+  return (
+    <ul className="skill-list">
+      {pieces.map((p) => (
+        <li key={`${p.place} ${p.kind} ${p.text}`}>
+          {p.text ? <span className="mono selectable">{p.text}</span> : t("marketplaceAgents.share.secretHidden")}{" "}
+          <span className="muted">
+            {t(`marketplaceAgents.share.kind.${p.kind}`)}, {t(`marketplaceAgents.share.place.${p.place}`)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What was taken out, what to check, and the exact files. Exported for tests. */
 export function TemplatePreview({ preview }: { preview: EmployeeTemplatePreview }) {
   useT();
   return (
     <div>
       <p className="skill-warning">{t("marketplaceAgents.share.check")}</p>
+      {preview.kept.length > 0 && (
+        <>
+          <h3 className="skill-subhead">{t("marketplaceAgents.share.kept")}</h3>
+          <p className="muted">{t("marketplaceAgents.share.keptHint")}</p>
+          <Pieces pieces={preview.kept} />
+        </>
+      )}
       <h3 className="skill-subhead">{t("marketplaceAgents.share.removed")}</h3>
-      {preview.notes.length === 0 ? (
-        <p className="muted">{t("marketplaceAgents.share.nothingRemoved")}</p>
-      ) : (
+      {preview.removed.length === 0 ? <p className="muted">{t("marketplaceAgents.share.nothingRemoved")}</p> : <Pieces pieces={preview.removed} />}
+      {preview.notes.length > 0 && (
         <ul className="skill-list">
           {preview.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
         </ul>
       )}
+      {preview.license && <p className="muted">{t("marketplaceAgents.share.license", { license: preview.license })}</p>}
       <h3 className="skill-subhead">{t("marketplaceAgents.share.files")}</h3>
       {preview.files.map((f) => (
         <details key={f.path} className="agent-instructions" open={f.path.endsWith(".json")}>

@@ -39,7 +39,9 @@ pub mod scrub;
 mod services;
 
 pub use error::{BundleError, BundleResult};
-pub use export::{EmployeeTemplate, ExportOutcome, KnownNames};
+pub use export::{
+    EmployeeTemplate, ExportOutcome, FoundPiece, KnownNames, Piece, PieceKind, Place,
+};
 pub use import::ImportReport;
 pub use limits::Limits;
 pub use model::{
