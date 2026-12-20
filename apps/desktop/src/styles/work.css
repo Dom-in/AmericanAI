@@ -767,6 +767,36 @@ a.btn {
   font-size: var(--t-13);
   font-weight: 600;
 }
+.board-filters {
+  flex: none;
+}
+.board-lane-empty {
+  margin: 0 var(--s2) var(--s2);
+  padding: var(--s3) var(--s2);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+  text-align: center;
+}
+.board.is-dragging .board-lane.is-over .board-lane-empty {
+  border-color: var(--accent-line);
+  color: var(--text-muted);
+}
+.due-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.due-mark.due-soon {
+  color: var(--warn);
+}
+.due-mark.due-overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
 .board-cards {
   flex: 1;
   display: grid;
@@ -791,7 +821,7 @@ a.btn {
   user-select: none;
 }
 .board-card.is-working {
-  border-left: 2px solid var(--info);
+  border-color: color-mix(in srgb, var(--info) 55%, var(--border));
 }
 .board-card.is-lifted {
   opacity: 0.4;

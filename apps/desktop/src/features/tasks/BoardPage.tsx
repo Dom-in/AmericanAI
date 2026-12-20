@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ClipboardCheck, Plus, X } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, Plus, Search, X } from "lucide-react";
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
@@ -12,6 +12,8 @@ import { toast } from "@/lib/toast";
 import { TASK_STATUS, columnKeyId } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
 import { SpendChip } from "./TaskCost";
+import { DueMark } from "./DueMark";
+import { matchesAssignee, matchesText } from "./due";
 import { t as tt } from "@/lib/i18n";
 
 export function BoardPage() {
@@ -87,6 +89,9 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [interrupt, setInterrupt] = useState<{ task: Task; column: ColumnKey; columnName: string } | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [text, setText] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const filtered = text.trim() !== "" || assignee !== "";
   const pointer = useRef<{ id: string; startX: number; startY: number; offsetX: number; offsetY: number; dragging: boolean } | null>(null);
   const suppressClick = useRef(false);
 
@@ -98,6 +103,9 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
     return byTask;
   }, [overlaps.data]);
   const lanes = board.data?.lanes ?? [];
+  const shownTasks = (lane: BoardLane) => (filtered ? lane.tasks.filter((t) => matchesText(t, text) && matchesAssignee(t.assignee, assignee)) : lane.tasks);
+  const anyTasks = lanes.some((l) => l.tasks.length > 0);
+  const anyShown = !filtered || lanes.some((l) => shownTasks(l).length > 0);
   const laneById = useMemo(() => new Map(lanes.map((l) => [columnKeyId(l.column.key), l])), [lanes]);
 
   const move = useMutation({
@@ -197,18 +205,56 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
           </EmptyState>
         </div>
       )}
-      {board.data && lanes.some((l) => l.tasks.length > 0) && (
+      {board.data && anyTasks && (
+        <div className="toolbar board-filters">
+          <label className="search">
+            <Search size={14} aria-hidden />
+            <span className="sr-only">{tt("tasks.search")}</span>
+            <input className="input" placeholder={tt("tasks.search")} value={text} onChange={(e) => setText(e.target.value)} />
+          </label>
+          <select className="select" aria-label={tt("tasks.col.assignee.label")} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+            <option value="">{tt("tasks.anyone")}</option>
+            <option value="none">{tt("tasks.unassigned")}</option>
+            {(org.data?.employees ?? []).map((r) => (
+              <option key={r.employee.id} value={r.employee.id}>
+                {r.employee.name}
+              </option>
+            ))}
+          </select>
+          {filtered && (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => {
+                  setText("");
+                  setAssignee("");
+                }}>
+                {tt("tasks.clearFilters")}
+              </Button>
+              {!anyShown && (
+                <span className="muted" role="status">
+                  {tt("tasks.noMatch")}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {board.data && anyTasks && (
         <div className={cx("board", drag && "is-dragging")}>
           {lanes.map((lane) => {
             const laneId = columnKeyId(lane.column.key);
+            const cards = shownTasks(lane);
+            const count = filtered ? tt("tasks.laneShownOf", { shown: cards.length, count: lane.tasks.length }) : tt("tasks.nTasks", { count: lane.tasks.length });
             return (
-              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${lane.column.name}, ${tt("tasks.nTasks", { count: lane.tasks.length })}`}>
+              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${lane.column.name}, ${count}`}>
                 <header className="board-lane-head">
                   <h2>{lane.column.name}</h2>
-                  <span className="faint num">{lane.tasks.length}</span>
+                  <span className="faint num" title={count}>
+                    {filtered ? `${cards.length}/${lane.tasks.length}` : lane.tasks.length}
+                  </span>
                 </header>
+                {cards.length === 0 && <p className="board-lane-empty">{filtered && lane.tasks.length > 0 ? tt("tasks.laneHidden") : drag ? tt("tasks.laneDrop") : tt("tasks.laneEmpty")}</p>}
                 <ul className="board-cards">
-                  {lane.tasks.map((task) => {
+                  {cards.map((task) => {
                     const criteria = task.spec.acceptance_criteria.length;
                     const evidenced = new Set((task.result?.evidence ?? []).filter((ev) => ev.passed && ev.criterion_index != null).map((ev) => ev.criterion_index)).size;
                     const working = executing.has(task.id);
@@ -233,6 +279,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           </Link>
                           <div className="board-card-meta">
                             <PriorityMark priority={task.priority} />
+                            <DueMark deadline={task.deadline} status={task.status} compact />
                             {working && <span className="agent-status agent-status-accent">{tt("tasks.beingWorkedOn")}</span>}
                             {working && <SpendChip taskId={task.id} />}
                             {overlap && <OverlapMark notices={overlap} />}

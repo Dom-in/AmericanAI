@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { dueState, matchesAssignee, matchesText } from "./due";
+
+const now = new Date("2026-12-20T12:00:00Z");
+
+describe("dueState", () => {
+  it("has no state without a deadline or once the task is finished", () => {
+    expect(dueState(null, "in_progress", now)).toBeNull();
+    expect(dueState("2026-12-01T00:00:00Z", "completed", now)).toBeNull();
+    expect(dueState("2026-12-01T00:00:00Z", "cancelled", now)).toBeNull();
+    expect(dueState("not a date", "ready", now)).toBeNull();
+  });
+  it("marks past deadlines overdue, the next 24 hours soon, the rest later", () => {
+    expect(dueState("2026-12-20T11:59:00Z", "ready", now)).toBe("overdue");
+    expect(dueState("2026-12-21T12:00:00Z", "ready", now)).toBe("soon");
+    expect(dueState("2026-12-21T12:01:00Z", "ready", now)).toBe("later");
+  });
+});
+
+describe("filters", () => {
+  it("matches text in the title or description, ignoring case and spaces", () => {
+    const t = { title: "Fix login", description: "The OAuth callback fails" };
+    expect(matchesText(t, "  ")).toBe(true);
+    expect(matchesText(t, "LOGIN")).toBe(true);
+    expect(matchesText(t, "oauth")).toBe(true);
+    expect(matchesText(t, "billing")).toBe(false);
+  });
+  it("treats an empty assignee filter as anyone and 'none' as unassigned", () => {
+    expect(matchesAssignee("e1", "")).toBe(true);
+    expect(matchesAssignee(null, "none")).toBe(true);
+    expect(matchesAssignee("e1", "none")).toBe(false);
+    expect(matchesAssignee("e1", "e1")).toBe(true);
+    expect(matchesAssignee("e2", "e1")).toBe(false);
+  });
+});
