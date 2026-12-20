@@ -215,7 +215,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--s2);
 }
 
 .rp-form {
