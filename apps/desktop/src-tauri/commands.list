@@ -336,6 +336,8 @@ analysis_authorisation_get
 git_accounts_list
 github_connect
 github_access
+github_saved_access
+github_repositories
 github_disconnect
 github_open_page
 git_connect_repository

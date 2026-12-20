@@ -45,6 +45,8 @@ export default {
   "ci.action_required.title": "Ein Maintainer muss den Workflow-Lauf auf GitHub freigeben.",
   "ci.no_ci.label": "Kein CI",
   "ci.no_ci.title": "Für den neuesten Commit gibt es keinen Workflow-Lauf und keine Prüfung.",
+  "ci.partly_read.label": "Nicht alles gelesen",
+  "ci.partly_read.title": "Einige Prüfergebnisse konnten mit diesem GitHub-Token nicht gelesen werden, deshalb gilt das nicht als erfolgreich. Alle sehen Sie im Pull Request auf GitHub.",
   "ci.not_checked.label": "Nicht geprüft",
   "ci.not_checked.title": "CI wurde noch nicht geprüft.",
   "ci.attemptsUsed": "{n} von {max} Behebungsversuchen verbraucht",

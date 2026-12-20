@@ -246,43 +246,34 @@ impl GitService {
         Ok(account)
     }
 
-    /// Replace an account's token after verifying the new one. A token of a
-    /// different login is refused: the connected repositories belong to this one.
+    /// Replace an account's token after verifying the new one. Until it is
+    /// verified, everything keeps using the old one. A token of a different
+    /// login is refused: the connected repositories belong to this one.
     pub async fn rotate_token(&self, id: GitAccountId, token: &str) -> GitResult<GitAccount> {
-        let mut account = self.require_account(id).await?;
-        let reference = account.token_ref();
-        let previous = self.tokens.get(&reference)?;
-        self.tokens.set(&reference, token.trim())?;
-        account.has_token = true;
-        let verified = async {
-            let user = self
-                .providers
-                .provider_for(&account)?
-                .authenticated_user()
-                .await?;
-            if let Some(login) = &account.login
-                && !login.eq_ignore_ascii_case(&user.login)
-            {
-                return Err(GitError::Conflict(format!(
-                    "this token belongs to {}, not {login}",
-                    user.login
-                )));
-            }
-            let mut updated = account.clone();
-            updated.login = Some(user.login);
-            self.accounts.update(&updated).await?;
-            Ok::<_, GitError>(updated)
-        };
-        match verified.await {
-            Ok(updated) => Ok(updated),
-            Err(e) => {
-                match previous {
-                    Some(old) => self.tokens.set(&reference, &old)?,
-                    None => self.tokens.delete(&reference)?,
-                }
-                Err(e)
-            }
+        let token = token.trim();
+        let account = self.require_account(id).await?;
+        let user = self
+            .providers
+            .provider_with(&account, token)?
+            .authenticated_user()
+            .await?;
+        if let Some(login) = &account.login
+            && !login.eq_ignore_ascii_case(&user.login)
+        {
+            return Err(GitError::Conflict(format!(
+                "this token belongs to {}, not {login}",
+                user.login
+            )));
         }
+        // Read again: GitHub's answer may have taken a while.
+        let mut account = self.require_account(id).await?;
+        account.login = Some(user.login);
+        account.has_token = true;
+        // What the old token could do says nothing about the new one.
+        self.accounts.save_access(id, None).await?;
+        self.tokens.set(&account.token_ref(), token)?;
+        self.accounts.update(&account).await?;
+        Ok(account)
     }
 
     pub async fn list_accounts(&self) -> GitResult<Vec<GitAccount>> {

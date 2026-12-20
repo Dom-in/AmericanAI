@@ -343,6 +343,8 @@
     "allow-git-accounts-list",
     "allow-github-connect",
     "allow-github-access",
+    "allow-github-saved-access",
+    "allow-github-repositories",
     "allow-github-disconnect",
     "allow-github-open-page",
     "allow-git-connect-repository",

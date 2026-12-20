@@ -45,6 +45,8 @@ export default {
   "ci.action_required.title": "Un mantenedor debe aprobar la ejecución del workflow en GitHub.",
   "ci.no_ci.label": "Sin CI",
   "ci.no_ci.title": "No hay ejecución de workflow ni comprobación para el último commit.",
+  "ci.partly_read.label": "No se leyó todo",
+  "ci.partly_read.title": "Algunos resultados no se pudieron leer con este token de GitHub, así que no cuenta como aprobado. Abre el pull request en GitHub para verlos todos.",
   "ci.not_checked.label": "Sin comprobar",
   "ci.not_checked.title": "La CI aún no se ha comprobado.",
   "ci.attemptsUsed": "{n} de {max} intentos de corrección usados",

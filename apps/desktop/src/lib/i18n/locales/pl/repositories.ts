@@ -45,6 +45,8 @@ export default {
   "ci.action_required.title": "Opiekun projektu musi zatwierdzić przebieg workflow na GitHubie.",
   "ci.no_ci.label": "Brak CI",
   "ci.no_ci.title": "Dla najnowszego commita nie ma przebiegu workflow ani sprawdzenia.",
+  "ci.partly_read.label": "Nie wszystko odczytano",
+  "ci.partly_read.title": "Części wyników sprawdzeń nie dało się odczytać tym tokenem GitHub, więc nie liczy się to jako zaliczone. Wszystkie zobaczysz w pull requeście na GitHubie.",
   "ci.not_checked.label": "Nie sprawdzono",
   "ci.not_checked.title": "CI nie zostało jeszcze sprawdzone.",
   "ci.attemptsUsed": "Wykorzystano prób naprawy: {n} z {max}",

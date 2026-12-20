@@ -7,7 +7,7 @@ import { call } from "./api";
 import type { GitAccount } from "@/features/repositories/types";
 
 export type { GitAccount };
-export type TokenRight = "contents" | "pull_requests" | "actions" | "issues";
+export type TokenRight = "contents" | "pull_requests" | "actions" | "issues" | "statuses";
 export type RightState = "granted" | "missing" | "unknown";
 
 /** `aai_git::service::AccountAccess` */
@@ -19,6 +19,8 @@ export interface AccountAccess {
   /** The repository the rights were tried on. */
   tried_on: string | null;
   rights: { right: TokenRight; state: RightState }[];
+  /** When GitHub was asked. */
+  checked_at: string;
 }
 
 export type Refusal = "not_a_token" | "rejected" | "other_login" | "rate_limited" | "offline";
@@ -32,7 +34,12 @@ export const gitAccountsKey = ["git-accounts"] as const;
 export const githubApi = {
   accounts: () => call<GitAccount[]>("git_accounts_list"),
   connect: (token: string, replace: string | null) => call<GithubConnection>("github_connect", { token, replace }),
+  /** Tries every right on GitHub, with empty write requests. Only on request. */
   access: (accountId: string) => call<AccountAccess>("github_access", { accountId }),
+  /** The last result of `access`, without asking GitHub. */
+  savedAccess: (accountId: string) => call<AccountAccess | null>("github_saved_access", { accountId }),
+  /** "owner/name" of the repositories an account reaches now; only reads. */
+  repositories: (accountId: string) => call<string[]>("github_repositories", { accountId }),
   disconnect: (accountId: string) => call<void>("github_disconnect", { accountId }),
   openPage: (page: GithubPage) => call<void>("github_open_page", { page }),
 };

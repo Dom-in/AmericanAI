@@ -45,6 +45,8 @@ export default {
   "ci.action_required.title": "A maintainer must approve the workflow run on GitHub.",
   "ci.no_ci.label": "No CI",
   "ci.no_ci.title": "No workflow run or check exists for the latest commit.",
+  "ci.partly_read.label": "Some checks not read",
+  "ci.partly_read.title": "Some check results could not be read with this GitHub token, so this does not count as passed. Open the pull request on GitHub to see all of them.",
   "ci.not_checked.label": "Not checked",
   "ci.not_checked.title": "CI has not been checked yet.",
   "ci.attemptsUsed": "{n} of {max} fix attempts used",

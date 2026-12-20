@@ -45,6 +45,8 @@ export default {
   "ci.action_required.title": "Un mainteneur doit approuver l'exécution du workflow sur GitHub.",
   "ci.no_ci.label": "Pas de CI",
   "ci.no_ci.title": "Aucune exécution de workflow ni vérification n'existe pour le dernier commit.",
+  "ci.partly_read.label": "Lecture incomplète",
+  "ci.partly_read.title": "Certains résultats n'ont pas pu être lus avec ce jeton GitHub ; cela ne compte donc pas comme réussi. Ouvrez la pull request sur GitHub pour tous les voir.",
   "ci.not_checked.label": "Non vérifié",
   "ci.not_checked.title": "La CI n'a pas encore été vérifiée.",
   "ci.attemptsUsed": "{n} tentatives de correction sur {max} utilisées",
