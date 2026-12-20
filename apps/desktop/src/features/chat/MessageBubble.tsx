@@ -1,10 +1,11 @@
 /** One message. The owner's are accent pills on the right; everyone else's quiet cards on the left. */
-import { AlertTriangle, Check, Copy, FileText, Link2, RotateCcw } from "lucide-react";
-import { memo } from "react";
+import { AlertTriangle, Check, Copy, FileText, Info, Link2, RotateCcw } from "lucide-react";
+import { memo, useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, cx } from "@/components/ui";
+import { AnswerFacts } from "./Answers";
 import { Markdown } from "@/features/workspace/Markdown";
-import type { ChatMessage, ChatMessageKind } from "@/lib/api-chat";
+import type { ChatMessage, ChatMessageKind, ChatReply } from "@/lib/api-chat";
 import { copyText } from "@/lib/clipboard";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -39,11 +40,15 @@ interface Props {
   /** Set on a question put to the owner. */
   question: QuestionState | null;
   onAnswer: () => void;
+  /** The work this message is the answer of, when known. */
+  reply: ChatReply | null;
 }
 
-export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer }: Props) {
+export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, reply }: Props) {
   const t = useT();
   const time = formatClock(m.created_at);
+  const [facts, setFacts] = useState(false);
+  const factsId = useId();
   if (m.author.type === "system") {
     return (
       <div className="chat-notice selectable" role="note">
@@ -72,6 +77,11 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
             ))}
           </ul>
         )}
+        {reply?.state === "stopped" && (
+          <p className="bubble-incomplete">
+            {t("chat.answerIncomplete")} {reply.reason && <span className="selectable">{reply.reason}</span>}
+          </p>
+        )}
         {(question || task) && (
           <div className="ask-foot">
             {question?.answered && (
@@ -95,14 +105,16 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
         </time>
         {m.edited_at && <span>{t("chat.edited")}</span>}
         <IconButton icon={Copy} size={13} label={t("chat.copyMessage")} onClick={() => void copyText(m.body, t("chat.messageCopied"))} />
+        {reply?.usage && <IconButton icon={Info} size={13} label={t("chat.answerDetails")} aria-expanded={facts} aria-controls={facts ? factsId : undefined} onClick={() => setFacts((f) => !f)} />}
       </div>
+      {facts && reply?.usage && <AnswerFacts id={factsId} usage={reply.usage} />}
     </article>
   );
 }, sameBubble);
 
 /** Messages already shown are not rendered again while the rest of the page updates. */
 function sameBubble(a: Props, b: Props): boolean {
-  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
+  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.reply === b.reply && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
 }
 
 /** A message on its way, or one that did not go out. */

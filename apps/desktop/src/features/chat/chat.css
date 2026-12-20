@@ -1123,3 +1123,50 @@
 .follow-up-text > .tone-danger {
   font-size: var(--t-12);
 }
+
+/* ---- Answers and held messages --------------------------------------------------------------- */
+
+.held-notice {
+  max-width: 660px;
+  margin-top: var(--s3);
+}
+.held-notice > div:first-child {
+  flex: 1 1 280px;
+}
+.held-title {
+  margin-bottom: 2px;
+  font-size: var(--t-13);
+  font-weight: var(--w-strong);
+}
+.held-actions {
+  display: flex;
+  gap: var(--s2);
+}
+.delivery-note {
+  margin-top: var(--s1);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+  text-align: right;
+}
+.bubble-incomplete {
+  margin-top: var(--s2);
+  color: var(--warn);
+  font-size: var(--t-12);
+}
+.bubble-row:has(> .answer-facts) {
+  flex-wrap: wrap;
+}
+.answer-facts {
+  display: flex;
+  gap: var(--s2);
+  width: 100%;
+  max-width: 560px;
+  margin-top: var(--s1h);
+  padding: 0 var(--s4);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.answer-facts svg {
+  flex: none;
+  margin-top: 2px;
+}

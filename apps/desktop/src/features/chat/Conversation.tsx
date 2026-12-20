@@ -12,6 +12,7 @@ import { useT } from "@/lib/i18n";
 import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
 import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
+import { DeliveryNote, DraftBubble, EndedSilently, HeldNotice } from "./Answers";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
 import { FollowUps } from "./FollowUps";
@@ -19,6 +20,7 @@ import { MessageBubble, OutgoingBubble } from "./MessageBubble";
 import { plainPreview, type Person } from "./people";
 import { PersonAvatar } from "./PersonAvatar";
 import { addFollowUp, newFollowUp } from "./queue";
+import { deliveriesOf, endedSilently, heldOf, onItsWay, repliesOf, withoutPlainAnswers } from "./replies";
 import { useDraft } from "./stored";
 import { lastIncoming, messagesOf, threadItems, timeLabel } from "./thread";
 import { useThreadScroll } from "./useThreadScroll";
@@ -43,10 +45,17 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const profile = useEmployeeProfile(p.employee_id);
   const live = useRun(p.activity.presence === "idle" ? null : p.activity.run_id);
   const older = pages.hasNextPage;
+  const replies = useMemo(() => repliesOf(pages.data?.pages), [pages.data]);
+  const deliveries = useMemo(() => deliveriesOf(pages.data?.pages), [pages.data]);
+  const answers = useMemo(() => new Map(replies.map((r) => [r.message_id, r])), [replies]);
+  const answering = replies.findLast((r) => r.state === "working") ?? null;
+  const held = heldOf(deliveries);
+  const way = onItsWay(messages, deliveries);
+  const silent = held ? null : endedSilently(messages, replies);
   const items = useMemo(() => {
-    const ended = (profile.data?.recent_runs ?? []).filter((r) => runFinished(r.status) && r.id !== p.activity.run_id);
+    const ended = withoutPlainAnswers(profile.data?.recent_runs ?? [], replies).filter((r) => runFinished(r.status) && r.id !== p.activity.run_id);
     return withRuns(threadItems(messages, opened.current ?? null), pages.isSuccess ? ended : [], older);
-  }, [messages, profile.data, p.activity.run_id, pages.isSuccess, older]);
+  }, [messages, replies, profile.data, p.activity.run_id, pages.isSuccess, older]);
 
   const last = messages[messages.length - 1];
   const scroll = useThreadScroll(messages[0]?.id, `${last?.id}:${outgoing.length}:${p.activity.presence}`);
@@ -103,7 +112,11 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   }, [older, isFetchingNextPage, pages.isFetchNextPageError, fetchNextPage, scroll.scroller, messages.length]);
 
   const halt = useMutation({
-    mutationFn: (runId: string) => api.workStop(runId),
+    // An answer to a message is stopped as such: messages behind it are then held, not sent.
+    mutationFn: async (runId: string | null) => {
+      if (answering) await chatApi.stop(p.employee_id);
+      else if (runId) await api.workStop(runId);
+    },
     onSuccess: () => toast("success", t("chat.stopping", { name: p.name }), t("chat.stoppingDetail")),
     onError: (e) => toast("error", t("chat.stopFailed", { name: p.name }), failText(e)),
   });
@@ -151,11 +164,11 @@ export function Conversation({ person: p, people }: { person: Person; people: re
                   <time dateTime={item.at}>{timeLabel(item.at)}</time>
                 </p>
               ) : item.type === "run" ? (
-                <FinishedRun run={item.run} />
+                <FinishedRun run={item.run} answer={replies.some((r) => r.run_id === item.run.id)} />
               ) : item.type === "new" ? (
                 <p className="thread-mark">{t("chat.newMessages")}</p>
               ) : (
-                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} />
+                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} reply={answers.get(item.message.id) ?? null} />
               )}
             </div>
           ))}
@@ -175,6 +188,10 @@ export function Conversation({ person: p, people }: { person: Person; people: re
             />
           ))}
 
+          {way && outgoing.length === 0 && <DeliveryNote name={p.name} delivery={way} />}
+          {held && !p.retired && <HeldNotice key={held.needs} employeeId={p.employee_id} name={p.name} held={held} />}
+          {silent && <EndedSilently name={p.name} reply={silent} />}
+          {answering?.path === "cli" && <DraftBubble key={answering.id} employeeId={p.employee_id} reply={answering} fresh={pages.isFetchedAfterMount} />}
           <LiveWork person={p} detail={live.data} />
         </div>
       </div>
@@ -203,7 +220,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
           sendLabel={waits ? t("chat.queueSend", { name: p.name }) : t("chat.send")}
           closed={p.retired ? t("chat.hasLeft", { name: p.name }) : null}
           note={stop.data?.engaged ? t("chat.stopEngaged", { name: p.name }) : null}
-          onStop={working && runId ? () => halt.mutate(runId) : null}
+          onStop={working && (runId || answering) ? () => halt.mutate(runId) : null}
           stopping={halt.isPending}
         />
       </div>
