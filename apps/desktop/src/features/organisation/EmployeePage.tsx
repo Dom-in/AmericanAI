@@ -19,6 +19,7 @@ import { fallbackChainApi } from "@/lib/api-staffing";
 import { t as tt } from "@/lib/i18n";
 import { EditEmployeeDialog } from "./EditEmployeeDialog";
 import { EmployeeAbilitiesPanel } from "./EmployeeAbilitiesPanel";
+import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { EmployeeDetailsPanel, type EmployeeAction } from "./EmployeeDetailsPanel";
 import { EmployeeHistoryPanels } from "./EmployeeHistoryPanels";
 
@@ -112,6 +113,10 @@ function Profile({ view }: { view: EmployeeProfileView }) {
             ))}
           </ul>
         )}
+      </Panel>
+
+      <Panel title={tt("planFirst.title")}>
+        <PlanFirstSetting scope={{ scope: "employee", id: e.id }} />
       </Panel>
 
       <LessonsPanel employeeId={e.id} name={e.name} names={names} />

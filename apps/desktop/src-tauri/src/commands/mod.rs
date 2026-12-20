@@ -47,6 +47,7 @@ pub mod model_catalog;
 pub mod notify;
 pub mod ownerlink;
 pub mod pauses;
+pub mod plan_first;
 pub mod prereqs;
 pub mod presence;
 pub mod project_setup;

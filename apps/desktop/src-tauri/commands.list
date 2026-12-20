@@ -323,6 +323,11 @@ grant_revoke
 grant_set_forbid_standing
 grants_hard_refused
 grant_options
+# plan first
+plan_first_get
+plan_first_set
+task_plan_first
+task_plan_edit
 # pauses
 org_pause
 org_resume

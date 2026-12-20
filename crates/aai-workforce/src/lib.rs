@@ -22,6 +22,7 @@ mod models;
 mod net_scopes;
 mod org;
 mod pause;
+mod plan_gate;
 mod project_notes;
 mod run_context;
 mod skill_tools;
@@ -68,6 +69,10 @@ pub use org::{OrgStaff, model_policy};
 pub use pause::{
     ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, check_and_record as check_pause,
     describe as describe_pause, parked_by_pause,
+};
+pub use plan_gate::{
+    PLAN_FIRST_BEGIN, PLAN_FIRST_END, PLAN_SUBMIT, PlanFirst, PlanFirstMode, PlanGate, PlanScope,
+    PlanStore, PlanSubmitTool, TaskPlanRecord, plan_required, render_plan,
 };
 pub use project_notes::{
     ProjectNotesPreparer, ProjectNotesStore, RunCheckout, RunCheckouts, RunProjectNotes,
