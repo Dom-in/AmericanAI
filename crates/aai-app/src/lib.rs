@@ -818,8 +818,14 @@ impl AppCore {
         if !stop {
             self.cancellation.release();
         }
+        // Held tasks do not start by themselves after a stop. Marked before
+        // the release and after the stop, so no start slips in between.
+        if !stop {
+            self.work.review.hold_for_owner();
+        }
         self.emergency_stop.store(stop, Ordering::SeqCst);
         if stop {
+            self.work.review.hold_for_owner();
             self.cancellation.stop_all();
             // External agent CLIs and their visible windows are killed too.
             self.ext_agents.stop_all();

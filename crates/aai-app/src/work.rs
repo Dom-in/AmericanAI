@@ -341,6 +341,7 @@ impl AppCore {
             inner.errors.remove(&task_id);
             inner.running.insert(task_id, work.clone());
         }
+        self.work.review.remove(task_id);
         self.lease_started(&task, &footprint).await;
         let core = self.clone();
         tokio::spawn(async move { core.drive(task_id).await });

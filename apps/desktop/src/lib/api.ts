@@ -604,6 +604,8 @@ export interface ReviewWait {
   task_id: TaskId;
   task_title: string;
   company_id: CompanyId;
+  /** `start_refused`: there is room for reviews, but `reason` stopped the start. `owner_start`: held at the emergency stop, starts only with `workStartHeld`. */
+  cause: "review_queue" | "start_refused" | "owner_start";
   limit: number;
   waiting_for_review: number;
   reason: string;
@@ -1689,6 +1691,7 @@ export const api = {
   workRunning: () => call<ActiveWork[]>("work_running"),
   workOverlaps: (companyId: CompanyId) => call<OverlapNotice[]>("work_overlaps", { companyId }),
   workReviewWaits: (companyId: CompanyId) => call<ReviewWait[]>("work_review_waits", { companyId }),
+  workStartHeld: (companyId: CompanyId) => call<{ started: number; still_held: number }>("work_start_held", { companyId }),
   workCounts: () => call<WorkCounts>("work_counts"),
   workResumeWaiting: () => call<ResumeAttempt[]>("work_resume_waiting"),
   workDismissError: (taskId: TaskId) => call<null>("work_dismiss_error", { taskId }),

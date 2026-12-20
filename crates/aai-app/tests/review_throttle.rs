@@ -3,6 +3,7 @@
 //! limit, start again when it drops, and work already under way is never held.
 
 use aai_app::AppCore;
+use aai_app::review_throttle::{ReviewWait, WaitCause};
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_gateway::*;
@@ -63,6 +64,13 @@ async fn world() -> World {
 }
 
 impl World {
+    async fn waits(&self) -> Vec<ReviewWait> {
+        self.core
+            .work_review_waits(&self.owner, self.company)
+            .await
+            .unwrap()
+    }
+
     async fn employee(&self, name: &str) -> EmployeeId {
         let mut e = NewEmployee::new(self.company, name, "Developer", RoleKind::Specialist);
         e.profile.tool_permissions = vec!["fs.read".into(), "fs.write".into()];
@@ -173,7 +181,7 @@ async fn off_by_default_a_full_review_queue_holds_nothing() {
     w.core.start_task_work(t).await.unwrap();
     assert!(w.core.wait_for_idle(WAIT).await);
     assert_eq!(w.status(t).await, TaskStatus::Completed);
-    assert!(w.core.work_review_waits(Some(w.company)).is_empty());
+    assert!(w.waits().await.is_empty());
 }
 
 #[tokio::test]
@@ -193,7 +201,7 @@ async fn a_new_start_waits_at_the_limit_and_starts_when_the_queue_drops_below_it
     );
     assert!(!w.core.is_task_running(t));
     assert_eq!(w.status(t).await, TaskStatus::Assigned, "left as it was");
-    let waits = w.core.work_review_waits(Some(w.company));
+    let waits = w.waits().await;
     assert_eq!(waits.len(), 1, "{waits:?}");
     assert_eq!(
         (
@@ -204,13 +212,19 @@ async fn a_new_start_waits_at_the_limit_and_starts_when_the_queue_drops_below_it
         (t, 2, 2)
     );
     assert!(waits[0].reason.starts_with("Waits: your review queue"));
-    assert!(w.core.work_review_waits(Some(CompanyId::new())).is_empty());
+    assert!(
+        w.core
+            .work_review_waits(&w.owner, CompanyId::new())
+            .await
+            .unwrap()
+            .is_empty()
+    );
 
     // The queue drops to N-1: the held task starts on its own.
     w.mock.push(MockStep::Text("Done.".into()));
     w.cancel(first).await;
     w.until_status(t, TaskStatus::Completed).await;
-    assert!(w.core.work_review_waits(None).is_empty());
+    assert!(w.waits().await.is_empty());
 }
 
 #[tokio::test]
@@ -222,12 +236,12 @@ async fn turning_the_limit_off_releases_held_work() {
     let bob = w.employee("Bob").await;
     let t = w.task("New work", bob).await;
     assert!(w.core.start_task_work(t).await.is_err());
-    assert_eq!(w.core.work_review_waits(None).len(), 1);
+    assert_eq!(w.waits().await.len(), 1);
 
     w.mock.push(MockStep::Text("Done.".into()));
     w.set_limit(None).await;
     w.until_status(t, TaskStatus::Completed).await;
-    assert!(w.core.work_review_waits(None).is_empty());
+    assert!(w.waits().await.is_empty());
 }
 
 #[tokio::test]
@@ -286,5 +300,114 @@ async fn work_under_way_continues_although_the_queue_is_full() {
         .unwrap();
     assert_eq!(outcome.request.status, ApprovalStatus::Executed);
     w.until_status(t, TaskStatus::Completed).await;
-    assert!(w.core.work_review_waits(None).is_empty());
+    assert!(w.waits().await.is_empty());
+}
+
+/// Limit 1 with one item in review, and `tasks` of Bob held behind it.
+async fn held_behind_a_full_queue(w: &World, tasks: &[&str]) -> Vec<TaskId> {
+    w.set_limit(Some(1)).await;
+    let ada = w.employee("Ada").await;
+    w.in_review("Handed in", ada).await;
+    let bob = w.employee("Bob").await;
+    let mut out = Vec::new();
+    for title in tasks {
+        let t = w.task(title, bob).await;
+        assert!(w.core.start_task_work(t).await.is_err());
+        out.push(t);
+    }
+    assert_eq!(w.waits().await.len(), tasks.len());
+    out
+}
+
+#[tokio::test]
+async fn a_held_task_whose_start_is_refused_stays_held_with_the_reason() {
+    let w = world().await;
+    let held = held_behind_a_full_queue(&w, &["New work"]).await;
+    // The company's work is stopped: the queue has room, the start is refused.
+    w.core.company_work_stop(&w.owner, w.company).await.unwrap();
+    w.set_limit(None).await;
+    let deadline = tokio::time::Instant::now() + WAIT;
+    loop {
+        let waits = w.waits().await;
+        assert_eq!(waits.len(), 1, "still held");
+        if waits[0].cause == WaitCause::StartRefused {
+            assert!(waits[0].reason.contains("is stopped"), "{waits:?}");
+            break;
+        }
+        assert!(tokio::time::Instant::now() < deadline, "{waits:?}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(!w.core.is_task_running(held[0]));
+}
+
+#[tokio::test]
+async fn every_held_task_of_one_busy_employee_starts_in_the_end() {
+    let w = world().await;
+    // An employee works on one task at a time, so releasing both at once
+    // gets the second refused.
+    let held = held_behind_a_full_queue(&w, &["First", "Second"]).await;
+    w.mock
+        .push(MockStep::Text("Done.".into()))
+        .push(MockStep::Text("Done.".into()));
+    w.set_limit(None).await;
+    for t in held {
+        w.until_status(t, TaskStatus::Completed).await;
+    }
+    assert!(w.waits().await.is_empty());
+}
+
+#[tokio::test]
+async fn releasing_the_emergency_stop_starts_nothing_until_the_owner_says_so() {
+    let w = world().await;
+    let held = held_behind_a_full_queue(&w, &["New work"]).await;
+    w.core.set_emergency_stop(true).await.unwrap();
+    assert!(
+        w.core.start_held_tasks(&w.owner, w.company).await.is_err(),
+        "the stop is on"
+    );
+    w.core.set_emergency_stop(false).await.unwrap();
+    // The queue has room now; policy and task events make the follower look.
+    w.set_limit(None).await;
+    let carl = w.employee("Carl").await;
+    w.task("Something else", carl).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let waits = w.waits().await;
+    assert_eq!(waits.len(), 1);
+    assert_eq!(waits[0].cause, WaitCause::OwnerStart);
+    assert!(!w.core.is_task_running(held[0]));
+    assert_eq!(w.status(held[0]).await, TaskStatus::Assigned);
+
+    // Not an employee's to start, nor to see.
+    let employee = aai_security::Actor::Employee(carl);
+    assert!(w.core.start_held_tasks(&employee, w.company).await.is_err());
+    assert!(
+        w.core
+            .work_review_waits(&employee, w.company)
+            .await
+            .is_err()
+    );
+
+    w.mock.push(MockStep::Text("Done.".into()));
+    let out = w.core.start_held_tasks(&w.owner, w.company).await.unwrap();
+    assert_eq!((out.started, out.still_held), (1, 0));
+    w.until_status(held[0], TaskStatus::Completed).await;
+}
+
+#[tokio::test]
+async fn a_held_task_the_owner_paused_since_is_not_started() {
+    let w = world().await;
+    let held = held_behind_a_full_queue(&w, &["New work"]).await;
+    w.core
+        .owner_tasks()
+        .transition(held[0], Transition::to(TaskStatus::Paused))
+        .await
+        .unwrap();
+    w.set_limit(None).await;
+    let deadline = tokio::time::Instant::now() + WAIT;
+    while !w.waits().await.is_empty() {
+        assert!(tokio::time::Instant::now() < deadline);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(!w.core.is_task_running(held[0]));
+    assert_eq!(w.status(held[0]).await, TaskStatus::Paused);
 }

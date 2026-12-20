@@ -182,8 +182,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   workflow_failed: [K.automations, K.tasks, K.notifications],
   notification_created: [K.notifications],
   // Stopping pauses runs in flight; releasing lets waiting ones continue.
-  emergency_stop: [K.emergencyStop, K.work],
-  emergency_resume: [K.emergencyStop, K.work],
+  emergency_stop: [K.emergencyStop, K.work, K.tasks],
+  emergency_resume: [K.emergencyStop, K.work, K.tasks],
   // Integration kinds (INTEGRATION_PLAN.md §4). "home" is the digest and the
   // briefing (under work); "agents" is the runs screen (work); "employees" and
   // "team" are org; "reviews" are approvals.

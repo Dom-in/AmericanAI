@@ -232,6 +232,7 @@ pub fn run() {
             commands::work::work_running,
             commands::work::work_overlaps,
             commands::work::work_review_waits,
+            commands::work::work_start_held,
             commands::work::work_counts,
             commands::work::work_resume_waiting,
             commands::work::work_dismiss_error,

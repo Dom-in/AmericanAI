@@ -164,4 +164,11 @@ export default {
   newTaskKey: "Ny uppgift (C)",
   reviewBacklogHeld: "Väntar: granskningskö",
   reviewBacklogReason: "Din granskningskö har {count} objekt och det här företaget håller nytt arbete vid {limit}. Det startar när kön är under {limit}.",
+  heldForYou: "Väntar på dig",
+  heldForYouReason: "Hölls när nödstoppet trycktes. Den startar när du trycker på Starta väntande uppgifter.",
+  heldNotStarted: "Inte startad än",
+  heldAfterStop: "Uppgifter som väntar sedan nödstoppet: {count}. De startar bara när du säger till.",
+  startHeld: "Starta väntande uppgifter ({count})",
+  startHeldDone: "Startade: {started}. Väntar fortfarande: {waiting}.",
+  startHeldFailed: "De väntande uppgifterna kunde inte startas",
 };

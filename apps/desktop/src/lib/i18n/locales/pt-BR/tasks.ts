@@ -164,4 +164,11 @@ export default {
   newTaskKey: "Nova tarefa (C)",
   reviewBacklogHeld: "Aguardando: revisões acumuladas",
   reviewBacklogReason: "Sua fila de revisão tem {count} item(ns) e esta empresa retém trabalho novo a partir de {limit}. Ele começa quando a fila ficar abaixo de {limit}.",
+  heldForYou: "Espera por você",
+  heldForYouReason: "Retida quando a parada de emergência foi acionada. Começa quando você clicar em Iniciar tarefas retidas.",
+  heldNotStarted: "Ainda não iniciada",
+  heldAfterStop: "Tarefas retidas desde a parada de emergência: {count}. Elas só começam quando você mandar.",
+  startHeld: "Iniciar tarefas retidas ({count})",
+  startHeldDone: "Iniciadas: {started}. Ainda esperando: {waiting}.",
+  startHeldFailed: "Não foi possível iniciar as tarefas retidas",
 };

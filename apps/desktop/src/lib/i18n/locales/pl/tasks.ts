@@ -164,4 +164,11 @@ export default {
   newTaskKey: "Nowe zadanie (C)",
   reviewBacklogHeld: "Czeka: zaległe przeglądy",
   reviewBacklogReason: "Twoja kolejka przeglądów ma {count} pozycji, a ta firma wstrzymuje nową pracę od {limit}. Ruszy, gdy kolejka spadnie poniżej {limit}.",
+  heldForYou: "Czeka na ciebie",
+  heldForYouReason: "Wstrzymane po naciśnięciu zatrzymania awaryjnego. Ruszy, gdy naciśniesz Uruchom wstrzymane zadania.",
+  heldNotStarted: "Jeszcze nie uruchomione",
+  heldAfterStop: "Zadania wstrzymane od zatrzymania awaryjnego: {count}. Ruszą tylko na twoje polecenie.",
+  startHeld: "Uruchom wstrzymane zadania ({count})",
+  startHeldDone: "Uruchomione: {started}. Nadal czekają: {waiting}.",
+  startHeldFailed: "Nie udało się uruchomić wstrzymanych zadań",
 };

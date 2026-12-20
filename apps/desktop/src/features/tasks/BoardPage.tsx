@@ -3,6 +3,7 @@ import { AlertTriangle, ClipboardCheck, Plus, Search, X } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
+import { failText } from "@/components/LoadProblem";
 import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/work";
 import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, cx } from "@/components/ui";
 import { api, type BoardLane, type ColumnKey, type MoveOutcome, type OverlapNotice, type ReviewWait, type Task } from "@/lib/api";
@@ -81,14 +82,40 @@ function OverlapMark({ notices }: { notices: OverlapNotice[] }) {
 }
 
 function ReviewBacklogMark({ wait }: { wait: ReviewWait }) {
-  const reason = tt("tasks.reviewBacklogReason", { count: wait.waiting_for_review, limit: wait.limit });
+  const label = tt(wait.cause === "owner_start" ? "tasks.heldForYou" : wait.cause === "start_refused" ? "tasks.heldNotStarted" : "tasks.reviewBacklogHeld");
+  const reason =
+    wait.cause === "owner_start"
+      ? tt("tasks.heldForYouReason")
+      : wait.cause === "start_refused"
+        ? wait.reason
+        : tt("tasks.reviewBacklogReason", { count: wait.waiting_for_review, limit: wait.limit });
   return (
     <span className="agent-status agent-status-warn" title={reason}>
-      <span aria-hidden>{tt("tasks.reviewBacklogHeld")}</span>
+      <span aria-hidden>{label}</span>
       <span className="sr-only">
-        {tt("tasks.reviewBacklogHeld")}: {reason}
+        {label}: {reason}
       </span>
     </span>
+  );
+}
+
+/** Tasks held at the emergency stop start only from here, never by themselves. */
+function HeldAfterStop({ companyId, count }: { companyId: string; count: number }) {
+  const client = useQueryClient();
+  const start = useMutation({
+    mutationFn: () => api.workStartHeld(companyId),
+    onSuccess: (r) => toast("success", tt("tasks.startHeldDone", { started: r.started, waiting: r.still_held })),
+    onError: (e) => toast("error", tt("tasks.startHeldFailed"), failText(e)),
+    onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.tasks }),
+  });
+  if (count === 0) return null;
+  return (
+    <div className="toolbar" role="status">
+      <span>{tt("tasks.heldAfterStop", { count })}</span>
+      <Button size="sm" busy={start.isPending} onClick={() => start.mutate()}>
+        {tt("tasks.startHeld", { count })}
+      </Button>
+    </div>
   );
 }
 
@@ -219,6 +246,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
           </EmptyState>
         </div>
       )}
+      <HeldAfterStop companyId={companyId} count={(reviewWaits.data ?? []).filter((w) => w.cause === "owner_start").length} />
       {board.data && anyTasks && (
         <div className="toolbar board-filters">
           <label className="search">
