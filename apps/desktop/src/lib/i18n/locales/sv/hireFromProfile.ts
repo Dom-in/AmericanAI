@@ -51,6 +51,8 @@ export default {
   "rule2.detail": "Ingen knäckning, inga nyckelgeneratorer, ingen kringgång av aktivering eller kopieringsskydd och ingen utvinning av lösenord, nycklar eller inloggningsuppgifter.",
   notEligible: "Inte lämplig för det här jobbet.",
   needsTierUnrated: "Det här jobbet kräver en {tier}-modell eller bättre; {model} är inte klassad än.",
+  notRatedYet: "Inte klassad än, så vi kan inte säga hur bra den är för det här jobbet.",
+  changeAiLater: "Du kan byta AI senare på den anställdas sida.",
   needsTier: "Det här jobbet kräver en {tier}-modell eller bättre; {model} är {have}.",
   needsVision: "Det här jobbet kräver en modell som tar emot bilder.",
   "aim.crack": "att knäcka programvara",

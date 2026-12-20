@@ -51,6 +51,8 @@ export default {
   "rule2.detail": "Żadnego łamania zabezpieczeń, generatorów kluczy, obchodzenia aktywacji czy ochrony przed kopiowaniem i żadnego wydobywania haseł, kluczy ani danych logowania.",
   notEligible: "Nie nadaje się do tej pracy.",
   needsTierUnrated: "Ta praca wymaga modelu {tier} lub lepszego; {model} nie ma jeszcze oceny.",
+  notRatedYet: "Bez oceny, więc nie wiemy, jak dobrze poradzi sobie na tym stanowisku.",
+  changeAiLater: "AI możesz zmienić później na stronie pracownika.",
   needsTier: "Ta praca wymaga modelu {tier} lub lepszego; {model} to {have}.",
   needsVision: "Ta praca wymaga modelu, który przyjmuje obrazy.",
   "aim.crack": "łamanie oprogramowania",
