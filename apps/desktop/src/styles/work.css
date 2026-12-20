@@ -981,6 +981,15 @@ a.btn {
   gap: var(--s2);
 }
 
+/* Held calls decided on the task page, with the inbox's card. */
+.task-approvals {
+  display: grid;
+  gap: var(--s3);
+}
+.task-approvals .approval-card {
+  max-width: none;
+}
+
 /* ---- Review inbox: rank, reasons, files and batched comments -------------------- */
 
 .inbox-entry {

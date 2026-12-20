@@ -157,4 +157,7 @@ export default {
   laneEmpty: "Brak zadań",
   laneHidden: "Ukryte przez filtry",
   laneDrop: "Upuść tutaj, aby przenieść",
+  openInbox: "Otwórz w Przeglądach",
+  approvalsLoadFailed: "Nie udało się wczytać wstrzymanych próśb",
+  reloadApprovals: "Odśwież",
 };
