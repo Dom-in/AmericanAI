@@ -5,7 +5,7 @@ export default {
   ways: "Choisissez comment vous connecter",
   waysMore: "En connecter une autre",
   localTitle: "Une IA sur ce PC",
-  localBody: "Utilisez Ollama, LM Studio ou un autre programme qui fait tourner une IA sur cet ordinateur. Pas de clé ni de facture d'un fournisseur.",
+  localBody: "Utilisez Ollama, LM Studio ou un autre programme qui fait tourner une IA sur cet ordinateur. Pas de clé ni de facture d'un service d'IA.",
   localAction: "En chercher une",
   keyTitle: "Une clé d'un service d'IA",
   keyBody: "Collez une clé d'API d'OpenAI, d'Anthropic, de Google ou d'un autre service. La plupart des services facturent ce que vous utilisez.",

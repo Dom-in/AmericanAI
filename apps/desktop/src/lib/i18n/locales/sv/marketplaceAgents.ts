@@ -104,7 +104,7 @@ export default {
   showInstructions: "Visa hela instruktionerna",
   instructionsUntrusted: "Skrivna av paketets utgivare. De skannades vid granskningen; en ren skanning bevisar inte att de är säkra.",
   modelFit: "Dina anslutna modeller för klassen",
-  modelFitIntro: "Modeller från dina egna anslutningar som når {tier} enligt företagets bemanningsregler.",
+  modelFitIntro: "Modeller från dina egna anslutningar som når {tier} enligt företagets regler för val av modell.",
   modelFitNoCompany: "Skapa ett företag för att se vilka av dina modeller som passar.",
   modelFitFailed: "Dina modeller kunde inte kontrolleras",
   modelFitNoneConnected: "Du har inga anslutna modeller ännu. Anslut en under Modeller.",

@@ -22,7 +22,7 @@ export default {
   "why.not": "O to nie prosimy: ustawienia, sekrety i zmiany plików workflow GitHuba.",
   step2: "2. Wklej go tutaj",
   token: "Token",
-  tokenHint: "Sprawdzimy go na GitHubie i zapiszemy w Menedżerze poświadczeń Windows. Nie zostanie już nigdy pokazany.",
+  tokenHint: "Sprawdzimy go na GitHubie i zapiszemy w chronionym magazynie haseł na twoim komputerze. Nie zostanie już nigdy pokazany.",
   submit: "Połącz",
   failed: "Nie udało się połączyć GitHuba",
   "refused.empty": "Najpierw wklej token z GitHuba.",

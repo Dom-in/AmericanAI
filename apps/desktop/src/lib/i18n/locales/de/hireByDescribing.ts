@@ -47,4 +47,6 @@ export default {
   back: "Zurück",
   save: "Speichern und KI wählen",
   saveFailed: "Die Stelle wurde nicht gespeichert",
+  kept: "Die Stelle „{title}“ wurde behalten",
+  keptWhere: "Niemand wurde eingestellt. Um später dafür einzustellen, wählen Sie „{describe}“ und dann „{pick}“.",
 };

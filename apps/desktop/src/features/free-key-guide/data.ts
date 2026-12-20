@@ -39,7 +39,7 @@ export const FREE_KEY_PROVIDERS: readonly FreeKeyProvider[] = [
       "Copy the key.",
     ],
     free_tier: "Models whose id ends in \":free\" cost nothing: 20 requests a minute, and 50 requests a day (1000 a day once you have ever bought at least 10 credits). Other models use prepaid credits.",
-    data_use: "Not documented in our OpenRouter provider sheet (unconfirmed). Requests are passed to the companies that serve each model; check the model's page on OpenRouter before sending private data.",
+    data_use: "Not written down in our notes on OpenRouter (unconfirmed). What you send is passed to the companies that run each model; check the model's page on OpenRouter before sending private data.",
     caveat: "A free variant is a promotion per model and can be removed at any time. A negative credit balance can block even free models.",
     source_url: "https://openrouter.ai/docs/api-reference/limits",
     source_doc: "docs/integrations/providers/openrouter.md",

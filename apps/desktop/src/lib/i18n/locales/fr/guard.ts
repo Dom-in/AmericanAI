@@ -1,7 +1,7 @@
 export default {
   title: "Protection contre les commandes destructrices",
   alwaysOn: "Toujours active",
-  body: "Ces commandes attendent toujours votre approbation ponctuelle, quelle que soit la politique d'approbation. Les autorisations permanentes et d'exécution ne s'y appliquent jamais, et la protection ne peut pas être désactivée.",
+  body: "Ces commandes attendent toujours votre accord pour cette seule fois, quoi que vous ayez autorisé par ailleurs. « Toujours autoriser » ne les couvre jamais et cette protection ne peut pas être désactivée.",
   loadFailed: "Impossible de charger la protection",
   coversTitle: "Ce qu'elle demande toujours",
   "kind.recursive_delete": "Supprime un dossier et tout son contenu",

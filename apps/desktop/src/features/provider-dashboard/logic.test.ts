@@ -65,7 +65,7 @@ describe("health", () => {
   it("maps failure kinds to plain states", () => {
     expect(accountHealth(account("a", { health: OUT_OF_CREDITS }), NOW).label).toBe("Out of credits");
     expect(accountHealth(account("a", { health: BAD_KEY }), NOW).label).toBe("Sign-in problem");
-    expect(accountHealth(account("a", { health: DOWN }), NOW).label).toBe("Provider down");
+    expect(accountHealth(account("a", { health: DOWN }), NOW).label).toBe("AI service is down");
     expect(accountHealth(account("a"), NOW).label).toBe("OK");
     expect(accountHealth(account("a", { enabled: false, health: BAD_KEY }), NOW).label).toBe("Disabled");
     expect(accountHealth(account("a", { health: { ...BAD_KEY, status: "unknown", last_error_kind: null } }), NOW).label).toBe("Not checked yet");
@@ -109,7 +109,7 @@ describe("warnings and billing", () => {
   it("spells out when a connection test costs money", () => {
     expect(testCostNote("billed")).toEqual({ text: "This sends a small paid request", costs: true });
     expect(testCostNote("not_billed")).toEqual({ text: "No charge (runs on this PC)", costs: false });
-    expect(testCostNote("unknown")).toEqual({ text: "May or may not be billed by the provider", costs: true });
+    expect(testCostNote("unknown")).toEqual({ text: "This AI service may or may not charge for it", costs: true });
     for (const b of ["billed", "not_billed", "unknown"] as const) expect(testCostNote(b).text.toLowerCase()).not.toContain("free");
     expect(testCostNote("unknown", "subscription", "Claude Code").text).toBe("This sends a 1-token request through Claude Code. It counts towards your plan's usage limits.");
   });
@@ -208,7 +208,7 @@ describe("credits and limits", () => {
     expect(parseMaxTokens("4,000", 64000)).toEqual({ value: 4000 });
     expect(parseMaxTokens("0", null)).toHaveProperty("error");
     expect(parseMaxTokens("1.5", null)).toHaveProperty("error");
-    expect(parseMaxTokens("70000", 64000)).toEqual({ error: "The provider allows at most 64,000 tokens for this model." });
+    expect(parseMaxTokens("70000", 64000)).toEqual({ error: "The AI service allows at most 64,000 tokens for this model." });
     expect(modelLimitText(ACCOUNTS[0]!.models[0]!)).toBe("Max 4,000 tokens per request");
     expect(modelLimitText(ACCOUNTS[0]!.models[1]!)).toBe("No limit set");
   });

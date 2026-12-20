@@ -10,6 +10,7 @@ import { TOOL_APPROVAL, TRUST, nextStep } from "@/lib/extensions";
 import { formatRelative } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { plural, useT } from "@/lib/i18n";
+import { McpSignIn } from "../mcp-sign-in/McpSignIn";
 import "./extensions.css";
 
 /** One server: where it stands for employees, what is left to do, and its tools. */
@@ -105,6 +106,7 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
             </>
           )}
         </dl>
+        <McpSignIn serverId={s.id} serverName={s.name} signIn={view.sign_in} canSignIn={view.can_sign_in} onChanged={refresh} />
         <div className="server-actions">
           <Button size="sm" icon={RefreshCw} busy={act.isPending} disabled={view.launch.required && !view.launch.approved} onClick={() => act.mutate({ run: () => extensionsApi.mcpRefreshTools(s.id), done: t("extensions.toolListRead"), failed: t("extensions.unreachable") })}>
             {t("extensions.connectRead")}

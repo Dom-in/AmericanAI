@@ -47,6 +47,11 @@ export function basisText({ draft, ai }: DraftedJob): string {
   }
 }
 
+/** Said when the owner closes after saving the job but before hiring: what happened, and how to go on. */
+export function keptNotice(title: string): [title: string, detail: string] {
+  return [t("hireByDescribing.kept", { title }), t("hireByDescribing.keptWhere", { describe: t("hireByDescribing.open"), pick: t("hireByDescribing.pickReady") })];
+}
+
 /** The company as the hire dialog needs it. */
 export function hireOrg(companyId: string, org: OrgView): HireOrg {
   return {
