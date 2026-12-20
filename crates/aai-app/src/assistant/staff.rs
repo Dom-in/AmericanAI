@@ -6,8 +6,8 @@
 //! accepting person. What happened is recorded on the proposal with
 //! `record_staff_outcome`, failures included: there is no silent success.
 
-use crate::AppCore;
-use aai_assistant::{StaffAction, StaffProposal, StaffProposalId};
+use crate::{AppCore, Readable};
+use aai_assistant::{StaffAction, StaffFilter, StaffProposal, StaffProposalId};
 use aai_automation::{Schedule, ScheduleSpec};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
@@ -27,6 +27,31 @@ pub struct AcceptChoices {
 }
 
 impl AppCore {
+    /// The staff proposals `actor` may see, newest first: of the company the
+    /// filter names, which they must be allowed to view, or else of every
+    /// company they may view. Every proposal belongs to a company.
+    pub async fn assistant_staff_proposals(
+        &self,
+        actor: &Actor,
+        filter: StaffFilter,
+    ) -> CoreResult<Vec<StaffProposal>> {
+        if let Some(company) = filter.company {
+            return self
+                .reading(actor, Readable::Company(company))
+                .await?
+                .assistant
+                .staff_proposals(filter)
+                .await;
+        }
+        let companies: Vec<CompanyId> = self
+            .companies_for(actor)
+            .await?
+            .iter()
+            .map(|c| c.id)
+            .collect();
+        self.assistant.staff_proposals_of(filter, &companies).await
+    }
+
     /// Accept a staff proposal and carry it out. Returns the proposal with
     /// its recorded outcome (`apply_result` / `apply_note`). A refused or
     /// stale draft is an error and stays pending; a failure while applying

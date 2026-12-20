@@ -5,7 +5,7 @@
 use aai_app::AppCore;
 use aai_app::assistant::AcceptChoices;
 use aai_assistant::staff::SuggestionOutcome;
-use aai_assistant::{ApplyResult, StaffAction, StaffProposalStatus};
+use aai_assistant::{ApplyResult, StaffAction, StaffFilter, StaffProposalStatus};
 use aai_budget::{Limit, Period, Scope};
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
@@ -343,6 +343,10 @@ async fn the_daily_limit_counts_calls_not_ideas() {
 #[tokio::test]
 async fn another_companys_user_can_neither_read_nor_switch_it() {
     let w = world().await;
+    w.switch_on(3).await;
+    w.finish("Write the post").await;
+    w.will_suggest("Translate the post");
+    w.core.suggested_work_pass().await.unwrap();
     let other = w
         .core
         .org
@@ -374,6 +378,28 @@ async fn another_companys_user_can_neither_read_nor_switch_it() {
         .actor();
     assert!(w.core.suggested_work(&vic, other).await.is_ok());
     let r = w.core.suggested_work(&vic, w.company).await;
+    assert!(matches!(r, Err(CoreError::PermissionDenied(_))), "{r:?}");
+    // The assistant's inbox is no way around it.
+    let every = |company| StaffFilter {
+        company,
+        ..Default::default()
+    };
+    let inbox = w
+        .core
+        .assistant_staff_proposals(&w.owner, every(None))
+        .await
+        .unwrap();
+    assert_eq!(inbox.len(), 1, "the owner sees the suggestion");
+    let seen = w
+        .core
+        .assistant_staff_proposals(&vic, every(None))
+        .await
+        .unwrap();
+    assert!(seen.is_empty(), "{seen:?}");
+    let r = w
+        .core
+        .assistant_staff_proposals(&vic, every(Some(w.company)))
+        .await;
     assert!(matches!(r, Err(CoreError::PermissionDenied(_))), "{r:?}");
     // Nor may a viewer switch it on in the company they do see.
     let r = w.core.suggested_work_set(&vic, other, true, 3).await;

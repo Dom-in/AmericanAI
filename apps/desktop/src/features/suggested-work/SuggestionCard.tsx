@@ -5,7 +5,9 @@
  *
  * Props: `proposal`, a staff proposal of type `add_task` (see
  * `isTaskSuggestion`); `onDecided`, optional, called after it was added or
- * dismissed (for a host that keeps its own list, such as a chat).
+ * dismissed (for a host that keeps its own list, such as a chat);
+ * `companyName`, for a host that shows more than one company: the task is
+ * added to that company, so its name belongs on the card.
  *
  * Title, description and reason were written by a model: plain text only.
  */
@@ -23,9 +25,10 @@ import "./suggested-work.css";
 export interface SuggestionCardProps {
   proposal: TaskSuggestion;
   onDecided?: (added: boolean) => void;
+  companyName?: string | null;
 }
 
-export function SuggestionCard({ proposal: p, onDecided }: SuggestionCardProps) {
+export function SuggestionCard({ proposal: p, onDecided, companyName }: SuggestionCardProps) {
   const client = useQueryClient();
   const decide = useMutation({
     mutationFn: (add: boolean) => (add ? assistantStaffApi.acceptStaffProposal(p.id) : assistantStaffApi.rejectStaffProposal(p.id)),
@@ -45,6 +48,7 @@ export function SuggestionCard({ proposal: p, onDecided }: SuggestionCardProps) 
   const a = p.action;
   return (
     <article className="suggestion" aria-label={a.title}>
+      {companyName && <p className="suggestion-company selectable">{companyName}</p>}
       <p className="suggestion-who faint">{t("suggestedWork.byAfter", { name: a.employee_name, task: a.after_task_title })}</p>
       <h4 className="suggestion-title selectable">{a.title}</h4>
       {a.description && <p className="suggestion-text selectable">{a.description}</p>}

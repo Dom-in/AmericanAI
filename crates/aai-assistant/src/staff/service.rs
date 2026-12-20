@@ -111,9 +111,22 @@ impl Assistant {
     }
 
     /// Proposals newest first. Stale pending ones are marked expired first.
+    /// Asks nobody's permission: what a person sees goes through the app's
+    /// `assistant_staff_proposals`.
     pub async fn staff_proposals(&self, filter: StaffFilter) -> CoreResult<Vec<StaffProposal>> {
         self.inner.staff.expire(None, self.now()).await?;
-        self.inner.staff.list(&filter).await
+        self.inner.staff.list(&filter, None).await
+    }
+
+    /// [`Assistant::staff_proposals`] of these companies only. The others do
+    /// not count towards the limit.
+    pub async fn staff_proposals_of(
+        &self,
+        filter: StaffFilter,
+        companies: &[CompanyId],
+    ) -> CoreResult<Vec<StaffProposal>> {
+        self.inner.staff.expire(None, self.now()).await?;
+        self.inner.staff.list(&filter, Some(companies)).await
     }
 
     pub async fn staff_proposal(&self, id: StaffProposalId) -> CoreResult<StaffProposal> {

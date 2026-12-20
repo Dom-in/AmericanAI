@@ -162,9 +162,14 @@ export function StaffProposalList({ items, companies }: { items: StaffProposal[]
   const names = new Map(companies.map((c) => [c.id, c.name]));
   return (
     <div className="assistant-inbox-group">
-      {items.map((p) =>
-        p.status === "pending" && isTaskSuggestion(p) ? <SuggestionCard key={p.id} proposal={p} /> : <StaffProposalCard key={p.id} proposal={p} companyName={names.get(p.company_id) ?? null} />,
-      )}
+      {items.map((p) => {
+        const companyName = names.get(p.company_id) ?? null;
+        return p.status === "pending" && isTaskSuggestion(p) ? (
+          <SuggestionCard key={p.id} proposal={p} companyName={companyName} />
+        ) : (
+          <StaffProposalCard key={p.id} proposal={p} companyName={companyName} />
+        );
+      })}
     </div>
   );
 }
