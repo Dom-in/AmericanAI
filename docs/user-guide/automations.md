@@ -32,6 +32,36 @@ Starters in this build include:
 Which of these show **Use** depends on what this version can run; trust the
 dialog.
 
+## Start one from GitHub
+
+An automation can start when a new issue is opened, a label is added, or someone
+writes a review comment on a pull request. Connect the repository on the
+**Repositories** screen first.
+
+1. Choose **From GitHub**.
+2. Pick the repository and what should start the automation.
+3. Under **Who may start it**, enter the GitHub user names you trust. Everyone
+   else is ignored. For a label, what counts is who adds it.
+4. Pick what happens: create a task, notify you, or start another automation of
+   the same company. If you choose an employee for the task, the work can start by
+   itself and cost money, within your limits.
+5. Choose **Create, switched off**, then switch it on in the list.
+
+Good to know:
+
+- The app looks at GitHub about every three minutes while it is open. It only
+  reads there, and nothing on your computer is opened to the internet.
+- The first check only remembers where to start. Older issues do not start
+  anything.
+- It starts at most 6 times an hour unless you change that, and 48 times a day.
+  Further events wait for up to a day, then they are skipped.
+- Text from GitHub is passed on as information, not as instructions. Still, only
+  list people you trust.
+- **Latest from GitHub** in the row shows what started, what waits and what was
+  ignored.
+- To change the people or the repository, delete the automation and create it
+  again.
+
 ## Switch on, run and watch
 
 Each automation in the list shows its company, what triggers it, the next run
