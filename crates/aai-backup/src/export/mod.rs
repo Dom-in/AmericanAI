@@ -69,6 +69,10 @@ pub(crate) const EMPLOYEE_ORIGINS: &str = "employee_package_origins";
 /// What it records when a bundle does not say (aai-jobs `UNKNOWN_PACKAGE`):
 /// nothing is ever granted to this id, so the employee gets no website.
 pub const UNKNOWN_PACKAGE: &str = "unknown:import";
+/// The row an export writes for an employee hired without a package, so a
+/// bundle always says it. Never stored: an employee with no row in the
+/// table was hired without a package.
+pub const NO_PACKAGE: &str = "none:no-package";
 
 /// How one table takes part in a company bundle.
 #[derive(Debug, Clone, Copy)]

@@ -2,6 +2,7 @@
 
 use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sqlx::SqlitePool;
 use std::collections::BTreeMap;
 use std::io::{BufWriter, Write};
@@ -153,6 +154,36 @@ pub async fn export_company(
                 for (i, column) in columns.iter().enumerate() {
                     object.insert(column.clone(), decode_typed(&row, i, table, column)?);
                 }
+                if count > 0 {
+                    out.write_all(b",").map_err(write_err)?;
+                }
+                serde_json::to_writer(&mut out, &object)?;
+                count += 1;
+            }
+        }
+        if *table == super::EMPLOYEE_ORIGINS {
+            // Say it for every employee: a missing row then means a cut file.
+            let by_hand: Vec<(String, String)> = sqlx::query_as(
+                "SELECT id, created_at FROM employees WHERE company_id = ?1 \
+                 AND id NOT IN (SELECT employee_id FROM employee_package_origins) \
+                 ORDER BY created_at, id",
+            )
+            .bind(company_id)
+            .fetch_all(&mut *tx)
+            .await?;
+            for (employee, hired_at) in by_hand {
+                let object: serde_json::Map<String, Value> = columns
+                    .iter()
+                    .map(|c| {
+                        let v = match c.as_str() {
+                            "employee_id" => employee.clone(),
+                            "package_id" => super::NO_PACKAGE.to_string(),
+                            "hired_at" => hired_at.clone(),
+                            _ => String::new(),
+                        };
+                        (c.clone(), Value::String(v))
+                    })
+                    .collect();
                 if count > 0 {
                     out.write_all(b",").map_err(write_err)?;
                 }
