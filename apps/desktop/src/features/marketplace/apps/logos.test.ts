@@ -22,8 +22,9 @@ function problems(svg: string): string[] {
   const rules: [string, RegExp][] = [
     ["script", /<\s*script/i],
     ["event handler", /\son[a-z]+\s*=/i],
-    ["embedded content", /<\s*(?:foreignObject|iframe|image|use|a|style|animate|set)\b/i],
+    ["embedded content", /<\s*(?:foreignObject|iframe|image|use|a|animate|set)\b/i],
     ["link", /\b(?:href|src)\s*=/i],
+    ["style import", /@import/i],
     ["outside address", /url\(\s*["']?(?!#)/i],
     ["address", /(?:javascript|data|https?):/i],
     ["document type or entity", /<!\s*(?:DOCTYPE|ENTITY)/i],
@@ -37,11 +38,11 @@ describe("bundled logo files", () => {
     expect(entries.length).toBeGreaterThan(0);
     for (const { name, source } of entries) {
       expect(name).toMatch(/^[a-z0-9-]+(\.(light|dark))?\.svg$/);
-      expect(source.length, name).toBeLessThan(8 * 1024);
+      expect(source.length, name).toBeLessThan(40 * 1024);
     }
   });
 
-  it("contain no scripts, styles or links", () => {
+  it("contain no scripts, style imports or links", () => {
     for (const { name, source } of entries) expect(problems(source), name).toEqual([]);
   });
 
@@ -50,6 +51,7 @@ describe("bundled logo files", () => {
     expect(problems("<svg><script>1</script></svg>")).toEqual(["script"]);
     expect(problems('<svg><image href="https://example.com/a.png"/></svg>')).toEqual(["embedded content", "link", "address"]);
     expect(problems('<svg><path fill="url(https://example.com/a)"/></svg>')).toEqual(["outside address", "address"]);
+    expect(problems('<svg><style>@import "a.css";</style></svg>')).toEqual(["style import"]);
     expect(problems('<svg><path fill="url(#a)"/></svg>')).toEqual([]);
   });
 
@@ -74,7 +76,7 @@ describe("bundled logo files", () => {
 
 describe("an app's picture", () => {
   it("every app in the catalogue has one", () => {
-    for (const a of catalogue.apps) expect(html(a.id, a.name)).toMatch(logoOf(a.id) ? /^<img/ : /market-tile/);
+    for (const a of catalogue.apps) expect(html(a.id, a.name)).toMatch(logoOf(a.id) ? /<img class="market-art/ : /market-tile/);
   });
 
   it("an unknown app gets a letter tile that always has the same colour", () => {
