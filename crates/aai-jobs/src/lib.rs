@@ -31,6 +31,7 @@ pub mod builtin;
 mod error;
 mod gate;
 mod hire;
+mod hiring;
 pub mod market;
 pub mod matching;
 mod org;
@@ -48,6 +49,7 @@ pub use hire::{
     HireModelPolicy, HirePersonality, HireProposal, HireRequest, HireRole, employee_instructions,
     hire_proposal, propose_hire,
 };
+pub use hiring::{HiringOptionRow, HiringOptions, HiringOrigin};
 pub use market::{
     AGENT_CATEGORIES, AgentMeta, PackageAgent, WithheldReason, WithheldTool, builtin_meta,
     parse_package_agent, withhold_for_package,

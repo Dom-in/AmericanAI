@@ -17,13 +17,12 @@
 mod authorisation;
 mod hire;
 pub mod market;
-mod options;
 mod proposals;
 
+pub use aai_jobs::HiringOrigin;
 pub use hire::{
     HireModelOption, HireModelRef, HireOutcome, HirePreview, ProfileHire, StatedPurpose,
 };
-pub use options::HiringOrigin;
 pub use proposals::{HireDecision, SuggestedHire};
 
 use aai_core::id::{CompanyId, DepartmentId, TaskId};

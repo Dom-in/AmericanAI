@@ -20,13 +20,13 @@
 
 use super::hire::{HireModelOption, hire_models, hiring_human};
 use super::jobs_err;
-use super::options::{self, HiringOrigin, OptionRow};
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_jobs::{
-    AgentMeta, JobProfile, JobSpec, JobsError, PackageAgent, WithheldTool, builtin_meta,
-    builtin_profile, builtin_profiles, parse_package_agent, withhold_for_package,
+    AgentMeta, HiringOptionRow as OptionRow, HiringOptions, HiringOrigin, JobProfile, JobSpec,
+    JobsError, PackageAgent, WithheldTool, builtin_meta, builtin_profile, builtin_profiles,
+    parse_package_agent, withhold_for_package,
 };
 use aai_security::{Action, Actor, Resource};
 use aai_skills::{
@@ -126,9 +126,13 @@ struct LoadedAgent {
 }
 
 impl AppCore {
+    fn hiring_options(&self) -> HiringOptions {
+        HiringOptions::new(&self.db)
+    }
+
     /// Everything the Agents tab shows. Reads only.
     pub async fn agent_marketplace(&self) -> CoreResult<AgentMarketplace> {
-        let rows = options::all(&self.db).await?;
+        let rows = self.hiring_options().all().await.map_err(jobs_err)?;
         let mut by_profile: BTreeMap<String, Vec<CompanyId>> = BTreeMap::new();
         let mut by_file: BTreeMap<(String, String), String> = BTreeMap::new();
         for r in &rows {
@@ -335,8 +339,11 @@ impl AppCore {
                 id: key.to_string(),
             });
         };
-        if options::get(&self.db, company, &row.profile_id)
-            .await?
+        if self
+            .hiring_options()
+            .get(company, &row.profile_id)
+            .await
+            .map_err(jobs_err)?
             .is_none()
         {
             self.security
@@ -347,16 +354,20 @@ impl AppCore {
                     details,
                 )
                 .await?;
-            options::insert(
-                &self.db,
-                &row,
-                &human.user_id().to_string(),
-                &human.session_id().to_string(),
-            )
-            .await?;
+            self.hiring_options()
+                .insert(
+                    &row,
+                    &human.user_id().to_string(),
+                    &human.session_id().to_string(),
+                )
+                .await
+                .map_err(jobs_err)?;
         }
-        let stored = options::get(&self.db, company, &row.profile_id)
-            .await?
+        let stored = self
+            .hiring_options()
+            .get(company, &row.profile_id)
+            .await
+            .map_err(jobs_err)?
             .ok_or_else(|| CoreError::Internal("the hiring option was not stored".into()))?;
         self.hiring_option(stored).await
     }
@@ -412,7 +423,13 @@ impl AppCore {
         profile_id: &str,
     ) -> CoreResult<()> {
         hiring_human(actor, company)?;
-        if options::get(&self.db, company, profile_id).await?.is_none() {
+        if self
+            .hiring_options()
+            .get(company, profile_id)
+            .await
+            .map_err(jobs_err)?
+            .is_none()
+        {
             return Err(CoreError::NotFound {
                 entity: "hiring option",
                 id: profile_id.to_string(),
@@ -426,7 +443,10 @@ impl AppCore {
                 json!({ "hiring_option": "remove", "profile_id": profile_id }),
             )
             .await?;
-        options::delete(&self.db, company, profile_id).await?;
+        self.hiring_options()
+            .delete(company, profile_id)
+            .await
+            .map_err(jobs_err)?;
         Ok(())
     }
 
@@ -436,7 +456,12 @@ impl AppCore {
         company: CompanyId,
     ) -> CoreResult<Vec<HiringOption>> {
         let mut out = Vec::new();
-        for row in options::for_company(&self.db, company).await? {
+        for row in self
+            .hiring_options()
+            .for_company(company)
+            .await
+            .map_err(jobs_err)?
+        {
             match self.hiring_option(row.clone()).await {
                 Ok(o) => out.push(o),
                 // The owner deleted the library profile: the option has nothing to hire.
@@ -499,7 +524,12 @@ impl AppCore {
         profile_id: &str,
         employee: EmployeeId,
     ) -> CoreResult<(Vec<String>, Vec<String>)> {
-        let Some(row) = options::get(&self.db, company, profile_id).await? else {
+        let Some(row) = self
+            .hiring_options()
+            .get(company, profile_id)
+            .await
+            .map_err(jobs_err)?
+        else {
             return Ok((Vec::new(), Vec::new()));
         };
         let scope = Scope::Employee(employee.to_string());
