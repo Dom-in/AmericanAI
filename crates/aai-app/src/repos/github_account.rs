@@ -13,6 +13,7 @@
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use aai_core::{CoreError, CoreResult};
+use aai_git::provider::RepoQuery;
 use aai_git::service::{
     AccountAccess, CLASSIC_TOKENS_PAGE, NEW_TOKEN_PAGE, NewGitAccount, TOKENS_PAGE, TokenKind,
 };
@@ -53,7 +54,7 @@ pub enum GithubConnection {
     Connected {
         account: GitAccount,
         /// `None`: connected, but GitHub did not answer the follow-up check.
-        access: Option<AccountAccess>,
+        access: Option<Box<AccountAccess>>,
     },
     Refused {
         reason: GithubRefusal,
@@ -159,7 +160,7 @@ impl AppCore {
         )
         .await;
         let access = match self.git.account_access(account.id).await {
-            Ok(access) => Some(access),
+            Ok(access) => Some(Box::new(access)),
             Err(error) => {
                 tracing::warn!(%error, "a GitHub account was connected but its rights could not be checked");
                 None
@@ -168,7 +169,38 @@ impl AppCore {
         Ok(GithubConnection::Connected { account, access })
     }
 
-    /// Ask GitHub again what a connected account reaches and may do.
+    /// What the last check found for a connected account. GitHub is not asked.
+    pub async fn github_saved_access(
+        &self,
+        actor: &Actor,
+        id: GitAccountId,
+    ) -> CoreResult<Option<AccountAccess>> {
+        self.security
+            .require(actor, Action::AccountManage, &ACCOUNTS)
+            .await?;
+        Ok(self.git.saved_account_access(id).await?)
+    }
+
+    /// The repositories ("owner/name") an account reaches now, to pick one
+    /// from. Only lists them: no right is tried.
+    pub async fn github_repositories(
+        &self,
+        actor: &Actor,
+        id: GitAccountId,
+    ) -> CoreResult<Vec<String>> {
+        self.security
+            .require(actor, Action::AccountManage, &ACCOUNTS)
+            .await?;
+        let query = RepoQuery {
+            per_page: Some(100),
+            ..RepoQuery::default()
+        };
+        let page = self.git.list_remote_repositories(id, &query).await?;
+        Ok(page.items.into_iter().map(|r| r.full_name).collect())
+    }
+
+    /// Ask GitHub again what a connected account reaches and may do, and keep
+    /// the answer.
     pub async fn github_access(
         &self,
         actor: &Actor,

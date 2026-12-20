@@ -52,6 +52,7 @@ mod scoped_reads;
 pub mod search;
 pub mod spend_check_in;
 pub mod steer;
+pub mod suggested_work;
 pub mod team;
 pub mod team_chat;
 mod undo_snapshots;
@@ -486,6 +487,10 @@ impl AppCore {
         // `owner.ask`: employees' questions to the owner (see `questions`).
         let questions = aai_workforce::QuestionStore::new(db.pool().clone());
         registry.register(aai_workforce::AskOwnerTool::new(questions.clone()))?;
+        // Permission requests of Agent Client Protocol agents are held calls
+        // of this tool (see `ext_agents::permission`).
+        let ext_waiting = ext_agents::Waiting::default();
+        registry.register(ext_agents::PermissionTool::new(ext_waiting.clone()))?;
         let tools = Arc::new(registry);
         let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
@@ -541,6 +546,7 @@ impl AppCore {
             )
             .with_cancellation(cancellation.clone())
             .with_offer_filter(Arc::new(mcp_tools.clone()))
+            .with_offer_filter(Arc::new(ext_agents::HidePermissionTool))
             .with_grant_check(grant_check.clone())
             // Network calls stay inside what the run's third-party skills were granted.
             .with_network_scopes(network_scopes.clone())
@@ -749,8 +755,13 @@ impl AppCore {
             .with_skills(skills.clone())
             .with_automation(automation.clone())
             .with_mcp(mcp.clone());
-        let ext_agents =
-            ext_agents::ExtAgents::new(&db, org.clone(), emergency_stop.clone(), secrets.clone());
+        let ext_agents = ext_agents::ExtAgents::new(
+            &db,
+            org.clone(),
+            emergency_stop.clone(),
+            secrets.clone(),
+            ext_waiting,
+        );
 
         let repos = repos::RepoServices::new(repos::RepoParts {
             db: &db,

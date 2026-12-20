@@ -167,12 +167,14 @@ pub async fn assistant_review_company(
         .await?)
 }
 
+/// Staff proposals of the companies the signed-in person may view.
 #[tauri::command]
 pub async fn assistant_staff_proposals(
     state: State<'_, AppState>,
     filter: aai_assistant::StaffFilter,
 ) -> ApiResult<Vec<aai_assistant::StaffProposal>> {
-    Ok(state.core.assistant.staff_proposals(filter).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.assistant_staff_proposals(&actor, filter).await?)
 }
 
 /// Accept a staff proposal and carry it out as the signed-in person. The

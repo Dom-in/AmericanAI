@@ -13,6 +13,8 @@ import { Link } from "react-router";
 import { Badge, Button, ErrorState, Skeleton, Status, Switch } from "@/components/ui";
 import { hasBackend, type CompanyId } from "@/lib/api";
 import { assistantApi, type Today, type TodayItem } from "@/lib/api-assistant";
+import { SuggestionCard } from "@/features/suggested-work/SuggestionCard";
+import { isTaskSuggestion } from "@/lib/api-suggested-work";
 import { assistantStaffApi, canPickCompany, type Clarification, type StaffProposal } from "@/lib/api-assistant-staff";
 import { staffDetail, staffOutcome, todayIsEmpty, todayTarget } from "@/lib/assistantStaff";
 import { formatRelative } from "@/lib/format";
@@ -160,9 +162,14 @@ export function StaffProposalList({ items, companies }: { items: StaffProposal[]
   const names = new Map(companies.map((c) => [c.id, c.name]));
   return (
     <div className="assistant-inbox-group">
-      {items.map((p) => (
-        <StaffProposalCard key={p.id} proposal={p} companyName={names.get(p.company_id) ?? null} />
-      ))}
+      {items.map((p) => {
+        const companyName = names.get(p.company_id) ?? null;
+        return p.status === "pending" && isTaskSuggestion(p) ? (
+          <SuggestionCard key={p.id} proposal={p} companyName={companyName} />
+        ) : (
+          <StaffProposalCard key={p.id} proposal={p} companyName={companyName} />
+        );
+      })}
     </div>
   );
 }

@@ -5,6 +5,7 @@
 //! from the records rather than trusted from the draft, and nothing that
 //! touches an owner-only control is accepted.
 
+use super::suggest::title_key;
 use super::{StaffAction, StaffDraft};
 use crate::action::{clip, owner_only};
 use crate::service::Assistant;
@@ -227,6 +228,50 @@ pub(crate) async fn validate(a: &Assistant, draft: &StaffDraft) -> CoreResult<Va
                 },
                 format!("Raise the monthly budget from ${current:.2} to ${new:.2}"),
                 "budget".to_string(),
+            )
+        }
+        StaffAction::AddTask {
+            company_id,
+            employee_id,
+            after_task_id,
+            title,
+            description,
+            ..
+        } => {
+            let title = text("title", title, MAX_TITLE, true)?;
+            let description = text("description", description, MAX_INSTRUCTIONS, false)?;
+            not_owner_only(&[&title, &description])?;
+            let e = employee_in(a, *company_id, *employee_id).await?;
+            let after = a.inner.tasks.get_task(*after_task_id).await?;
+            if after.company != *company_id {
+                return Err(CoreError::Invalid(
+                    "the finished task belongs to another company".into(),
+                ));
+            }
+            let key = title_key(&title);
+            if a.open_tasks(*company_id)
+                .await?
+                .iter()
+                .any(|t| title_key(&t.title) == key)
+            {
+                return Err(CoreError::Invalid(format!(
+                    "there is already an open task called \u{201c}{}\u{201d}",
+                    clip(&title, 80)
+                )));
+            }
+            let summary = format!("Add the task \u{201c}{title}\u{201d}");
+            (
+                StaffAction::AddTask {
+                    company_id: *company_id,
+                    employee_id: e.id,
+                    employee_name: e.name,
+                    after_task_id: after.id,
+                    after_task_title: after.title,
+                    title,
+                    description,
+                },
+                summary,
+                format!("task:{key}"),
             )
         }
     };

@@ -66,6 +66,50 @@ impl GitHubProvider {
         to_page(&resp, parse)
     }
 
+    /// The check runs GitHub Actions made for a commit, read as the jobs of
+    /// its workflow runs (a job's check run carries its name and result).
+    async fn actions_checks(&self, repo: &RepoRef, head_sha: &str) -> GitResult<Vec<Check>> {
+        let base = Self::repo_path(repo);
+        let runs = self
+            .all(
+                format!(
+                    "{base}/actions/runs?head_sha={}&per_page=100",
+                    enc(head_sha)
+                ),
+                Some("workflow_runs"),
+                |v| Ok(v.clone()),
+            )
+            .await?;
+        let mut out = Vec::new();
+        for run in runs.iter().filter(|r| r["head_sha"] == head_sha) {
+            let id = u64_of(run, "id")?;
+            let jobs = self
+                .all(
+                    format!("{base}/actions/runs/{id}/jobs?filter=latest&per_page=100"),
+                    Some("jobs"),
+                    parse_check_run,
+                )
+                .await?;
+            // The run itself counts unless it went well: it can fail or wait
+            // without any job that says so.
+            let state = check_state(run);
+            if jobs.is_empty() || matches!(state, CheckState::Failure | CheckState::Pending) {
+                out.push(Check {
+                    name: opt_str(run, "name").unwrap_or_else(|| format!("workflow run {id}")),
+                    // Without a job there is no result to count as passed.
+                    state: match state {
+                        CheckState::Success => CheckState::Neutral,
+                        other => other,
+                    },
+                    source: CheckSource::CheckRun,
+                    url: opt_str(run, "html_url"),
+                });
+            }
+            out.extend(jobs);
+        }
+        Ok(out)
+    }
+
     /// Follow `next` links up to a bound, for lists that are needed whole.
     async fn all<T>(
         &self,
@@ -281,8 +325,9 @@ fn parse_status(v: &Value) -> GitResult<Check> {
     })
 }
 
-fn parse_check_run(v: &Value) -> GitResult<Check> {
-    let state = if v["status"].as_str() != Some("completed") {
+/// State of a check run, a workflow run or one of its jobs.
+fn check_state(v: &Value) -> CheckState {
+    if v["status"].as_str() != Some("completed") {
         CheckState::Pending
     } else {
         match v["conclusion"].as_str().unwrap_or_default() {
@@ -291,10 +336,13 @@ fn parse_check_run(v: &Value) -> GitResult<Check> {
             // failure, timed_out, cancelled, action_required, stale, startup_failure, unknown
             _ => CheckState::Failure,
         }
-    };
+    }
+}
+
+fn parse_check_run(v: &Value) -> GitResult<Check> {
     Ok(Check {
         name: str_of(v, "name")?,
-        state,
+        state: check_state(v),
         source: CheckSource::CheckRun,
         url: opt_str(v, "html_url"),
     })
@@ -329,13 +377,25 @@ fn parse_run(v: &Value) -> GitResult<WorkflowRun> {
     })
 }
 
+/// GitHub's documented wording for a right the token does not have.
+pub fn lacks_right(message: &str) -> bool {
+    message.contains("not accessible by personal access token")
+}
+
+/// `None` when the token has no right to read it.
+fn readable<T>(result: GitResult<T>) -> GitResult<Option<T>> {
+    match result {
+        Ok(v) => Ok(Some(v)),
+        Err(GitError::Forbidden(m)) if lacks_right(&m) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 /// `Missing` only for GitHub's documented wording. Other refusals (an
 /// archived repository, an organisation's sign-in rule) are passed on.
 fn refused(e: GitError) -> GitResult<RightState> {
     match e {
-        GitError::Forbidden(m) if m.contains("not accessible by personal access token") => {
-            Ok(RightState::Missing)
-        }
+        GitError::Forbidden(m) if lacks_right(&m) => Ok(RightState::Missing),
         e => Err(e),
     }
 }
@@ -393,6 +453,15 @@ impl GitProvider for GitHubProvider {
     async fn probe_right(&self, repo: &RepoRef, right: TokenRight) -> GitResult<RightState> {
         let base = Self::repo_path(repo);
         let path = match right {
+            TokenRight::Statuses => {
+                // A commit is needed: the newest one on the default branch.
+                let branch = self.get_repository(repo).await?.default_branch;
+                let url = format!("{base}/commits/{}/status?per_page=1", enc(&branch));
+                return match self.api.get(&url).await {
+                    Ok(_) => Ok(RightState::Granted),
+                    Err(e) => refused(e),
+                };
+            }
             TokenRight::Contents => format!("{base}/git/refs"),
             TokenRight::PullRequests => format!("{base}/pulls"),
             TokenRight::Actions | TokenRight::Issues => {
@@ -626,25 +695,42 @@ impl GitProvider for GitHubProvider {
         head_sha: &str,
     ) -> GitResult<ChecksSummary> {
         let base = format!("{}/commits/{}", Self::repo_path(repo), enc(head_sha));
+        let mut unread = Vec::new();
         // The combined-status endpoint already de-duplicates to the latest status per context.
-        let mut checks = self
+        let statuses = self
             .all(
                 format!("{base}/status?per_page=100"),
                 Some("statuses"),
                 parse_status,
             )
-            .await?;
-        checks.extend(
-            self.all(
+            .await;
+        let mut checks = readable(statuses)?.unwrap_or_else(|| {
+            unread.push(UnreadChecks::Statuses);
+            Vec::new()
+        });
+        let runs = self
+            .all(
                 format!("{base}/check-runs?per_page=100&filter=latest"),
                 Some("check_runs"),
                 parse_check_run,
             )
-            .await?,
-        );
+            .await;
+        match readable(runs)? {
+            Some(runs) => checks.extend(runs),
+            // GitHub has no Checks right for fine-grained tokens. Its own
+            // Actions jobs are also readable with "Actions: read".
+            None => match readable(self.actions_checks(repo, head_sha).await)? {
+                Some(jobs) => {
+                    checks.extend(jobs);
+                    unread.push(UnreadChecks::OtherApps);
+                }
+                None => unread.push(UnreadChecks::CheckRuns),
+            },
+        }
         Ok(ChecksSummary {
             head_sha: head_sha.to_string(),
             checks,
+            unread,
         })
     }
 

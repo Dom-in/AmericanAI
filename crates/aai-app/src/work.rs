@@ -705,6 +705,7 @@ impl AppCore {
         let mut report = RecoveryReport::default();
         // Leases of runs that were working when the application stopped.
         self.clear_stale_leases().await?;
+        self.ext_withdraw_stale_questions().await?;
         for company in self.org.list_companies().await? {
             report.readiness_changes += self.tasks.refresh_readiness(company.id).await?.len();
         }

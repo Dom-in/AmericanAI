@@ -33,6 +33,10 @@ pub struct ExternalRunReport {
     /// `None` when the process was killed.
     pub exit_code: Option<i32>,
     pub timed_out: bool,
+    /// A protocol agent said itself that its task ended. There is then no
+    /// exit code: the process was shut down by us.
+    #[serde(default)]
+    pub turn_ended: bool,
     pub duration: Duration,
     pub events: Vec<AgentEvent>,
     /// Untrusted. Use `fenced_summary` to show it to a model.
@@ -55,6 +59,13 @@ pub struct ExternalRunReport {
     pub fenced_summary: String,
 }
 
+impl ExternalRunReport {
+    /// The agent ran to its end and reported no error.
+    pub fn succeeded(&self) -> bool {
+        (self.exit_code == Some(0) || self.turn_ended) && !self.final_is_error && !self.timed_out
+    }
+}
+
 pub(crate) async fn build_report(
     spec: &ExternalAgentSpec,
     worktree: &Worktree,
@@ -73,7 +84,15 @@ pub(crate) async fn build_report(
             leaked.push("error output");
         }
     }
-    let events = parse_output(spec.output_format, &out.stdout);
+    let mut events = parse_output(spec.output_format, &out.stdout);
+    // A protocol agent sends text in pieces: a key split over two of them is
+    // whole only now.
+    if let Some(k) = key
+        && redact_events(&mut events, k)
+        && !leaked.contains(&"output")
+    {
+        leaked.push("output");
+    }
     let (final_text, final_is_error) = match final_text(&events) {
         Some((t, e)) => (Some(t), e),
         None => (None, false),
@@ -114,7 +133,7 @@ pub(crate) async fn build_report(
     let (exit_code, timed_out) = match &out.exit {
         ExitKind::Exited(c) => (*c, false),
         ExitKind::TimedOut => (None, true),
-        ExitKind::Stopped { .. } => (None, false),
+        ExitKind::Stopped { .. } | ExitKind::TurnEnded => (None, false),
     };
     let summary = summary(&final_text, &changes, timed_out, handover.as_ref());
     Ok(ExternalRunReport {
@@ -122,6 +141,7 @@ pub(crate) async fn build_report(
         cli_version,
         exit_code,
         timed_out,
+        turn_ended: out.exit == ExitKind::TurnEnded,
         duration: out.duration,
         usage: total_usage(&events),
         usage_windows: usage_windows(&events),
@@ -179,6 +199,22 @@ fn redact(text: &mut String, key: &str) -> bool {
     }
     *text = text.replace(key, "[REDACTED API KEY]");
     true
+}
+
+fn redact_events(events: &mut [AgentEvent], key: &str) -> bool {
+    let mut found = false;
+    for e in events {
+        found |= match e {
+            AgentEvent::AssistantText { text } | AgentEvent::FinalResult { text, .. } => {
+                redact(text, key)
+            }
+            AgentEvent::ToolCall { name, detail } => redact(name, key) | redact(detail, key),
+            AgentEvent::FileChanged { path } => redact(path, key),
+            AgentEvent::Unparsed { line } => redact(line, key),
+            AgentEvent::Usage(_) | AgentEvent::UsageWindow(_) | AgentEvent::Limit(_) => false,
+        };
+    }
+    found
 }
 
 /// Whether any changed file (up to 4 MiB each) contains the key.

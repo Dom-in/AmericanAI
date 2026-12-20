@@ -179,6 +179,12 @@ mcp_set_tool_approval
 skill_review
 skill_versions
 skill_version_restore
+skill_tests
+skill_testers
+skill_test_save
+skill_test_delete
+skill_test_start
+skill_test_judge
 skill_stage
 skill_marketplace
 skill_suggested_sources
@@ -345,6 +351,8 @@ analysis_authorisation_get
 git_accounts_list
 github_connect
 github_access
+github_saved_access
+github_repositories
 github_disconnect
 github_open_page
 git_connect_repository
@@ -471,6 +479,9 @@ assistant_review_company
 assistant_staff_proposals
 assistant_accept_staff_proposal
 assistant_reject_staff_proposal
+# suggested work
+suggested_work
+suggested_work_set
 # checkup
 checkup_run
 checkup_apply_fix

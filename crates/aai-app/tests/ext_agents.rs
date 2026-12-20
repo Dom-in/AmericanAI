@@ -237,6 +237,7 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
         worktree: Worktree::open(&wt_path, &root).unwrap(),
         prompt: "add hello".into(),
         base_ref: Some("base".into()),
+        permissions: None,
     };
     let denied = |o: RunOutcome, why: &str| match o {
         RunOutcome::Denied { reason } => assert!(reason.contains(why), "{reason}"),

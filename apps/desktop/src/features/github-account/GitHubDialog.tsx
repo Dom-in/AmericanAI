@@ -1,7 +1,7 @@
 /**
  * "Connect GitHub": open GitHub's own page for making a token, paste the token,
- * see what it can do. With `check` it goes straight to what a connected account
- * can do; with `replace` the new token takes over that account.
+ * see what it can do. With `check` it goes straight to what the last check of a
+ * connected account found; with `replace` the new token takes over that account.
  *
  * The token is never in React state, a query or a mutation (those keep their
  * variables): it stays in the password field until Rust has accepted it, and
@@ -48,23 +48,23 @@ export function GitHubDialog({ check, replace, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const accountId = account?.id;
 
-  const checkAgain = useCallback(async () => {
-    if (!accountId) return;
+  const load = useCallback(async (read: Promise<AccountAccess | null>) => {
     setChecking(true);
     setError(null);
     try {
-      setAccess(await githubApi.access(accountId));
+      setAccess(await read);
     } catch (e) {
       setError(e);
     } finally {
       setChecking(false);
     }
-  }, [accountId]);
+  }, []);
 
+  // Opening shows the saved result; GitHub is asked only on "Check again".
   const checkId = check?.id;
   useEffect(() => {
-    if (checkId) void checkAgain();
-  }, [checkId, checkAgain]);
+    if (checkId) void load(githubApi.savedAccess(checkId));
+  }, [checkId, load]);
 
   const connected = (next: GitAccount, reach: AccountAccess | null) => {
     setAccount(next);
@@ -105,8 +105,8 @@ export function GitHubDialog({ check, replace, onClose }: Props) {
       title={t("githubAccount.connectedAs", { name: account.login ?? account.display_name })}
       footer={
         <>
-          {(error !== null || !access || needsChange(access)) && (
-            <Button onClick={() => void checkAgain()} busy={checking}>
+          {accountId && (check || error !== null || !access || needsChange(access)) && (
+            <Button onClick={() => void load(githubApi.access(accountId))} busy={checking}>
               {t("githubAccount.checkAgain")}
             </Button>
           )}
@@ -182,6 +182,7 @@ export function TokenForm({ replace, busy, onBusy, onConnected }: TokenFormProps
             <li>{t("githubAccount.why.pull_requests")}</li>
             <li>{t("githubAccount.why.actions")}</li>
             <li>{t("githubAccount.why.issues")}</li>
+            <li>{t("githubAccount.why.statuses")}</li>
             <li>{t("githubAccount.why.metadata")}</li>
           </ul>
           <p>{t("githubAccount.why.not")}</p>

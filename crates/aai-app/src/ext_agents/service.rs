@@ -2,12 +2,12 @@
 //! the per-login concurrency counts), the sign-in windows opened here, and
 //! the cancellation of external runs in flight.
 
-use super::{ExtRunInput, gate};
+use super::{ExtRunInput, Waiting, gate};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::chat::{ChatOutcome, ChatRequest, TextSink};
 use aai_extagent::{
     CancellationToken, ExtAgentError, ExtAgentStore, ExtResult, ExternalAgentRunner, LaunchContext,
-    RunOutcome, RunRequest, TerminalHandle,
+    PermissionBroker, RunOutcome, RunRequest, TerminalHandle,
 };
 use aai_gateway::SecretStore;
 use aai_org::OrgService;
@@ -21,6 +21,8 @@ use std::sync::{Arc, Mutex};
 pub struct ExtAgents {
     pub store: ExtAgentStore,
     db: Db,
+    /// Agents waiting for the owner's answer (shared with the permission tool).
+    pub(super) waiting: Waiting,
     /// One runner: it holds the per-login concurrency counts.
     pub runner: Arc<ExternalAgentRunner>,
     terminals: Arc<Mutex<Vec<TerminalHandle>>>,
@@ -35,6 +37,7 @@ impl ExtAgents {
         org: OrgService,
         emergency_stop: Arc<AtomicBool>,
         secrets: Arc<dyn SecretStore>,
+        waiting: Waiting,
     ) -> Self {
         let store = ExtAgentStore::new(db.clone());
         let gate = gate::AppLaunchGate {
@@ -50,6 +53,7 @@ impl ExtAgents {
             )),
             store,
             db: db.clone(),
+            waiting,
             terminals: Arc::default(),
             runs: Arc::default(),
             sign_ins: Default::default(),
@@ -101,6 +105,7 @@ impl ExtAgents {
         self.track_run(&input.launch_ref, &cancel)?;
         let launch_ref = input.launch_ref.clone();
         let agent = input.spec_id.clone();
+        let permissions = input.permissions;
         let outcome = self
             .runner
             .run(RunRequest {
@@ -116,8 +121,12 @@ impl ExtAgents {
                 model: None,
                 base_ref: input.base_ref,
                 cancel,
+                permissions: permissions.clone().map(|p| p as Arc<dyn PermissionBroker>),
             })
             .await;
+        if let Some(p) = &permissions {
+            p.close().await;
+        }
         self.untrack_run(&launch_ref);
         let outcome = outcome?;
         if let RunOutcome::Finished(report) = &outcome
