@@ -97,7 +97,7 @@ pub fn expand(
     (times, truncated)
 }
 
-/// The earliest times a wake timer can fire in `(from, to]`: one interval
+/// The earliest times a wake timer can fire in `[from, to]`: one interval
 /// after its last wake (or now, when it has not fired since startup), then
 /// every interval. Never before `now`.
 pub fn wake_times(
@@ -109,9 +109,10 @@ pub fn wake_times(
 ) -> (Vec<DateTime<Utc>>, bool) {
     let step = Duration::minutes(i64::from(interval_minutes.max(1)));
     let mut at = last.map_or(now, |l| (l + step).max(now));
-    if at <= from {
+    if at < from {
         // Skip whole intervals up to the start of the range.
-        let behind = (from - at).num_seconds() / step.num_seconds() + 1;
+        let secs = step.num_seconds();
+        let behind = ((from - at).num_seconds() + secs - 1) / secs;
         at += step * i32::try_from(behind).unwrap_or(i32::MAX);
     }
     let mut out = Vec::new();
