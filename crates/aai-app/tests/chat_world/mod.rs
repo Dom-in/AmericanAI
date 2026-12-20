@@ -87,7 +87,9 @@ pub async fn world_with(policy: ApprovalPolicy) -> World {
     let authority = core.security.take_session_authority().unwrap();
     let secret = Some(NewCredential::password(PASSWORD));
     let boot = authority.bootstrap_owner("Owner", secret).await.unwrap();
-    let login = authority.login(boot.owner.id, &Secret::new(PASSWORD)).await;
+    let login = authority
+        .login(boot.owner.id, &Secret::new(PASSWORD.to_string()))
+        .await;
     let owner = login.unwrap().0.actor();
     World {
         core,

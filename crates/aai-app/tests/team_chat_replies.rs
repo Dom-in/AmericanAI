@@ -28,7 +28,7 @@ async fn an_idle_employee_answers_messages_sent_together_with_exactly_one_run() 
     let second = w.say(ada, "How is the release going?").await;
 
     let page = w.until(ada, |p| p.messages.len() == 3).await;
-    assert_eq!(page.messages[2].author, Participant::Employee { id: ada });
+    assert_eq!(page.messages[2].author, Participant::Employee(ada));
     assert_eq!(page.messages[2].body, "Good morning, all is well.");
     assert_eq!(page.unread, 1);
     assert_eq!(delivery(&page, &first).0, MessageDelivery::Read);
@@ -357,7 +357,7 @@ async fn a_manager_gets_their_own_answer_and_is_not_taken_for_the_owner() {
     let mia = w.core.security.create_user(&w.owner, new).await.unwrap().id;
     let mia = w
         .authority
-        .login(mia, &Secret::new(PASSWORD))
+        .login(mia, &Secret::new(PASSWORD.to_string()))
         .await
         .unwrap()
         .0
