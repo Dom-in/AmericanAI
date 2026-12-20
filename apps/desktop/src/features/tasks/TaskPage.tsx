@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CircleHelp, Pencil, Play, Square, X } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
-import { Avatar, PriorityMark, RiskMark, RunRow, TaskStatusMark } from "@/components/work";
+import { Link, useNavigate, useParams } from "react-router";
+import { Avatar, PriorityMark, RunRow, TaskStatusMark } from "@/components/work";
 import { ApplySelect, Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Spinner } from "@/components/ui";
 import { TASK_STATUSES, api, type TaskStatus, type TaskSummary, type TaskView } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
@@ -10,6 +10,7 @@ import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/for
 import { useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
+import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { pendingPlan } from "@/features/plan-first/logic";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
@@ -50,6 +51,7 @@ function TaskBody({ view }: { view: TaskView }) {
   const open = isOpenTask(task.status);
   const activeRun = view.runs.find((r) => r.executing) ?? null;
   const pendingApprovals = view.approvals.filter((a) => a.status === "pending");
+  const navigate = useNavigate();
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -104,9 +106,11 @@ function TaskBody({ view }: { view: TaskView }) {
               </Button>
             ) : pendingApprovals.length > 0 ? (
               // Held for a decision: continuing is done by deciding, not by a second button.
-              <Link to="/reviews" className="btn btn-primary">
-                <span>{tt("tasks.reviewRequest")}</span>
-              </Link>
+              <Button variant="primary" onClick={() => {
+                  if (!focusHeldRequest()) void navigate("/reviews");
+                }}>
+                {tt("tasks.reviewRequest")}
+              </Button>
             ) : (
               open && (
                 <Button variant="primary" icon={Play} onClick={start} busy={act.isPending} disabled={!task.assignee} title={task.assignee ? undefined : tt("tasks.assignFirst")}>
@@ -255,25 +259,7 @@ function TaskBody({ view }: { view: TaskView }) {
         </Panel>
       )}
 
-      {pendingApprovals.length > 0 && (
-        <Panel title={tt("lib.agentStatus.waiting_for_approval.label")} flush>
-          <ul className="fact-list">
-            {pendingApprovals.map((a) => (
-              <li key={a.id}>
-                <span className="truncate">
-                  <span className="mono">{a.tool}</span> <span className="muted selectable">{a.summary}</span>
-                </span>
-                <span className="row-actions">
-                  <RiskMark risk={a.risk} />
-                  <Link to="/reviews" className="btn btn-primary btn-sm">
-                    <span>{tt("lib.need.review")}</span>
-                  </Link>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
+      <TaskApprovals task={task} pending={pendingApprovals} />
 
       <Dependencies view={view} disabled={!open} />
 

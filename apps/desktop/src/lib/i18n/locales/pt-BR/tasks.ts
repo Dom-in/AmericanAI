@@ -157,4 +157,7 @@ export default {
   laneEmpty: "Nenhuma tarefa",
   laneHidden: "Ocultas pelos filtros",
   laneDrop: "Solte aqui para mover",
+  openInbox: "Abrir em Revisões",
+  approvalsLoadFailed: "Não foi possível carregar as solicitações retidas",
+  reloadApprovals: "Recarregar",
 };

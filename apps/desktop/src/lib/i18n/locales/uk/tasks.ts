@@ -157,4 +157,7 @@ export default {
   laneEmpty: "Немає завдань",
   laneHidden: "Приховано фільтрами",
   laneDrop: "Перетягніть сюди, щоб перемістити",
+  openInbox: "Відкрити в Перевірках",
+  approvalsLoadFailed: "Не вдалося завантажити запити, що очікують",
+  reloadApprovals: "Перезавантажити",
 };
