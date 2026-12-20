@@ -122,8 +122,8 @@ async fn the_same_failure_is_handled_once_and_unchanged_polls_are_conditional() 
         jobs_before,
         "no job or log requests for a handled commit"
     );
-    // PR, runs and checks each answered 304 on every later poll.
-    assert_eq!(fx.fake.not_modified() - not_modified_before, 9);
+    // PR, runs, checks and statuses each answered 304 on every later poll.
+    assert_eq!(fx.fake.not_modified() - not_modified_before, 12);
     let last = fx
         .fake
         .requests()

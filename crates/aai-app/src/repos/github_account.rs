@@ -54,7 +54,7 @@ pub enum GithubConnection {
     Connected {
         account: GitAccount,
         /// `None`: connected, but GitHub did not answer the follow-up check.
-        access: Option<AccountAccess>,
+        access: Option<Box<AccountAccess>>,
     },
     Refused {
         reason: GithubRefusal,
@@ -160,7 +160,7 @@ impl AppCore {
         )
         .await;
         let access = match self.git.account_access(account.id).await {
-            Ok(access) => Some(access),
+            Ok(access) => Some(Box::new(access)),
             Err(error) => {
                 tracing::warn!(%error, "a GitHub account was connected but its rights could not be checked");
                 None

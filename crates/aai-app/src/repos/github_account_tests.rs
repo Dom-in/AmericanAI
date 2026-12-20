@@ -306,7 +306,11 @@ async fn the_rights_are_tried_once_and_on_request() {
         let seen = w.seen.lock().unwrap();
         seen.iter().filter(|l| l.starts_with("POST")).count()
     };
-    let GithubConnection::Connected { account, access } = w.connect(GOOD, None).await else {
+    let GithubConnection::Connected {
+        account,
+        access: Some(access),
+    } = w.connect(GOOD, None).await
+    else {
         panic!("not connected");
     };
     let tried = posts();
@@ -314,8 +318,8 @@ async fn the_rights_are_tried_once_and_on_request() {
     let names = w.core.github_repositories(&w.owner, account.id).await;
     assert_eq!(names.unwrap(), vec!["octo-owner/shop"]);
     let saved = w.core.github_saved_access(&w.owner, account.id).await;
-    assert_eq!(saved.unwrap(), access);
+    assert_eq!(saved.unwrap().as_ref(), Some(&*access));
     assert_eq!(posts(), tried);
     let again = w.core.github_access(&w.owner, account.id).await.unwrap();
-    assert!(posts() > tried && again.checked_at >= access.unwrap().checked_at);
+    assert!(posts() > tried && again.checked_at >= access.checked_at);
 }
