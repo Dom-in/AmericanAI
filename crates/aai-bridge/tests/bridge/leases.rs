@@ -290,8 +290,17 @@ async fn a_node_that_reconnects_before_expiry_continues_and_its_result_counts() 
     // Unfinished work is preserved: still the same single live lease.
     assert_eq!(states(&hub, s.task_id).await, vec![LeaseState::Active]);
     assert_eq!(node.executor.cancelled.lock().len(), 0);
+    let original_deadline = hub.hub.leases_for_task(s.task_id).await.unwrap()[0].expires_at;
 
     reconnect(&hub, &node).await;
+    // The hub handles the node's reconcile on its reader task, after the
+    // handshake has returned. Wait for it before moving the clock: a reconcile
+    // that arrives after the deadline rightly cannot renew the lease.
+    let h = hub.hub.clone();
+    eventually("reconcile renewed the lease", || async {
+        h.leases_for_task(s.task_id).await.unwrap()[0].expires_at > original_deadline
+    })
+    .await;
     // Reconciliation renewed the lease: it now survives past the original deadline.
     hub.clock.advance(Duration::from_secs(40));
     heartbeat(&node).await;
