@@ -16,8 +16,10 @@ use uuid::Uuid;
 
 mod audit;
 mod rows;
+mod sign_in;
 mod tools;
 use rows::*;
+pub(crate) use sign_in::SignInRecord;
 
 fn enum_str<T: Serialize>(value: &T) -> Result<String, StorageError> {
     match serde_json::to_value(value)? {

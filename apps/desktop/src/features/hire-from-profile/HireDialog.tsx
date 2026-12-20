@@ -181,7 +181,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
 
   const choices: ModelChoice[] = useMemo(() => (profile && models.status === "ready" && models.key === wantKey ? modelChoices(models.models, profile.spec) : []), [profile, models, wantKey]);
 
-  // Pre-choose a preferred model once (suggested hires carry one); never pick one otherwise.
+  // Pre-choose once: a preferred model (suggested hires carry one), or the only one there is.
   const [preferApplied, setPreferApplied] = useState(false);
   useEffect(() => {
     if (preferApplied || choices.length === 0) return;
@@ -208,7 +208,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
       announce(problemsAnnouncement(problems, "hire"));
       return;
     }
-    const request = buildHireRequest(draft, profile, org);
+    const request = buildHireRequest(draft, profile, org, chosen);
     if (!request) return;
     setSubmitting(true);
     setSubmitError(null);
@@ -338,6 +338,11 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
             <dt>{t("hireFromProfile.tools")}</dt>
             <dd className="mono">{profile.spec.tools.join(", ")}</dd>
           </dl>
+          {chosen?.unrated && (
+            <p className="hfp-model-reason">
+              <strong>{chosen.model.display_name}</strong>: {chosen.reason} {t("hireFromProfile.changeAiLater")}
+            </p>
+          )}
           <p className="hfp-faint">{t("hireFromProfile.toolsWithheldNote")}</p>
           {profile.spec.requires_authorisation && <PurposeForm value={draft.purpose} onChange={(purpose) => setDraft({ ...draft, purpose })} showProblems={triedConfirm} />}
           {otherProblems.length > 0 && (

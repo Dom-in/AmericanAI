@@ -12,7 +12,7 @@ export default {
   commandHint: "Programmet och dess argument, t.ex. npx -y some-mcp-server. Inget körs förrän du godkänner exakt det här kommandot.",
   address: "Adress",
   addressHint: "https://… eller http:// endast för den här datorn.",
-  noAuth: "Servrar som kräver lösenord eller token stöds inte från den här skärmen i den här versionen.",
+  noAuth: "När du har lagt till en fjärrtjänst kan du logga in i webbläsaren, om tjänsten erbjuder det. Det går ännu inte att skriva in ett lösenord eller en token här.",
   addFailed: "Servern lades inte till",
   approvedToast: "{name} godkänd för medarbetare",
   approvedToastBody: "Tillåt den för ett företag och en medarbetare och starta sedan om AmericanAI.",

@@ -12,7 +12,7 @@ export default {
   commandHint: "Le programme et ses arguments, par ex. npx -y some-mcp-server. Rien ne s'exécute tant que vous n'approuvez pas exactement cette commande.",
   address: "Adresse",
   addressHint: "https://… ou http:// uniquement pour cet ordinateur.",
-  noAuth: "Les serveurs qui exigent un mot de passe ou un token ne sont pas pris en charge depuis cet écran dans cette version.",
+  noAuth: "Après l'ajout d'un service distant, vous pouvez vous connecter dans le navigateur, si le service le propose. Il n'est pas encore possible de saisir ici un mot de passe ou un token.",
   addFailed: "Le serveur n'a pas été ajouté",
   approvedToast: "{name} approuvé pour les employés",
   approvedToastBody: "Autorisez-le pour une entreprise et un employé, puis redémarrez AmericanAI.",

@@ -5,7 +5,7 @@ describe("connection test billing", () => {
   it("labels each billing before the test runs, and never calls it free", () => {
     expect(testBillingText("billed")).toBe("This sends a small paid request");
     expect(testBillingText("not_billed")).toBe("No charge (runs on this PC)");
-    expect(testBillingText("unknown")).toBe("May or may not be billed by the provider");
+    expect(testBillingText("unknown")).toBe("This AI service may or may not charge for it");
     for (const b of TEST_BILLINGS) expect(testBillingText(b).toLowerCase()).not.toContain("free");
   });
 

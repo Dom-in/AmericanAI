@@ -25,7 +25,7 @@ export default {
   planNote: "Used through {app}, with your plan's limits.",
   accountNote: "Used through {app}, with your account's limits.",
   keyNote: "{app} is set up with an API key: billed per use, not from a plan.",
-  otherNote: "{app} is set up with another provider, which bills its use.",
+  otherNote: "{app} is set up with another AI service, which bills its use.",
   endsAt: "Sign in again by {date}.",
   signOut: "Sign out",
   signOutTitle: "Sign out of {app}?",

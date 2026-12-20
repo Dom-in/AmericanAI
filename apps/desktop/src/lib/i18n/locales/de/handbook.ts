@@ -1,7 +1,7 @@
 export default {
   title: "Handbuch",
   lede: "Dauerhafte Anweisungen für alle jetzigen und künftigen Mitarbeiter von {company}. Sie gehen als Ihre Anweisungen in jeden Lauf ein.",
-  noPermissions: "Das Handbuch lenkt, wie Mitarbeiter arbeiten. Es kann keine Berechtigungen erteilen: Werkzeuge, Freigaben und Ausgabengrenzen werden auf eigenen Seiten festgelegt, und nichts, was hier steht, ändert sie.",
+  noPermissions: "Das Handbuch leitet an, wie Mitarbeiter arbeiten. Es kann keine Erlaubnisse erteilen: Werkzeuge, Freigaben und Ausgabenlimits werden auf eigenen Seiten festgelegt, und nichts, was hier steht, ändert sie.",
   loadFailed: "Das Handbuch konnte nicht geladen werden",
   emptyTitle: "Noch kein Handbuch",
   emptyBody: "Schreiben Sie auf, was Sie sonst in jedem Stellenprofil wiederholen würden: Hausstil, wie berichtet wird, was vor der Abgabe zu prüfen ist.",

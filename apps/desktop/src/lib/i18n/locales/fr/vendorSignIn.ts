@@ -25,7 +25,7 @@ export default {
   planNote: "Utilisé via {app}, dans les limites de votre forfait.",
   accountNote: "Utilisé via {app}, dans les limites de votre compte.",
   keyNote: "{app} est configuré avec une clé API : facturé à l'usage, pas sur un forfait.",
-  otherNote: "{app} est configuré avec un autre fournisseur, qui facture l'usage.",
+  otherNote: "{app} est configuré avec un autre service d'IA, qui facture l'utilisation.",
   endsAt: "Reconnectez-vous avant le {date}.",
   signOut: "Se déconnecter",
   signOutTitle: "Se déconnecter de {app} ?",

@@ -63,7 +63,7 @@ export default {
   "inputHint.secret_reference": "Namnet på en hemlighet som sparats i den här installationen, inte själva hemligheten.",
   "inputHint.sensitive_value": "Det såg hemligt ut vid exporten. Det sparas som du skriver det.",
   "inputHint.value": "Ett värde som berodde på den ursprungliga datorn.",
-  "inputHint.url": "Adressen hade inloggningsuppgifter eller parametrar i källan och togs därför bort.",
+  "inputHint.url": "Adressen innehöll ett lösenord eller extra uppgifter i källan, så den togs bort.",
   "inputHint.external_id": "Id för ett konto, projekt eller en kanal i den här installationen.",
   inputSave: "Spara",
   inputSaveName: "Spara värdet för {name}",

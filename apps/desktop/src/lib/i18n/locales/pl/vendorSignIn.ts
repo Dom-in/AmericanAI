@@ -25,7 +25,7 @@ export default {
   planNote: "Używane przez {app}, w limitach Twojego planu.",
   accountNote: "Używane przez {app}, w limitach Twojego konta.",
   keyNote: "Aplikacja {app} używa klucza API: opłata za użycie, nie z planu.",
-  otherNote: "Aplikacja {app} używa innego dostawcy, który rozlicza użycie.",
+  otherNote: "Aplikacja {app} używa innej usługi AI, która rozlicza użycie.",
   endsAt: "Zaloguj się ponownie do {date}.",
   signOut: "Wyloguj się",
   signOutTitle: "Wylogować się z {app}?",

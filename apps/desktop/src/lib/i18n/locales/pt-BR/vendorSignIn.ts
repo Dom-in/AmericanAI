@@ -25,7 +25,7 @@ export default {
   planNote: "Usado pelo {app}, com os limites do seu plano.",
   accountNote: "Usado pelo {app}, com os limites da sua conta.",
   keyNote: "O {app} está configurado com uma chave de API: cobrado por uso, não por um plano.",
-  otherNote: "O {app} está configurado com outro provedor, que cobra pelo uso.",
+  otherNote: "{app} está configurado com outro serviço de IA, que cobra pelo uso.",
   endsAt: "Entre de novo até {date}.",
   signOut: "Sair",
   signOutTitle: "Sair do {app}?",

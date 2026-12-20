@@ -121,7 +121,7 @@ export function isReverseEngineer(profile: Pick<JobProfile, "id" | "cloned_from"
 export const REVERSE_ENGINEER_RULES: readonly { title: string; detail: string }[] = [
   { title: "Only files you have the right to analyse", detail: "It works only on files you place in the company workspace and are entitled to analyse. It never downloads or obtains other binaries." },
   { title: "Static analysis only", detail: "It never runs, loads, installs or emulates a file under analysis: identification, hashes, headers, strings, hex views and disassembly only." },
-  { title: "No DRM or licence-check bypass", detail: "No cracking, key generators, activation or copy-protection bypass, and no extraction of passwords, keys or credentials." },
+  { title: "No DRM or licence-check bypass", detail: "No cracking, key generators, activation or copy-protection bypass, and no extraction of passwords, keys or sign-in details." },
 ];
 REVERSE_ENGINEER_RULES.forEach((r, i) => localizeFields(r as unknown as Record<string, unknown>, `hireFromProfile.rule${i}`, ["title", "detail"]));
 
@@ -170,6 +170,8 @@ export function keySkills(spec: JobSpec, n = 4): Skill[] {
 export interface ModelChoice {
   model: EligibleModel;
   selectable: boolean;
+  /** Selectable although nobody has rated it; `reason` says so. */
+  unrated: boolean;
   reason: string | null;
 }
 
@@ -177,10 +179,15 @@ export interface ModelChoice {
  * Whether the owner may pick `model` for a hire from `spec`. The backend's
  * verdict decides; the profile's minimum tier and vision need are checked
  * here too, so a mistaken backend answer can never enable a weaker model.
+ *
+ * A model nobody has rated is never "eligible", but the person hiring may
+ * choose it when that is the only thing against it, told so in `reason`.
  */
 export function modelChoice(model: EligibleModel, spec: Pick<JobSpec, "min_tier" | "needs_vision">): ModelChoice {
+  const visionMissing = spec.needs_vision && !model.vision;
+  if (!model.eligible && model.unrated_choice && model.tier === "unrated" && !visionMissing) return { model, selectable: true, unrated: true, reason: t("hireFromProfile.notRatedYet") };
   // The backend's refusal is the explanation; the local checks only catch what it let through.
-  if (!model.eligible) return { model, selectable: false, reason: model.reason ?? t("hireFromProfile.notEligible") };
+  if (!model.eligible) return { model, selectable: false, unrated: false, reason: model.reason ?? t("hireFromProfile.notEligible") };
   const reasons: string[] = [];
   if (!tierAtLeast(model.tier, spec.min_tier)) {
     reasons.push(
@@ -189,8 +196,8 @@ export function modelChoice(model: EligibleModel, spec: Pick<JobSpec, "min_tier"
         : t("hireFromProfile.needsTier", { tier: TIER_LABEL[spec.min_tier], model: model.display_name, have: TIER_LABEL[model.tier] }),
     );
   }
-  if (spec.needs_vision && !model.vision) reasons.push(t("hireFromProfile.needsVision"));
-  return { model, selectable: reasons.length === 0, reason: reasons.length ? reasons.join(" ") : null };
+  if (visionMissing) reasons.push(t("hireFromProfile.needsVision"));
+  return { model, selectable: reasons.length === 0, unrated: false, reason: reasons.length ? reasons.join(" ") : null };
 }
 
 /** Selectable models first, then by tier (strongest first), then by name. */
@@ -200,18 +207,23 @@ export function modelChoices(models: readonly EligibleModel[], spec: Pick<JobSpe
     .sort((a, b) => Number(b.selectable) - Number(a.selectable) || RANK[b.model.tier] - RANK[a.model.tier] || a.model.display_name.localeCompare(b.model.display_name));
 }
 
+function refOf(m: ModelRef): ModelRef {
+  return { provider: m.provider, model_id: m.model_id, account_id: m.account_id };
+}
+
 /** One key per model per account, e.g. "anthropic/big@acc-1". */
 export function modelKey(m: ModelRef): string {
   return `${m.provider}/${m.model_id}@${m.account_id}`;
 }
 
-/** The first of `preferred` (model ids or `provider/model` keys) that is selectable, else null. Nothing is picked without a preference. */
+/** The first of `preferred` (model ids or `provider/model` keys) that is selectable, else the only connected model if it is selectable, else null. */
 export function initialModel(choices: readonly ModelChoice[], preferred: readonly string[]): ModelRef | null {
   for (const p of preferred) {
     const hit = choices.find((c) => c.selectable && (`${c.model.provider}/${c.model.model_id}` === p || c.model.model_id === p));
-    if (hit) return { provider: hit.model.provider, model_id: hit.model.model_id, account_id: hit.model.account_id };
+    if (hit) return refOf(hit.model);
   }
-  return null;
+  const only = choices.length === 1 ? choices[0] : undefined;
+  return only?.selectable ? refOf(only.model) : null;
 }
 
 // ---- Org --------------------------------------------------------------------------------
@@ -332,7 +344,8 @@ export function problemsAnnouncement(problems: readonly string[], action: string
   return plural("hireFromProfile.fixProblems", problems.length, { action: tr(`hireFromProfile.verb.${action}`, action), problems: problems.join(" ") });
 }
 
-export function buildHireRequest(draft: HireDraft, profile: JobProfile, org: HireOrg): HireRequest | null {
+/** `chosen` is the option behind `draft.model`, as the owner saw it: its "not rated yet" is what they accept. */
+export function buildHireRequest(draft: HireDraft, profile: JobProfile, org: HireOrg, chosen: ModelChoice | null): HireRequest | null {
   if (!draft.model) return null;
   const name = draft.name.trim();
   return {
@@ -344,6 +357,7 @@ export function buildHireRequest(draft: HireDraft, profile: JobProfile, org: Hir
     name: name === "" ? null : name,
     model: draft.model,
     stated_purpose: profile.spec.requires_authorisation ? toStatedPurpose(draft.purpose) : null,
+    accept_unrated: chosen?.unrated ?? false,
   };
 }
 

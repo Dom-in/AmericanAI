@@ -4,9 +4,16 @@
 //! Nothing here hires on its own: [`AppCore::job_hire_confirm`] runs only
 //! for a signed-in owner or admin (a real click in the Hire dialog) and is
 //! the only place `Approver::Owner` is passed.
+//!
+//! An unrated model never meets a job's minimum level. The person hiring may
+//! still choose one, knowingly ([`ProfileHire::accept_unrated`]), when the
+//! missing rating is the only thing against it; that choice is audited.
+//! Nothing that chooses on its own may: [`HireModelOption::eligible`] stays
+//! false for it.
 
 use super::{OrgJobs, jobs_err};
 use crate::AppCore;
+use crate::change_audit::ChangeRecord;
 use aai_core::id::{AccountId, CompanyId, DepartmentId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_jobs::{AnalysisPurpose, HireProposal, JobProfile, propose_hire};
@@ -39,6 +46,9 @@ pub struct HireModelOption {
     pub vision: bool,
     pub local: bool,
     pub eligible: bool,
+    /// Not eligible only because nobody has rated it yet: the person hiring
+    /// may choose it with [`ProfileHire::accept_unrated`].
+    pub unrated_choice: bool,
     pub reason: Option<String>,
 }
 
@@ -70,6 +80,9 @@ pub struct ProfileHire {
     pub model: HireModelRef,
     /// Required when the profile has `requires_authorisation`.
     pub stated_purpose: Option<StatedPurpose>,
+    /// The person was told that `model` is not rated yet and chose it anyway.
+    #[serde(default)]
+    pub accept_unrated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -222,7 +235,14 @@ impl AppCore {
                     hire.model.model_id
                 ))
             })?;
-        if !chosen.eligible {
+        let unrated = !chosen.eligible && chosen.unrated_choice;
+        if unrated && !hire.accept_unrated {
+            return Err(CoreError::Invalid(format!(
+                "{} is not rated yet, so nobody can say how good it is for this job; confirm that you want it anyway",
+                chosen.display_name
+            )));
+        }
+        if !chosen.eligible && !unrated {
             return Err(CoreError::Invalid(format!(
                 "{} cannot run this job: {}",
                 chosen.display_name,
@@ -269,6 +289,21 @@ impl AppCore {
                 return Err(e);
             }
         }
+        if unrated {
+            self.record_change(
+                actor,
+                ChangeRecord::new("job.hire.unrated_model", "employee")
+                    .id(employee.id)
+                    .company(hire.company_id)
+                    .details(serde_json::json!({
+                        "profile_id": profile.id,
+                        "job": profile.title(),
+                        "needs": profile.spec.min_tier.as_str(),
+                        "model": hire.model,
+                    })),
+            )
+            .await;
+        }
         if hire.manager_id.is_some() && hire.manager_id != employee.manager_id {
             self.org
                 .change_manager(employee.id, hire.manager_id)
@@ -305,7 +340,14 @@ impl AppCore {
                 employee.id,
                 &chain,
                 None,
-                &format!("hired as {}", profile.title()),
+                &if unrated {
+                    format!(
+                        "hired as {}, on a model that is not rated yet",
+                        profile.title()
+                    )
+                } else {
+                    format!("hired as {}", profile.title())
+                },
                 &pool,
             )
             .await
@@ -372,6 +414,8 @@ pub(super) async fn hire_models(
             {
                 reasons.extend(r.into_iter().map(|r| r.message));
             }
+            // Every other check passed: only the level below is left.
+            let unrated_choice = reasons.is_empty() && min.is_some() && tier == Tier::Unrated;
             match (min.and_then(Tier::rank), tier.rank()) {
                 (Some(need), Some(have)) if have >= need => {}
                 (Some(_), _) => reasons.push(format!(
@@ -391,6 +435,7 @@ pub(super) async fn hire_models(
                 vision: e.facts.capabilities.vision == Support::Yes,
                 local,
                 eligible: reasons.is_empty(),
+                unrated_choice,
                 reason: (!reasons.is_empty()).then(|| reasons.join("; ")),
             }
         })

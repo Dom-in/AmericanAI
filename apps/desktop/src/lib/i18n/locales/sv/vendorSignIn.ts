@@ -25,7 +25,7 @@ export default {
   planNote: "Används via {app}, inom din plans gränser.",
   accountNote: "Används via {app}, inom ditt kontos gränser.",
   keyNote: "{app} är inställd med en API-nyckel: betalas per användning, inte från en plan.",
-  otherNote: "{app} är inställd med en annan leverantör, som tar betalt för användningen.",
+  otherNote: "{app} är inställd med en annan AI-tjänst, som tar betalt för användningen.",
   endsAt: "Logga in igen senast {date}.",
   signOut: "Logga ut",
   signOutTitle: "Logga ut från {app}?",

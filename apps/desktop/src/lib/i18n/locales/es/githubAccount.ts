@@ -22,7 +22,7 @@ export default {
   "why.not": "No se pide: ajustes, secretos ni cambiar los archivos de workflow de GitHub.",
   step2: "2. Pégalo aquí",
   token: "Token",
-  tokenHint: "Se comprueba con GitHub y se guarda en el Administrador de credenciales de Windows. No se vuelve a mostrar.",
+  tokenHint: "Se comprueba con GitHub y se guarda en el almacén protegido de contraseñas de tu equipo. No se vuelve a mostrar.",
   submit: "Conectar",
   failed: "No se pudo conectar GitHub",
   "refused.empty": "Primero pega el token de GitHub.",

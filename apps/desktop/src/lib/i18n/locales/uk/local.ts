@@ -31,7 +31,7 @@ export default {
   parameters: "Параметри",
   quantisation: "Квантування",
   context: "Контекст",
-  capabilities: "Можливості",
+  capabilities: "Що вона вміє",
   lastVerified: "Востаннє перевірено",
   noLongerListed: "сервер більше його не показує",
   notReported: "не вказано",

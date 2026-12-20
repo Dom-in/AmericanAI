@@ -9,20 +9,20 @@ export interface FailureCopy {
 }
 
 const COPY: Record<FailureKind, FailureCopy> = {
-  rate_limited: { title: "Rate limited", advice: "The provider is throttling this account. Wait and retry, or switch to another account or model." },
-  quota_exhausted: { title: "Quota or credit exhausted", advice: "This account has no remaining quota or credit. Top it up with the provider, or switch to another account." },
-  auth: { title: "Authentication failed", advice: "The provider rejected the stored API key. Replace the key in AI Accounts." },
+  rate_limited: { title: "Rate limited", advice: "The AI service is limiting how often this account can be used right now. Wait and try again, or switch to another account or model." },
+  quota_exhausted: { title: "Quota or credit exhausted", advice: "This account has used up its allowance or credit. Top it up on the AI service's website, or switch to another account." },
+  auth: { title: "Authentication failed", advice: "The AI service did not accept the saved key. Replace it in AI Accounts." },
   missing_credential: { title: "No API key stored", advice: "This account needs an API key. Add one in AI Accounts." },
-  credential_store: { title: "Credential store unavailable", advice: "The operating system's credential store could not be read. Check that you are signed in to Windows normally, then retry." },
-  model_not_found: { title: "Model not found", advice: "The provider does not offer this model on this account. Run discovery again or pick another model." },
+  credential_store: { title: "Saved keys cannot be read", advice: "Your saved keys could not be read from the protected Windows password store. Check that you are signed in to Windows normally, then try again." },
+  model_not_found: { title: "Model not found", advice: "The AI service does not offer this model on this account. Refresh the model list or pick another model." },
   context_too_long: { title: "Conversation too long for this model", advice: "The thread exceeds this model's context window. Switch to a model with a larger context, or start a new conversation." },
   unsupported: { title: "Not supported by this model", advice: "This model cannot handle the request. Pick a different model." },
-  invalid_request: { title: "Request rejected", advice: "The provider rejected the request as invalid. Retrying unchanged will not help." },
-  server: { title: "Provider error", advice: "The provider had a server-side problem. Retry shortly, or switch to another account." },
-  network: { title: "Network error", advice: "The provider could not be reached. Check the connection, or for a local server check that it is running." },
-  timeout: { title: "Timed out", advice: "The provider did not answer in time. Retry, or switch to another account or model." },
-  decode: { title: "Unexpected response", advice: "The provider's answer could not be understood. Retry; if it persists, the endpoint may not be compatible." },
-  no_route: { title: "No usable account for this model", advice: "Every account that offers this model is cooling down, disabled or over its monthly limit. Wait for the cooldown, reset the account's health in AI Accounts, or pick another model." },
+  invalid_request: { title: "Request rejected", advice: "The AI service did not accept this request. Trying again without changing anything will not help." },
+  server: { title: "Problem at the AI service", advice: "The AI service has a problem on its side. Try again shortly, or switch to another account." },
+  network: { title: "Network error", advice: "The AI service could not be reached. Check your internet connection; if the model runs on this computer, check that its program is running." },
+  timeout: { title: "Timed out", advice: "The AI service did not answer in time. Try again, or switch to another account or model." },
+  decode: { title: "Unexpected response", advice: "The answer from the AI service could not be read. Try again; if it keeps happening, the address may not belong to a compatible service." },
+  no_route: { title: "No usable account for this model", advice: "Every account with this model is paused after errors, switched off or over its monthly limit. Wait a little, clear the error in AI Accounts, or pick another model." },
   internal: { title: "Internal error", advice: "Something failed inside AmericanAI. The log file in the data folder has the details." },
 };
 

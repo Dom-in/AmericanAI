@@ -471,6 +471,7 @@ async fn the_model_class_maps_to_connected_models_and_a_hire_gets_the_skills() {
                 name: Some("Rhea".into()),
                 model,
                 stated_purpose: None,
+                accept_unrated: false,
             },
         )
         .await
@@ -541,6 +542,7 @@ fn hire_of(w: &World, profile_id: &str, model: HireModelRef) -> ProfileHire {
         name: Some("Rhea".into()),
         model,
         stated_purpose: None,
+        accept_unrated: false,
     }
 }
 

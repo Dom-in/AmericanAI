@@ -5,7 +5,7 @@ export default {
   ways: "Välj hur du vill ansluta",
   waysMore: "Anslut en till",
   localTitle: "En AI på den här datorn",
-  localBody: "Använd Ollama, LM Studio eller ett annat program som kör AI på den här datorn. Ingen nyckel och ingen räkning från en leverantör.",
+  localBody: "Använd Ollama, LM Studio eller ett annat program som kör AI på den här datorn. Ingen nyckel och ingen räkning från en AI-tjänst.",
   localAction: "Leta efter en",
   keyTitle: "En nyckel från en AI-tjänst",
   keyBody: "Klistra in en API-nyckel från OpenAI, Anthropic, Google eller en annan tjänst. De flesta tjänster tar betalt för det du använder.",
