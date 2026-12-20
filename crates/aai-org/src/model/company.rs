@@ -1,7 +1,7 @@
 use crate::error::{OrgError, OrgResult};
 use crate::tools;
-use aai_core::ApprovalPolicy;
 use aai_core::id::CompanyId;
+use aai_core::{ApprovalPolicy, OverlapMode};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +38,9 @@ pub struct CompanyPolicy {
     pub allowed_tools: Vec<String>,
     /// How risky actions are gated for this company.
     pub approval_policy: ApprovalPolicy,
+    /// Tasks predicted to change the same files: run one after the other
+    /// (default) or at the same time with a warning.
+    pub parallel_overlap: OverlapMode,
 }
 
 impl Default for CompanyPolicy {
@@ -49,6 +52,7 @@ impl Default for CompanyPolicy {
             max_concurrent_working: 4,
             allowed_tools: tools::standard_set(),
             approval_policy: ApprovalPolicy::default(),
+            parallel_overlap: OverlapMode::default(),
         }
     }
 }

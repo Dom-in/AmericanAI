@@ -49,4 +49,13 @@ export default {
   "refused.grant_permissions": "Un employé IA qui accorde des autorisations ou des approbations, à lui-même ou à quiconque",
   "refused.export_credentials": "Lire ou exporter les mots de passe et identifiants enregistrés",
   "refused.dynamic_code": "Exécuter des commandes encodées, construites à partir de texte ou Invoke-Expression, qui ne peuvent pas être vérifiées",
+  standingNowForbidden: "Interdites dans cette entreprise.",
+  standingNowAllowed: "Autorisées dans cette entreprise (par défaut).",
+  standingLoadFailed: "Le réglage actuel n'a pas pu être lu",
+  allowForRun: "Autoriser pour cette exécution",
+  alwaysAllow: "Toujours autoriser",
+  grantNote: "Aucune autorisation ne le couvrait : {note}",
+  grantNotOffered: "Seule une approbation ponctuelle est possible : {reason}",
+  grantMade: "Autorisé et mémorisé pour `{tool}`",
+  grantNotMade: "L’action a été décidée, mais aucune autorisation n’a été créée",
 };

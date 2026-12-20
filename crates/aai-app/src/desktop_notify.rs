@@ -1,0 +1,305 @@
+//! Desktop toasts (aai-notify, see its WIRING.md).
+//!
+//! [`DesktopNotifier`] holds the owner's [`NotifyPolicy`] and what the window
+//! shows ([`FocusState`]); the host gives it a [`NotificationSink`] (the
+//! desktop app: tauri-plugin-notification). [`AppCore::spawn_desktop_notifier`]
+//! feeds it: comms deliveries, the emergency stop, and the digest's
+//! "needs attention" list on a timer, which also flushes held toasts and
+//! updates the taskbar badge suggestion.
+
+use crate::AppCore;
+use aai_comms::Delivery;
+use aai_core::EventKind;
+use aai_digest::{AttentionItem, AttentionOptions, BadgeOptions};
+use aai_notify::{
+    BadgeSuggestion, Candidate, Decision, DeepLink, FocusState, Moment, NotificationSink,
+    NotifyKind, NotifyPolicy, NotifyPrefs, NotifyResult, Screen, Toast, badge_suggestion,
+    deliver_all, load_prefs, save_prefs,
+};
+use aai_storage::Db;
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+use tokio::sync::broadcast::error::RecvError;
+
+/// Kinds the digest poll reports; comms deliveries of these are skipped so
+/// one held tool call does not toast twice.
+const FROM_DIGEST: [NotifyKind; 3] = [
+    NotifyKind::ToolApproval,
+    NotifyKind::RunFailed,
+    NotifyKind::RunBlocked,
+];
+const ESTOP_SUBJECT: &str = "estop";
+
+struct State {
+    policy: NotifyPolicy,
+    focus: FocusState,
+    /// Digest items offered already, as `(kind, subject)`.
+    seen: BTreeSet<(NotifyKind, String)>,
+    badge: Option<BadgeSuggestion>,
+}
+
+/// The owner's toast policy and focus, over a sink. Cheap to clone.
+#[derive(Clone)]
+pub struct DesktopNotifier {
+    db: Db,
+    sink: Arc<dyn NotificationSink>,
+    state: Arc<Mutex<State>>,
+}
+
+impl DesktopNotifier {
+    /// Load the stored preferences. Stored preferences that do not parse or
+    /// validate are not replaced by defaults: toasts stay off and
+    /// [`Self::prefs`] reports the error until the owner saves or resets.
+    pub async fn open(db: Db, sink: Arc<dyn NotificationSink>) -> Self {
+        let prefs = match load_prefs(&db).await {
+            Ok(p) => p,
+            Err(e) => {
+                tracing::warn!(error = %e, "notification preferences unreadable; toasts are off until they are saved again");
+                NotifyPrefs {
+                    enabled: false,
+                    ..NotifyPrefs::default()
+                }
+            }
+        };
+        let policy = match NotifyPolicy::new(prefs) {
+            Ok(p) => p,
+            Err(e) => {
+                tracing::warn!(error = %e, "notification preferences invalid; using the defaults with toasts off");
+                NotifyPolicy::new(NotifyPrefs {
+                    enabled: false,
+                    ..NotifyPrefs::default()
+                })
+                .expect("the default preferences are valid")
+            }
+        };
+        Self {
+            db,
+            sink,
+            state: Arc::new(Mutex::new(State {
+                policy,
+                focus: FocusState::background(),
+                seen: BTreeSet::new(),
+                badge: None,
+            })),
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The stored preferences (defaults when none were saved), or why they
+    /// cannot be read.
+    pub async fn prefs(&self) -> NotifyResult<NotifyPrefs> {
+        load_prefs(&self.db).await
+    }
+
+    /// Validate, save and apply. `None` resets to the defaults.
+    pub async fn set_prefs(&self, prefs: Option<NotifyPrefs>) -> NotifyResult<NotifyPrefs> {
+        let prefs = prefs.unwrap_or_default();
+        save_prefs(&self.db, &prefs).await?;
+        self.lock().policy.set_prefs(prefs.clone())?;
+        Ok(prefs)
+    }
+
+    /// The main window gained or lost focus.
+    pub fn set_window_focused(&self, focused: bool) {
+        self.lock().focus.window_focused = focused;
+    }
+
+    /// The screen the window shows now (the frontend reports route changes).
+    pub fn set_open(&self, link: Option<DeepLink>) {
+        self.lock().focus.open = link;
+    }
+
+    pub fn focus(&self) -> FocusState {
+        self.lock().focus.clone()
+    }
+
+    /// The badge last suggested by [`Self::refresh`], if any.
+    pub fn badge(&self) -> Option<BadgeSuggestion> {
+        self.lock().badge.clone()
+    }
+
+    /// Offer one item; a toast that is due now is shown at once.
+    pub fn offer(&self, c: Candidate) -> Decision {
+        let decision = {
+            let mut s = self.lock();
+            let focus = s.focus.clone();
+            s.policy.offer(c, Moment::now(), &focus)
+        };
+        if let Decision::Show(toast) = &decision {
+            self.deliver(std::slice::from_ref(toast));
+        }
+        decision
+    }
+
+    /// The item was resolved before it was toasted.
+    pub fn retract(&self, kind: NotifyKind, subject_id: &str) -> bool {
+        self.lock().policy.retract(kind, subject_id)
+    }
+
+    /// Show held toasts that are due. Returns how many were shown.
+    pub fn flush(&self) -> usize {
+        let toasts = {
+            let mut s = self.lock();
+            let focus = s.focus.clone();
+            s.policy.flush(Moment::now(), &focus)
+        };
+        self.deliver(&toasts);
+        toasts.len()
+    }
+
+    fn deliver(&self, toasts: &[Toast]) {
+        for (toast, e) in deliver_all(self.sink.as_ref(), toasts) {
+            tracing::warn!(error = %e, kind = ?toast.kind, "a desktop notification could not be shown");
+        }
+    }
+
+    /// Offer digest items that are new since the last call, retract the
+    /// ones that went away, flush, and suggest the taskbar badge.
+    pub async fn refresh(&self, core: &AppCore) {
+        match core
+            .digest
+            .needs_attention(
+                aai_digest::OWNER,
+                aai_core::now(),
+                &AttentionOptions::default(),
+            )
+            .await
+        {
+            Ok(items) => self.sync_attention(&items),
+            Err(e) => {
+                tracing::warn!(error = %e, "could not read the needs-attention list for notifications")
+            }
+        }
+        self.flush();
+        match core
+            .digest
+            .badges(aai_digest::OWNER, &BadgeOptions::default())
+            .await
+        {
+            Ok(b) => {
+                let badge = badge_suggestion(
+                    b.waiting_on_you.count,
+                    b.waiting_on_you.capped,
+                    core.is_stopped(),
+                );
+                let changed = self.lock().badge.as_ref() != Some(&badge);
+                if changed {
+                    if let Err(e) = self.sink.set_badge(&badge) {
+                        tracing::warn!(error = %e, "the taskbar badge could not be set");
+                    }
+                    self.lock().badge = Some(badge);
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "could not count waiting items for the badge"),
+        }
+    }
+
+    fn sync_attention(&self, items: &[AttentionItem]) {
+        let now: BTreeSet<(NotifyKind, String, String)> = items
+            .iter()
+            .filter_map(|i| {
+                let c = candidate_from_attention(i)?;
+                Some((c.kind, c.subject_id, c.title))
+            })
+            .collect();
+        let (fresh, gone) = {
+            let mut s = self.lock();
+            let keys: BTreeSet<(NotifyKind, String)> =
+                now.iter().map(|(k, id, _)| (*k, id.clone())).collect();
+            let gone: Vec<(NotifyKind, String)> = s.seen.difference(&keys).cloned().collect();
+            let fresh: Vec<Candidate> = now
+                .iter()
+                .filter(|(k, id, _)| !s.seen.contains(&(*k, id.clone())))
+                .map(|(k, id, title)| Candidate::new(*k, id.clone(), title.clone()))
+                .collect();
+            s.seen = keys;
+            (fresh, gone)
+        };
+        for (kind, id) in gone {
+            self.retract(kind, &id);
+        }
+        for c in fresh {
+            self.offer(c);
+        }
+    }
+}
+
+/// A comms delivery as a toast candidate. Kinds the digest poll covers are skipped.
+pub fn candidate_from_delivery(d: &Delivery) -> Option<Candidate> {
+    let n = &d.notification;
+    let kind = NotifyKind::from_comms_kind(n.kind.as_str())?;
+    if FROM_DIGEST.contains(&kind) {
+        return None;
+    }
+    let e = &n.entities;
+    let subject = e
+        .task
+        .map(|t| t.to_string())
+        .or_else(|| e.project.map(|p| p.to_string()))
+        .or_else(|| e.employee.map(|p| p.to_string()))
+        .unwrap_or_else(|| n.id.to_string());
+    Some(Candidate::new(kind, subject, n.title.clone()))
+}
+
+/// A digest "needs attention" item as a toast candidate.
+pub fn candidate_from_attention(item: &AttentionItem) -> Option<Candidate> {
+    let kind = serde_json::to_value(item.kind).ok()?;
+    let kind = NotifyKind::from_attention_kind(kind.as_str()?)?;
+    Some(Candidate::new(
+        kind,
+        item.link.id.clone(),
+        item.title.clone(),
+    ))
+}
+
+/// The screen named by the frontend's `notify_focus(screen, id)`.
+pub fn focus_link(screen: &str, id: Option<&str>) -> Option<DeepLink> {
+    let screen: Screen = serde_json::from_value(serde_json::Value::String(screen.into())).ok()?;
+    Some(DeepLink::new(screen, id))
+}
+
+impl AppCore {
+    /// Feed `notifier` until the bus closes: comms deliveries and the
+    /// emergency stop at once, the digest and held toasts every `every`.
+    pub fn spawn_desktop_notifier(
+        &self,
+        notifier: DesktopNotifier,
+        every: Duration,
+    ) -> tokio::task::JoinHandle<()> {
+        let core = self.clone();
+        let mut deliveries = self.notifications.subscribe();
+        let mut bus = self.bus.subscribe();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(every.max(Duration::from_secs(1)));
+            loop {
+                tokio::select! {
+                    d = deliveries.recv() => match d {
+                        Ok(d) => {
+                            if let Some(c) = candidate_from_delivery(&d) {
+                                notifier.offer(c);
+                            }
+                        }
+                        Err(RecvError::Lagged(n)) => tracing::warn!(missed = n, "desktop notifications missed deliveries"),
+                        Err(RecvError::Closed) => break,
+                    },
+                    e = bus.recv() => match e {
+                        Ok(e) if e.kind == EventKind::EmergencyStop => {
+                            notifier.offer(Candidate::new(NotifyKind::EmergencyStop, ESTOP_SUBJECT, "Emergency stop engaged"));
+                        }
+                        Ok(e) if e.kind == EventKind::EmergencyResume => {
+                            notifier.retract(NotifyKind::EmergencyStop, ESTOP_SUBJECT);
+                        }
+                        Ok(_) => {}
+                        Err(RecvError::Lagged(n)) => tracing::warn!(missed = n, "desktop notifications missed events"),
+                        Err(RecvError::Closed) => break,
+                    },
+                    _ = tick.tick() => notifier.refresh(&core).await,
+                }
+            }
+        })
+    }
+}

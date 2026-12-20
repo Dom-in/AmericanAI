@@ -256,7 +256,11 @@ no API in this crate says it is. The scan informs the reviewer; the user decides
 - For a package that is not installed, approved and enabled the answer is empty.
 
 **This crate only reports.** Enforcement belongs to the tool layer, outside the model, which may
-apply stricter policy of its own. Skill text cannot change a grant: grants live in the database and
+apply stricter policy of its own. The network grant is enforced there: while a third-party skill is
+in a run, every network tool call (and every redirect hop) must go to a host its package was
+granted (`aai_tools::NetworkScope`, wired by `aai_workforce::SkillPreparer`). Anything else is held
+for a person's one-time approval, or refused when nobody can answer. A package granted no hosts
+gets no network. Only a person can grant network hosts. Skill text cannot change a grant: grants live in the database and
 are written only by `approve`.
 
 ## Signatures
@@ -300,9 +304,16 @@ packages. Refreshing installs nothing.
 
 - **Local folder**: the folder itself if it is a package or skill, otherwise its immediate
   subdirectories and `.zip` files. **Archive**: one zip. Both work with `LocalFetcher`.
+- **Local folders and repository snapshots are walked** breadth first, to depth 4 and at most 5000
+  folders. The walk skips dot folders, `node_modules`, `target`, `dist` and `build`, and stops at
+  each package or skill it finds. A plain repository of `SKILL.md` folders in the Agent Skills
+  layout (`skills/<name>/SKILL.md`) is therefore listed skill by skill.
 - **Git** and **HTTP index** go through the application's `Fetcher`. `LocalFetcher` refuses them.
-  They are tested with a fake fetcher; no real network fetcher ships in this crate, and no catalogue
-  of real packages is hardcoded anywhere.
+  This crate has no network code. The desktop app's fetcher (`aai-app`, `extensions/skill_fetch.rs`)
+  reuses `aai-browser`'s pinned-DNS fetcher. It sends no credentials and allows https only. It only
+  contacts the hosts of sources the owner added, plus GitHub's download hosts for GitHub
+  repositories. Every redirect is checked again. Git sources are public GitHub repositories,
+  downloaded as a zip snapshot (`unpack_repository_archive`).
 
 HTTP index document:
 
@@ -317,7 +328,14 @@ HTTP index document:
       "publisher": "Acme Ltd",
       "description": "Review helpers.",
       "url": "packages/acme.code-tools-1.2.0.zip",
-      "sha256": "<64 hex: SHA-256 of the zip file>"
+      "sha256": "<64 hex: SHA-256 of the zip file>",
+      "category": "coding",
+      "publisher_key": "<64 hex ed25519 public key, optional>",
+      "permissions": { "tools": ["fs.read"], "network_hosts": ["api.example.com"] },
+      "network_hosts": ["api.example.com"],
+      "requires_apps": ["github"],
+      "updated": "2026-11-02",
+      "never": "Never pushes or merges."
     }
   ]
 }
@@ -328,16 +346,44 @@ required and checked before the archive is unpacked. The downloaded package must
 version the listing promised. Index and git sources must themselves be reviewed like any other
 package; a listing is a claim, not a credential.
 
+The fields after `sha256` are optional and only describe the package in the marketplace. An entry
+with invalid `permissions` is still listed, with its permissions shown as unknown and a problem
+reported. What the downloaded package declares is what counts, and review shows it.
+
+## Marketplace
+
+`marketplace()` returns what the desktop Marketplace's Skills tab shows. It lists built-in skills
+and the latest version of each package from enabled sources, plus the "AmericanAI Essentials" pack
+(all built-ins). Each item has a category, a "Use when..." summary, what it never does, the apps it
+needs, permissions and network hosts, version, source, trust state and whether it is available, in
+review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: `category`, `never`,
+`requires-apps`, `network-hosts` and `display-name`.
+
+- Only built-in skills are `official` and shown with the publisher "AmericanAI". A third-party
+  package whose publisher, name or skill author claims to be AmericanAI is flagged as impersonation.
+  The scan reports it as a high-severity provenance finding.
+- Featured items are a fixed list of built-ins (`BUILTIN_FEATURED`). There are no popularity counts
+  or ratings.
+- Adding a source package stages it into review. Only a person approves it.
+- **Network hosts have one source: the package's requested `permissions.network_hosts`.** The
+  owner grants a subset of them in review, and FG-13 (`aai_workforce::SkillPreparer`) confines runs
+  to exactly that grant. A skill folder without a manifest requests the hosts its
+  `metadata.network-hosts` names. In a package with a manifest, a skill naming a host the manifest
+  does not request gets a medium scan finding, because no run will reach it. The marketplace shows
+  the requested hosts, and an update that requests more counts as widening
+  (`PackageDiff::widens_permissions`), so it needs approval again.
+
 ## Built-in starter skills
 
-`install_builtin_skills()` installs package `americanai.starter-skills` from data embedded in the
-binary (`builtin/`): `handover-note`, `code-review-checklist`, `bug-report-triage`,
-`acceptance-criteria` and `research-with-citations`. They are written for AmericanAI, contain
-instructions only, request no permissions and are granted none. They go through the same copy,
+`install_builtin_skills()` installs package `americanai.starter-skills` ("AmericanAI Essentials",
+version 1.1.0) from data embedded in the binary (`builtin/`). Its 32 skills cover productivity,
+documents, design, research, data and analytics, automation and coding, including "Working in
+AmericanAI". Each says what it never does. They are written for AmericanAI, contain instructions
+only, request no permissions and are granted none. They go through the same copy,
 inventory, scan and hash steps as any package and are then approved as first-party.
 
-Safe to call at every start. Each skill gets a global "enabled" assignment the first time it is
-seen; a skill or package the user disabled stays disabled. If the installed files do not match the
+Safe to call at every start. Each skill in `BUILTIN_DEFAULT_ON` gets a global "enabled"
+assignment the first time it is seen. The others are added from the Marketplace; a skill or package the user disabled stays disabled. If the installed files do not match the
 embedded content they are reinstalled from the binary (`builtin_repaired`).
 
 ## Storage

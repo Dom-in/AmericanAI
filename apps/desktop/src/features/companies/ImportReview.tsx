@@ -8,7 +8,7 @@
  */
 import { AlertTriangle, FileWarning, ShieldCheck } from "lucide-react";
 import { Badge, Button, Status } from "@/components/ui";
-import type { BundlePlanItem, EmployeeInstructions, ImportPlan, PlannedAction } from "@/lib/api-bundle";
+import type { BundlePlanItem, EmployeeInstructions, ImportPlan, PermissionChange, PlannedAction } from "@/lib/api-bundle";
 import { t } from "@/lib/i18n";
 import "./import.css";
 
@@ -25,9 +25,11 @@ interface ReviewProps {
   plan: ImportPlan;
   /** Absent: items cannot be left out (e.g. while a change is saving). */
   onLeaveOut?: (key: string) => void;
+  /** Absent: looser permissions cannot be accepted here. Each one is accepted on its own. */
+  onAccept?: (change: PermissionChange) => void;
 }
 
-export function ImportReview({ plan, onLeaveOut }: ReviewProps) {
+export function ImportReview({ plan, onLeaveOut, onAccept }: ReviewProps) {
   return (
     <div className="import-review">
       {plan.integrity_verified ? (
@@ -77,10 +79,20 @@ export function ImportReview({ plan, onLeaveOut }: ReviewProps) {
             <ShieldCheck size={14} aria-hidden /> {t("bundleImport.permissions")}
           </h3>
           <p className="muted">{t("bundleImport.permissionsBody")}</p>
+          <p className="muted">{t("bundleImport.permissionsAcceptHint")}</p>
           <ul>
             {plan.permission_changes.map((c) => (
-              <li key={c.id} className="selectable">
-                {t("bundleImport.permissionRow", { subject: c.subject_label, setting: c.setting, requested: c.requested, default: c.default })}
+              <li key={c.id} className="import-permission">
+                <span className="selectable">{t("bundleImport.permissionRow", { subject: c.subject_label, setting: c.setting, requested: c.requested, default: c.default })}</span>
+                {c.accepted ? (
+                  <Status tone="warn">{t("bundleImport.accepted")}</Status>
+                ) : (
+                  onAccept && (
+                    <Button size="sm" variant="ghost" aria-label={t("bundleImport.acceptName", { subject: c.subject_label, setting: c.setting })} onClick={() => onAccept(c)}>
+                      {t("bundleImport.accept")}
+                    </Button>
+                  )
+                )}
               </li>
             ))}
           </ul>

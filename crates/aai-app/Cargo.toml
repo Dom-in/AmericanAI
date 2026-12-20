@@ -13,6 +13,7 @@ aai-router.workspace = true
 aai-org.workspace = true
 aai-tasks.workspace = true
 aai-runtime.workspace = true
+aai-context.workspace = true
 aai-tools.workspace = true
 aai-workforce.workspace = true
 aai-comms.workspace = true
@@ -29,8 +30,8 @@ aai-mcp.workspace = true
 aai-skills.workspace = true
 aai-assistant.workspace = true
 # Integration Batch A (docs/development/INTEGRATION_PLAN.md §8). Only finished
-# crates; aai-projectkit, aai-ownerlink, aai-extagent, aai-codeindex,
-# aai-researchkit and aai-notify are added when they are connected.
+# crates; aai-projectkit, aai-ownerlink, aai-extagent
+# and aai-notify are added when they are connected.
 aai-budget.workspace = true
 aai-undo.workspace = true
 aai-bundle.workspace = true
@@ -41,8 +42,19 @@ aai-checkup.workspace = true
 aai-staffing.workspace = true
 aai-jobs.workspace = true
 aai-retools.workspace = true
+# Research notebook tools (research.notebook) and code index tools (code.read).
+aai-researchkit.workspace = true
+aai-codeindex.workspace = true
 aai-reposync.workspace = true
 aai-ciwatch.workspace = true
+# v0.1.1: project setup and missing tools.
+aai-projectkit.workspace = true
+# v0.1.1: external agent CLIs.
+aai-extagent.workspace = true
+# Desktop toasts (policy; the app shows them).
+aai-notify.workspace = true
+# The owner's phone link (Telegram approvals, notices, /stop).
+aai-ownerlink.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -58,5 +70,17 @@ getrandom = "0.4"
 
 [dev-dependencies]
 tempfile.workspace = true
+# MemoryKeyProvider for the grant check tests (src/grant_check.rs).
+aai-security = { workspace = true, features = ["test-support"] }
 futures.workspace = true
 tokio = { workspace = true, features = ["net", "io-util"] }
+
+# Test fixture only: aai-extagent's stand-in for a vendor CLI, built here so
+# this crate's integration tests can drive real launches through it
+# (CARGO_BIN_EXE_aai-app-fake-cli) without any vendor CLI installed.
+[[bin]]
+name = "aai-app-fake-cli"
+path = "../aai-extagent/fake_cli/main.rs"
+test = false
+doctest = false
+bench = false

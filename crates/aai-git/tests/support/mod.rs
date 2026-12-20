@@ -455,6 +455,24 @@ async fn get_pull(State(s): State<Fake>, Path((_, _, n)): Path<(String, String, 
     }
 }
 
+async fn patch_pull(
+    State(s): State<Fake>,
+    Path((o, r, n)): Path<(String, String, u64)>,
+    Json(body): Json<Value>,
+) -> Response {
+    record(&s, "PATCH", format!("/repos/{o}/{r}/pulls/{n}"), &body);
+    let mut st = s.lock();
+    match st.pulls.iter_mut().find(|p| p["number"] == n) {
+        Some(p) => {
+            if let Some(base) = body["base"].as_str() {
+                p["base"]["ref"] = json!(base);
+            }
+            Json(p.clone()).into_response()
+        }
+        None => (StatusCode::NOT_FOUND, Json(json!({"message": "Not Found"}))).into_response(),
+    }
+}
+
 async fn request_reviewers(
     State(s): State<Fake>,
     Path((o, r, n)): Path<(String, String, u64)>,
@@ -583,7 +601,7 @@ pub async fn fake_github() -> Fake {
         )
         .route("/repos/{o}/{r}/issues/{n}/assignees", post(post_assignees))
         .route("/repos/{o}/{r}/pulls", get(list_pulls).post(create_pull))
-        .route("/repos/{o}/{r}/pulls/{n}", get(get_pull))
+        .route("/repos/{o}/{r}/pulls/{n}", get(get_pull).patch(patch_pull))
         .route(
             "/repos/{o}/{r}/pulls/{n}/requested_reviewers",
             post(request_reviewers),

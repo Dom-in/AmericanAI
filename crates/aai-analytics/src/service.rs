@@ -16,8 +16,9 @@ use crate::resources::usage::{
 };
 use crate::resources::{self, AccountResources, ModelQuality, SwitchSummary};
 use crate::stats::Distribution;
+use crate::task_cost::{self, TaskHistory, TaskSpend};
 use crate::workforce::{self, WorkforceGroup, WorkforceRow};
-use aai_core::id::{AccountId, CompanyId, ProjectId};
+use aai_core::id::{AccountId, CompanyId, ProjectId, TaskId};
 use aai_storage::Db;
 use chrono::{DateTime, Utc};
 use sqlx::SqlitePool;
@@ -67,6 +68,23 @@ impl AnalyticsService {
         range: &TimeRange,
     ) -> AnalyticsResult<Overview> {
         overview::overview(self.pool(), company, range, self.now()).await
+    }
+
+    // ---- Task cost --------------------------------------------------------
+
+    /// Everything one task's model requests recorded, cache tokens included.
+    pub async fn task_spend(&self, task: TaskId) -> AnalyticsResult<TaskSpend> {
+        task_cost::task_spend(self.pool(), task).await
+    }
+
+    /// What the newest `limit` finished tasks of the same company and
+    /// category used, one sample per task; `None` when there is none.
+    pub async fn similar_task_usage(
+        &self,
+        task: TaskId,
+        limit: u32,
+    ) -> AnalyticsResult<Option<TaskHistory>> {
+        task_cost::similar_tasks(self.pool(), task, limit).await
     }
 
     // ---- AI resources ---------------------------------------------------

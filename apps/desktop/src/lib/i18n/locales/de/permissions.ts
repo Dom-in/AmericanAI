@@ -49,4 +49,13 @@ export default {
   "refused.grant_permissions": "Ein KI-Mitarbeiter, der sich selbst oder anderen Berechtigungen oder Freigaben erteilt",
   "refused.export_credentials": "Gespeicherte Passwörter und Zugangsdaten lesen oder exportieren",
   "refused.dynamic_code": "Verschlüsselte, aus Zeichenketten zusammengesetzte oder Invoke-Expression-Befehle ausführen, die sich nicht prüfen lassen",
+  standingNowForbidden: "In diesem Unternehmen verboten.",
+  standingNowAllowed: "In diesem Unternehmen erlaubt (Standard).",
+  standingLoadFailed: "Die aktuelle Einstellung konnte nicht gelesen werden",
+  allowForRun: "Für diesen Lauf erlauben",
+  alwaysAllow: "Immer erlauben",
+  grantNote: "Keine Freigabe deckte das ab: {note}",
+  grantNotOffered: "Nur eine einmalige Freigabe ist möglich: {reason}",
+  grantMade: "Erlaubt und für `{tool}` gemerkt",
+  grantNotMade: "Über die Aktion wurde entschieden, aber es wurde keine Freigabe angelegt",
 };

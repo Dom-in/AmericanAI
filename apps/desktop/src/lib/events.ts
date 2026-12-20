@@ -48,6 +48,7 @@ export const queryKeys = {
   taskBoard: (companyId: string) => ["tasks", "board", companyId] as const,
   taskDetail: (id: string) => ["tasks", "detail", id] as const,
   taskProposals: (companyId: string) => ["tasks", "proposals", companyId] as const,
+  taskOverlaps: (companyId: string) => ["tasks", "overlaps", companyId] as const,
   // Projects are made of tasks: they live under the tasks prefix, so every task change refreshes them.
   projectList: (companyId: string) => ["tasks", "projects", companyId] as const,
   projectDetail: (id: string) => ["tasks", "project", id] as const,
@@ -68,6 +69,8 @@ export const queryKeys = {
   approvalsDecided: (companyId: string | null) => ["approvals", "decided", companyId] as const,
   reviews: ["reviews"] as const,
   reviewsPending: (companyId: string | null) => ["reviews", "pending", companyId] as const,
+  // The review inbox lists held calls and handed-in work: anything that refreshes approvals refreshes "reviews" too.
+  reviewInbox: (companyId: string | null) => ["reviews", "inbox", companyId] as const,
   notifications: ["notifications"] as const,
   notificationList: ["notifications", "list"] as const,
   notificationCount: ["notifications", "count"] as const,
@@ -140,6 +143,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   // Also carries "work ended" and approval decisions (payload `change`).
   task_updated: [...TASK_CHANGE, K.approvals],
   task_commented: [K.tasks],
+  // A task bounced too often is blocked and handed to the owner.
+  task_delegation_capped: TASK_CHANGE,
   milestone_created: [K.tasks],
   milestone_reached: [K.tasks],
   agent_started: RUN_CHANGE,
@@ -154,6 +159,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   agent_handover: RUN_CHANGE,
   agent_model_switched: RUN_CHANGE,
   agent_recovered: RUN_CHANGE,
+  // The loop breaker warns first, then parks the run as blocked.
+  agent_loop_detected: RUN_CHANGE,
   account_connected: [K.accounts, K.localProbes],
   account_updated: [K.accounts, K.models, K.localProbes],
   // Removing an account cascades to its models.
@@ -207,7 +214,10 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
  * no screens for (kinds from a newer backend) only refresh the feed.
  */
 export function invalidationsFor(event: Pick<AppEvent, "kind">): QueryKeyPrefix[] {
-  return [K.activity, K.system, ...(BY_KIND[event.kind as EventKind] ?? []), ...(resourceEvent(event.kind) ? [K.resources] : [])];
+  const byKind = BY_KIND[event.kind as EventKind] ?? [];
+  // The review inbox (under "reviews") also lists held tool calls.
+  const inbox = byKind.includes(K.approvals) && !byKind.includes(K.reviews) ? [K.reviews] : [];
+  return [K.activity, K.system, ...byKind, ...inbox, ...(resourceEvent(event.kind) ? [K.resources] : [])];
 }
 
 /** Events that change what AI Resources shows: accounts, models, usage, runs (who uses what) and settings (the fallback order). */

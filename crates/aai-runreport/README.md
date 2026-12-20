@@ -1,8 +1,11 @@
 # aai-runreport
 
 A model-free, fact-based report of what one run actually did, built only from
-what was recorded. Status: **built and tested, not wired** (nothing calls it
-yet).
+what was recorded. Status: **wired (v0.1.1)**: when a run on a task completes or fails,
+`aai-app/src/run_report_hooks.rs` (`RunReportHooks`) attaches its checks as
+evidence, a completion report (if the task has none) and a "Run report"
+deliverable (`kind: run_report`, `location: run:<id>`); the `run_report`
+command builds it on demand.
 
 ```rust
 let report = aai_runreport::build(&db, run_id).await?;   // RunReport (serde)

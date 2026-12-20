@@ -8,6 +8,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+mod refs;
+
 /// Who a commit is attributed to. Each AI employee commits under its own name
 /// with a no-reply style address, so history shows which employee did what.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

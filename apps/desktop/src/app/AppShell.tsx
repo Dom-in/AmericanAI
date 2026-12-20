@@ -4,6 +4,8 @@ import { Outlet, useNavigate } from "react-router";
 import { Announcer } from "@/components/Announcer";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Toasts } from "@/components/Toasts";
+import { PrereqPopup } from "@/features/prereq-popup/PrereqPopup";
+import { prereqApi } from "@/lib/api-prereqs";
 import { Button } from "@/components/ui";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { useEmergencyStop, usePreferenceState, useSetEmergencyStop } from "@/lib/queries";
@@ -12,6 +14,7 @@ import { AuditBanner } from "./AuditBanner";
 import { CommandPalette } from "./CommandPalette";
 import { useIdleLock } from "./idle";
 import { useRouteFocus } from "./routeFocus";
+import { useNotifyFocus } from "@/lib/notifyFocus";
 import { useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
@@ -37,6 +40,7 @@ export function AppShell() {
   const [confirmResume, setConfirmResume] = useState(false);
   useIdleLock();
   useRouteFocus("main");
+  useNotifyFocus();
 
   const engaged = stop.data?.engaged ?? false;
   const toggleSidebar = useCallback(() => update({ nav_collapsed: !preferences.nav_collapsed }), [update, preferences.nav_collapsed]);
@@ -108,6 +112,7 @@ export function AppShell() {
         <p>{t("app.releaseStopBody")}</p>
       </ConfirmDialog>
       <Toasts />
+      <PrereqPopup api={prereqApi} onError={(e) => console.warn("prereq popup", e)} />
       <Announcer />
     </div>
   );

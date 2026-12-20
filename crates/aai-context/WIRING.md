@@ -3,7 +3,31 @@
 `aai-context` is a domain crate of pure functions over the gateway's neutral
 types. It makes no provider, model or storage calls. This note is for the
 owners of `aai-runtime` (which builds each request) and `aai-gateway` (which
-encodes it). Nothing here has been wired yet.
+encodes it).
+
+## Status (v0.1.1)
+
+Wired: `aai-runtime` has a `RequestShaper` hook (`Engine::with_shaper`);
+`aai-app` implements it in `src/context_shaping.rs` (policy from the
+`context.policy` setting): cargo/git output filters (`cmdout`,
+`policy.filter_commands`) before output truncation + `tools_fetch_output`,
+compaction with `DigestSummariser`, repeat-result notes through
+`ReadTracker`, `select_tools` + `tools_more`, `plan_cache`, and output caps
+(`step_caps`: a request that offers tools gets at least the `ToolStep` cap,
+8192, so tool-call arguments are not cut; an explicit `max_tokens` wins).
+The runtime sends the progress notes as one trailing user message
+(`aai_runtime::trailing_progress`), not in the system prompt, so the system
+prompt and history stay a stable cache prefix; the shaper puts cache marks
+before that message. A reply that stops at `max_tokens` with tool calls has
+none of them run (they get an error result asking for the call again). The
+gateway owns `CacheCapability` / `BreakpointAt` (re-exported here), takes
+`ChatRequest::cache_breakpoints`, encodes Anthropic `cache_control` and
+Bedrock Converse `cachePoint` (documented models only), and reports
+`Usage::cache_read_tokens` / `cache_write_tokens` (stored in `model_usage`,
+migration 0059). Not wired yet: real model output limits in the runtime
+(caps use the policy table and the context window only), thinking budgets
+(no gateway parameter), a cheap-model summariser, and the savings report
+(step 8).
 
 ## Where the policy comes from
 
@@ -33,7 +57,10 @@ In this order, each guarded by its policy flag:
 3. **Tool outputs** (`policy.truncate_outputs`). When a tool result is
    recorded, keep the full content in the run store as today, and put
    `truncate_output(tool_name, call_id, &content, &policy.output_limits).text`
-   in the message. Add a runtime tool `tools_fetch_output` (`FETCH_TOOL_NAME`,
+   in the message (with `policy.filter_commands`,
+   `shape_tool_output(tool_name, &args, call_id, &content, &limits).text`,
+   which first filters cargo/git output; its note points the model at the
+   unfiltered output, offset 0). Add a runtime tool `tools_fetch_output` (`FETCH_TOOL_NAME`,
    arguments `id`, `offset`, optional `max_bytes`) that loads the stored
    output and returns `fetch_slice(&id, &stored, offset, max_bytes).text`. That
    text is already fenced as untrusted data with a paging note after the

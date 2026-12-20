@@ -6,6 +6,19 @@ the position" hook. Nothing outside `crates/aai-router` (and migration
 `0035_router_fallback.sql`) was changed. This note lists what the other
 crates must call. Module docs: `crates/aai-router/src/fallback/mod.rs`.
 
+## Status (v0.1.1)
+
+Wired in `aai-app/src/run_hooks/models.rs` (`GuardedModels`, the engine's
+`ModelClient`): steps 1 to 4 below. The employee id reaches `select` through
+the run's model policy (`run_context.employee_id`, stamped by
+`ContextDirectory`); runs started before that use `RoutedModels`. Chain
+precedence: the employee's own order, then `router.default_fallback_chain`,
+then the workforce's `routing.fallback_order` (AI Resources saves both).
+`Stop` from the step rules (a kind the step may not move on from) makes the
+next choice for that employee wait instead of taking the next option. Not
+wired: `with_candidate_filter` (aai-staffing) and `with_cost_catalog`
+(aai-models).
+
 ## What already works without wiring
 
 - `Router::chat` / `chat_stream` (app chat, assistant): failures count against

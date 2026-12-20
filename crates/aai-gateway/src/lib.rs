@@ -10,6 +10,7 @@
 //! to use, and falling back between them, is the job of the `aai-router` crate.
 
 pub mod accounts;
+pub mod cache;
 pub mod catalog;
 pub mod error;
 pub mod gateway;
@@ -24,6 +25,7 @@ pub mod types;
 pub mod usage;
 
 pub use accounts::{AccountHealth, AuthMethod, HealthStatus, ProviderAccount};
+pub use cache::{BreakpointAt, CacheCapability, anthropic_min_cache_tokens, cache_capability};
 pub use catalog::{
     ChatFeatures, Discovery, Endpoint, KeyTest, Protocol, ProviderDescriptor, ProviderKind, Region,
 };
@@ -31,7 +33,7 @@ pub use error::{FailureClass, ProviderError};
 pub use gateway::{
     AccountPatch, ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, DiscoveryReport,
     Gateway, GatewayError, KEY_NEEDED_FOR_NEW_SERVER, NewAccount, PAID_TEST_NEEDS_CONSENT,
-    TestBilling,
+    ProbeRefusal, TestBilling, probe_allowed,
 };
 pub use provider::{EventStream, ModelProvider, ProviderResult};
 pub use providers::{MockProvider, MockStep};

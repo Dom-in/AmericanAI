@@ -16,12 +16,14 @@
 mod engine;
 mod gate;
 mod health;
+mod hooks;
 mod scheduler;
 mod trigger;
 mod webhook;
 mod workflows;
 
 pub use engine::{PendingApproval, RecoveryReport, RunDetail, VerificationDecision};
+pub use hooks::STARTED_BY_AUTOMATION;
 pub use scheduler::{TickReport, UpcomingRun};
 pub use trigger::{EventDispatch, Signal, SkipReason, TriggerOutcome};
 

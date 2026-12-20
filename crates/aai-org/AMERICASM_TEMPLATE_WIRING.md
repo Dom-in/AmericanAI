@@ -1,5 +1,13 @@
 # AmericasM dev team template: wiring
 
+Status (v0.1.1): wired in `aai-app/src/repos/template.rs`, except the check
+plan (point 1, second bullet: aai-projectkit is another area).
+`company_create_from_template` calls `AppCore::apply_template_extras` (skills
+for the named roles, repository defaults for a matching connected
+repository), and `git_connect_repository` clones `dev` and applies the
+defaults (`selected_for_agents`, work branch `dev`, new branch per change,
+pattern `ai/{employee}/{task-slug}`) when the repository is `Vonsek/AmericasM`.
+
 The template `americasm_dev` (`src/templates/americasm_dev.rs`) is registered in
 `templates::all()`, so `create_company_from_template("americasm_dev", ..)`, the
 `company_templates` command and the company wizard pick it up with no further

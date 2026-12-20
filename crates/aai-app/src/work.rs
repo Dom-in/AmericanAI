@@ -105,6 +105,12 @@ struct Inner {
     recovery: Option<RecoveryReport>,
     /// Account state at the last automatic retry of waiting runs.
     last_resource_fingerprint: Option<String>,
+    /// Work held at pick-up by an owner pause, until it starts.
+    held: HashMap<TaskId, crate::safety::HeldWork>,
+    /// When each employee's last worker ended, for the wake cooldown.
+    last_ended: HashMap<EmployeeId, DateTime<Utc>>,
+    /// When each employee's wake timer last fired.
+    timer_wakes: HashMap<EmployeeId, DateTime<Utc>>,
 }
 
 /// Shared, in-memory state of the work layer. Never held across an await.
@@ -112,12 +118,56 @@ struct Inner {
 pub(crate) struct WorkState {
     inner: Arc<Mutex<Inner>>,
     mock: Arc<Mutex<Option<MockProvider>>>,
+    /// Overlaps between parallel tasks (see `overlap`).
+    pub(crate) overlap: crate::overlap::OverlapState,
 }
 
 impl WorkState {
     fn lock(&self) -> MutexGuard<'_, Inner> {
         // The maps hold no invariant a panicking holder could break.
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Record held work. True the first time it is held for this reason.
+    pub(crate) fn note_held(&self, held: crate::safety::HeldWork) -> bool {
+        let mut inner = self.lock();
+        match inner.held.get(&held.task_id) {
+            Some(h) if h.reason == held.reason => false,
+            _ => {
+                inner.held.insert(held.task_id, held);
+                true
+            }
+        }
+    }
+
+    pub(crate) fn release_held(&self, task: TaskId) {
+        self.lock().held.remove(&task);
+    }
+
+    pub(crate) fn held(&self, company: Option<CompanyId>) -> Vec<crate::safety::HeldWork> {
+        let mut out: Vec<_> = self
+            .lock()
+            .held
+            .values()
+            .filter(|h| company.is_none_or(|c| h.company_id == c))
+            .cloned()
+            .collect();
+        out.sort_by_key(|h| h.since);
+        out
+    }
+
+    /// When the employee's last worker ended, if one ended since startup.
+    pub(crate) fn last_ended(&self, employee: EmployeeId) -> Option<DateTime<Utc>> {
+        self.lock().last_ended.get(&employee).copied()
+    }
+
+    /// When the employee's wake timer last fired, if it has since startup.
+    pub(crate) fn last_timer_wake(&self, employee: EmployeeId) -> Option<DateTime<Utc>> {
+        self.lock().timer_wakes.get(&employee).copied()
+    }
+
+    pub(crate) fn note_timer_wake(&self, employee: EmployeeId, at: DateTime<Utc>) {
+        self.lock().timer_wakes.insert(employee, at);
     }
 
     /// The engine's pause switch: the global emergency stop, or an owner's stop of this run.
@@ -144,7 +194,10 @@ struct WorkerGuard {
 
 impl Drop for WorkerGuard {
     fn drop(&mut self) {
-        self.state.lock().running.remove(&self.task);
+        let mut inner = self.state.lock();
+        if let Some(e) = inner.running.remove(&self.task).and_then(|w| w.employee_id) {
+            inner.last_ended.insert(e, aai_core::now());
+        }
     }
 }
 
@@ -186,6 +239,7 @@ pub fn mock_script_from_json(json_text: &str) -> CoreResult<Vec<MockStep>> {
                 usage: Usage {
                     input_tokens: Some(1),
                     output_tokens: Some(1),
+                    ..Default::default()
                 },
             }),
         })
@@ -199,8 +253,12 @@ impl AppCore {
     ///
     /// Returns once the worker is registered. Refused while the emergency stop
     /// is engaged, when the task already has a worker, when its assignee is
-    /// already working on something else, and when the company is at its
-    /// concurrent-work limit.
+    /// working on as many tasks as their wake rules allow (one by default) or
+    /// held by an owner pause (see
+    /// [`crate::safety::pauses`]), when the company is at its
+    /// concurrent-work limit, and when the company runs overlapping tasks
+    /// one after the other and this one shares files with work under way
+    /// (it is started again when that work ends; see [`crate::overlap`]).
     pub async fn start_task_work(&self, task_id: TaskId) -> CoreResult<ActiveWork> {
         self.ensure_running()?;
         let task = self.tasks.get_task(task_id).await?;
@@ -223,7 +281,15 @@ impl AppCore {
             .await?
             .policy
             .max_concurrent_working as usize;
+        let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
+        self.hold_if_paused(&task, assignee).await?;
         self.apply_scripted_mock().await;
+        // Predicted before the gate (it may index the workspace); decided
+        // and leased under it, so two starts cannot both miss each other.
+        let footprint = self.predict_footprint(&task).await;
+        let overlap_gate = self.work.overlap.gate.clone();
+        let _gate = overlap_gate.lock().await;
+        self.admit_overlap(&task, &footprint).await?;
 
         let work = ActiveWork {
             task_id,
@@ -241,15 +307,23 @@ impl AppCore {
                     task.title
                 )));
             }
-            if let Some(other) = inner
+            let mine: Vec<&ActiveWork> = inner
                 .running
                 .values()
-                .find(|w| w.employee_id == Some(assignee))
-            {
-                return Err(CoreError::Conflict(format!(
-                    "the assignee is already working on \"{}\"; an employee works on one task at a time",
-                    other.task_title
-                )));
+                .filter(|w| w.employee_id == Some(assignee))
+                .collect();
+            if mine.len() >= at_once {
+                return Err(CoreError::Conflict(if at_once == 1 {
+                    format!(
+                        "the assignee is already working on \"{}\"; an employee works on one task at a time",
+                        mine[0].task_title
+                    )
+                } else {
+                    format!(
+                        "the assignee is already working on {} tasks, the most their wake rules allow at once",
+                        mine.len()
+                    )
+                }));
             }
             let in_company = inner
                 .running
@@ -264,8 +338,10 @@ impl AppCore {
             inner.errors.remove(&task_id);
             inner.running.insert(task_id, work.clone());
         }
+        self.lease_started(&task, &footprint).await;
         let core = self.clone();
         tokio::spawn(async move { core.drive(task_id).await });
+        self.spawn_lease_renewal(task_id);
         Ok(work)
     }
 
@@ -276,6 +352,12 @@ impl AppCore {
             task: task_id,
         };
         let ended = self.dispatcher.work_on(task_id).await;
+        // A run that is over, or could not be driven, gives up its leases; one
+        // left waiting (approval, a model, a pause) keeps them until they lapse.
+        let release_leases = match &ended {
+            Ok(o) => o.run.status.is_terminal(),
+            Err(_) => true,
+        };
         let stop_requested = match &ended {
             Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
             Err(_) => false,
@@ -336,6 +418,7 @@ impl AppCore {
                 ));
             }
         }
+        self.overlap_work_ended(task_id, release_leases).await;
     }
 
     /// Continue a run held for approval once its held call has been decided.
@@ -351,7 +434,7 @@ impl AppCore {
             let Some(task) = run.task_id else {
                 return (false, Some("the run is not attached to a task".into()));
             };
-            match self.engine.approval_decided(run).await {
+            match self.dispatcher.approval_decided(run).await {
                 Ok(true) => {}
                 Ok(false) => {
                     return (
@@ -602,6 +685,8 @@ impl AppCore {
     /// interrupted runs unless the emergency stop is engaged.
     pub async fn recover_interrupted_work(&self) -> CoreResult<RecoveryReport> {
         let mut report = RecoveryReport::default();
+        // Leases of runs that were working when the application stopped.
+        self.clear_stale_leases().await?;
         for company in self.org.list_companies().await? {
             report.readiness_changes += self.tasks.refresh_readiness(company.id).await?.len();
         }
@@ -629,7 +714,7 @@ impl AppCore {
         // Runs held for approval stay waiting, except those whose call was
         // decided before the restart but not yet handed to the run.
         for run in self.engine.waiting_for_approval().await? {
-            if !self.engine.approval_decided(&run).await? {
+            if !self.dispatcher.approval_decided(&run).await? {
                 continue;
             }
             let (resumed, why) = if self.is_stopped() {
@@ -739,7 +824,8 @@ impl AppCore {
             .decide(actor, id, Verdict::Approve, note.as_deref())
             .await?;
         let result = match self.approved_context(&approved).await {
-            Ok(ctx) => self.tools.invoke_approved(&ctx, id).await,
+            // Undo snapshots of the files it changes first (undo_hooks).
+            Ok(ctx) => self.invoke_approved_guarded(&ctx, &approved).await?,
             Err(e) => {
                 // Approved but not runnable (employee gone, workspace missing): say so.
                 let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
@@ -853,7 +939,13 @@ impl AppCore {
             Verdict::Deny => self.tools.approvals().reject(id, &decided_by, note).await,
         };
         match applied {
-            Ok(request) => Ok((request, decided_by)),
+            Ok(request) => {
+                // Repeated identical approvals can lead to a suggested grant.
+                if verdict == Verdict::Approve {
+                    self.note_one_time_approval(&decision, id).await;
+                }
+                Ok((request, decided_by))
+            }
             Err(e) => {
                 if let Err(audit) = self
                     .security
@@ -880,12 +972,18 @@ impl AppCore {
             .with_permissions(permissions_for(&org_tools))
             .with_policy(policy)
             .with_emergency_stop(self.emergency_stop.clone())
-            .with_cancel(self.cancellation.app_token());
+            .with_cancel(self.cancellation.app_token())
+            .with_grants(self.grant_check.clone());
         if let Some(t) = request.task_id {
             ctx = ctx.with_task(t);
         }
         if let Some(c) = request.company_id {
             ctx = ctx.with_company(c);
+        }
+        // The run's package network limit still applies; the gatekeeper adds
+        // only the hosts this approved call names.
+        if let Some(scope) = self.network_scopes.get(request.run_id) {
+            ctx = ctx.with_network_scope(scope);
         }
         Ok(ctx)
     }

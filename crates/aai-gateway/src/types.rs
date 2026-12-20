@@ -115,6 +115,10 @@ pub struct ChatRequest {
     pub temperature: Option<f32>,
     /// Request JSON output conforming to this schema, where supported.
     pub json_schema: Option<serde_json::Value>,
+    /// Where to mark prompt-cache breakpoints, for providers that take
+    /// explicit marks (Anthropic). Empty: no marks. Ignored elsewhere.
+    #[serde(default)]
+    pub cache_breakpoints: Vec<crate::cache::BreakpointAt>,
 }
 
 impl ChatRequest {
@@ -160,8 +164,40 @@ pub enum StopReason {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Usage {
     /// Token counts as reported by the provider. `None` when not reported.
+    /// `input_tokens` is the whole prompt, cached parts included (providers
+    /// that report only the uncached remainder are summed up by the adapter).
     pub input_tokens: Option<u32>,
     pub output_tokens: Option<u32>,
+    /// Part of `input_tokens` served from the provider's prompt cache.
+    /// `None` when the provider did not report it (never "0 for unknown").
+    #[serde(default)]
+    pub cache_read_tokens: Option<u32>,
+    /// Part of `input_tokens` written to the provider's prompt cache.
+    #[serde(default)]
+    pub cache_write_tokens: Option<u32>,
+}
+
+impl Usage {
+    /// Usage from a provider that reports the uncached input separately from
+    /// cache reads and writes (Anthropic, Bedrock Converse): `input_tokens`
+    /// becomes the sum of the reported parts.
+    pub fn from_split(
+        uncached_input: Option<u32>,
+        cache_read: Option<u32>,
+        cache_write: Option<u32>,
+        output: Option<u32>,
+    ) -> Self {
+        let input = uncached_input.map(|i| {
+            i.saturating_add(cache_read.unwrap_or(0))
+                .saturating_add(cache_write.unwrap_or(0))
+        });
+        Self {
+            input_tokens: input,
+            output_tokens: output,
+            cache_read_tokens: cache_read,
+            cache_write_tokens: cache_write,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -352,14 +388,16 @@ mod tests {
         assert_eq!(
             p.cost(Usage {
                 input_tokens: Some(1_000_000),
-                output_tokens: Some(0)
+                output_tokens: Some(0),
+                ..Default::default()
             }),
             Some(3.0)
         );
         assert_eq!(
             p.cost(Usage {
                 input_tokens: Some(10),
-                output_tokens: None
+                output_tokens: None,
+                ..Default::default()
             }),
             None
         );

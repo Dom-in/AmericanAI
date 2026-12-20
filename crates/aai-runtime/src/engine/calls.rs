@@ -64,6 +64,24 @@ impl Engine {
             return Ok(Settled::Stop);
         }
 
+        if self
+            .shaper
+            .runtime_tools(run)
+            .iter()
+            .any(|t| t.name == name)
+        {
+            // Read-only helpers answered from the run's own record.
+            let transcript = self.store.messages(run.id).await?;
+            let (text, is_error) = match self.shaper.answer(run, &transcript, name, args) {
+                Some(text) => (text, false),
+                None => (format!("{name} is not available for this run."), true),
+            };
+            self.store
+                .append_message(run.id, &Message::tool_result(call_id, text, is_error))
+                .await?;
+            return Ok(Settled::Continue);
+        }
+
         let effect = self.tools.effect(name);
         let record = ToolExecution {
             run_id: run.id,
@@ -137,6 +155,9 @@ impl Engine {
             run.state.last_completed_action = Some(format!("{name}({})", short(&args.to_string())));
         }
         self.store.save(run).await?;
+        if self.check_repeat(run, name, args, &output).await? {
+            return Ok(Settled::Stop);
+        }
         Ok(if output.cancelled {
             Settled::Cancelled
         } else {

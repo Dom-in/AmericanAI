@@ -11,13 +11,20 @@ mod bridge_backend;
 mod bridge_models;
 mod bridge_stop;
 mod bridge_work;
+mod budget_models;
+mod cancel;
 mod company_git;
 mod dispatch;
+mod external;
 mod learning;
 mod mcp_tools;
 mod models;
+mod net_scopes;
 mod org;
 mod pause;
+mod plan_gate;
+mod project_notes;
+mod run_context;
 mod skill_tools;
 mod tools;
 mod toolset;
@@ -38,8 +45,12 @@ pub use bridge_work::{
     Offload, OffloadState, REMOTE_TASK_KIND, REMOTE_WORK_EMPLOYEE, RemoteEmployee,
     RemoteTaskExecutor, RemoteTaskPayload, RemoteWork, RemoteWorkConfig,
 };
+pub use budget_models::{BUDGET_BLOCKED, BUDGET_CHECK_FAILED, BudgetedModels, CHECK_RETRY};
 pub use company_git::{CompanyGit, WORKTREES_DIR};
-pub use dispatch::{Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile};
+pub use dispatch::{
+    Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
+};
+pub use external::{ExternalOutcome, ExternalWork};
 pub use learning::{
     LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,
     LessonRecorder, ReviewOutcome, ReviewPeriodStats, ReviewStats, SkipReason, StatsPeriod,
@@ -53,11 +64,21 @@ pub use models::{
     AgentModelPolicy, DEFAULT_FALLBACK_ORDER_KEY, FallbackEntry, RetryConfig, RoutedModels,
     default_fallback_order, set_default_fallback_order,
 };
+pub use net_scopes::RunNetworkScopes;
 pub use org::{OrgStaff, model_policy};
 pub use pause::{
-    ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, describe as describe_pause,
-    parked_by_pause,
+    ORG_PAUSE_PREFIX, PauseBoard, PauseCheck, PauseHold, check_and_record as check_pause,
+    describe as describe_pause, parked_by_pause,
 };
+pub use plan_gate::{
+    PLAN_FIRST_BEGIN, PLAN_FIRST_END, PLAN_SUBMIT, PlanFirst, PlanFirstMode, PlanGate, PlanScope,
+    PlanStore, PlanSubmitTool, TaskPlanRecord, plan_required, render_plan,
+};
+pub use project_notes::{
+    ProjectNotesPreparer, ProjectNotesStore, RunCheckout, RunCheckouts, RunProjectNotes,
+    TaskWorktrees, strip_project_notes, with_project_notes,
+};
+pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{
     IncludedSkill, RefusedSkill, SKILLS_BEGIN, SKILLS_END, SkillContext, SkillContextConfig,
     SkillPreparer, skill_grants, strip_skills, with_skills,

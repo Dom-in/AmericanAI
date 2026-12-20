@@ -86,6 +86,8 @@ impl Gateway {
             ctx: ctx.clone(),
             input_tokens: None,
             output_tokens: None,
+            cache_read_tokens: None,
+            cache_write_tokens: None,
             cost_usd: None,
             latency_ms,
             success: outcome.is_ok(),
@@ -96,6 +98,8 @@ impl Gateway {
             Ok(usage) => {
                 rec.input_tokens = usage.input_tokens;
                 rec.output_tokens = usage.output_tokens;
+                rec.cache_read_tokens = usage.cache_read_tokens;
+                rec.cache_write_tokens = usage.cache_write_tokens;
                 let pricing = self
                     .inner
                     .models
@@ -120,6 +124,7 @@ impl Gateway {
             format!("{} request to {} via \"{}\"", if rec.success { "Completed" } else { "Failed" }, model, a.display_name),
             json!({"account_id": a.id, "model": model, "success": rec.success, "latency_ms": latency_ms,
                    "input_tokens": rec.input_tokens, "output_tokens": rec.output_tokens, "cost_usd": rec.cost_usd,
+                   "cache_read_tokens": rec.cache_read_tokens, "cache_write_tokens": rec.cache_write_tokens,
                    "error_kind": rec.error_kind, "employee_id": ctx.employee_id, "task_id": ctx.task_id}),
         ));
         Ok(())

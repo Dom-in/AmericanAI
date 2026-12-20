@@ -1,16 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RunTranscript } from "./RunTranscript";
+import { SaveAsSkillButton } from "./SaveAsSkillButton";
 import { ArrowLeft, RotateCw, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AgentStatusMark, RunRow } from "@/components/work";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
-import { AGENT_STATUSES, api, type ContentPart, type RunDetail, type RunSummary } from "@/lib/api";
+import { AGENT_STATUSES, api, type RunDetail, type RunSummary } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatClock, formatDateTime, formatRelative, formatTokens, humanize } from "@/lib/format";
 import { useAgentRuns, useEmergencyStop, useRun } from "@/lib/queries";
 import { toast } from "@/lib/toast";
-import { AGENT_STATUS, handoverReasonText, prettyArguments, runFinished } from "@/lib/work";
+import { AGENT_STATUS, handoverReasonText, runFinished } from "@/lib/work";
 import { t } from "@/lib/i18n";
+import { ProjectNotesPanel } from "@/features/project-notes/ProjectNotesPanel";
 
 export function AgentsPage() {
   const client = useQueryClient();
@@ -132,10 +135,13 @@ export function RunPage() {
       title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runs.runFallback") }) : t("runs.run")}
       description={d ? t("runs.started", { time: formatDateTime(d.run.created_at) }) : undefined}
       actions={
-        <Link to="/agents" className="btn btn-ghost">
-          <ArrowLeft size={14} aria-hidden />
-          <span>{t("runs.allRuns")}</span>
-        </Link>
+        <>
+          {d && d.run.status === "completed" && d.run.task_id && <SaveAsSkillButton runId={d.run.id} />}
+          <Link to="/agents" className="btn btn-ghost">
+            <ArrowLeft size={14} aria-hidden />
+            <span>{t("runs.allRuns")}</span>
+          </Link>
+        </>
       }
     >
       {run.error && <ErrorState error={run.error} title={t("runs.runLoadFailed")} onRetry={() => void run.refetch()} />}
@@ -165,29 +171,6 @@ function NoteList({ title, items }: { title: string; items: string[] }) {
       </dd>
     </>
   );
-}
-
-function PartView({ part }: { part: ContentPart }) {
-  switch (part.type) {
-    case "text":
-      return <p className="prose selectable">{part.text}</p>;
-    case "tool_call":
-      return (
-        <div className="transcript-tool">
-          <span className="faint">{t("runs.calls")}</span> <span className="mono">{part.name}</span>
-          <pre className="code-plain selectable">{prettyArguments(part.arguments)}</pre>
-        </div>
-      );
-    case "tool_result":
-      return (
-        <div className="transcript-tool">
-          <span className={part.is_error ? "tone-danger" : "faint"}>{part.is_error ? t("runs.toolError") : t("runs.toolResult")}</span>
-          <pre className="code-plain selectable">{part.content}</pre>
-        </div>
-      );
-    case "image":
-      return <p className="muted">{t("runs.image", { type: part.media_type })}</p>;
-  }
 }
 
 function RunBody({ detail }: { detail: RunDetail }) {
@@ -268,6 +251,8 @@ function RunBody({ detail }: { detail: RunDetail }) {
         )}
       </Panel>
 
+      <ProjectNotesPanel notes={detail.project_notes} />
+
       {detail.handovers.length > 0 && (
         <Panel title={t("runs.handovers")} flush>
           <ul className="fact-list">
@@ -319,22 +304,7 @@ function RunBody({ detail }: { detail: RunDetail }) {
         )}
       </Panel>
 
-      <Panel title={t("runs.transcript")}>
-        {detail.transcript.length === 0 ? (
-          <p className="muted">{t("runs.noMessages")}</p>
-        ) : (
-          <ol className="transcript">
-            {detail.transcript.map((m, i) => (
-              <li key={i} className={`transcript-${m.role}`}>
-                <div className="transcript-role">{m.role === "user" ? t("runs.givenToEmployee") : m.role === "assistant" ? r.employee_name : t("runs.tool")}</div>
-                {m.content.map((part, j) => (
-                  <PartView key={j} part={part} />
-                ))}
-              </li>
-            ))}
-          </ol>
-        )}
-      </Panel>
+      <RunTranscript detail={detail} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
 import { CompanyPausePanel, CompanyPausedMark } from "@/features/pauses/CompanyPausePanel";
+import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ListChecks, Pencil, ShieldCheck, Users } from "lucide-react";
 import { Link } from "react-router";
@@ -11,6 +12,7 @@ import { formatInt, formatUsd } from "@/lib/format";
 import { useCompanyOverview } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { BossProposalsPanel } from "./BossProposalsPanel";
 import { TaskBriefRow } from "./TaskBriefRow";
 
 export function CompanyOverviewPanel({ company, onEdit }: { company: Company; onEdit: () => void }) {
@@ -126,7 +128,12 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
         </>
       )}
 
+      <BossProposalsPanel companyId={company.id} />
       <CompanyPausePanel company={company} />
+
+      <Panel title={tt("planFirst.title")}>
+        <PlanFirstSetting scope={{ scope: "company", id: company.id }} />
+      </Panel>
     </div>
   );
 }

@@ -169,6 +169,8 @@ pub struct PackageDiff {
 
 impl PackageDiff {
     /// Whether the new version asks for anything the installed one did not.
+    /// Network hosts a skill names are part of the package's requested
+    /// permissions (see `metadata.network-hosts`), so this covers them too.
     pub fn widens_permissions(&self) -> bool {
         !self.permissions_added.is_empty()
     }

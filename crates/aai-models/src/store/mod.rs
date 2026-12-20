@@ -7,12 +7,14 @@
 
 mod listing;
 mod manual;
+mod probes;
 mod row;
 mod settings;
 mod sync;
 
 pub use listing::{ListingStatus, MAX_LISTING_ROWS, ScopeListingStatus};
 pub use manual::{ManualModel, ManualPatch};
+pub use probes::{KEEP_PER_MODEL, ProbeReport};
 pub use settings::{PriceInput, SettingsPatch, TierInput};
 pub use sync::{SkippedModel, SyncOutcome, SyncReport};
 

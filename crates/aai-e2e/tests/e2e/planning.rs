@@ -24,6 +24,7 @@ fn tool_call(tool: &str, arguments: Value) -> MockStep {
         usage: Usage {
             input_tokens: Some(10),
             output_tokens: Some(10),
+            ..Default::default()
         },
     })
 }

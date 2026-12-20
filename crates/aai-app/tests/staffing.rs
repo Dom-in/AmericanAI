@@ -1,0 +1,232 @@
+//! Staffing connected to the app: the pool comes from the gateway, chains
+//! are checked against it, the wizard creates a company with its boss, and
+//! a boss's set-up for a hire waits for the owner.
+
+use aai_app::AppCore;
+use aai_app::staffing::{BossChoice, CompanyBasics, CreateCompanyRequest};
+use aai_core::id::AccountId;
+use aai_gateway::{Capabilities, ModelOverrides, NewAccount, ProviderKind, Support};
+use aai_org::{NewEmployee, RoleKind};
+use aai_security::Actor;
+use aai_staffing::{
+    BossAssignment, BossSetupMode, Chain, ChainStep, ConnectionStatus, FailureCondition, ModelKey,
+    Position, ProposalStatus, Tier, TryStep, TryTarget,
+};
+
+async fn owner(core: &AppCore) -> Actor {
+    let authority = core.security.take_session_authority().unwrap();
+    if authority.needs_bootstrap().await.unwrap() {
+        authority.bootstrap_owner("Owner", None).await.unwrap();
+    }
+    authority.start_unlocked_session().await.unwrap().0.actor()
+}
+
+/// A mock account whose two models report tools, structured output and a
+/// large context, as a frontier model would.
+async fn connected(core: &AppCore) -> AccountId {
+    let a = core
+        .gateway
+        .add_account(NewAccount {
+            provider: ProviderKind::Mock,
+            display_name: "Offline demo".into(),
+            base_url: None,
+            api_key: None,
+            account_group: None,
+            priority: None,
+            monthly_limit_usd: None,
+        })
+        .await
+        .unwrap();
+    core.gateway.discover_models(a.id).await.unwrap();
+    for model in ["mock-fast", "mock-smart"] {
+        let o = ModelOverrides {
+            context_window: Some(200_000),
+            capabilities: Some(Capabilities {
+                tools: Support::Yes,
+                structured_output: Support::Yes,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        core.gateway
+            .set_model_overrides(a.id, model, &o)
+            .await
+            .unwrap();
+    }
+    a.id
+}
+
+fn try_step(id: &str, account: AccountId, model: &str) -> ChainStep {
+    ChainStep::Try(TryStep {
+        id: id.into(),
+        target: TryTarget::Local {
+            account_id: account,
+            model_id: model.into(),
+        },
+        max_attempts: 1,
+        on_failure: vec![FailureCondition::Any],
+    })
+}
+
+fn boss_chain(account: AccountId) -> Chain {
+    Chain::new(
+        aai_app::staffing::draft_employee_id(),
+        vec![
+            try_step("boss", account, "mock-smart"),
+            ChainStep::AskOwner { id: "end".into() },
+        ],
+    )
+}
+
+fn request(account: AccountId, mode: BossSetupMode) -> CreateCompanyRequest {
+    CreateCompanyRequest {
+        basics: CompanyBasics {
+            name: "Acme".into(),
+            mission: "Make things".into(),
+            template_id: None,
+        },
+        boss: BossChoice {
+            pool_item_id: String::new(),
+            account_id: account,
+            model_id: "mock-smart".into(),
+        },
+        boss_chain: boss_chain(account),
+        boss_staffing_mode: mode,
+    }
+}
+
+#[tokio::test]
+async fn the_pool_lists_connected_models_with_the_owners_tiers() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let owner = owner(&core).await;
+    assert!(core.connected_pool().await.unwrap().entries.is_empty());
+    let account = connected(&core).await;
+    let key = ModelKey::new("mock", "mock-smart");
+    core.staffing
+        .set_tier(&owner, &key, Tier::Frontier, "tested")
+        .await
+        .unwrap();
+    let pool = core.connected_pool().await.unwrap();
+    assert_eq!(pool.entries.len(), 2);
+    let smart = pool.entries.iter().find(|e| e.facts.key == key).unwrap();
+    assert_eq!(smart.connection_id, account);
+    assert_eq!(smart.status, ConnectionStatus::Ready);
+    assert_eq!(smart.tier, Tier::Frontier);
+    assert!(pool.entries.iter().any(|e| e.tier == Tier::Unrated));
+    // No review has been recorded, so nothing is measured.
+    assert!(core.staffing_review_stats().await.unwrap().0.is_empty());
+}
+
+#[tokio::test]
+async fn an_unrated_boss_is_refused_before_anything_is_created() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let owner = owner(&core).await;
+    let account = connected(&core).await;
+    let report = core
+        .staffing_draft_report(Position::Ceo, &boss_chain(account))
+        .await
+        .unwrap();
+    assert!(!report.steps["boss"].eligible);
+    let err = core
+        .create_company_with_boss(&owner, &request(account, BossSetupMode::AskMe))
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("rules for a CEO"), "{err}");
+    assert!(core.org.list_companies().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_wizard_creates_the_company_and_the_boss_sets_up_a_hire() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let owner = owner(&core).await;
+    let account = connected(&core).await;
+    core.staffing
+        .set_tier(
+            &owner,
+            &ModelKey::new("mock", "mock-smart"),
+            Tier::Frontier,
+            "tested",
+        )
+        .await
+        .unwrap();
+    let report = core
+        .staffing_draft_report(Position::Ceo, &boss_chain(account))
+        .await
+        .unwrap();
+    assert!(report.steps["boss"].eligible, "{report:?}");
+
+    let created = core
+        .create_company_with_boss(&owner, &request(account, BossSetupMode::AskMe))
+        .await
+        .unwrap();
+    assert_eq!(created.hired, 1);
+    let stored = core.staffing.chain(created.ceo_id).await.unwrap().unwrap();
+    assert_eq!(stored.chain.employee_id, created.ceo_id);
+    assert_eq!(
+        core.staffing
+            .boss_setup_mode(created.company_id)
+            .await
+            .unwrap(),
+        BossSetupMode::AskMe
+    );
+    let ceo = core.org.get_employee(created.ceo_id).await.unwrap();
+    assert_eq!(ceo.profile.model_policy.preferred_models, ["mock-smart"]);
+
+    // The CEO proposes a model for a specialist; with "ask me" it waits.
+    let mut hire = NewEmployee::new(
+        created.company_id,
+        "Rhea",
+        "Researcher",
+        RoleKind::Specialist,
+    );
+    hire.manager_id = Some(created.ceo_id);
+    let hire = core.admin_hire_employee(&owner, hire).await.unwrap();
+    let chain = Chain::new(
+        hire.id,
+        vec![
+            try_step("fast", account, "mock-fast"),
+            ChainStep::AskOwner { id: "end".into() },
+        ],
+    );
+    let pool = core.connected_pool().await.unwrap();
+    core.staffing
+        .submit_boss_assignment(
+            &Actor::Employee(created.ceo_id),
+            created.ceo_id,
+            &BossAssignment {
+                hire_id: hire.id,
+                chain,
+                reason: "fast enough for research notes".into(),
+            },
+            &pool,
+        )
+        .await
+        .unwrap();
+    let proposals = core
+        .staffing
+        .boss_proposals(created.company_id)
+        .await
+        .unwrap();
+    assert_eq!(proposals.len(), 1);
+    assert_eq!(proposals[0].status, ProposalStatus::Pending);
+    assert!(core.staffing.chain(hire.id).await.unwrap().is_none());
+    let decided = core
+        .staffing
+        .decide_boss_proposal(&owner, &proposals[0].id, true, "ok", &pool)
+        .await
+        .unwrap();
+    assert_eq!(decided.status, ProposalStatus::Approved);
+    assert!(core.staffing.chain(hire.id).await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn the_boss_tools_are_registered_for_task_proposers() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    for id in [
+        aai_app::staffing::OPTIONS_TOOL,
+        aai_app::staffing::SET_UP_TOOL,
+    ] {
+        let tool = core.tools.get(id).expect(id);
+        assert_eq!(tool.descriptor().permission, aai_app::staffing::PERMISSION);
+    }
+}

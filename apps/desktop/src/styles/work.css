@@ -344,6 +344,17 @@
   gap: var(--s1);
   font-size: var(--t-12);
 }
+.transcript-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.rewind-heading {
+  margin: 0;
+  font-size: var(--t-13);
+  font-weight: 600;
+}
 
 /* ---- Companies ------------------------------------------------------------- */
 
@@ -938,6 +949,64 @@ a.btn {
 .review-sendback {
   display: grid;
   gap: var(--s2);
+}
+
+/* ---- Review inbox: rank, reasons, files and batched comments -------------------- */
+
+.inbox-entry {
+  max-width: 760px;
+}
+.inbox-risk,
+.inbox-files {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+}
+.inbox-risk p,
+.inbox-files p,
+.inbox-files h3 {
+  margin: 0;
+}
+.inbox-files h3 {
+  font-size: var(--t-12);
+  font-weight: 600;
+}
+.inbox-risk-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.inbox-risk-spacer {
+  flex: 1;
+}
+.inbox-reasons,
+.inbox-comment-list {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-left: var(--s4);
+  font-size: var(--t-12);
+}
+.inbox-comment-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.inbox-comments {
+  font-size: var(--t-12);
+}
+.inbox-files .fact-list > li {
+  flex-wrap: wrap;
+  padding: var(--s1) 0;
+}
+.inbox-files .fact-list > li > :last-child:not(.row-actions) {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 /* ---- Home briefing and notifications ------------------------------------------ */

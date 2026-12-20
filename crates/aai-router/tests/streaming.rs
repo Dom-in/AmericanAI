@@ -68,6 +68,7 @@ fn completed(model: &str, text: &str) -> ProviderResult<StreamEvent> {
             usage: Usage {
                 input_tokens: Some(12),
                 output_tokens: Some(3),
+                ..Default::default()
             },
         },
     })

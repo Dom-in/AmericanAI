@@ -138,3 +138,35 @@ Not done here (this crate edits no other crate). Suggested wiring:
 6. **Links**: `link.route` is a desktop route when present. `channel` and
    `notifications` have no route yet: open the notification bell, and for
    inbox items show the message until a channel view exists.
+
+## Review risk rank
+
+`aai_digest::review_risk::rank(&ReviewFacts) -> RiskRank` ranks one item of
+the review inbox (FG-06, `aai-app/src/review_inbox`). It is a pure function:
+no model, no database, and the same facts always give the same score, level
+and reasons. The caller fills `ReviewFacts` from records (the approval's risk
+class and tool, the run's undo snapshots, the run report's checks and claims).
+
+| Factor | Points |
+|--------|--------|
+| The held action's risk class | low 0, medium 10, high 25, critical 40 |
+| The held action deletes | 20 |
+| The held action reaches outside the workspace (push, publish, install, network) | 10 |
+| Files deleted | 15, plus 2 per further file (at most 10 more) |
+| A path that looks like a secret (`.env`, keys, credentials, `.ssh/`) | 30 |
+| A CI or release pipeline path (`.github/workflows/`, `.gitlab-ci.yml`, ...) | 20 |
+| A dependency manifest or lockfile | 10 |
+| A database migration | 10 |
+| Files touched | 5 to 19: 8; 20 or more: 15 |
+| Lines changed (added + removed) | 200 to 999: 8; 1000 or more: 15 |
+| A recorded check failed | 20 |
+| Files changed and no test was recorded | 10 |
+| A claim the record contradicts | 15 |
+| A side-effecting call whose outcome is not known | 10 |
+
+The level is the score's band (below 15 low, below 35 medium, below 60 high,
+else critical) and never below the held action's own risk class. Every factor
+that added points is returned as a reason; files whose size could not be
+measured are listed with 0 points, so the owner knows the size is a floor.
+`classify_path` and `unified_lines_changed` are public for the inbox's file
+list.

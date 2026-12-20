@@ -3,10 +3,10 @@
 //! app closes) and an apply by the signed-in person. Both directions are
 //! recorded in the audit trail.
 
-use crate::error::ApiResult;
+use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
-use aai_bundle::{ImportPlan, ImportReport};
+use aai_bundle::{ImportPlan, ImportReport, InputRequest};
 use aai_core::CoreError;
 use aai_core::id::CompanyId;
 use serde::Serialize;
@@ -47,10 +47,30 @@ pub async fn bundle_export(
 pub struct PlanView {
     pub plan_id: u64,
     pub plan: ImportPlan,
+    /// One per placeholder of an item still included: what the owner must
+    /// (or may) fill in. Supplied values themselves stay in the backend.
+    pub inputs: Vec<InputRequest>,
+    /// Keys of required inputs that have no value yet; apply refuses until
+    /// this is empty.
+    pub missing_inputs: Vec<String>,
 }
 
-fn not_found(id: u64) -> CoreError {
-    CoreError::not_found("import preview", id)
+impl PlanView {
+    pub fn new(plan_id: u64, plan: &ImportPlan) -> Self {
+        Self {
+            plan_id,
+            inputs: plan.inputs(),
+            missing_inputs: plan.missing_inputs(),
+            plan: plan.clone(),
+        }
+    }
+}
+
+fn not_found(id: u64) -> ApiError {
+    ApiError::keyed(
+        CoreError::not_found("import preview", id),
+        "bundle.preview_not_found",
+    )
 }
 
 #[tauri::command]
@@ -58,7 +78,7 @@ pub async fn bundle_preview(state: State<'_, AppState>, json: String) -> ApiResu
     state.owner.current().await?;
     let plan = state.core.bundle.preview_text(&json).await?;
     let plan_id = state.bundle_plans.lock().await.insert(plan.clone());
-    Ok(PlanView { plan_id, plan })
+    Ok(PlanView::new(plan_id, &plan))
 }
 
 async fn edit(
@@ -70,10 +90,7 @@ async fn edit(
     let mut plans = state.bundle_plans.lock().await;
     let plan = plans.get_mut(plan_id).ok_or_else(|| not_found(plan_id))?;
     f(plan)?;
-    Ok(PlanView {
-        plan_id,
-        plan: plan.clone(),
-    })
+    Ok(PlanView::new(plan_id, plan))
 }
 
 #[tauri::command]
@@ -104,16 +121,35 @@ pub async fn bundle_rename(
     edit(&state, plan_id, |p| p.set_company_name(name)).await
 }
 
+/// Accept one looser permission of the preview (a ticked row on the review
+/// screen); there is no "accept all". Only a signed-in person may, it needs
+/// `policy.change`, and it is recorded in the audit trail.
+#[tauri::command]
+pub async fn bundle_accept_permission(
+    state: State<'_, AppState>,
+    plan_id: u64,
+    change_id: String,
+) -> ApiResult<PlanView> {
+    let actor = state.owner.current().await?.actor();
+    let mut plans = state.bundle_plans.lock().await;
+    let plan = plans.get_mut(plan_id).ok_or_else(|| not_found(plan_id))?;
+    state
+        .core
+        .accept_import_permission(&actor, plan, &change_id)
+        .await?;
+    Ok(PlanView::new(plan_id, plan))
+}
+
 /// Create the company from the preview. Everything imported starts paused,
 /// disabled or offline.
 #[tauri::command]
 pub async fn bundle_apply(state: State<'_, AppState>, plan_id: u64) -> ApiResult<ImportReport> {
     let actor = state.owner.current().await?.actor();
     let aai_security::Actor::Human(human) = &actor else {
-        return Err(CoreError::PermissionDenied(
-            "an import is applied by a signed-in person".into(),
-        )
-        .into());
+        return Err(ApiError::keyed(
+            CoreError::PermissionDenied("an import is applied by a signed-in person".into()),
+            "bundle.human_only",
+        ));
     };
     let plan = state
         .bundle_plans

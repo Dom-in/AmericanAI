@@ -4,8 +4,10 @@ A visual editor for one employee's fallback chain: which model is tried first,
 which problems move the work on to the next block, how long to back off, and
 how the chain ends. Blocks snap together top to bottom.
 
-Not mounted anywhere yet. It never calls Tauri itself: everything goes through
-the `FallbackChainApi` prop, and nothing is shown until that adapter answers.
+Mounted on the employee page ("Models and fallbacks") with `fallbackChainApi`
+from `lib/api-staffing.ts`, and inside the "New company" wizard. It never
+calls Tauri itself: everything goes through the `FallbackChainApi` prop, and
+nothing is shown until that adapter answers.
 
 ## Files
 

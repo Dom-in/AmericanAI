@@ -10,8 +10,11 @@
 //! for employees later reaches them after a restart; one withdrawn is closed
 //! at once (the gate is refreshed on every MCP settings change).
 
+pub mod apps;
 pub mod grants;
 pub mod mcp;
+pub mod skill_fetch;
+pub mod skill_market;
 pub mod skills;
 
 use crate::AppCore;
@@ -49,6 +52,27 @@ pub(crate) fn skills_dir(workspaces: &Path) -> PathBuf {
         }
         _ => workspaces.join(".skills"),
     }
+}
+
+/// Settings key of the MCP token caps (`aai_mcp::TokenSettings`: defaults
+/// plus per-server overrides by slug).
+pub const SETTING_MCP_TOKENS: &str = "mcp.token_settings";
+
+/// The MCP manager's configuration, with the owner's token caps. A stored
+/// value that no longer parses is reported and the defaults are used.
+pub(crate) async fn mcp_config(db: &aai_storage::Db) -> aai_core::CoreResult<aai_mcp::McpConfig> {
+    let token_settings = match db.settings().get(SETTING_MCP_TOKENS).await {
+        Ok(v) => v.unwrap_or_default(),
+        Err(aai_storage::StorageError::Json(e)) => {
+            tracing::warn!(error = %e, "stored MCP token settings are invalid; using the defaults");
+            Default::default()
+        }
+        Err(e) => return Err(e.into()),
+    };
+    Ok(aai_mcp::McpConfig {
+        token_settings,
+        ..Default::default()
+    })
 }
 
 pub(crate) fn log_registration(report: &McpRegistration) {

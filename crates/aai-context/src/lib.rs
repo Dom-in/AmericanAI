@@ -12,6 +12,7 @@
 //! | Prompt-cache ordering and breakpoints | [`cache`] |
 //! | Sending only the tools a task needs | [`tools`] |
 //! | Head/tail and JSON-aware output truncation | [`truncate`] |
+//! | Cargo and git output filters | [`cmdout`] |
 //! | History compaction with intact tool pairs | [`compact`] |
 //! | "Unchanged since turn N" for repeat reads | [`reads`] |
 //! | `max_tokens` and thinking budgets per task kind | [`caps`] |
@@ -22,6 +23,7 @@
 
 pub mod cache;
 pub mod caps;
+pub mod cmdout;
 pub mod compact;
 mod fence;
 pub mod policy;
@@ -34,7 +36,8 @@ pub mod truncate;
 mod testutil;
 
 pub use cache::{Breakpoint, BreakpointAt, CacheCapability, CacheInput, CachePlan, plan_cache};
-pub use caps::{CapSuggestion, OutputCap, TaskKind, default_caps, suggest_caps};
+pub use caps::{CapSuggestion, OutputCap, TaskKind, default_caps, step_caps, suggest_caps};
+pub use cmdout::{CommandKind, Filtered, detect_command, filter_command_output, shape_tool_output};
 pub use compact::{
     Compacted, CompactionPlan, CompactionSettings, DigestSummariser, Entry, EntryKind, Summariser,
     SummaryError, apply_compaction, compact, plan_compaction,

@@ -144,4 +144,6 @@ export default {
   waitForLabel: "Zadanie, na które to ma czekać",
   addWaitFor: "Dodaj zadanie, na które czekać…",
   addDependency: "Dodaj zależność",
+  overlapHeld: "Czeka: nakładanie się",
+  overlapWarn: "Nakładanie się",
 };

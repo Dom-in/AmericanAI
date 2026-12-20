@@ -1,3 +1,4 @@
+use crate::engine::LoopGuardState;
 use crate::model::{ModelNeeds, ModelRef};
 use crate::status::AgentStatus;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
@@ -71,6 +72,9 @@ pub struct RunState {
     /// could succeed, when one said so. `None` means unknown.
     #[serde(default)]
     pub retry_at: Option<DateTime<Utc>>,
+    /// The loop breaker's memory of recent calls (see `LoopGuardConfig`).
+    #[serde(default)]
+    pub loop_guard: LoopGuardState,
 }
 
 /// A tool call held for a person's decision.

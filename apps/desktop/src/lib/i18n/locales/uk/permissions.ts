@@ -49,4 +49,13 @@ export default {
   "refused.grant_permissions": "Надання ШІ-працівником дозволів чи погоджень собі або будь-кому",
   "refused.export_credentials": "Читання або експорт збережених паролів і облікових даних",
   "refused.dynamic_code": "Виконання закодованих, зібраних із рядків або Invoke-Expression команд, які неможливо перевірити",
+  standingNowForbidden: "Заборонено в цій компанії.",
+  standingNowAllowed: "Дозволено в цій компанії (типово).",
+  standingLoadFailed: "Не вдалося прочитати поточне налаштування",
+  allowForRun: "Дозволити для цього запуску",
+  alwaysAllow: "Завжди дозволяти",
+  grantNote: "Жоден дозвіл цього не покривав: {note}",
+  grantNotOffered: "Можливе лише одноразове схвалення: {reason}",
+  grantMade: "Дозволено й запам’ятовано для `{tool}`",
+  grantNotMade: "Рішення ухвалено, але дозвіл не створено",
 };

@@ -1,6 +1,7 @@
 /**
  * "Check my setup" (aai-checkup finding.rs; src-tauri commands/checkup.rs).
- * Read-only checks. Applying a fix may answer `not_connected`.
+ * Read-only checks; applying one fix runs the authorised call it names
+ * (aai-app checkup.rs) and only ever makes the setup stricter.
  * Same mirroring rules as `api.ts`.
  */
 import { call, type IsoDateTime } from "./api";
@@ -37,8 +38,11 @@ export interface CheckupReport {
   checks: CheckSummary[];
 }
 
+/** `FixOutcome` (serde `tag = "result"`): open a screen, or what was changed. */
+export type FixOutcome = { result: "navigate"; route: string } | { result: "applied"; summary: string };
+
 export const checkupApi = {
   /** `config: null` uses the backend's defaults. */
   run: () => call<CheckupReport>("checkup_run", { config: null }),
-  applyFix: (fix: Fix) => call<unknown>("checkup_apply_fix", { fix }),
+  applyFix: (fix: Fix) => call<FixOutcome>("checkup_apply_fix", { fix }),
 };

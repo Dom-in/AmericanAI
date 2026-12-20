@@ -1,8 +1,13 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::change_audit::ChangeRecord;
 use aai_core::id::AccountId;
-use aai_gateway::{AccountPatch, NewAccount, ProviderAccount, ProviderDescriptor, ProviderKind};
+use aai_gateway::{
+    AccountPatch, ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, NewAccount,
+    ProviderAccount, ProviderDescriptor, ProviderKind,
+};
 use serde::{Deserialize, Deserializer};
+use serde_json::json;
 use tauri::State;
 
 /// The static provider catalogue: how to connect to each provider, never which models exist.
@@ -94,6 +99,50 @@ pub async fn account_remove(state: State<'_, AppState>, id: AccountId) -> ApiRes
 pub async fn account_reset_health(state: State<'_, AppState>, id: AccountId) -> ApiResult<()> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.admin_reset_account_health(&actor, id).await?)
+}
+
+/// What "Test connection" will send for this account and whether the
+/// provider bills it. Sends nothing.
+#[tauri::command]
+pub async fn connection_test_plan(
+    state: State<'_, AppState>,
+    account_id: AccountId,
+) -> ApiResult<ConnectionTestPlan> {
+    Ok(state.core.gateway.connection_test_plan(account_id).await?)
+}
+
+/// Prove the account's key works, by the method its provider allows.
+/// A billed 1-token chat test runs only with `options.allow_paid_chat`
+/// (the owner confirmed it); it is made as the signed-in session and audited.
+#[tauri::command]
+pub async fn test_connection(
+    state: State<'_, AppState>,
+    account_id: AccountId,
+    options: Option<ConnectionTestOptions>,
+) -> ApiResult<ConnectionTestReport> {
+    let actor = state.owner.current().await?.actor();
+    let options = options.unwrap_or_default();
+    let paid = options.allow_paid_chat;
+    let report = state
+        .core
+        .gateway
+        .test_connection(account_id, options)
+        .await?;
+    if paid || report.sent_chat_request {
+        state
+            .core
+            .record_change(
+                &actor,
+                ChangeRecord::new("account.connection_test", "provider_account")
+                    .id(account_id.to_string())
+                    .details(json!({
+                        "billing": report.billing,
+                        "sent_chat_request": report.sent_chat_request,
+                    })),
+            )
+            .await;
+    }
+    Ok(report)
 }
 
 #[cfg(test)]

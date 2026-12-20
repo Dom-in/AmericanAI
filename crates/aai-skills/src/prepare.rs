@@ -12,7 +12,7 @@ use crate::manifest::{
 };
 use crate::model::{PackageDiff, PackageVersion, SkillInfo, SkillRef};
 use crate::paths::{normalize_relative, read_within};
-use crate::scan::Finding;
+use crate::scan::{Finding, FindingKind, Severity};
 use crate::signature::{SIGNATURE_FILE, SignatureRecord, SignatureVerifier, check_signature};
 use crate::skill::{ParseMode, ParsedSkill, SKILL_FILE, files_of, parse_skill_in};
 use semver::{BuildMetadata, Version};
@@ -210,6 +210,37 @@ fn lenient_version(text: &str) -> Option<Version> {
         .or_else(|| Version::parse(&format!("{text}.0.0")).ok())
 }
 
+/// `metadata.network-hosts` of a bare skill as requested hosts. Entries that are
+/// not host names are left out and reported.
+fn inferred_hosts(
+    metadata: &BTreeMap<String, String>,
+    findings: &mut Vec<Finding>,
+    dir_name: &str,
+) -> BTreeSet<String> {
+    let raw = metadata
+        .get("network-hosts")
+        .map(String::as_str)
+        .unwrap_or_default();
+    let mut hosts = BTreeSet::new();
+    for item in raw.split(|c: char| c == ',' || c.is_whitespace()) {
+        let host = item.trim().to_ascii_lowercase();
+        if host.is_empty() {
+            continue;
+        }
+        if crate::manifest::valid_host(&host) {
+            hosts.insert(host);
+        } else {
+            findings.push(Finding::new(
+                Severity::Low,
+                FindingKind::PermissionMismatch,
+                Some(&format!("{dir_name}/{SKILL_FILE}")),
+                format!("metadata.network-hosts names {item:?}, which is not a host name; it is not requested"),
+            ));
+        }
+    }
+    hosts
+}
+
 /// A bare skill folder becomes a single-skill package with inferred metadata.
 ///
 /// The package id is `local.<skill name>`. The version is the skill's
@@ -311,6 +342,10 @@ fn prepare_bare_skill(
                 .filter(|t| t.len() <= 200 && !t.chars().any(char::is_control))
                 .cloned()
                 .collect(),
+            // The hosts the skill names are what it asks to reach: they are
+            // requested like tools, shown in review, and only what the owner
+            // grants is enforced at run time.
+            network_hosts: inferred_hosts(&parsed.meta.metadata, &mut findings, &dir_name),
             scripts: has_scripts,
             ..Permissions::default()
         },

@@ -30,6 +30,20 @@ pub enum ApprovalPolicy {
     AllowWithinLimits,
 }
 
+/// What happens when tasks about to run in parallel on the same repository
+/// are predicted to change the same files (FG-10). Coordination only, not a
+/// security boundary: either way a run never deletes, moves or overwrites a
+/// file another run holds a lease on without being told so.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OverlapMode {
+    /// Warn, and run the overlapping task only after the other one ends.
+    #[default]
+    Serialize,
+    /// Warn, and run both at once.
+    Warn,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalDecision {

@@ -5,6 +5,8 @@
 //! Behaviour lives in the `aai-*` crates.
 
 mod commands;
+mod desk_notify;
+mod desk_phone;
 mod error;
 mod events;
 mod gate;
@@ -133,6 +135,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
 
     owner.attach(app.handle().clone());
+    let presence = commands::presence::start(&core, owner.is_locked());
+    // Desktop toasts (v0.1.1).
+    desk_notify::start(app, &core);
+    // The owner's phone link (v0.1.1).
+    desk_phone::start(app, &core);
     app.manage(log_guard);
     app.manage(AppState {
         core,
@@ -141,7 +148,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         owner,
         automation: tokio::sync::Mutex::new(automation),
         bundle_plans: tokio::sync::Mutex::default(),
+        presence,
     });
+    commands::presence::spawn_presence_feed(app.handle().clone());
+    commands::updates::spawn_startup_check(app.handle().clone());
     tracing::info!("backend initialised");
     Ok(())
 }
@@ -155,12 +165,17 @@ pub fn run() {
             commands::accounts::account_update,
             commands::accounts::account_remove,
             commands::accounts::account_reset_health,
+            commands::accounts::connection_test_plan,
+            commands::accounts::test_connection,
             commands::models::models_discover,
             commands::models::models_list,
             commands::models::model_add_manual,
             commands::models::model_set_overrides,
             commands::models::local_probe,
             commands::models::local_probe_all,
+            commands::models::local_detect,
+            commands::models::model_probe_run,
+            commands::models::model_probe_results,
             commands::chat::conversations_list,
             commands::chat::conversation_create,
             commands::chat::conversation_get,
@@ -179,6 +194,7 @@ pub fn run() {
             commands::search::global_search,
             commands::settings::settings_get,
             commands::settings::settings_set,
+            commands::settings::company_safety_settings_get,
             commands::system::emergency_stop_get,
             commands::system::emergency_stop_set,
             commands::system::system_info,
@@ -214,6 +230,7 @@ pub fn run() {
             commands::work::work_assign_and_start,
             commands::work::work_stop,
             commands::work::work_running,
+            commands::work::work_overlaps,
             commands::work::work_counts,
             commands::work::work_resume_waiting,
             commands::work::work_dismiss_error,
@@ -227,6 +244,10 @@ pub fn run() {
             commands::reviews::reviews_pending,
             commands::reviews::review_complete,
             commands::reviews::review_send_back,
+            commands::review_inbox::review_inbox,
+            commands::review_inbox::review_inbox_mark_seen,
+            commands::review_inbox::review_inbox_approve,
+            commands::review_inbox::review_inbox_complete,
             commands::learning::employee_lessons,
             commands::learning::employee_review_stats,
             commands::learning::lesson_delete,
@@ -234,6 +255,7 @@ pub fn run() {
             commands::automations::automation_templates,
             commands::automations::automations_list,
             commands::automations::automation_create,
+            commands::automations::automation_create_hook,
             commands::automations::automation_set_enabled,
             commands::automations::automation_delete,
             commands::automations::automation_run_now,
@@ -243,6 +265,11 @@ pub fn run() {
             commands::automations::automation_decide,
             commands::automations::automation_cancel_run,
             commands::automations::automation_resolve,
+            commands::apps::apps_list,
+            commands::apps::app_connect,
+            commands::apps::app_test,
+            commands::apps::app_accept_tools,
+            commands::apps::app_disconnect,
             commands::extensions::mcp_servers,
             commands::extensions::mcp_server_add,
             commands::extensions::mcp_approve_launch,
@@ -264,6 +291,15 @@ pub fn run() {
             commands::extensions::skill_uninstall,
             commands::extensions::skill_assign,
             commands::extensions::skill_unassign,
+            commands::skill_market::skill_marketplace,
+            commands::skill_market::skill_suggested_sources,
+            commands::skill_market::skill_source_add,
+            commands::skill_market::skill_source_remove,
+            commands::skill_market::skill_source_set_enabled,
+            commands::skill_market::skill_source_refresh,
+            commands::skill_market::skill_market_add,
+            commands::skill_market::skill_market_remove_builtin,
+            commands::skill_market::skill_essentials_add,
             commands::team::company_work_state,
             commands::team::company_work_start,
             commands::team::company_work_stop,
@@ -339,6 +375,10 @@ pub fn run() {
             commands::ext_agents::ext_agent_open_login,
             commands::ext_agents::ext_agent_approvals,
             commands::ext_agents::ext_agent_decide,
+            commands::ext_agents::ext_agent_repos,
+            commands::ext_agents::ext_agent_set_repo_trusted,
+            commands::ext_agents::ext_agent_staffing,
+            commands::ext_agents::ext_agent_set_staffing,
             commands::staffing::staffing_get_chain,
             commands::staffing::staffing_save_chain,
             commands::staffing::staffing_propose_chain,
@@ -386,6 +426,9 @@ pub fn run() {
             commands::jobs::job_hire_confirm,
             commands::jobs::job_hire_proposals_list,
             commands::jobs::job_hire_proposal_decide,
+            commands::jobs::analysis_authorisation_record,
+            commands::jobs::analysis_authorisation_revoke,
+            commands::jobs::analysis_authorisation_get,
             commands::git::git_accounts_list,
             commands::git::git_connect_repository,
             commands::repo_sync::repo_sync_list,
@@ -400,6 +443,10 @@ pub fn run() {
             commands::repo_sync::repo_sync_history,
             commands::repo_sync::repo_sync_assign_branch,
             commands::repo_sync::repo_sync_release_branch,
+            commands::repo_sync::repo_sync_request_cleanup,
+            commands::repo_sync::repo_sync_execute_cleanup,
+            commands::repo_sync::repo_sync_approvals,
+            commands::repo_sync::repo_sync_approval_decide,
             commands::ci_watch::ci_watch_status,
             commands::ci_watch::ci_watch_pr_status,
             commands::ci_watch::ci_watch_settings_get,
@@ -425,21 +472,30 @@ pub fn run() {
             commands::budget::budget_set_allow_unpriced,
             commands::budget::budget_incidents,
             commands::budget::budget_resolve_incident,
+            commands::task_cost::task_cost_preview,
+            commands::task_cost::task_spend_meter,
             commands::grants::grants_list,
             commands::grants::grant_allow_for_run,
             commands::grants::grant_create_standing,
             commands::grants::grant_revoke,
             commands::grants::grant_set_forbid_standing,
             commands::grants::grants_hard_refused,
+            commands::grants::grant_options,
+            commands::plan_first::plan_first_get,
+            commands::plan_first::plan_first_set,
+            commands::plan_first::task_plan_first,
+            commands::plan_first::task_plan_edit,
             commands::pauses::org_pause,
             commands::pauses::org_resume,
             commands::pauses::org_active_pauses,
+            commands::pauses::work_held,
             commands::pauses::org_paused_employees,
             commands::pauses::org_pause_history,
             commands::pauses::employee_wake_rules,
             commands::pauses::employee_wake_rules_set,
             commands::pauses::company_quiet_thresholds,
             commands::pauses::company_quiet_thresholds_set,
+            commands::pauses::company_quiet_runs,
             commands::automations::automation_health_summary,
             commands::automations::automation_health,
             commands::automations::automation_incidents,
@@ -471,12 +527,20 @@ pub fn run() {
             commands::undo::undo_restore_run,
             commands::undo::undo_restore_file,
             commands::undo::undo_set_kept,
+            commands::rewind::run_rewind_preview,
+            commands::rewind::run_rewind,
+            commands::rewind::run_rewinds,
             commands::bundle::bundle_export,
             commands::bundle::bundle_preview,
             commands::bundle::bundle_set_value,
             commands::bundle::bundle_exclude,
             commands::bundle::bundle_rename,
             commands::bundle::bundle_apply,
+            commands::bundle::bundle_accept_permission,
+            commands::presence::presence_settings_get,
+            commands::presence::presence_settings_set,
+            commands::presence::presence_status,
+            commands::presence::presence_preview,
             commands::digest::digest_needs_attention,
             commands::digest::digest_badges,
             commands::digest::digest_today,
@@ -498,6 +562,13 @@ pub fn run() {
     let result = tauri::Builder::default()
         // Signed self-update; off until tauri.conf.json carries a key and endpoint (updater.rs).
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // OS toasts, raised from Rust only (desk_notify.rs).
+        .plugin(tauri_plugin_notification::init())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(focused) = event {
+                desk_notify::window_focused(window.app_handle(), *focused);
+            }
+        })
         .manage(updater::UpdaterState::default())
         .setup(setup)
         .invoke_handler(move |invoke| {
@@ -530,6 +601,9 @@ pub fn run() {
                 state.stop_automation().await;
                 // MCP server programs started this session end with the app.
                 state.core.shutdown_mcp().await;
+                // Clears what Discord shows and closes the pipe (at most 3 s).
+                state.presence.shutdown().await;
+                desk_phone::shutdown(handle).await;
             });
         }
     });

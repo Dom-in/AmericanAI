@@ -144,6 +144,8 @@ export default {
   doNotUse: "Ne pas utiliser :",
   signInThrough: "Se connecter avec votre compte via {app} :",
   notCheckedShort: "Non vérifié",
+  subscriptionUsage: "Utilisation de l’abonnement (selon la CLI) :",
+  usageNotAvailable: "Non disponible : la CLI ne l’a pas indiqué",
   accountsLabel: "Connexions {name}, la préférée d'abord",
   dragHint: "Faites glisser pour changer l'ordre",
   position: "Position",
@@ -232,4 +234,8 @@ export default {
   whatDocumented: "Ce que documente le fournisseur",
   keyCleared: "Par sécurité, le champ de la clé a été vidé ; saisissez-la à nouveau.",
   noApp: "Ce fournisseur n'a pas d'application de connexion.",
+  "adapter.notFound": "Cette connexion n'existe plus. Rechargez la page.",
+  "adapter.noVendorApp": "L'application de ce fournisseur n'est pas connue d'AmericanAI.",
+  "adapter.modelNotFound": "Le modèle {model} n'est pas listé pour ce compte.",
+  "adapter.paidTestNotSent": "Non envoyé : ce fournisseur facture le test (une requête d'1 jeton). Lancez-le dans l'onglet Agents, qui vous le demande d'abord.",
 };

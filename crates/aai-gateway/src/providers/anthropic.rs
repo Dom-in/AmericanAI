@@ -1,8 +1,10 @@
 //! Anthropic Messages API adapter.
 
+mod cache;
 mod sampling;
 mod stream;
 
+use crate::cache::BreakpointAt;
 use crate::catalog::ProviderKind;
 use crate::error::ProviderError;
 use crate::http;
@@ -44,6 +46,8 @@ impl AnthropicProvider {
         // Anthropic needs strictly alternating user/assistant turns; tool results
         // travel inside user turns. Merge adjacent same-role messages.
         let mut out: Vec<(String, Vec<Value>)> = Vec::new();
+        // For each neutral message: (wire turn, block) of its last block.
+        let mut last_block: Vec<Option<(usize, usize)>> = Vec::new();
         for m in &req.messages {
             let role = if m.role == Role::Assistant {
                 "assistant"
@@ -64,9 +68,21 @@ impl AnthropicProvider {
                     }
                 })
                 .collect();
+            let n = blocks.len();
             match out.last_mut() {
                 Some((r, b)) if r == role => b.extend(blocks),
                 _ => out.push((role.to_string(), blocks)),
+            }
+            let turn = out.len() - 1;
+            let len = out[turn].1.len();
+            last_block.push((n > 0).then(|| (turn, len - 1)));
+        }
+        let marks = cache::limit(&req.cache_breakpoints);
+        for at in &marks {
+            if let BreakpointAt::Message { index } = at
+                && let Some(Some((t, b))) = last_block.get(*index)
+            {
+                out[*t].1[*b]["cache_control"] = cache::ephemeral();
             }
         }
         let messages: Vec<Value> = out
@@ -87,7 +103,11 @@ impl AnthropicProvider {
             "messages": messages,
         });
         if !system.trim().is_empty() {
-            body["system"] = json!(system.trim());
+            body["system"] = if marks.contains(&BreakpointAt::System) {
+                json!([{"type": "text", "text": system.trim(), "cache_control": cache::ephemeral()}])
+            } else {
+                json!(system.trim())
+            };
         }
         // GW-22: Claude 4.7+ and Mythos reject sampling parameters.
         if let Some(t) = req.temperature
@@ -96,9 +116,15 @@ impl AnthropicProvider {
             body["temperature"] = json!(t);
         }
         if !req.tools.is_empty() {
-            body["tools"] = Value::Array(
-                req.tools.iter().map(|t| json!({"name": t.name, "description": t.description, "input_schema": t.input_schema})).collect(),
-            );
+            let mut tools: Vec<Value> = req.tools.iter().map(|t| json!({"name": t.name, "description": t.description, "input_schema": t.input_schema})).collect();
+            // Tools render before system, so a mark on the last tool closes
+            // the static prefix even when the system prompt changes.
+            if marks.contains(&BreakpointAt::Tools)
+                && let Some(last) = tools.last_mut()
+            {
+                last["cache_control"] = cache::ephemeral();
+            }
+            body["tools"] = Value::Array(tools);
         }
         if stream {
             body["stream"] = json!(true);
@@ -132,10 +158,7 @@ impl AnthropicProvider {
                 content,
             },
             stop_reason: stop_reason(v["stop_reason"].as_str()),
-            usage: Usage {
-                input_tokens: v["usage"]["input_tokens"].as_u64().map(|n| n as u32),
-                output_tokens: v["usage"]["output_tokens"].as_u64().map(|n| n as u32),
-            },
+            usage: usage(&v["usage"]),
         })
     }
 
@@ -170,6 +193,18 @@ impl AnthropicProvider {
             })
             .collect()
     }
+}
+
+/// Anthropic reports `input_tokens` as the uncached remainder only; the
+/// cache reads and writes come in their own fields. Absent fields stay `None`.
+pub(crate) fn usage(u: &Value) -> Usage {
+    let n = |k: &str| u[k].as_u64().map(|n| n.min(u32::MAX as u64) as u32);
+    Usage::from_split(
+        n("input_tokens"),
+        n("cache_read_input_tokens"),
+        n("cache_creation_input_tokens"),
+        n("output_tokens"),
+    )
 }
 
 pub(crate) fn stop_reason(s: Option<&str>) -> StopReason {

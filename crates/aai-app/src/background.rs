@@ -20,6 +20,9 @@ use std::time::Duration;
 pub struct BackgroundConfig {
     /// Runs waiting for a model are checked against account health.
     pub resource_watch: Duration,
+    /// Employees whose wake timer is on are checked this often (the timer's
+    /// own interval is at least five minutes).
+    pub wake_timer: Duration,
     /// Retention and expiry: undo snapshots, staff proposals.
     pub housekeeping: Duration,
     /// How long undo snapshots are kept, and how much space they may take.
@@ -30,6 +33,7 @@ impl Default for BackgroundConfig {
     fn default() -> Self {
         Self {
             resource_watch: Duration::from_secs(30),
+            wake_timer: Duration::from_secs(60),
             housekeeping: Duration::from_secs(60 * 60),
             undo_retention: aai_undo::Retention {
                 max_age_days: Some(30),
@@ -49,7 +53,10 @@ impl AppCore {
     /// `recover_interrupted_work` and `start_automation`.
     pub fn spawn_background(&self, config: BackgroundConfig) {
         self.spawn_resource_watch(config.resource_watch);
+        self.spawn_wake_timer(config.wake_timer);
         self.spawn_housekeeping(config.housekeeping, config.undo_retention);
+        // Repository sync and CI watch (see `repos`).
+        self.spawn_repo_ticks(crate::repos::REPO_TICK_INTERVAL);
     }
 
     /// The hourly housekeeping tick. The first pass runs at once (startup).
@@ -62,6 +69,25 @@ impl AppCore {
                 tick.tick().await;
                 if let Err(e) = core.housekeeping_pass(&retention).await {
                     tracing::warn!(error = %e, "background housekeeping did not finish");
+                }
+            }
+        });
+    }
+
+    /// The wake timer tick (CR-15): see [`crate::safety::wakes`].
+    fn spawn_wake_timer(&self, every: Duration) {
+        let core = self.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(every);
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tick.tick().await;
+                match core.wake_pass(aai_core::now()).await {
+                    Ok(r) if !r.started.is_empty() => {
+                        tracing::info!(count = r.started.len(), "wake timer started work")
+                    }
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!(error = %e, "wake timer pass failed"),
                 }
             }
         });

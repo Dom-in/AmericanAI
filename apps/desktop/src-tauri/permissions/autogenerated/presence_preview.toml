@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-presence-preview"
+description = "Enables the presence_preview command without any pre-configured scope."
+commands.allow = ["presence_preview"]
+
+[[permission]]
+identifier = "deny-presence-preview"
+description = "Denies the presence_preview command without any pre-configured scope."
+commands.deny = ["presence_preview"]

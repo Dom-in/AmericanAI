@@ -39,12 +39,13 @@ impl ChannelRow {
 }
 
 /// A stored event, for the desk UI and tests.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct StoredEvent {
     pub kind: String,
     pub sender_hash: Option<String>,
     pub approval_id: Option<String>,
     pub detail: String,
+    pub at: DateTime<Utc>,
 }
 
 const GET_CHANNEL: &str = "SELECT enabled, paused, secret_ref, hash_salt, sender_chat_id, sender_user_id, sender_hash, paired_at, poll_offset, last_error FROM owner_link_channels WHERE channel = ?";
@@ -61,7 +62,7 @@ const SET_OFFSET: &str = "UPDATE owner_link_channels SET poll_offset = ? WHERE c
 const CLEAR_SENDER: &str = "UPDATE owner_link_channels SET sender_chat_id = NULL, sender_user_id = NULL, sender_hash = NULL, paired_at = NULL, updated_at = ? WHERE channel = ?";
 const INSERT_EVENT: &str = "INSERT INTO owner_link_events (channel, kind, sender_hash, approval_id, detail, at) VALUES (?, ?, ?, ?, ?, ?)";
 const PRUNE_STRANGER_EVENTS: &str = "DELETE FROM owner_link_events WHERE channel = ? AND kind IN ('ownerlink.rejected_sender', 'ownerlink.rejected_flood') AND at < ?";
-const LIST_EVENTS: &str = "SELECT kind, sender_hash, approval_id, detail FROM owner_link_events WHERE channel = ? ORDER BY id DESC LIMIT ?";
+const LIST_EVENTS: &str = "SELECT kind, sender_hash, approval_id, detail, at FROM owner_link_events WHERE channel = ? ORDER BY id DESC LIMIT ?";
 
 fn opt_ts(s: Option<String>) -> LinkResult<Option<DateTime<Utc>>> {
     Ok(s.map(|s| parse_ts(&s)).transpose()?)
@@ -230,6 +231,7 @@ impl Store {
                     sender_hash: r.try_get("sender_hash")?,
                     approval_id: r.try_get("approval_id")?,
                     detail: r.try_get("detail")?,
+                    at: parse_ts(r.try_get("at")?)?,
                 })
             })
             .collect()

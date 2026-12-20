@@ -52,6 +52,15 @@ pub enum SkipReason {
     Duplicate,
     /// The event was caused by this workflow itself.
     OwnEvent,
+    /// An automation-starts-automation chain would loop or grow too long
+    /// (`crate::hooks::MAX_HOOK_CHAIN`). `chain` lists the workflow ids so far.
+    HookLoop {
+        chain: Vec<String>,
+    },
+    /// A daily model-run cap or the pre-check backoff holds the workflow.
+    Held {
+        detail: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]

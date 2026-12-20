@@ -1,0 +1,55 @@
+/* Skills tab: only what the shared marketplace styles do not cover. Tokens only. */
+.skill-needs {
+  font-size: var(--t-12);
+  color: var(--warn);
+}
+.skill-warning {
+  color: var(--warn);
+}
+.skill-error {
+  color: var(--danger);
+}
+.skill-list {
+  margin: 0;
+  padding-left: var(--s4);
+  display: grid;
+  gap: var(--s1);
+}
+.skill-subhead {
+  margin: var(--s3) 0 var(--s1);
+  font-size: var(--t-13);
+}
+.skill-sources {
+  list-style: none;
+  margin: var(--s2) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.skill-source {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.skill-source-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.skill-source-actions {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  flex-shrink: 0;
+}
+.skill-source-form {
+  display: grid;
+  gap: var(--s2);
+  max-width: 520px;
+  margin-top: var(--s3);
+}
+.skill-suggested {
+  margin-top: var(--s4);
+}

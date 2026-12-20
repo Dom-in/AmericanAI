@@ -1,10 +1,11 @@
 /**
  * Scoped approval grants (aai-security grants/types.rs; src-tauri commands/grants.rs).
- * The backend authorises and audits every change itself. Turning an approval
- * into a grant is not connected yet, so it is not offered here.
+ * The backend authorises and audits every change itself. A grant is made from a
+ * held call on the Reviews card: the call is approved and run once, then the
+ * grant covers exactly that call (aai-app grant_choices.rs).
  * Same mirroring rules as `api.ts`.
  */
-import { call, type CompanyId, type EmployeeId, type IsoDateTime, type RiskLevel, type RunId, type Uuid } from "./api";
+import { call, type ApprovalId, type ApprovalOutcome, type CompanyId, type EmployeeId, type IsoDateTime, type RiskLevel, type RunId, type Uuid } from "./api";
 
 export type GrantKind = "standing" | "run";
 export type ActionKind = "read" | "write" | "execute" | "network" | "install" | "publish" | "delete" | "spend" | "credentials" | "permissions" | "security_policy" | (string & {});
@@ -39,7 +40,36 @@ export interface HardRefusal {
   description: string;
 }
 
+/** `GrantProposal`: a suggested standing grant; never applied by itself. */
+export interface GrantProposal {
+  expires_in_days: number;
+  approvals_seen: number;
+  explanation: string;
+}
+/** `GrantOptions`: what the Reviews card may offer for one held call. */
+export interface GrantOptions {
+  /** Why no grant covered the call, from the gatekeeper. */
+  grant_note: string | null;
+  action: ActionKind;
+  can_allow_for_run: boolean;
+  can_always_allow: boolean;
+  /** Why an option is not offered (backend English). */
+  not_offered: string | null;
+  suggestion: GrantProposal | null;
+}
+/** `GrantDecision`: the held call was approved and run once; the grant, if it could be made. */
+export interface GrantDecision {
+  outcome: ApprovalOutcome;
+  grant: Grant | null;
+  grant_error: string | null;
+}
+
 export const grantsApi = {
+  options: (approvalId: ApprovalId) => call<GrantOptions>("grant_options", { approvalId }),
+  /** Approves and runs the held call once, then allows exactly it again in the same run. */
+  allowForRun: (approvalId: ApprovalId, note: string | null) => call<GrantDecision>("grant_allow_for_run", { approvalId, note }),
+  /** Approves and runs the held call once, then always allows exactly it (`days`: 30 by default, at most 90). */
+  createStanding: (approvalId: ApprovalId, days: number | null, note: string | null) => call<GrantDecision>("grant_create_standing", { approvalId, days, note }),
   list: (companyId: CompanyId, employeeId: EmployeeId | null, includeInactive: boolean) => call<Grant[]>("grants_list", { companyId, employeeId, includeInactive }),
   revoke: (grantId: Uuid, reason: string) => call<Grant>("grant_revoke", { grantId, reason }),
   /** Returns the grants revoked because of it. */

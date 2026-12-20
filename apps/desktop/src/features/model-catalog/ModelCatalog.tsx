@@ -17,6 +17,7 @@ import { FilterBar } from "./FilterBar";
 import { LimitsDialog } from "./LimitsDialog";
 import { ManualModelDialog } from "./ManualModelDialog";
 import { ModelRow } from "./ModelRow";
+import { RefreshReport } from "./RefreshReport";
 import {
   DEFAULT_FILTERS,
   PAGE_SIZE,
@@ -39,7 +40,7 @@ import {
   toggleCapability,
   type CatalogFilters,
 } from "./logic";
-import type { AccountOption, CatalogEntry, CompanyOption, LimitsPatch, ManualModel, ManualPatch, ModelCatalogApi, ModelPage, Scope, ScopeListingStatus } from "./types";
+import type { AccountOption, CatalogEntry, CompanyOption, LimitsPatch, ManualModel, ManualPatch, ModelCatalogApi, ModelPage, RefreshResult, Scope, ScopeListingStatus } from "./types";
 import "./model-catalog.css";
 
 export interface ModelCatalogProps {
@@ -110,12 +111,14 @@ export interface ModelCatalogBodyProps {
   initialStatuses: ScopeListingStatus[];
   accounts: AccountOption[];
   companies: CompanyOption[] | null;
+  /** The last refresh's result, for its skipped models and rejected prices (tests set it). */
+  initialRefresh?: RefreshResult | null;
 }
 
 const SEARCH_DEBOUNCE_MS = 250;
 
 /** The screen once the first page has arrived. */
-export function ModelCatalogBody({ api, now, pageSize, initialPage, initialStatuses, accounts, companies }: ModelCatalogBodyProps) {
+export function ModelCatalogBody({ api, now, pageSize, initialPage, initialStatuses, accounts, companies, initialRefresh = null }: ModelCatalogBodyProps) {
   const t = useT();
   const [filters, setFilters] = useState<CatalogFilters>(DEFAULT_FILTERS);
   const [text, setText] = useState(DEFAULT_FILTERS.text);
@@ -125,6 +128,7 @@ export function ModelCatalogBody({ api, now, pageSize, initialPage, initialStatu
   const [reloadTick, setReloadTick] = useState(0);
   const [statuses, setStatuses] = useState(initialStatuses);
   const [refreshing, setRefreshing] = useState(false);
+  const [lastRefresh, setLastRefresh] = useState<RefreshResult | null>(initialRefresh);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [manual, setManual] = useState<{ open: boolean; entry: CatalogEntry | null }>({ open: false, entry: null });
   const [limitsFor, setLimitsFor] = useState<CatalogEntry | null>(null);
@@ -233,6 +237,7 @@ export function ModelCatalogBody({ api, now, pageSize, initialPage, initialStatu
     setRefreshing(true);
     try {
       const result = await api.refresh();
+      setLastRefresh(result);
       const failed = result.outcomes.some((o) => o.outcome.outcome === "listing_failed");
       toast(failed ? "error" : "success", t("modelCatalog.listsRefreshed"), refreshSummary(result));
       try {
@@ -289,6 +294,8 @@ export function ModelCatalogBody({ api, now, pageSize, initialPage, initialStatu
             </ul>
           </div>
         )}
+
+        <RefreshReport result={lastRefresh} accountNames={accountNames} onDismiss={() => setLastRefresh(null)} />
 
         <FilterBar filters={filters} families={families} onChange={change} onToggleCapability={(c) => setFilters((f) => toggleCapability(f, c))} onClear={() => setFilters(clearFilters)} />
 

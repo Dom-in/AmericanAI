@@ -1,6 +1,11 @@
 //! The step loop that drives one activation of a run.
 
 use super::*;
+use aai_gateway::StopReason;
+
+/// The result given to a tool call from a reply that hit its output limit.
+pub(crate) const CUT_OFF_CALL: &str = "Not run: your reply reached its output limit (max_tokens) before this call was complete, \
+     so its arguments may be cut off. Make the call again; if it carries a lot of content, split it into smaller calls.";
 
 impl Engine {
     /// Drive a run until it completes, fails, blocks, pauses or has to wait.
@@ -88,6 +93,13 @@ impl Engine {
                 }
             }
 
+            // Every call of the step has its result: the loop breaker's note,
+            // if one is due, can go in now (then the transcript is read again).
+            if run.state.loop_guard.note_due.is_some() {
+                self.flush_loop_note(&mut run).await?;
+                continue;
+            }
+
             if run.state.steps >= self.cfg.max_steps {
                 let reason = format!(
                     "step limit of {} reached without completing",
@@ -99,8 +111,15 @@ impl Engine {
 
             // Make sure a model is serving the run.
             let tools = self.tool_specs(&run);
-            let estimate = build_request(&run, &transcript, tools.clone(), None, self.cfg.budget)
-                .0
+            // What the model sees; the stored transcript stays as it is.
+            let view = self.shaper.transcript(&run, &transcript);
+            let estimate = self
+                .shaper
+                .request(
+                    &run,
+                    &transcript,
+                    build_request(&run, &view, tools.clone(), None, self.cfg.budget).0,
+                )
                 .estimate_tokens();
             if run.state.current_model.is_none() {
                 match self
@@ -128,7 +147,8 @@ impl Engine {
                 None
             };
             let (req, _omitted) =
-                build_request(&run, &transcript, tools, handover.as_ref(), self.cfg.budget);
+                build_request(&run, &view, tools, handover.as_ref(), self.cfg.budget);
+            let req = self.shaper.request(&run, &transcript, req);
             let ctx = CallContext {
                 employee_id: Some(run.employee_id),
                 task_id: run.task_id,
@@ -148,6 +168,19 @@ impl Engine {
                     run.state.pending_handover = false;
                     run.state.input_tokens += u64::from(resp.usage.input_tokens.unwrap_or(0));
                     run.state.output_tokens += u64::from(resp.usage.output_tokens.unwrap_or(0));
+                    if resp.stop_reason == StopReason::MaxTokens
+                        && resp.tool_calls().next().is_some()
+                    {
+                        // The reply was cut off: its tool calls' arguments may
+                        // be incomplete (half a file, half a command). None of
+                        // them runs; the model is told to make them again.
+                        for (id, ..) in resp.tool_calls() {
+                            let note = Message::tool_result(id, CUT_OFF_CALL, true);
+                            self.store.append_message(run.id, &note).await?;
+                        }
+                        self.store.save(&mut run).await?;
+                        continue;
+                    }
                     if resp.tool_calls().next().is_none() {
                         run.state.result = Some(resp.text());
                         run.state.last_completed_action = Some("Delivered the final result".into());
@@ -162,6 +195,12 @@ impl Engine {
                         break;
                     }
                     self.store.save(&mut run).await?;
+                }
+                // Nothing may serve this call right now (a budget cap, say): every
+                // model would be refused alike, so wait instead of switching.
+                Err(f) if f.kind == FailureKind::NoRoute => {
+                    self.wait_for_resources(&mut run, &f, &act).await?;
+                    break;
                 }
                 Err(f) if f.kind == FailureKind::Fatal => {
                     self.fail(&mut run, &format!("model request rejected: {}", f.message))

@@ -48,7 +48,7 @@ export function CheckupPage() {
             ) : (
               <ul className="plain-list">
                 {sortFindings(report.findings).map((f, i) => (
-                  <FindingItem key={`${f.id}-${i}`} finding={f} />
+                  <FindingItem key={`${f.id}-${i}`} finding={f} onApplied={() => run.mutate()} />
                 ))}
               </ul>
             )}

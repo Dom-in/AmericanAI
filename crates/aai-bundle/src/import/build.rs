@@ -36,6 +36,8 @@ pub(crate) fn new_company(plan: &ImportPlan, c: &CompanyDef) -> NewCompany {
             max_concurrent_working: c.policy.max_concurrent_working,
             allowed_tools: permissions::company_tools(&c.policy.allowed_tools, ok),
             approval_policy: permissions::approval_policy(c.policy.approval_policy, ok),
+            // Not part of a bundle: an imported company starts with the default.
+            ..CompanyPolicy::default()
         },
     }
 }

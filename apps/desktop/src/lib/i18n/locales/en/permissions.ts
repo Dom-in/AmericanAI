@@ -49,4 +49,13 @@ export default {
   "refused.grant_permissions": "An AI employee granting permissions or approvals, to itself or anyone",
   "refused.export_credentials": "Reading or exporting saved passwords and credentials",
   "refused.dynamic_code": "Running encoded, string-built or Invoke-Expression commands that cannot be checked",
+  standingNowForbidden: "Forbidden in this company.",
+  standingNowAllowed: "Allowed in this company (the default).",
+  standingLoadFailed: "The current setting could not be read",
+  allowForRun: "Allow for this run",
+  alwaysAllow: "Always allow",
+  grantNote: "No grant covered it: {note}",
+  grantNotOffered: "Only a one-time approval is possible: {reason}",
+  grantMade: "Allowed and remembered for `{tool}`",
+  grantNotMade: "The action was decided, but no grant was made",
 };

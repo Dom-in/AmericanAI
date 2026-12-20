@@ -51,6 +51,11 @@ pub(super) fn parse_line(v: &Value) -> Vec<AgentEvent> {
             events.push(AgentEvent::Usage(usage));
         }
     }
+    events.extend(
+        super::windows::codex(v, chrono::Utc::now())
+            .into_iter()
+            .map(AgentEvent::UsageWindow),
+    );
     if events.is_empty() {
         events.push(AgentEvent::Unparsed {
             line: cut(&v.to_string()),

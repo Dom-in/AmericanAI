@@ -71,6 +71,9 @@ async fn runaway_loops_are_stopped_by_the_step_limit() {
         Arc::new(Tools::default()),
         EngineConfig {
             max_steps: 5,
+            // The step limit is what is under test; the loop breaker would
+            // otherwise park this run first (see `loops.rs`).
+            loop_guard: LoopGuardConfig::disabled(),
             ..Default::default()
         },
     );

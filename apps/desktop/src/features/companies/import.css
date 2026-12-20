@@ -80,3 +80,31 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.import-section .import-permission {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.import-input {
+  margin-top: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.import-input-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.import-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.import-input-row .input {
+  flex: 1;
+  min-width: 0;
+}

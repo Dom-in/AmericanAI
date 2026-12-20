@@ -1,70 +1,143 @@
-//! The Agents tab: vendor agent CLIs signed in with the owner's own
-//! subscription (aai-extagent). Not connected yet: every command returns
-//! `not_connected` (INTEGRATION_PLAN.md §3.2, Batch B). Argument types are
-//! JSON until the crate is wired; the owning batch gives them their types.
+//! External agents: vendor coding-agent CLIs (Claude Code, Gemini CLI,
+//! Copilot CLI, ...) signed in with the owner's own account through the
+//! vendor's CLI, or run with an API key the owner stored (aai-extagent via
+//! `aai_app::ext_agents`). Every change takes the signed-in person from the
+//! session and is authorised and audited in the core.
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::ext_agents::{
+    ExtAgentRepo, ExtAgentSpec, ExtAgentView, ExtApproval, LoginWindow, StoredExtAgent,
+};
+use aai_core::id::{CompanyId, EmployeeId};
 use tauri::State;
 
-const FEATURE: &str = "Signing in to an agent with a subscription";
-
+/// Saved agents and the presets not added yet, with installed / version /
+/// sign-in state and whether access is account-based or by API key.
 #[tauri::command]
-pub async fn ext_agents_list(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ext_agents_list(state: State<'_, AppState>) -> ApiResult<Vec<ExtAgentView>> {
+    Ok(state.core.ext_agents_list().await?)
 }
 
 #[tauri::command]
 pub async fn ext_agent_save(
-    _state: State<'_, AppState>,
-    _spec: serde_json::Value,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    spec: ExtAgentSpec,
+) -> ApiResult<StoredExtAgent> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.ext_agent_save(&actor, spec).await?)
 }
 
 #[tauri::command]
 pub async fn ext_agent_set_enabled(
-    _state: State<'_, AppState>,
-    _id: String,
-    _enabled: bool,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+) -> ApiResult<StoredExtAgent> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .ext_agent_set_enabled(&actor, &id, enabled)
+        .await?)
 }
 
 #[tauri::command]
-pub async fn ext_agent_remove(
-    _state: State<'_, AppState>,
-    _id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ext_agent_remove(state: State<'_, AppState>, id: String) -> ApiResult<bool> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.ext_agent_remove(&actor, &id).await?)
 }
 
 #[tauri::command]
-pub async fn ext_agent_status(
-    _state: State<'_, AppState>,
-    _id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ext_agent_status(state: State<'_, AppState>, id: String) -> ApiResult<ExtAgentView> {
+    Ok(state.core.ext_agent_status(&id).await?)
 }
 
+/// Opens the vendor CLI's own sign-in in a visible window. Resolves as soon
+/// as the window is open; poll `ext_agent_status` afterwards.
 #[tauri::command]
 pub async fn ext_agent_open_login(
-    _state: State<'_, AppState>,
-    _id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    id: String,
+) -> ApiResult<LoginWindow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.ext_agent_open_login(&actor, &id).await?)
 }
 
 #[tauri::command]
-pub async fn ext_agent_approvals(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn ext_agent_approvals(state: State<'_, AppState>) -> ApiResult<Vec<ExtApproval>> {
+    Ok(state.core.ext_agent_approvals().await?)
 }
 
 #[tauri::command]
 pub async fn ext_agent_decide(
-    _state: State<'_, AppState>,
-    _id: String,
-    _approve: bool,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    id: String,
+    approve: bool,
+) -> ApiResult<ExtApproval> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.ext_agent_decide(&actor, &id, approve).await?)
+}
+
+/// The company's connected repositories and whether the owner trusts each
+/// for CLIs that load repository configuration.
+#[tauri::command]
+pub async fn ext_agent_repos(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<Vec<ExtAgentRepo>> {
+    Ok(state.core.ext_agent_repos(company_id).await?)
+}
+
+/// Trust (or stop trusting) a repository's configuration for external agents.
+#[tauri::command]
+pub async fn ext_agent_set_repo_trusted(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    repository_id: String,
+    trusted: bool,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .ext_agent_set_repo_trusted(&actor, company_id, &repository_id, trusted)
+        .await?)
+}
+
+/// The external agent an employee works through, if any.
+#[tauri::command]
+pub async fn ext_agent_staffing(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<Option<String>> {
+    Ok(state.core.ext_agent_staffing(employee_id).await?)
+}
+
+/// Staff an employee on an external agent (`agent_id`), or back on
+/// AmericanAI's own engine (`null`).
+#[tauri::command]
+pub async fn ext_agent_set_staffing(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    agent_id: Option<String>,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .ext_agent_set_staffing(&actor, employee_id, agent_id.as_deref())
+        .await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The webview sends a preset back as it received it from `ext_agents_list`.
+    #[test]
+    fn a_listed_preset_round_trips_as_a_save_argument() {
+        for preset in aai_app::ext_agents::ext_presets::all() {
+            let json = serde_json::to_value(&preset).unwrap();
+            let back: ExtAgentSpec = serde_json::from_value(json).unwrap();
+            assert_eq!(back, preset);
+        }
+    }
 }

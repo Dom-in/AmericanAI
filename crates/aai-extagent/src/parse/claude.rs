@@ -4,6 +4,8 @@
 //! * `{"type":"system","subtype":"init",...}`: ignored.
 //! * `{"type":"system","subtype":"api_retry","error":"rate_limit"|"billing_error"|
 //!   "authentication_failed",...,"resets_at":..}`: a limit (see [`limit_in`]).
+//! * `{"type":"rate_limit_event","rate_limit_info":{...}}`: a usage window
+//!   (see [`super::windows`]); `"status":"rejected"` with `resetsAt` is also a limit.
 //! * `{"type":"assistant","message":{"content":[...],"usage":{...}}}`:
 //!   `text` blocks and `tool_use` blocks.
 //! * `{"type":"user",...}`: tool results fed back to the model; ignored.
@@ -28,6 +30,14 @@ pub(super) fn parse_line(v: &Value) -> Vec<AgentEvent> {
         Some("system") => limit_in(v)
             .map(|notice| vec![AgentEvent::Limit(notice)])
             .unwrap_or_default(),
+        Some("rate_limit_event") => {
+            let mut events: Vec<AgentEvent> = rejected_limit(v)
+                .map(AgentEvent::Limit)
+                .into_iter()
+                .collect();
+            events.extend(super::windows::claude(v).map(AgentEvent::UsageWindow));
+            events
+        }
         Some("user" | "stream_event") => Vec::new(),
         _ => vec![AgentEvent::Unparsed {
             line: cut(&v.to_string()),
@@ -98,6 +108,18 @@ fn result(v: &Value) -> Vec<AgentEvent> {
 /// letting the CLI keep retrying: a usage limit (with its reset time), a
 /// billing problem, or a login that no longer works.
 const STOP_CATEGORIES: &[&str] = &["rate_limit", "billing_error", "authentication_failed"];
+
+/// A `rate_limit_event` saying the limit is reached, with its reset time.
+pub(super) fn rejected_limit(v: &Value) -> Option<LimitNotice> {
+    let w = super::windows::claude(v)?;
+    if !w.limited {
+        return None;
+    }
+    Some(LimitNotice {
+        category: "rate_limit".into(),
+        resets_at: Some(w.resets_at?.to_rfc3339()),
+    })
+}
 
 /// A limit reported by an `api_retry` system message. A `rate_limit`
 /// counts only when it carries `resets_at` (a usage limit, not a blip).

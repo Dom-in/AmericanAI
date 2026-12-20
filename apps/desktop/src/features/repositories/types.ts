@@ -191,17 +191,57 @@ export interface StaleBranch {
 }
 
 /**
- * PROPOSED: the owner asked to delete stale branches. aai-reposync never
- * deletes a branch itself; the request goes through the approval queue.
- * No backend exists yet (aai-git has no remote branch delete), so
- * `RepositoriesApi.requestCleanup` is optional and the button stays hidden
- * while it is absent.
+ * `aai_reposync::CleanupRequest`: the owner asked to delete stale branches.
+ * aai-reposync never deletes a branch itself; the request goes into the
+ * repository approval queue (`RepoApproval`) and is carried out when a person
+ * approves it there. `requestCleanup` stays optional so an adapter without it
+ * keeps the stale list read-only.
  */
 export interface CleanupRequest {
   request_id: string;
   branches: string[];
   /** `pending_approval` until the owner approves it in Reviews; `approved` when the session already authorised it. */
   status: "pending_approval" | "approved";
+}
+
+/** `aai_reposync::BranchCleanup`: what an approved cleanup did to one branch. */
+export interface BranchCleanup {
+  branch: string;
+  local_deleted: boolean;
+  remote_deleted: boolean;
+  /** Still on the remote: the deletion failed (the reason is in `skipped`). */
+  remote_left: boolean;
+  skipped: string | null;
+}
+
+/** `aai_reposync::CleanupResult` (the fields the screen reads). */
+export interface CleanupResult {
+  request_id: string;
+  repository_id: RepositoryId;
+  branches: BranchCleanup[];
+  at: IsoDateTime;
+}
+
+/** `aai_app::repos::RepoApproval`: a push or cleanup repository sync wants a person to approve. */
+export interface RepoApproval {
+  id: string;
+  kind: "push" | "cleanup";
+  repository_id: RepositoryId;
+  /** Plain text; branch names in it come from the repository. */
+  summary: string;
+  subject: unknown;
+  status: "pending" | "approved" | "rejected" | "used";
+  requested_at: IsoDateTime;
+  decided_by: string | null;
+  decided_at: IsoDateTime | null;
+}
+
+/** `aai_app::repos::RepoApprovalOutcome`: the decision, and the cleanup or sync it started. */
+export interface RepoApprovalOutcome {
+  approval: RepoApproval;
+  cleanup: CleanupResult | null;
+  sync: SyncRun | null;
+  follow_up_error: string | null;
 }
 
 export type PushPlan = { kind: "none" } | { kind: "plain" } | { kind: "force_with_lease"; expected: string };
@@ -570,8 +610,12 @@ export interface RepositoriesApi {
   agentBranches(repositoryId: RepositoryId): Promise<OpenAgentBranch[]>;
   /** `repo_sync_stale_branches` */
   staleBranches(repositoryId: RepositoryId): Promise<StaleBranch[]>;
-  /** No command yet (no remote branch delete in aai-git). Leave it out and the clean-up buttons are hidden. */
+  /** `repo_sync_request_cleanup`: files an approval item; deletes nothing. Leave it out and the clean-up buttons are hidden. */
   requestCleanup?(repositoryId: RepositoryId, branches: string[]): Promise<CleanupRequest>;
+  /** `repo_sync_approvals`: pushes and cleanups waiting for a person, then recent decisions. */
+  approvals?(repositoryId: RepositoryId, limit: number): Promise<RepoApproval[]>;
+  /** `repo_sync_approval_decide`: an approved cleanup is carried out, an approved push made by a sync. */
+  decideApproval?(approvalId: string, approve: boolean): Promise<RepoApprovalOutcome>;
   /** `repo_sync_preview` */
   previewSync(repositoryId: RepositoryId): Promise<SyncPlan>;
   /** `repo_sync_now` */

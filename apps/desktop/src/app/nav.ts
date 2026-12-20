@@ -40,6 +40,7 @@ import {
   SquareKanban,
   Stethoscope,
   Store,
+  TerminalSquare,
   UserCog,
   Users,
   Wallet,
@@ -84,7 +85,7 @@ export interface NavArea {
   keywords?: string;
 }
 
-export type HubId = "home" | "company" | "work" | "chat" | "resources" | "build" | "knowledge" | "insight" | "system";
+export type HubId = "home" | "company" | "work" | "chat" | "resources" | "build" | "knowledge" | "marketplace" | "insight" | "system";
 
 export interface Hub {
   id: HubId;
@@ -101,6 +102,7 @@ export const HUBS: readonly Hub[] = [
   { id: "resources", label: "AI Resources", icon: Cpu },
   { id: "build", label: "Build", icon: Code2 },
   { id: "knowledge", label: "Knowledge", icon: BookOpen },
+  { id: "marketplace", label: "Marketplace", icon: Store },
   { id: "insight", label: "Insight", icon: BarChart3 },
   { id: "system", label: "Settings", icon: Settings },
 ];
@@ -145,17 +147,23 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Spending and token caps per company and employee, this period's use against each, and the warnings and stops they raised.", keywords: "budget caps spend cost limit incidents money tokens" },
   { id: "models", path: "/models", label: "AI Models", icon: Bot, hub: "resources", status: "live", phase: 1,
     description: "The live model registry across every account: capabilities, context, pricing and your overrides.", keywords: "registry pricing capabilities" },
+  { id: "modelCatalog", path: "/models/catalog", label: "Model catalogue", icon: Bot, hub: "resources", status: "live", phase: 1,
+    description: "Every model your providers offer: search and filters, prices and access tiers with their sources, favourites, limits and models added by hand.", keywords: "catalog catalogue models search filter price free tier favourites limits refresh" },
   // The user's "Agents" tab. The run pages keep /agents (labelled "Runs"); /accounts redirects here (INTEGRATION_PLAN.md §5).
   { id: "connections", path: "/connections", label: "Agents", icon: KeyRound, hub: "resources", status: "live", phase: 1,
     description: "Provider accounts and API keys, their health, priority and limits.", keywords: "providers api keys subscription sign in claude gemini antigravity deepseek mistral anthropic openai accounts" },
+  { id: "providers", path: "/providers", label: "Provider dashboard", icon: KeyRound, hub: "resources", status: "live", phase: 1,
+    description: "Every vendor, aggregator and local runtime by group: connections by key, sign-in or local server, health, test cost, spending caps and per-model limits.", keywords: "provider dashboard vendors aggregators connections sign in subscription spending cap health" },
   { id: "local", path: "/local", label: "Local AI", icon: Cpu, hub: "resources", status: "live", phase: 1,
     description: "Model servers on this machine: Ollama, LM Studio, llama.cpp, LocalAI and vLLM.", keywords: "ollama lm studio llama.cpp offline" },
+  { id: "externalAgents", path: "/external-agents", label: "Agent apps", icon: TerminalSquare, hub: "resources", status: "live", phase: 3,
+    description: "Vendor coding-agent CLIs (Claude Code, Gemini CLI, Copilot CLI): installed, signed in, and launch approvals.", keywords: "claude code gemini cli copilot codex subscription sign in external agent cli" },
   { id: "mcp", path: "/mcp", label: "MCP Servers", icon: Plug, hub: "resources", status: "live", phase: 5,
     description: "Third-party tool servers: add, approve each step, and decide whether AI employees may use them.", keywords: "mcp model context protocol tools servers plugins" },
   { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "resources", status: "planned", phase: 6,
     description: "Link your own devices so a company can use models and tools running on another machine you control.", keywords: "devices remote" },
 
-  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "build", status: "planned", phase: 4,
+  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "build", status: "live", phase: 4,
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },
   { id: "development", path: "/development", label: "Development", icon: Code2, hub: "build", status: "planned", phase: 4,
     description: "Sandboxed development workspaces where employees edit, build and run code under your approval policy." },
@@ -166,8 +174,15 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory" },
   { id: "skills", path: "/skills", label: "Skills", icon: HardDrive, hub: "knowledge", status: "live", phase: 5,
     description: "Installed skill packages: instructions employees can be given, with their approval, on/off state and assignments.", keywords: "skills packages instructions grants" },
-  { id: "marketplace", path: "/marketplace", label: "Marketplace", icon: Store, hub: "knowledge", status: "planned", phase: 6,
-    description: "Install skills, employee templates and workflows published by others." },
+
+  // The Marketplace: one page with a tab per kind (features/marketplace). Each area flips to
+  // "live" when its tab is registered there; until then its path shows the planned page.
+  { id: "marketplaceSkills", path: "/marketplace/skills", label: "Skills", icon: Sparkles, hub: "marketplace", status: "live", phase: 6,
+    description: "Skills published by others: what each one does, who made it and what it may use, before you install it.", keywords: "marketplace store skills plugins browse install" },
+  { id: "marketplaceApps", path: "/marketplace/apps", label: "Apps", icon: Plug, hub: "marketplace", status: "live", phase: 6,
+    description: "Connect GitHub, Linear, Notion and other apps: what each can do, what it needs from you, and who may use it.", keywords: "marketplace store apps plugins integrations connect github linear notion trello slack telegram" },
+  { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace", status: "planned", phase: 6,
+    description: "Employee templates published by others.", keywords: "marketplace store agents employee templates" },
 
   { id: "analytics", path: "/analytics", label: "Analytics", icon: BarChart3, hub: "insight", status: "live", phase: 1,
     description: "Usage and cost by account and by model over time, from recorded requests.", keywords: "usage cost tokens spend" },
@@ -179,7 +194,7 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "The tamper-evident security trail: who did what, allowed or refused, and whether the trail is intact.", keywords: "audit security trail integrity permissions denied" },
 
   { id: "settings", path: "/settings", label: "Settings", icon: Settings, hub: "system", status: "live", phase: 1,
-    description: "Appearance, data location and information about this installation.", keywords: "theme accent preferences about" },
+    description: "Appearance, data location and information about this installation.", keywords: "theme accent preferences about discord rich presence status activity updates" },
   { id: "backups", path: "/backups", label: "Backups", icon: Archive, hub: "system", status: "live", phase: 1,
     description: "Back up your data now, copy backups elsewhere and restore one, with a safety copy first.", keywords: "backup restore export recovery archive" },
   { id: "permissions", path: "/permissions", label: "Permissions", icon: ShieldHalf, hub: "system", status: "live", phase: 3,

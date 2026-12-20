@@ -7,9 +7,13 @@ settings, its project setup (the checks that mirror CI locally) and its sync
 history. It replaces the planned "Repositories" area (`nav.ts`, id
 `repositories`) once wired.
 
-Not mounted anywhere yet. It never calls Tauri itself: everything goes through
-the `RepositoriesApi` prop, and nothing but loading and error states is shown
-until the adapter answers. There is no sample data outside the test fixtures.
+Mounted at `/repositories` by `RepositoriesPage.tsx` with the adapter in
+`lib/api-repositories.ts` (v0.1.1). The screen itself never calls Tauri:
+everything goes through the `RepositoriesApi` prop, and nothing but loading
+and error states is shown until the adapter answers. There is no sample data
+outside the test fixtures. `ApprovalsPanel.tsx` lists pushes and cleanups
+repository sync waits on a person for; approving a cleanup carries it out,
+approving a push starts a sync.
 
 ## Files
 

@@ -51,9 +51,7 @@ impl Accumulator {
                 if let Some(m) = v["message"]["model"].as_str() {
                     self.model = m.to_string();
                 }
-                self.usage.input_tokens = v["message"]["usage"]["input_tokens"]
-                    .as_u64()
-                    .map(|n| n as u32);
+                self.usage = super::usage(&v["message"]["usage"]);
             }
             "content_block_start" => {
                 let b = &v["content_block"];
@@ -181,7 +179,8 @@ mod tests {
             response.usage,
             Usage {
                 input_tokens: Some(12),
-                output_tokens: Some(7)
+                output_tokens: Some(7),
+                ..Default::default()
             }
         );
     }

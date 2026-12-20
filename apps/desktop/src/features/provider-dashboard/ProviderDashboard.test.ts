@@ -87,7 +87,7 @@ describe("DashboardBody", () => {
   });
 
   it("shows the vendor app's sign-in state", () => {
-    const html = dashboard({ externalAgents: [{ agent_id: "claude-code", provider: "anthropic", app_name: "Claude Code", installed: false, version: null, login: "not_signed_in" }] });
+    const html = dashboard({ externalAgents: [{ agent_id: "claude-code", provider: "anthropic", app_name: "Claude Code", installed: false, version: null, login: "not_signed_in", usage: null }] });
     expect(textOf(html)).toContain("Sign in with your account through Claude Code: App not installed");
     expect(textOf(dashboard({ externalAgents: null }))).toContain("Could not check which vendor apps are installed.");
   });

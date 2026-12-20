@@ -1,4 +1,6 @@
-//! User preferences for any front end: appearance and navigation favourites.
+//! User preferences for any front end: appearance, navigation favourites and
+//! the update-check choice made in first-run setup. (The Discord presence
+//! choice lives in `aai_presence::PresenceSettings`, its single source.)
 
 use crate::AppCore;
 use aai_core::{CoreResult, Event, EventKind};
@@ -37,6 +39,10 @@ pub struct Preferences {
     /// Ids of pinned navigation areas, in display order.
     pub pinned: Vec<String>,
     pub nav_collapsed: bool,
+    /// Check for a new signed release once at startup. `None`: never chosen
+    /// (first-run setup not finished, or a document saved before 0.1.1).
+    /// Checking never downloads or installs anything by itself.
+    pub auto_check_updates: Option<bool>,
 }
 
 impl Preferences {
@@ -101,9 +107,11 @@ mod tests {
                     "accounts".into(),
                 ],
                 nav_collapsed: true,
+                auto_check_updates: Some(false),
             })
             .await
             .unwrap();
+        assert_eq!(saved.auto_check_updates, Some(false));
         assert_eq!(saved.pinned, vec!["models", "accounts"]);
         assert_eq!(core.preferences().await.unwrap(), saved);
     }

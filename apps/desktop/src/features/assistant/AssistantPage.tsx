@@ -49,6 +49,7 @@ import { toast } from "@/lib/toast";
 import { Markdown } from "@/features/workspace/Markdown";
 import { rich } from "@/components/RichText";
 import { t } from "@/lib/i18n";
+import { AssistantInbox } from "./AssistantInbox";
 import "./assistant.css";
 
 /**
@@ -226,6 +227,7 @@ function AssistantSidebar({ status, delegations }: { status: ReturnType<typeof a
             </li>
           ))}
         </ul>
+        <AssistantInbox companies={companies.map((c) => ({ id: c.id, name: c.name }))} />
       </div>
     </aside>
   );

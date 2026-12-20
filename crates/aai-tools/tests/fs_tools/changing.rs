@@ -151,7 +151,7 @@ async fn delete_removes_files_and_requires_recursive_for_full_directories() {
     assert!(error_of(&r).1.contains("recursive=true"));
     assert!(f.path("tree/a/b.txt").exists());
 
-    let r = call(&f, "fs.delete", json!({"path": "tree", "recursive": true})).await;
+    let r = call_approved(&f, "fs.delete", json!({"path": "tree", "recursive": true})).await;
     assert!(r.is_success());
     assert!(!f.path("tree").exists());
 
@@ -180,7 +180,7 @@ async fn deleting_a_link_inside_the_workspace_never_touches_what_is_outside() {
     // Deleting the directory that contains the link removes the link, not its target's contents.
     f.write("holder/file.txt", "x");
     make_dir_link(&f.path("holder").join("inner-link"), outside.path());
-    let r = call(
+    let r = call_approved(
         &f,
         "fs.delete",
         json!({"path": "holder", "recursive": true}),

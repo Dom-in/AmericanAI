@@ -1,0 +1,127 @@
+/**
+ * The Skills tab's list: a Featured row (the AmericanAI Essentials pack and
+ * a few built-ins chosen by AmericanAI, never by popularity), then a section
+ * per category, then the owner's sources.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { BookOpen, Package } from "lucide-react";
+import { Link } from "react-router";
+import { Badge, EmptyState, ErrorState, Skeleton } from "@/components/ui";
+import { useT } from "@/lib/i18n";
+import { CardGrid, MarketCard, MarketSection } from "../components";
+import { marketplacePath, type MarketplaceListProps } from "../registry";
+import { marketKeys, skillMarketApi, type MarketItem, type Marketplace } from "./api";
+import { appCardLink, appName, useAppConnected } from "./appLinks";
+import { AddButton, EssentialsButton, useReviewDialog } from "./actions";
+import { CATEGORY_ICON } from "./icons";
+import { ESSENTIALS_ID, byCategory, featuredItems, filterItems, provenanceOf } from "./logic";
+import { SourcesPanel } from "./SourcesPanel";
+import "./skills.css";
+
+export function useMarketplace() {
+  return useQuery({ queryKey: marketKeys.marketplace, queryFn: skillMarketApi.marketplace });
+}
+
+export function SkillsList({ query, category }: MarketplaceListProps) {
+  const t = useT();
+  const market = useMarketplace();
+  if (market.error) return <ErrorState error={market.error} title={t("marketplaceSkills.loadFailed")} onRetry={() => void market.refetch()} />;
+  if (!market.data) return <Skeleton lines={6} />;
+  return <SkillsListView market={market.data} query={query} category={category} />;
+}
+
+/** The list without loading: what the tests render. */
+export function SkillsListView({ market, query, category }: { market: Marketplace } & MarketplaceListProps) {
+  const t = useT();
+  const review = useReviewDialog();
+  const items = filterItems(market.items, query, category);
+  const filtering = query.trim() !== "" || category !== null;
+  const featured = featuredItems(market.items);
+  const hasEssentials = market.essentials.skills.length > 0;
+  return (
+    <>
+      {!filtering && (hasEssentials || featured.length > 0) && (
+        <MarketSection title={t("marketplaceSkills.featured")}>
+          <CardGrid label={t("marketplaceSkills.featured")}>
+            {hasEssentials && (
+              <MarketCard
+                to={marketplacePath("skills", ESSENTIALS_ID)}
+                name={t("marketplaceSkills.essentialsName")}
+                publisher="AmericanAI"
+                provenance="official"
+                version={market.essentials.version}
+                summary={t("marketplaceSkills.essentialsSummary", { count: market.essentials.skills.length })}
+                icon={Package}
+                meta={<span className="muted">{t("marketplaceSkills.essentialsAdded", { added: market.essentials.added, total: market.essentials.skills.length })}</span>}
+                action={<EssentialsButton essentials={market.essentials} />}
+              />
+            )}
+            {featured.map((i) => (
+              <SkillCard key={`featured-${i.key}`} item={i} onReview={review.open} />
+            ))}
+          </CardGrid>
+        </MarketSection>
+      )}
+      {market.items.length === 0 ? (
+        <EmptyState icon={BookOpen} title={t("marketplaceSkills.emptyTitle")}>
+          <p>{t("marketplaceSkills.emptyBody")}</p>
+        </EmptyState>
+      ) : items.length === 0 ? (
+        <EmptyState icon={BookOpen} title={t("marketplaceSkills.noMatchTitle")} compact>
+          <p>{t("marketplaceSkills.noMatchBody")}</p>
+        </EmptyState>
+      ) : (
+        byCategory(items).map((g) => (
+          <MarketSection key={g.category} title={t(`marketplaceSkills.category.${g.category}`)}>
+            <CardGrid label={t(`marketplaceSkills.category.${g.category}`)}>
+              {g.items.map((i) => (
+                <SkillCard key={i.key} item={i} onReview={review.open} />
+              ))}
+            </CardGrid>
+          </MarketSection>
+        ))
+      )}
+      <SourcesPanel sources={market.sources} />
+      {review.dialog}
+    </>
+  );
+}
+
+export function SkillCard({ item, onReview }: { item: MarketItem; onReview: (packageId: string, version: string) => void }) {
+  const t = useT();
+  return (
+    <MarketCard
+      to={marketplacePath("skills", item.key)}
+      name={item.name}
+      publisher={item.publisher || t("marketplaceSkills.unknownPublisher")}
+      provenance={provenanceOf(item)}
+      version={item.version}
+      summary={item.summary}
+      icon={CATEGORY_ICON[item.category] ?? BookOpen}
+      meta={<CardNotes item={item} />}
+      action={<AddButton item={item} onReview={onReview} />}
+    />
+  );
+}
+
+function CardNotes({ item }: { item: MarketItem }) {
+  const t = useT();
+  const isAppConnected = useAppConnected();
+  return (
+    <>
+      {item.impersonation && (
+        <Badge tone="danger" title={t("marketplaceSkills.impersonationHint")}>
+          {t("marketplaceSkills.impersonation")}
+        </Badge>
+      )}
+      {item.update && <Badge tone="warn">{t("marketplaceSkills.updateBadge", { version: item.update.version })}</Badge>}
+      {item.requires_apps
+        .filter((a) => !isAppConnected(a))
+        .map((a) => (
+          <Link key={a} className="skill-needs" to={appCardLink(a)}>
+            {t("marketplaceSkills.needsApp", { app: appName(a) })}
+          </Link>
+        ))}
+    </>
+  );
+}

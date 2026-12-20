@@ -144,6 +144,8 @@ export default {
   doNotUse: "Não use:",
   signInThrough: "Entrar com sua conta pelo {app}:",
   notCheckedShort: "Não verificado",
+  subscriptionUsage: "Uso da assinatura (segundo a CLI):",
+  usageNotAvailable: "Indisponível: a CLI não informou",
   accountsLabel: "Conexões de {name}, a preferida primeiro",
   dragHint: "Arraste para mudar a ordem",
   position: "Posição",
@@ -232,4 +234,8 @@ export default {
   whatDocumented: "O que o provedor documenta",
   keyCleared: "Por segurança, o campo da chave foi limpo; digite a chave de novo.",
   noApp: "Este provedor não tem app para entrar.",
+  "adapter.notFound": "Esta conexão não existe mais. Recarregue a página.",
+  "adapter.noVendorApp": "O AmericanAI não conhece o app deste provedor.",
+  "adapter.modelNotFound": "O modelo {model} não está listado para esta conta.",
+  "adapter.paidTestNotSent": "Não enviado: este provedor cobra o teste (uma solicitação de 1 token). Execute-o na aba Agentes, que pergunta antes.",
 };

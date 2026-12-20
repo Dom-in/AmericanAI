@@ -7,6 +7,9 @@
 mod claude;
 mod gemini;
 mod generic;
+mod windows;
+
+pub use windows::{UsageWindow, latest_windows};
 
 use crate::spec::OutputFormat;
 use serde::{Deserialize, Serialize};
@@ -69,6 +72,8 @@ pub enum AgentEvent {
         is_error: bool,
     },
     Usage(Usage),
+    /// A usage window as the CLI reported it (see [`UsageWindow`]).
+    UsageWindow(UsageWindow),
     Limit(LimitNotice),
     /// A line that did not match the format (kept, cut, never interpreted).
     Unparsed {
@@ -106,10 +111,19 @@ pub fn limit_in_line(format: OutputFormat, line: &str) -> Option<LimitNotice> {
         return None;
     }
     let value: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
-    if str_field(&value, "type") != Some("system") {
-        return None;
+    match str_field(&value, "type") {
+        Some("system") => claude::limit_in(&value),
+        Some("rate_limit_event") => claude::rejected_limit(&value),
+        _ => None,
     }
-    claude::limit_in(&value)
+}
+
+/// The last reported state of each usage window among the events.
+pub fn usage_windows(events: &[AgentEvent]) -> Vec<UsageWindow> {
+    latest_windows(events.iter().filter_map(|e| match e {
+        AgentEvent::UsageWindow(w) => Some(w),
+        _ => None,
+    }))
 }
 
 /// The first limit among the events.

@@ -31,6 +31,7 @@ function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): Rea
 const agents = () => import("@/features/agents/AgentsPage");
 const org = () => import("@/features/organisation/OrgPage");
 const workspace = () => import("@/features/workspace/WorkspacePage");
+const marketplace = () => import("@/features/marketplace/MarketplacePage");
 
 export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/", element: <HomePage /> },
@@ -39,6 +40,7 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/workspace/:conversationId", element: lazyPage(workspace, (m) => m.WorkspacePage) },
   { path: "/assistant", element: lazyPage(() => import("@/features/assistant/AssistantPage"), (m) => m.AssistantPage) },
   { path: "/companies", element: lazyPage(() => import("@/features/companies/CompaniesPage"), (m) => m.CompaniesPage) },
+  { path: "/companies/new", element: lazyPage(() => import("@/features/company-wizard/NewCompanyPage"), (m) => m.NewCompanyPage) },
   { path: "/departments", element: lazyPage(org, (m) => m.DepartmentsPage) },
   { path: "/employees", element: lazyPage(org, (m) => m.OrgPage) },
   { path: "/employees/:employeeId", element: lazyPage(() => import("@/features/organisation/EmployeePage"), (m) => m.EmployeePage) },
@@ -54,12 +56,18 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/planning/:sessionId", element: lazyPage(() => import("@/features/planning/PlanSessionPage"), (m) => m.PlanSessionPage) },
   { path: "/workflows", element: lazyPage(() => import("@/features/automations/AutomationsPage"), (m) => m.AutomationsPage) },
   { path: "/models", element: lazyPage(() => import("@/features/models/ModelsPage"), (m) => m.ModelsPage) },
+  { path: "/models/catalog", element: lazyPage(() => import("@/features/model-catalog/ModelCatalogPage"), (m) => m.ModelCatalogPage) },
   // The Agents tab. Until the provider dashboard is wired (Batch B) it shows the accounts page.
   { path: "/connections", element: lazyPage(() => import("@/features/accounts/AccountsPage"), (m) => m.AccountsPage) },
   { path: "/accounts", element: <Navigate to="/connections" replace /> },
+  { path: "/providers", element: lazyPage(() => import("@/features/provider-dashboard/ProviderDashboardPage"), (m) => m.ProviderDashboardPage) },
   { path: "/local", element: lazyPage(() => import("@/features/local/LocalPage"), (m) => m.LocalPage) },
+  { path: "/external-agents", element: lazyPage(() => import("@/features/external-agents/ExternalAgentsPage"), (m) => m.ExternalAgentsPage) },
   { path: "/mcp", element: lazyPage(() => import("@/features/extensions/McpPage"), (m) => m.McpPage) },
   { path: "/skills", element: lazyPage(() => import("@/features/extensions/SkillsPage"), (m) => m.SkillsPage) },
+  { path: "/marketplace", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
+  { path: "/marketplace/:tab", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
+  { path: "/marketplace/:tab/:itemId", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
   { path: "/analytics", element: lazyPage(() => import("@/features/analytics/AnalyticsPage"), (m) => m.AnalyticsPage) },
   { path: "/reports", element: lazyPage(() => import("@/features/reports/ReportsPage"), (m) => m.ReportsPage) },
   { path: "/activity", element: lazyPage(() => import("@/features/activity/ActivityPage"), (m) => m.ActivityPage) },
@@ -71,4 +79,5 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/undo", element: lazyPage(() => import("@/features/undo/UndoPage"), (m) => m.UndoPage) },
   { path: "/permissions", element: lazyPage(() => import("@/features/permissions/PermissionsPage"), (m) => m.PermissionsPage) },
   { path: "/checkup", element: lazyPage(() => import("@/features/checkup/CheckupPage"), (m) => m.CheckupPage) },
+  { path: "/repositories", element: lazyPage(() => import("@/features/repositories/RepositoriesPage"), (m) => m.RepositoriesPage) },
 ];

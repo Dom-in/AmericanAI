@@ -13,6 +13,8 @@
 //! * [`TaskService`] – the validated, event-publishing API over all of it.
 //! * [`scheduler`] – assignment proposals against a [`WorkforceView`].
 //! * [`progress`] – progress and risk reports computed from task state only.
+//! * [`overlap`] – predicted file overlap between parallel tasks, and
+//!   expiring file leases while they run.
 //!
 //! The crate knows employees, departments and companies only by their ids;
 //! anything else it needs about people comes through [`WorkforceView`].
@@ -26,6 +28,7 @@ pub mod ids;
 pub mod links;
 pub mod milestone;
 pub mod model;
+pub mod overlap;
 pub mod progress;
 pub mod readiness;
 pub mod repo;
@@ -58,12 +61,12 @@ pub use progress::{
 pub use repo::{TaskCursor, TaskFilter};
 pub use scheduler::{Candidate, ProposedAssignment, WorkforceView};
 pub use service::{
-    Board, BoardLane, Claim, Clock, CustomStatusPatch, DayCount, DepartmentProgress,
-    MilestonePatch, MoveOutcome, MoveRefusal, MoveRefusalKind, NewCustomStatus, NewMilestone,
-    NewProject, NewSavedView, NewTask, PauseOutcome, PausedTask, Placement, ProjectDashboard,
-    ProjectPatch, ReportRange, ResumeOutcome, ResumedTask, SavedViewPatch, SearchBackend,
-    StatusChange, TaskDetail, TaskNode, TaskPatch, TaskReports, TaskService, TimelineEntry,
-    TimelineSource, Transition, TransitionOutcome,
+    Board, BoardLane, Claim, Clock, CustomStatusPatch, DEFAULT_MAX_REDELEGATIONS, DayCount,
+    DepartmentProgress, MilestonePatch, MoveOutcome, MoveRefusal, MoveRefusalKind, NewCustomStatus,
+    NewMilestone, NewProject, NewSavedView, NewTask, PauseOutcome, PausedTask, Placement,
+    ProjectDashboard, ProjectPatch, ReportRange, ResumeOutcome, ResumedTask, SavedViewPatch,
+    SearchBackend, StatusChange, TaskDetail, TaskNode, TaskPatch, TaskReports, TaskService,
+    TimelineEntry, TimelineSource, Transition, TransitionOutcome,
 };
 pub use status::{Priority, ProjectStatus, TaskStatus};
 pub use verification::{CriterionProblem, UnverifiedCriterion};

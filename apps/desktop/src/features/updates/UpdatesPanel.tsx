@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, RefreshCw, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
-import { Button, ErrorState, Panel, Skeleton, Status } from "@/components/ui";
+import { Button, ErrorState, Panel, Skeleton, Status, Switch } from "@/components/ui";
 import { hasBackend } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { usePreferenceState } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { UPDATE_STATUS_KEY, updatesApi, type DownloadOutcome, type DownloadProgress, type UpdateInfo } from "./api";
 import { downloadPercent, releaseDate } from "./updates";
@@ -78,6 +79,7 @@ export function UpdatesPanel() {
             </dd>
           </dl>
 
+          <AutoCheckSwitch />
           <div className="toolbar">
             <Button icon={RefreshCw} onClick={() => check.mutate()} busy={check.isPending} disabled={download.isPending}>
               {t("updates.check")}
@@ -127,6 +129,17 @@ export function UpdatesPanel() {
         <p className="field-hint">{t("updates.dataUntouched")}</p>
       </ConfirmDialog>
     </Panel>
+  );
+}
+
+/** The startup check chosen in first-run setup, stored in the backend preferences. */
+function AutoCheckSwitch() {
+  const { preferences, update, loaded } = usePreferenceState();
+  return (
+    <div>
+      <Switch label={t("updates.autoCheck")} checked={preferences.auto_check_updates === true} disabled={!loaded} onChange={(v) => update({ auto_check_updates: v })} />
+      <p className="field-hint">{t("updates.autoCheckHint")}</p>
+    </div>
   );
 }
 

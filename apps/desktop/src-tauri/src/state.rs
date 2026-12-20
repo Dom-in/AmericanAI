@@ -9,7 +9,7 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 /// Everything commands need. Managed by Tauri; one per process.
 pub struct AppState {
@@ -26,6 +26,8 @@ pub struct AppState {
     /// `ImportPlan` is deliberately not deserialisable: the webview refers to
     /// a plan by id and never sends one back.
     pub bundle_plans: tokio::sync::Mutex<BundlePlans>,
+    /// Discord Rich Presence (`commands::presence`). Cleared and closed on exit.
+    pub presence: aai_presence::PresenceHandle,
 }
 
 /// Import previews of this session, by id. At most [`BundlePlans::MAX`] are
@@ -251,6 +253,8 @@ impl OwnerSession {
         let deadline = match session.auth() {
             aai_security::AuthStrength::Password => session.expires_at().timestamp_millis(),
             aai_security::AuthStrength::Unlocked => i64::MAX,
+            // Never the desk session; listed so the match stays complete.
+            aai_security::AuthStrength::PairedChannel => session.expires_at().timestamp_millis(),
         };
         self.lock_deadline_ms.store(deadline, Ordering::SeqCst);
     }
@@ -263,6 +267,15 @@ impl OwnerSession {
                 && let Err(e) = app.emit(SESSION_LOCKED_EVENT, ())
             {
                 tracing::error!(error = %e, "could not tell the window that the app locked");
+            }
+            // Discord shows nothing but "locked" at once, without waiting for the feed.
+            if let Some(state) = self.app.get().and_then(|a| a.try_state::<AppState>()) {
+                state.presence.update_state(|s| {
+                    s.locked = true;
+                    s.company = None;
+                    s.repository = None;
+                    s.focus = None;
+                });
             }
         }
     }
@@ -491,6 +504,29 @@ impl OwnerSession {
         self.lock_deadline_ms.store(i64::MAX, Ordering::SeqCst);
         self.set_locked(false);
         Ok(())
+    }
+
+    /// The owner deciding from the paired phone (aai-ownerlink): a short-lived
+    /// session that may decide held actions below Critical and nothing else.
+    pub async fn owner_channel_actor(
+        &self,
+        channel: &str,
+        sender_hash: &str,
+    ) -> ApiResult<aai_security::Actor> {
+        Ok(self
+            .authority()?
+            .owner_channel_actor(channel, sender_hash)
+            .await
+            .map_err(CoreError::from)?)
+    }
+
+    /// End the session made by [`Self::owner_channel_actor`].
+    pub async fn end_owner_channel_actor(&self, actor: &aai_security::Actor) -> ApiResult<()> {
+        Ok(self
+            .authority()?
+            .end_owner_channel_actor(actor)
+            .await
+            .map_err(CoreError::from)?)
     }
 
     /// Enter the passphrase again before an action that asks for it (restoring a backup).

@@ -10,6 +10,8 @@ export default {
   quietTo: "Bis",
   quietHint: "Benachrichtigungen warten bis zum Ende der Ruhezeit; keine geht verloren.",
   quietSame: "Beginn und Ende müssen sich unterscheiden.",
+  reset: "Auf Standard zurücksetzen",
+  resetHint: "Die gespeicherten Benachrichtigungseinstellungen konnten nicht gelesen werden, deshalb sind Benachrichtigungen aus. Setze sie zurück, um sie wieder einzuschalten.",
   criticalBypass: "Kritische Warnungen während der Ruhezeit",
   criticalHint: "Nur der Notstopp und fehlgeschlagene Anmeldungen bei allen Konten gelten als kritisch.",
   "group.waiting_on_you": "Wartet auf Sie",

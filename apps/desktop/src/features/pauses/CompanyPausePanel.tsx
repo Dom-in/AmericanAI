@@ -1,6 +1,7 @@
 /**
  * Pauses for one company: pause or resume the whole company, any department, and
- * see who is held and why, with the history of every pause and resume.
+ * see who is held and why, how long running work has gone without progress
+ * (display only), with the history of every pause and resume.
  */
 import { useState } from "react";
 import { Link } from "react-router";
@@ -10,7 +11,9 @@ import { formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { activePauseFor, departmentHold, heldBecause, scopeText, splitHistory, type ScopeNames } from "@/lib/pauses";
 import { useOrgView } from "@/lib/queries";
+import { HeldWorkList } from "./HeldWorkList";
 import { PauseButton, PausedBadge } from "./PauseControls";
+import { QuietRunsList } from "./QuietRunsList";
 import { useActivePauses, usePauseHistory } from "./usePauses";
 import "./pauses.css";
 
@@ -87,6 +90,8 @@ export function CompanyPausePanel({ company }: { company: Company }) {
             </section>
           )}
 
+          <HeldWorkList companyId={company.id} />
+          <QuietRunsList companyId={company.id} />
           <PauseHistory companyId={company.id} names={names} />
         </div>
       )}

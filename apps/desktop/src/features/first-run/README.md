@@ -25,7 +25,12 @@ review, reachable from Home, Settings and empty states.
    (`adapter.startCompanyWizard`) or "Skip for now".
 4. **Optional extras**: Discord presence (on, Basic: no names), Telegram (set up
    later in Settings), automatic update checks (on; only signed releases, only
-   installed after the owner clicks). Saved with `adapter.saveExtras` on Next.
+   installed after the owner clicks). Saved with `adapter.saveExtras` on Next:
+   in the app (`FirstRunScreen.tsx`, `extras.ts`, `backend.ts`) Discord goes to
+   the presence settings (`presence_settings_set`, only `enabled` changes) and
+   the update check to `Preferences.auto_check_updates` (`settings_set`); the
+   backend checks once at startup when it is on. A choice an older build kept
+   in local storage is moved to the backend once (`migrateFirstRunExtras`).
 5. **Done**: a summary; "Finish" calls `adapter.finish(result)`.
 
 What counts as connected: at least one API key; a sign-in vendor whose app is

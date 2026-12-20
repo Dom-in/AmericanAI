@@ -1,0 +1,35 @@
+exit code: 1
+--- stderr ---
+Enumerating objects:   0% (0/14)
+Enumerating objects:  25% (3/14)
+Enumerating objects:  50% (7/14)
+Enumerating objects:  75% (10/14)
+Enumerating objects: 100% (14/14), done.
+Counting objects:   0% (0/14)
+Counting objects:  25% (3/14)
+Counting objects:  50% (7/14)
+Counting objects:  75% (10/14)
+Counting objects: 100% (14/14), done.
+Compressing objects:   0% (0/8)
+Compressing objects:  25% (2/8)
+Compressing objects:  50% (4/8)
+Compressing objects:  75% (6/8)
+Compressing objects: 100% (8/8), done.
+Writing objects:   0% (0/9)
+Writing objects:  25% (2/9)
+Writing objects:  50% (4/9)
+Writing objects:  75% (6/9)
+Writing objects: 100% (9/9), done.
+Delta compression using up to 16 threads
+Total 9 (delta 6), reused 0 (delta 0), pack-reused 0 (from 0)
+remote: Resolving deltas: 100% (6/6), completed with 5 local objects.
+remote: 
+remote: Create a pull request for 'fix/parser-depth' on GitHub by visiting:
+remote:      https://github.com/example/minicalc/pull/new/fix/parser-depth
+remote: 
+To github.com:example/minicalc.git
+ * [new branch]      fix/parser-depth -> fix/parser-depth
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'github.com:example/minicalc.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally.

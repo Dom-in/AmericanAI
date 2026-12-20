@@ -83,6 +83,18 @@ impl Fetcher {
             Some(t) => t.min(self.cfg.limits.total_timeout),
             None => self.cfg.limits.total_timeout,
         };
+        let confined;
+        let rules = match &req.confine_to {
+            None => rules,
+            Some(patterns) => {
+                let (list, rejected) = aai_core::nethost::HostAllowlist::parse(patterns);
+                for why in rejected {
+                    trace.note("network_allowlist", "ignored", why);
+                }
+                confined = rules.clone().confined(list);
+                &confined
+            }
+        };
         match tokio::time::timeout(total, self.fetch_inner(req, rules, total, trace)).await {
             Ok(result) => result,
             Err(_) => {

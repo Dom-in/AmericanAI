@@ -184,4 +184,11 @@ export default {
   removeTitle: "Remover este modelo?",
   remove: "Remover",
   removeBody: "{name} ({id}) será removido do catálogo. Você pode adicioná-lo novamente depois.",
+  refreshReport: "Nem tudo da última atualização foi salvo",
+  refreshReportDismiss: "Dispensar",
+  skippedCount: { one: "{count} modelo listado foi ignorado.", other: "{count} modelos listados foram ignorados." },
+  rejectedPriceCount: { one: "{count} preço listado foi rejeitado; esse modelo mostra o preço como Desconhecido.", other: "{count} preços listados foram rejeitados; esses modelos mostram o preço como Desconhecido." },
+  skippedModel: "Ignorado {id}:",
+  emptyId: "(sem id)",
+  rejectedPrices: "Preço rejeitado (negativo ou não numérico), salvo sem preço:",
 };

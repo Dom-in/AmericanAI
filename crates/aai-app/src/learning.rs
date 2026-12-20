@@ -9,7 +9,7 @@
 //! reviews (`employee.update` on the employee).
 
 use crate::AppCore;
-use aai_core::id::{EmployeeId, TaskId};
+use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
 pub use aai_memory::{Lesson, MemoryId};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
@@ -142,5 +142,99 @@ impl AppCore {
         if let Err(audit) = self.security.audit().record(entry).await {
             tracing::error!(error = %audit, change, "could not record that a learning change was not applied");
         }
+    }
+
+    /// "Save this run as a skill": draft a skill proposal from what the run
+    /// recorded. Human only; the draft waits in the proposals inbox and
+    /// installs nothing until the owner approves it.
+    ///
+    /// Everything comes from recorded data: the steps are the run's tool
+    /// audit entries, the evidence is the task's passed evidence and test
+    /// results, and the permission ceiling is the set of tools the registry
+    /// actually let this run use (never what the model asked for).
+    pub async fn skill_save_run(
+        &self,
+        actor: &Actor,
+        run: RunId,
+        suggested_name: &str,
+    ) -> CoreResult<aai_skills::ProposeResult> {
+        if !actor.is_human() {
+            return Err(CoreError::PermissionDenied(
+                "saving a run as a skill is done by a signed-in person".into(),
+            ));
+        }
+        let record = self.engine.store().get(run).await?;
+        if record.status != aai_runtime::AgentStatus::Completed {
+            return Err(CoreError::Conflict(
+                "only a run that finished successfully can be saved as a skill".into(),
+            ));
+        }
+        let task_id = record.task_id.ok_or_else(|| {
+            CoreError::Invalid(
+                "this run did no task, so there is no reviewed work to learn from".into(),
+            )
+        })?;
+        let task = self.tasks.get_task(task_id).await?;
+        self.security
+            .require_and_record(
+                actor,
+                Action::TaskUpdate,
+                &Resource::Task {
+                    company: task.company,
+                    task: Some(task.id),
+                },
+                json!({ "skill": "save_run", "run_id": run.to_string() }),
+            )
+            .await?;
+        let calls = self.tools.audit().for_run(run).await?;
+        let mut permissions = aai_skills::Permissions::none();
+        let mut steps = Vec::with_capacity(calls.len());
+        for c in &calls {
+            let ran = matches!(
+                c.decision,
+                aai_tools::AuditDecision::Allowed | aai_tools::AuditDecision::Approved
+            );
+            if ran {
+                permissions.tools.insert(c.tool.clone());
+            }
+            steps.push(aai_skills::ProposalStep {
+                action: c.summary.clone(),
+                tool: Some(c.tool.clone()),
+                outcome: Some(c.outcome.as_str().to_string()),
+            });
+        }
+        let result = task.result.clone().unwrap_or_default();
+        let mut evidence: Vec<String> = result
+            .evidence
+            .iter()
+            .filter(|e| e.passed)
+            .map(|e| e.description.clone())
+            .collect();
+        if let Some(t) = &result.test_results {
+            evidence.push(format!(
+                "tests: {} passed, {} failed, {} skipped",
+                t.passed, t.failed, t.skipped
+            ));
+        }
+        let summary = if result.summary.trim().is_empty() {
+            record.state.result.clone().unwrap_or_default()
+        } else {
+            result.summary.clone()
+        };
+        let name = suggested_name.trim();
+        let source = aai_skills::ProposalSource {
+            company_id: task.company.to_string(),
+            employee_id: record.employee_id.to_string(),
+            task_id: task.id.to_string(),
+            source_ref: format!("run:{run}"),
+            task_title: task.title.clone(),
+            summary,
+            steps,
+            evidence,
+            permissions,
+            requirements: aai_skills::Requirements::default(),
+            suggested_name: (!name.is_empty()).then(|| name.to_string()),
+        };
+        Ok(self.skills.save_run_as_skill(actor, source).await?)
     }
 }

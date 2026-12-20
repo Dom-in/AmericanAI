@@ -5,7 +5,12 @@ change list with diffs, conflict-aware restore (whole run or one file), and
 retention. No git; a small content-addressed store (SHA-256, `sha2` 0.11 as
 used elsewhere in the workspace) under a folder the caller passes in.
 
-**Status: Built and tested, not wired.** Tests: `cargo test -p aai-undo`
+**Status: wired (v0.1.1).** `aai-app/src/undo_hooks.rs` snapshots before
+`fs.write` / `fs.edit` / `fs.delete` / `fs.move` (run tools through
+`UndoTools`, approved calls through `AppCore::invoke_approved_guarded`;
+every file under a deleted or moved folder, at most 2000 per call) and
+calls `finish_run` when an activation ends (`UndoFinish`). Shell, cargo and
+git tools are not snapshotted. Tests: `cargo test -p aai-undo`
 (unit tests for the line diff in `src/diff.rs`; integration tests in
 `tests/it/`: paths, snapshot, restore, retention).
 
@@ -96,6 +101,29 @@ The write tools live in `crates/aai-tools/src/builtin/fs.rs` (`fs.write`,
   own `undo_restores` rows but does not write the hash-chained audit log.
 - A "Keep" toggle calls `set_kept`. Run `prune` on startup or daily with the
   owner's retention settings.
+
+## Rewind to a step (FG-04)
+
+`snapshot_before_step_write(run, employee, step, path)` is
+`snapshot_before_write` plus an `undo_versions` row for that step (migration
+`0072_run_rewind.sql`); `record_after_write` fills in the newest version of
+the path, `finish_run` does not (a shell step's later change is not the
+write step's). `aai-app` `UndoGuard` passes the run's step.
+
+```rust
+undo.rewind_plan(run_id, step).await?;   // per file: target state, action, conflict
+undo.rewind_files(run_id, step, &rewind_id, &actor, RestoreOptions::default()).await?;
+```
+
+A file's state after step N is its newest current version at or before N,
+or its content from before the run when only later (or cut-off) steps wrote
+it. A file with no versions at all (written before steps were tracked) or
+whose version was never recorded is `Unknown` and left alone (`Failed`
+record). Same rules as a restore: human only, conflicts left alone unless
+`force`, what is overwritten is stored. A rewound file's recorded end state
+becomes the rewound content, so a later full undo sees no false conflict.
+Versions of later steps are marked `archived_by` the rewind, never deleted;
+retention keeps every blob a version refers to.
 
 ## Limits
 

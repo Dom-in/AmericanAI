@@ -1,0 +1,54 @@
+//! Employees staffed on an external agent CLI (Claude Code, Codex, ...).
+//!
+//! Such an employee's task is not driven by the engine. The dispatcher hands
+//! it to the application's [`ExternalWork`], which launches the vendor's CLI
+//! through its launch gate (permission, pauses, emergency stop, the owner's
+//! approval on first use and per-repo trust), and maps the result back onto
+//! the run and the task. The run record is kept as for any other run, so the
+//! worker, the activity views and the pause and approval flows see it.
+//!
+//! What the CLI did is untrusted: a finished external run never completes
+//! its task. Its changes stay uncommitted in the worktree and the task goes
+//! to review.
+
+use aai_core::CoreResult;
+use aai_core::id::EmployeeId;
+use aai_runtime::Run;
+use aai_tasks::Task;
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+
+/// How one external launch ended.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ExternalOutcome {
+    /// The CLI ran to the end. `summary` is already fenced as untrusted
+    /// content. `success` is false when the CLI reported an error, timed
+    /// out or was killed.
+    Finished { summary: String, success: bool },
+    /// The launch waits for a person's approval; retried once decided.
+    NeedsApproval { reason: String },
+    /// Not now: the login is at its concurrent-run cap, or the vendor said
+    /// its usage limit is reached. Retried after `retry_at` when the CLI
+    /// said when; otherwise with the worker's growing back-off.
+    Later {
+        reason: String,
+        retry_at: Option<DateTime<Utc>>,
+    },
+    /// Refused (no permission, untrusted repository, no repository, the
+    /// emergency stop, ...). Needs a person; not retried on its own.
+    Denied { reason: String },
+}
+
+/// Implemented by the application over its external agent runner.
+#[async_trait]
+pub trait ExternalWork: Send + Sync {
+    /// The external agent this employee is staffed on, if any.
+    async fn staffed_on(&self, employee: EmployeeId) -> CoreResult<Option<String>>;
+
+    /// Run the task once with that agent. `run` is the task's run record,
+    /// whose id is stable across retries of the same work.
+    async fn work(&self, task: &Task, run: &Run, agent: &str) -> CoreResult<ExternalOutcome>;
+
+    /// While a run waits for a launch approval: has a person decided?
+    async fn approval_decided(&self, task: &Task) -> CoreResult<bool>;
+}

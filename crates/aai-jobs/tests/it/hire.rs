@@ -2,7 +2,7 @@ use crate::common::company;
 use aai_core::ApprovalPolicy;
 use aai_core::id::EmployeeId;
 use aai_jobs::HireRole;
-use aai_jobs::tools::retools;
+use aai_jobs::tools::{researchkit, retools};
 use aai_jobs::{MinTier, PolicyFlag, RESEARCHER, REVERSE_ENGINEER, builtin_profile, hire_proposal};
 
 #[test]
@@ -19,9 +19,23 @@ fn researcher_proposal_carries_the_profile() {
     assert_eq!(h.request.requested_by, None);
     assert_eq!(h.request.required_skills, p.spec.skills);
     assert_eq!(h.request.responsibilities, p.spec.duties);
-    assert_eq!(h.request.tool_permissions, p.spec.tools);
-    assert!(h.tools_withheld.is_empty());
-    assert!(h.policy_flags.is_empty());
+    // The research notebook grant is not in the default company policy: it
+    // is withheld (and flagged) until the owner allows it.
+    let granted: Vec<String> = p
+        .spec
+        .tools
+        .iter()
+        .filter(|t| t.as_str() != researchkit::NOTEBOOK)
+        .cloned()
+        .collect();
+    assert_eq!(h.request.tool_permissions, granted);
+    assert_eq!(h.tools_withheld, vec![researchkit::NOTEBOOK.to_string()]);
+    assert_eq!(h.policy_flags.len(), 1);
+    let mut c2 = c.clone();
+    c2.allowed_tools.push(researchkit::NOTEBOOK.into());
+    let h2 = hire_proposal(&p, &c2, None).unwrap();
+    assert_eq!(h2.request.tool_permissions, p.spec.tools);
+    assert!(h2.tools_withheld.is_empty() && h2.policy_flags.is_empty());
     assert_eq!(h.min_tier, MinTier::Strong);
     assert_eq!(h.request.model_policy.preferred_tier, 4);
     assert!(h.request.description.contains("## Deliverable"));

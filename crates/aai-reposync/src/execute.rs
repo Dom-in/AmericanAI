@@ -226,10 +226,14 @@ impl ExecCtx<'_> {
         let pushed = match &p.push {
             PushPlan::ForceWithLease { expected } => {
                 self.git
-                    .push_with_lease(self.repo, path, &p.branch, expected)
+                    .push_with_lease_onto(self.repo, path, &p.branch, self.work, expected)
                     .await
             }
-            _ => self.git.push(self.repo, path, &p.branch, false).await,
+            _ => {
+                self.git
+                    .push_onto(self.repo, path, &p.branch, self.work, false)
+                    .await
+            }
         };
         match pushed {
             Ok(_) => {

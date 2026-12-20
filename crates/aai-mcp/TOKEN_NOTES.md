@@ -61,4 +61,5 @@ Background: docs/development/TOKEN_AUDIT.md, item 9.
    per server until it asks for that server's tools. That decision lives in
    the run's tool offer (`ToolOffer` in aai-workforce), not in this crate.
 4. Pass `token_settings` from the app's settings file into `McpConfig` so
-   users can set per-server overrides.
+   users can set per-server overrides. Done: `aai-app` reads the
+   `mcp.token_settings` setting (`extensions::mcp_config`).

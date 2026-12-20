@@ -181,6 +181,7 @@ pub fn conversation() -> ChatRequest {
         max_tokens: Some(256),
         temperature: Some(0.2),
         json_schema: None,
+        cache_breakpoints: Vec::new(),
     }
 }
 

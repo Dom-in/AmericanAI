@@ -133,6 +133,22 @@ impl Price {
     }
 }
 
+/// What the local-model capability probe measured (aai-models `probe`,
+/// latest run for this exact model id). Measured beats reported: a check
+/// the model failed overrides whatever the catalogue lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProbeFacts {
+    /// `Some(true)` passed, `Some(false)` failed; `None` when not run or when
+    /// the server gave no usable answer (that says nothing about the model).
+    pub tools: Option<bool>,
+    pub structured_output: Option<bool>,
+    /// Largest prompt (tokens) after which the model still recalled its start.
+    pub context_passed: Option<u32>,
+    /// First prompt size at which it did not.
+    pub context_failed_at: Option<u32>,
+}
+
 /// What the catalogue reports about one model.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModelFacts {
@@ -143,6 +159,9 @@ pub struct ModelFacts {
     pub capabilities: Capabilities,
     pub context_window: Option<u32>,
     pub price: Price,
+    /// The latest capability probe, for local models the owner probed.
+    #[serde(default)]
+    pub probe: Option<ProbeFacts>,
 }
 
 impl ModelFacts {
@@ -155,6 +174,44 @@ impl ModelFacts {
             capabilities: Capabilities::default(),
             context_window: None,
             price: Price::Unknown,
+            probe: None,
+        }
+    }
+
+    fn measured(&self, pick: fn(&ProbeFacts) -> Option<bool>, listed: Support) -> Support {
+        match self.probe.as_ref().and_then(pick) {
+            Some(true) => Support::Yes,
+            Some(false) => Support::No,
+            None => listed,
+        }
+    }
+
+    /// Tool use: the probe's result when there is one, else the catalogue's.
+    pub fn tools(&self) -> Support {
+        self.measured(|p| p.tools, self.capabilities.tools)
+    }
+
+    pub fn structured_output(&self) -> Support {
+        self.measured(|p| p.structured_output, self.capabilities.structured_output)
+    }
+
+    /// The model failed this probe check (as opposed to "not probed").
+    pub fn failed_probe(&self, pick: fn(&ProbeFacts) -> Option<bool>) -> bool {
+        self.probe.as_ref().and_then(pick) == Some(false)
+    }
+
+    /// The usable context window. When the probe saw the model lose the
+    /// start of a prompt, the largest size it passed is the limit, whatever
+    /// the listing says; otherwise the listed window, or the probe's passed
+    /// size when nothing is listed.
+    pub fn usable_context(&self) -> Option<u32> {
+        match self.probe {
+            Some(p) if p.context_failed_at.is_some() => {
+                let passed = p.context_passed.unwrap_or(0);
+                Some(self.context_window.map_or(passed, |w| w.min(passed)))
+            }
+            Some(p) => self.context_window.or(p.context_passed),
+            None => self.context_window,
         }
     }
 }
@@ -284,5 +341,33 @@ mod tests {
         assert_eq!(s.acceptance_rate(), Some(0.8));
         assert_eq!(s.failure_rate(), Some(0.0));
         assert!(s.describe().contains("8 of 10"));
+    }
+
+    #[test]
+    fn probe_results_override_the_listing() {
+        let mut f = ModelFacts::bare(ModelKey::new("ollama", "m"));
+        f.capabilities.tools = Support::Yes;
+        f.context_window = Some(32_768);
+        assert_eq!(f.tools(), Support::Yes);
+        assert_eq!(f.usable_context(), Some(32_768));
+        f.probe = Some(ProbeFacts {
+            tools: Some(false),
+            structured_output: Some(true),
+            context_passed: Some(2048),
+            context_failed_at: Some(4096),
+        });
+        assert_eq!(f.tools(), Support::No);
+        assert!(f.failed_probe(|p| p.tools));
+        assert_eq!(f.structured_output(), Support::Yes);
+        assert_eq!(f.usable_context(), Some(2048));
+        // No usable answer from the server: the listing still stands.
+        f.probe = Some(ProbeFacts {
+            context_passed: Some(8192),
+            ..Default::default()
+        });
+        assert_eq!(f.tools(), Support::Yes);
+        assert_eq!(f.usable_context(), Some(32_768));
+        f.context_window = None;
+        assert_eq!(f.usable_context(), Some(8192));
     }
 }

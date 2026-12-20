@@ -274,7 +274,7 @@ this is committed or wired to the app yet.
 
 | ID | Title | Pri | Depends | Component | Status | Reachable | Acceptance criteria | Tests |
 |----|-------|-----|---------|-----------|--------|-----------|---------------------|-------|
-| CR-01 | Budget caps per company and employee | P1 | G-09 | aai-budget | built-not-wired | - | 80% warning, 100% pauses that scope only; checked before every model call | Uncommitted `crates/aai-budget/`, migration `0033`. See [PAPERCLIP.md](docs/research/PAPERCLIP.md) (1-3), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (2) |
+| CR-01 | Budget caps per company and employee | P1 | G-09 | aai-budget, aai-workforce | in progress | Runs | 80% warning, 100% pauses that scope only; checked before every model call | Agent runs are checked before each model call (v0.1.1, `BudgetedModels`, `crates/aai-workforce/tests/budget_gate.rs`); left: run reservations and a budget screen. Migration `0033`. See [PAPERCLIP.md](docs/research/PAPERCLIP.md) (1-3), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (2) |
 | CR-02 | Scoped standing approvals ("Allow always") | P1 | T-02 | aai-security (grants) | built-not-wired | - | Bound to tool, arguments, folder and employee; expire; hard-refused actions never granted | Uncommitted `crates/aai-security/src/grants/`, migration `0034`; round 2 `aai-security` 124 tests pass (27 for grants). Not checked in `ToolRegistry::invoke` yet; no screen. See [APPU.md](docs/research/APPU.md) (1, 2), [OPENCLAW.md](docs/research/OPENCLAW.md) (1), [OPENMAUSBOT.md](docs/research/OPENMAUSBOT.md) (3, 5), [HERMES.md](docs/research/HERMES.md) (7) |
 | CR-03 | Backup models with switch-back to the primary | P1 | R-02 | aai-router | built-not-wired | - | Automatic failover reverts when the primary account recovers | Uncommitted `crates/aai-router/src/fallback/`, migration `0035`. Round 2: router 102 unit + 40 integration tests pass. Wiring in `FALLBACK_WIRING.md`. See [APPU.md](docs/research/APPU.md) (3), [OPENCLAW.md](docs/research/OPENCLAW.md) (2, 3) |
 | CR-04 | Skill proposals and curator | P2 | K-02 | aai-skills | in progress | - | Reviewed work can propose a skill the owner approves; unused skills marked stale | Uncommitted `crates/aai-skills/src/proposal/`, `curator/`, migration `0036`. See [HERMES.md](docs/research/HERMES.md) (1, 3), [APPU.md](docs/research/APPU.md) (6) |
@@ -292,6 +292,44 @@ this is committed or wired to the app yet.
 | CR-16 | Owner approvals over phone or chat | P3 | T-02, B-01 | aai-ownerlink | in progress | - | Paired by one-time code; only notifications and allow-once or deny | Telegram is the first channel: see OG-07. See [APPU.md](docs/research/APPU.md) (10), [OPENCLAW.md](docs/research/OPENCLAW.md) (6), [HERMES.md](docs/research/HERMES.md) (8) |
 
 Numbers in brackets are the rows of each document's recommendations table.
+
+FG rows come from the user-demand study in
+[FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (December 2026), in its
+ranked order.
+
+| ID | Title | Pri | Depends | Component | Status | Reachable | Acceptance criteria | Tests |
+|----|-------|-----|---------|-----------|--------|-----------|---------------------|-------|
+| FG-01 | Loop and runaway circuit breaker | P1 | CR-01 | aai-runtime, aai-tasks | planned | - | Repeated identical tool calls (tool, normalised arguments, result) get one corrective note, then the run is parked as needs-attention with a reason; re-delegations per task are capped per company and go to the owner above the cap; thresholds configurable; event and audit entry | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-01) |
+| FG-02 | AGENTS.md / CLAUDE.md / `.agents/skills` import, as data | P1 | NC-02 | aai-projectkit, aai-skills | planned | - | Nearest AGENTS.md, CLAUDE.md, GEMINI.md summarised into the brief as data, never owner instructions; repo skills listed as untrusted until reviewed | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-02) |
+| FG-03 | Hard guard on destructive commands | P1 | CR-02, CR-08 | aai-security, aai-tools, aai-undo | planned | - | Recursive deletes, `git reset --hard`, `git clean`, force-push, dropping databases or tables and formatting always ask, even under a standing approval; classified by parsing the command line, with evasion tests; `aai-undo` snapshot first where possible | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-03) |
+| FG-04 | Rewind chat and files to step N | P2 | CR-08 | aai-undo, aai-runtime, desktop | planned | - | Restores the snapshot and cuts the transcript at the same step; side effects outside the workspace labelled as not undone | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-04) |
+| FG-05 | Cost preview and live spend meter | P2 | CR-01 | aai-budget, aai-router, aai-analytics | planned | - | Estimated range with its basis before a task; live spent / cap on the task card and tray | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-05) |
+| FG-06 | Review inbox with risk ranking | P2 | CR-11, CR-12 | aai-digest, aai-runreport, desktop | planned | - | Every pending PR, diff and approval in one list, deterministic risk rank, batched comments, stale approval when the diff changes | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-06) |
+| FG-07 | Subscription usage meter and wait-for-reset | P2 | OG-06 | aai-extagent | planned | - | Only documented CLI output; tasks parked until the reported reset; "unknown" when there is no signal; never private endpoints or account rotation | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-07) |
+| FG-08 | Local-model capability probe | P2 | - | aai-models, aai-staffing | planned | - | Tool calling, JSON, context and speed probed per exact model tag; staffing uses the result | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-08) |
+| FG-09 | Model quality canary per position | P2 | CR-03 | aai-staffing, aai-analytics, aai-router | planned | - | Small opt-in, budgeted eval set per position; drop against the model's own baseline suggests the next model; owner approves | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-09) |
+| FG-10 | Overlap detection for parallel tasks | P2 | OG-04 | aai-codeindex, aai-tasks, aai-reposync | planned | - | Predicted file overlaps warned or serialised; expiring leases per file or module | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-10) |
+| FG-11 | Plan, approve, execute | P2 | CR-10 | aai-planner, aai-assistant | planned | - | Opt-in, threshold-driven; execution checked against the approved plan's tool and folder scope | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-11) |
+| FG-12 | Phone steering: add task, note, pause, status | P3 | OG-07 | aai-ownerlink, aai-notify | planned | - | Every change is a proposal the boss carries out; no tool calls from chat | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-12) |
+| FG-13 | Per-skill network allowlists and hash-pinned skills | P2 | OG-09 | aai-security, aai-skills | planned | - | Allowlists enforced in the HTTP tool and MCP proxy; re-approval after any skill change | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-13) |
+| FG-14 | Owner event hooks | P3 | CR-05 | aai-automation | planned | - | Hooks go through the permission engine, need approval and a scope, and are audited | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-14) |
+| FG-15 | Labelled multiple accounts per vendor | P2 | OG-01 | aai-gateway, aai-extagent | planned | - | Named connections signed in through the vendor's app; picked explicitly; never rotated automatically | See [FEATURE_GAPS.md](docs/research/FEATURE_GAPS.md) (FG-15) |
+
+## From the ruflo study (Dec 2026)
+
+Ideas from [RUFLO.md](docs/research/RUFLO.md) (section 4). Nothing is built.
+RF-02, RF-03 and RF-06 are proposed for v0.1.1.
+
+| ID | Title | Pri | Depends | Component | Status | Reachable | Acceptance criteria | Tests |
+|----|-------|-----|---------|-----------|--------|-----------|---------------------|-------|
+| RF-01 | Sequence rules for unattended runs | P1 | T-02 | aai-tools, aai-security | planned | - | Risky call after outside content, credential read then network call, dependency from a URL, write outside the workspace: notify by default, hold destructive ones; no argument values stored | Design note first |
+| RF-02 | Spending, network and destructive actions always ask | P1 | CR-02 | aai-security, aai-org | planned | - | Even under "Full access", unless a standing approval names that exact action; check current behaviour first | - |
+| RF-03 | MCP configuration scan in Check my setup | P2 | CR-07 | aai-checkup, aai-mcp | planned | - | Static findings per MCP server (shell command, unpinned package, secret in arguments, plain http), each with a safe fix | - |
+| RF-04 | Maintenance automation templates | P2 | CR-05 | aai-automation, aai-jobs | planned | - | Untested code, dependency audit, stale docs; each creates a task with evidence, never a direct change | - |
+| RF-05 | Compare two runs of a task | P3 | CR-12 | aai-runreport, desktop | planned | - | Model, steps, cost, result and review side by side | - |
+| RF-06 | Optional-integration contract | P2 | - | aai-presence, aai-extagent, aai-ownerlink, CI | planned | - | Each reports "unavailable: reason" instead of failing; a CI job builds and tests with them off | - |
+| RF-07 | AmericanAI as a local MCP server | P3 | - | new crate | planned | - | Off by default, local only; create a task, read status, list waiting approvals; approving stays in the app | - |
+| RF-08 | Employee memory in the company bundle | P3 | CR-09 | aai-bundle, aai-memory | planned | - | Opt-in, reviewed before import, never secrets | - |
 
 ## Owner's goals (Dec 2026)
 

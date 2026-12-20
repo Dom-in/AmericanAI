@@ -1,12 +1,137 @@
 # Changelog
 
-The first release is **v0.1.0**. It contains everything on this page.
+The latest release is **v0.1.1**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
 - **Backend ready, not yet in the app**: the code and its tests exist, but no
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
+
+## v0.1.1 (2026-12-20)
+
+Most of v0.1.1 connects work that v0.1.0 had as "backend
+ready" to the app and to employee runs.
+
+### Added
+
+Marketplace
+- Marketplace has its own icon in the left rail, with Skills, Apps and
+  Agents tabs. Agents is still planned (#51).
+- Skills tab: a Featured row, categories, a detail page, sources and the
+  **AmericanAI Essentials** pack of 17 new original skills (#55, #56).
+  Skill sources can be public GitHub repositories or a skill index. Every
+  package is scanned and reviewed before approval. Only built-ins are marked
+  Official.
+- Apps tab: GitHub, Linear, Notion, Trello, Jira and Confluence, Stripe,
+  Grafana and Playwright, connected as MCP servers with keys in the credential
+  store, plus an honest test of their tools. Slack is listed, but OAuth is not
+  supported yet. Telegram points to the phone link (#64, #65).
+
+Work and review
+- Review inbox: one ranked list of everything waiting on you, with fixed-rule
+  risk ranking, file diffs and a refusal to approve an item that changed
+  (#47).
+- Cost preview before a task runs, and a live spent / cap meter (#48).
+- Rewind a run's chat and files to step N, and continue from there (#49).
+- Undo snapshots before employee file writes; the Undo screen restores real
+  runs (#30).
+- Run report attached to the task when a run ends (#34).
+- Plan, then approve, then run, for large or risky tasks (#61).
+- Owner event hooks: notify, start an automation or post a webhook when an
+  app event happens (#43).
+- Wake rules (timers, runs at the same time) and the quiet-run indicator
+  (#44).
+- Assistant inbox (staff proposals, clarifications) and "Save as skill" from
+  a finished run (#36).
+- Import review: fill in placeholders and accept looser permissions one at a
+  time (#21).
+
+Company and staffing
+- Staffing: the right model per position. The boss sets up hires within your
+  rules. New company wizard with a checked boss model (#33).
+- Hiring from the Researcher and Reverse Engineer job profiles, with their
+  tools registered (#37).
+- External CLI agents: the Agent apps screen, launch gate and repository
+  trust (#31). Employees staffed on an agent CLI now do their tasks through it
+  (#53).
+- Subscription usage windows, shown only as the vendor CLI reports them
+  (#58).
+
+Models and providers
+- Connection test that says first whether it is billed, catalogue refresh
+  and local server detection (#25).
+- Model catalogue and provider dashboard screens. Local AI uses detection
+  (#26).
+- Local model capability probe: tool calls, JSON, speed and context (#42).
+- Router fallback for employee runs, with switch-back (#23).
+
+Phone and notifications
+- Telegram phone link end to end: approvals and `/stop` from a paired phone
+  (#40).
+- Desktop notifications, quiet hours and the taskbar badge (#39).
+- First-run Discord and update choices saved in the backend. Discord presence
+  is connected (#22).
+
+Repositories and CI
+- Repository sync in the app: the Repositories screen, connecting a
+  repository, sync settings, and an approval queue for held pushes and
+  branch clean-up. Opened pull requests trigger the `pr.opened` owner hook
+  (#60).
+- CI watch in the app: fix tasks for newly failing CI, a fix-attempt cap
+  (1 to 10) and the `ci.failed` owner hook (#62).
+- AmericasM defaults: connecting `Vonsek/AmericasM` sets its sync settings
+  (work branch and PR base `dev`, branch per change), and the AmericasM dev
+  team template enables the AmericasM Expert skill for its named roles (#66).
+- Overlap detection and expiring file leases for parallel tasks: a task that
+  shares a file with running work waits (or warns, per company), with badges
+  on the board (#68).
+
+Setup and checkup
+- Project setup, prerequisite checks and the missing-tool popup (#29).
+- Checkup runs and applies its safe fixes (#38).
+
+Research
+- Ruflo study and candidates RF-01 to RF-08 (#14).
+- User-demand feature gaps FG-01 to FG-15 (#18).
+
+### Changed
+
+- The budget gate is checked before every model call of an agent run (#15).
+- Standing and per-run grants are checked for every tool call of a run (#16).
+- "Allow for this run" and "Always allow" work on the approval card (#41).
+- Scoped pauses now hold and park real work (#28).
+- Token shaping: prompt-cache marks, cache token usage and a request shaper
+  (#27).
+- `cargo` and `git` output is filtered before it reaches the model (#45).
+- The prompt-cache prefix stays stable, tool steps get a larger output cap,
+  and Bedrock gets cache points (#46).
+- Repository `AGENTS.md` and similar files reach runs as untrusted project
+  notes (#32).
+- Pre-approved installs run through the tool gatekeeper (#52).
+- Budgets and Permissions show the current safety settings. Backend errors
+  carry translation keys (#19).
+- Large `aai-workforce` files split into modules, with no change in behaviour
+  (#20).
+- Dependabot opens update pull requests against `dev` (#17).
+
+### Fixed
+
+- Sidebar and menu links were underlined (#50).
+- Three intermittent bridge test failures: an in-memory database lost on
+  cancel, a reconcile race, and a repeat offer after a decline (#67).
+
+### Security
+
+- Destructive-command guard: recursive deletes, hard resets, force-pushes,
+  dropped databases and similar always ask, and the files are saved first
+  (#57).
+- Loop breaker and re-delegation cap stop runaway runs (#24).
+- Per-package network allowlists for skills, enforced in the tool layer
+  (#54). One source of truth for a skill's network hosts (#59).
+- Undo restore and run rewind are authorised through the security service by
+  role and company; the paired phone is refused (#63).
+- The phone link refuses approvals while the app is locked (#40).
 
 ## v0.1.0 (2026-12-18)
 

@@ -142,6 +142,28 @@ Screen content:
 - A failed listing (from `listing_status`) is shown on the account card;
   the model list stays as it was.
 
+## 4. Capability probe (FG-08)
+
+`probe::run_probe(provider, model_id, &ProbeConfig, listed_window)` checks a
+local model through the account's own adapter: a fake-tool round trip, JSON
+for a small schema, the largest prompt (doubling from 1024 up to
+`context_bound`, capped by the listed window) after which it still recalls a
+code given at the start, and end-to-end output tokens per second. Each check
+is `passed`, `failed` (the model answered wrongly) or `error` (no usable
+answer, which says nothing about the model). `CatalogStore::record_probe`
+stores a run in `model_probes` (migration 0065) per account and exact model
+id, keeping the last `KEEP_PER_MODEL`; `latest_probe` / `latest_probes` read
+them.
+
+Only loopback endpoints are probed: `aai_gateway::probe_allowed` refuses a
+cloud provider (every request costs money) and a local or custom server on
+another machine, and `Gateway::probe_provider` applies it before handing out
+the adapter. `aai-app` (`model_probe.rs`) composes the two
+(`AppCore::probe_model`, `probe_results`; the connected pool attaches the
+latest probe to each entry); the desktop
+calls `model_probe_run` (session-checked, audited as `model.probe.run`) and
+`model_probe_results` from the Local AI screen.
+
 ## Family table
 
 `FamilyTable::default()` is the built-in list. To extend it at runtime

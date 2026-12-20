@@ -768,7 +768,8 @@ async fn builtin_starter_skills_install_preapproved_with_no_permissions() {
             "research-with-citations",
             "reverse-engineering-report",
             "rust-clippy-and-fmt",
-            "token-frugal-working"
+            "token-frugal-working",
+            "working-in-americanai"
         ]
     );
     assert!(catalog.entries.iter().all(|e| !e.truncated));

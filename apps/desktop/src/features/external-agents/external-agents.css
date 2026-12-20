@@ -1,0 +1,55 @@
+/* External agents screen. Tokens only (pnpm lint:tokens). */
+
+.ext-agent-list {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ext-agent {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.ext-agent:last-child {
+  border-bottom: none;
+}
+
+.ext-agent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ext-agent-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  font-size: var(--t-13);
+}
+.ext-agent-facts dt {
+  color: var(--text-muted);
+}
+.ext-agent-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ext-agent-warning,
+.ext-agent-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+.ext-agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}

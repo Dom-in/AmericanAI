@@ -128,6 +128,7 @@ pub(crate) fn encode(req: &ChatRequest) -> ProviderResult<Value> {
     if !tools.is_empty() {
         body["toolConfig"] = json!({ "tools": tools });
     }
+    super::cache::apply(req, &mut body);
     Ok(body)
 }
 
@@ -162,10 +163,13 @@ pub(crate) fn stop_reason(s: Option<&str>) -> ProviderResult<StopReason> {
 
 pub(crate) fn usage(u: &Value) -> Usage {
     let n = |k: &str| u[k].as_u64().map(|n| n.min(u32::MAX as u64) as u32);
-    Usage {
-        input_tokens: n("inputTokens"),
-        output_tokens: n("outputTokens"),
-    }
+    // Converse reports cache reads and writes beside `inputTokens`.
+    Usage::from_split(
+        n("inputTokens"),
+        n("cacheReadInputTokens"),
+        n("cacheWriteInputTokens"),
+        n("outputTokens"),
+    )
 }
 
 /// Decode a Converse response. Converse does not echo the model id, so the
@@ -333,6 +337,7 @@ mod tests {
             max_tokens: Some(100),
             temperature: Some(0.5),
             json_schema: None,
+            cache_breakpoints: vec![],
         };
         let b = encode(&req).unwrap();
         assert_eq!(b["system"], json!([{"text": "Be brief."}]));

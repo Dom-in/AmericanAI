@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Ban } from "lucide-react";
 import { useState } from "react";
 import { LoadProblem } from "@/components/LoadProblem";
-import { Button, EmptyState, Page, Panel, Skeleton } from "@/components/ui";
+import { Button, EmptyState, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { CompanyGate, CompanyPicker } from "@/components/work";
+import { companySettingsApi } from "@/lib/api-company-settings";
 import { grantsApi } from "@/lib/api-grants";
 import { GRANTS_KEY } from "@/lib/grants";
 import { t, tr } from "@/lib/i18n";
@@ -30,6 +31,8 @@ export function PermissionsPage() {
 
 function StandingPolicy({ companyId }: { companyId: string }) {
   const [forbid, setForbid] = useState<boolean | null>(null);
+  // Under GRANTS_KEY, so the dialog's refresh after a change re-reads it.
+  const current = useQuery({ queryKey: [...GRANTS_KEY, "safety", companyId], queryFn: () => companySettingsApi.safety(companyId) });
   return (
     <Panel
       title={t("permissions.standingTitle")}
@@ -45,6 +48,15 @@ function StandingPolicy({ companyId }: { companyId: string }) {
       }
     >
       <p>{t("permissions.standingBody")}</p>
+      {current.error ? (
+        <LoadProblem compact error={current.error} title={t("permissions.standingLoadFailed")} onRetry={() => void current.refetch()} />
+      ) : !current.data ? (
+        <Skeleton lines={1} />
+      ) : (
+        <p>
+          {current.data.forbid_standing_grants ? <Status tone="warn">{t("permissions.standingNowForbidden")}</Status> : <Status tone="ok">{t("permissions.standingNowAllowed")}</Status>}
+        </p>
+      )}
       {forbid !== null && <ForbidStandingDialog companyId={companyId} forbid={forbid} onClose={() => setForbid(null)} />}
     </Panel>
   );

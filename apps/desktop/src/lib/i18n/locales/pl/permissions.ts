@@ -49,4 +49,13 @@ export default {
   "refused.grant_permissions": "Nadawanie uprawnień lub zatwierdzeń przez pracownika AI, sobie lub komukolwiek",
   "refused.export_credentials": "Odczyt lub eksport zapisanych haseł i danych logowania",
   "refused.dynamic_code": "Uruchamianie zakodowanych, składanych z tekstu lub Invoke-Expression poleceń, których nie da się sprawdzić",
+  standingNowForbidden: "Zabronione w tej firmie.",
+  standingNowAllowed: "Dozwolone w tej firmie (domyślnie).",
+  standingLoadFailed: "Nie udało się odczytać obecnego ustawienia",
+  allowForRun: "Zezwól w tym przebiegu",
+  alwaysAllow: "Zawsze zezwalaj",
+  grantNote: "Żadne uprawnienie tego nie obejmowało: {note}",
+  grantNotOffered: "Możliwa jest tylko jednorazowa zgoda: {reason}",
+  grantMade: "Zezwolono i zapamiętano dla `{tool}`",
+  grantNotMade: "Decyzja zapadła, ale nie utworzono uprawnienia",
 };

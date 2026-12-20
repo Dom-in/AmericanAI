@@ -1,0 +1,70 @@
+exit code: 0
+--- stdout ---
+diff --git a/src/parser.rs b/src/parser.rs
+index 3c1f9e2..8a7b4d0 100644
+--- a/src/parser.rs
++++ b/src/parser.rs
+@@ -38,22 +38,28 @@ impl<'a> Parser<'a> {
+     fn peek(&self) -> Option<char> {
+         self.src[self.pos..].chars().next()
+     }
+ 
+-    fn expr(&mut self) -> Result<Expr> {
+-        let lhs = self.term()?;
++    fn expr(&mut self, depth: usize) -> Result<Expr> {
++        if depth > MAX_DEPTH {
++            return Err(Error::TooDeep { at: self.pos });
++        }
++        let lhs = self.term(depth + 1)?;
+         self.skip_ws();
+         match self.peek() {
+             Some('+') | Some('-') => {
+                 let op = self.bump().unwrap_or('+');
+                 self.skip_ws();
+                 let rhs = self.expr()?;
+                 Ok(Expr::Binary(Box::new(lhs), op, Box::new(rhs)))
+             }
+             _ => Ok(lhs),
+         }
+     }
+ 
+-    fn term(&mut self) -> Result<Expr> {
++    fn term(&mut self, depth: usize) -> Result<Expr> {
+         let first = self.atom()?;
+         self.skip_ws();
+         if matches!(self.peek(), Some('*') | Some('/')) {
+@@ -102,9 +108,9 @@ impl<'a> Parser<'a> {
+     fn atom(&mut self) -> Result<Expr> {
+         match self.peek() {
+             Some('(') => {
+                 self.bump();
+-                let e = self.expr()?;
++                let e = self.expr(0)?;
+                 self.expect(')')?;
+                 Ok(e)
+             }
+             Some(c) if c.is_ascii_digit() => self.number(),
+diff --git a/src/consts.rs b/src/consts.rs
+index 1a2b3c4..5d6e7f8 100644
+--- a/src/consts.rs
++++ b/src/consts.rs
+@@ -1,5 +1,5 @@
+ pub mod limits {
+-    pub const MAX_DEPTH: u32 = 64;
++    pub const MAX_DEPTH: usize = 128;
+     pub const MAX_TOKENS: usize = 1 << 20;
+     pub const MAX_LINE: usize = 4096;
+ }
+diff --git a/tests/depth.rs b/tests/depth.rs
+new file mode 100644
+index 0000000..8a7b4d0
+--- /dev/null
++++ b/tests/depth.rs
+@@ -0,0 +1,7 @@
++use minicalc::parse;
++
++#[test]
++fn deep_nesting_is_rejected() {
++    let src = "(".repeat(200) + "1" + &")".repeat(200);
++    assert!(parse(&src).is_err());
++}

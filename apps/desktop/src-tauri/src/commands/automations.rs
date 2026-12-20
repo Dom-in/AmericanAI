@@ -6,7 +6,7 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::automations::{
     AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
-    AutomationView, RunNowOutcome, Workflow, WorkflowId, WorkflowRun, WorkflowRunId,
+    AutomationView, HookSpec, RunNowOutcome, Workflow, WorkflowId, WorkflowRun, WorkflowRunId,
 };
 use aai_core::id::CompanyId;
 use tauri::State;
@@ -39,6 +39,17 @@ pub async fn automation_create(
         .core
         .automation_create(&actor, &template, company_id, timezone.as_deref())
         .await?)
+}
+
+/// Create an owner event hook ("On event": one event, one action). It starts
+/// switched off; authorised and audited like any new automation.
+#[tauri::command]
+pub async fn automation_create_hook(
+    state: State<'_, AppState>,
+    hook: HookSpec,
+) -> ApiResult<Workflow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.automation_create_hook(&actor, &hook).await?)
 }
 
 #[tauri::command]

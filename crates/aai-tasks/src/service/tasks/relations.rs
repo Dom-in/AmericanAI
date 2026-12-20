@@ -1,6 +1,7 @@
 //! Dependencies and assignment.
 
 use super::*;
+use crate::service::delegation::Delegation;
 
 impl TaskService {
     /// Make `task` depend on `depends_on`.
@@ -124,6 +125,11 @@ impl TaskService {
     /// A Ready task becomes Assigned. A task that cannot start yet keeps its
     /// status and is merely earmarked: it becomes Assigned (not Ready) once its
     /// dependencies complete. Reassigning work in flight keeps its status.
+    ///
+    /// Passing a task to someone other than its last assignee counts against
+    /// the company's re-delegation cap ([`Self::delegation_cap`]); over the
+    /// cap the task goes to the owner and this returns
+    /// [`TaskError::DelegationCapped`]. The owner is never capped.
     pub async fn assign(&self, task: TaskId, employee: EmployeeId) -> Result<Task, TaskError> {
         let _guard = self.lock().await;
         let mut t = self.require_task(task).await?;
@@ -138,9 +144,18 @@ impl TaskService {
             return Ok(t);
         }
         self.check_employee(employee, t.company).await?;
+        let record = match self.check_delegation(&t, employee).await? {
+            Delegation::Allowed(record) => record,
+            Delegation::Capped { redelegations, cap } => {
+                return Err(self
+                    .escalate_delegation(&mut t, employee, redelegations, cap)
+                    .await);
+            }
+        };
         let previous = t.assignee.replace(employee);
         t.updated_at = self.now();
         self.save_task(&t).await?;
+        self.record_delegation(task, record).await?;
         self.publish(
             EventKind::TaskAssigned,
             format!(

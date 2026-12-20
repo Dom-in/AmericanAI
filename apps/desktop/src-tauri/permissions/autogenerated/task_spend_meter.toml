@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-spend-meter"
+description = "Enables the task_spend_meter command without any pre-configured scope."
+commands.allow = ["task_spend_meter"]
+
+[[permission]]
+identifier = "deny-task-spend-meter"
+description = "Denies the task_spend_meter command without any pre-configured scope."
+commands.deny = ["task_spend_meter"]

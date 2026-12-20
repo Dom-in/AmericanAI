@@ -9,6 +9,10 @@
 //! audit trail, and nothing that calls a model runs while the emergency stop
 //! is engaged.
 
+mod staff;
+
+pub use staff::{AcceptChoices, parse_schedule};
+
 use crate::AppCore;
 use aai_assistant::{
     AssistantMessage, ClarificationId, Conversation, ConversationId, DelegationView, Proposal,

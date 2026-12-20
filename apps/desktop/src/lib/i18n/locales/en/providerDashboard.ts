@@ -144,6 +144,8 @@ export default {
   doNotUse: "Do not use:",
   signInThrough: "Sign in with your account through {app}:",
   notCheckedShort: "Not checked",
+  subscriptionUsage: "Subscription usage (as the CLI reported it):",
+  usageNotAvailable: "Not available: the CLI has not reported it",
   accountsLabel: "{name} connections, most preferred first",
   dragHint: "Drag to change the order",
   position: "Position",
@@ -232,4 +234,8 @@ export default {
   whatDocumented: "What the provider documents",
   keyCleared: "For safety the key field was cleared; type the key again.",
   noApp: "This vendor has no app to sign in with.",
+  "adapter.notFound": "This connection no longer exists. Reload the page.",
+  "adapter.noVendorApp": "This vendor's app is not known to AmericanAI.",
+  "adapter.modelNotFound": "Model {model} is not listed for this account.",
+  "adapter.paidTestNotSent": "Not sent: this provider bills the test (a 1-token request). Run it in the Agents tab, which asks you first.",
 };

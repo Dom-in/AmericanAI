@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repo-sync-execute-cleanup"
+description = "Enables the repo_sync_execute_cleanup command without any pre-configured scope."
+commands.allow = ["repo_sync_execute_cleanup"]
+
+[[permission]]
+identifier = "deny-repo-sync-execute-cleanup"
+description = "Denies the repo_sync_execute_cleanup command without any pre-configured scope."
+commands.deny = ["repo_sync_execute_cleanup"]

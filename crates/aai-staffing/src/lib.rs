@@ -66,7 +66,7 @@ pub use eligibility::{
 pub use error::{ChainProblem, StaffingError, StaffingResult};
 pub use facts::{
     AvailableModel, Capabilities, CatalogueSnapshot, ModelCatalogue, ModelFacts, ModelKey,
-    ModelReviewStats, Price, ReviewSnapshot, ReviewStatsSource, Support, facts_by_key,
+    ModelReviewStats, Price, ProbeFacts, ReviewSnapshot, ReviewStatsSource, Support, facts_by_key,
 };
 pub use pool::{ConnectedPool, ConnectionKind, ConnectionStatus, PoolEntry};
 pub use position::{MAX_CONTEXT_REQUIREMENT, Position, PositionRule, Requirements};

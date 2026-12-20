@@ -10,6 +10,8 @@ export default {
   quietTo: "À",
   quietHint: "Les notifications attendent la fin des heures calmes ; aucune n'est perdue.",
   quietSame: "Le début et la fin doivent être différents.",
+  reset: "Rétablir les valeurs par défaut",
+  resetHint: "Les réglages de notification enregistrés sont illisibles ; les notifications sont donc désactivées. Rétablissez-les pour les réactiver.",
   criticalBypass: "Alertes critiques pendant les heures calmes",
   criticalHint: "Seuls l'arrêt d'urgence et l'échec de connexion de tous les comptes sont considérés comme critiques.",
   "group.waiting_on_you": "En attente de vous",

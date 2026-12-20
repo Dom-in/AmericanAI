@@ -10,6 +10,9 @@ import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/for
 import { useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
+import { CostEstimateRows, SpendRows } from "./TaskCost";
+import { pendingPlan } from "@/features/plan-first/logic";
+import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
 
 export function TaskPage() {
@@ -171,6 +174,8 @@ function TaskBody({ view }: { view: TaskView }) {
             <dd>{task.deadline ? formatDateTime(task.deadline) : <span className="muted">{tt("tasks.noDeadline")}</span>}</dd>
             <dt>{tt("tasks.timeInProgress")}</dt>
             <dd className="num">{view.detail.actual_seconds > 0 ? formatDuration(view.detail.actual_seconds) : <span className="muted">{tt("tasks.notStarted")}</span>}</dd>
+            {open && !view.executing && <CostEstimateRows taskId={task.id} />}
+            {(view.executing || view.runs.length > 0) && <SpendRows taskId={task.id} />}
             {view.detail.progress.percent != null && view.detail.progress.basis !== "status" && (
               <>
                 <dt>{tt("tasks.progress")}</dt>
@@ -193,6 +198,8 @@ function TaskBody({ view }: { view: TaskView }) {
           </dl>
         </div>
       </section>
+
+      <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />
 
       <div className="profile-grid">
         <Panel title={tt("tasks.fieldDescription")}>{task.description ? <p className="prose selectable">{task.description}</p> : <p className="muted">{tt("tasks.noDescription")}</p>}</Panel>

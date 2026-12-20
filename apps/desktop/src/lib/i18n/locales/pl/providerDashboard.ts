@@ -144,6 +144,8 @@ export default {
   doNotUse: "Nie używaj:",
   signInThrough: "Zaloguj się swoim kontem przez {app}:",
   notCheckedShort: "Nie sprawdzono",
+  subscriptionUsage: "Użycie subskrypcji (wg CLI):",
+  usageNotAvailable: "Niedostępne: CLI tego nie zgłosiło",
   accountsLabel: "Połączenia {name}, od najbardziej preferowanego",
   dragHint: "Przeciągnij, aby zmienić kolejność",
   position: "Pozycja",
@@ -232,4 +234,8 @@ export default {
   whatDocumented: "Co dokumentuje dostawca",
   keyCleared: "Dla bezpieczeństwa pole klucza zostało wyczyszczone; wpisz klucz ponownie.",
   noApp: "Ten dostawca nie ma aplikacji do logowania.",
+  "adapter.notFound": "To połączenie już nie istnieje. Odśwież stronę.",
+  "adapter.noVendorApp": "AmericanAI nie zna aplikacji tego dostawcy.",
+  "adapter.modelNotFound": "Model {model} nie jest wymieniony dla tego konta.",
+  "adapter.paidTestNotSent": "Nie wysłano: ten dostawca nalicza opłatę za test (żądanie z 1 tokenem). Uruchom go w karcie Agenci, która najpierw zapyta.",
 };

@@ -13,9 +13,13 @@ import { toast } from "@/lib/toast";
 import { ROLE_LABEL } from "@/lib/work";
 import { LessonsPanel } from "./LessonsPanel";
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
+import { WakeRulesPanel } from "@/features/pauses/WakeRulesPanel";
+import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
+import { fallbackChainApi } from "@/lib/api-staffing";
 import { t as tt } from "@/lib/i18n";
 import { EditEmployeeDialog } from "./EditEmployeeDialog";
 import { EmployeeAbilitiesPanel } from "./EmployeeAbilitiesPanel";
+import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { EmployeeDetailsPanel, type EmployeeAction } from "./EmployeeDetailsPanel";
 import { EmployeeHistoryPanels } from "./EmployeeHistoryPanels";
 
@@ -111,9 +115,20 @@ function Profile({ view }: { view: EmployeeProfileView }) {
         )}
       </Panel>
 
+      <Panel title={tt("planFirst.title")}>
+        <PlanFirstSetting scope={{ scope: "employee", id: e.id }} />
+      </Panel>
+
       <LessonsPanel employeeId={e.id} name={e.name} names={names} />
 
+      {!retired && (
+        <Panel title={tt("companies.chainPanelTitle")}>
+          <FallbackChainEditor api={fallbackChainApi} employeeId={e.id} onSaved={() => void client.invalidateQueries({ queryKey: queryKeys.staffing })} />
+        </Panel>
+      )}
+
       {!retired && <ExtensionGrantsPanel companyId={e.company_id} employeeId={e.id} name={e.name} />}
+      {!retired && <WakeRulesPanel employeeId={e.id} />}
 
       <EmployeeHistoryPanels view={view} />
 

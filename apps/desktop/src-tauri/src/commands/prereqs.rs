@@ -1,64 +1,96 @@
-//! Missing tools and their installs (aai-projectkit install). Not connected
-//! yet: the crate is unfinished (§2.19, §3.6).
+//! The missing-tool popup (aai-projectkit install via
+//! `aai_app::project_setup`). Download is the owner's explicit, audited
+//! approval of one exact install command; nothing installs by itself.
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::project_setup::install::MissingPrereqView;
+use aai_app::project_setup::{Assignee, AssigneeOption, InstallRequest, InstallStatus};
+use chrono::{DateTime, Utc};
 use tauri::State;
 
-const FEATURE: &str = "Installing missing tools";
-
 #[tauri::command]
-pub async fn prereqs_list_missing(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+pub async fn prereqs_list_missing(state: State<'_, AppState>) -> ApiResult<Vec<MissingPrereqView>> {
+    Ok(state.core.prereqs_list_missing().await?)
 }
 
 #[tauri::command]
 pub async fn prereqs_request_install(
-    _state: State<'_, AppState>,
-    _prereq_id: String,
-    _assignee: serde_json::Value,
-    _accept_licence: bool,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    prereq_id: String,
+    assignee: Assignee,
+    accept_licence: bool,
+) -> ApiResult<InstallRequest> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .prereqs_request_install(&actor, &prereq_id, assignee, accept_licence)
+        .await?)
 }
 
 #[tauri::command]
 pub async fn prereqs_install_status(
-    _state: State<'_, AppState>,
-    _request_id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    request_id: String,
+) -> ApiResult<InstallStatus> {
+    Ok(state.core.prereqs_install_status(&request_id).await?)
 }
 
 #[tauri::command]
 pub async fn prereqs_cancel_install(
-    _state: State<'_, AppState>,
-    _request_id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    request_id: String,
+) -> ApiResult<InstallStatus> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .prereqs_cancel_install(&actor, &request_id)
+        .await?)
 }
 
 #[tauri::command]
 pub async fn prereqs_dismiss(
-    _state: State<'_, AppState>,
-    _prereq_id: String,
-    _until: serde_json::Value,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    prereq_id: String,
+    until: DateTime<Utc>,
+) -> ApiResult<()> {
+    Ok(state.core.prereqs_dismiss(&prereq_id, until)?)
 }
 
 #[tauri::command]
 pub async fn prereqs_list_assignees(
-    _state: State<'_, AppState>,
-    _prereq_id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    prereq_id: String,
+) -> ApiResult<Vec<AssigneeOption>> {
+    Ok(state.core.prereqs_list_assignees(&prereq_id).await?)
 }
 
+/// Opens the publisher's official download page. Takes an id, never a URL.
 #[tauri::command]
 pub async fn prereqs_open_download_page(
-    _state: State<'_, AppState>,
-    _prereq_id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    prereq_id: String,
+) -> ApiResult<()> {
+    // Only a signed-in person opens pages from the popup.
+    state.owner.current().await?;
+    Ok(state.core.prereqs_open_download_page(&prereq_id)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The popup's `Assignee` and "Remind me later" time parse as sent.
+    #[test]
+    fn popup_arguments_parse() {
+        let boss: Assignee = serde_json::from_str(r#"{"kind":"boss"}"#).unwrap();
+        assert_eq!(boss, Assignee::Boss);
+        let id = aai_core::id::EmployeeId::new();
+        let e: Assignee =
+            serde_json::from_value(serde_json::json!({"kind":"employee","employee_id": id}))
+                .unwrap();
+        assert_eq!(e, Assignee::Employee { employee_id: id });
+        let until: DateTime<Utc> = serde_json::from_str(r#""2026-12-19T10:00:00.000Z""#).unwrap();
+        assert_eq!(until.to_rfc3339(), "2026-12-19T10:00:00+00:00");
+    }
 }

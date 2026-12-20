@@ -24,6 +24,8 @@ use aai_tasks::{
 use async_trait::async_trait;
 use std::sync::Arc;
 
+mod external;
+
 /// What the dispatcher needs to know about an employee. Supplied by the
 /// organisation subsystem.
 #[derive(Debug, Clone)]
@@ -70,6 +72,8 @@ pub struct Dispatcher {
     engine: Engine,
     directory: Arc<dyn EmployeeDirectory>,
     preparer: Option<Arc<dyn RunPreparer>>,
+    /// Work of employees staffed on an external agent CLI.
+    external: Option<Arc<dyn crate::external::ExternalWork>>,
 }
 
 impl Dispatcher {
@@ -88,11 +92,19 @@ impl Dispatcher {
             engine,
             directory,
             preparer: None,
+            external: None,
         }
     }
 
     pub fn with_preparer(mut self, preparer: Arc<dyn RunPreparer>) -> Self {
         self.preparer = Some(preparer);
+        self
+    }
+
+    /// Hand the tasks of employees staffed on an external agent CLI to
+    /// `external` instead of the engine (see [`crate::external`]).
+    pub fn with_external(mut self, external: Arc<dyn crate::external::ExternalWork>) -> Self {
+        self.external = Some(external);
         self
     }
 
@@ -151,6 +163,9 @@ impl Dispatcher {
         }
 
         let run = self.engine.store().get(run_id).await?;
+        if let Some(agent) = self.external_agent(assignee).await? {
+            return self.work_external(task, run, &agent, resumed).await;
+        }
         // Still held for a person's decision: there is nothing to drive yet.
         if run.status == AgentStatus::WaitingForApproval
             && !self.engine.approval_decided(&run).await?
@@ -339,8 +354,9 @@ impl Dispatcher {
     }
 }
 
-/// The objective given to the agent: the task as written, with its acceptance criteria.
-fn objective(task: &Task) -> String {
+/// The objective given to the agent: the task as written, with its acceptance
+/// criteria. The cost preview estimates a run's prompt from it.
+pub fn objective(task: &Task) -> String {
     let mut s = task.title.clone();
     if !task.description.trim().is_empty() {
         s.push_str("\n\n");

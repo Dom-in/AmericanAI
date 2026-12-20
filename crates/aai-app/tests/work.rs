@@ -6,7 +6,9 @@ use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_core::{CoreError, EventKind};
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, RoleKind, TemplateOptions, templates};
-use aai_runtime::{AgentIdentity, AgentStatus, HandoverReason, ModelNeeds, StartRun};
+use aai_runtime::{
+    AgentIdentity, AgentStatus, HandoverReason, ModelNeeds, StartRun, trailing_progress,
+};
 use aai_tasks::{ColumnKey, MoveOutcome, NewTask, TaskStatus, Transition};
 use aai_tools::{ApprovalStatus, AuditDecision, ToolContext, ToolStatus, Workspace};
 use async_trait::async_trait;
@@ -123,6 +125,7 @@ fn call(name: &str, args: serde_json::Value) -> MockStep {
         usage: Usage {
             input_tokens: Some(1),
             output_tokens: Some(1),
+            ..Default::default()
         },
     })
 }
@@ -243,7 +246,9 @@ async fn a_company_from_a_template_takes_a_task_and_completes_it() {
 }
 
 /// The result of the last tool call in the model's latest request. It must be
-/// the last message: nothing may come between a tool call and its result.
+/// the last message of the transcript: nothing may come between a tool call
+/// and its result. Only the runtime's progress notes, which change every step,
+/// follow the transcript.
 fn last_tool_result(w: &World) -> (String, bool) {
     let request = w
         .mock
@@ -251,7 +256,9 @@ fn last_tool_result(w: &World) -> (String, bool) {
         .last()
         .cloned()
         .expect("the model was asked");
-    let last = request.messages.last().expect("a message");
+    let transcript =
+        &request.messages[..request.messages.len() - trailing_progress(&request.messages)];
+    let last = transcript.last().expect("a message");
     last.content
         .iter()
         .find_map(|p| match p {

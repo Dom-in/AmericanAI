@@ -184,4 +184,11 @@ export default {
   removeTitle: "Supprimer ce modèle ?",
   remove: "Supprimer",
   removeBody: "{name} ({id}) est retiré du catalogue. Vous pourrez l'ajouter à nouveau plus tard.",
+  refreshReport: "Tout n'a pas été enregistré lors de la dernière actualisation",
+  refreshReportDismiss: "Fermer",
+  skippedCount: { one: "{count} modèle listé a été ignoré.", other: "{count} modèles listés ont été ignorés." },
+  rejectedPriceCount: { one: "{count} prix listé a été rejeté ; ce modèle affiche son prix comme Inconnu.", other: "{count} prix listés ont été rejetés ; ces modèles affichent leur prix comme Inconnu." },
+  skippedModel: "Ignoré {id} :",
+  emptyId: "(sans id)",
+  rejectedPrices: "Prix rejeté (négatif ou non numérique), enregistré sans prix :",
 };

@@ -4,6 +4,7 @@ import { ErrorState } from "@/components/ui";
 import { hasBackend } from "@/lib/api";
 import { useBackendEvents, useCompanies, usePreferences, useSessionState } from "@/lib/queries";
 import { firstRunDone, shouldShowFirstRun } from "@/features/first-run/gate";
+import { migrateFirstRunExtras } from "@/features/first-run/backend";
 import { LockScreen } from "./LockScreen";
 import { AppShell } from "./AppShell";
 import { applyAppearance } from "./appearance";
@@ -35,6 +36,11 @@ function ConnectedApp() {
   useEffect(() => {
     if (firstRun === null && companyCount !== undefined) setFirstRun(shouldShowFirstRun(firstRunDone(), companyCount));
   }, [firstRun, companyCount]);
+  // Once the backend answers (unlocked): move first-run choices an older build kept locally.
+  const backendReady = companyCount !== undefined;
+  useEffect(() => {
+    if (backendReady) migrateFirstRunExtras();
+  }, [backendReady]);
   const theme = preferences.data?.theme;
   const accent = preferences.data?.accent;
 

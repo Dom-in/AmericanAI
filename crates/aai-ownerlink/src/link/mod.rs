@@ -12,6 +12,7 @@ mod inbound;
 mod outbound;
 
 pub use config::{LinkConfig, integration_info};
+pub use inbound::LOCKED_REPLY;
 
 use crate::channel::{ChannelFactory, OwnerChannel};
 use crate::crypto;

@@ -5,6 +5,8 @@ license: Proprietary
 metadata:
   author: AmericanAI
   version: "1.0.0"
+  category: coding
+  requires-apps: github
 ---
 
 # Pull request description

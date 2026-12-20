@@ -37,6 +37,20 @@ pub(crate) const RUN_FILES: &str = "SELECT run_id, path, root, rel_path, before_
 pub(crate) const ONE_FILE: &str = "SELECT run_id, path, root, rel_path, before_hash, after_state, \
      after_hash, captured_at, restored_at FROM undo_files WHERE run_id = ? AND path = ?";
 
+// Per-step versions (rewind).
+pub(crate) const INSERT_VERSION: &str = "INSERT INTO undo_versions (run_id, path, step, at) \
+     VALUES (?, ?, ?, ?) ON CONFLICT(run_id, path, step) WHERE archived_by IS NULL DO NOTHING";
+/// Fill in the newest current version of a path (the step being written).
+pub(crate) const SET_VERSION_AFTER: &str = "UPDATE undo_versions SET after_state = ?, after_hash = ? \
+     WHERE id = (SELECT id FROM undo_versions WHERE run_id = ? AND path = ? AND archived_by IS NULL \
+     ORDER BY step DESC LIMIT 1)";
+pub(crate) const VERSION_AT: &str = "SELECT step, after_state, after_hash FROM undo_versions \
+     WHERE run_id = ? AND path = ? AND archived_by IS NULL AND step <= ? ORDER BY step DESC LIMIT 1";
+pub(crate) const ANY_VERSIONS: &str =
+    "SELECT COUNT(*) FROM undo_versions WHERE run_id = ? AND path = ?";
+pub(crate) const ARCHIVE_VERSIONS: &str = "UPDATE undo_versions SET archived_by = ? \
+     WHERE run_id = ? AND step > ? AND archived_by IS NULL";
+
 pub(crate) const INSERT_RESTORE: &str = "INSERT INTO undo_restores \
      (id, run_id, path, outcome, detail, forced, replaced_hash, actor_kind, actor_id, session_id, at) \
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -51,11 +65,13 @@ pub(crate) const DELETE_RUN: &str = "DELETE FROM undo_runs WHERE run_id = ?";
 pub(crate) const REFERENCED_BYTES: &str = "SELECT COALESCE(SUM(size), 0) FROM undo_blobs b WHERE \
      EXISTS (SELECT 1 FROM undo_files f WHERE f.before_hash = b.hash) \
      OR EXISTS (SELECT 1 FROM undo_files f WHERE f.after_hash = b.hash) \
-     OR EXISTS (SELECT 1 FROM undo_restores r WHERE r.replaced_hash = b.hash)";
+     OR EXISTS (SELECT 1 FROM undo_restores r WHERE r.replaced_hash = b.hash) \
+     OR EXISTS (SELECT 1 FROM undo_versions v WHERE v.after_hash = b.hash)";
 pub(crate) const UNREFERENCED_BLOBS: &str = "SELECT hash, size FROM undo_blobs b WHERE \
      NOT EXISTS (SELECT 1 FROM undo_files f WHERE f.before_hash = b.hash) \
      AND NOT EXISTS (SELECT 1 FROM undo_files f WHERE f.after_hash = b.hash) \
-     AND NOT EXISTS (SELECT 1 FROM undo_restores r WHERE r.replaced_hash = b.hash)";
+     AND NOT EXISTS (SELECT 1 FROM undo_restores r WHERE r.replaced_hash = b.hash) \
+     AND NOT EXISTS (SELECT 1 FROM undo_versions v WHERE v.after_hash = b.hash)";
 pub(crate) const DELETE_BLOB: &str = "DELETE FROM undo_blobs WHERE hash = ?";
 pub(crate) const BLOB_SIZE: &str = "SELECT size FROM undo_blobs WHERE hash = ?";
 

@@ -164,6 +164,7 @@ impl Assistant {
                 max_tokens: Some(self.inner.config.max_tokens),
                 temperature: Some(0.0),
                 json_schema: None,
+                cache_breakpoints: vec![],
             };
             let request = RoutingRequest::new(chat, "assistant").with_context(CallContext {
                 employee_id: None,

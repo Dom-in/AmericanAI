@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-cost-preview"
+description = "Enables the task_cost_preview command without any pre-configured scope."
+commands.allow = ["task_cost_preview"]
+
+[[permission]]
+identifier = "deny-task-cost-preview"
+description = "Denies the task_cost_preview command without any pre-configured scope."
+commands.deny = ["task_cost_preview"]

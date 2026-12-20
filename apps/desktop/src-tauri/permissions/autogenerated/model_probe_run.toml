@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-model-probe-run"
+description = "Enables the model_probe_run command without any pre-configured scope."
+commands.allow = ["model_probe_run"]
+
+[[permission]]
+identifier = "deny-model-probe-run"
+description = "Denies the model_probe_run command without any pre-configured scope."
+commands.deny = ["model_probe_run"]

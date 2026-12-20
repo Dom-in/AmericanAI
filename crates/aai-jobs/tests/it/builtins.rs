@@ -42,7 +42,9 @@ fn only_existing_tool_ids_are_used() {
     for p in builtin_profiles() {
         for t in &p.spec.tools {
             assert!(
-                org_tools::STANDARD.contains(&t.as_str()) || retools::ALL.contains(&t.as_str()),
+                org_tools::STANDARD.contains(&t.as_str())
+                    || retools::ALL.contains(&t.as_str())
+                    || aai_jobs::tools::researchkit::ALL.contains(&t.as_str()),
                 "{} uses unknown tool {t}",
                 p.spec.title
             );

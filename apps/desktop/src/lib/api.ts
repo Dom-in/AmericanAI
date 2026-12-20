@@ -52,12 +52,18 @@ interface ApiErrorPayload {
   message: string;
   provider_kind: FailureKind | null;
   retry_after_secs: number | null;
+  /** Dotted translation key (docs/i18n/ERROR_CODES.md); absent for generic errors. */
+  key?: string;
+  /** Values for the translated text. */
+  params?: Record<string, string | number>;
 }
 
 export class AppError extends Error {
   readonly code: ErrorCode;
   readonly providerKind: FailureKind | null;
   readonly retryAfterSecs: number | null;
+  readonly key: string | null;
+  readonly params: Record<string, string | number>;
 
   constructor(payload: ApiErrorPayload) {
     super(payload.message);
@@ -65,6 +71,8 @@ export class AppError extends Error {
     this.code = payload.code;
     this.providerKind = payload.provider_kind;
     this.retryAfterSecs = payload.retry_after_secs;
+    this.key = payload.key ?? null;
+    this.params = payload.params ?? {};
   }
 }
 
@@ -86,6 +94,8 @@ export function toAppError(value: unknown): AppError {
       message: value.message,
       provider_kind: value.provider_kind ?? null,
       retry_after_secs: value.retry_after_secs ?? null,
+      key: typeof value.key === "string" ? value.key : undefined,
+      params: typeof value.params === "object" && value.params !== null ? value.params : undefined,
     });
   }
   // Tauri itself rejected the call (bad arguments, missing permission, no backend).
@@ -482,9 +492,11 @@ export const EVENT_KINDS = [
   "agent_handover",
   "agent_model_switched",
   "agent_recovered",
+  "agent_loop_detected",
   "manager_reassigned",
   "task_updated",
   "task_commented",
+  "task_delegation_capped",
   "milestone_created",
   "milestone_reached",
   "workflow_triggered",
@@ -578,6 +590,25 @@ export interface CompanyPolicy {
   max_concurrent_working: number;
   allowed_tools: string[];
   approval_policy: ApprovalPolicy;
+  /** Tasks predicted to change the same files: one after the other, or at once with a warning. */
+  parallel_overlap: OverlapMode;
+}
+
+export type OverlapMode = "serialize" | "warn";
+
+export type OverlapKind = "held" | "warned" | "running_together" | "write_held" | "write_warned" | "delete_refused";
+
+/** Two tasks expected (or found) to change the same files or modules. */
+export interface OverlapNotice {
+  company_id: CompanyId;
+  task_id: TaskId;
+  other_task_id: TaskId;
+  other_title: string;
+  kind: OverlapKind;
+  files: string[];
+  modules: string[];
+  reason: string;
+  at: string;
 }
 
 export interface Company {
@@ -604,6 +635,8 @@ export interface CompanyPatch {
   description?: string;
   mission?: string;
   monthly_budget_usd?: number | null;
+  /** Replaces the whole policy. */
+  policy?: CompanyPolicy;
 }
 
 export interface TemplateOptions {
@@ -1416,6 +1449,28 @@ export interface RunDetail {
   executions: ToolExecution[];
   handovers: HandoverReport[];
   tool_calls: AuditRecord[];
+  /** The repository instruction files given to the run as untrusted notes (aai-workforce/src/project_notes). */
+  project_notes: RunProjectNotes | null;
+}
+
+export type AgentFileKind = "agents_md" | "claude_md" | "gemini_md" | "copilot_instructions" | "cursor_rule" | "skill";
+
+export interface AgentFileUse {
+  path: string;
+  kind: AgentFileKind;
+  chars: number;
+  truncated: boolean;
+  listed_only: boolean;
+}
+
+export interface RunProjectNotes {
+  run_id: RunId;
+  checkout: string;
+  files: AgentFileUse[];
+  skills: { name: string; description: string; path: string }[];
+  warnings: string[];
+  truncated: boolean;
+  updated_at: string;
 }
 
 // ---- notifications (aai-comms/src/notification/model.rs) -------------------
@@ -1457,6 +1512,8 @@ export interface Preferences {
   /** Ids of pinned navigation areas, in display order. */
   pinned: string[];
   nav_collapsed: boolean;
+  /** Check for a signed release once at startup. null: never chosen (first-run setup). */
+  auto_check_updates: boolean | null;
 }
 
 export interface EmergencyStopState {
@@ -1577,6 +1634,7 @@ export const api = {
   workAssignAndStart: (taskId: TaskId, employeeId: EmployeeId) => call<ActiveWork>("work_assign_and_start", { taskId, employeeId }),
   workStop: (runId: RunId) => call<null>("work_stop", { runId }),
   workRunning: () => call<ActiveWork[]>("work_running"),
+  workOverlaps: (companyId: CompanyId) => call<OverlapNotice[]>("work_overlaps", { companyId }),
   workCounts: () => call<WorkCounts>("work_counts"),
   workResumeWaiting: () => call<ResumeAttempt[]>("work_resume_waiting"),
   workDismissError: (taskId: TaskId) => call<null>("work_dismiss_error", { taskId }),

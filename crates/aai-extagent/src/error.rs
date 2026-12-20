@@ -100,6 +100,13 @@ impl From<ExtAgentError> for CoreError {
             ExtAgentError::NotFound { entity, id } => CoreError::not_found(entity, id),
             ExtAgentError::Conflict(m) => CoreError::Conflict(m),
             ExtAgentError::InvalidSpec(m) => CoreError::Invalid(m),
+            // Refusals and setup problems the owner can act on are not internal faults.
+            e @ (ExtAgentError::PolicyDenied(_) | ExtAgentError::AuthNotAllowed { .. }) => {
+                CoreError::PermissionDenied(e.to_string())
+            }
+            e @ (ExtAgentError::CliMissing { .. }
+            | ExtAgentError::AuthNotReady(_)
+            | ExtAgentError::PathRefused { .. }) => CoreError::Invalid(e.to_string()),
             other => CoreError::Internal(other.to_string()),
         }
     }

@@ -7,11 +7,12 @@
 pub mod error;
 pub mod event;
 pub mod id;
+pub mod nethost;
 pub mod policy;
 
 pub use error::{CoreError, CoreResult};
 pub use event::{Event, EventBus, EventKind};
-pub use policy::{ApprovalDecision, ApprovalPolicy, RiskLevel};
+pub use policy::{ApprovalDecision, ApprovalPolicy, OverlapMode, RiskLevel};
 
 /// Current UTC timestamp. Centralised so tests and future clock injection have one seam.
 pub fn now() -> chrono::DateTime<chrono::Utc> {

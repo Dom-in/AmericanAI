@@ -21,7 +21,7 @@ use crate::ids::UserId;
 use crate::policy::{PackageInstallPolicy, SecurityPolicy};
 use crate::roles::{CompanyScope, Role};
 use aai_core::RiskLevel;
-use aai_core::id::{AccountId, CompanyId, DeviceId, EmployeeId, TaskId};
+use aai_core::id::{AccountId, CompanyId, DeviceId, EmployeeId, RunId, TaskId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -54,6 +54,11 @@ pub enum Action {
     TaskUpdate,
     TaskCancel,
     TaskDelete,
+    // Runs and the files they changed (aai-undo).
+    /// Rewind a run to an earlier step: transcript and files go back.
+    RunRewind,
+    /// Put files a run changed back as they were before it.
+    FilesRestore,
     // Approval requests raised by AI employees.
     ApprovalView,
     ApprovalReject,
@@ -95,7 +100,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 42] = [
+    pub const ALL: [Action; 44] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
@@ -112,6 +117,8 @@ impl Action {
         Action::TaskUpdate,
         Action::TaskCancel,
         Action::TaskDelete,
+        Action::RunRewind,
+        Action::FilesRestore,
         Action::ApprovalView,
         Action::ApprovalReject,
         Action::ApproveLow,
@@ -196,6 +203,12 @@ pub enum Resource {
         company: CompanyId,
         task: Option<TaskId>,
     },
+    /// A run and its file snapshots. `company` is `None` for a run outside
+    /// any company; only users who cover every company may act on those.
+    Run {
+        company: Option<CompanyId>,
+        run: Option<RunId>,
+    },
     /// An approval request; `company` is `None` for requests outside any company.
     Approval {
         company: Option<CompanyId>,
@@ -224,7 +237,9 @@ impl Resource {
         match self {
             Resource::Company(c) => Some(*c),
             Resource::Employee { company, .. } | Resource::Task { company, .. } => Some(*company),
-            Resource::Approval { company, .. } | Resource::AuditLog { company } => *company,
+            Resource::Approval { company, .. }
+            | Resource::AuditLog { company }
+            | Resource::Run { company, .. } => *company,
             _ => None,
         }
     }
@@ -236,6 +251,7 @@ impl Resource {
             Resource::Company(_) => "company",
             Resource::Employee { .. } => "employee",
             Resource::Task { .. } => "task",
+            Resource::Run { .. } => "run",
             Resource::Approval { .. } => "approval",
             Resource::Account(_) => "account",
             Resource::User { .. } => "user",
@@ -253,6 +269,7 @@ impl Resource {
             Resource::Company(c) => Some(c.to_string()),
             Resource::Employee { employee, .. } => employee.map(|e| e.to_string()),
             Resource::Task { task, .. } => task.map(|t| t.to_string()),
+            Resource::Run { run, .. } => run.map(|r| r.to_string()),
             Resource::Approval { id, .. } => id.clone(),
             Resource::Account(a) => a.map(|a| a.to_string()),
             Resource::User { user, .. } => user.map(|u| u.to_string()),
@@ -350,6 +367,16 @@ pub fn authorize(
     let Actor::Human(human) = actor else {
         return non_human_decision(policy, actor, action);
     };
+    // 2b. The owner's paired phone decides held actions below Critical and
+    //     nothing else. It cannot re-enter a password, so actions that need
+    //     re-authentication stay at the desk.
+    let from_phone = human.auth() == AuthStrength::PairedChannel;
+    if from_phone && !paired_channel_may(action) {
+        return Decision::deny(format!(
+            "{} cannot be done from a paired phone; use the desk",
+            action.as_str()
+        ));
+    }
     // 3. Default deny.
     let Some(row) = action.row() else {
         return Decision::deny(format!("{action:?} is not a listed action"));
@@ -396,6 +423,9 @@ pub fn authorize(
     }
     // 5. Re-authentication. With no password configured (`AuthMode::Unlocked`)
     //    there is nothing to re-enter, so this step does not apply.
+    if (row.reauth || policy_reauth) && from_phone {
+        return Decision::deny(format!("{} needs the password at the desk", row.name));
+    }
     if (row.reauth || policy_reauth)
         && human.auth() == AuthStrength::Password
         && secs_between(human.last_auth_at(), now) > policy.session.reauth_window_secs
@@ -403,6 +433,19 @@ pub fn authorize(
         return Decision::RequiresReauth;
     }
     Decision::Allow
+}
+
+/// What a [`AuthStrength::PairedChannel`] actor may do: decide held
+/// actions below Critical. Stopping is handled before this is reached.
+fn paired_channel_may(action: Action) -> bool {
+    matches!(
+        action,
+        Action::ApprovalView
+            | Action::ApprovalReject
+            | Action::ApproveLow
+            | Action::ApproveMedium
+            | Action::ApproveHigh
+    )
 }
 
 fn check_scope(human: &HumanActor, row: &Row, resource: &Resource) -> Option<Decision> {

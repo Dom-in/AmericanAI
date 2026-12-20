@@ -1,11 +1,12 @@
 //! The model catalogue (aai-models). Reading is open to the webview; every
 //! change is made as the signed-in session and recorded in the audit trail.
 //!
-//! `catalog_refresh` is not connected yet: it needs the gateway listing hook
-//! (INTEGRATION_PLAN.md §1.2) and the catalogue sync in aai-app (Batch B).
+//! `catalog_refresh` lists every enabled account again (aai-app catalog.rs);
+//! a failed listing is reported per account and never empties the catalogue.
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::catalog::RefreshResult;
 use aai_app::change_audit::ChangeRecord;
 use aai_core::{Event, EventKind};
 use aai_models::{
@@ -32,9 +33,12 @@ pub async fn catalog_listing_status(
     Ok(state.core.catalog.listing_statuses().await?)
 }
 
+/// List every enabled account again and sync the catalogue. Sends one
+/// model-list request per account; no chat request.
 #[tauri::command]
-pub async fn catalog_refresh(_state: State<'_, AppState>) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected("Refreshing the model catalogue"))
+pub async fn catalog_refresh(state: State<'_, AppState>) -> ApiResult<RefreshResult> {
+    state.owner.current().await?;
+    Ok(state.core.refresh_catalog().await?)
 }
 
 async fn record(

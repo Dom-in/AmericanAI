@@ -15,18 +15,25 @@ mod context;
 mod engine;
 mod handover;
 mod model;
+mod shaper;
 mod state;
 mod status;
 mod store;
 mod tools;
 
-pub use context::{ContextBudget, build_request};
-pub use engine::{Engine, EngineConfig, RunControl, RunReport, StartRun};
+pub use context::{ContextBudget, build_request, trailing_progress};
+pub use engine::{
+    Engine, EngineConfig, LoopGuardConfig, LoopGuardState, REWOUND_STATUS, RewindTo, RunControl,
+    RunReport, StartRun, rewind_notice,
+};
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
+pub use shaper::{NoShaping, RequestShaper};
 pub use state::{AgentIdentity, AwaitedApproval, ProgressNotes, Run, RunState};
 pub use status::AgentStatus;
-pub use store::{ExecutionStatus, RunStore, ToolExecution};
+pub use store::{
+    ArchivedMessage, ExecutionStatus, Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution,
+};
 pub use tools::{ApprovalResolution, NoTools, ToolEffect, ToolExecutor, ToolOutput};
 
 use aai_core::CoreError;
@@ -48,6 +55,10 @@ pub enum RuntimeError {
         run: aai_core::id::RunId,
         approval: String,
     },
+    /// The run cannot be rewound as asked (it is working, holds a call for a
+    /// decision, or has no step after the one named).
+    #[error("cannot rewind: {0}")]
+    CannotRewind(String),
 }
 
 impl From<sqlx::Error> for RuntimeError {
@@ -72,6 +83,7 @@ impl From<RuntimeError> for CoreError {
             }
             RuntimeError::Corrupt(m) => CoreError::Internal(m),
             e @ RuntimeError::NotAwaitingApproval { .. } => CoreError::Conflict(e.to_string()),
+            RuntimeError::CannotRewind(m) => CoreError::Conflict(m),
         }
     }
 }

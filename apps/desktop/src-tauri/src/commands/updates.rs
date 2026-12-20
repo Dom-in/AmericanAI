@@ -6,7 +6,7 @@ use crate::updater::{
     self, CheckResult, DownloadOutcome, DownloadProgress, UpdateStatus, UpdaterState,
 };
 use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 #[tauri::command]
 pub async fn update_status(
@@ -61,4 +61,39 @@ pub async fn update_install(
         state.core.shutdown_mcp().await;
     })
     .await
+}
+
+/// Wait after startup before the automatic check, so it never competes with
+/// opening the app.
+const STARTUP_CHECK_DELAY: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// The automatic check chosen in first-run setup (`Preferences::auto_check_updates`).
+/// It only looks for a newer signed release; downloading and installing stay
+/// the owner's decision in Settings > Updates. Skipped when the build has no
+/// update settings, and when the owner never chose or chose "no".
+pub fn spawn_startup_check(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(STARTUP_CHECK_DELAY).await;
+        let (Some(state), Some(updates)) =
+            (app.try_state::<AppState>(), app.try_state::<UpdaterState>())
+        else {
+            return;
+        };
+        let wanted = match state.core.preferences().await {
+            Ok(p) => p.auto_check_updates == Some(true),
+            Err(e) => {
+                tracing::warn!(error = %e, "preferences could not be read; no automatic update check");
+                false
+            }
+        };
+        if !wanted || updater::settings(&app).problem().is_some() {
+            return;
+        }
+        match updater::check(&app, &updates).await {
+            Ok(r) => {
+                tracing::info!(available = ?r.update.map(|u| u.version), "automatic update check finished")
+            }
+            Err(e) => tracing::warn!(error = %e, "automatic update check failed"),
+        }
+    });
 }

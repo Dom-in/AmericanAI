@@ -1,8 +1,10 @@
 //! SQL repositories. Thin row mapping only: no business rules live here.
 
 mod board_repo;
+mod delegation_repo;
 mod dependency_repo;
 mod history_repo;
+mod lease_repo;
 mod link_repo;
 mod milestone_repo;
 mod project_repo;
@@ -11,8 +13,10 @@ mod search_repo;
 mod task_repo;
 
 pub use board_repo::BoardRepo;
+pub use delegation_repo::{DelegationRecord, DelegationRepo};
 pub use dependency_repo::DependencyRepo;
 pub use history_repo::{HistoryRepo, LoggedEvent};
+pub use lease_repo::LeaseRepo;
 pub use link_repo::LinkRepo;
 pub use milestone_repo::MilestoneRepo;
 pub use project_repo::ProjectRepo;

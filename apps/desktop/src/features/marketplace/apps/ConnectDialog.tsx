@@ -1,0 +1,123 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { Dialog } from "@/components/Dialog";
+import { Button, ErrorState, Field } from "@/components/ui";
+import { appsApi, type AppEntry, type AppScope } from "@/lib/api-apps";
+import { queryKeys } from "@/lib/events";
+import { t, useT } from "@/lib/i18n";
+import { useCompanies, useOrgView } from "@/lib/queries";
+import { toast } from "@/lib/toast";
+import { commandLine } from "./logic";
+
+/**
+ * Connect an app: who it is for, and the credentials it needs. What is typed
+ * is sent once, straight to the credential store, and cleared here whether
+ * the connection works or not.
+ */
+export function ConnectDialog({ app, onClose }: { app: AppEntry | null; onClose: () => void }) {
+  useT();
+  const client = useQueryClient();
+  const companies = useCompanies();
+  const [companyId, setCompanyId] = useState("");
+  const [employeeId, setEmployeeId] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
+  const org = useOrgView(companyId || null);
+  const close = () => {
+    setValues({});
+    onClose();
+  };
+  const connect = useMutation({
+    mutationFn: (input: Parameters<typeof appsApi.connect>[0]) => appsApi.connect(input),
+    onSettled: () => setValues({}),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.extensions });
+      toast("success", t("marketplaceApps.connectedToast", { name: app?.name ?? "" }), t("marketplaceApps.connectedToastBody"));
+      close();
+    },
+  });
+  if (!app) return null;
+  const needs = app.needs.filter((n) => n.kind !== "oauth");
+  const ready = companyId !== "" && needs.every((n) => (values[n.id] ?? "").trim() !== "");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const scope: AppScope = employeeId ? { kind: "employee", company_id: companyId, employee_id: employeeId } : { kind: "company", company_id: companyId };
+    connect.mutate({ app_id: app.id, scope, values });
+  };
+  const command = commandLine(app);
+  return (
+    <Dialog
+      open
+      onClose={close}
+      title={t("marketplaceApps.connectTitle", { name: app.name })}
+      description={t("marketplaceApps.connectDescription")}
+      footer={
+        <>
+          <Button variant="ghost" onClick={close}>
+            {t("common.cancel")}
+          </Button>
+          <Button variant="primary" type="submit" form="connect-app" busy={connect.isPending} disabled={!ready}>
+            {t("marketplaceApps.connect")}
+          </Button>
+        </>
+      }
+    >
+      <form id="connect-app" className="form" onSubmit={submit} autoComplete="off">
+        <Field label={t("marketplaceApps.forCompany")}>
+          {(p) => (
+            <select
+              className="input"
+              value={companyId}
+              onChange={(e) => {
+                setCompanyId(e.target.value);
+                setEmployeeId("");
+              }}
+              {...p}
+            >
+              <option value="">{t("marketplaceApps.pickCompany")}</option>
+              {companies.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label={t("marketplaceApps.forWhom")} hint={t("marketplaceApps.forWhomHint")}>
+          {(p) => (
+            <select className="input" value={employeeId} disabled={!companyId} onChange={(e) => setEmployeeId(e.target.value)} {...p}>
+              <option value="">{t("marketplaceApps.wholeCompany")}</option>
+              {org.data?.employees.map((row) => (
+                <option key={row.employee.id} value={row.employee.id}>
+                  {row.employee.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        {needs.map((n) => (
+          <Field key={n.id} label={n.label} hint={n.hint ?? undefined}>
+            {(p) => (
+              <input
+                className="input mono"
+                type={n.kind === "setting" ? "url" : "password"}
+                autoComplete="off"
+                spellCheck={false}
+                value={values[n.id] ?? ""}
+                onChange={(e) => setValues((v) => ({ ...v, [n.id]: e.target.value }))}
+                {...p}
+              />
+            )}
+          </Field>
+        ))}
+        {needs.some((n) => n.kind !== "setting") && <p className="muted">{t("marketplaceApps.secretNote")}</p>}
+        {command && (
+          <p className="muted">
+            {t("marketplaceApps.commandNote")} <code className="selectable">{command}</code>
+          </p>
+        )}
+        <p className="muted">{t("marketplaceApps.noAccessNote")}</p>
+        {connect.error && <ErrorState compact error={connect.error} title={t("marketplaceApps.connectFailed")} />}
+      </form>
+    </Dialog>
+  );
+}

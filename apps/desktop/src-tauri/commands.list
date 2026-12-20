@@ -4,12 +4,17 @@ account_add
 account_update
 account_remove
 account_reset_health
+connection_test_plan
+test_connection
 models_discover
 models_list
 model_add_manual
 model_set_overrides
 local_probe
 local_probe_all
+local_detect
+model_probe_run
+model_probe_results
 conversations_list
 conversation_create
 conversation_get
@@ -28,6 +33,7 @@ routing_preview
 global_search
 settings_get
 settings_set
+company_safety_settings_get
 emergency_stop_get
 emergency_stop_set
 system_info
@@ -63,6 +69,7 @@ work_start
 work_assign_and_start
 work_stop
 work_running
+work_overlaps
 work_counts
 work_resume_waiting
 work_dismiss_error
@@ -76,6 +83,10 @@ approval_reject
 reviews_pending
 review_complete
 review_send_back
+review_inbox
+review_inbox_mark_seen
+review_inbox_approve
+review_inbox_complete
 employee_lessons
 employee_review_stats
 lesson_delete
@@ -83,6 +94,7 @@ learning_set_enabled
 automation_templates
 automations_list
 automation_create
+automation_create_hook
 automation_set_enabled
 automation_delete
 automation_run_now
@@ -92,6 +104,11 @@ automation_approvals
 automation_decide
 automation_cancel_run
 automation_resolve
+apps_list
+app_connect
+app_test
+app_accept_tools
+app_disconnect
 mcp_servers
 mcp_server_add
 mcp_approve_launch
@@ -108,6 +125,15 @@ extension_grant_set
 mcp_set_tool_approval
 skill_review
 skill_stage
+skill_marketplace
+skill_suggested_sources
+skill_source_add
+skill_source_remove
+skill_source_set_enabled
+skill_source_refresh
+skill_market_add
+skill_market_remove_builtin
+skill_essentials_add
 skill_approve
 skill_reject
 skill_uninstall
@@ -190,6 +216,10 @@ ext_agent_status
 ext_agent_open_login
 ext_agent_approvals
 ext_agent_decide
+ext_agent_repos
+ext_agent_set_repo_trusted
+ext_agent_staffing
+ext_agent_set_staffing
 # staffing
 staffing_get_chain
 staffing_save_chain
@@ -240,6 +270,9 @@ job_hire_preview
 job_hire_confirm
 job_hire_proposals_list
 job_hire_proposal_decide
+analysis_authorisation_record
+analysis_authorisation_revoke
+analysis_authorisation_get
 # git
 git_accounts_list
 git_connect_repository
@@ -256,6 +289,10 @@ repo_sync_now
 repo_sync_history
 repo_sync_assign_branch
 repo_sync_release_branch
+repo_sync_request_cleanup
+repo_sync_execute_cleanup
+repo_sync_approvals
+repo_sync_approval_decide
 # ci watch
 ci_watch_status
 ci_watch_pr_status
@@ -285,6 +322,9 @@ budget_remove_cap
 budget_set_allow_unpriced
 budget_incidents
 budget_resolve_incident
+# task cost
+task_cost_preview
+task_spend_meter
 # grants
 grants_list
 grant_allow_for_run
@@ -292,16 +332,24 @@ grant_create_standing
 grant_revoke
 grant_set_forbid_standing
 grants_hard_refused
+grant_options
+# plan first
+plan_first_get
+plan_first_set
+task_plan_first
+task_plan_edit
 # pauses
 org_pause
 org_resume
 org_active_pauses
+work_held
 org_paused_employees
 org_pause_history
 employee_wake_rules
 employee_wake_rules_set
 company_quiet_thresholds
 company_quiet_thresholds_set
+company_quiet_runs
 # automation health
 automation_health_summary
 automation_health
@@ -338,6 +386,10 @@ undo_changes
 undo_restore_run
 undo_restore_file
 undo_set_kept
+# rewind a run to step N
+run_rewind_preview
+run_rewind
+run_rewinds
 # bundle
 bundle_export
 bundle_preview
@@ -345,6 +397,11 @@ bundle_set_value
 bundle_exclude
 bundle_rename
 bundle_apply
+bundle_accept_permission
+presence_settings_get
+presence_settings_set
+presence_status
+presence_preview
 # digest
 digest_needs_attention
 digest_badges

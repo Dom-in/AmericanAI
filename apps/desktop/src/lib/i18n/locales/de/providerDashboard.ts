@@ -144,6 +144,8 @@ export default {
   doNotUse: "Nicht verwenden:",
   signInThrough: "Mit Ihrem Konto über {app} anmelden:",
   notCheckedShort: "Nicht geprüft",
+  subscriptionUsage: "Abo-Nutzung (laut CLI):",
+  usageNotAvailable: "Nicht verfügbar: Die CLI hat sie nicht gemeldet",
   accountsLabel: "Verbindungen von {name}, bevorzugte zuerst",
   dragHint: "Ziehen, um die Reihenfolge zu ändern",
   position: "Position",
@@ -232,4 +234,8 @@ export default {
   whatDocumented: "Was der Anbieter dokumentiert",
   keyCleared: "Aus Sicherheitsgründen wurde das Schlüsselfeld geleert; geben Sie den Schlüssel erneut ein.",
   noApp: "Dieser Anbieter hat keine App zum Anmelden.",
+  "adapter.notFound": "Diese Verbindung gibt es nicht mehr. Laden Sie die Seite neu.",
+  "adapter.noVendorApp": "Die App dieses Anbieters ist AmericanAI nicht bekannt.",
+  "adapter.modelNotFound": "Modell {model} ist für dieses Konto nicht gelistet.",
+  "adapter.paidTestNotSent": "Nicht gesendet: Dieser Anbieter berechnet den Test (eine Anfrage mit 1 Token). Führen Sie ihn im Tab Agenten aus, der vorher nachfragt.",
 };

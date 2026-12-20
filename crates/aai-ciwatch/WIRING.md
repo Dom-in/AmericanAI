@@ -1,7 +1,10 @@
 # Wiring aai-ciwatch into the app
 
-Status: the crate is built and tested against a loopback GitHub stand-in and
-the real task engine. Nothing in `aai-app` or the desktop calls it yet.
+Status (v0.1.1): wired. `aai-app/src/repos.rs` builds the watcher with
+`StoredAccountClients`, `TaskServiceSink`, `RepoSyncSelection` and the app's
+`AppGuards` (work gate and owner notifier, `repos/guard.rs`), ticks it every
+60 s with repository sync, and the `ci_watch_*` Tauri commands call it. The
+Repositories screen shows the CI badges and the settings switch.
 
 ## What the app constructs
 

@@ -49,4 +49,13 @@ export default {
   "refused.grant_permissions": "Um funcionário de IA conceder permissões ou aprovações, a si mesmo ou a qualquer um",
   "refused.export_credentials": "Ler ou exportar senhas e credenciais salvas",
   "refused.dynamic_code": "Executar comandos codificados, montados a partir de texto ou com Invoke-Expression que não podem ser verificados",
+  standingNowForbidden: "Proibidas nesta empresa.",
+  standingNowAllowed: "Permitidas nesta empresa (padrão).",
+  standingLoadFailed: "Não foi possível ler a configuração atual",
+  allowForRun: "Permitir nesta execução",
+  alwaysAllow: "Sempre permitir",
+  grantNote: "Nenhuma permissão cobria isso: {note}",
+  grantNotOffered: "Só é possível uma aprovação única: {reason}",
+  grantMade: "Permitido e lembrado para `{tool}`",
+  grantNotMade: "A ação foi decidida, mas nenhuma permissão foi criada",
 };

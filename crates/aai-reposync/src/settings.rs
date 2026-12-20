@@ -10,7 +10,7 @@ use crate::model::{
     RetargetConfirmation, SettingsChange, SettingsPatch, WorkBranchPreview,
 };
 use crate::plan::{base_of, targets};
-use crate::probe::{remote_branches, remote_head};
+use crate::probe::remote_head;
 use crate::service::RepoSync;
 use aai_git::{ConnectedRepo, RepositoryId, WorktreeManager};
 use aai_security::Actor;
@@ -93,13 +93,12 @@ impl RepoSync {
         let repo = self.git.get_repository(repo_id).await?;
         let settings = self.store.settings(repo_id).await?;
         self.fetch_remotes(&repo, &settings).await?;
-        let clone = self.clone_of(&repo).await?;
-        remote_branches(
-            clone.dir(),
-            settings.mode.base_remote(),
-            MAX_LISTED_BRANCHES,
-        )
-        .map_err(|e| SyncError::App(format!("cannot read the clone's branches: {e}")))
+        let mut names = self
+            .git
+            .remote_branches(&repo, settings.mode.base_remote())
+            .await?;
+        names.truncate(MAX_LISTED_BRANCHES);
+        Ok(names)
     }
 
     /// What switching the work branch to `to` would do. Nothing changes.

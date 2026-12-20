@@ -1,0 +1,380 @@
+//! Hiring from a job profile: preview, the models a hire may run on, and the
+//! owner's confirmed hire (aai-jobs WIRING.md §1 and §3).
+//!
+//! Nothing here hires on its own: [`AppCore::job_hire_confirm`] runs only
+//! for a signed-in owner or admin (a real click in the Hire dialog) and is
+//! the only place `Approver::Owner` is passed.
+
+use super::{OrgJobs, jobs_err};
+use crate::AppCore;
+use aai_core::id::{AccountId, CompanyId, DepartmentId, EmployeeId};
+use aai_core::{CoreError, CoreResult};
+use aai_jobs::{AnalysisPurpose, HireProposal, JobProfile, propose_hire};
+use aai_org::{Approver, RecruitmentDecision, RecruitmentRequest};
+use aai_security::{Actor, Role};
+use aai_staffing::{
+    Chain, ChainStep, ConnectedPool, ConnectionKind, ConnectionStatus, Eligibility,
+    FailureCondition, Position, StaffingSubject, Support, Tier, TryStep, TryTarget,
+};
+use serde::{Deserialize, Serialize};
+
+/// What the Hire dialog shows before the owner confirms.
+#[derive(Debug, Clone, Serialize)]
+pub struct HirePreview {
+    pub proposal: HireProposal,
+    /// aai-org's verdict on the request, without hiring.
+    pub decision: RecruitmentDecision,
+}
+
+/// One connected model for a hire, with the verdict.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HireModelOption {
+    pub provider: String,
+    pub model_id: String,
+    pub account_id: AccountId,
+    pub display_name: String,
+    /// e.g. "Anthropic, Work key".
+    pub source_label: String,
+    pub tier: Tier,
+    pub vision: bool,
+    pub local: bool,
+    pub eligible: bool,
+    pub reason: Option<String>,
+}
+
+/// One model on one connection.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HireModelRef {
+    pub provider: String,
+    pub model_id: String,
+    pub account_id: AccountId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatedPurpose {
+    pub purpose: AnalysisPurpose,
+    pub statement: String,
+    pub rights_confirmed: bool,
+}
+
+/// What the owner confirmed in the Hire dialog.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProfileHire {
+    pub profile_id: String,
+    pub profile_version: i64,
+    pub company_id: CompanyId,
+    pub department_id: Option<DepartmentId>,
+    /// `None`: the department's head (the recruitment engine decides).
+    pub manager_id: Option<EmployeeId>,
+    pub name: Option<String>,
+    pub model: HireModelRef,
+    /// Required when the profile has `requires_authorisation`.
+    pub stated_purpose: Option<StatedPurpose>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum HireOutcome {
+    Hired {
+        employee_id: EmployeeId,
+        employee_name: String,
+        tools_withheld: Vec<String>,
+    },
+    UseExisting {
+        employee_id: EmployeeId,
+        employee_name: String,
+        reason: String,
+    },
+    NeedsApproval {
+        reason: String,
+    },
+    Denied {
+        reason: String,
+    },
+}
+
+/// A signed-in owner or admin with `company` in scope.
+fn hiring_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
+    let Some(human) = actor.human() else {
+        return Err(CoreError::PermissionDenied(
+            "only a person signed in to the app can hire from a job profile".into(),
+        ));
+    };
+    if !matches!(human.role(), Role::Owner | Role::Admin) {
+        return Err(CoreError::PermissionDenied(format!(
+            "a {} cannot hire employees",
+            human.role().as_str()
+        )));
+    }
+    if !human.scope().contains(company) {
+        return Err(CoreError::PermissionDenied(
+            "this company is outside your access".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn to_recruitment(proposal: &HireProposal) -> CoreResult<RecruitmentRequest> {
+    let json = serde_json::to_value(&proposal.request)
+        .map_err(|e| CoreError::Internal(format!("hire request: {e}")))?;
+    serde_json::from_value(json).map_err(|e| CoreError::Internal(format!("hire request: {e}")))
+}
+
+fn check_purpose(profile: &JobProfile, purpose: Option<&StatedPurpose>) -> CoreResult<()> {
+    if !profile.spec.requires_authorisation {
+        return Ok(());
+    }
+    let Some(p) = purpose else {
+        return Err(CoreError::Invalid(format!(
+            "a {} needs your stated purpose and your confirmation that you may analyse the files",
+            profile.title()
+        )));
+    };
+    if !p.rights_confirmed {
+        return Err(CoreError::Invalid(
+            "confirm that you have the right to analyse the files".into(),
+        ));
+    }
+    let n = p.statement.trim().chars().count();
+    if !(15..=2000).contains(&n) {
+        return Err(CoreError::Invalid(
+            "the purpose statement must be 15 to 2000 characters".into(),
+        ));
+    }
+    Ok(())
+}
+
+impl AppCore {
+    pub(super) async fn hire_proposal_for(
+        &self,
+        profile: &JobProfile,
+        company: CompanyId,
+        department: Option<DepartmentId>,
+    ) -> CoreResult<HireProposal> {
+        propose_hire(&OrgJobs(self.org.clone()), profile, company, department)
+            .await
+            .map_err(jobs_err)
+    }
+
+    /// The proposal and aai-org's decision for hiring `profile_id`, without hiring.
+    pub async fn job_hire_preview(
+        &self,
+        profile_id: &str,
+        company: CompanyId,
+        department: Option<DepartmentId>,
+    ) -> CoreResult<HirePreview> {
+        let profile = self.jobs.get(profile_id).await.map_err(jobs_err)?;
+        let proposal = self
+            .hire_proposal_for(&profile, company, department)
+            .await?;
+        let decision = self
+            .org
+            .recruiter()
+            .evaluate(to_recruitment(&proposal)?)
+            .await?;
+        Ok(HirePreview { proposal, decision })
+    }
+
+    /// Every connected model, with whether a hire from `profile_id` may run
+    /// on it: the staffing rules for a specialist, the job's minimum tier
+    /// (an unrated model never meets it), vision when the job needs it, and
+    /// the connection being ready.
+    pub async fn job_hire_models(
+        &self,
+        profile_id: &str,
+        company: CompanyId,
+    ) -> CoreResult<Vec<HireModelOption>> {
+        let profile = self.jobs.get(profile_id).await.map_err(jobs_err)?;
+        let pool = self.connected_pool().await?;
+        hire_models(self, &profile, company, &pool).await
+    }
+
+    /// Hire from a profile as the owner confirmed it. See the module docs.
+    pub async fn job_hire_confirm(
+        &self,
+        actor: &Actor,
+        hire: &ProfileHire,
+    ) -> CoreResult<HireOutcome> {
+        hiring_human(actor, hire.company_id)?;
+        let profile = self.jobs.get(&hire.profile_id).await.map_err(jobs_err)?;
+        if profile.version != hire.profile_version {
+            return Err(CoreError::Conflict(format!(
+                "the job profile \"{}\" changed since you opened it; review it again",
+                profile.title()
+            )));
+        }
+        check_purpose(&profile, hire.stated_purpose.as_ref())?;
+        let pool = self.connected_pool().await?;
+        let models = hire_models(self, &profile, hire.company_id, &pool).await?;
+        let chosen = models
+            .iter()
+            .find(|m| m.account_id == hire.model.account_id && m.model_id == hire.model.model_id)
+            .ok_or_else(|| {
+                CoreError::Invalid(format!(
+                    "{} is not connected on that account",
+                    hire.model.model_id
+                ))
+            })?;
+        if !chosen.eligible {
+            return Err(CoreError::Invalid(format!(
+                "{} cannot run this job: {}",
+                chosen.display_name,
+                chosen.reason.clone().unwrap_or_default()
+            )));
+        }
+        let mut proposal = self
+            .hire_proposal_for(&profile, hire.company_id, hire.department_id)
+            .await?;
+        if let Some(name) = hire
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+        {
+            proposal = proposal.named(name);
+        }
+        let mut request = to_recruitment(&proposal)?;
+        request.model_policy.preferred_models = vec![hire.model.model_id.clone()];
+        let recruiter = self.org.recruiter();
+        let ready = match recruiter.evaluate(request).await? {
+            RecruitmentDecision::UseExisting { employee, .. } => {
+                return Ok(HireOutcome::UseExisting {
+                    reason: format!(
+                        "{} already covers these skills and is free; assign the work instead",
+                        employee.name
+                    ),
+                    employee_id: employee.id,
+                    employee_name: employee.name,
+                });
+            }
+            RecruitmentDecision::Denied { reason, .. } => {
+                return Ok(HireOutcome::Denied { reason });
+            }
+            RecruitmentDecision::NeedsApproval { proposal: p }
+            | RecruitmentDecision::Approved { proposal: p } => p,
+        };
+        let employee = recruiter.execute(&ready, Some(Approver::Owner)).await?;
+        if hire.manager_id.is_some() && hire.manager_id != employee.manager_id {
+            self.org
+                .change_manager(employee.id, hire.manager_id)
+                .await?;
+        }
+        // The hire runs on the chosen model first, then asks the owner.
+        let chain = Chain::new(
+            employee.id,
+            vec![
+                ChainStep::Try(TryStep {
+                    id: "hire-model".into(),
+                    target: if chosen.local {
+                        TryTarget::Local {
+                            account_id: chosen.account_id,
+                            model_id: chosen.model_id.clone(),
+                        }
+                    } else {
+                        TryTarget::Account {
+                            account_id: chosen.account_id,
+                            model_id: chosen.model_id.clone(),
+                        }
+                    },
+                    max_attempts: 2,
+                    on_failure: vec![FailureCondition::Any],
+                }),
+                ChainStep::AskOwner {
+                    id: "ask-owner".into(),
+                },
+            ],
+        );
+        self.staffing
+            .save_chain(
+                actor,
+                employee.id,
+                &chain,
+                None,
+                &format!("hired as {}", profile.title()),
+                &pool,
+            )
+            .await
+            .map_err(|e| {
+                CoreError::Invalid(format!(
+                    "{} was hired, but the model could not be saved for them: {e}",
+                    employee.name
+                ))
+            })?;
+        Ok(HireOutcome::Hired {
+            employee_id: employee.id,
+            employee_name: employee.name,
+            tools_withheld: proposal.tools_withheld,
+        })
+    }
+}
+
+async fn hire_models(
+    core: &AppCore,
+    profile: &JobProfile,
+    company: CompanyId,
+    pool: &ConnectedPool,
+) -> CoreResult<Vec<HireModelOption>> {
+    let staffing_err = |e: aai_staffing::StaffingError| CoreError::Storage(e.to_string());
+    let tiers = core.staffing.tier_book().await.map_err(staffing_err)?;
+    let reqs = core.staffing.requirements().await.map_err(staffing_err)?;
+    let min = Tier::parse(profile.spec.min_tier.as_str());
+    // A new hire: no overrides apply to it.
+    let subject = StaffingSubject {
+        employee_id: EmployeeId::new(),
+        company_id: company,
+        name: profile.title().to_string(),
+        position: Position::Specialist,
+        uses_tools: true,
+        needs_vision: profile.spec.needs_vision,
+    };
+    let mut out: Vec<HireModelOption> = pool
+        .entries
+        .iter()
+        .map(|e| {
+            let tier = tiers.tier_of(&e.facts.key);
+            let mut local = e.facts.local;
+            local |= e.kind == ConnectionKind::Local;
+            let mut reasons: Vec<String> = Vec::new();
+            if e.status != ConnectionStatus::Ready {
+                reasons.push(format!(
+                    "the connection is not ready ({})",
+                    serde_json::to_value(e.status)
+                        .ok()
+                        .and_then(|v| v.as_str().map(str::to_string))
+                        .unwrap_or_default()
+                        .replace('_', " ")
+                ));
+            }
+            if let Eligibility::NotEligible { reasons: r } =
+                aai_staffing::eligible(&subject, &e.facts.key, Some(&e.facts), &tiers, &reqs, &[])
+            {
+                reasons.extend(r.into_iter().map(|r| r.message));
+            }
+            match (min.and_then(Tier::rank), tier.rank()) {
+                (Some(need), Some(have)) if have >= need => {}
+                (Some(_), _) => reasons.push(format!(
+                    "this job needs a {} model or better; this one is {}",
+                    profile.spec.min_tier.as_str(),
+                    tier.label()
+                )),
+                (None, _) => {}
+            }
+            HireModelOption {
+                provider: e.facts.key.provider.clone(),
+                model_id: e.facts.key.model_id.clone(),
+                account_id: e.connection_id,
+                display_name: e.facts.display_name.clone(),
+                source_label: format!("{}, {}", e.provider_name, e.connection_name),
+                tier,
+                vision: e.facts.capabilities.vision == Support::Yes,
+                local,
+                eligible: reasons.is_empty(),
+                reason: (!reasons.is_empty()).then(|| reasons.join("; ")),
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        (b.eligible, &a.source_label, &a.model_id).cmp(&(a.eligible, &b.source_label, &b.model_id))
+    });
+    Ok(out)
+}

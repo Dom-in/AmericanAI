@@ -12,6 +12,7 @@ import { automationsApi } from "./api-automations";
 import { backupsApi } from "./api-backups";
 import { extensionsApi } from "./api-extensions";
 import { learningApi } from "./api-learning";
+import { reviewInboxApi } from "./api-review-inbox";
 import { SESSION_LOCKED_EVENT, sessionApi } from "./api-session";
 import { planningApi } from "./api-planning";
 import { projectsApi } from "./api-projects";
@@ -23,7 +24,7 @@ import { searchApi } from "./api-search";
 import { toast } from "./toast";
 import { t } from "@/lib/i18n";
 
-export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "cobalt", pinned: [], nav_collapsed: false };
+export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "cobalt", pinned: [], nav_collapsed: false, auto_check_updates: null };
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -212,6 +213,8 @@ export const useTasks = (filter: TaskFilter, enabled = true) => useQuery({ query
 export const useBoard = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskBoard(companyId ?? ""), queryFn: () => api.taskBoard(companyId as string), enabled: !!companyId });
 export const useTask = (id: string | null) => useQuery({ queryKey: queryKeys.taskDetail(id ?? ""), queryFn: () => api.taskGet(id as string), enabled: !!id });
+export const useWorkOverlaps = (companyId: string | null) =>
+  useQuery({ queryKey: queryKeys.taskOverlaps(companyId ?? ""), queryFn: () => api.workOverlaps(companyId as string), enabled: !!companyId });
 export const useAssignmentProposals = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskProposals(companyId ?? ""), queryFn: () => api.assignmentProposals(companyId as string, 10), enabled: !!companyId });
 
@@ -233,6 +236,9 @@ export const useApprovalsDecided = (companyId: string | null = null) =>
   useQuery({ queryKey: queryKeys.approvalsDecided(companyId), queryFn: () => api.approvalsDecided(companyId, 20) });
 export const useReviewsPending = (companyId: string | null = null) =>
   useQuery({ queryKey: queryKeys.reviewsPending(companyId), queryFn: () => api.reviewsPending(companyId) });
+/** Everything waiting on the owner, ranked by the fixed risk score (aai-digest review_risk). */
+export const useReviewInbox = (companyId: string | null = null) =>
+  useQuery({ queryKey: queryKeys.reviewInbox(companyId), queryFn: () => reviewInboxApi.list(companyId) });
 
 export const useNotifications = (enabled: boolean) => useQuery({ queryKey: queryKeys.notificationList, queryFn: () => api.notificationsList(false, 40), enabled });
 export const useUnreadNotifications = () => useQuery({ queryKey: queryKeys.notificationCount, queryFn: api.notificationsUnreadCount });

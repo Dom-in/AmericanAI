@@ -94,7 +94,7 @@ impl Tool for ReEntropy {
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let window = u64_arg(&args, "window", 4096, 256, 16 * 1024 * 1024)? as usize;
-        let target = self.guard.target(ctx, str_arg(&args, "path")?)?;
+        let target = self.guard.target(ctx, str_arg(&args, "path")?).await?;
         let guard = self.guard.clone();
         blocking(move || {
             let data = guard.read_all(&target)?;

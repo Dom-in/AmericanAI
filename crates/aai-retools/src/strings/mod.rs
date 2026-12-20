@@ -189,7 +189,7 @@ impl Tool for ReStrings {
             }
         };
         let interesting_only = bool_arg(&args, "interesting_only", false);
-        let target = self.guard.target(ctx, str_arg(&args, "path")?)?;
+        let target = self.guard.target(ctx, str_arg(&args, "path")?).await?;
         let guard = self.guard.clone();
         blocking(move || {
             let data = guard.read_all(&target)?;

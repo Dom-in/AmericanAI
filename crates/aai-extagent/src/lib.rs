@@ -51,7 +51,9 @@ pub use error::{ExtAgentError, ExtResult};
 pub use launch::{
     ExitKind, LaunchOutcome, LaunchPlan, LineWatch, StdinSource, launch, launch_watched,
 };
-pub use parse::{AgentEvent, LimitNotice, Usage, fence_for_model, parse_output};
+pub use parse::{
+    AgentEvent, LimitNotice, Usage, UsageWindow, fence_for_model, parse_output, usage_windows,
+};
 pub use paths::{PRIVATE_DIR, PromptFile, Worktree, resolve_executable};
 pub use policy::{
     LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, PERM_EXTERNAL_AGENT, check_launch,
