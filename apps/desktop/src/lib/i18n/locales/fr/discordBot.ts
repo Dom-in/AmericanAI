@@ -4,6 +4,7 @@ export default {
   actionFailed: "Le bot Discord n'a pas pu le faire",
   lead: "Écrivez à vos employés depuis Discord, via un bot qui vous appartient. Seules les personnes de votre liste sont entendues. AmericanAI doit être ouvert sur cet ordinateur.",
   untested: "Nouveau : testé avec un substitut de Discord, pas encore avec le vrai Discord. Si une étape y est différente, dites-le-nous.",
+  ownerOnly: "Seul le propriétaire peut configurer le bot, changer qui peut lui écrire ou où vont les réponses, ou le désactiver. Vous pouvez le mettre en pause et retirer les réponses d'un salon.",
   setUpTitle: "Configurer votre bot Discord",
   openPortal: "Ouvrir la page développeur de Discord",
   step1: "Connectez-vous à la page développeur de Discord et créez une application. Son nom sera celui de votre bot.",

@@ -4,6 +4,7 @@ export default {
   actionFailed: "Discord-boten kunde inte göra det",
   lead: "Skriv till dina medarbetare från Discord via en bot som är din egen. Bara personer på din lista blir hörda. AmericanAI måste vara igång på den här datorn.",
   untested: "Nytt: det här har testats mot en ersättare för Discord, ännu inte mot riktiga Discord. Säg gärna till om ett steg ser annorlunda ut där.",
+  ownerOnly: "Bara ägaren kan konfigurera boten, ändra vilka som får skriva till den eller vart svaren går, eller stänga av den. Du kan pausa den och hålla svar borta från en kanal.",
   setUpTitle: "Konfigurera din Discord-bot",
   openPortal: "Öppna Discords utvecklarsida",
   step1: "Logga in på Discords utvecklarsida och skapa en app. Appens namn blir botens namn.",

@@ -4,6 +4,7 @@ export default {
   actionFailed: "Der Discord-Bot konnte das nicht ausführen",
   lead: "Schreiben Sie Ihren Mitarbeitern aus Discord über einen Bot, der Ihnen gehört. Nur Personen auf Ihrer Liste werden gehört. AmericanAI muss auf diesem Computer laufen.",
   untested: "Neu: Dies wurde mit einem Ersatz für Discord getestet, noch nicht mit dem echten Discord. Falls dort ein Schritt anders aussieht, sagen Sie uns bitte Bescheid.",
+  ownerOnly: "Nur der Inhaber kann den Bot einrichten, ändern, wer ihm schreiben darf oder wohin Antworten gehen, oder ihn ausschalten. Sie können ihn pausieren und Antworten aus einem Kanal heraushalten.",
   setUpTitle: "Discord-Bot einrichten",
   openPortal: "Entwicklerseite von Discord öffnen",
   step1: "Melden Sie sich auf der Entwicklerseite von Discord an und erstellen Sie eine App. Ihr Name ist der Name Ihres Bots.",

@@ -7,6 +7,7 @@ import { discordApi, type DiscordApi, type DiscordStatus } from "@/lib/api-disco
 import type { PairingCode } from "@/lib/api-ownerlink";
 import { formatDateTime, formatUntil } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { useSessionState } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 
 const KEY = ["discord-bot"] as const;
@@ -54,6 +55,9 @@ export function DiscordBotPanel({ api = discordApi }: { api?: DiscordApi }) {
     onError: (e) => toast("error", t("discordBot.actionFailed"), failText(e)),
   });
   const act: Act = (run, after) => change.mutate(run, { onSuccess: after });
+  // Everybody on the list acts as the owner, so the backend lets only the owner change it.
+  const role = useSessionState().data?.user?.role;
+  const owner = role === undefined || role === "owner";
 
   const s = status.data;
   const title = t("discordBot.title");
@@ -67,6 +71,13 @@ export function DiscordBotPanel({ api = discordApi }: { api?: DiscordApi }) {
     return (
       <Panel title={title}>
         <Skeleton lines={3} />
+      </Panel>
+    );
+  if (!s.enabled && !owner)
+    return (
+      <Panel title={title}>
+        <p>{t("discordBot.lead")}</p>
+        <p className="muted">{t("discordBot.ownerOnly")}</p>
       </Panel>
     );
   if (!s.enabled) return <SetUp api={api} onDone={(next) => client.setQueryData(KEY, next)} />;
@@ -85,23 +96,28 @@ export function DiscordBotPanel({ api = discordApi }: { api?: DiscordApi }) {
             <p>{t("discordBot.publicWarning")}</p>
           </div>
         )}
-        <People s={s} api={api} act={act} busy={busy} />
-        <Channels s={s} api={api} act={act} busy={busy} />
+        {!owner && <p className="muted">{t("discordBot.ownerOnly")}</p>}
+        <People s={s} api={api} act={act} busy={busy} owner={owner} />
+        <Channels s={s} api={api} act={act} busy={busy} owner={owner} />
         <h3>{t("discordBot.commands")}</h3>
         <CommandList />
         <div className="toolbar">
           {s.paused || s.last_error ? (
-            <Button variant="primary" disabled={busy} onClick={() => act(api.resume)}>
-              {t("discordBot.resume")}
-            </Button>
+            owner && (
+              <Button variant="primary" disabled={busy} onClick={() => act(api.resume)}>
+                {t("discordBot.resume")}
+              </Button>
+            )
           ) : (
             <Button disabled={busy} onClick={() => act(api.pause)}>
               {t("discordBot.pause")}
             </Button>
           )}
-          <Button variant="danger" disabled={busy} onClick={() => setTurningOff(true)}>
-            {t("discordBot.turnOff")}
-          </Button>
+          {owner && (
+            <Button variant="danger" disabled={busy} onClick={() => setTurningOff(true)}>
+              {t("discordBot.turnOff")}
+            </Button>
+          )}
         </div>
         {events.data && events.data.length > 0 && (
           <details>
@@ -196,10 +212,12 @@ interface PartProps {
   api: DiscordApi;
   act: Act;
   busy: boolean;
+  /** Only the owner may change who is heard or where answers go. */
+  owner: boolean;
 }
 
 /** Who may write to the bot. Everybody else gets no answer. */
-function People({ s, api, act, busy }: PartProps) {
+function People({ s, api, act, busy, owner }: PartProps) {
   const client = useQueryClient();
   const [id, setId] = useState("");
   const [label, setLabel] = useState("");
@@ -222,7 +240,7 @@ function People({ s, api, act, busy }: PartProps) {
       },
     );
   };
-  const waiting = s.people.some((p) => !p.paired_at);
+  const waiting = owner && s.people.some((p) => !p.paired_at);
   return (
     <section className="stack">
       <h3>{t("discordBot.people")}</h3>
@@ -234,9 +252,11 @@ function People({ s, api, act, busy }: PartProps) {
               {p.label && <strong>{p.label}</strong>}
               <span className="mono selectable">{p.user_id}</span>
               <Status tone={p.paired_at ? "ok" : "warn"}>{t(p.paired_at ? "discordBot.paired" : "discordBot.notPaired")}</Status>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(() => api.removePerson(p.user_id))}>
-                {t("discordBot.remove")}
-              </Button>
+              {owner && (
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(() => api.removePerson(p.user_id))}>
+                  {t("discordBot.remove")}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -255,21 +275,23 @@ function People({ s, api, act, busy }: PartProps) {
       )}
       {s.pairing_active && s.pairing_expires_at && <p className="muted">{t("discordBot.codeLive", { until: formatUntil(s.pairing_expires_at) })}</p>}
       {s.pairing_burnt_at && !s.pairing_active && waiting && <p className="field-error">{t("discordBot.burnt", { at: formatDateTime(s.pairing_burnt_at) })}</p>}
-      <form className="form" onSubmit={add} noValidate>
-        <div className="form-row">
-          <Field label={t("discordBot.userId")} hint={t("discordBot.userIdHint")}>
-            {(p) => <input className="input" inputMode="numeric" autoComplete="off" value={id} onChange={(e) => setId(e.target.value)} {...p} />}
-          </Field>
-          <Field label={t("discordBot.label")} optional>
-            {(p) => <input className="input" maxLength={60} autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} {...p} />}
-          </Field>
-        </div>
-        <div className="toolbar">
-          <Button variant={s.people.length === 0 ? "primary" : "secondary"} type="submit" disabled={busy || id.trim() === ""}>
-            {t("discordBot.addPerson")}
-          </Button>
-        </div>
-      </form>
+      {owner && (
+        <form className="form" onSubmit={add} noValidate>
+          <div className="form-row">
+            <Field label={t("discordBot.userId")} hint={t("discordBot.userIdHint")}>
+              {(p) => <input className="input" inputMode="numeric" autoComplete="off" value={id} onChange={(e) => setId(e.target.value)} {...p} />}
+            </Field>
+            <Field label={t("discordBot.label")} optional>
+              {(p) => <input className="input" maxLength={60} autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} {...p} />}
+            </Field>
+          </div>
+          <div className="toolbar">
+            <Button variant={s.people.length === 0 ? "primary" : "secondary"} type="submit" disabled={busy || id.trim() === ""}>
+              {t("discordBot.addPerson")}
+            </Button>
+          </div>
+        </form>
+      )}
       <Dialog
         open={code !== null}
         onClose={() => setCode(null)}
@@ -293,7 +315,7 @@ function People({ s, api, act, busy }: PartProps) {
 }
 
 /** Server channels where the bot may be mentioned. Optional. */
-function Channels({ s, api, act, busy }: PartProps) {
+function Channels({ s, api, act, busy, owner }: PartProps) {
   const [id, setId] = useState("");
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -307,7 +329,7 @@ function Channels({ s, api, act, busy }: PartProps) {
       <h3>{t("discordBot.channels")}</h3>
       <p className="muted">
         {t("discordBot.channelsNote")}{" "}
-        {s.invite_url && (
+        {owner && s.invite_url && (
           <a href={s.invite_url} target="_blank" rel="noreferrer noopener">
             {t("discordBot.invite")}
           </a>
@@ -319,26 +341,31 @@ function Channels({ s, api, act, busy }: PartProps) {
             <li key={c.channel_id}>
               <div className="toolbar">
                 <strong>#{c.name}</strong>
-                <Switch checked={c.details} disabled={busy} label={t("discordBot.details")} onChange={(on) => act(() => api.setDetails(c.channel_id, on))} />
-                <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(() => api.removeChannel(c.channel_id))}>
-                  {t("discordBot.remove")}
-                </Button>
+                {/* Anyone may keep answers out of a channel; only the owner may let them in. */}
+                <Switch checked={c.details} disabled={busy || (!owner && !c.details)} label={t("discordBot.details")} onChange={(on) => act(() => api.setDetails(c.channel_id, on))} />
+                {owner && (
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(() => api.removeChannel(c.channel_id))}>
+                    {t("discordBot.remove")}
+                  </Button>
+                )}
               </div>
               <p className="muted">{t(c.details ? "discordBot.detailsOn" : "discordBot.detailsOff")}</p>
             </li>
           ))}
         </ul>
       )}
-      <form className="form" onSubmit={add} noValidate>
-        <Field label={t("discordBot.channelId")} hint={t("discordBot.channelIdHint")}>
-          {(p) => <input className="input" inputMode="numeric" autoComplete="off" value={id} onChange={(e) => setId(e.target.value)} {...p} />}
-        </Field>
-        <div className="toolbar">
-          <Button type="submit" disabled={busy || id.trim() === ""}>
-            {t("discordBot.addChannel")}
-          </Button>
-        </div>
-      </form>
+      {owner && (
+        <form className="form" onSubmit={add} noValidate>
+          <Field label={t("discordBot.channelId")} hint={t("discordBot.channelIdHint")}>
+            {(p) => <input className="input" inputMode="numeric" autoComplete="off" value={id} onChange={(e) => setId(e.target.value)} {...p} />}
+          </Field>
+          <div className="toolbar">
+            <Button type="submit" disabled={busy || id.trim() === ""}>
+              {t("discordBot.addChannel")}
+            </Button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

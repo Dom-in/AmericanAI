@@ -4,6 +4,7 @@ export default {
   actionFailed: "The Discord bot could not do that",
   lead: "Write to your employees from Discord, through a bot that belongs to you. Only people you put on the list are heard. AmericanAI must be running on this computer.",
   untested: "New: this was tested with a stand-in for Discord, not yet with the real Discord. If a step looks different there, please tell us.",
+  ownerOnly: "Only the owner can set up the bot, change who may write to it or where answers go, or turn it off. You can pause it, and keep answers out of a channel.",
   setUpTitle: "Set up your Discord bot",
   openPortal: "Open Discord's developer page",
   step1: "Sign in to Discord's developer page and create an app. Its name is the name of your bot.",

@@ -39,9 +39,10 @@ const api = (): DiscordApi => {
   return Object.fromEntries(names.map((n) => [n, vi.fn(never)])) as unknown as DiscordApi;
 };
 
-function render(status: DiscordStatus | null) {
+function render(status: DiscordStatus | null, role?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   if (status) client.setQueryData(["discord-bot"], status);
+  if (role) client.setQueryData(["session"], { mode: "locked", locked: false, user: { id: "u", display_name: "U", role }, candidates: [], idle_timeout_secs: 0, available: true });
   const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(DiscordBotPanel, { api: api() })));
   return { html, text: html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim() };
 }
@@ -93,4 +94,22 @@ describe("DiscordBotPanel", () => {
     expect(discordState({ ...ON, people: [me], paused: true })).toBe("paused");
     expect(discordState({ ...ON, people: [me], online: false })).toBe("offline");
   });
+
+  it("lets only the owner change who is heard or where answers go", () => {
+    const s = { ...ON, people: [me, { ...me, user_id: "175928847299117064", paired_at: null }], channels: [team, { ...team, channel_id: "1200000000000000009", name: "office", details: true }] };
+    for (const role of ["admin", "manager", "member", "viewer"]) {
+      expect(render(OFF, role).html).not.toContain('type="password"');
+      const { html, text } = render(s, role);
+      expect(text).toContain("Only the owner can set up the bot");
+      expect(text).toContain("Pause");
+      for (const hidden of ["Remove", "Add to the list", "Add channel", "Show a code", "Turn off", "Add the bot to your server"]) expect(text).not.toContain(hidden);
+      // Answers can be kept out of a channel, not let in.
+      expect(html).toMatch(/aria-checked="false"[^>]*disabled/);
+      expect(html).not.toMatch(/aria-checked="true"[^>]*disabled/);
+    }
+    const owner = render(s, "owner").text;
+    expect(owner).toContain("Remove");
+    expect(owner).not.toContain("Only the owner");
+  });
 });
+
