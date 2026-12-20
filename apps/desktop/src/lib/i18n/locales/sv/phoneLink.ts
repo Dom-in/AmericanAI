@@ -9,6 +9,7 @@ export default {
   fingerprint: "Telefonens fingeravtryck",
   pairedAt: "Parkopplad",
   queued: "Meddelanden som väntar på att skickas",
+  ownerOnly: "Bara ägaren kan konfigurera detta, parkoppla en telefon eller stänga av det: den parkopplade telefonen godkänner som ägaren. Du kan pausa det.",
   setUp: "Konfigurera",
   pair: "Parkoppla telefon",
   repair: "Parkoppla en annan telefon",

@@ -53,9 +53,11 @@ The Paired, Paused and Error states also offer **Pause/Resume**, **Re-pair**, **
 
 None of these can be reached from the phone. Each needs a signed-in desktop session (`gate.rs`, owner role).
 Every call that sets up, pairs, unpairs, resumes or turns off the channel takes the
-caller's `&Actor` (the session actor from `gate.rs`) and refuses anything that is not
-a verified person (`actor.is_human()`) with `LinkError::NotAuthorised`. Never pass an
-employee, agent or system actor. Pause takes no actor: stopping must always be possible.
+caller's `&Actor` (the session actor from `gate.rs`) and refuses anything but the
+owner signed in at the desk (role Owner, password or unlocked session) with
+`LinkError::NotAuthorised`: whoever pairs decides held actions as the owner, so an
+Admin, Manager, Member or Viewer may not, and neither may a session made from the
+phone. Pause takes no actor: stopping must always be possible.
 
 | Command | Calls | Notes |
 |---|---|---|

@@ -329,3 +329,45 @@ pub async fn owner_session(db: &aai_storage::Db) -> aai_security::Actor {
     authority.bootstrap_owner("Owner", None).await.unwrap();
     authority.start_unlocked_session().await.unwrap().0.actor()
 }
+
+/// Signed-in desk sessions of an owner and of an Admin, a Manager, a Member
+/// and a Viewer, made the way the app makes them (password sign-in).
+pub async fn desk_people() -> Vec<(aai_security::Role, aai_security::Actor)> {
+    use aai_security::{CompanyScope, NewCredential, NewUser, Role, Secret};
+    let db = aai_storage::Db::open_in_memory().await.unwrap();
+    let security = aai_security::SecurityService::new(
+        db,
+        aai_core::EventBus::default(),
+        Arc::new(aai_security::MemoryKeyProvider::new()),
+    );
+    let authority = security.take_session_authority().unwrap();
+    let owner_pw = "owner-Passw0rd-long";
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(owner_pw)))
+        .await
+        .unwrap();
+    let login = |id, pw: &str| {
+        let pw = Secret::new(pw.to_string());
+        let authority = &authority;
+        async move { authority.login(id, &pw).await.unwrap().0.actor() }
+    };
+    let owner = login(boot.owner.id, owner_pw).await;
+    let mut people = vec![(Role::Owner, owner.clone())];
+    for role in [Role::Admin, Role::Manager, Role::Member, Role::Viewer] {
+        let pw = format!("{role:?}-Passw0rd-long");
+        let user = security
+            .create_user(
+                &owner,
+                NewUser {
+                    display_name: format!("{role:?}"),
+                    role,
+                    scope: CompanyScope::All,
+                    credential: NewCredential::password(pw.clone()),
+                },
+            )
+            .await
+            .unwrap();
+        people.push((role, login(user.id, &pw).await));
+    }
+    people
+}

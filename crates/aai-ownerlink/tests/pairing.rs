@@ -3,6 +3,7 @@
 mod support;
 
 use aai_ownerlink::*;
+use aai_security::Role;
 use std::time::Duration;
 use support::*;
 
@@ -281,4 +282,53 @@ async fn only_a_verified_person_can_set_up_pair_or_resume() {
         h.stored_secret().is_some(),
         "a refused disable must keep the credential"
     );
+}
+
+#[tokio::test]
+async fn only_the_owner_sets_up_pairs_resumes_or_turns_off() {
+    let h = Harness::new(test_config()).await;
+    let people = desk_people().await;
+    let others: Vec<_> = people.iter().filter(|(r, _)| *r != Role::Owner).collect();
+    assert_eq!(others.len(), 4);
+    for (role, who) in &others {
+        let refused = |r: Result<_, LinkError>, what: &str| {
+            assert!(
+                matches!(r, Err(LinkError::NotAuthorised)),
+                "{role:?} {what}"
+            );
+        };
+        refused(h.link.enable(who, TOKEN).await.map(|_| ()), "set up");
+    }
+    assert!(
+        h.stored_secret().is_none(),
+        "a refused set-up stores no token"
+    );
+    let (_, owner) = &people[0];
+    h.link.enable(owner, TOKEN).await.unwrap();
+    for (role, who) in &others {
+        let refused = |r: Result<(), LinkError>, what: &str| {
+            assert!(
+                matches!(r, Err(LinkError::NotAuthorised)),
+                "{role:?} {what}"
+            );
+        };
+        refused(h.link.begin_pairing(who).await.map(|_| ()), "pair");
+        refused(
+            h.link.enable(who, "999:other-bot-token").await.map(|_| ()),
+            "replace the token",
+        );
+        refused(h.link.cancel_pairing(who).await, "cancel pairing");
+        refused(h.link.unpair(who).await, "unpair");
+        refused(h.link.resume(who).await, "resume");
+        refused(h.link.disable(who, true).await, "turn off");
+    }
+    assert!(!h.link.status().await.unwrap().pairing_active);
+    // The owner still can, and anybody can still pause.
+    h.link.begin_pairing(owner).await.unwrap();
+    h.link.cancel_pairing(owner).await.unwrap();
+    h.link.pause().await.unwrap();
+    h.link.resume(owner).await.unwrap();
+    assert!(h.stored_secret().is_some());
+    h.link.disable(owner, true).await.unwrap();
+    assert!(h.stored_secret().is_none());
 }

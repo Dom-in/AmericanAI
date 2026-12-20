@@ -30,18 +30,25 @@ use crate::store::{ChannelRow, Store, StoredEvent};
 use crate::strangers::StrangerGuard;
 use crate::text;
 use aai_gateway::SecretStore;
-use aai_security::{Actor, Clock};
+use aai_security::{Actor, AuthStrength, Clock, Role};
 use chrono::Duration;
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::Notify;
 
 /// Owner-only actions need a person with a verified session. A model that
 /// sees a pairing code could otherwise pair its own phone and approve work.
-fn require_person(actor: &Actor) -> LinkResult<()> {
-    if actor.is_human() {
-        Ok(())
-    } else {
-        Err(LinkError::NotAuthorised)
+/// The owner, signed in at the desk. Whoever sets up or pairs the link
+/// decides held actions as the owner from then on, so no other role may,
+/// and no session made from a phone may either.
+fn require_owner(actor: &Actor) -> LinkResult<()> {
+    match actor.human() {
+        Some(h)
+            if h.role() == Role::Owner
+                && matches!(h.auth(), AuthStrength::Unlocked | AuthStrength::Password) =>
+        {
+            Ok(())
+        }
+        _ => Err(LinkError::NotAuthorised),
     }
 }
 
@@ -186,7 +193,7 @@ impl OwnerLink {
     /// token from BotFather). Checks it with the service, stores it only in
     /// the key store, and resets any earlier pairing.
     pub async fn enable(&self, actor: &Actor, secret: &str) -> LinkResult<StatusView> {
-        require_person(actor)?;
+        require_owner(actor)?;
         let secret = secret.trim();
         if secret.is_empty()
             || secret.len() > 256
@@ -230,7 +237,7 @@ impl OwnerLink {
     /// Desk: show a one-time code. Also used to re-pair: the old sender stays
     /// until the new code is redeemed, then is replaced.
     pub async fn begin_pairing(&self, actor: &Actor) -> LinkResult<PairingCode> {
-        require_person(actor)?;
+        require_owner(actor)?;
         let row = self.enabled_row().await?;
         let code = crypto::pairing_code()?;
         let now = self.clock.now();
@@ -252,7 +259,7 @@ impl OwnerLink {
     }
 
     pub async fn cancel_pairing(&self, actor: &Actor) -> LinkResult<()> {
-        require_person(actor)?;
+        require_owner(actor)?;
         self.store.clear_pairing(self.kind).await?;
         self.strangers().new_pairing();
         Ok(())
@@ -260,7 +267,7 @@ impl OwnerLink {
 
     /// Desk: forget the paired sender. Its buttons stop working at once.
     pub async fn unpair(&self, actor: &Actor) -> LinkResult<()> {
-        require_person(actor)?;
+        require_owner(actor)?;
         self.enabled_row().await?;
         self.store.unpair(self.kind, self.clock.now()).await?;
         self.log("ownerlink.unpaired", None, None, "unpaired at the desk")
@@ -280,7 +287,7 @@ impl OwnerLink {
 
     /// Resume after a pause or an error (clears the error and retries).
     pub async fn resume(&self, actor: &Actor) -> LinkResult<()> {
-        require_person(actor)?;
+        require_owner(actor)?;
         let now = self.clock.now();
         self.store.set_paused(self.kind, false, now).await?;
         self.store.set_error(self.kind, None, now).await?;
@@ -294,7 +301,7 @@ impl OwnerLink {
     /// credential first; if that fails nothing else changes, so a disabled
     /// channel never keeps a credential.
     pub async fn disable(&self, actor: &Actor, confirmed: bool) -> LinkResult<()> {
-        require_person(actor)?;
+        require_owner(actor)?;
         if !confirmed {
             return Err(LinkError::NeedsConfirmation);
         }
