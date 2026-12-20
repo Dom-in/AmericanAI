@@ -15,6 +15,8 @@ pub mod backups;
 pub mod chat;
 pub mod checkup;
 pub mod cli_chat;
+mod company_scope;
+mod company_writes;
 mod context_shaping;
 pub mod conversations;
 pub mod extensions;
@@ -36,6 +38,7 @@ mod restore;
 pub mod review_inbox;
 pub mod reviews;
 pub mod rewind;
+mod run_access;
 pub mod search;
 pub mod steer;
 pub mod team;
@@ -58,6 +61,7 @@ pub mod project_setup;
 pub mod repos;
 pub mod run_hooks;
 pub mod run_report_hooks;
+pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
 pub mod staffing;
@@ -77,6 +81,8 @@ pub use analytics::{Bucket, UsagePoint};
 pub use audit::AuditIntegrity;
 pub use backups::{BackupEntry, BackupFolder, BackupStatus, ExportedBackup, StartupReport};
 pub use chat::{CancelReason, TurnEvent, TurnRequest};
+pub use company_scope::Readable;
+pub use company_writes::Change;
 pub use conversations::{
     Conversation, ConversationId, ConversationMessage, ConversationStore, ConversationThread,
     NewConversation, ReplyMeta, TurnError,
@@ -555,6 +561,9 @@ impl AppCore {
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
+        // A reply in the chat also gets the conversation it belongs to.
+        let chat_context =
+            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), run_tools);
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
@@ -592,7 +601,7 @@ impl AppCore {
                                 .with_network_scopes(network_scopes.clone())
                                 .wrapping(Arc::new(
                                     LearningPreparer::new(learning.clone(), engine.store().clone())
-                                        .wrapping(run_tools),
+                                        .wrapping(Arc::new(chat_context)),
                                 )),
                             )),
                         )),

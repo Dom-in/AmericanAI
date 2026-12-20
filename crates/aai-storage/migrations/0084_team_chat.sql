@@ -23,6 +23,17 @@ CREATE TABLE chat_replies (
     message_id  TEXT,
     started_at  TEXT NOT NULL,
     ended_at    TEXT,
+    -- What an agent program reported for its answer, as ext_run_usage keeps
+    -- it for runs: not billed through an AmericanAI account, never counted
+    -- against a budget, NULL where nothing was reported. The cost is the
+    -- program's own estimate at API list prices, not a bill.
+    agent_id           TEXT,
+    input_tokens       INTEGER,
+    output_tokens      INTEGER,
+    cache_read_tokens  INTEGER,
+    cache_write_tokens INTEGER,
+    reported_cost_usd  REAL,
+    duration_ms        INTEGER,
     CHECK ((path = 'engine') = (task_id IS NOT NULL))
 );
 CREATE INDEX idx_chat_replies_employee ON chat_replies(employee_id, started_at);

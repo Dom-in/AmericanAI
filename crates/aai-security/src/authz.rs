@@ -59,6 +59,8 @@ pub enum Action {
     TaskCancel,
     TaskDelete,
     // Runs and the files they changed (aai-undo).
+    /// Read a run: its transcript, file changes, rewind preview and report.
+    RunView,
     /// Rewind a run to an earlier step: transcript and files go back.
     RunRewind,
     /// Put files a run changed back as they were before it.
@@ -109,7 +111,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 47] = [
+    pub const ALL: [Action; 48] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
@@ -127,6 +129,7 @@ impl Action {
         Action::TaskUpdate,
         Action::TaskCancel,
         Action::TaskDelete,
+        Action::RunView,
         Action::RunRewind,
         Action::FilesRestore,
         Action::RunNote,
@@ -466,8 +469,11 @@ fn check_scope(human: &HumanActor, row: &Row, resource: &Resource) -> Option<Dec
     };
     match resource.company() {
         Some(company) if allowed.contains(&company) => None,
-        Some(company) => Some(Decision::deny(format!(
-            "company {company} is outside this user's scope ({})",
+        // The company is not named: whoever asked by id for a run or task of
+        // another company must not learn which one it is. The audit entry
+        // carries it.
+        Some(_) => Some(Decision::deny(format!(
+            "this belongs to a company outside this user's scope ({})",
             row.name
         ))),
         None => Some(Decision::deny(format!(

@@ -9,8 +9,9 @@
 //! The program takes no input while it writes. Messages sent meanwhile wait,
 //! say so, and are answered together afterwards.
 
+use super::context::conversation;
 use super::replies::reason_of;
-use super::store::{ChatNeed, Delivery, Pending, ReplyPath, ReplyState};
+use super::store::{ChatNeed, Delivery, Pending, ReplyPath, ReplyState, ReplyUsage};
 use crate::AppCore;
 use crate::cli_chat::{CliChatAnswer, CliChatEnd, CliChatMessage, CliChatRequest};
 use aai_budget::Origin;
@@ -160,7 +161,8 @@ impl AppCore {
                 .put_back(&waiting, Delivery::Waiting, Some(&why))
                 .await;
         }
-        let conversation = self.chat_context(e.id, with, &waiting).await?;
+        let new: Vec<_> = waiting.iter().map(|m| m.message_id).collect();
+        let conversation = conversation(&self.comms, &store, e.id, with, &new).await?;
         let bodies: Vec<&str> = waiting.iter().map(|m| m.body.as_str()).collect();
         let cancel = CancellationToken::new();
         let request = CliChatRequest {
@@ -307,6 +309,10 @@ impl AppCore {
                 return store.put_back(messages, Delivery::Held, Some(&why)).await;
             }
         };
+        // Whatever the end: what was used was used.
+        if !matches!(answer.end, CliChatEnd::Busy { .. }) && answer.latency_ms > 0 {
+            store.add_usage(reply, &ReplyUsage::of(&answer)).await?;
+        }
         let text = answer.text.trim();
         let (why, need) = why_not(&answer.end, &e.name);
         if answer.end == CliChatEnd::Stopped {

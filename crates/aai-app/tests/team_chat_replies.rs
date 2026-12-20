@@ -78,6 +78,18 @@ async fn an_idle_employee_answers_messages_sent_together_with_exactly_one_run() 
             || text.contains("all is well"),
         "the earlier answer is in the context"
     );
+    // The task, which others may read, repeats none of it, and the run that
+    // has ended keeps no copy.
+    for t in w.tasks().await {
+        let told = format!("{} {}", t.title, t.description);
+        for said in ["all is well", "Good morning", "When does it ship"] {
+            assert!(!told.contains(said), "{told}");
+        }
+        for run in w.core.engine.store().list_for_task(t.id).await.unwrap() {
+            let kept = run.state.identity.instructions;
+            assert!(!kept.contains("all is well"), "{kept}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -116,7 +128,7 @@ async fn a_message_during_work_becomes_a_note_of_that_run() {
     assert!(w.core.wait_for_idle(WAIT).await);
     let page = w.page(ada).await;
     assert_eq!(delivery(&page, &sent), (MessageDelivery::Read, None));
-    let notes = w.core.task_notes(task).await.unwrap();
+    let notes = w.core.task_notes(&w.owner, task).await.unwrap();
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].note.delivered_run_id, page.deliveries[0].run_id);
     assert!(w.model_saw("Use British spelling"));

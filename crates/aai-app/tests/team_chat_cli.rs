@@ -164,6 +164,12 @@ async fn the_owner_allows_it_once_with_a_click_and_then_gets_answers() {
     assert_eq!(reply.path, ReplyPath::Cli);
     assert_eq!(reply.message_id, Some(page.messages[1].id));
     assert_eq!(page.deliveries[0].state, MessageDelivery::Read);
+    // What the program reported, apart from billed spend and from limits.
+    let used = reply.usage.as_ref().unwrap();
+    assert_eq!((used.input_tokens, used.output_tokens), (Some(7), Some(3)));
+    assert_eq!(used.cache_write_tokens, None, "not reported, not zero");
+    assert_eq!(used.api_list_price_usd, Some(0.02));
+    assert!(!used.counted_in_limits);
     let first = deltas.try_recv().unwrap();
     assert_eq!(
         (first.reply_id, first.text.as_str()),

@@ -12,6 +12,8 @@ mod exec;
 mod grant_gate;
 mod net_gate;
 
+pub use exec::HELD_BY_GUARD;
+
 use crate::approval::{ApprovalId, ApprovalStore};
 use crate::audit::{AuditDecision, AuditLog};
 use crate::context::ToolContext;
@@ -241,6 +243,7 @@ impl ToolRegistry {
                     assessment: &vetted.assessment,
                     risk,
                     note: Some(error.to_string()),
+                    destructive: false,
                 };
                 return self.hold_for_approval(attempt, held, args).await;
             }
@@ -281,6 +284,7 @@ impl ToolRegistry {
                 assessment: &vetted.assessment,
                 risk,
                 note,
+                destructive: false,
             };
             self.hold_for_approval(attempt, held, args).await
         } else {

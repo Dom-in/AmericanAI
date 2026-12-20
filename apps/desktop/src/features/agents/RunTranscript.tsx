@@ -1,99 +1,119 @@
 import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { LoadProblem } from "@/components/LoadProblem";
-import { Badge, Button, Panel } from "@/components/ui";
+import { Badge, Button, Panel, Segmented } from "@/components/ui";
 import type { ContentPart, RunDetail } from "@/lib/api";
 import { rewindApi, type ArchivedMessage } from "@/lib/api-rewind";
-import { steerApi, type NoteView } from "@/lib/api-steer";
 import { formatRelative } from "@/lib/format";
 import { plural, t } from "@/lib/i18n";
-import { REWIND_KEY, canRewind, sideEffectLabel, stepNumbers } from "@/lib/rewind";
-import { STEER_KEY, canNoteRun, noteStateLabel, noteTone, notesByIndex, notesOutsideTranscript } from "@/lib/steer";
+import { REWIND_KEY, canRewind, sideEffectLabel } from "@/lib/rewind";
+import { DENSITIES, buildFlow, loadDensity, saveDensity, type Density, type FlowItem, type StepItem } from "@/lib/run-flow";
+import { stepTrace } from "@/lib/run-trace";
 import { prettyArguments } from "@/lib/work";
-import { NoteComposer } from "./NoteComposer";
 import { RewindDialog } from "./RewindDialog";
+import { useRunNotes } from "./RunNotes";
+import { RunTraceSummary, StepTraceRow } from "./StepTrace";
+import { ToolBlock, ToolGroup } from "./ToolBlock";
+
+interface RunTranscriptProps {
+  detail: RunDetail;
+}
 
 /**
- * The run timeline: every message, with "Rewind to here" on each step but the
- * last. Owner notes show as owner messages, delivered or still pending, and
- * a note box sends a new one while the run is going.
+ * The run as a reading column: what the employee was given, each step's text
+ * with its numbers, and its tool calls as quiet blocks that open to their
+ * input and output. Repeated one-call steps fold into one row. "Rewind to
+ * here" sits on every step but the last. Owner notes sit where the run
+ * read them; notes still waiting and the note box follow the flow.
  */
-export function RunTranscript({ detail }: { detail: RunDetail }) {
+export function RunTranscript({ detail }: RunTranscriptProps) {
   const r = detail.run;
   const [target, setTarget] = useState<number | null>(null);
-  const notes = useQuery({ queryKey: [...STEER_KEY, "run", r.id], queryFn: () => steerApi.runNotes(r.id) });
-  const byIndex = notesByIndex(notes.data ?? []);
-  const waiting = notesOutsideTranscript(notes.data ?? []);
-  const working = r.executing || !["completed", "failed"].includes(r.status);
-  const steps = stepNumbers(detail.transcript);
-  const last = steps.reduce<number>((n, s) => s ?? n, 0);
+  const [density, setDensity] = useState<Density>(() => loadDensity());
+  const flow = useMemo(() => buildFlow(detail.transcript, detail.executions), [detail.transcript, detail.executions]);
+  const numbers = useMemo(() => stepTrace(detail), [detail]);
+  const notes = useRunNotes(detail);
+  const last = flow.reduce((n, i) => (i.kind === "step" ? i.step : i.kind === "group" ? i.steps[i.steps.length - 1]!.step : n), 0);
   const rewindable = canRewind(r) && last > 0;
-  const roleLabel = (role: string) => (role === "user" ? t("runs.givenToEmployee") : role === "assistant" ? r.employee_name : t("runs.tool"));
+  const choose = (d: Density) => {
+    setDensity(d);
+    saveDensity(d);
+  };
+
+  const renderStep = (s: StepItem) => (
+    <li key={s.index} className="flow-step">
+      <div className="flow-head">
+        {density !== "summary" && numbers.has(s.step) ? (
+          <StepTraceRow numbers={numbers.get(s.step)} />
+        ) : (
+          <span className="flow-role">{t("runTrace.step", { step: s.step })}</span>
+        )}
+        {rewindable && s.step < last && (
+          <Button size="sm" variant="ghost" icon={History} onClick={() => setTarget(s.step)}>
+            {t("rewind.rewindHere")}
+          </Button>
+        )}
+      </div>
+      {s.parts.map((part, j) => (
+        <PartView key={j} part={part} />
+      ))}
+      {s.tools.length > 0 &&
+        (density === "summary" ? (
+          <p className="faint flow-calls">{plural("runView.calls", s.tools.length)}</p>
+        ) : (
+          <div className="flow-tools">
+            {s.tools.map((tool) => (
+              <ToolBlock key={tool.id} tool={tool} density={density} />
+            ))}
+          </div>
+        ))}
+    </li>
+  );
+
+  const renderItem = (item: FlowItem, i: number) => {
+    if (item.kind === "step") return renderStep(item);
+    if (item.kind === "group") return <ToolGroup key={`g${i}`} group={item} density={density} renderStep={renderStep} />;
+    const note = notes.at(item.index);
+    if (note) return note;
+    return (
+      <li key={item.index} className={`flow-message flow-${item.role}`}>
+        <div className="flow-head">
+          <span className="flow-role">{item.role === "user" ? t("runs.givenToEmployee") : t("runs.tool")}</span>
+          {rewindable && item.index === 0 && (
+            <Button size="sm" variant="ghost" icon={History} onClick={() => setTarget(0)}>
+              {t("rewind.rewindStart")}
+            </Button>
+          )}
+        </div>
+        {item.parts.map((part, j) => (
+          <PartView key={j} part={part} />
+        ))}
+      </li>
+    );
+  };
 
   return (
     <>
-      <Panel title={t("runs.transcript")}>
-        {detail.transcript.length === 0 ? (
-          <p className="muted">{t("runs.noMessages")}</p>
-        ) : (
-          <ol className="transcript">
-            {detail.transcript.map((m, i) => {
-              const step = steps[i] ?? null;
-              const rewindTo = i === 0 ? 0 : step !== null && step < last ? step : null;
-              const note = byIndex.get(i);
-              return (
-                <li key={i} className={note ? "transcript-owner" : `transcript-${m.role}`}>
-                  <div className="transcript-head">
-                    <span className="transcript-role">
-                      {note ? t("steer.ownerNote") : roleLabel(m.role)}
-                      {step !== null && <span className="faint"> · {t("runs.step", { count: step })}</span>}
-                      {note && (
-                        <>
-                          {" "}
-                          <Badge tone={noteTone(note)}>{noteStateLabel(note, working)}</Badge>
-                        </>
-                      )}
-                    </span>
-                    {rewindable && rewindTo !== null && (
-                      <Button size="sm" variant="ghost" icon={History} onClick={() => setTarget(rewindTo)}>
-                        {rewindTo === 0 ? t("rewind.rewindStart") : t("rewind.rewindHere")}
-                      </Button>
-                    )}
-                  </div>
-                  {note ? (
-                    <p className="prose selectable">{note.body}</p>
-                  ) : (
-                    m.content.map((part, j) => <PartView key={j} part={part} />)
-                  )}
-                </li>
-              );
-            })}
-            {waiting.map((n) => (
-              <PendingNote key={n.id} note={n} working={working} />
-            ))}
-          </ol>
-        )}
-        {notes.error && <LoadProblem error={notes.error} title={t("steer.loadFailed")} onRetry={() => void notes.refetch()} />}
-        {canNoteRun(r, false) && <NoteComposer runId={r.id} taskId={r.task_id} hint={detail.run.executing ? t("steer.hintWorking") : t("steer.hintIdle")} />}
+      <Panel
+        title={t("runs.transcript")}
+        className="run-reading"
+        actions={
+          <Segmented
+            label={t("runView.density")}
+            value={density}
+            options={DENSITIES.map((d) => ({ value: d, label: t(`runView.density.${d}`) }))}
+            onChange={choose}
+          />
+        }
+      >
+        {detail.transcript.length === 0 ? <p className="muted">{t("runs.noMessages")}</p> : <ol className="flow">{flow.map(renderItem)}</ol>}
+        {notes.tail}
       </Panel>
+      <RunTraceSummary detail={detail} steps={numbers} />
       <RewindBranches runId={r.id} />
       {target !== null && <RewindDialog runId={r.id} step={target} onClose={() => setTarget(null)} />}
     </>
-  );
-}
-
-/** A note the run has not read (yet): shown where it will go, at the end. */
-function PendingNote({ note, working }: { note: NoteView; working: boolean }) {
-  return (
-    <li className="transcript-owner transcript-pending">
-      <div className="transcript-head">
-        <span className="transcript-role">
-          {t("steer.ownerNote")} <span className="faint">· {formatRelative(note.sent_at)}</span> <Badge tone={noteTone(note)}>{noteStateLabel(note, working)}</Badge>
-        </span>
-      </div>
-      <p className="prose selectable">{note.body}</p>
-    </li>
   );
 }
 
@@ -149,7 +169,7 @@ function ArchivedMessages({ messages }: { messages: ArchivedMessage[] }) {
 export function PartView({ part }: { part: ContentPart }) {
   switch (part.type) {
     case "text":
-      return <p className="prose selectable">{part.text}</p>;
+      return part.text.trim() === "" ? null : <p className="prose selectable">{part.text}</p>;
     case "tool_call":
       return (
         <div className="transcript-tool">

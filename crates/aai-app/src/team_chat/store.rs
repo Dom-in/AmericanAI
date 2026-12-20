@@ -1,6 +1,7 @@
 //! What happened to each message the owner sent, and the replies it led to
 //! (migration 0084). The messages are in aai-comms.
 
+use crate::cli_chat::CliChatAnswer;
 use aai_comms::{CommsError, Participant};
 use aai_core::id::{CompanyId, EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
@@ -68,6 +69,41 @@ pub enum ReplyPath {
     Cli,
 }
 
+/// What an external agent program reported for one answer, kept like
+/// `ext_run_usage`: apart from billed spend.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ReplyUsage {
+    pub agent_id: String,
+    /// `None` where the program reported nothing.
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>,
+    /// The program's own estimate at API list prices. Not what the owner
+    /// was billed.
+    pub api_list_price_usd: Option<f64>,
+    pub duration_ms: u64,
+    /// Always `false`: like all work through the owner's own sign-in, it is
+    /// not added to the app's token and money limits. The plan has its own.
+    pub counted_in_limits: bool,
+}
+
+impl ReplyUsage {
+    pub(super) fn of(answer: &CliChatAnswer) -> Self {
+        let u = answer.usage.clone().unwrap_or_default();
+        Self {
+            agent_id: answer.agent_id.clone(),
+            input_tokens: u.input_tokens,
+            output_tokens: u.output_tokens,
+            cache_read_tokens: u.cache_read_tokens,
+            cache_write_tokens: u.cache_write_tokens,
+            api_list_price_usd: u.reported_cost_usd,
+            duration_ms: answer.latency_ms,
+            counted_in_limits: false,
+        }
+    }
+}
+
 /// What the owner has to do before a held message can go out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -119,6 +155,7 @@ pub(super) struct ReplyRow {
     /// The latest run of its task, as recorded.
     pub run: Option<RunRow>,
     pub task_cancelled: bool,
+    pub usage: Option<ReplyUsage>,
 }
 
 #[derive(Debug, Clone)]
@@ -226,6 +263,24 @@ fn reply_from(r: &SqliteRow) -> Res<ReplyRow> {
             .transpose()?,
         run,
         task_cancelled: r.get("task_cancelled"),
+        usage: usage_from(r),
+    })
+}
+
+fn usage_from(r: &SqliteRow) -> Option<ReplyUsage> {
+    let n = |col: &str| {
+        r.get::<Option<i64>, _>(col)
+            .and_then(|n| u64::try_from(n).ok())
+    };
+    Some(ReplyUsage {
+        agent_id: r.get::<Option<String>, _>("agent_id")?,
+        input_tokens: n("input_tokens"),
+        output_tokens: n("output_tokens"),
+        cache_read_tokens: n("cache_read_tokens"),
+        cache_write_tokens: n("cache_write_tokens"),
+        api_list_price_usd: r.get("reported_cost_usd"),
+        duration_ms: n("duration_ms").unwrap_or(0),
+        counted_in_limits: false,
     })
 }
 
@@ -562,6 +617,37 @@ impl ChatStore {
         .await
         .map_err(db)?;
         Ok(reply)
+    }
+
+    pub async fn add_usage(&self, reply: &str, u: &ReplyUsage) -> Res<()> {
+        let n = |v: Option<u64>| v.map(|v| i64::try_from(v).unwrap_or(i64::MAX));
+        sqlx::query(
+            "UPDATE chat_replies SET agent_id = ?, input_tokens = ?, output_tokens = ?, cache_read_tokens = ?,
+                    cache_write_tokens = ?, reported_cost_usd = ?, duration_ms = ? WHERE id = ?",
+        )
+        .bind(&u.agent_id)
+        .bind(n(u.input_tokens))
+        .bind(n(u.output_tokens))
+        .bind(n(u.cache_read_tokens))
+        .bind(n(u.cache_write_tokens))
+        .bind(u.api_list_price_usd)
+        .bind(n(Some(u.duration_ms)))
+        .bind(reply)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
+    /// The messages a reply was given.
+    pub async fn messages_of(&self, reply: &str) -> Res<Vec<MessageId>> {
+        let rows: Vec<(String,)> =
+            sqlx::query_as("SELECT message_id FROM chat_deliveries WHERE reply_id = ?")
+                .bind(reply)
+                .fetch_all(&self.pool)
+                .await
+                .map_err(db)?;
+        rows.iter().map(|(m,)| id("message id", m)).collect()
     }
 
     /// A reply that never started: as if it had not been tried.

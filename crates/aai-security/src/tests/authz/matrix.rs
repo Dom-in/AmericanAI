@@ -25,6 +25,7 @@ fn action_list_is_complete_and_every_action_has_exactly_one_row() {
             | TaskUpdate
             | TaskCancel
             | TaskDelete
+            | RunView
             | RunRewind
             | FilesRestore
             | RunNote
@@ -145,7 +146,7 @@ fn every_role_and_action_matches_the_expected_matrix() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 47 * 5);
+    assert_eq!(checked, 48 * 5);
 }
 
 #[test]

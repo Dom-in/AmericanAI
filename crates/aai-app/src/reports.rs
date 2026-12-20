@@ -11,6 +11,7 @@ use aai_analytics::{
 };
 use aai_core::CoreResult;
 use aai_core::id::CompanyId;
+use aai_security::{Action, Actor, Resource};
 use serde::{Deserialize, Serialize};
 
 /// The reports the screen offers.
@@ -92,7 +93,19 @@ pub fn nothing_recorded(report: &Report) -> bool {
 }
 
 impl AppCore {
-    pub async fn report_build(&self, request: &ReportRequest) -> CoreResult<BuiltReport> {
+    /// Build a report for `actor`. A report on one company needs
+    /// `company.view` there; a report on every company needs it for all of
+    /// them, so a user limited to some companies must name one. Refusals are
+    /// audited by the security service.
+    pub async fn report_build(
+        &self,
+        actor: &Actor,
+        request: &ReportRequest,
+    ) -> CoreResult<BuiltReport> {
+        let resource = request.company.map_or(Resource::App, Resource::Company);
+        self.security
+            .require(actor, Action::CompanyView, &resource)
+            .await?;
         let definition = ReportDefinition {
             name: request.kind.title().to_string(),
             sections: request.kind.sections(),
@@ -118,6 +131,13 @@ impl AppCore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The local owner's session, as the desktop opens it at startup.
+    async fn owner(core: &AppCore) -> Actor {
+        let authority = core.security.take_session_authority().unwrap();
+        authority.bootstrap_owner("Owner", None).await.unwrap();
+        authority.start_unlocked_session().await.unwrap().0.actor()
+    }
 
     #[test]
     fn labels_zeros_and_unknowns_are_not_data() {
@@ -172,8 +192,9 @@ mod tests {
     #[tokio::test]
     async fn an_empty_installation_reports_nothing_recorded() {
         let core = AppCore::open_in_memory().await.unwrap();
+        let owner = owner(&core).await;
         for kind in ReportKind::ALL {
-            let built = core.report_build(&request(kind)).await.unwrap();
+            let built = core.report_build(&owner, &request(kind)).await.unwrap();
             assert!(built.nothing_recorded, "{kind:?}: {}", built.markdown);
             assert_eq!(built.report.sections.len(), kind.sections().len());
         }
@@ -182,6 +203,7 @@ mod tests {
     #[tokio::test]
     async fn recorded_usage_is_reported_and_quotas_stay_unknown() {
         let core = AppCore::open_in_memory().await.unwrap();
+        let owner = owner(&core).await;
         let at = aai_storage::ts(aai_core::now() - chrono::Duration::hours(1));
         for (id, cost) in [("1", Some(0.25)), ("2", None)] {
             aai_storage::sqlx::query(
@@ -195,7 +217,10 @@ mod tests {
             .await
             .unwrap();
         }
-        let built = core.report_build(&request(ReportKind::Cost)).await.unwrap();
+        let built = core
+            .report_build(&owner, &request(ReportKind::Cost))
+            .await
+            .unwrap();
         assert!(!built.nothing_recorded, "{}", built.markdown);
         let text = built.markdown.to_lowercase();
         assert!(text.contains("$0.25"), "{}", built.markdown);
@@ -207,10 +232,13 @@ mod tests {
         assert!(text.contains("quota: unknown"), "{}", built.markdown);
 
         let bad = core
-            .report_build(&ReportRequest {
-                utc_offset_minutes: 24 * 60,
-                ..request(ReportKind::Cost)
-            })
+            .report_build(
+                &owner,
+                &ReportRequest {
+                    utc_offset_minutes: 24 * 60,
+                    ..request(ReportKind::Cost)
+                },
+            )
             .await;
         assert!(
             matches!(bad, Err(aai_core::CoreError::Invalid(_))),
