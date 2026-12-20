@@ -9,6 +9,7 @@ import { t, useT } from "@/lib/i18n";
 import { useCompanies } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { DetailHeader, DetailLayout, DetailSection, InfoBlock } from "../marketplace/components";
+import { AppLogo } from "../marketplace/apps/AppLogo";
 import { UPDATE_POSTS_KEY, updatePostsApi, useUpdatePosts, type UpdateItem, type UpdatePost } from "./model";
 import { UpdatePostDialog } from "./UpdatePostDialog";
 import "./update-posts.css";
@@ -27,7 +28,7 @@ export function UpdatesAppDetail({ app, backTo }: { app: AppEntry; backTo: strin
           name={app.name}
           publisher={app.publisher}
           provenance={app.provenance}
-          version={app.version}
+          icon={<AppLogo id={app.id} name={app.name} />}
           summary={t("updatePosts.summary")}
           actions={
             <Button variant={posts.data?.length ? "secondary" : "primary"} disabled={!posts.data} onClick={() => setEditing(null)}>
