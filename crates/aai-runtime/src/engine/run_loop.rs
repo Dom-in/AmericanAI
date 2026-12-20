@@ -100,6 +100,12 @@ impl Engine {
                 continue;
             }
 
+            // The step boundary: notes the owner sent are read now, between
+            // model calls and never during a tool call.
+            if !self.deliver_notes(&run).await?.is_empty() {
+                continue;
+            }
+
             if run.state.steps >= self.cfg.max_steps {
                 let reason = format!(
                     "step limit of {} reached without completing",

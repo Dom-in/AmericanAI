@@ -76,7 +76,17 @@ impl Dispatcher {
             return Err(e);
         }
 
-        let outcome = match x.work(&task, &run, agent).await {
+        // A CLI takes no input mid-run: owner notes waiting for the task go
+        // into its prompt now, and count as read only if it actually ran.
+        let notes = self.engine.store().queued_notes(&run).await?;
+        let mut briefed = run.clone();
+        for n in &notes {
+            briefed.objective.push_str("\n\n");
+            briefed
+                .objective
+                .push_str(&aai_runtime::owner_note_text(&n.body));
+        }
+        let outcome = match x.work(&task, &briefed, agent).await {
             Ok(o) => o,
             Err(e) => {
                 // The launch itself broke: this run is over, the task goes back.
@@ -89,6 +99,9 @@ impl Dispatcher {
                 return Err(e);
             }
         };
+        if matches!(outcome, ExternalOutcome::Finished { .. }) && !notes.is_empty() {
+            self.engine.deliver_these_notes(&run, notes).await?;
+        }
         apply(&mut run, outcome);
         self.engine.store().save(&mut run).await?;
         let task = self.settle_external(task.id, &run, agent).await?;

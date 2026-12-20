@@ -23,8 +23,8 @@ mod tools;
 
 pub use context::{ContextBudget, build_request, trailing_progress};
 pub use engine::{
-    Engine, EngineConfig, LoopGuardConfig, LoopGuardState, REWOUND_STATUS, RewindTo, RunControl,
-    RunReport, StartRun, rewind_notice,
+    DeliveredNote, Engine, EngineConfig, LoopGuardConfig, LoopGuardState, REWOUND_STATUS, RewindTo,
+    RunControl, RunReport, StartRun, owner_note_text, rewind_notice,
 };
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
@@ -32,7 +32,8 @@ pub use shaper::{NoShaping, RequestShaper};
 pub use state::{AgentIdentity, AwaitedApproval, ProgressNotes, Run, RunState};
 pub use status::AgentStatus;
 pub use store::{
-    ArchivedMessage, ExecutionStatus, Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution,
+    ArchivedMessage, ExecutionStatus, MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote,
+    Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution,
 };
 pub use tools::{ApprovalResolution, NoTools, ToolEffect, ToolExecutor, ToolOutput};
 
@@ -59,6 +60,9 @@ pub enum RuntimeError {
     /// decision, or has no step after the one named).
     #[error("cannot rewind: {0}")]
     CannotRewind(String),
+    /// An owner note was refused (empty, too long, or for nothing).
+    #[error("invalid note: {0}")]
+    InvalidNote(String),
 }
 
 impl From<sqlx::Error> for RuntimeError {
@@ -84,6 +88,7 @@ impl From<RuntimeError> for CoreError {
             RuntimeError::Corrupt(m) => CoreError::Internal(m),
             e @ RuntimeError::NotAwaitingApproval { .. } => CoreError::Conflict(e.to_string()),
             RuntimeError::CannotRewind(m) => CoreError::Conflict(m),
+            RuntimeError::InvalidNote(m) => CoreError::Invalid(m),
         }
     }
 }

@@ -36,12 +36,14 @@ use std::time::Duration;
 mod approval;
 mod calls;
 mod loops;
+mod notes;
 mod recovery;
 mod rewind;
 mod run_loop;
 mod transitions;
 
 pub use loops::{LoopGuardConfig, LoopGuardState};
+pub use notes::{DeliveredNote, owner_note_text};
 pub use rewind::{REWOUND_STATUS, RewindTo, rewind_notice};
 
 #[derive(Debug, Clone, Copy)]

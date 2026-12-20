@@ -11,8 +11,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
 
 mod executions;
+mod notes;
 mod rewinds;
 
+pub use notes::{MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote};
 pub use rewinds::{ArchivedMessage, Rewind, RewindArchive, RewindPlan};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
