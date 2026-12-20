@@ -28,6 +28,14 @@ Tauri command layer (`apps/desktop/src-tauri`) is outside the workspace; run
 `cd apps/desktop; pnpm install; pnpm tauri dev`. Setup details:
 [docs/development/SETUP.md](docs/development/SETUP.md).
 
+## Branches and pull requests
+
+- `dev` is the integration branch. `main` holds releases: `dev` is merged
+  into `main` for a release.
+- Make one branch per change, preferably in its own git worktree, and open a
+  small pull request (one feature or one fix) into `dev`.
+- CI runs on every pull request into `dev` or `main` and must pass.
+
 ## Rules
 
 - **A task is complete only when its acceptance criteria are met and its tests
