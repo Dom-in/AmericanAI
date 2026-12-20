@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, Copy, FolderOutput, Lock, RotateCcw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Archive, Copy, FolderOutput, Lock, RotateCcw, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
-import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Page, Panel, Skeleton, Status } from "@/components/ui";
+import { List, ListRow } from "@/components/ListRow";
+import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Page, Panel, Section, Skeleton, Status, cx } from "@/components/ui";
 import { backupsApi, type BackupEntry, type BackupStatus } from "@/lib/api-backups";
 import { ATTEMPT_STATUS, BACKUP_KIND, archivePathProblem, replacedLabel, secretLabel } from "@/lib/backups";
 import { copyText } from "@/lib/clipboard";
@@ -13,7 +14,12 @@ import { toast } from "@/lib/toast";
 import { CreateBackupDialog } from "./CreateBackupDialog";
 import { ExportDialog } from "./ExportDialog";
 import { RestoreDialog, type RestoreSource } from "./RestoreDialog";
+import { backupOverview, newestFirst } from "./overview";
 import { t, formatList } from "@/lib/i18n";
+import "./backups.css";
+
+/** How many backups the page lists before "Show all". */
+const SHOWN = 5;
 
 export function BackupsPage() {
   const status = useBackupStatus();
@@ -23,35 +29,31 @@ export function BackupsPage() {
   const s = status.data;
 
   return (
-    <Page
-      wide
-      title={t("backups.title")}
-      description={t("backups.description")}
-      actions={
-        <Button variant="primary" icon={Archive} onClick={() => setCreating(true)} disabled={!s || s.running !== null}>
-          {t("backups.backUpNow")}
-        </Button>
-      }
-    >
+    <Page title={t("backups.title")} description={t("backupsSimple.description")}>
       {status.error && <ErrorState error={status.error} title={t("backups.notAvailable")} onRetry={() => void status.refetch()} />}
       {status.isPending ? <Skeleton lines={3} /> : s && <StatusPanels status={s} />}
-      <BackupList onExport={setExporting} onRestore={(b) => setRestoring({ path: b.path, encrypted: b.encrypted })} />
-      <RestoreFromFile onRestore={(path) => setRestoring({ path, encrypted: null })} />
-      <History />
+      {s && <Hero busy={s.running !== null} onBackUp={() => setCreating(true)} />}
+      {s && <BackupList onExport={setExporting} onRestore={(b) => setRestoring({ path: b.path, encrypted: b.encrypted })} />}
       {s && (
-        <Panel title={t("backups.whereKept")}>
-          <dl className="dl">
-            <dt>{t("backups.yourBackups")}</dt>
-            <dd>
-              <PathValue path={s.backups_dir} />
-            </dd>
-            <dt>{t("backups.safetyCopies")}</dt>
-            <dd>
-              <PathValue path={s.safety_dir} />
-            </dd>
-          </dl>
-          <p className="muted">{t("backups.bothInside")}</p>
-        </Panel>
+        <details className="backup-more">
+          <summary>{t("backupsSimple.more")}</summary>
+          <div className="backup-more-body">
+            <RestoreFromFile onRestore={(path) => setRestoring({ path, encrypted: null })} />
+            <History />
+            <Panel title={t("backups.whereKept")}>
+              <dl className="dl">
+                <dt>{t("backups.yourBackups")}</dt>
+                <dd>
+                  <PathValue path={s.backups_dir} />
+                </dd>
+                <dt>{t("backups.safetyCopies")}</dt>
+                <dd>
+                  <PathValue path={s.safety_dir} />
+                </dd>
+              </dl>
+            </Panel>
+          </div>
+        </details>
       )}
       {s && <CreateBackupDialog open={creating} onClose={() => setCreating(false)} minPassphraseChars={s.min_passphrase_chars} />}
       <ExportDialog backup={exporting} onClose={() => setExporting(null)} />
@@ -167,61 +169,92 @@ function StatusPanels({ status }: { status: BackupStatus }) {
   );
 }
 
+/** Is my data safe? The newest backup, or that there is none, with the one button that fixes it. */
+function Hero({ busy, onBackUp }: { busy: boolean; onBackUp: () => void }) {
+  const list = useBackupList();
+  const history = useBackupHistory();
+  // The list says why it failed; a guess here ("no backup yet") would be wrong.
+  const known = list.data !== undefined;
+  const { latest, failure } = backupOverview(list.data ?? [], history.data ?? []);
+  return (
+    <section className="backup-hero" aria-label={t("backupsSimple.state")}>
+      <span className={cx("backup-hero-icon", latest && "is-ok")} aria-hidden>
+        {latest ? <ShieldCheck size={22} /> : <Archive size={22} />}
+      </span>
+      <div className="backup-hero-text">
+        {known && <h2>{latest ? t("backupsSimple.last", { when: formatRelative(latest.created_at) }) : t("backupsSimple.none")}</h2>}
+        {known && <p>{latest ? t("backupsSimple.copyHint") : t("backupsSimple.noneBody")}</p>}
+        {failure && (
+          <p className="field-error selectable">
+            <AlertTriangle size={13} aria-hidden /> {t("backupsSimple.failed", { when: formatRelative(failure.finished_at) })} {failure.error}
+          </p>
+        )}
+      </div>
+      <Button variant="primary" icon={Archive} onClick={onBackUp} disabled={busy}>
+        {t("backups.backUpNow")}
+      </Button>
+    </section>
+  );
+}
+
 function BackupList({ onExport, onRestore }: { onExport: (b: BackupEntry) => void; onRestore: (b: BackupEntry) => void }) {
   const list = useBackupList();
-  const backups = list.data ?? [];
+  const [all, setAll] = useState(false);
+  const backups = newestFirst(list.data ?? []);
+  const shown = all ? backups : backups.slice(0, SHOWN);
+  if (list.error) return <ErrorState error={list.error} title={t("backups.listFailed")} onRetry={() => void list.refetch()} />;
+  if (list.isPending) return <Skeleton lines={4} />;
+  // The line above already says there is no backup and offers to make one.
+  if (backups.length === 0) return null;
   return (
-    <Panel title={t("backups.onThisComputer")} flush>
-      {list.error ? (
-        <ErrorState error={list.error} title={t("backups.listFailed")} onRetry={() => void list.refetch()} />
-      ) : list.isPending ? (
-        <Skeleton lines={4} />
-      ) : backups.length === 0 ? (
-        <EmptyState icon={Archive} title={t("backups.noneYet")}>
-          <p>{t("backups.noneYetBody")}</p>
-        </EmptyState>
-      ) : (
-        <div className="table-wrap">
-          <table aria-label={t("backups.onThisComputer")} className="table">
-            <thead>
-              <tr>
-                <th scope="col">{t("backups.col.made")}</th>
-                <th scope="col">{t("backups.col.kind")}</th>
-                <th scope="col" className="num">{t("backups.col.size")}</th>
-                <th scope="col">{t("backups.col.protection")}</th>
-                <th scope="col">{t("backups.col.verified")}</th>
-                <th scope="col">{t("backups.col.file")}</th>
-                <th scope="col" aria-label={t("backups.col.actions")} />
-              </tr>
-            </thead>
-            <tbody>
-              {backups.map((b) => (
-                <tr key={b.path}>
-                  <td title={formatDateTime(b.created_at)}>{formatRelative(b.created_at)}</td>
-                  <td title={BACKUP_KIND[b.kind].hint}>{BACKUP_KIND[b.kind].label}</td>
-                  <td className="num">{formatBytes(b.size_bytes)}</td>
-                  <td>{b.encrypted ? <Badge tone="accent">{t("backups.encrypted")}</Badge> : <span className="muted">{t("backups.notEncrypted")}</span>}</td>
-                  <td>{b.verified_at ? <Status tone="ok">{formatRelative(b.verified_at)}</Status> : <Status tone="warn">{t("backups.never")}</Status>}</td>
-                  <td className="mono selectable truncate" title={b.path}>
-                    {b.file_name}
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <Button size="sm" variant="ghost" icon={FolderOutput} onClick={() => onExport(b)}>
-                        {t("backups.copyToFolder")}
-                      </Button>
-                      <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => onRestore(b)}>
-                        {t("backups.restore")}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <Section title={t("backups.onThisComputer")} count={backups.length}>
+      <List label={t("backups.onThisComputer")} className="backup-list">
+        {shown.map((b) => (
+          <ListRow
+            key={b.path}
+            title={
+              <span title={formatDateTime(b.created_at)}>
+                {formatRelative(b.created_at)} · <span title={BACKUP_KIND[b.kind].hint}>{BACKUP_KIND[b.kind].label}</span>
+              </span>
+            }
+            meta={
+              <span className="selectable" title={b.path}>
+                {formatBytes(b.size_bytes)} · {b.file_name}
+              </span>
+            }
+            trailing={
+              <>
+                {b.encrypted ? <Badge tone="accent">{t("backups.encrypted")}</Badge> : <span>{t("backups.notEncrypted")}</span>}
+                {b.verified_at ? (
+                  <Status tone="ok" title={formatDateTime(b.verified_at)}>
+                    {t("backupsSimple.checked")}
+                  </Status>
+                ) : (
+                  <Status tone="warn">{t("backupsSimple.notChecked")}</Status>
+                )}
+              </>
+            }
+            actions={
+              <>
+                <Button size="sm" variant="ghost" icon={FolderOutput} onClick={() => onExport(b)}>
+                  {t("backups.copyToFolder")}
+                </Button>
+                <Button size="sm" icon={RotateCcw} onClick={() => onRestore(b)}>
+                  {t("backups.restore")}
+                </Button>
+              </>
+            }
+          />
+        ))}
+      </List>
+      {backups.length > shown.length && (
+        <div>
+          <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
+            {t("backupsSimple.showAll", { count: backups.length })}
+          </Button>
         </div>
       )}
-    </Panel>
+    </Section>
   );
 }
 

@@ -1,0 +1,75 @@
+/* Backups. Tokens only (pnpm lint:tokens). */
+
+.backup-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.backup-hero-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-lg);
+  background: var(--bg-hover);
+}
+.backup-hero-icon.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.backup-hero-text {
+  display: grid;
+  flex: 1;
+  gap: var(--s0);
+  min-width: 0;
+}
+.backup-hero-text h2 {
+  font-size: var(--t-16);
+  line-height: var(--lh-24);
+}
+.backup-hero-text p {
+  max-width: 68ch;
+  color: var(--text-muted);
+}
+
+.backup-list {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.backup-list .list-row-main {
+  min-height: 60px;
+  padding-left: var(--s4);
+}
+/* Restoring is why the owner is here, so its buttons do not wait for the pointer. */
+.backup-list .list-row-actions {
+  opacity: 1;
+  padding-right: var(--s3);
+}
+
+.backup-more > summary {
+  width: fit-content;
+  color: var(--text-muted);
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+.backup-more[open] > summary {
+  margin-bottom: var(--s4);
+}
+.backup-more-body {
+  display: grid;
+  gap: var(--s5);
+}
+
+@media (max-width: 760px) {
+  .backup-hero,
+  .backup-list .list-row {
+    flex-wrap: wrap;
+  }
+}
