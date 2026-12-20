@@ -114,7 +114,7 @@ impl CallLimit for JobLimits {
 /// programs and the outside world, so these never ask because of it. Named one
 /// by one: a tool that is not here is asked about. The tests below fail when a
 /// new tool of these families has no decision.
-const OWN_RECORDS: [&str; 21] = [
+const OWN_RECORDS: [&str; 28] = [
     "memory.remember",
     "memory.search",
     "message.escalate",
@@ -123,9 +123,17 @@ const OWN_RECORDS: [&str; 21] = [
     "message.read_inbox",
     "message.send",
     "plan.submit",
+    // The research notebook and session: rows of the company's database.
+    "research.add_claim",
+    "research.add_question",
+    "research.add_quote",
+    "research.add_source",
+    "research.check",
     "research.citations",
     "research.cite",
+    "research.export",
     "research.finish",
+    "research.list",
     "research.start",
     "task.add_link",
     "task.comment",
@@ -236,15 +244,24 @@ mod tests {
             .map(|id| family(id))
             .collect();
         let tools = core.tools.descriptors();
-        for d in tools.iter().filter(|d| families.contains(&family(&d.id))) {
-            let id = d.id.as_str();
+        let undecided: Vec<&str> = tools
+            .iter()
+            .map(|d| d.id.as_str())
+            .filter(|id| families.contains(&family(id)))
+            .filter(|id| OWN_RECORDS.contains(id) == ASKED.contains(id))
+            .collect();
+        assert!(
+            undecided.is_empty(),
+            "decide whether \"ask me first\" covers these: OWN_RECORDS or ASKED: {undecided:?}"
+        );
+        for d in tools
+            .iter()
+            .filter(|d| OWN_RECORDS.contains(&d.id.as_str()))
+        {
             assert!(
-                OWN_RECORDS.contains(&id) != ASKED.contains(&id),
-                "decide whether \"ask me first\" covers {id}: OWN_RECORDS or ASKED"
-            );
-            assert!(
-                !OWN_RECORDS.contains(&id) || d.environment != ExecEnvironment::Network,
-                "{id} goes online, so it must ask"
+                d.environment != ExecEnvironment::Network,
+                "{} goes online, so it must ask",
+                d.id
             );
         }
         for id in OWN_RECORDS.iter().chain(&ASKED) {
