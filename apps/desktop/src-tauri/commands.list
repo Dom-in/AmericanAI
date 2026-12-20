@@ -154,6 +154,10 @@ mcp_servers
 mcp_server_add
 mcp_approve_launch
 mcp_refresh_tools
+mcp_sign_in_plan
+mcp_sign_in
+mcp_sign_in_cancel
+mcp_sign_out
 mcp_set_tool
 mcp_update_server
 mcp_server_remove

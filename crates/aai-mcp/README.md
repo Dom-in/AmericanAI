@@ -4,7 +4,8 @@ AmericanAI's Model Context Protocol **client**. It connects external MCP
 servers (local processes over stdio, remote servers over Streamable HTTP) and
 makes their tools available to employees under AmericanAI's own permission
 rules. The crate has no dependency on `aai-tools`, `aai-runtime`, `aai-org`,
-`aai-tasks` or `aai-router`; it uses `aai-gateway` only for the `ToolSpec` type.
+`aai-tasks` or `aai-router`; it uses `aai-gateway` only for the
+`ToolSpec` type and the `SecretStore` sign-in tokens are kept in.
 
 Everything a server sends (names, descriptions, schemas, results, stderr) is
 treated as untrusted input from a third party.
@@ -51,12 +52,12 @@ servers answered.
 
 ### Not implemented (stated plainly)
 
-* **OAuth.** Remote servers are authenticated with a bearer token or static
-  headers, both resolved from the secret store at connect time. The
-  specification's authorisation flow (protected-resource metadata discovery,
-  authorisation-server metadata, PKCE, Client ID Metadata Documents, token
-  refresh) is not implemented and nothing pretends to be it. A 401 or 403 is
-  reported as `McpError::Auth`. This is the main follow-up.
+* **Client ID Metadata Documents** for browser sign-in. The specification
+  prefers them, but they need a document hosted at an https address of ours.
+  Until then a server's sign-in service must accept dynamic registration, or
+  the owner registers an app there and enters its id.
+* **Servers without protected resource metadata** (revision 2025-03-26's
+  sign-in, where the server's own origin was the sign-in service).
 * **The 2024-11-05 HTTP+SSE transport.**
 * **SSE resumption** (`Last-Event-ID`) for legacy streams. A broken stream
   fails its request.
@@ -109,6 +110,37 @@ The reasons this crate has its own focused client:
 The cost is that protocol changes have to be followed by hand. The
 `transport::Transport` trait is the seam: an `rmcp`-backed transport could
 replace the two here without touching the manager or the security model.
+
+## Browser sign-in (OAuth)
+
+`src/oauth/` follows the authorisation chapter of revision 2026-07-28
+(<https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization>,
+read on 2026-12-20). It was tested against a local fake only
+(`tests/sign_in.rs`). **No third-party server has been tried.**
+
+`McpManager::sign_in_plan` asks the server and returns who signs in and which
+rights are asked for, to show before anything happens. `sign_in` then opens
+the system browser, waits on 127.0.0.1 and keeps the tokens; `sign_out`
+withdraws them at the service (RFC 7009, when offered) and deletes them, and
+`remove_server` does the same first.
+
+* Required of the service: metadata that names itself correctly, https, PKCE
+  with `S256`. Otherwise the browser is not opened.
+* The answer must carry our `state` and, when present or promised, the right
+  `iss` (RFC 9207) before the code is used.
+* `resource` (RFC 8707) is sent with every request for a token, and a token is
+  sent only to the address it was issued for.
+* A server on the internet cannot name addresses in a private network or on
+  this computer (checked when the name is resolved). With a system proxy the
+  proxy resolves names, so only addresses written as numbers are checked.
+* Scopes: the server's challenge, else its metadata, plus `offline_access`
+  when offered, plus what was given before. A later "insufficient scope" is
+  remembered and asked for at the next sign-in, never automatically.
+* Tokens and client secrets are only in the operating system's credential
+  store, under `mcp.oauth.<server id>`. `mcp_sign_ins` has the rest.
+* Access tokens are renewed a minute early or when the server answers 401,
+  one renewal at a time. Only a refusal by the service ends a sign-in; an
+  outage does not.
 
 ## Security model
 
@@ -241,6 +273,7 @@ durably in `mcp_log` (`McpManager::security_log`).
 Migration `crates/aai-storage/migrations/0016_mcp.sql`: `mcp_servers`,
 `mcp_launch_approvals`, `mcp_tools`, `mcp_calls`, `mcp_log`.
 Migration `0026_mcp_workforce.sql`: `mcp_workforce_approvals`.
+Migration `0091_mcp_sign_ins.sql`: `mcp_sign_ins` (no secrets).
 
 ## Layout
 
@@ -250,6 +283,7 @@ Migration `0026_mcp_workforce.sql`: `mcp_workforce_approvals`.
 | `src/protocol/` | Revisions, JSON-RPC classification, header mirroring, wire types |
 | `src/transport/` | `Transport` trait; stdio (process, Job Object, environment); Streamable HTTP; SSE parser |
 | `src/client.rs` | Negotiation and the protocol operations over a transport |
+| `src/oauth/` | Browser sign-in: discovery, registration, tokens, renewal, sign-out |
 | `src/policy.rs`, `sanitize.rs`, `namespace.rs`, `hash.rs`, `result.rs` | The security model's building blocks |
 | `src/store.rs` | Database access |
 | `src/manager/` | `McpManager`: servers, connections, tools, calls |

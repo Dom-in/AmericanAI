@@ -47,6 +47,7 @@ impl McpManager {
                         | McpError::Secret(_)
                         | McpError::Invalid(_)
                         | McpError::Auth { .. }
+                        | McpError::SignInNeeded
                 );
                 let delay = if user_fixable {
                     Duration::ZERO

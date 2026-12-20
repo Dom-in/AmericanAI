@@ -55,6 +55,7 @@ pub mod git;
 pub mod grants;
 pub mod helper_apps;
 pub mod jobs;
+pub mod mcp_sign_in;
 pub mod model_catalog;
 pub mod notify;
 pub mod ownerlink;

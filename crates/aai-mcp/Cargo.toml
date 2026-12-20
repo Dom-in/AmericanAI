@@ -8,8 +8,10 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
-# Only for the `ToolSpec` type shown to models.
+# The `ToolSpec` type shown to models, and the `SecretStore` sign-in tokens are kept in.
 aai-gateway.workspace = true
+# PKCE, the 127.0.0.1 return address and the browser, for signing in to remote servers.
+aai-oauth.workspace = true
 sqlx.workspace = true
 # process: stdio servers are child processes; io-util: bounded line framing on their pipes; rt: reader tasks.
 tokio = { workspace = true, features = ["process", "io-util", "rt"] }
@@ -34,6 +36,8 @@ tokio-util = "0.7"
 parking_lot = "0.12"
 # `=?base64?...?=` encoding of Mcp-Name / Mcp-Param-* headers required by revision 2026-07-28. Already in the tree via reqwest.
 base64 = "0.22"
+# Form bodies for sign-in services. Already in the tree through reqwest.
+url = "2"
 
 [target.'cfg(windows)'.dependencies]
 # Job Objects (servers and everything they spawn die with the client) and suspended start.
