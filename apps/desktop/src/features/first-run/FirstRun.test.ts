@@ -112,7 +112,7 @@ describe("the owner's own Claude account", () => {
   const own = accountOption(signIn(), "your account")!;
 
   it("is one click once it is signed in, and says what it costs", () => {
-    const html = render({ accounts: [{ id: "claude-code", render: (use) => createElement(OwnAccount, { agentId: "claude-code", option: own, onUse: use }) }], models: [own] });
+    const html = render({ accounts: [{ id: "claude-code", render: (use) => createElement(OwnAccount, { agentId: "claude-code", title: null, option: own, onUse: use }) }], models: [own] });
     expect(ways(html)).toEqual(["Use your Claude account", "Just look around", "I have an API key"]);
     expect(textOf(html)).toContain("Uses your own plan, within its limits");
   });

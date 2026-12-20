@@ -330,10 +330,18 @@
   color: var(--accent-text);
 }
 
-/* The owner's own account. A key has its own way below, so the card's is left out. */
+/* The owner's own account: one card with its cost. A key has its own way below, so the card's is left out. */
 .start-account {
   display: grid;
-  gap: var(--s2);
+  gap: var(--s3);
+  padding: var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.start-account .vendor-signin {
+  padding: 0;
+  border: 0;
 }
 .start-account .vendor-signin-key {
   display: none;

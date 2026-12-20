@@ -12,12 +12,14 @@ import { Way } from "./parts";
 
 export interface OwnAccountProps {
   agentId: string;
+  /** Names the card while the vendor's app is missing and it has no "Use your account" button. */
+  title: string | null;
   /** null until the owner is signed in with their account. */
   option: StartOption | null;
   onUse: (o: StartOption) => void;
 }
 
-export function OwnAccount({ agentId, option, onUse }: OwnAccountProps) {
+export function OwnAccount({ agentId, title, option, onUse }: OwnAccountProps) {
   const missing = useRef(option === null);
   const use = useRef(onUse);
   use.current = onUse;
@@ -30,6 +32,7 @@ export function OwnAccount({ agentId, option, onUse }: OwnAccountProps) {
   if (option) return <Way icon={UserRound} title={t("vendorSignIn.use", { account: option.display_name })} note={t("firstRun.cost.plan")} onClick={() => onUse(option)} />;
   return (
     <div className="start-account">
+      {title && <strong>{title}</strong>}
       <VendorSignIn agentId={agentId} />
       <p className="start-note">{t("firstRun.cost.plan")}</p>
     </div>

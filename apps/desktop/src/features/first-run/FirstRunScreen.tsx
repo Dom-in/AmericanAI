@@ -52,7 +52,7 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
   const own = useQuery({ queryKey: [...queryKeys.extAgents, "vendor-sign-in", OWN_ACCOUNT], queryFn: () => vendorSignInApi.get(OWN_ACCOUNT) });
   const account = accountOption(own.data, t("firstRun.hire.yourAccount"));
   const options = useMemo(() => (models.data ?? []).map(modelOption), [models.data]);
-  const slots: AccountSlot[] = own.isPending ? [] : [{ id: OWN_ACCOUNT, render: (use) => <OwnAccount agentId={OWN_ACCOUNT} option={account} onUse={use} /> }];
+  const slots: AccountSlot[] = own.isPending ? [] : [{ id: OWN_ACCOUNT, render: (use) => <OwnAccount agentId={OWN_ACCOUNT} title={own.data && !own.data.installed ? t("vendorSignIn.use", { account: own.data.account_name }) : null} option={account} onUse={use} /> }];
   const [overlay, setOverlay] = useState<"free-key" | "account" | null>(null);
 
   const checked = useRef(false);

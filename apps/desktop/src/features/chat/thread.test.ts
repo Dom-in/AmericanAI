@@ -18,7 +18,7 @@ const msg = (seq: number, who: "owner" | "system" | string, minute: number, kind
   created_at: new Date(base + minute * 60_000).toISOString(),
   edited_at: null,
 });
-const page = (messages: ChatMessage[]): ChatPage => ({ employee_id: "e", channel_id: "ch", messages, has_more: false, last_read_message_id: null, unread: 0 });
+const page = (messages: ChatMessage[]): ChatPage => ({ employee_id: "e", channel_id: "ch", messages, has_more: false, last_read_message_id: null, unread: 0, deliveries: [], replies: [] });
 const shape = (items: ReturnType<typeof threadItems>) => items.map((i) => (i.type === "message" ? `${i.message.id}${i.first ? "(" : ""}${i.last ? ")" : ""}` : i.type));
 
 describe("messagesOf", () => {
