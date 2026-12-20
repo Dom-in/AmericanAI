@@ -29,6 +29,10 @@ use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use tokio::sync::broadcast::error::RecvError;
 
+mod tools;
+
+pub use tools::{ChatQuote, QUOTE_MAX_CHARS};
+
 /// What an employee is doing, from the state of their unfinished runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -337,6 +341,18 @@ impl AppCore {
         body: &str,
     ) -> CoreResult<Message> {
         let to = self.chat_employee(actor, employee).await?;
+        self.post_message(actor, &to, body, None).await
+    }
+
+    /// The one way a message of a signed-in person is put on record and
+    /// stored, in that order. `to` comes from [`Self::chat_employee`].
+    async fn post_message(
+        &self,
+        actor: &Actor,
+        to: &Employee,
+        body: &str,
+        quoted: Option<MessageId>,
+    ) -> CoreResult<Message> {
         if !to.is_employed() {
             return Err(CoreError::Conflict(format!(
                 "{} no longer works here; the conversation can only be read",
@@ -347,24 +363,27 @@ impl AppCore {
             return Err(CoreError::Invalid("the message is empty".into()));
         }
         let me = speaker(actor)?;
-        let channel = self.comms.direct_channel(me, employee.into()).await?;
+        let channel = self.comms.direct_channel(me, to.id.into()).await?;
+        let mut new = NewMessage::chat(channel.id, me, body);
+        let mut details =
+            json!({ "channel_id": channel.id, "from": me.key(), "body": body.trim() });
+        if let Some(id) = quoted {
+            new = new.reference_message(id);
+            details["quoted_message_id"] = json!(id);
+        }
         self.security
             .require_and_record(
                 actor,
                 Action::EmployeeMessage,
-                &chat_resource(to.company_id, Some(employee)),
-                json!({ "channel_id": channel.id, "from": me.key(), "body": body.trim() }),
+                &chat_resource(to.company_id, Some(to.id)),
+                details,
             )
             .await?;
-        let message = self
-            .comms
-            .post(NewMessage::chat(channel.id, me, body))
-            .await?;
-        Ok(message)
+        Ok(self.comms.post(new).await?)
     }
 
     /// Mark the conversation read up to and including `upto`. Returns what
-    /// is still unread. The marker never moves backwards.
+    /// is still unread. Never makes a message unread.
     pub async fn team_chat_mark_read(
         &self,
         actor: &Actor,
@@ -382,16 +401,20 @@ impl AppCore {
         self.comms.mark_read(channel.id, me, Some(upto)).await?;
         let unread = self.comms.unread_count(channel.id, me).await?;
         if unread != before {
-            self.bus.publish(Event::new(
-                EventKind::MessagesRead,
-                format!("Messages from {} read", to.name),
-                json!({
-                    "company_id": to.company_id, "employee_id": employee,
-                    "channel_id": channel.id, "unread": unread,
-                }),
-            ));
+            self.publish_unread(&to, channel.id, unread);
         }
         Ok(unread)
+    }
+
+    fn publish_unread(&self, to: &Employee, channel: ChannelId, unread: u64) {
+        self.bus.publish(Event::new(
+            EventKind::MessagesRead,
+            format!("Unread messages from {}: {unread}", to.name),
+            json!({
+                "company_id": to.company_id, "employee_id": to.id,
+                "channel_id": channel, "unread": unread,
+            }),
+        ));
     }
 
     /// Announce changes in people's direct conversations with employees on the bus,

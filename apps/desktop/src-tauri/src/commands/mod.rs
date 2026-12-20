@@ -15,6 +15,7 @@ pub mod audit;
 pub mod automations;
 pub mod backups;
 pub mod chat;
+pub mod chat_tools;
 pub mod companies;
 pub mod draft_cards;
 pub mod extensions;
