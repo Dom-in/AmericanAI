@@ -5,7 +5,7 @@ use aai_app::AppCore;
 use aai_app::desktop_notify::{DesktopNotifier, focus_link};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_gateway::*;
-use aai_notify::{Candidate, Decision, MemorySink, NotifyKind, Screen};
+use aai_notify::{Candidate, Decision, FocusMode, MemorySink, NotifyKind, Screen, ToastPurpose};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
 use aai_tasks::{NewTask, TaskStatus};
 use serde_json::json;
@@ -153,4 +153,72 @@ async fn unreadable_stored_preferences_are_an_error_and_keep_toasts_off() {
     assert!(matches!(notifier.offer(stop), Decision::Dropped(_)));
     assert!(notifier.set_prefs(None).await.is_ok());
     assert!(notifier.prefs().await.is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_approval_is_reminded_about_and_stays_pending() {
+    let w = world().await;
+    let sink = Arc::new(MemorySink::new());
+    let notifier = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    w.held_delete().await;
+    // The held call was made five hours ago.
+    let five_hours_ago = chrono::Utc::now() - chrono::Duration::hours(5);
+    aai_storage::sqlx::query("UPDATE tool_approvals SET created_at = ? WHERE status = 'pending'")
+        .bind(five_hours_ago)
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+
+    notifier.refresh(&w.core).await;
+    // One toast: the reminder, not also a plain "approval needed".
+    let toasts = sink.snapshot().unwrap().toasts;
+    assert_eq!(toasts.len(), 1, "{toasts:?}");
+    let reminders: Vec<_> = toasts
+        .iter()
+        .filter(|t| t.purpose == ToastPurpose::Reminder)
+        .collect();
+    assert_eq!(reminders.len(), 1, "{toasts:?}");
+    assert!(reminders[0].title.starts_with("Still waiting"));
+    assert!(
+        reminders[0].body.contains("waiting 5 h"),
+        "{}",
+        reminders[0].body
+    );
+
+    // A second pass in the same interval does not remind again, and the
+    // reminder decided nothing: the call is still waiting for the owner.
+    notifier.refresh(&w.core).await;
+    assert_eq!(sink.snapshot().unwrap().toasts.len(), 1);
+    let pending = w.core.approvals_pending(None).await.unwrap();
+    assert_eq!(pending.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn digest_mode_batches_finished_work_and_keeps_approvals_immediate() {
+    let w = world().await;
+    let sink = Arc::new(MemorySink::new());
+    let notifier = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    let mut prefs = notifier.prefs().await.unwrap();
+    prefs.focus = FocusMode::Digest;
+    prefs.digest_every_mins = 15;
+    notifier.set_prefs(Some(prefs)).await.unwrap();
+    assert_eq!(notifier.prefs().await.unwrap().focus, FocusMode::Digest);
+
+    for id in ["t1", "t2"] {
+        let done = Candidate::new(NotifyKind::TaskCompleted, id, "Docs");
+        assert!(matches!(notifier.offer(done), Decision::Held(_)));
+    }
+    let approval = Candidate::new(NotifyKind::ToolApproval, "a1", "fs_delete");
+    assert!(matches!(notifier.offer(approval), Decision::Show(_)));
+    let status = notifier.digest_status();
+    assert_eq!(status.pending, 2);
+    assert_eq!(status.every_mins, 15);
+    assert_eq!(sink.snapshot().unwrap().toasts.len(), 1);
+
+    assert!(notifier.digest_now());
+    let toasts = sink.snapshot().unwrap().toasts;
+    assert_eq!(toasts.len(), 2);
+    assert_eq!(toasts[1].purpose, ToastPurpose::Digest);
+    assert_eq!(toasts[1].body, "2 tasks completed");
+    assert!(!notifier.digest_now(), "nothing left");
 }

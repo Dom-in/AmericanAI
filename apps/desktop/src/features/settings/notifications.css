@@ -4,3 +4,23 @@ fieldset.notify-group {
   margin: 0;
   padding: var(--s2) 0 0;
 }
+
+.notify-group .segmented {
+  justify-self: start;
+}
+
+.notify-remind-select {
+  max-width: 16rem;
+}
+
+.notify-digest {
+  padding-top: var(--s1);
+}
+
+.notify-digest-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}

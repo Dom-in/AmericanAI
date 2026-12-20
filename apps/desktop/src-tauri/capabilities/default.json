@@ -412,6 +412,8 @@
     "allow-notify-prefs-get",
     "allow-notify-prefs-set",
     "allow-notify-focus",
+    "allow-notify-digest-status",
+    "allow-notify-digest-now",
     "allow-ownerlink-status",
     "allow-ownerlink-setup",
     "allow-ownerlink-pair",

@@ -19,8 +19,17 @@ fn shown(d: &Decision) -> &Toast {
     }
 }
 
+/// Focus mode off: these tests cover the per-kind rules on their own
+/// (tests/focus.rs covers the modes).
+fn every_kind_at_once() -> NotifyPrefs {
+    NotifyPrefs {
+        focus: FocusMode::Off,
+        ..Default::default()
+    }
+}
+
 fn policy() -> NotifyPolicy {
-    NotifyPolicy::new(NotifyPrefs::default()).unwrap()
+    NotifyPolicy::new(every_kind_at_once()).unwrap()
 }
 
 const BG: FocusState = FocusState {
@@ -181,7 +190,7 @@ fn focus_suppression_can_be_turned_off_and_applies_at_flush() {
     let on_reviews = FocusState::focused_on(DeepLink::screen(Screen::Reviews));
     let prefs = NotifyPrefs {
         suppress_when_focused: false,
-        ..Default::default()
+        ..every_kind_at_once()
     };
     let mut p = NotifyPolicy::new(prefs).unwrap();
     assert!(matches!(
@@ -239,7 +248,7 @@ fn chatty_and_disabled_kinds_never_toast() {
     );
     let prefs = NotifyPrefs {
         enabled: false,
-        ..Default::default()
+        ..every_kind_at_once()
     };
     p.set_prefs(prefs).unwrap();
     assert_eq!(
