@@ -47,7 +47,7 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
   const tokens = tin == null && tout == null ? notRecorded : t("runView.tokens", { input: reported(tin), output: reported(tout) });
   const cost = onCli
     ? cli.apiListPrice == null
-      ? notRecorded
+      ? t("runTrace.notAvailable")
       : t("runTrace.apiEstimate", { amount: formatUsd(cli.apiListPrice) })
     : totals.knownCost == null
       ? notRecorded

@@ -137,7 +137,7 @@ export default {
   hireFailed: "Anställningen gick inte igenom",
   nameHint: "Lämna tomt för ett genererat namn.",
   loadModelsError: "Modellerna kunde inte läsas in",
-  noModels: "Inga modeller är konfigurerade än. Lägg först till ett konto under AI-resurser.",
+  noModels: "Inga modeller är konfigurerade än. Lägg först till ett konto under AI-konton.",
   onThisComputer: "på den här datorn",
   notAvailable: "Inte tillgänglig:",
   needs: "Kräver",

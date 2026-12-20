@@ -463,9 +463,12 @@ Report security problems as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Proprietary (`license = "Proprietary"` in [Cargo.toml](Cargo.toml)). The
-repository is public, but the code is not open source. All rights are
-reserved by the owner. There is no separate LICENSE file.
+AmericanAI is open source under the [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`).
+It is free for everyone. If you give out a changed version, or let others use
+one over a network, you must share its source code under the same licence.
+Companies that do not want those terms can buy a commercial licence: see
+[LICENSING.md](LICENSING.md). Versions up to v0.1.1 were published with all
+rights reserved.
 
 AmericanAI is not affiliated with any AI provider or app named here.
 

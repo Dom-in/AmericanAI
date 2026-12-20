@@ -1,7 +1,7 @@
 ---
 name: pull-request-description
 description: Write a pull request against the right target branch with a conventional-commit title, what changed and why, a "How I tested" section with the real commands and results, and the risks. Use when opening or updating a pull request, or when asked to describe a branch or change for review.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

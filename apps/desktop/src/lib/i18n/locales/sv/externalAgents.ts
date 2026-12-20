@@ -1,5 +1,5 @@
 export default {
-  title: "Agentappar",
+  title: "AI-appar på den här datorn",
   description: "Leverantörers CLI för kodagenter som dina anställda kan köra: inloggade med ditt eget konto via leverantörens CLI, eller med en API-nyckel du sparat.",
   checkAgain: "Kontrollera igen",
   waiting: "Väntar på ditt godkännande",

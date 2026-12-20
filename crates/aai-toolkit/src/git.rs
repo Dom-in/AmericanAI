@@ -931,6 +931,10 @@ impl Tool for GitOpenPullRequest {
         &self.descriptor
     }
 
+    fn outgoing_text(&self) -> Vec<String> {
+        vec!["summary".into()]
+    }
+
     fn assess(&self, ctx: &ToolContext, args: &Value) -> Result<CallAssessment, ToolError> {
         Ok(assessment(
             RiskLevel::High,

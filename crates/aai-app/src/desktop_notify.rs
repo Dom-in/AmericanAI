@@ -4,17 +4,18 @@
 //! shows ([`FocusState`]); the host gives it a [`NotificationSink`] (the
 //! desktop app: tauri-plugin-notification). [`AppCore::spawn_desktop_notifier`]
 //! feeds it: comms deliveries, the emergency stop, and the digest's
-//! "needs attention" list on a timer, which also flushes held toasts and
-//! updates the taskbar badge suggestion.
+//! "needs attention" list on a timer, which also flushes held toasts and the
+//! focus-mode digest, reminds the owner of decisions that have waited long
+//! (never deciding them), and updates the taskbar badge suggestion.
 
 use crate::AppCore;
 use aai_comms::Delivery;
 use aai_core::EventKind;
 use aai_digest::{AttentionItem, AttentionOptions, BadgeOptions};
 use aai_notify::{
-    BadgeSuggestion, Candidate, Decision, DeepLink, FocusState, Moment, NotificationSink,
-    NotifyKind, NotifyPolicy, NotifyPrefs, NotifyResult, Screen, Toast, badge_suggestion,
-    deliver_all, load_prefs, save_prefs,
+    BadgeSuggestion, Candidate, Decision, DeepLink, DigestStatus, FocusState, Moment,
+    NotificationSink, NotifyKind, NotifyPolicy, NotifyPrefs, NotifyResult, Screen, Toast, Waiting,
+    badge_suggestion, deliver_all, load_prefs, save_prefs,
 };
 use aai_storage::Db;
 use std::collections::BTreeSet;
@@ -151,6 +152,40 @@ impl DesktopNotifier {
         toasts.len()
     }
 
+    /// What the next focus-mode digest holds.
+    pub fn digest_status(&self) -> DigestStatus {
+        self.lock().policy.digest_status()
+    }
+
+    /// Send the digest now (the owner asked). Returns whether one went out.
+    pub fn digest_now(&self) -> bool {
+        let toast = self.lock().policy.digest_now(Moment::now());
+        match toast {
+            Some(t) => {
+                self.deliver(std::slice::from_ref(&t));
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Remind the owner of decisions in `waiting` that have waited long.
+    /// Only a toast: nothing is approved, denied or answered.
+    pub fn remind(&self, waiting: &[Waiting]) -> bool {
+        let toast = {
+            let mut s = self.lock();
+            let focus = s.focus.clone();
+            s.policy.remind(waiting, Moment::now(), &focus)
+        };
+        match toast {
+            Some(t) => {
+                self.deliver(std::slice::from_ref(&t));
+                true
+            }
+            None => false,
+        }
+    }
+
     fn deliver(&self, toasts: &[Toast]) {
         for (toast, e) in deliver_all(self.sink.as_ref(), toasts) {
             tracing::warn!(error = %e, kind = ?toast.kind, "a desktop notification could not be shown");
@@ -169,7 +204,12 @@ impl DesktopNotifier {
             )
             .await
         {
-            Ok(items) => self.sync_attention(&items),
+            Ok(items) => {
+                // Remind first: an old item seen for the first time (after
+                // a restart) then raises one "still waiting" toast, not two.
+                self.remind(&waiting_from_attention(&items));
+                self.sync_attention(&items);
+            }
             Err(e) => {
                 tracing::warn!(error = %e, "could not read the needs-attention list for notifications")
             }
@@ -214,6 +254,7 @@ impl DesktopNotifier {
             let fresh: Vec<Candidate> = now
                 .iter()
                 .filter(|(k, id, _)| !s.seen.contains(&(*k, id.clone())))
+                .filter(|(k, id, _)| !s.policy.was_told(*k, id))
                 .map(|(k, id, title)| Candidate::new(*k, id.clone(), title.clone()))
                 .collect();
             s.seen = keys;
@@ -254,6 +295,14 @@ pub fn candidate_from_attention(item: &AttentionItem) -> Option<Candidate> {
         item.link.id.clone(),
         item.title.clone(),
     ))
+}
+
+/// The digest's attention items as what still waits, with since when.
+pub fn waiting_from_attention(items: &[AttentionItem]) -> Vec<Waiting> {
+    items
+        .iter()
+        .filter_map(|i| Some(Waiting::new(candidate_from_attention(i)?, i.since)))
+        .collect()
 }
 
 /// The screen named by the frontend's `notify_focus(screen, id)`.

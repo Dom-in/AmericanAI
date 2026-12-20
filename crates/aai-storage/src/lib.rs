@@ -6,6 +6,7 @@
 //! their own repositories on top of [`Db`], keeping SQL next to the types it maps.
 
 mod events;
+pub mod maintenance;
 mod settings;
 mod tx;
 

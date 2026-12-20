@@ -992,6 +992,10 @@ impl Tool for TaskComment {
         &self.descriptor
     }
 
+    fn outgoing_text(&self) -> Vec<String> {
+        vec!["body".into()]
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let run = self.org.run(ctx).await?;
         let task: TaskRef = self.org.task_arg(&run, &args).await?;

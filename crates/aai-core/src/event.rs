@@ -110,7 +110,7 @@ pub enum EventKind {
     MessagePosted,
     /// A message was edited or deleted (payload `change`).
     MessageUpdated,
-    /// The owner's unread count in a conversation went down.
+    /// The owner's unread count in a conversation changed (read, or marked unread).
     MessagesRead,
 }
 

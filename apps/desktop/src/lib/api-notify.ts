@@ -26,6 +26,14 @@ export interface QuietHours {
   start: string;
   end: string;
 }
+/** `FocusMode`: which items toast at once and which wait for a digest. */
+export const FOCUS_MODES = ["off", "decisions_only", "digest"] as const;
+export type FocusMode = (typeof FOCUS_MODES)[number];
+/** `DIGEST_INTERVALS`, minutes. */
+export const DIGEST_INTERVALS = [15, 30, 60] as const;
+/** Reminder waits offered in the settings (the backend takes 1 to 72 hours). */
+export const REMIND_HOURS = [1, 2, 4, 8, 12, 24] as const;
+
 export interface NotifyPrefs {
   enabled: boolean;
   /** Kinds missing here use the backend's defaults. */
@@ -33,6 +41,20 @@ export interface NotifyPrefs {
   quiet_hours: QuietHours | null;
   critical_bypasses_quiet_hours: boolean;
   suppress_when_focused: boolean;
+  focus: FocusMode;
+  digest_every_mins: number;
+  /** Hours a decision waits before a reminder; `null` turns reminders off. */
+  remind_after_hours: number | null;
+}
+
+/** `DigestStatus`: what the next digest holds. `parts` is `[kind, count]` pairs. */
+export interface DigestStatus {
+  mode: FocusMode;
+  every_mins: number;
+  pending: number;
+  parts: [string, number][];
+  /** RFC 3339; null when nothing waits. Quiet hours may push it later. */
+  due: string | null;
 }
 
 export const notifyApi = {
@@ -41,4 +63,7 @@ export const notifyApi = {
   set: (prefs: NotifyPrefs | null) => call<NotifyPrefs>("notify_prefs_set", { prefs }),
   /** The screen now open (aai-notify `Screen` name); an unknown name clears it. */
   focus: (screen: string, id: string | null) => call<unknown>("notify_focus", { screen, id }),
+  digestStatus: () => call<DigestStatus>("notify_digest_status"),
+  /** Sends the waiting digest now; false when nothing was waiting. */
+  digestNow: () => call<boolean>("notify_digest_now"),
 };

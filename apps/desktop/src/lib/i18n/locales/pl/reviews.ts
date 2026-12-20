@@ -1,5 +1,5 @@
 export default {
-  title: "Przeglądy",
+  title: "Do zatwierdzenia",
   description: "Co czeka na twoją decyzję: czynności, których pracownik nie może wykonać sam, i ukończona praca do sprawdzenia.",
   approvals: "Zatwierdzenia",
   keyMove: "przejdź",

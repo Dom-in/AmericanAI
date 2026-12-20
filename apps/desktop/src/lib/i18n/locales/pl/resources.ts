@@ -1,5 +1,5 @@
 export default {
-  title: "Zasoby AI",
+  title: "Stan i limity AI",
   description: "Wszystkie konta i lokalne serwery modeli, z których mogą korzystać twoi pracownicy: stan, przerwy, ostatnie błędy, zarejestrowane użycie i koszt, faktycznie znane limity, kto teraz z nich korzysta i w jakiej kolejności są próbowane.",
   loadFailed: "Nie udało się wczytać zasobów AI",
   noAccount: "Nie połączono żadnego konta AI",

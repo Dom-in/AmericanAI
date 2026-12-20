@@ -25,7 +25,7 @@ async fn create_get_list_update_delete() {
     assert_eq!(lib.get(&p.id).await.unwrap(), p);
 
     let all = lib.list().await.unwrap();
-    assert_eq!(all.len(), 11);
+    assert_eq!(all.len(), aai_jobs::builtin_profiles().len() + 1);
     assert_eq!(all.last().unwrap().id, p.id);
 
     let mut edited = p.spec.clone();

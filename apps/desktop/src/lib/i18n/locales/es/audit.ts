@@ -1,5 +1,5 @@
 export default {
-  title: "Registro de auditoría",
+  title: "Registro de seguridad",
   description: "El rastro de seguridad a prueba de manipulaciones: cada decisión de una persona, cada rechazo y los eventos relevantes para la seguridad. Cada entrada está encadenada a la anterior.",
   whoActed: "Quién actuó",
   anyone: "Cualquiera",

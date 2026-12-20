@@ -237,5 +237,5 @@ export default {
   "adapter.notFound": "This connection no longer exists. Reload the page.",
   "adapter.noVendorApp": "This vendor's app is not known to AmericanAI.",
   "adapter.modelNotFound": "Model {model} is not listed for this account.",
-  "adapter.paidTestNotSent": "Not sent: this provider bills the test (a 1-token request). Run it in the Agents tab, which asks you first.",
+  "adapter.paidTestNotSent": "Not sent: this provider bills the test (a 1-token request). Run it in AI accounts, which asks you first.",
 };

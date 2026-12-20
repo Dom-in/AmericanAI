@@ -6,7 +6,7 @@ export default {
   removed: "Account removed",
   removedBody: "Its stored key and model listing were deleted.",
   removeFailed: "Account could not be removed",
-  title: "AI Accounts",
+  title: "AI accounts",
   description: "Each account is one way to reach models: a provider API key, a local server, or a custom endpoint. Add several per provider to spread load or keep a fallback.",
   addAccount: "Add account",
   loadFailed: "Accounts could not be loaded",

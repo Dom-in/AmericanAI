@@ -1,7 +1,7 @@
 ---
 name: weekly-report
 description: Write a short weekly status report from finished, ongoing and blocked work, with what changed since last week, risks and what needs a decision. Use when asked for a weekly update, a status report, a progress summary for a manager or client, or a "what happened this week" note.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

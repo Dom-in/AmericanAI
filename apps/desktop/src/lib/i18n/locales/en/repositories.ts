@@ -68,7 +68,7 @@ export default {
   "class.leaseMismatchDetail": "Expected {expected}, found {found}.",
   "class.pushBlocked": "Push not allowed",
   "class.needsApproval": "Needs your approval",
-  "class.needsApprovalDetail": "The push waits in Reviews.",
+  "class.needsApprovalDetail": "The push waits in Approvals.",
   "class.otherBase": "On another base",
   "class.otherBaseDetail": "Based on {base}; left alone until you move it.",
   "class.beingMoved": "Being moved",

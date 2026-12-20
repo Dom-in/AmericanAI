@@ -1,7 +1,7 @@
 ---
 name: test-plan
 description: Write a test plan for a feature or change that covers the risks, the cases to test at each level (unit, integration, end to end, manual), test data, and what "tested" means for this change. Use when asked how to test something, to plan QA for a release, or to check that a change has enough tests before review.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

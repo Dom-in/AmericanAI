@@ -246,6 +246,9 @@ pub struct IndexEntry {
     pub updated: Option<String>,
     #[serde(default)]
     pub never: Option<String>,
+    /// Names of the agent profiles the index says the package ships.
+    #[serde(default)]
+    pub agents: Vec<String>,
 }
 
 /// A package a source offers. Listing data is untrusted until the package

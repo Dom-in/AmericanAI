@@ -164,6 +164,7 @@ fn details_of(prepared: &crate::prepare::Prepared) -> ListingDetails {
             .iter()
             .map(|(_, parsed)| parsed.meta.name.clone())
             .collect(),
+        agents: prepared.manifest.contents.role_templates.clone(),
         updated: None,
         signature: Some(prepared.signature.state.clone()),
         publisher_key: prepared.signature.public_key.clone(),

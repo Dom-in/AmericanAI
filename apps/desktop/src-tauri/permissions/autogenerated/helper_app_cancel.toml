@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-helper-app-cancel"
+description = "Enables the helper_app_cancel command without any pre-configured scope."
+commands.allow = ["helper_app_cancel"]
+
+[[permission]]
+identifier = "deny-helper-app-cancel"
+description = "Denies the helper_app_cancel command without any pre-configured scope."
+commands.deny = ["helper_app_cancel"]

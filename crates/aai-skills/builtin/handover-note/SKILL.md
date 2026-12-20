@@ -1,7 +1,7 @@
 ---
 name: handover-note
 description: Write a progress or handover note that lets someone else (or you, later, with no memory of this session) continue the work without asking questions. Use when pausing, finishing a work session, being reassigned, hitting a blocker, or when asked for a status update.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"
