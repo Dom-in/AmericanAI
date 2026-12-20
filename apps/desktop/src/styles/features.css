@@ -361,7 +361,6 @@
   padding: 6px var(--s2);
   border-radius: var(--r-md);
   color: var(--text);
-  text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .conv-item:hover {
