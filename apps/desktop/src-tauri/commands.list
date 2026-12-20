@@ -136,6 +136,9 @@ automation_templates
 automations_list
 automation_create
 automation_create_hook
+schedule_phrase_read
+scheduled_task_preview
+automation_create_scheduled_task
 automation_set_enabled
 automation_delete
 automation_run_now
@@ -315,6 +318,7 @@ job_profile_clone
 job_profile_update
 job_profile_delete
 job_known_tools
+job_draft
 job_hire_models
 job_hire_preview
 job_hire_confirm
@@ -432,6 +436,7 @@ automation_cost_limit_set
 github_watches_list
 github_watch_create
 automation_run_options_set
+automation_ask_set
 # skill proposals
 skill_proposals_list
 skill_proposal_get

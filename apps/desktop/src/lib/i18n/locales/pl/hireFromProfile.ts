@@ -33,6 +33,7 @@ export default {
   "tool.deploy": "Wdrażanie",
   "tool.task.manage": "Zarządzanie zadaniami",
   "tool.message.send": "Wysyłanie wiadomości",
+  "tool.research.notebook": "Prowadzenie notatnika badań",
   "tool.re.analyze": "Statyczna inżynieria wsteczna (każde narzędzie re.*)",
   "tool.re.identify": "Typ pliku, rozmiar i skróty",
   "tool.re.headers": "Struktura, sekcje, importy i eksporty",

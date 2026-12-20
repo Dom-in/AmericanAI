@@ -167,6 +167,7 @@ pub(super) fn check_steps(r: &mut Report, spec: &WorkflowSpec, catalog: &ActionC
             StepKind::Approval {
                 prompt,
                 timeout_secs,
+                if_unanswered,
                 ..
             } => {
                 if prompt.trim().is_empty() {
@@ -181,6 +182,18 @@ pub(super) fn check_steps(r: &mut Report, spec: &WorkflowSpec, catalog: &ActionC
                         format!("{at}.timeout_secs"),
                         "invalid_timeout",
                         "the timeout must be at least one second",
+                    );
+                }
+                if *if_unanswered == IfUnanswered::Remind
+                    && timeout_secs.is_none_or(|s| s < MIN_REMIND_SECS)
+                {
+                    r.error(
+                        format!("{at}.timeout_secs"),
+                        "invalid_reminder",
+                        format!(
+                            "reminders need an interval of at least {} minutes",
+                            MIN_REMIND_SECS / 60
+                        ),
                     );
                 }
                 check_templates(

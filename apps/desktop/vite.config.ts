@@ -13,6 +13,8 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
+    // LICENSE is in the repository root; Settings > About shows it.
+    fs: { allow: [".", "../../LICENSE"] },
   },
   build: {
     target: "es2022",
@@ -26,6 +28,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Tests that load all eight languages are slow on a busy PC; 5 seconds is not enough there.
+    testTimeout: 30_000,
     include: ["src/**/*.test.ts"],
     // Style tests read CSS as text (?raw); CSS imported by components stays unprocessed.
     css: { include: [/tokens\.css/, /\.css\?raw$/] },

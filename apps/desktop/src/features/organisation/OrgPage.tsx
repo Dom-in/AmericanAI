@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Network, UserPlus, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Network, PenLine, UserPlus, Users } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "@/components/Dialog";
@@ -10,6 +10,7 @@ import { api, type Department, type OrgView, type RoleKind } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { HireByDescribing } from "@/features/hire-by-describing/HireByDescribing";
 import { PeopleList } from "./PeopleList";
 import { TeamMap } from "./TeamMap";
 import { AGENT_STATUS, EMPLOYMENT, ORG_NODE_H, ORG_NODE_W, ROLE_LABEL, layoutOrgChart, orgEdgePath } from "@/lib/work";
@@ -20,6 +21,7 @@ type View = "chart" | "map" | "list";
 export function OrgPage() {
   const [view, setView] = useState<View>("list");
   const [hiring, setHiring] = useState(false);
+  const [describing, setDescribing] = useState(false);
   return (
     <Page
       wide
@@ -38,18 +40,30 @@ export function OrgPage() {
               { value: "map", label: tt("org.map") },
             ]}
           />
+          <Button icon={PenLine} onClick={() => setDescribing(true)}>
+            {tt("hireByDescribing.open")}
+          </Button>
           <Button variant="primary" icon={UserPlus} onClick={() => setHiring(true)}>
             {tt("org.hire")}
           </Button>
         </>
       }
     >
-      <CompanyGate>{(companyId) => <OrgBody companyId={companyId} view={view} hiring={hiring} onHiringChange={setHiring} />}</CompanyGate>
+      <CompanyGate>{(companyId) => <OrgBody companyId={companyId} view={view} hiring={hiring} onHiringChange={setHiring} describing={describing} onDescribingChange={setDescribing} />}</CompanyGate>
     </Page>
   );
 }
 
-function OrgBody({ companyId, view, hiring, onHiringChange }: { companyId: string; view: View; hiring: boolean; onHiringChange: (open: boolean) => void }) {
+interface OrgBodyProps {
+  companyId: string;
+  view: View;
+  hiring: boolean;
+  onHiringChange: (open: boolean) => void;
+  describing: boolean;
+  onDescribingChange: (open: boolean) => void;
+}
+
+function OrgBody({ companyId, view, hiring, onHiringChange, describing, onDescribingChange }: OrgBodyProps) {
   const [includeRetired, setIncludeRetired] = useState(false);
   const org = useOrgView(companyId, includeRetired);
 
@@ -78,6 +92,7 @@ function OrgBody({ companyId, view, hiring, onHiringChange }: { companyId: strin
       )}
       {org.data && org.data.employees.length > 0 && (view === "chart" ? <OrgChartView org={org.data} /> : view === "map" ? <TeamMap org={org.data} /> : <PeopleList org={org.data} includeRetired={includeRetired} onIncludeRetired={setIncludeRetired} />)}
       {hiring && org.data && <HireDialog companyId={companyId} org={org.data} onClose={() => onHiringChange(false)} />}
+      {describing && org.data && <HireByDescribing companyId={companyId} org={org.data} onClose={() => onDescribingChange(false)} />}
     </>
   );
 }
