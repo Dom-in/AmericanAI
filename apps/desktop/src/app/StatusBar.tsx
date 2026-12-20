@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Status } from "@/components/ui";
+import { AwakeStatus } from "@/features/lifecycle/AwakeStatus";
 import { VersionControl } from "@/features/updates/VersionControl";
 import { announce } from "@/lib/announce";
 import { isSelectable } from "@/lib/models";
@@ -79,6 +80,7 @@ export function StatusBar() {
       </div>
       <div className="statusbar-group">
         {stop.data && <Status tone={stop.data.engaged ? "danger" : "ok"}>{stop.data.engaged ? t("app.activityHalted") : t("app.activityAllowed")}</Status>}
+        <AwakeStatus />
         <VersionControl />
       </div>
     </footer>

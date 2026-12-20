@@ -7,7 +7,7 @@ export interface Appearance {
 }
 
 const CACHE_KEY = "aai.appearance";
-const DEFAULT: Appearance = { theme: "dark", accent: "clay" };
+const DEFAULT: Appearance = { theme: "dark", accent: "orange" };
 
 export function resolveTheme(theme: Theme, systemPrefersDark: boolean): "dark" | "light" {
   if (theme === "system") return systemPrefersDark ? "dark" : "light";

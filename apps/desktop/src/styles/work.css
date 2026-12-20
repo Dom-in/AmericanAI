@@ -52,7 +52,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.agent-status-accent { background: var(--accent-soft); color: var(--info); }
+.agent-status-accent { background: var(--info-soft); color: var(--info); }
 .agent-status-warn { background: var(--warn-soft); color: var(--warn); }
 .agent-status-ok { background: var(--ok-soft); color: var(--ok); }
 .agent-status-danger { background: var(--danger-soft); color: var(--danger); }

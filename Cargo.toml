@@ -48,6 +48,7 @@ members = [
     "crates/aai-researchkit",
     "crates/aai-presence",
     "crates/aai-context",
+    "crates/aai-oauth",
 ]
 exclude = ["apps/desktop/src-tauri"]
 
@@ -99,6 +100,7 @@ aai-codeindex = { path = "crates/aai-codeindex" }
 aai-projectkit = { path = "crates/aai-projectkit" }
 aai-presence = { path = "crates/aai-presence" }
 aai-context = { path = "crates/aai-context" }
+aai-oauth = { path = "crates/aai-oauth" }
 aai-ownerlink = { path = "crates/aai-ownerlink" }
 aai-notify = { path = "crates/aai-notify" }
 aai-researchkit = { path = "crates/aai-researchkit" }

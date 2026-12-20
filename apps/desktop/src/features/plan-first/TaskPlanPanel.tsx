@@ -11,6 +11,10 @@ import { api, type ApprovalRequest, type TaskId } from "@/lib/api";
 import { planFirstApi, type TaskPlanFirst } from "@/lib/api-plan-first";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
+import { useTask } from "@/lib/queries";
+import { isOpenTask } from "@/lib/work";
+import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
+import { PassageComments } from "@/features/passage-comments/PassageComments";
 import { describeMode, planParts, planText } from "./logic";
 import { PlanFirstSetting } from "./PlanFirstSetting";
 import "./plan-first.css";
@@ -23,11 +27,15 @@ export interface TaskPlanBodyProps {
   busy?: boolean;
   onApprove: (edited: string | null) => void;
   onRequestChanges: (note: string) => void;
+  /** Sends the comments on the waiting plan as its change request; rejects when that failed. */
+  onSendComments: (note: string) => Promise<unknown>;
+  /** The task whose employee can still read a note about the approved plan, or null. */
+  noteTask: TaskId | null;
   /** The task-level option control (left out in tests). */
   setting?: ReactNode;
 }
 
-export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges, setting }: TaskPlanBodyProps) {
+export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges, onSendComments, noteTask, setting }: TaskPlanBodyProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState(() => (pending ? planText(pending.arguments) : ""));
@@ -44,17 +52,26 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
         <section className="plan-first-pending" aria-label={t("planFirst.pendingTitle")}>
           <h3 className="plan-first-subtitle">{t("planFirst.pendingTitle")}</h3>
           <p className="muted">{t("planFirst.untrusted")}</p>
-          {parts.summary && <p className="prose selectable">{parts.summary}</p>}
-          {parts.steps.length > 0 && (
-            <ol className="plan-first-steps selectable">
-              {parts.steps.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ol>
-          )}
-          {parts.files.length > 0 && <p className="selectable"><span className="muted">{t("planFirst.files")}</span> <span className="mono">{parts.files.join(", ")}</span></p>}
-          {parts.tools.length > 0 && <p className="selectable"><span className="muted">{t("planFirst.tools")}</span> <span className="mono">{parts.tools.join(", ")}</span></p>}
-          {parts.risks && <p className="selectable"><span className="muted">{t("planFirst.risks")}</span> {parts.risks}</p>}
+          <PassageComments
+            id={`plan:${pending.id}`}
+            title={t("passageComments.planTitle")}
+            passages={[parts.summary, ...parts.steps, parts.files.join(", "), parts.tools.join(", "), parts.risks]}
+            onSend={onSendComments}
+            hint={t("passageComments.pendingHint")}
+            disabled={busy || mode !== "view"}
+          >
+            {parts.summary && <p className="prose selectable">{parts.summary}</p>}
+            {parts.steps.length > 0 && (
+              <ol className="plan-first-steps selectable">
+                {parts.steps.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ol>
+            )}
+            {parts.files.length > 0 && <p className="selectable"><span className="muted">{t("planFirst.files")}</span> <span className="mono">{parts.files.join(", ")}</span></p>}
+            {parts.tools.length > 0 && <p className="selectable"><span className="muted">{t("planFirst.tools")}</span> <span className="mono">{parts.tools.join(", ")}</span></p>}
+            {parts.risks && <p className="selectable"><span className="muted">{t("planFirst.risks")}</span> {parts.risks}</p>}
+          </PassageComments>
           {mode === "changes" && (
             <Field label={t("planFirst.changesLabel")} hint={t("planFirst.changesHint")}>
               {(p) => <textarea className="textarea" rows={3} value={note} onChange={(e) => setNote(e.target.value)} {...p} />}
@@ -100,7 +117,13 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
       {!pending && approved && (
         <section aria-label={t("planFirst.approvedTitle")}>
           <h3 className="plan-first-subtitle">{t("planFirst.approvedTitle")}</h3>
-          <pre className="code-plain selectable">{approved}</pre>
+          {noteTask ? (
+            <OwnerNoteComments id={`approved-plan:${noteTask}`} title={t("planFirst.approvedTitle")} passages={approved.split("\n")} runId={null} taskId={noteTask}>
+              <pre className="code-plain selectable">{approved}</pre>
+            </OwnerNoteComments>
+          ) : (
+            <pre className="code-plain selectable">{approved}</pre>
+          )}
         </section>
       )}
     </div>
@@ -109,6 +132,7 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
 
 export function TaskPlanPanel({ taskId, pending }: { taskId: TaskId; pending: ApprovalRequest | null }) {
   const client = useQueryClient();
+  const task = useTask(taskId).data?.detail.task;
   const info = useQuery({ queryKey: ["plan-first", "for-task", taskId], queryFn: () => planFirstApi.forTask(taskId) });
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ["plan-first"] });
@@ -146,6 +170,10 @@ export function TaskPlanPanel({ taskId, pending }: { taskId: TaskId; pending: Ap
         busy={decide.isPending}
         onApprove={(edited) => decide.mutate({ approve: true, edited })}
         onRequestChanges={(note) => decide.mutate({ approve: false, note })}
+        // Failures show in this panel (decide.error); the comments are then kept.
+        onSendComments={(note) => decide.mutateAsync({ approve: false, note })}
+        // The same rule as the task's notes panel: open, with someone to read it.
+        noteTask={task && isOpenTask(task.status) && task.assignee !== null ? taskId : null}
         setting={<PlanFirstSetting scope={{ scope: "task", id: taskId }} />}
       />
     </Panel>

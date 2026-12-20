@@ -1,0 +1,75 @@
+/* The text an employee wants to send, on the approval card. Tokens only (pnpm lint:tokens). */
+
+.draft-card {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.draft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.draft-field {
+  display: grid;
+  gap: var(--s1);
+}
+.draft-field label {
+  font-size: var(--t-12);
+}
+.draft-field .textarea {
+  resize: vertical;
+}
+.draft-text {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.draft-changes {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  min-width: 0;
+}
+.draft-changes figcaption {
+  font-size: var(--t-12);
+}
+.draft-diff {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  max-height: 320px;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--t-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.draft-line {
+  display: block;
+}
+.draft-line.is-added {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.draft-line.is-removed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.draft-edited {
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: var(--t-12);
+}
+.draft-edited summary {
+  cursor: pointer;
+}
+/* In a list of decided requests the changes take their own line. */
+.fact-list > li:has(> .draft-edited) {
+  flex-wrap: wrap;
+}
