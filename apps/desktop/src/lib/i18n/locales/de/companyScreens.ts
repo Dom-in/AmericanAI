@@ -7,4 +7,13 @@ export default {
   hireLede: "Gib einen Namen und eine Aufgabe an. Alles lässt sich später ändern.",
   moreChoices: "Weitere Optionen",
   moreChoicesHint: "Ebene, Abteilung, Vorgesetzte und Fähigkeiten. Das kann so bleiben.",
+  otherWays: "Andere Wege zum Start:",
+  noMission: "Noch kein Ziel. Schreib, wofür diese Firma da ist, damit alle es wissen.",
+  hireFirstBody: "Stell zuerst jemanden ein. Danach kannst du Arbeit vergeben.",
+  handbookHint: "Regeln für alle Angestellten, einmal aufgeschrieben.",
+  planFirstHint: "Vor Arbeitsbeginn einen Plan verlangen.",
+  extensionsTitle: "Zusätzliche Apps und Skills",
+  extensionsHint: "Welche hinzugefügten Apps und Skills diese Firma nutzen darf.",
+  pausesHint: "Neue Arbeit für eine Abteilung oder Person anhalten und frühere Pausen ansehen.",
+  pausesActive: "Zurzeit pausiert: {count}",
 };

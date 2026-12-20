@@ -7,4 +7,13 @@ export default {
   hireLede: "Donnez-lui un nom et un poste. Vous pourrez tout modifier plus tard.",
   moreChoices: "Plus de choix",
   moreChoicesHint: "Niveau, service, responsable et compétences. Vous pouvez laisser tel quel.",
+  otherWays: "Autres façons de commencer :",
+  noMission: "Pas encore de mission. Dites à quoi sert cette entreprise pour que ses employés le sachent.",
+  hireFirstBody: "Recrutez d'abord quelqu'un. Vous pourrez ensuite lui confier du travail.",
+  handbookHint: "Les règles à suivre par tous les employés, écrites une seule fois.",
+  planFirstHint: "Demandez à voir un plan avant le début du travail.",
+  extensionsTitle: "Applications et compétences en plus",
+  extensionsHint: "Les applications et compétences ajoutées que cette entreprise peut utiliser.",
+  pausesHint: "Suspendez le nouveau travail d'un service ou d'une personne, et voyez les pauses passées.",
+  pausesActive: "En pause actuellement : {count}",
 };

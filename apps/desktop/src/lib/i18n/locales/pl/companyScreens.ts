@@ -7,4 +7,13 @@ export default {
   hireLede: "Podaj imię i stanowisko. Wszystko możesz później zmienić.",
   moreChoices: "Więcej opcji",
   moreChoicesHint: "Szczebel, dział, przełożony i umiejętności. Możesz to zostawić bez zmian.",
+  otherWays: "Inne sposoby na start:",
+  noMission: "Brak misji. Napisz, do czego służy ta firma, żeby pracownicy o tym wiedzieli.",
+  hireFirstBody: "Najpierw kogoś zatrudnij. Potem możesz zlecić mu pracę.",
+  handbookHint: "Zasady dla wszystkich pracowników, spisane raz.",
+  planFirstHint: "Poproś o plan, zanim praca się zacznie.",
+  extensionsTitle: "Dodatkowe aplikacje i umiejętności",
+  extensionsHint: "Z jakich dodanych aplikacji i umiejętności ta firma może korzystać.",
+  pausesHint: "Wstrzymaj nową pracę w dziale lub u jednej osoby i zobacz wcześniejsze pauzy.",
+  pausesActive: "Teraz wstrzymane: {count}",
 };

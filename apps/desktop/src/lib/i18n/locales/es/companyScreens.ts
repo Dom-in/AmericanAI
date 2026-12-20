@@ -7,4 +7,13 @@ export default {
   hireLede: "Ponle un nombre y un puesto. Podrás cambiarlo todo después.",
   moreChoices: "Más opciones",
   moreChoicesHint: "Nivel, departamento, responsable y habilidades. Puedes dejarlo como está.",
+  otherWays: "Otras formas de empezar:",
+  noMission: "Aún sin misión. Di para qué sirve esta empresa, así sus empleados lo sabrán.",
+  hireFirstBody: "Primero contrata a alguien. Después podrás darle trabajo.",
+  handbookHint: "Reglas para todos los empleados, escritas una sola vez.",
+  planFirstHint: "Pide ver un plan antes de empezar a trabajar.",
+  extensionsTitle: "Aplicaciones y habilidades adicionales",
+  extensionsHint: "Qué aplicaciones y habilidades añadidas puede usar esta empresa.",
+  pausesHint: "Detén el trabajo nuevo de un departamento o una persona y mira las pausas anteriores.",
+  pausesActive: "En pausa ahora: {count}",
 };

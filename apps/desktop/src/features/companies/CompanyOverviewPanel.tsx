@@ -1,11 +1,13 @@
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
-import { CompanyPausePanel, CompanyPausedMark } from "@/features/pauses/CompanyPausePanel";
+import { CompanyPausedMark } from "@/features/pauses/CompanyPausePanel";
+import { CompanyPauseButton, CompanyPauseSection } from "@/features/pauses/CompanyPauseSection";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ListChecks, Pencil, ShieldCheck, Users } from "lucide-react";
+import { Pencil, Users } from "lucide-react";
 import { Link } from "react-router";
-import { RunRow } from "@/components/work";
-import { Button, EmptyState, ErrorState, Metric, Panel, Skeleton } from "@/components/ui";
+import { Disclosure } from "@/components/Disclosure";
+import { Avatar, RunRow } from "@/components/work";
+import { Button, EmptyState, ErrorState, Panel, Skeleton, StatTile } from "@/components/ui";
 import { api, type Company } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatInt, formatUsd } from "@/lib/format";
@@ -16,6 +18,10 @@ import { BossProposalsPanel } from "./BossProposalsPanel";
 import { HandbookPanel } from "./HandbookPanel";
 import { TaskBriefRow } from "./TaskBriefRow";
 
+/**
+ * One company. What is happening and what waits for the owner stay in view; set-up most people
+ * touch once or never is closed below it.
+ */
 export function CompanyOverviewPanel({ company, onEdit }: { company: Company; onEdit: () => void }) {
   const overview = useCompanyOverview(company.id);
   const client = useQueryClient();
@@ -26,36 +32,36 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
   });
   const o = overview.data;
   const counts = o?.task_stats.counts;
+  // Work that outlived its last employee still needs the owner, so it keeps the figures in view.
+  const nobodyYet = o !== undefined && o.stats.headcount === 0 && o.pending_approvals + o.reviewing_tasks.length + o.blocked_tasks.length + o.working.length + o.waiting_runs.length === 0;
 
   return (
     <div className="company-overview">
-      <section className="panel">
-        <header className="panel-head">
-          <h2>{company.name}</h2>
-          <div className="panel-actions">
-            <CompanyPausedMark company={company} />
-            <Button size="sm" icon={Pencil} onClick={onEdit}>
-              {tt("common.edit")}
-            </Button>
+      <section className="company-hero">
+        <Avatar name={company.name} size="lg" square />
+        <div className="company-hero-text">
+          <h2 className="truncate">{company.name}</h2>
+          {company.mission ? <p className="selectable">{company.mission}</p> : <p>{tt("companyScreens.noMission")}</p>}
+          {company.description && <p className="selectable">{company.description}</p>}
+          <div className="company-rules muted">
+            <span>{tt(`companies.policy.${company.policy.approval_policy}`)}</span>
+            <span>{company.monthly_budget_usd != null ? `${tt("companies.monthlyBudget")}: ${formatUsd(company.monthly_budget_usd)}` : tt("companies.noBudget")}</span>
           </div>
-        </header>
-        <div className="panel-body">
-          <dl className="dl">
-            <dt>{tt("companies.mission")}</dt>
-            <dd className="selectable">{company.mission || <span className="muted">{tt("companies.notSet")}</span>}</dd>
-            {company.description && (
-              <>
-                <dt>{tt("companies.descriptionLabel")}</dt>
-                <dd className="selectable">{company.description}</dd>
-              </>
-            )}
-            <dt>{tt("companies.monthlyBudget")}</dt>
-            <dd>{company.monthly_budget_usd != null ? formatUsd(company.monthly_budget_usd) : <span className="muted">{tt("companies.noBudget")}</span>}</dd>
-            <dt>{tt("companies.approvals")}</dt>
-            <dd>{tt(`companies.policy.${company.policy.approval_policy}`)}</dd>
-          </dl>
+        </div>
+        <div className="company-hero-actions">
+          <CompanyPausedMark company={company} />
+          <Button icon={Pencil} onClick={onEdit}>
+            {tt("common.edit")}
+          </Button>
+          <CompanyPauseButton company={company} />
+          <Link to="/employees" className="btn btn-secondary">
+            <Users size={14} aria-hidden />
+            <span>{tt("org.employees")}</span>
+          </Link>
         </div>
       </section>
+
+      <BossProposalsPanel companyId={company.id} />
 
       {overview.error && <ErrorState error={overview.error} title={tt("companies.overviewFailed")} onRetry={() => void overview.refetch()} />}
       {overview.isPending && (
@@ -63,43 +69,61 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
           <Skeleton />
         </div>
       )}
-      {o && counts && (
+      {o && counts && nobodyYet && (
+        <div className="panel">
+          <EmptyState
+            icon={Users}
+            title={tt("org.nobodyYet")}
+            actions={
+              <Link to="/employees" className="btn btn-primary">
+                <span>{tt("org.hireFirst")}</span>
+              </Link>
+            }
+          >
+            <p>{tt("companyScreens.hireFirstBody")}</p>
+          </EmptyState>
+        </div>
+      )}
+      {o && counts && !nobodyYet && (
         <>
-          <div className="metric-strip" aria-label={tt("companies.atAGlance")}>
-            <Metric label={tt("companies.employees")} value={formatInt(o.stats.headcount)} note={`${tt("companies.nDepartments", { count: o.stats.departments })}${o.stats.retired > 0 ? ` · ${tt("companies.nRetired", { count: o.stats.retired })}` : ""}`} />
-            <Metric label={tt("companies.workingNow")} value={formatInt(o.working.length)} note={o.waiting_runs.length > 0 ? tt("companies.nHeldUp", { count: o.waiting_runs.length }) : tt("companies.runsInMotion")} tone={o.working.length > 0 ? "accent" : undefined} />
-            <Metric
-              label={tt("companies.openTasks")}
-              value={formatInt(counts.remaining)}
-              note={[tt("companies.nCompleted", { count: counts.completed }), counts.blocked > 0 && tt("companies.nBlocked", { count: counts.blocked }), counts.overdue > 0 && tt("companies.nOverdue", { count: counts.overdue })].filter(Boolean).join(" · ")}
-            />
-            <Metric
+          <div className="stat-grid" role="group" aria-label={tt("companies.atAGlance")}>
+            <StatTile
+              to="/reviews"
               label={tt("companies.waitingForYou")}
               value={formatInt(o.pending_approvals + o.reviewing_tasks.length)}
               note={`${tt("companies.nApprovals", { count: o.pending_approvals })} · ${tt("companies.nReviews", { count: o.reviewing_tasks.length })}`}
               tone={o.pending_approvals + o.reviewing_tasks.length > 0 ? "warn" : undefined}
             />
+            <StatTile
+              to="/agents"
+              label={tt("companies.workingNow")}
+              value={formatInt(o.working.length)}
+              note={o.waiting_runs.length > 0 ? tt("companies.nHeldUp", { count: o.waiting_runs.length }) : undefined}
+              tone={o.working.length > 0 ? "accent" : undefined}
+            />
+            <StatTile
+              to="/tasks"
+              label={tt("companies.openTasks")}
+              value={formatInt(counts.remaining)}
+              note={[tt("companies.nCompleted", { count: counts.completed }), counts.blocked > 0 && tt("companies.nBlocked", { count: counts.blocked }), counts.overdue > 0 && tt("companies.nOverdue", { count: counts.overdue })].filter(Boolean).join(" · ")}
+            />
+            <StatTile
+              to="/employees"
+              label={tt("companies.employees")}
+              value={formatInt(o.stats.headcount)}
+              note={`${tt("companies.nDepartments", { count: o.stats.departments })}${o.stats.retired > 0 ? ` · ${tt("companies.nRetired", { count: o.stats.retired })}` : ""}`}
+            />
           </div>
 
-          <div className="quick-links">
-            <Link to="/employees" className="btn btn-secondary">
-              <Users size={14} aria-hidden />
-              <span>{tt("companies.organisation")}</span>
-            </Link>
-            <Link to="/tasks" className="btn btn-secondary">
-              <ListChecks size={14} aria-hidden />
-              <span>{tt("companies.tasks")}</span>
-            </Link>
-            <Link to="/board" className="btn btn-secondary">
-              <span>{tt("companies.taskBoard")}</span>
-            </Link>
-            {o.pending_approvals + o.reviewing_tasks.length > 0 && (
-              <Link to="/reviews" className="btn btn-secondary">
-                <ShieldCheck size={14} aria-hidden />
-                <span>{tt("companies.reviewsAndApprovals")}</span>
-              </Link>
-            )}
-          </div>
+          {(o.blocked_tasks.length > 0 || o.reviewing_tasks.length > 0) && (
+            <Panel title={tt("companies.needsAttention")} flush>
+              <ul className="link-list">
+                {[...o.reviewing_tasks, ...o.blocked_tasks].map((t) => (
+                  <TaskBriefRow key={t.id} task={t} />
+                ))}
+              </ul>
+            </Panel>
+          )}
 
           <Panel title={tt("companies.workingNow")} flush>
             {o.working.length + o.waiting_runs.length === 0 ? (
@@ -114,29 +138,19 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
               </ul>
             )}
           </Panel>
-
-          <ExtensionGrantsPanel companyId={company.id} name={company.name} />
-
-          {(o.blocked_tasks.length > 0 || o.reviewing_tasks.length > 0) && (
-            <Panel title={tt("companies.needsAttention")} flush>
-              <ul className="link-list">
-                {[...o.reviewing_tasks, ...o.blocked_tasks].map((t) => (
-                  <TaskBriefRow key={t.id} task={t} />
-                ))}
-              </ul>
-            </Panel>
-          )}
         </>
       )}
 
-      <HandbookPanel company={company} />
-
-      <BossProposalsPanel companyId={company.id} />
-      <CompanyPausePanel company={company} />
-
-      <Panel title={tt("planFirst.title")}>
+      <Disclosure title={tt("handbook.title")} summary={tt("companyScreens.handbookHint")}>
+        <HandbookPanel company={company} />
+      </Disclosure>
+      <Disclosure title={tt("planFirst.title")} summary={tt("companyScreens.planFirstHint")}>
         <PlanFirstSetting scope={{ scope: "company", id: company.id }} />
-      </Panel>
+      </Disclosure>
+      <Disclosure title={tt("companyScreens.extensionsTitle")} summary={tt("companyScreens.extensionsHint")}>
+        <ExtensionGrantsPanel companyId={company.id} name={company.name} />
+      </Disclosure>
+      <CompanyPauseSection company={company} />
     </div>
   );
 }

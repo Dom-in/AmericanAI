@@ -7,4 +7,13 @@ export default {
   hireLede: "Ange ett namn och ett jobb. Du kan ändra allt senare.",
   moreChoices: "Fler val",
   moreChoicesHint: "Nivå, avdelning, chef och färdigheter. Du kan lämna det som det är.",
+  otherWays: "Andra sätt att börja:",
+  noMission: "Inget uppdrag än. Skriv vad företaget är till för, så att medarbetarna vet.",
+  hireFirstBody: "Anställ någon först. Sedan kan du ge dem arbete.",
+  handbookHint: "Regler för alla medarbetare, skrivna en gång.",
+  planFirstHint: "Be att få se en plan innan arbetet börjar.",
+  extensionsTitle: "Extra appar och färdigheter",
+  extensionsHint: "Vilka tillagda appar och färdigheter företaget får använda.",
+  pausesHint: "Stoppa nytt arbete för en avdelning eller person och se tidigare pauser.",
+  pausesActive: "Pausat just nu: {count}",
 };
