@@ -61,6 +61,7 @@ pub mod project_setup;
 pub mod repo_sync;
 pub mod rewind;
 pub mod router;
+pub mod run_status;
 pub mod runs;
 pub mod simple_start;
 pub mod skill_market;

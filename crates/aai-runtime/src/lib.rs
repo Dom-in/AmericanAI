@@ -23,13 +23,13 @@ mod tools;
 
 pub use context::{ContextBudget, build_request, trailing_progress};
 pub use engine::{
-    DeliveredNote, Engine, EngineConfig, LoopGuardConfig, LoopGuardState, REWOUND_STATUS, RewindTo,
-    RunControl, RunReport, StartRun, owner_note_text, rewind_notice,
+    CALL_CANCELLED, DeliveredNote, Engine, EngineConfig, LoopGuardConfig, LoopGuardState,
+    REWOUND_STATUS, RewindTo, RunControl, RunReport, StartRun, owner_note_text, rewind_notice,
 };
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 pub use shaper::{NoShaping, RequestShaper};
-pub use state::{AgentIdentity, AwaitedApproval, ProgressNotes, Run, RunState};
+pub use state::{AgentIdentity, AwaitedApproval, ProgressNotes, Run, RunState, StopCause};
 pub use status::AgentStatus;
 pub use store::{
     ArchivedMessage, ExecutionStatus, MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote,
