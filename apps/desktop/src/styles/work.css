@@ -1039,6 +1039,96 @@ a.btn {
   margin: 0;
 }
 
+/* ---- Review inbox: list beside the selected item ------------------------------ */
+
+.inbox-head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.inbox-split {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s5);
+}
+.inbox-list-pane {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+.inbox-list-pane p {
+  margin: 0;
+  font-size: var(--t-12);
+}
+.inbox-list {
+  display: grid;
+  margin: 0;
+  padding: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  list-style: none;
+}
+.inbox-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+}
+@media (hover: hover) and (pointer: fine) {
+  .inbox-row:hover {
+    background: var(--bg-hover);
+  }
+}
+.inbox-row.is-selected {
+  background: var(--bg-selected);
+}
+.inbox-row-icon {
+  color: var(--text-muted);
+}
+.inbox-row-text {
+  display: grid;
+  gap: var(--s0);
+  min-width: 0;
+}
+.inbox-row-title {
+  font-weight: 600;
+}
+.inbox-row-meta {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.inbox-row-end {
+  display: grid;
+  justify-items: end;
+  gap: var(--s1);
+}
+.inbox-detail {
+  min-width: 0;
+}
+.inbox-detail .approval-card,
+.inbox-detail .review-card {
+  max-width: none;
+}
+@media (max-width: 900px) {
+  .inbox-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox-list-pane {
+    position: static;
+  }
+}
+
 /* ---- Home briefing and notifications ------------------------------------------ */
 
 
