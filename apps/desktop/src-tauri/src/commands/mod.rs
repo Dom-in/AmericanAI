@@ -21,6 +21,7 @@ pub mod extensions;
 pub mod handbook;
 pub mod learning;
 pub mod lifecycle;
+pub mod merged_done;
 pub mod models;
 pub mod notifications;
 pub mod planning;

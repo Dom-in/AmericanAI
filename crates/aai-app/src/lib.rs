@@ -26,6 +26,7 @@ pub mod handbook;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
+pub mod merged_done;
 pub mod model_probe;
 pub mod models;
 mod planner_adapters;

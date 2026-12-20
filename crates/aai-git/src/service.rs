@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 mod events;
+mod merge_state;
 mod sync_ops;
 
 pub use events::PullRequestOpened;
