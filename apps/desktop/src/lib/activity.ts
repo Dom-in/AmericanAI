@@ -1,5 +1,6 @@
 /** The Activity screen's model: references inside events, names, time ranges and grouping by task. */
 import type { AppEvent } from "./api";
+import { formatDate, formatRelativeDay } from "@/lib/i18n";
 
 export interface EmployeeName {
   name: string;
@@ -148,9 +149,8 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((start(now) - start(d)) / 86_400_000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  if (diff === 0 || diff === 1) return formatRelativeDay(diff);
+  return formatDate(d, { weekday: "long", month: "long", day: "numeric", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
 
 /** Who and what an event is about, in names. Unknown ids read as removed. */

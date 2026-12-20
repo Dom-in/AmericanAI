@@ -1,7 +1,7 @@
 /** Reports presentation: kinds, periods and how each recorded value is shown. No JSX. */
 import type { Cell, RangePreset, ReportKind } from "./api-reports";
 import { UNKNOWN, formatDateTime, formatInt, formatUsd, humanize } from "./format";
-import { t, localizeTable, localizeFields } from "@/lib/i18n";
+import { t, formatNumber, localizeTable, localizeFields } from "@/lib/i18n";
 
 export const REPORT_KIND: Record<ReportKind, { label: string; description: string }> = {
   cost: { label: "Cost", description: "AI requests, tokens and cost by account and model, and spend against the monthly limits you set." },
@@ -41,11 +41,11 @@ export function formatCell(cell: Cell): string {
     case "int":
       return formatInt(cell.v);
     case "number":
-      return Number.isInteger(cell.v) ? formatInt(cell.v) : cell.v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return Number.isInteger(cell.v) ? formatInt(cell.v) : formatNumber(cell.v, { maximumFractionDigits: 2 });
     case "money":
       return formatUsd(cell.v);
     case "percent":
-      return `${(cell.v * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+      return `${formatNumber(cell.v * 100, { maximumFractionDigits: 1 })}%`;
     case "duration":
       return formatSeconds(cell.v);
     case "bool":
