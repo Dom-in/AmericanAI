@@ -18,32 +18,77 @@ const MARKERS: &[&str] = &[
 /// Commands that work with nobody signed in, by name, with the reason.
 const ALLOWED: &[(&str, &str)] = &[
     // Signing in itself: these are what the lock screen calls.
-    ("session_state", "the lock screen asks whether to show itself"),
+    (
+        "session_state",
+        "the lock screen asks whether to show itself",
+    ),
     ("session_unlock", "signs in"),
     ("session_recover", "signs in with a recovery code"),
     ("session_lock", "locking must always work"),
-    ("session_reauthenticate", "checks the passphrase of the session it renews"),
+    (
+        "session_reauthenticate",
+        "checks the passphrase of the session it renews",
+    ),
     ("lock_enable", "checks the passphrase it is given"),
     ("lock_disable", "checks the passphrase it is given"),
     // Stopping must always work, and the stop's state must always show.
-    ("emergency_stop_get", "the stop button shows on every screen"),
-    ("chat_cancel", "stops a reply in progress; stopping must always work"),
-    ("ownerlink_pause", "pauses phone approvals; stopping must always work"),
+    (
+        "emergency_stop_get",
+        "the stop button shows on every screen",
+    ),
+    (
+        "chat_cancel",
+        "stops a reply in progress; stopping must always work",
+    ),
+    (
+        "ownerlink_pause",
+        "pauses phone approvals; stopping must always work",
+    ),
     // Start-up and the window, before anyone can sign in.
     ("startup_ready", "the window reports it has drawn"),
     ("safe_mode_active", "the start screen asks before sign-in"),
-    ("safe_mode_leave", "chosen on the safe-mode screen, before sign-in"),
-    ("lifecycle_status", "the tray and close dialog, also while locked"),
-    ("lifecycle_texts_set", "tray menu wording in the UI language"),
-    ("notify_focus", "the screen now open, for toasts; reads nothing"),
-    ("system_info", "version and data-folder sizes for the About box and error reports"),
-    ("update_status", "the update banner, also on the lock screen"),
-    ("update_check", "asks the update server; installing needs settings.change"),
-    ("update_download", "downloads only; installing needs settings.change"),
+    (
+        "safe_mode_leave",
+        "chosen on the safe-mode screen, before sign-in",
+    ),
+    (
+        "lifecycle_status",
+        "the tray and close dialog, also while locked",
+    ),
+    (
+        "lifecycle_texts_set",
+        "tray menu wording in the UI language",
+    ),
+    (
+        "notify_focus",
+        "the screen now open, for toasts; reads nothing",
+    ),
+    (
+        "system_info",
+        "version and data-folder sizes for the About box and error reports",
+    ),
+    (
+        "update_status",
+        "the update banner, also on the lock screen",
+    ),
+    (
+        "update_check",
+        "asks the update server; installing needs settings.change",
+    ),
+    (
+        "update_download",
+        "downloads only; installing needs settings.change",
+    ),
     // Fixed catalogues built into the app; no stored data.
     ("provider_catalog", "the provider list built into the app"),
-    ("company_templates", "the company templates built into the app"),
-    ("company_template", "one company template built into the app"),
+    (
+        "company_templates",
+        "the company templates built into the app",
+    ),
+    (
+        "company_template",
+        "one company template built into the app",
+    ),
     // Being fixed in #128; remove these two when it merges.
     ("assistant_staff_proposals", "#128 adds the company check"),
     ("job_hire_proposals_list", "#128 adds the company check"),

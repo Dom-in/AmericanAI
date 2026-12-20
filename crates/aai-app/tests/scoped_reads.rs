@@ -270,7 +270,10 @@ async fn notifications_show_and_mark_only_the_users_companies() {
         .await
         .unwrap();
     assert_eq!(w.core.notifications_unread_for(&mia).await.unwrap(), 0);
-    assert_eq!(w.core.notifications_mark_all_read_for(&mia).await.unwrap(), 0);
+    assert_eq!(
+        w.core.notifications_mark_all_read_for(&mia).await.unwrap(),
+        0
+    );
     // Nothing of Farm's or the app's was marked on Mia's behalf.
     assert_eq!(w.core.notifications_unread_for(&w.owner).await.unwrap(), 2);
     assert_eq!(
