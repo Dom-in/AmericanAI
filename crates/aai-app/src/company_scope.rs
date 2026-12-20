@@ -212,7 +212,8 @@ impl AppCore {
                     .list_tasks(&aai_tasks::TaskFilter::company(*id))
                     .await?;
                 let with = |s: TaskStatus| tasks.iter().filter(|t| t.status == s).count();
-                counts.reviewing_tasks += with(TaskStatus::Reviewing);
+                let accepted = self.accepted_awaiting_merge(Some(*id)).await?.len();
+                counts.reviewing_tasks += with(TaskStatus::Reviewing).saturating_sub(accepted);
                 counts.blocked_tasks += with(TaskStatus::Blocked);
             }
         }

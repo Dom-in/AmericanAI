@@ -26,6 +26,7 @@ pub mod graph;
 pub mod history;
 pub mod ids;
 pub mod links;
+pub mod merge_gate;
 pub mod milestone;
 pub mod model;
 pub mod overlap;
@@ -45,6 +46,10 @@ pub use graph::{BrokenChain, CriticalPath, DependencyGraph, GraphError, GraphNod
 pub use history::{ActualTime, AttributedHistoryEntry, StatusHistoryEntry, TimeInStatus};
 pub use ids::{CustomStatusId, LinkId, MilestoneId, SavedViewId};
 pub use links::{DependencyOverride, LinkKind, NewLink, TaskLink};
+pub use merge_gate::{
+    MergeCompletion, MergeFollowUp, MergeWait, TaskPrState, TaskPullRequest,
+    unmerged as unmerged_pull_requests,
+};
 pub use milestone::{
     Milestone, MilestoneProgress, MilestoneStatus, Roadmap, RoadmapMilestone, RoadmapPhase,
     RoadmapTask, RoadmapUnscheduled,

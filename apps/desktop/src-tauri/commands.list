@@ -115,6 +115,12 @@ company_goal_link
 # guided start
 simple_start_models
 simple_start_begin
+# done waits for the merge
+task_merge_status
+task_merge_check
+merge_waits
+project_merge_rule
+project_merge_rule_set
 learning_set_enabled
 automation_templates
 automations_list
