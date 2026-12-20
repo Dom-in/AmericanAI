@@ -317,7 +317,7 @@ async fn nobody_has_it_by_default_and_it_is_added_to_one_employee_or_a_company()
 }
 
 #[tokio::test]
-async fn an_admin_of_one_company_sees_and_changes_only_that_company() {
+async fn a_manager_of_one_company_sees_only_that_company() {
     let w = world().await;
     w.download().await;
     let other = w
@@ -336,7 +336,8 @@ async fn an_admin_of_one_company_sees_and_changes_only_that_company() {
             &w.owner,
             NewUser {
                 display_name: "Max".into(),
-                role: Role::Admin,
+                // Admins always cover every company.
+                role: Role::Manager,
                 scope: CompanyScope::only([w.company]),
                 credential: NewCredential::password(password),
             },
