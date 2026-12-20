@@ -4,7 +4,7 @@
 
 mod chat_world;
 
-use aai_app::team_chat::{ChatPresence, MessageDelivery, ReplyPath, ReplyState};
+use aai_app::team_chat::{ChatPresence, ChatQuote, MessageDelivery, ReplyPath, ReplyState};
 use aai_budget::{Limit, Period, Scope};
 use aai_comms::{NewMessage, NotificationFilter, NotificationKind, Page, Participant};
 use aai_core::{ApprovalPolicy, CoreError};
@@ -90,6 +90,30 @@ async fn an_idle_employee_answers_messages_sent_together_with_exactly_one_run() 
             assert!(!kept.contains("all is well"), "{kept}");
         }
     }
+}
+
+#[tokio::test]
+async fn an_answer_to_a_quoted_passage_is_answered_too() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    w.mock
+        .push(MockStep::Text("We ship on Friday.".into()))
+        .push(MockStep::Text("At nine.".into()));
+    w.say(ada, "When do we ship?").await;
+    let page = w.until(ada, |p| p.messages.len() == 2).await;
+    let quote = ChatQuote {
+        message_id: page.messages[1].id,
+        text: "on Friday".into(),
+    };
+    let reply = w
+        .core
+        .team_chat_reply(&w.owner, ada, "At what time?", &quote)
+        .await
+        .unwrap();
+    let page = w.until(ada, |p| p.messages.len() == 4).await;
+    assert_eq!(page.messages[3].body, "At nine.");
+    assert_eq!(delivery(&page, &reply).0, MessageDelivery::Read);
+    assert!(w.model_saw("> on Friday") && w.model_saw("At what time?"));
 }
 
 #[tokio::test]

@@ -437,7 +437,7 @@ impl AppCore {
             )
             .await?;
         let message = self.comms.post(new).await?;
-        self.chat_enqueue(actor, &to, message.id).await?;
+        self.chat_enqueue(actor, to, message.id).await?;
         Ok(message)
     }
 
