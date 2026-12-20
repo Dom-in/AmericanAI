@@ -11,6 +11,7 @@ import { useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
 import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
+import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { pendingPlan } from "@/features/plan-first/logic";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
@@ -262,6 +263,8 @@ function TaskBody({ view }: { view: TaskView }) {
       <TaskApprovals task={task} pending={pendingApprovals} />
 
       <Dependencies view={view} disabled={!open} />
+
+      <TaskNotes taskId={task.id} open={open && task.assignee !== null} working={view.executing} />
 
       <Panel title={tt("tasks.runs")} flush>
         {view.runs.length === 0 ? (

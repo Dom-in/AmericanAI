@@ -392,6 +392,10 @@ undo_set_kept
 run_rewind_preview
 run_rewind
 run_rewinds
+# owner notes to a running employee
+note_send
+run_notes
+task_notes
 # bundle
 bundle_export
 bundle_preview

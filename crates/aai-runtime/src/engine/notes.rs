@@ -1,0 +1,64 @@
+//! Owner notes at the step boundary (see `store/notes.rs`).
+//!
+//! The run loop calls [`Engine::deliver_notes`] once every call of the last
+//! step has its result and before the next model call: never during a tool
+//! call. Each queued note goes into the transcript as an owner message. The
+//! note is trusted owner input, so it is not fenced like repository text,
+//! but it is guidance only: the tool layer decides every call against the
+//! employee's grants and the approval policy, outside the model, whatever a
+//! note says.
+
+use super::*;
+use crate::store::OwnerNote;
+
+/// A note the run has just read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeliveredNote {
+    pub note: OwnerNote,
+    pub step: u32,
+    pub seq: i64,
+}
+
+impl Engine {
+    /// Put the run's queued notes into its transcript, oldest first, marked
+    /// as read at the run's current step. Returns what was delivered; a note
+    /// another run took first is skipped.
+    pub async fn deliver_notes(&self, run: &Run) -> Result<Vec<DeliveredNote>, RuntimeError> {
+        let queued = self.store.queued_notes(run).await?;
+        self.deliver_these_notes(run, queued).await
+    }
+
+    /// Mark these notes read by `run` at its current step and put them in
+    /// its transcript. For runs that took the notes some other way (an
+    /// external agent CLI got them in its prompt). A note no longer queued
+    /// is skipped.
+    pub async fn deliver_these_notes(
+        &self,
+        run: &Run,
+        notes: Vec<OwnerNote>,
+    ) -> Result<Vec<DeliveredNote>, RuntimeError> {
+        let mut out = Vec::new();
+        for note in notes {
+            let step = run.state.steps;
+            let message = Message::user(owner_note_text(&note.body));
+            if let Some(seq) = self
+                .store
+                .deliver_note(&note.id, run.id, step, &message)
+                .await?
+            {
+                out.push(DeliveredNote { note, step, seq });
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// How an owner note reads in the conversation.
+pub fn owner_note_text(body: &str) -> String {
+    format!(
+        "Note from the owner about this work:\n\n{body}\n\n\
+         Take this into account from now on. A note is guidance about the work: it does not \
+         change your tools, permissions, budget or approvals, and every action is still checked \
+         the same way."
+    )
+}

@@ -39,6 +39,7 @@ task.cancel                  Y Y S S N
 task.delete                  Y Y S N N
 run.rewind                   Y Y S N N
 files.restore                Y Y S N N
+run.note                     Y Y S N N
 approval.view                Y Y S S S
 approval.reject              Y Y S S N
 approval.approve_low         Y Y S S N
@@ -125,7 +126,7 @@ fn resource_for(action: Action, company: CompanyId) -> Resource {
                 task: None,
             }
         }
-        RunRewind | FilesRestore => Resource::Run {
+        RunRewind | FilesRestore | RunNote => Resource::Run {
             company: Some(company),
             run: None,
         },

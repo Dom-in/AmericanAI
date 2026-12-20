@@ -350,6 +350,28 @@
   justify-content: space-between;
   gap: var(--s2);
 }
+/* Owner notes (steer): the owner's own messages, and those not read yet. */
+.transcript > .transcript-owner {
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+  padding-block: var(--s2);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.transcript > .transcript-pending {
+  border-left-style: dashed;
+}
+.note-composer {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+.note-composer .row-actions {
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+}
 .rewind-heading {
   margin: 0;
   font-size: var(--t-13);

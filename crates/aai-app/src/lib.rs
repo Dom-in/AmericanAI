@@ -35,6 +35,7 @@ pub mod review_inbox;
 pub mod reviews;
 pub mod rewind;
 pub mod search;
+pub mod steer;
 pub mod team;
 mod undo_snapshots;
 pub mod views;

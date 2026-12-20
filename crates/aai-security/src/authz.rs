@@ -59,6 +59,8 @@ pub enum Action {
     RunRewind,
     /// Put files a run changed back as they were before it.
     FilesRestore,
+    /// Send a note to a run: guidance read at its next step. Never a grant.
+    RunNote,
     // Approval requests raised by AI employees.
     ApprovalView,
     ApprovalReject,
@@ -100,7 +102,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 44] = [
+    pub const ALL: [Action; 45] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
@@ -119,6 +121,7 @@ impl Action {
         Action::TaskDelete,
         Action::RunRewind,
         Action::FilesRestore,
+        Action::RunNote,
         Action::ApprovalView,
         Action::ApprovalReject,
         Action::ApproveLow,
