@@ -194,7 +194,7 @@ impl AuditLog {
             .fetch_all(&self.pool)
             .await?;
         rows.iter()
-            .map(|r| record_from_raw(raw_from_row(r)))
+            .map(|r| record_from_raw(raw_from_row(r)?))
             .collect()
     }
 }

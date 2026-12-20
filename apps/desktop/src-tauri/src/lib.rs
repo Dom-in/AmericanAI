@@ -70,6 +70,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     };
+    // After a restore, before anything can write an audit entry.
+    let restore_checked =
+        tauri::async_runtime::block_on(state::StartupAudit::after_restore(&starts, &core));
     tauri::async_runtime::block_on(recovery::apply_layout_reset(&starts, &core));
     if core.is_stopped() {
         tracing::warn!(
@@ -156,16 +159,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let owner = tauri::async_runtime::block_on(state::OwnerSession::start(&core));
     // The result is kept for the webview: a failed or incomplete trail is shown
     // as a banner. The check reads every entry, so the window does not wait for
-    // it, except after a restore: the first entry written then changes what the
-    // check finds, so it has to be over before anybody can act.
-    let after_restore = core.applied_restore().is_some() || starts.unaudited_restore().is_some();
-    let startup_audit = state::StartupAudit::spawn(core.clone());
-    if after_restore {
-        tauri::async_runtime::block_on(async {
-            startup_audit.finished().await;
-            recovery::audit_restore(&starts, &core).await;
-        });
-    }
+    // it, except after a restore (above).
+    let startup_audit = restore_checked.unwrap_or_else(|| state::StartupAudit::spawn(core.clone()));
 
     owner.attach(app.handle().clone());
     let presence = commands::presence::start(&core, owner.is_locked());

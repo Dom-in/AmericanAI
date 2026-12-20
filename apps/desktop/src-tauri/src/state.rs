@@ -34,23 +34,47 @@ pub struct AppState {
 
 /// The check of the whole audit trail made at every start. It reads every
 /// entry, so it runs beside the start; whoever asks for the result waits.
-pub struct StartupAudit(tokio::sync::watch::Receiver<bool>);
+pub struct StartupAudit {
+    core: AppCore,
+    done: tokio::sync::watch::Receiver<bool>,
+}
 
 impl StartupAudit {
     pub fn spawn(core: AppCore) -> Self {
-        let (done, finished) = tokio::sync::watch::channel(false);
+        let (tell, done) = tokio::sync::watch::channel(false);
+        let checked = core.clone();
         tauri::async_runtime::spawn(async move {
-            core.verify_audit_trail().await;
-            let _ = done.send(true);
+            checked.verify_audit_trail().await;
+            let _ = tell.send(true);
         });
-        Self(finished)
+        Self { core, done }
     }
 
-    /// Returns once the check has ended. If it died, returns too: the trail
-    /// then counts as not verified.
+    /// When a restore was just applied, check at once and wait for it; else
+    /// `None`. Call it directly after the database is opened: the first entry
+    /// written after a restore changes what the check finds.
+    pub async fn after_restore(
+        starts: &aai_app::recovery::starts::Starts,
+        core: &AppCore,
+    ) -> Option<Self> {
+        if core.applied_restore().is_none() && starts.unaudited_restore().is_none() {
+            return None;
+        }
+        core.verify_audit_trail_after_restore().await;
+        crate::recovery::audit_restore(starts, core).await;
+        let (_, done) = tokio::sync::watch::channel(true);
+        Some(Self {
+            core: core.clone(),
+            done,
+        })
+    }
+
+    /// Returns once the check has ended. If it died, returns too, and the
+    /// result says that the trail could not be verified.
     pub async fn finished(&self) {
-        if self.0.clone().wait_for(|done| *done).await.is_err() {
+        if self.done.clone().wait_for(|done| *done).await.is_err() {
             tracing::error!("the audit trail check at startup did not finish");
+            self.core.audit_check_died();
         }
     }
 }
@@ -622,13 +646,69 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_check_that_died_does_not_hold_up_the_window() {
-        let (done, finished) = tokio::sync::watch::channel(false);
-        let check = StartupAudit(finished);
+    async fn a_check_that_died_does_not_hold_up_the_window_and_is_shown() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        let (tell, done) = tokio::sync::watch::channel(false);
+        let check = StartupAudit {
+            core: core.clone(),
+            done,
+        };
         let waits = tokio::time::timeout(std::time::Duration::from_millis(50), check.finished());
         assert!(waits.await.is_err(), "still checking");
-        drop(done);
+        drop(tell);
         check.finished().await;
+        let shown = core.audit_integrity().unwrap();
+        assert!(shown.problems[0].contains("could not be verified"));
+    }
+
+    /// The order of `setup()` after a restore, with the app lock off.
+    #[tokio::test]
+    async fn a_restore_is_explained_and_leaves_no_tampering_alert() {
+        use aai_gateway::{MemorySecretStore, SecretStore};
+        let dir = std::env::temp_dir().join(format!("aai-restored-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let secrets: std::sync::Arc<dyn SecretStore> =
+            std::sync::Arc::new(MemorySecretStore::default());
+
+        let core = AppCore::open_with_secrets(&dir, secrets.clone())
+            .await
+            .unwrap();
+        let owner = OwnerSession::start(&core).await;
+        let actor = owner.current().await.unwrap().actor();
+        let backup = core.backup_create(&actor, None).await.unwrap();
+        let plan = core.restore_plan(&backup.path, None).await.unwrap();
+        core.restore_stage(&actor, &plan.confirmation_token, None, false)
+            .await
+            .unwrap();
+        core.db.close().await;
+        drop((owner, core));
+
+        for restored in [true, false] {
+            let starts = aai_app::recovery::starts::Starts::begin(&dir, false);
+            let core = AppCore::open_with_secrets(&dir, secrets.clone())
+                .await
+                .unwrap();
+            let check = StartupAudit::after_restore(&starts, &core).await;
+            assert_eq!(check.is_some(), restored);
+            let owner = OwnerSession::start(&core).await;
+            assert!(owner.current().await.is_ok());
+            if let Some(check) = check {
+                check.finished().await;
+                let shown = core.audit_integrity().unwrap();
+                assert!(
+                    shown
+                        .problems
+                        .iter()
+                        .any(|p| p.contains("was restored at this start")),
+                    "{shown:?}"
+                );
+            }
+            let later = core.verify_audit_trail().await;
+            assert!(later.problems.is_empty(), "{later:?}");
+            assert_eq!(later.report.unwrap().tamper_alerts, 0);
+            core.db.close().await;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test(flavor = "multi_thread")]
