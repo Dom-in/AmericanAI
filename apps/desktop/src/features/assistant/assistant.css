@@ -52,14 +52,21 @@
   font-size: var(--t-12);
 }
 
+/* A reply about an outcome sits on a soft tint of its tone instead of a coloured stripe. */
+.assistant-msg-ok,
+.assistant-msg-warn,
+.assistant-msg-danger {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-lg);
+}
 .assistant-msg-ok {
-  border-left-color: var(--ok);
+  background: var(--ok-soft);
 }
 .assistant-msg-warn {
-  border-left-color: var(--warn);
+  background: var(--warn-soft);
 }
 .assistant-msg-danger {
-  border-left-color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .assistant-card {

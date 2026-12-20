@@ -41,7 +41,7 @@ export function ConversationList({ conversations, loading, error, activeId, onNe
   });
 
   return (
-    <aside className="conv-list" aria-label={t("workspace.conversations")} data-route-focus="keep">
+    <nav className="conv-list" aria-label={t("workspace.conversations")} data-route-focus="keep">
       <div className="conv-list-head">
         <h2>{t("workspace.conversations")}</h2>
         <IconButton icon={MessageSquarePlus} label={t("workspace.newConversationShortcut")} onClick={onNew} />
@@ -73,7 +73,7 @@ export function ConversationList({ conversations, loading, error, activeId, onNe
         <p>{rich(t("workspace.deleteBody"), { title: <strong>{deleting?.title}</strong> })}</p>
         <p>{t("workspace.deleteUsageKept")}</p>
       </ConfirmDialog>
-    </aside>
+    </nav>
   );
 }
 

@@ -323,6 +323,7 @@
 /* ---- Workspace ------------------------------------------------------------ */
 
 .workspace {
+  --chat-w: 760px;
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr);
   height: 100%;
@@ -368,8 +369,7 @@
   }
 }
 .conv-item.is-active {
-  background: var(--bg-hover);
-  box-shadow: inset 2px 0 0 var(--accent-text);
+  background: var(--bg-selected);
 }
 .conv-title {
   font-weight: 500;
@@ -429,12 +429,13 @@
   min-height: 0;
   overflow-y: auto;
 }
+/* Chat-first: one centred column at a readable measure, with room between turns. */
 .thread-column {
-  max-width: 860px;
+  max-width: var(--chat-w);
   margin: 0 auto;
-  padding: var(--s5) var(--s6) var(--s8);
+  padding: var(--s8) var(--s6) var(--s10);
   display: grid;
-  gap: var(--s5);
+  gap: var(--s6);
 }
 .thread-start .empty {
   padding-left: 0;
@@ -481,32 +482,42 @@
   width: 24px;
   height: 24px;
 }
+/* The owner's turn: a soft bubble on the right, without its name repeated as a label. */
 .msg-user {
+  justify-self: end;
+  max-width: min(85%, 560px);
   padding: var(--s3) var(--s4);
-  border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  background: var(--bg-surface);
+  background: var(--bg-raised);
+}
+.msg-user .msg-head {
+  min-height: 0;
+  color: var(--text-muted);
 }
 .msg-user.is-pending {
   opacity: 0.7;
 }
-.msg-assistant {
-  padding-left: var(--s4);
-  border-left: 2px solid var(--border-strong);
-}
-.msg-assistant.is-streaming {
-  border-left-color: var(--accent-text);
+/* The reply reads as the page itself: no box, no stripe. */
+.msg-assistant.is-streaming .msg-author::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--s2);
+  border-radius: var(--r-full);
+  background: var(--accent-text);
+  vertical-align: middle;
 }
 .msg-plain {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: var(--t-14);
-  line-height: 22px;
+  line-height: 24px;
 }
 .msg-body {
   min-width: 0;
   font-size: var(--t-14);
-  line-height: 22px;
+  line-height: 24px;
 }
 .msg-facts {
   display: flex;
@@ -835,25 +846,27 @@
 .composer {
   flex: none;
   width: 100%;
-  max-width: 860px;
+  max-width: var(--chat-w);
   margin: 0 auto;
-  padding: 0 var(--s6) var(--s3);
+  padding: 0 var(--s6) var(--s4);
 }
+/* A roomy box that floats a little above the thread. */
 .composer-box {
   display: flex;
   align-items: flex-end;
   gap: var(--s2);
-  padding: var(--s2);
-  border: 1px solid var(--border-strong);
+  padding: var(--s3);
+  border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--bg-surface);
+  box-shadow: var(--shadow-2);
 }
 .composer-box:focus-within {
   border-color: var(--accent-text);
 }
 .composer-input {
   flex: 1;
-  min-height: 30px;
+  min-height: 52px;
   max-height: 220px;
   padding: 4px var(--s2);
   border: 0;

@@ -150,7 +150,7 @@ function AssistantSidebar({ status, delegations }: { status: ReturnType<typeof a
   const openWork = useMemo(() => sortDelegations(delegations.filter((d) => delegationLook(d).open)), [delegations]);
 
   return (
-    <aside className="conv-list" aria-label={t("assistant.conversations")}>
+    <nav className="conv-list" aria-label={t("assistant.conversations")}>
       <div className="conv-list-head">
         <h2>{t("assistant.conversations")}</h2>
       </div>
@@ -229,7 +229,7 @@ function AssistantSidebar({ status, delegations }: { status: ReturnType<typeof a
         </ul>
         <AssistantInbox companies={companies.map((c) => ({ id: c.id, name: c.name }))} />
       </div>
-    </aside>
+    </nav>
   );
 }
 
