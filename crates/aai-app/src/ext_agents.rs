@@ -10,11 +10,13 @@
 
 mod gate;
 mod service;
+mod sign_in;
 mod staffing;
 mod usage;
 mod work;
 
 pub use service::ExtAgents;
+pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
 pub(crate) use staffing::staffed_on;
 pub use usage::ObservedUsage;
@@ -34,6 +36,7 @@ use serde::Serialize;
 use serde_json::json;
 
 /// Types the command layer passes through.
+pub use aai_extagent::signin::{AccountState, Billing, SignInOptions, SignInVia};
 pub use aai_extagent::{ApprovalRecord as ExtApproval, ExternalAgentSpec as ExtAgentSpec};
 pub use aai_extagent::{StoredSpec as StoredExtAgent, presets as ext_presets};
 

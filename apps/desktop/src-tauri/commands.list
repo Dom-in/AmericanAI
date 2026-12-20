@@ -242,6 +242,13 @@ ext_agent_repos
 ext_agent_set_repo_trusted
 ext_agent_staffing
 ext_agent_set_staffing
+vendor_sign_ins
+vendor_sign_in
+vendor_sign_in_start
+vendor_sign_in_cancel
+vendor_sign_out
+vendor_set_default
+vendor_open_page
 # staffing
 staffing_get_chain
 staffing_save_chain
