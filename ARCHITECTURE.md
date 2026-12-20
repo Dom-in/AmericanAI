@@ -29,7 +29,7 @@ Status as of the working tree on 2026-12-18. Crates added in December 2026
 
 ## Crates
 
-All 47 workspace crates. The class decides what a crate may depend on (see
+All 48 workspace crates. The class decides what a crate may depend on (see
 [Dependency rule](#dependency-rule)). Status: **In the app** (the desktop app
 uses it), **uncommitted screen** (works in a build of the working tree),
 **Commands only** (app commands exist, no screen), **not connected** (its app
@@ -42,6 +42,7 @@ commands answer "not connected yet"), **Built, not wired** (has tests;
 | `aai-storage` | Foundation | SQLite pool (WAL, sqlx), embedded migrations, event log, settings | In the app | [STORAGE.md](docs/architecture/STORAGE.md) |
 | `aai-gateway` | Foundation | Provider-neutral model API, 45 provider kinds with per-provider profiles, accounts, OS key store, registry, usage, health | In the app | [MODEL_GATEWAY.md](docs/architecture/MODEL_GATEWAY.md) |
 | `aai-security` | Foundation | `Actor` and human checks, local users and roles, authorisation, hash-chained audit trail, standing approvals (grants) | In the app (approvals, audit); grants not wired | [SECURITY_MODEL.md](docs/architecture/SECURITY_MODEL.md) |
+| `aai-oauth` | Foundation | Browser sign-in building blocks: PKCE, state, a one-shot 127.0.0.1 return address, the system browser | Built, not wired | [lib.rs](crates/aai-oauth/src/lib.rs) |
 | `aai-tools` | Domain | Tool registry, permission and approval gatekeeper, workspace path check, file, shell, HTTP and toolchain tools | In the app (employee runs) | [docs/agents/TOOLS.md](docs/agents/TOOLS.md) |
 | `aai-router` | Domain | Account and model selection with explanations, retry, fallback chains, context fitting, stats, policies | In the app (chat and runs); fallback chains not wired | [ROUTER.md](docs/architecture/ROUTER.md) |
 | `aai-tasks` | Domain | Projects, tasks, dependency graph, evidence-gated completion, scheduler, board, milestones, history, time, pause, search | In the app | [TASKS.md](docs/architecture/TASKS.md) |
@@ -95,7 +96,7 @@ declares a small trait and a higher crate implements it.
 
 | Class | Crates | May depend on |
 |---|---|---|
-| Foundation | `aai-core`, `aai-storage`, `aai-gateway`, `aai-security` | Foundation crates only |
+| Foundation | `aai-core`, `aai-storage`, `aai-gateway`, `aai-security`, `aai-oauth` | Foundation crates only |
 | Domain | `aai-tools`, `aai-router`, `aai-tasks`, `aai-org`, `aai-memory`, `aai-comms`, `aai-git`, `aai-browser`, `aai-wintest`, `aai-mcp`, `aai-automation`, `aai-analytics`, `aai-backup`, `aai-planner`, `aai-bridge`; new: `aai-budget`, `aai-undo`, `aai-digest`, `aai-models`, `aai-staffing`, `aai-jobs`, `aai-notify`, `aai-ownerlink`, `aai-presence`, `aai-context` | Foundation |
 | Tool | `aai-runtime`, `aai-skills`; new: `aai-retools`, `aai-codeindex`, `aai-researchkit`, `aai-extagent` | Foundation and `aai-tools` |
 | Adapter | `aai-checkup`, `aai-bundle`, `aai-runreport`, `aai-reposync`, `aai-ciwatch`, `aai-projectkit` | Foundation, and the domain and tool crates they adapt. Never `aai-app`, a composition crate or another adapter |
