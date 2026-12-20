@@ -73,4 +73,5 @@ export default {
   "kind.tool_approval": "Chamada de ferramenta",
   "kind.work_review": "Trabalho a conferir",
   changedShort: "Alterado",
+  detailLabel: "Item selecionado",
 };

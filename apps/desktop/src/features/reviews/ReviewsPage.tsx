@@ -1,7 +1,9 @@
 import { ClipboardCheck, Inbox, ShieldQuestion } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Segmented, Skeleton, cx } from "@/components/ui";
+import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Segmented, Skeleton } from "@/components/ui";
 import { RiskMark } from "@/components/work";
+import { List, ListRow } from "@/components/ListRow";
+import { SplitView } from "@/components/SplitView";
 import type { InboxItem } from "@/lib/api-review-inbox";
 import { formatRelative, humanize } from "@/lib/format";
 import { useApprovalsDecided, useReviewInbox } from "@/lib/queries";
@@ -17,7 +19,7 @@ export function ReviewsPage() {
   const shown = useMemo(() => (tab === "decided" ? [] : filterInbox(items, tab)), [items, tab]);
   const [selected, setSelected] = useState<string | null>(null);
   const lastIndex = useRef(0);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
 
   // A decision removes the item: keep the same position, so the next one is selected.
@@ -32,13 +34,13 @@ export function ReviewsPage() {
     if (!item) return;
     setSelected(item.key);
     requestAnimationFrame(() => {
-      if (focus === "row") list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(item.key)}"]`)?.focus();
+      if (focus === "row") list.current?.querySelectorAll<HTMLElement>(".list-row-main")[shown.indexOf(item)]?.focus();
       else detail.current?.querySelector<HTMLElement>("[data-approval]")?.focus();
     });
   };
 
   // J/K (and the arrow keys) step through the list; Enter moves into the selected item.
-  const onListKey = (e: KeyboardEvent<HTMLUListElement>) => {
+  const onListKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
     if (key === "j" || key === "arrowdown") select(currentIndex + 1, "row");
@@ -93,29 +95,40 @@ export function ReviewsPage() {
           </div>
         ) : (
           shown.length > 0 && (
-            <div className="inbox-split">
-              <nav className="inbox-list-pane" aria-label={tt("reviewInbox.listLabel")}>
-                <ul ref={list} className="inbox-list" onKeyDown={onListKey} aria-keyshortcuts="J K ArrowDown ArrowUp Enter">
-                  {shown.map((item, i) => (
-                    <InboxRow key={item.key} item={item} selected={item === current} onSelect={() => select(i, "row")} />
-                  ))}
-                </ul>
-                <p className="faint key-legend">
-                  <Kbd>J</Kbd>
-                  <Kbd>K</Kbd> {tt("reviews.keyMove")} · <Kbd>Enter</Kbd> {tt("reviewInbox.keyOpen")}
-                  {approvals > 0 && (
-                    <>
-                      {" "}
-                      · <Kbd>Alt+A</Kbd> {tt("reviews.keyAllow")} · <Kbd>D</Kbd> {tt("reviews.keyDeny")}
-                    </>
-                  )}
-                </p>
-                {approvals > 0 && <p className="faint">{tt("reviewInbox.allowKeyWhy")}</p>}
-              </nav>
-              <div ref={detail} className="inbox-detail">
-                {current && <InboxEntry key={current.key} item={current} onStep={step} />}
-              </div>
-            </div>
+            <SplitView
+              className="inbox-split"
+              storageKey="reviews"
+              defaultWidth={340}
+              minWidth={260}
+              maxWidth={520}
+              listLabel={tt("reviewInbox.listLabel")}
+              detailLabel={tt("reviewInbox.detailLabel")}
+              list={
+                <div ref={list} className="inbox-list-pane" onKeyDown={onListKey} aria-keyshortcuts="J K ArrowDown ArrowUp Enter">
+                  <List label={tt("reviewInbox.listLabel")}>
+                    {shown.map((item, i) => (
+                      <InboxRow key={item.key} item={item} selected={item === current} onSelect={() => select(i, "row")} />
+                    ))}
+                  </List>
+                  <p className="faint key-legend">
+                    <Kbd>J</Kbd>
+                    <Kbd>K</Kbd> {tt("reviews.keyMove")} · <Kbd>Enter</Kbd> {tt("reviewInbox.keyOpen")}
+                    {approvals > 0 && (
+                      <>
+                        {" "}
+                        · <Kbd>Alt+A</Kbd> {tt("reviews.keyAllow")} · <Kbd>D</Kbd> {tt("reviews.keyDeny")}
+                      </>
+                    )}
+                  </p>
+                  {approvals > 0 && <p className="faint">{tt("reviewInbox.allowKeyWhy")}</p>}
+                </div>
+              }
+              detail={
+                <div ref={detail} className="inbox-detail">
+                  {current && <InboxEntry key={current.key} item={current} onStep={step} />}
+                </div>
+              }
+            />
           )
         )}
       </section>
@@ -127,22 +140,20 @@ export function ReviewsPage() {
 function InboxRow({ item, selected, onSelect }: { item: InboxItem; selected: boolean; onSelect: () => void }) {
   const Icon = item.kind === "tool_approval" ? ShieldQuestion : ClipboardCheck;
   return (
-    <li>
-      <button type="button" className={cx("inbox-row", selected && "is-selected")} aria-current={selected || undefined} tabIndex={selected ? 0 : -1} data-key={item.key} onClick={onSelect}>
-        <Icon size={15} aria-hidden className="inbox-row-icon" />
-        <span className="inbox-row-text">
-          <span className="inbox-row-title truncate">{item.title}</span>
-          <span className="inbox-row-meta">
-            {tt(`reviewInbox.kind.${item.kind}`)} · {formatRelative(item.since)}
-          </span>
-        </span>
+    <ListRow
+      leading={<Icon size={15} aria-hidden className="inbox-row-icon" />}
+      title={item.title}
+      meta={`${tt(`reviewInbox.kind.${item.kind}`)} · ${formatRelative(item.since)}`}
+      trailing={
         <span className="inbox-row-end">
           <RiskMark risk={item.risk.level} />
           {item.seen === "unseen" && <Badge tone="accent">{tt("reviewInbox.seen.unseen")}</Badge>}
           {item.seen === "changed_since_seen" && <Badge tone="warn">{tt("reviewInbox.changedShort")}</Badge>}
         </span>
-      </button>
-    </li>
+      }
+      selected={selected}
+      onSelect={onSelect}
+    />
   );
 }
 

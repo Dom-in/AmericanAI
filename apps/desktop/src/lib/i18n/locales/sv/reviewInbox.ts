@@ -73,4 +73,5 @@ export default {
   "kind.tool_approval": "Verktygsanrop",
   "kind.work_review": "Arbete att granska",
   changedShort: "Ändrad",
+  detailLabel: "Vald post",
 };

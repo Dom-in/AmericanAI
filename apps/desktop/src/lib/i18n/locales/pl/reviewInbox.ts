@@ -73,4 +73,5 @@ export default {
   "kind.tool_approval": "Wywołanie narzędzia",
   "kind.work_review": "Praca do sprawdzenia",
   changedShort: "Zmienione",
+  detailLabel: "Wybrana pozycja",
 };
