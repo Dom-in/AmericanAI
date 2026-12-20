@@ -121,7 +121,7 @@ describe("AccountDetails", () => {
 
   it("spells out the test cost", () => {
     expect(textOf(details(GROQ, account("g")))).toContain("This sends a small paid request");
-    expect(textOf(details(ANTHROPIC, work))).toContain("May or may not be billed by the provider");
+    expect(textOf(details(ANTHROPIC, work))).toContain("This AI service may or may not charge for it");
   });
 
   it("shows the cap, models with toggles and token limits", () => {

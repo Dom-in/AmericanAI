@@ -109,7 +109,7 @@ describe("warnings and billing", () => {
   it("spells out when a connection test costs money", () => {
     expect(testCostNote("billed")).toEqual({ text: "This sends a small paid request", costs: true });
     expect(testCostNote("not_billed")).toEqual({ text: "No charge (runs on this PC)", costs: false });
-    expect(testCostNote("unknown")).toEqual({ text: "May or may not be billed by the provider", costs: true });
+    expect(testCostNote("unknown")).toEqual({ text: "This AI service may or may not charge for it", costs: true });
     for (const b of ["billed", "not_billed", "unknown"] as const) expect(testCostNote(b).text.toLowerCase()).not.toContain("free");
     expect(testCostNote("unknown", "subscription", "Claude Code").text).toBe("This sends a 1-token request through Claude Code. It counts towards your plan's usage limits.");
   });
