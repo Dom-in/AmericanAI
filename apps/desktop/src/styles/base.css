@@ -44,12 +44,13 @@ ol {
   list-style: none;
 }
 
+/* Page titles are set in a serif: a calm, editorial voice over the sans interface. */
 h1 {
-  font-family: var(--font-display);
-  font-size: var(--t-20);
-  line-height: var(--lh-28);
-  font-weight: var(--w-strong);
-  letter-spacing: -0.005em;
+  font-family: var(--font-serif);
+  font-size: var(--t-28);
+  line-height: var(--lh-36);
+  font-weight: var(--w-medium);
+  letter-spacing: -0.01em;
 }
 
 h2 {
@@ -122,6 +123,15 @@ li .link-btn {
   :focus-visible {
     outline-color: Highlight;
   }
+}
+/* A heading that receives focus on a route change (skip link, routeFocus) is marked with an
+   underline in the accent, not a box around the title. */
+h1[tabindex="-1"]:focus-visible {
+  box-shadow: none;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 ::selection {

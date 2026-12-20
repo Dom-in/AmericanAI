@@ -1503,7 +1503,7 @@ export interface AppNotification {
 // ---- preferences and system (aai-app/src/preferences.rs; commands/system.rs)
 
 export type Theme = "dark" | "light" | "system";
-export const ACCENTS = ["cobalt", "teal", "green", "amber", "violet", "rose"] as const;
+export const ACCENTS = ["clay", "cobalt", "teal", "green", "amber", "violet", "rose"] as const;
 export type Accent = (typeof ACCENTS)[number];
 
 export interface Preferences {

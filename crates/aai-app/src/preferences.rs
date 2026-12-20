@@ -22,7 +22,9 @@ pub enum Theme {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Accent {
+    /// Warm terracotta, the default since 0.1.2.
     #[default]
+    Clay,
     Cobalt,
     Teal,
     Green,

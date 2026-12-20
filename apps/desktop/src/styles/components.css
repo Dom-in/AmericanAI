@@ -470,9 +470,9 @@
 .page {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--s6) var(--s8) var(--s12);
+  padding: var(--s8) var(--s10) var(--s12);
   display: grid;
-  gap: var(--s5);
+  gap: var(--s6);
   align-content: start;
 }
 .page-wide {
@@ -722,7 +722,7 @@
   max-height: calc(100vh - 96px);
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   background: var(--bg-surface);
   color: var(--text);
   box-shadow: var(--shadow-pop);

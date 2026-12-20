@@ -25,11 +25,15 @@
   --font-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  /* Page titles and large headings only. System serifs, nothing bundled: Sitka ships with
+     Windows 10 and 11 (Latin, Greek and Cyrillic), Georgia and Charter are the fallbacks. */
+  --font-serif: "Sitka Heading", "Sitka Text", Sitka, Georgia, Charter, "Iowan Old Style", serif;
   --t-12: 12px;
   --t-13: 13px;
   --t-14: 14px;
   --t-16: 16px;
   --t-20: 20px;
+  --t-24: 24px;
   --t-28: 28px;
   /* Line heights on the 4px grid (18px is the one half step, for dense two-line rows). */
   --lh-16: 16px;
@@ -37,6 +41,7 @@
   --lh-20: 20px;
   --lh-24: 24px;
   --lh-28: 28px;
+  --lh-32: 32px;
   --lh-36: 36px;
   /* Weights: body, controls, headings and labels; bold only for the brand and the STOP control. */
   --w-regular: 400;
@@ -52,10 +57,12 @@
   --h-lg: 36px;
 
   /* Shape */
-  --r-xs: 3px;
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
+  /* Soft corners: controls 8px, surfaces 12px, floating layers 16px. */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
   --r-full: 999px;
 
   /* Layout */
@@ -67,6 +74,9 @@
   --rail-w: 48px;
   --context-w: 240px;
   --content-max: 1280px;
+  /* Conversations: a centred column that reads like a page, and a roomy composer. */
+  --chat-column: 760px;
+  --composer-min-h: 96px;
 
   /* Motion */
   /* Hover is instant. Only position, size and state changes animate; nothing exceeds 240ms. */
@@ -109,75 +119,82 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-chrome: #0b0d10;
-  --bg-app: #101216;
-  --bg-surface: #161a1f;
-  --bg-raised: #1d2128;
-  --bg-hover: #232831;
-  --bg-sunken: #0c0e11;
-  --bg-input: #0c0e11;
-  --border: #2d333d;
-  --border-strong: #3a414d;
+  --bg-chrome: #1c1b19;
+  --bg-app: #22211e;
+  --bg-surface: #292825;
+  --bg-raised: #302e2b;
+  --bg-hover: #33312d;
+  --bg-sunken: #1a1917;
+  --bg-input: #1d1c1a;
+  --border: #37352f;
+  --border-strong: #4a4741;
   /* Edges of inputs, selects, switches: at least 3:1 against input and surface (WCAG 1.4.11). */
-  --border-input: #68717f;
-  --text: #e9ebef;
+  --border-input: #8a847a;
+  --text: #ece8e1;
   /* Three text tiers a visible step apart; faint still holds 4.5:1 on --bg-hover. */
-  --text-muted: #b3b9c4;
-  --text-faint: #878f9d;
-  --ok: #4cc38a;
-  --ok-soft: rgb(76 195 138 / 0.13);
-  --warn: #e5a93b;
-  --warn-soft: rgb(229 169 59 / 0.13);
-  --danger: #f2707a;
-  --danger-soft: rgb(229 72 77 / 0.14);
+  --text-muted: #c9c3b8;
+  --text-faint: #a59f94;
+  --ok: #5cc795;
+  --ok-soft: rgb(92 199 149 / 0.13);
+  --warn: #e3ae4a;
+  --warn-soft: rgb(227 174 74 / 0.13);
+  --danger: #f27b7b;
+  --danger-soft: rgb(242 123 123 / 0.13);
   /* "Working" and other information: a fixed blue, never the accent (an amber or rose accent
      would read as a warning or an error). */
-  --info: #6aa6ff;
-  --info-soft: rgb(106 166 255 / 0.13);
+  --info: #7cb0ff;
+  --info-soft: rgb(124 176 255 / 0.13);
   --danger-solid: #cc2f3a;
   --danger-solid-hover: #b62631;
   --on-danger: #ffffff;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.45);
-  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --scrim: rgb(4 6 9 / 0.62);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 248 235 / 0.05);
+  --scrim: rgb(12 11 10 / 0.6);
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg-chrome: #e8eaee;
-  --bg-app: #f2f3f5;
-  --bg-surface: #ffffff;
+  --bg-chrome: #f0ede5;
+  --bg-app: #f7f5f0;
+  --bg-surface: #fffdf9;
   /* Raised sits at or above the surface (it is told apart by its border), never darker. */
-  --bg-raised: #ffffff;
-  --bg-hover: #eceef2;
-  --bg-sunken: #e9ebef;
-  --bg-input: #ffffff;
-  --border: #d8dce2;
-  --border-strong: #b9c0ca;
-  --border-input: #7d8593;
-  --text: #15181d;
-  --text-muted: #3f4754;
-  --text-faint: #626a78;
-  --ok: #14703f;
+  --bg-raised: #fffefb;
+  --bg-hover: #eeeae1;
+  --bg-sunken: #e9e5dc;
+  --bg-input: #fffdf9;
+  --border: #e4dfd4;
+  --border-strong: #cdc6b8;
+  --border-input: #8a8377;
+  --text: #1f1d1a;
+  --text-muted: #45413a;
+  --text-faint: #6a645a;
+  --ok: #1b6e40;
   --ok-soft: rgb(20 112 63 / 0.1);
-  --warn: #835400;
+  --warn: #7f5300;
   --warn-soft: rgb(160 104 0 / 0.12);
-  --danger: #b3202c;
-  --danger-soft: rgb(204 47 58 / 0.09);
+  --danger: #b02a2a;
+  --danger-soft: rgb(176 42 42 / 0.08);
   --info: #1d5bc6;
   --info-soft: rgb(29 91 198 / 0.1);
   --danger-solid: #c42834;
   --danger-solid-hover: #a91f2a;
   --on-danger: #ffffff;
-  --shadow-1: 0 1px 2px rgb(20 24 32 / 0.08);
-  --shadow-2: 0 8px 24px rgb(20 24 32 / 0.14);
-  --shadow-pop: 0 12px 32px rgb(20 24 32 / 0.18), 0 0 0 1px rgb(20 24 32 / 0.06);
-  --scrim: rgb(20 24 32 / 0.38);
+  --shadow-1: 0 1px 2px rgb(40 32 20 / 0.06);
+  --shadow-2: 0 8px 24px rgb(40 32 20 / 0.12);
+  --shadow-pop: 0 12px 32px rgb(40 32 20 / 0.16), 0 0 0 1px rgb(40 32 20 / 0.06);
+  --scrim: rgb(40 34 26 / 0.32);
 }
 
-/* Accents: solid (fills, with --on-accent text), text (links and icons on surfaces), soft (tints). */
+/* Accents: solid (fills, with --on-accent text), text (links and icons on surfaces), soft (tints).
+   Clay, our own warm terracotta, is the default; the others stay as choices in Settings. */
 :root,
+[data-accent="clay"] {
+  --accent: #b85a35;
+  --accent-hover: #a14d2c;
+  --on-accent: #ffffff;
+  --accent-text: #eea283;
+}
 [data-accent="cobalt"] {
   --accent: #3466e8;
   --accent-hover: #2b58d2;
@@ -214,6 +231,7 @@
   --on-accent: #ffffff;
   --accent-text: #ff90b4;
 }
+[data-theme="light"][data-accent="clay"] { --accent: #a64a28; --accent-hover: #8f3f21; --accent-text: #9a4324; }
 [data-theme="light"][data-accent="cobalt"] { --accent: #2853d3; --accent-hover: #1f46bb; --accent-text: #1f48c2; }
 [data-theme="light"][data-accent="teal"] { --accent: #0b6a71; --accent-hover: #095a60; --accent-text: #0a5f66; }
 [data-theme="light"][data-accent="green"] { --accent: #186c3f; --accent-hover: #135a34; --accent-text: #16623a; }
