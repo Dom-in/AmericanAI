@@ -14,6 +14,8 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod checkup;
+mod company_scope;
+mod company_writes;
 mod context_shaping;
 pub mod conversations;
 pub mod extensions;
@@ -36,6 +38,7 @@ mod restore;
 pub mod review_inbox;
 pub mod reviews;
 pub mod rewind;
+mod run_access;
 pub mod search;
 pub mod steer;
 pub mod team;
@@ -60,6 +63,8 @@ pub mod run_report_hooks;
 pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
+// v0.1.2: from one connected AI to the first chat.
+pub mod simple_start;
 pub mod staffing;
 pub mod task_cost;
 pub mod undo_hooks;
@@ -77,6 +82,8 @@ pub use analytics::{Bucket, UsagePoint};
 pub use audit::AuditIntegrity;
 pub use backups::{BackupEntry, BackupFolder, BackupStatus, ExportedBackup, StartupReport};
 pub use chat::{CancelReason, TurnEvent, TurnRequest};
+pub use company_scope::Readable;
+pub use company_writes::Change;
 pub use conversations::{
     Conversation, ConversationId, ConversationMessage, ConversationStore, ConversationThread,
     NewConversation, ReplyMeta, TurnError,

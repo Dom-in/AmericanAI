@@ -38,6 +38,8 @@ pub struct Inner {
     pub jobs: HashMap<u64, Vec<Value>>,
     pub logs: HashMap<u64, String>,
     pub checks: Vec<Value>,
+    pub reviews: Vec<Value>,
+    pub comments: Vec<Value>,
     /// Serve whole logs even when a Range is asked for.
     pub ignore_range: bool,
     pub fail_next: FailNext,
@@ -195,6 +197,39 @@ async fn checks(State(s): State<Fake>, req: Request) -> Response {
     )
 }
 
+/// One page (`per_page`, `page`) of a list, like GitHub.
+fn page(items: &[Value], query: &str) -> Value {
+    let number = |key: &str| {
+        query.split('&').find_map(|p| {
+            p.strip_prefix(key)?
+                .strip_prefix('=')?
+                .parse::<usize>()
+                .ok()
+        })
+    };
+    let per = number("per_page").unwrap_or(30);
+    let skip = (number("page").unwrap_or(1) - 1) * per;
+    items.iter().skip(skip).take(per).cloned().collect()
+}
+
+async fn reviews(State(s): State<Fake>, req: Request) -> Response {
+    let tag = match gate(&s, &req, true) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let body = page(&s.lock().reviews, req.uri().query().unwrap_or(""));
+    json_with_etag(tag, body)
+}
+
+async fn comments(State(s): State<Fake>, req: Request) -> Response {
+    let tag = match gate(&s, &req, true) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let body = page(&s.lock().comments, req.uri().query().unwrap_or(""));
+    json_with_etag(tag, body)
+}
+
 async fn jobs(
     State(s): State<Fake>,
     Path((_o, _r, id)): Path<(String, String, u64)>,
@@ -254,6 +289,8 @@ pub async fn fake_github() -> Fake {
     fake.lock().pr_open = true;
     let app = Router::new()
         .route("/repos/{o}/{r}/pulls/{n}", get(pull))
+        .route("/repos/{o}/{r}/pulls/{n}/reviews", get(reviews))
+        .route("/repos/{o}/{r}/pulls/{n}/comments", get(comments))
         .route("/repos/{o}/{r}/actions/runs", get(runs))
         .route("/repos/{o}/{r}/actions/runs/{id}/jobs", get(jobs))
         .route("/repos/{o}/{r}/actions/jobs/{id}/logs", get(job_logs))

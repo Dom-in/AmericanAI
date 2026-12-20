@@ -2,7 +2,7 @@
 //! employee of a company (see `aai_workforce::HandbookPreparer`, which puts
 //! the current version into every run).
 //!
-//! Reading is open to whoever may view the company. Saving a version is an
+//! Reading is open to whoever may view the company (`company.view`). Saving a version is an
 //! owner decision (`company.handbook_edit`), made by a signed-in person and
 //! put on the audit trail before the version is stored; a save that does
 //! not go through is recorded as failed. Versions are never changed or
@@ -47,8 +47,15 @@ impl AppCore {
     }
 
     /// The company's handbook with its whole history.
-    pub async fn company_handbook(&self, company: CompanyId) -> CoreResult<CompanyHandbook> {
+    pub async fn company_handbook(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+    ) -> CoreResult<CompanyHandbook> {
         self.org.get_company(company).await?;
+        self.security
+            .require(actor, Action::CompanyView, &Resource::Company(company))
+            .await?;
         Ok(CompanyHandbook {
             company_id: company,
             versions: self.handbook_store().history(company).await?,

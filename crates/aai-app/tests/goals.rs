@@ -185,7 +185,7 @@ async fn a_task_takes_the_nearest_goal_and_its_employee_is_told_why() {
     w.link(GoalTarget::Project(project), Some(&demo)).await;
     w.link(GoalTarget::Task(parent), Some(&jam)).await;
 
-    let goals = w.core.company_goals(w.company).await.unwrap();
+    let goals = w.core.company_goals(&w.owner, w.company).await.unwrap();
     let of = |id: TaskId| {
         goals
             .tasks
@@ -218,7 +218,7 @@ async fn a_task_takes_the_nearest_goal_and_its_employee_is_told_why() {
 
     // Without its own link the parent falls back to its project's goal.
     w.link(GoalTarget::Task(parent), None).await;
-    let goals = w.core.company_goals(w.company).await.unwrap();
+    let goals = w.core.company_goals(&w.owner, w.company).await.unwrap();
     assert!(goals.tasks.iter().all(|t| t.goal_id == demo.id));
     assert_eq!(goals.tasks.len(), 3);
 }
@@ -254,7 +254,7 @@ async fn links_never_cross_companies() {
         .await;
     assert!(matches!(refused, Err(CoreError::NotFound { .. })));
     for company in [w.company, w.other] {
-        let goals = w.core.company_goals(company).await.unwrap();
+        let goals = w.core.company_goals(&w.owner, company).await.unwrap();
         assert!(goals.tasks.is_empty() && goals.projects.is_empty());
         assert_eq!(goals.goals.len(), 1);
         assert_ne!(goals.goals[0].title, "Mine");
@@ -284,6 +284,12 @@ async fn only_people_who_run_the_company_change_goals_and_bad_input_is_refused()
         assert!(linked.is_err(), "{actor:?}");
     }
     assert_eq!(w.audited(AuditOutcome::Allowed).await, allowed);
+    // A member reads their own company's goals, not another company's.
+    assert!(w.core.company_goals(&member, w.company).await.is_ok());
+    assert!(matches!(
+        w.core.company_goals(&member, w.other).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
 
     for bad in [
         edit("  ", "", GoalStatus::Active),
@@ -307,7 +313,7 @@ async fn only_people_who_run_the_company_change_goals_and_bad_input_is_refused()
         .company_goal_link(&w.owner, w.company, GoalTarget::Task(task), Some(goal.id))
         .await;
     assert!(matches!(linked, Err(CoreError::Invalid(_))));
-    let goals = w.core.company_goals(w.company).await.unwrap();
+    let goals = w.core.company_goals(&w.owner, w.company).await.unwrap();
     assert_eq!(goals.goals.len(), 1);
     assert_eq!(goals.goals[0].status, GoalStatus::Reached);
     assert!(goals.tasks.is_empty());

@@ -19,6 +19,7 @@ mod approvals;
 mod connect;
 mod events;
 mod guard;
+mod pr_comments;
 mod template;
 
 /// The crates' types, for the command layer (which does not depend on them directly).
@@ -239,6 +240,11 @@ impl AppCore {
                 for (repo, pr, outcome) in &report.prs {
                     if let Err(error) = outcome {
                         tracing::warn!(%repo, pr, %error, "CI watch could not check a pull request");
+                    }
+                }
+                for (repo, pr, outcome) in &report.comments {
+                    if let Err(error) = outcome {
+                        tracing::warn!(%repo, pr, %error, "review comments could not be checked");
                     }
                 }
                 self.announce_ci_failures(&report);

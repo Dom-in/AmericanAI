@@ -11,5 +11,6 @@ pub async fn global_search(
     state: State<'_, AppState>,
     query: GlobalSearchQuery,
 ) -> ApiResult<GlobalSearchResults> {
-    Ok(state.core.global_search(query).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.global_search_for(&actor, query).await?)
 }

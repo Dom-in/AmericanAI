@@ -47,7 +47,15 @@ impl AppCore {
         GoalStore::new(self.db.pool().clone())
     }
 
-    pub async fn company_goals(&self, company: CompanyId) -> CoreResult<CompanyGoals> {
+    /// The company's goals and linked work, for a person who may view the company.
+    pub async fn company_goals(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+    ) -> CoreResult<CompanyGoals> {
+        self.security
+            .require(actor, Action::CompanyView, &Resource::Company(company))
+            .await?;
         self.org.get_company(company).await?;
         let store = self.goal_store();
         Ok(CompanyGoals {

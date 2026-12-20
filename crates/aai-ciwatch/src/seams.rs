@@ -2,6 +2,7 @@
 //! emergency stop and pauses, repository selection and GitHub clients.
 
 use crate::api::{GitHubApi, RestGitHub};
+use crate::comments::{CommentAlert, CommentTaskRequest};
 use crate::error::{CiError, CiResult};
 use crate::store::parse_id;
 use crate::text::{FixTaskRequest, OwnerAlert};
@@ -16,12 +17,18 @@ use std::sync::Arc;
 #[async_trait]
 pub trait FixTaskSink: Send + Sync {
     async fn create_fix_task(&self, request: &FixTaskRequest) -> CiResult<TaskId>;
+    /// One task for a batch of review comments.
+    async fn create_comment_task(&self, request: &CommentTaskRequest) -> CiResult<TaskId>;
+    /// Whether the employee still has this task to do or is working on it.
+    async fn task_underway(&self, task: TaskId) -> CiResult<bool>;
 }
 
 /// Tells the owner the attempt cap was reached (once per failing streak).
 #[async_trait]
 pub trait OwnerNotifier: Send + Sync {
     async fn attempts_exhausted(&self, alert: &OwnerAlert) -> CiResult<()>;
+    /// The same for tasks made from review comments.
+    async fn comment_tasks_exhausted(&self, alert: &CommentAlert) -> CiResult<()>;
 }
 
 /// The emergency stop and scoped pauses.
@@ -47,7 +54,7 @@ pub trait ClientFactory: Send + Sync {
 }
 
 /// Fix tasks through the task engine: created as the system with origin
-/// `ci_watch:<repository id>`, `Ready`, high priority, assigned to the PR's
+/// `ci_watch:<repository id>` or `pr_comments:<repository id>`, `Ready`, high priority, assigned to the PR's
 /// employee in that employee's company, in the source task's project.
 #[derive(Clone)]
 pub struct TaskServiceSink {
@@ -59,11 +66,8 @@ impl TaskServiceSink {
     pub fn new(tasks: TaskService, pool: SqlitePool) -> Self {
         Self { tasks, pool }
     }
-}
 
-#[async_trait]
-impl FixTaskSink for TaskServiceSink {
-    async fn create_fix_task(&self, r: &FixTaskRequest) -> CiResult<TaskId> {
+    async fn create(&self, r: NewFix) -> CiResult<TaskId> {
         let company: Option<String> =
             sqlx::query_scalar("SELECT company_id FROM employees WHERE id=?")
                 .bind(r.employee_id.to_string())
@@ -81,11 +85,10 @@ impl FixTaskSink for TaskServiceSink {
             },
             None => None,
         };
-        let origin = Origin::new(format!("ci_watch:{}", r.repository_id))
-            .map_err(|e| CiError::invalid(e.to_string()))?;
-        let mut new = NewTask::new(company, r.title());
+        let origin = Origin::new(r.origin).map_err(|e| CiError::invalid(e.to_string()))?;
+        let mut new = NewTask::new(company, r.title);
         new.project = project;
-        new.description = r.description();
+        new.description = r.description;
         new.assignee = Some(r.employee_id);
         new.priority = Priority::High;
         new.status = Some(TaskStatus::Ready);
@@ -96,6 +99,51 @@ impl FixTaskSink for TaskServiceSink {
             .await
             .map_err(|e| CiError::App(format!("task service: {e}")))?;
         Ok(task.id)
+    }
+}
+
+/// A task for the employee who owns a PR.
+struct NewFix {
+    employee_id: EmployeeId,
+    source_task_id: Option<TaskId>,
+    origin: String,
+    title: String,
+    description: String,
+}
+
+#[async_trait]
+impl FixTaskSink for TaskServiceSink {
+    async fn create_fix_task(&self, r: &FixTaskRequest) -> CiResult<TaskId> {
+        self.create(NewFix {
+            employee_id: r.employee_id,
+            source_task_id: r.source_task_id,
+            origin: format!("ci_watch:{}", r.repository_id),
+            title: r.title(),
+            description: r.description(),
+        })
+        .await
+    }
+
+    async fn create_comment_task(&self, r: &CommentTaskRequest) -> CiResult<TaskId> {
+        self.create(NewFix {
+            employee_id: r.employee_id,
+            source_task_id: r.source_task_id,
+            origin: format!("pr_comments:{}", r.repository_id),
+            title: r.title(),
+            description: r.description(),
+        })
+        .await
+    }
+
+    async fn task_underway(&self, task: TaskId) -> CiResult<bool> {
+        match self.tasks.get_task(task).await {
+            Ok(t) => Ok(matches!(
+                t.status,
+                TaskStatus::Ready | TaskStatus::Assigned | TaskStatus::InProgress
+            )),
+            Err(aai_tasks::TaskError::NotFound { .. }) => Ok(false),
+            Err(e) => Err(CiError::App(format!("task service: {e}"))),
+        }
     }
 }
 

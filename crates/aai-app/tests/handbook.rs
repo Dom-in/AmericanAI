@@ -173,7 +173,7 @@ async fn the_owner_saves_versions_and_runs_get_the_current_one() {
     let w = world().await;
     assert!(
         w.core
-            .company_handbook(w.company)
+            .company_handbook(&w.owner, w.company)
             .await
             .unwrap()
             .versions
@@ -215,7 +215,7 @@ async fn the_owner_saves_versions_and_runs_get_the_current_one() {
         .await
         .unwrap();
     assert_eq!(v2.version, 2);
-    let book = w.core.company_handbook(w.company).await.unwrap();
+    let book = w.core.company_handbook(&w.owner, w.company).await.unwrap();
     let versions: Vec<u32> = book.versions.iter().map(|v| v.version).collect();
     assert_eq!(versions, [2, 1], "newest first, nothing lost");
 
@@ -284,7 +284,7 @@ async fn only_the_owner_changes_the_handbook_and_refusals_change_nothing() {
     }
     assert!(
         w.core
-            .company_handbook(w.company)
+            .company_handbook(&w.owner, w.company)
             .await
             .unwrap()
             .versions
@@ -292,7 +292,7 @@ async fn only_the_owner_changes_the_handbook_and_refusals_change_nothing() {
     );
     assert_eq!(w.audited(AuditOutcome::Allowed).await, 0);
     // Everyone who may see the company may read it.
-    assert!(w.core.company_handbook(w.company).await.is_ok());
+    assert!(w.core.company_handbook(&member, w.company).await.is_ok());
 }
 
 #[tokio::test]

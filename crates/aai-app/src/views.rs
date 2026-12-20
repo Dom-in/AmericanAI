@@ -11,6 +11,7 @@ use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::Message;
 use aai_org::{Company, CompanyStats, Department, Employee, EmployeeSummary, OrgChart};
 use aai_runtime::{AgentStatus, HandoverReport, ModelRef, ProgressNotes, Run, ToolExecution};
+use aai_security::Actor;
 use aai_tasks::{
     CompanyTaskStats, EmployeeWorkload, Priority, StatusReason, Task, TaskDetail, TaskFilter,
     TaskStatus, TimelineEntry,
@@ -766,7 +767,8 @@ impl AppCore {
         })
     }
 
-    pub async fn run_detail(&self, id: RunId) -> CoreResult<RunDetail> {
+    pub async fn run_detail(&self, actor: &Actor, id: RunId) -> CoreResult<RunDetail> {
+        self.require_run_view(actor, id).await?;
         let store = self.engine.store();
         let run = store.get(id).await?;
         let mut titles = HashMap::new();

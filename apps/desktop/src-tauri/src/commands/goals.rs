@@ -1,6 +1,6 @@
-//! Company goals and the projects and tasks linked to them. Reading is open
-//! to the webview; changes are the signed-in person's, authorised and
-//! audited by `AppCore`.
+//! Company goals and the projects and tasks linked to them. Every
+//! command acts as the signed-in person: `AppCore` checks that they may view
+//! or change the company, and audits changes.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
@@ -13,7 +13,8 @@ pub async fn company_goals(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<CompanyGoals> {
-    Ok(state.core.company_goals(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.company_goals(&actor, company_id).await?)
 }
 
 /// Create a goal (no `id`) or change one.
