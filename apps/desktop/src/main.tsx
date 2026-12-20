@@ -10,6 +10,7 @@ import { createQueryClient } from "@/lib/queries";
 import "@/styles/tokens.css";
 import "@/styles/base.css";
 import "@/styles/components.css";
+import "@/styles/primitives.css";
 import "@/styles/shell.css";
 import "@/styles/features.css";
 import "@/styles/work.css";

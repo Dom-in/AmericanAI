@@ -50,4 +50,7 @@ export default {
   tokens: "{n} jetons",
   details: "Détails",
   stopping: "Arrêt en cours",
+  learnMore: "En savoir plus",
+  notRecorded: "Non enregistré",
+  resizeList: "Redimensionner la liste",
 };
