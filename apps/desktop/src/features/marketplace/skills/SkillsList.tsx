@@ -11,7 +11,7 @@ import { useT } from "@/lib/i18n";
 import { CardGrid, MarketCard, MarketSection } from "../components";
 import { marketplacePath, type MarketplaceListProps } from "../registry";
 import { marketKeys, skillMarketApi, type MarketItem, type Marketplace } from "./api";
-import { appCardLink, appName, isAppConnected } from "./appLinks";
+import { appCardLink, appName, useAppConnected } from "./appLinks";
 import { AddButton, EssentialsButton, useReviewDialog } from "./actions";
 import { CATEGORY_ICON } from "./icons";
 import { ESSENTIALS_ID, byCategory, featuredItems, filterItems, provenanceOf } from "./logic";
@@ -106,6 +106,7 @@ export function SkillCard({ item, onReview }: { item: MarketItem; onReview: (pac
 
 function CardNotes({ item }: { item: MarketItem }) {
   const t = useT();
+  const isAppConnected = useAppConnected();
   return (
     <>
       {item.impersonation && (
