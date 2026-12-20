@@ -91,7 +91,7 @@ export default {
   blockedChoose: "Välj en modell för att skicka meddelanden.",
   elapsedS: "{s} s",
   elapsedMin: "{m} min {s} s",
-  composerPlaceholder: "Meddelande. Enter skickar, Skift+Enter ger ny rad.",
+  composerPlaceholder: "Meddelande",
   message: "Meddelande",
   stopTitle: "Sluta generera (Esc)",
   stop: "Stoppa",

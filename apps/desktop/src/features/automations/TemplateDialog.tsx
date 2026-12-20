@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog } from "@/components/Dialog";
-import { Badge, Button, ErrorState, Field, Skeleton } from "@/components/ui";
+import { Button, ErrorState, Field, Skeleton } from "@/components/ui";
 import { automationsApi, type AutomationTemplate } from "@/lib/api-automations";
 import { ownTimeZone } from "@/lib/automations";
 import { queryKeys } from "@/lib/events";
 import { useAutomationTemplates, useCompanies } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import "../records/records.css";
 
 /** The starter gallery. A starter with a step this version cannot do is shown, marked, and cannot be created. */
 export function TemplateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -17,6 +18,8 @@ export function TemplateDialog({ open, onClose }: { open: boolean; onClose: () =
   const [chosen, setChosen] = useState<AutomationTemplate | null>(null);
   const [company, setCompany] = useState("");
   const zone = ownTimeZone();
+  const usable = (templates.data ?? []).filter((x) => x.availability.unavailable.length === 0);
+  const missing = (templates.data ?? []).filter((x) => x.availability.unavailable.length > 0);
 
   const create = useMutation({
     mutationFn: (tpl: AutomationTemplate) => automationsApi.create(tpl.key, company || null, zone),
@@ -60,49 +63,59 @@ export function TemplateDialog({ open, onClose }: { open: boolean; onClose: () =
       {templates.error && <ErrorState compact error={templates.error} title={t("automations.startersFailed")} onRetry={() => void templates.refetch()} />}
       {templates.isPending && <Skeleton lines={4} />}
       {!chosen && templates.data && (
-        <ul className="fact-list">
-          {templates.data.map((tpl) => {
-            const runnable = tpl.availability.unavailable.length === 0;
-            return (
-              <li key={tpl.key}>
-                <span>
-                  <strong>{tpl.name}</strong> <Badge>{tpl.category}</Badge>
-                  <br />
-                  <span className="muted">{tpl.description}</span>
-                  <br />
-                  <span className="faint">
-                    {tpl.trigger} · {tpl.steps.join(" → ")}
+        <>
+          <ul className="rec-list">
+            {usable.map((tpl) => (
+              <li key={tpl.key} className="rec-row rec-row-plain">
+                <div className="rec-text">
+                  <strong>{tpl.name}</strong>
+                  <span>{tpl.description}</span>
+                  <span className="rec-meta">
+                    <span>{tpl.trigger}</span>
+                    {tpl.availability.trigger_note && <span>{tpl.availability.trigger_note}</span>}
                   </span>
-                  {tpl.availability.unavailable.map((u) => (
-                    <span key={u.step} className="tone-warn">
-                      <br />
-                      {u.step}: {u.reason}
-                    </span>
-                  ))}
-                  {runnable && tpl.availability.trigger_note && (
-                    <>
-                      <br />
-                      <span className="muted">{tpl.availability.trigger_note}</span>
-                    </>
-                  )}
-                </span>
-                <span className="row-actions">
-                  <Button size="sm" disabled={!runnable} onClick={() => setChosen(tpl)} title={runnable ? undefined : t("automations.notAvailableVersion")}>
-                    {runnable ? t("automations.use") : t("automations.notAvailable")}
-                  </Button>
-                </span>
+                </div>
+                <Button onClick={() => setChosen(tpl)} aria-label={`${t("automations.use")}: ${tpl.name}`}>
+                  {t("automations.use")}
+                </Button>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+          {missing.length > 0 && (
+            <details className="rec-fold">
+              <summary>{t("records.auto.notYet", { count: missing.length })}</summary>
+              <ul className="rec-list">
+                {missing.map((tpl) => (
+                  <li key={tpl.key} className="rec-row rec-row-plain">
+                    <div className="rec-text">
+                      <strong>{tpl.name}</strong>
+                      <span>{tpl.description}</span>
+                      {tpl.availability.unavailable.map((u) => (
+                        <span key={u.step} className="rec-meta">
+                          {u.step}: {u.reason}
+                        </span>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       )}
       {chosen && (
         <div className="form">
           <p>{chosen.description}</p>
-          <p className="muted">
-            {chosen.trigger}
-            {zone ? ` ${t("automations.zone", { zone })}` : "."} {t("automations.actsAsSystem")}
-          </p>
+          <dl className="dl">
+            <dt>{t("records.auto.when")}</dt>
+            <dd>
+              {chosen.trigger}
+              {zone ? ` ${t("automations.zone", { zone })}` : "."}
+            </dd>
+            <dt>{t("records.auto.does")}</dt>
+            <dd>{chosen.steps.join(" → ")}</dd>
+          </dl>
+          <p className="muted">{t("automations.actsAsSystem")}</p>
           <Field label={t("automations.company")} optional={!chosen.availability.needs_company} hint={chosen.availability.needs_company ? t("automations.needsCompanyHint") : t("automations.noCompanyHint")}>
             {(p) => (
               <select className="select" value={company} onChange={(e) => setCompany(e.target.value)} {...p}>

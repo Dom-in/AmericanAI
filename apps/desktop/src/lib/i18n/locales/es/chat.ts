@@ -161,4 +161,12 @@ export default {
   "tool.note.plain": "Progreso anotado",
   "tool.other.now": "Usando {what}",
   "tool.other.done": "Usado: {what}",
+  followUps: "Pendientes de envío",
+  followUpsWhen: "Se envían cuando {name} termine.",
+  followUpsHeld: "Aún sin enviar. Envíalos, cámbialos o quítalos.",
+  sendNow: "Enviar ahora",
+  editFollowUp: "Cambiar este mensaje",
+  removeFollowUp: "Quitar este mensaje",
+  queueSend: "Enviar cuando {name} termine",
+  queued: "Se enviará cuando {name} termine",
 };

@@ -39,7 +39,7 @@ export default {
   sendAll: "Skicka alla {count}",
   sendToCompany: "Skicka till {company}",
   theCompany: "företaget",
-  placeholder: "Be om något, eller fråga hur det går. Enter skickar, Shift+Enter ger ny rad.",
+  placeholder: "Be om något, eller fråga hur det går.",
   messageLabel: "Meddelande till huvudassistenten",
   send: "Skicka",
   footPaused: "Automatiskt läge är pausat: förfrågningar föreslås, skickas inte.",

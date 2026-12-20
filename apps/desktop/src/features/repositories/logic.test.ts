@@ -141,8 +141,8 @@ describe("settings", () => {
 
   it("explains why Keep up to date is unavailable", () => {
     expect(keepUpToDateBlocked(view())).toBeNull();
-    expect(keepUpToDateBlocked(view({ has_local_clone: false }))).toMatch(/local clone/);
-    expect(keepUpToDateBlocked(view({ settings: settings({ selected_for_agents: false }) }))).toMatch(/Select/);
+    expect(keepUpToDateBlocked(view({ has_local_clone: false }))).toMatch(/copy on this computer/);
+    expect(keepUpToDateBlocked(view({ settings: settings({ selected_for_agents: false }) }))).toMatch(/Allow employees/);
   });
 
   it("deselecting also stops keeping up to date", () => {
@@ -252,7 +252,7 @@ describe("sync plans and runs", () => {
   it("reports polling health", () => {
     expect(syncHealth(view()).tone).toBe("ok");
     expect(syncHealth(view({ state: { ...view().state, stopped_at: "2026-12-18T00:00:00Z", stopped_reason: "sign-in failed 3 times" } })).label).toBe("Checks stopped: sign-in failed 3 times");
-    expect(syncHealth(view({ settings: settings({ selected_for_agents: false }) })).label).toBe("Not used by agents");
+    expect(syncHealth(view({ settings: settings({ selected_for_agents: false }) })).label).toBe("Employees do not work here");
   });
 });
 

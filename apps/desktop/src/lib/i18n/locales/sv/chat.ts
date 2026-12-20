@@ -161,4 +161,12 @@ export default {
   "tool.note.plain": "Antecknade framsteg",
   "tool.other.now": "Använder {what}",
   "tool.other.done": "Använde {what}",
+  followUps: "Väntar på att skickas",
+  followUpsWhen: "Skickas när {name} är klar.",
+  followUpsHeld: "Inte skickade än. Skicka, ändra eller ta bort dem.",
+  sendNow: "Skicka nu",
+  editFollowUp: "Ändra meddelandet",
+  removeFollowUp: "Ta bort meddelandet",
+  queueSend: "Skicka när {name} är klar",
+  queued: "Skickas när {name} är klar",
 };
