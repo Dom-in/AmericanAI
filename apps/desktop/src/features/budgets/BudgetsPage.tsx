@@ -47,14 +47,19 @@ function UnpricedPanel({ companyId }: { companyId: string }) {
     <Panel
       title={t("budgets.unpricedTitle")}
       actions={
-        <>
-          <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
-            {t("budgets.blockUnpriced")}
-          </Button>
-          <Button size="sm" onClick={() => setAsking(true)}>
-            {t("budgets.allowUnpriced")}
-          </Button>
-        </>
+        // Only the change that applies, and only once the current setting is known:
+        // flipping a setting nobody can read would be a blind change.
+        current.data ? (
+          current.data.allow_unpriced ? (
+            <Button size="sm" onClick={() => setAsking(false)}>
+              {t("budgets.blockUnpriced")}
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => setAsking(true)}>
+              {t("budgets.allowUnpriced")}
+            </Button>
+          )
+        ) : undefined
       }
     >
       <p>{t("budgets.unpricedBody")}</p>
