@@ -107,12 +107,12 @@ impl NotifyKind {
     }
 
     /// The owner has to decide or answer before work goes on: a held tool
-    /// call, a plan awaiting approval or answers (clarifications), a message
-    /// addressed to the owner. These are the items stale reminders cover.
+    /// call, an employee's question, a plan awaiting approval or answers
+    /// (clarifications), a message addressed to the owner. These are the items stale reminders cover.
     pub fn needs_decision(self) -> bool {
         matches!(
             self,
-            Self::ToolApproval | Self::PlanDecision | Self::InboxMessage
+            Self::ToolApproval | Self::Question | Self::PlanDecision | Self::InboxMessage
         )
     }
 

@@ -33,6 +33,7 @@ fn routing_keeps_decisions_and_critical_items_immediate() {
     }
     for kind in [
         NotifyKind::ToolApproval,
+        NotifyKind::Question,
         NotifyKind::PlanDecision,
         NotifyKind::InboxMessage,
         NotifyKind::BudgetIncident,
