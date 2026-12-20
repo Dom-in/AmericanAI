@@ -95,8 +95,55 @@ async fn follow_ups_go_out_in_order_and_can_be_changed_until_read() {
     assert_eq!(changes.len(), 1, "{changes:?}");
     assert_eq!(changes[0]["change"], "edit");
     assert_eq!(changes[0]["message_id"], json!(one.id));
-    assert_eq!(changes[0]["text"]["chars"], json!(16));
+    assert_eq!(
+        changes[0]["text"],
+        json!({ "chars": 16 }),
+        "only the length, no hash"
+    );
     assert!(changes[0].get("body").is_none());
+}
+
+#[tokio::test]
+async fn a_note_that_cannot_change_is_taken_back_and_sent_again_as_edited() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, _] = writing(&w, ada).await;
+    // The note a run will read cannot be changed, as with a locked or full database.
+    aai_storage::sqlx::query(
+        "CREATE TRIGGER no_note_change BEFORE UPDATE OF body ON owner_notes \
+         BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+    )
+    .execute(w.core.db.pool())
+    .await
+    .unwrap();
+    let edited = w
+        .core
+        .team_chat_edit(&w.owner, ada, one.id, "First, said again")
+        .await
+        .unwrap();
+    assert_eq!(edited.body, "First, said again");
+    let page = w.page(ada).await;
+    let q = page.queue.iter().find(|q| q.message_id == one.id).unwrap();
+    assert_eq!(q.body, "First, said again");
+
+    w.open();
+    w.until(ada, |p| p.queue.is_empty()).await;
+    w.settle().await;
+    assert!(
+        w.model_saw("First, said again"),
+        "it went out again with the new text"
+    );
+    assert!(
+        !w.model_saw("First follow-up"),
+        "the old note was taken back"
+    );
+    let changes = changes(&w).await;
+    assert_eq!(changes.len(), 1);
+    assert_eq!(
+        changes[0]["text"],
+        json!({ "chars": 17 }),
+        "only the length"
+    );
 }
 
 #[tokio::test]

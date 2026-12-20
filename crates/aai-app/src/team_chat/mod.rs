@@ -38,7 +38,8 @@ pub use view::{
 
 use crate::AppCore;
 use aai_comms::{
-    CommsError, CommsEvent, DirectSummary, LastMessage, Message, NewMessage, Page, Participant,
+    CommsError, CommsEvent, DirectSummary, LastMessage, Message, NewMessage, NewNotification,
+    NotificationKind, Page, Participant, Severity,
 };
 use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, Event, EventKind};
@@ -566,15 +567,45 @@ const UNFINISHED: &[AgentStatus] = &[
     AgentStatus::Blocked,
 ];
 
-/// What the audit keeps of a chat text: its length and a hash, never the words.
+/// What the audit keeps of a chat text: its length only. No words and no
+/// hash: an unsalted hash of a short message can be checked against guesses.
 fn text_facts(body: &str) -> serde_json::Value {
-    let body = body.trim();
-    json!({ "chars": body.chars().count(), "sha256": aai_mcp::hash::sha256_hex(body.as_bytes()) })
+    json!({ "chars": body.trim().chars().count() })
+}
+
+/// After a failed first try, how long to wait before each further try to put
+/// a chat change on record. Then the owner is told; it never tries forever.
+const RECORD_RETRIES: [std::time::Duration; 4] = [
+    std::time::Duration::from_secs(1),
+    std::time::Duration::from_secs(5),
+    std::time::Duration::from_secs(30),
+    std::time::Duration::from_secs(120),
+];
+
+/// Try `attempt` again after each of `waits` until it works. The last error
+/// when none did.
+async fn retried<E, F, Fut>(waits: &[std::time::Duration], mut attempt: F) -> Result<(), E>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<(), E>>,
+{
+    let mut last = attempt().await;
+    for wait in waits {
+        if last.is_ok() {
+            break;
+        }
+        tokio::time::sleep(*wait).await;
+        last = attempt().await;
+    }
+    last
 }
 
 impl AppCore {
     /// Put a change to the chat on record once it is made, so a refused one
     /// is never recorded as done. The check before it records refusals.
+    ///
+    /// When the audit cannot be written, it is tried again in the background
+    /// a few times; if it still fails, the owner gets a notice.
     async fn chat_record(&self, actor: &Actor, resource: &Resource, details: serde_json::Value) {
         let entry = AuditEntry::new(
             actor,
@@ -583,9 +614,85 @@ impl AppCore {
             AuditOutcome::Allowed,
         )
         .with_details(details);
-        if let Err(e) = self.security.audit().record(entry).await {
-            tracing::error!(error = %e, "a chat message was changed but could not be recorded in the audit trail");
+        let Err(e) = self.security.audit().record(entry.clone()).await else {
+            return;
+        };
+        tracing::warn!(error = %e, "a chat change could not be put on record yet; trying again");
+        let core = self.clone();
+        tokio::spawn(async move {
+            let audit = core.security.audit();
+            let tried = retried(&RECORD_RETRIES, || async {
+                audit.record(entry.clone()).await.map(|_| ())
+            })
+            .await;
+            if let Err(e) = tried {
+                tracing::error!(error = %e, "a chat change was made but could not be recorded in the audit trail");
+                core.tell_not_recorded(&entry, &e.to_string()).await;
+            }
+        });
+    }
+
+    /// Tell the owner that a chat change is missing from the audit trail.
+    async fn tell_not_recorded(&self, entry: &AuditEntry, why: &str) {
+        let what = entry.details["change"].as_str().unwrap_or("change");
+        let message = entry.details["message_id"].as_str().unwrap_or("unknown");
+        let note = NewNotification::new(
+            NotificationKind::SystemNotice,
+            Severity::Warning,
+            "A chat message is missing from the audit trail",
+        )
+        .body(format!(
+            "A chat message was {}, but the app could not write that down in the audit trail after several tries: {why}. Message: {message}. Check Settings > Security; the message itself is in the chat.",
+            match what {
+                "send" => "sent",
+                "edit" => "changed",
+                "remove" => "removed",
+                _ => "changed",
+            }
+        ))
+        .dedupe_key(format!("chat-audit:{message}:{what}"));
+        if let Err(e) = self.notifications.notify(note).await {
+            tracing::error!(error = %e, "could not tell the owner that a chat change is not on record");
         }
+    }
+}
+
+#[cfg(test)]
+mod record_tests {
+    use super::retried;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn tries_again_a_few_times_and_then_stops() {
+        let tries = AtomicU32::new(0);
+        let waits = [Duration::from_millis(1); 3];
+        let r: Result<(), &str> = retried(&waits, || async {
+            tries.fetch_add(1, Ordering::SeqCst);
+            Err("locked")
+        })
+        .await;
+        assert_eq!(r, Err("locked"));
+        assert_eq!(
+            tries.load(Ordering::SeqCst),
+            4,
+            "the first try and one per wait"
+        );
+
+        tries.store(0, Ordering::SeqCst);
+        let r: Result<(), &str> = retried(&waits, || async {
+            match tries.fetch_add(1, Ordering::SeqCst) {
+                0 => Err("locked"),
+                _ => Ok(()),
+            }
+        })
+        .await;
+        assert_eq!(r, Ok(()));
+        assert_eq!(
+            tries.load(Ordering::SeqCst),
+            2,
+            "no more tries once it worked"
+        );
     }
 }
 
