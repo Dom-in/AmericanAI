@@ -1,0 +1,65 @@
+/* Settings > About and its two dialogs. */
+.about-version {
+  font-size: var(--t-16);
+  font-weight: var(--w-medium);
+}
+.about-heading {
+  margin-bottom: var(--s1);
+  font-size: var(--t-14);
+}
+.about-facts {
+  display: grid;
+  gap: var(--s1);
+  color: var(--text-muted);
+}
+.about-search {
+  flex: 1;
+  min-width: 200px;
+}
+.about-packages {
+  border-top: 1px solid var(--border);
+}
+.about-packages > li {
+  border-bottom: 1px solid var(--border);
+}
+/* Over 600 closed rows: the browser skips those out of view. */
+.about-packages > li:not(:has(> details[open])) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+}
+.about-packages summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s2);
+  padding: var(--s2) var(--s1);
+  cursor: pointer;
+}
+.about-package-mark {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.about-packages details[open] .about-package-mark {
+  transform: rotate(90deg);
+}
+.about-package-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.about-package {
+  display: grid;
+  gap: var(--s2);
+  padding: 0 var(--s1) var(--s3) var(--s6);
+}
+.about-text {
+  margin: 0;
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--t-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

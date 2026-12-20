@@ -13,6 +13,8 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
+    // LICENSE is in the repository root; Settings > About shows it.
+    fs: { allow: [".", "../../LICENSE"] },
   },
   build: {
     target: "es2022",
