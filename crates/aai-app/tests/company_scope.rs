@@ -2,7 +2,7 @@
 //! lists across companies leave the others out, counts included.
 
 use aai_app::search::GlobalSearchQuery;
-use aai_app::{ActivityQuery, AppCore, Readable};
+use aai_app::{ActivityQuery, AppCore, Change, Readable};
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
 use aai_core::{CoreError, Event, EventKind};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
@@ -10,7 +10,7 @@ use aai_security::{
     Actor, AuditOutcome, AuditQuery, CompanyScope, NewCredential, NewUser, Role, Secret,
     SessionAuthority,
 };
-use aai_tasks::{NewProject, NewTask, TaskFilter, TaskStatus, Transition};
+use aai_tasks::{ColumnKey, NewProject, NewTask, TaskFilter, TaskStatus, Transition};
 use serde_json::json;
 
 /// A company with one employee, task and project, all named after it.
@@ -98,9 +98,13 @@ async fn world() -> World {
 impl World {
     /// A signed-in viewer who may see `company` only.
     async fn viewer(&self, name: &str, company: CompanyId) -> Actor {
+        self.person(name, Role::Viewer, company).await
+    }
+
+    async fn person(&self, name: &str, role: Role, company: CompanyId) -> Actor {
         let new = NewUser {
             display_name: name.into(),
-            role: Role::Viewer,
+            role,
             scope: CompanyScope::only([company]),
             credential: NewCredential::password(password(name)),
         };
@@ -301,4 +305,74 @@ async fn counts_do_not_give_away_other_companies_work() {
             .len(),
         1
     );
+}
+
+fn changes(f: &Firm) -> [Change; 5] {
+    [
+        Change::NewTask(f.id),
+        Change::Task(f.task),
+        Change::CancelTask(f.task),
+        Change::NewProject(f.id),
+        Change::Project(f.project),
+    ]
+}
+
+#[tokio::test]
+async fn tasks_projects_and_work_are_changed_only_inside_the_scope() {
+    let w = world().await;
+    let before = w.core.tasks.get_task(w.farm.task).await.unwrap();
+
+    // Whatever the role, another company's work is out of reach.
+    for (name, role) in [("Max", Role::Manager), ("Mia", Role::Member)] {
+        let person = w.person(name, role, w.bank.id).await;
+        for change in changes(&w.bank) {
+            w.core.changing(&person, change).await.unwrap();
+        }
+        let theirs = changes(&w.farm).into_iter().chain([Change::EveryCompany]);
+        for change in theirs {
+            let refused = w.core.changing(&person, change).await.map(drop);
+            let err = refused.unwrap_err();
+            assert!(
+                matches!(err, CoreError::PermissionDenied(_)),
+                "{change:?}: {err}"
+            );
+            assert!(!err.to_string().contains(&w.farm.id.to_string()), "{err}");
+        }
+    }
+    let q = AuditQuery {
+        outcome: Some(AuditOutcome::Denied),
+        ..Default::default()
+    };
+    let denied = w.core.security.audit().query(&q).await.unwrap().entries;
+    assert_eq!(denied.len(), 12, "each refusal is on the audit trail");
+    for action in ["task.create", "task.update", "task.cancel"] {
+        assert!(denied.iter().any(|e| e.action == action), "{action}");
+    }
+
+    // A viewer changes nothing, not even in their own company; nor do AI
+    // employees and the system through this door.
+    let vera = w.viewer("Vera", w.bank.id).await;
+    for actor in [vera, Actor::Employee(w.bank.employee), Actor::System] {
+        for change in changes(&w.bank) {
+            assert!(w.core.changing(&actor, change).await.is_err());
+        }
+    }
+    let everything = changes(&w.bank).into_iter().chain(changes(&w.farm));
+    for change in everything.chain([Change::EveryCompany]) {
+        w.core.changing(&w.owner, change).await.unwrap();
+    }
+    // Asking changed nothing.
+    let after = w.core.tasks.get_task(w.farm.task).await.unwrap();
+    assert_eq!(after, before);
+}
+
+#[test]
+fn cancelling_is_asked_for_as_cancelling() {
+    let t = TaskId::new();
+    let cancel = ColumnKey::Core(TaskStatus::Cancelled);
+    assert_eq!(Change::column(t, &cancel), Change::CancelTask(t));
+    let ready = ColumnKey::Core(TaskStatus::Ready);
+    assert_eq!(Change::column(t, &ready), Change::Task(t));
+    let phase = ColumnKey::Phase("design".into());
+    assert_eq!(Change::column(t, &phase), Change::Task(t));
 }

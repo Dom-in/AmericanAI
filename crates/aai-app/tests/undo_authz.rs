@@ -524,6 +524,11 @@ async fn task_handbook_and_list_reads_are_limited_to_the_users_companies() {
         );
     }
 
+    // Stopping a run is a change to its company's work.
+    let stop = aai_app::Change::Run(open.id);
+    let refused = w.core.changing(&outsider, stop).await.map(drop);
+    says_nothing(&w, refused.unwrap_err());
+    w.core.changing(&insider, stop).await.unwrap();
     // By id: refused.
     for refused in [
         w.core.task_view_for(&outsider, task).await.map(drop),
@@ -540,6 +545,7 @@ async fn task_handbook_and_list_reads_are_limited_to_the_users_companies() {
         says_nothing(&w, refused.unwrap_err());
     }
     assert_eq!(w.audited("task.view", AuditOutcome::Denied).await, 3);
+    assert_eq!(w.audited("task.update", AuditOutcome::Denied).await, 1);
     // Lists: left out, also when the company is named.
     assert!(w.core.run_wall(&outsider).await.unwrap().is_empty());
     assert!(

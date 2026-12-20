@@ -2,7 +2,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::Readable;
+use aai_app::{Change, Readable};
 use aai_app::{NewProjectMilestone, ProjectRow, ProjectView};
 use aai_core::id::{CompanyId, ProjectId};
 use aai_tasks::{Milestone, NewProject, Project, ProjectPatch, ProjectStatus};
@@ -32,7 +32,12 @@ pub async fn project_get(state: State<'_, AppState>, id: ProjectId) -> ApiResult
 
 #[tauri::command]
 pub async fn project_create(state: State<'_, AppState>, project: NewProject) -> ApiResult<Project> {
-    Ok(state.core.owner_tasks().create_project(project).await?)
+    Ok(state
+        .changing(Change::NewProject(project.company))
+        .await?
+        .owner_tasks()
+        .create_project(project)
+        .await?)
 }
 
 #[tauri::command]
@@ -41,7 +46,12 @@ pub async fn project_update(
     id: ProjectId,
     patch: ProjectPatch,
 ) -> ApiResult<Project> {
-    Ok(state.core.owner_tasks().update_project(id, patch).await?)
+    Ok(state
+        .changing(Change::Project(id))
+        .await?
+        .owner_tasks()
+        .update_project(id, patch)
+        .await?)
 }
 
 /// Change a project's status. The task engine refuses `completed` while work is open.
@@ -52,7 +62,8 @@ pub async fn project_set_status(
     status: ProjectStatus,
 ) -> ApiResult<Project> {
     Ok(state
-        .core
+        .changing(Change::Project(id))
+        .await?
         .owner_tasks()
         .set_project_status(id, status)
         .await?)
@@ -65,7 +76,8 @@ pub async fn project_milestone_create(
     milestone: NewProjectMilestone,
 ) -> ApiResult<Milestone> {
     Ok(state
-        .core
+        .changing(Change::Project(project_id))
+        .await?
         .add_project_milestone(project_id, milestone)
         .await?)
 }
