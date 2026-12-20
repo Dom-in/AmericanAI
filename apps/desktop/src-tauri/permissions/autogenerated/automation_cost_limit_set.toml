@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-cost-limit-set"
+description = "Enables the automation_cost_limit_set command without any pre-configured scope."
+commands.allow = ["automation_cost_limit_set"]
+
+[[permission]]
+identifier = "deny-automation-cost-limit-set"
+description = "Denies the automation_cost_limit_set command without any pre-configured scope."
+commands.deny = ["automation_cost_limit_set"]

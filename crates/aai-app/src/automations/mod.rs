@@ -15,6 +15,7 @@ mod ask;
 pub mod calendar;
 pub mod github;
 mod hooks;
+pub mod plain;
 mod run_options;
 pub mod skill_schedule;
 pub mod templates;

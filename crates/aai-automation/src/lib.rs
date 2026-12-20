@@ -16,6 +16,7 @@
 //! | [`condition`] | The condition language: parse, statically check, evaluate |
 //! | [`template`] | `{{ path }}` substitution in action parameters |
 //! | [`path`] | Field paths shared by both |
+//! | [`phrase`] | Schedules in plain words (English, Polish), read without a model |
 //! | [`cron`], [`schedule`] | Cron expressions, presets, time zones and daylight saving |
 //! | [`action`] | [`ActionExecutor`], [`ActionCatalog`], [`SecretLookup`], [`EmergencyStop`] |
 //! | [`validate`] | Save-time validation returning every problem |
@@ -71,6 +72,7 @@ pub mod hooks;
 pub mod ids;
 pub mod model;
 pub mod path;
+pub mod phrase;
 pub mod precheck;
 pub mod schedule;
 pub mod service;

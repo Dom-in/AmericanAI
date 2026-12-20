@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plan-first-get"
+description = "Enables the plan_first_get command without any pre-configured scope."
+commands.allow = ["plan_first_get"]
+
+[[permission]]
+identifier = "deny-plan-first-get"
+description = "Denies the plan_first_get command without any pre-configured scope."
+commands.deny = ["plan_first_get"]
