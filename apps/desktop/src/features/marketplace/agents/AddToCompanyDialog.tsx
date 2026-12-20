@@ -14,8 +14,6 @@ import { withheldKey } from "./logic";
 export interface AddTarget {
   key: string;
   name: string;
-  /** The library profile, once there is one (always for official agents). */
-  profileId: string | null;
   addedTo: string[];
   withheld: WithheldTool[];
 }
@@ -39,7 +37,7 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
     },
   });
   const remove = useMutation({
-    mutationFn: (company: string) => agentMarketApi.removeFromCompany(company, target.profileId ?? ""),
+    mutationFn: (company: string) => agentMarketApi.removeFromCompany(company, target.key),
     onSuccess: () => {
       refresh();
       toast("success", t("marketplaceAgents.removedToast", { name: target.name }));
@@ -108,7 +106,7 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
               {already.map((c) => (
                 <li key={c.id}>
                   <span>{c.name}</span>
-                  <Button size="sm" busy={remove.isPending && remove.variables === c.id} disabled={!target.profileId} onClick={() => remove.mutate(c.id)} aria-label={t("marketplaceAgents.removeLabel", { name: target.name, company: c.name })}>
+                  <Button size="sm" busy={remove.isPending && remove.variables === c.id} onClick={() => remove.mutate(c.id)} aria-label={t("marketplaceAgents.removeLabel", { name: target.name, company: c.name })}>
                     {t("marketplaceAgents.remove")}
                   </Button>
                 </li>

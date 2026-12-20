@@ -87,7 +87,7 @@ export function AgentCard({ entry, onReview, onAdd }: { entry: AgentEntry; onRev
         icon={icon}
         meta={<ClassBadge tier={a.profile.spec.min_tier} />}
         action={
-          <Button size="sm" variant={a.added_to.length > 0 ? "secondary" : "primary"} onClick={() => onAdd({ key: a.key, name: entry.name, profileId: a.key, addedTo: a.added_to, withheld: [] })} aria-label={t("marketplaceAgents.addToCompanyLabel", { name: entry.name })}>
+          <Button size="sm" variant={a.added_to.length > 0 ? "secondary" : "primary"} onClick={() => onAdd({ key: a.key, name: entry.name, addedTo: a.added_to, withheld: [] })} aria-label={t("marketplaceAgents.addToCompanyLabel", { name: entry.name })}>
             {a.added_to.length > 0 ? t("marketplaceAgents.inCompanies", { count: a.added_to.length }) : t("marketplaceAgents.addToCompany")}
           </Button>
         }

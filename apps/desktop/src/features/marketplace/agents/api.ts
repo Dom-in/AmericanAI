@@ -86,7 +86,8 @@ export type ModelFit = EligibleModel;
 export const agentMarketApi = {
   marketplace: () => call<AgentMarketplace>("agent_marketplace"),
   addToCompany: (key: string, companyId: string) => call<HiringOption>("agent_add_to_company", { key, companyId }),
-  removeFromCompany: (companyId: string, profileId: string) => call<null>("agent_remove_from_company", { companyId, profileId }),
+  /** By the agent's key, so it removes whichever version of a package agent the company has. */
+  removeFromCompany: (companyId: string, key: string) => call<null>("agent_remove_from_company", { companyId, key }),
   hiringOptions: (companyId: string) => call<HiringOption[]>("company_hiring_options", { companyId }),
   modelFit: (key: string, companyId: string) => call<ModelFit[]>("agent_model_fit", { key, companyId }),
 };

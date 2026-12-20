@@ -56,7 +56,7 @@ export function AgentDetailView({ market, itemId }: { market: AgentMarketplace; 
 function BuiltinDetail({ agent, onAdd, dialog }: { agent: BuiltinAgent; onAdd: (t: AddTarget) => void; dialog: ReactNode }) {
   const t = useT();
   const spec = agent.profile.spec;
-  const target: AddTarget = { key: agent.key, name: spec.title, profileId: agent.key, addedTo: agent.added_to, withheld: [] };
+  const target: AddTarget = { key: agent.key, name: spec.title, addedTo: agent.added_to, withheld: [] };
   return (
     <DetailLayout
       backTo={marketplacePath("agents")}
@@ -192,7 +192,7 @@ function PackageProfile({ profile, onAdd }: { profile: PackageAgent; onAdd: (t: 
     );
   }
   const spec = profile.spec;
-  const target: AddTarget = { key: profile.key, name: spec.title, profileId: profile.profile_id, addedTo: profile.added_to, withheld: profile.tools_withheld };
+  const target: AddTarget = { key: profile.key, name: spec.title, addedTo: profile.added_to, withheld: profile.tools_withheld };
   return (
     <section className="market-detail-section agent-profile">
       <div className="agent-profile-head">
