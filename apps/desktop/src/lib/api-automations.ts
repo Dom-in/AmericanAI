@@ -4,6 +4,7 @@
  * details the screen does not use (step parameters, positions) are unknown.
  */
 import { call, type CompanyId, type IsoDateTime, type Uuid } from "./api";
+import type { AskStep } from "@/features/automations/ask";
 import type { HookSpec } from "@/features/automations/hooks";
 
 export type WorkflowId = Uuid;
@@ -75,6 +76,8 @@ export interface ApprovalState {
   reference: string | null;
   prompt: string;
   requested_at: IsoDateTime;
+  /** How often the owner was asked again. */
+  reminders: number;
   decision: ApprovalDecisionRecord | null;
 }
 
@@ -105,6 +108,10 @@ export interface PendingApproval {
   workflow_name: string;
   step_id: string;
   approval: ApprovalState;
+  /** What happens at `run.wake_at` without an answer; `null`: it waits. Never an approval. */
+  if_unanswered: "deny" | "remind" | null;
+  /** The step an approval lets run. */
+  then: string | null;
 }
 
 export interface WorkflowStats {
@@ -139,6 +146,27 @@ export interface AutomationTemplate {
   availability: Availability;
 }
 
+/** `MissedRunPolicy`. */
+export type MissedRunPolicy = "run_once" | "skip";
+
+/** `aai_automation::RunOptions`: the owner's choices about when an automation runs. */
+export interface RunOptions {
+  /** `null` for an automation without a schedule. */
+  missed: MissedRunPolicy | null;
+  /** How often a failed step is tried again (0: never). */
+  retries: number;
+  first_wait_secs: number;
+  /** Runs after this automation succeeds, instead of on its own trigger. */
+  run_after: WorkflowId | null;
+}
+
+export interface RunAfter {
+  workflow_id: WorkflowId;
+  /** `null` when it was deleted. */
+  name: string | null;
+  state: "on" | "off" | "deleted";
+}
+
 export interface AutomationView {
   workflow: Workflow;
   company_name: string | null;
@@ -146,6 +174,8 @@ export interface AutomationView {
   availability: Availability;
   stats: WorkflowStats;
   next_run_at: IsoDateTime | null;
+  run_options: RunOptions;
+  run_after: RunAfter | null;
 }
 
 export interface AutomationRunView {
@@ -210,10 +240,13 @@ export const automationsApi = {
   run: (id: WorkflowRunId) => call<RunDetail>("automation_run_get", { id }),
   approvals: () => call<PendingApproval[]>("automation_approvals"),
   decide: (id: WorkflowRunId, approve: boolean, note: string | null) => call<WorkflowRun>("automation_decide", { id, approve, note }),
+  /** Ask the owner before `step` runs; `null` stops asking. Applies from the next run. */
+  setAsk: (id: WorkflowId, step: string, ask: AskStep | null) => call<Workflow>("automation_ask_set", { id, step, ask }),
   cancelRun: (id: WorkflowRunId) => call<WorkflowRun>("automation_cancel_run", { id }),
   resolve: (id: WorkflowRunId, retry: boolean) => call<WorkflowRun>("automation_resolve", { id, retry }),
   /** Fire times in `(from, to]` (at most 62 days) of every schedule and wake timer. */
   calendar: (from: IsoDateTime, to: IsoDateTime) => call<ScheduleCalendar>("schedule_calendar", { from, to }),
+  setRunOptions: (id: WorkflowId, options: RunOptions) => call<RunOptions>("automation_run_options_set", { id, options }),
   /** "Ask me when one run would exceed $X"; `null` removes it. */
   setCostLimit: (id: WorkflowId, limitUsd: number | null) => call<number | null>("automation_cost_limit_set", { id, limitUsd }),
 } as const;

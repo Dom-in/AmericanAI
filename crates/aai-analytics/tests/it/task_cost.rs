@@ -97,6 +97,12 @@ async fn history_uses_finished_tasks_with_fully_reported_tokens() {
         "failed requests are not counted"
     );
 
+    // A task that does not exist yet learns from the same ones.
+    let same = w.svc.category_usage(w.company, "other", 20).await.unwrap();
+    assert_eq!(same, Some(h));
+    let none = w.svc.category_usage(w.company, "bug", 20).await.unwrap();
+    assert_eq!(none, None);
+
     // The newest first: a limit of one keeps the task finished last.
     let h = w.svc.similar_task_usage(me, 1).await.unwrap().unwrap();
     assert_eq!((h.tasks, h.requests.max), (1, 3.0));

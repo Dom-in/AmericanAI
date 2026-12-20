@@ -189,6 +189,20 @@ impl Drop for Running<'_> {
     }
 }
 
+/// Every backup in the two folders, newest first. Reads the folders only.
+pub(crate) fn list_folders(backups_dir: &Path, safety_dir: &Path) -> CoreResult<Vec<BackupEntry>> {
+    let mut all = Vec::new();
+    for (dir, folder) in [
+        (backups_dir, BackupFolder::Backups),
+        (safety_dir, BackupFolder::Safety),
+    ] {
+        let found = aai_backup::catalog::scan_destination(dir)?;
+        all.extend(found.into_iter().map(|e| BackupEntry::new(e, folder)));
+    }
+    all.sort_by_key(|b| std::cmp::Reverse(b.created_at));
+    Ok(all)
+}
+
 fn passphrase(value: Option<String>) -> Option<Passphrase> {
     value.filter(|p| !p.is_empty()).map(Passphrase::new)
 }
@@ -200,6 +214,14 @@ impl AppCore {
                 "backups are only available when the app runs from a data folder".into(),
             )
         })
+    }
+
+    /// The newest lines of the backup activity log.
+    pub(crate) async fn backup_log(
+        &self,
+        limit: i64,
+    ) -> CoreResult<Vec<aai_backup::BackupLogEntry>> {
+        Ok(self.backup_state()?.service.log(limit).await?)
     }
 
     /// The restore applied at this start, if any.
@@ -231,20 +253,7 @@ impl AppCore {
     /// Every backup in the backups and safety-backups folders, newest first.
     pub fn backups_list(&self) -> CoreResult<Vec<BackupEntry>> {
         let b = self.backup_state()?;
-        let mut all: Vec<BackupEntry> = b
-            .service
-            .list_backups(&b.backups_dir())?
-            .into_iter()
-            .map(|e| BackupEntry::new(e, BackupFolder::Backups))
-            .chain(
-                b.service
-                    .list_backups(&b.service.config().safety_dir)?
-                    .into_iter()
-                    .map(|e| BackupEntry::new(e, BackupFolder::Safety)),
-            )
-            .collect();
-        all.sort_by_key(|b| std::cmp::Reverse(b.created_at));
-        Ok(all)
+        list_folders(&b.backups_dir(), &b.service.config().safety_dir)
     }
 
     /// Recent backup attempts, including failed and cancelled ones.

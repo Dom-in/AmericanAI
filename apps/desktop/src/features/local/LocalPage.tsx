@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cpu, Info, Plus, Radar } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Cpu, Plus, Radar } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CapabilityRow, HealthStatusMark } from "@/components/domain";
+import { Disclosure } from "@/components/Disclosure";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { api, toAppError, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
 import { localDetectApi, type LocalFinding } from "@/lib/api-local-detect";
@@ -16,6 +17,7 @@ import { t as tt } from "@/lib/i18n";
 import { canAdd, findingsFor, findingText, findingTone, otherFindings } from "./detect";
 import { isLoopbackUrl, latestByModel, notRunText, probeKey } from "./probe";
 import { ProbeCell } from "./ProbeCell";
+import "./local.css";
 
 /** Context bounds offered for the probe; larger ones take longer on slow hardware. */
 const PROBE_BOUNDS = [4096, 8192, 16384, 32768].filter((b) => b >= CONTEXT_BOUNDS.min && b <= CONTEXT_BOUNDS.max);
@@ -26,6 +28,19 @@ function detail(details: unknown, key: string): string | null {
   if (typeof details !== "object" || details === null) return null;
   const value = (details as Record<string, unknown>)[key];
   return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+/** Size, parameters, quantisation, context and last use: only what is known, on one line. */
+function modelFacts(m: ModelEntry): string {
+  return [
+    m.info.size_bytes == null ? null : formatBytes(m.info.size_bytes),
+    detail(m.info.details, "parameter_size"),
+    detail(m.info.details, "quantization_level"),
+    m.info.context_window == null ? null : tt("aiLocal.contextTokens", { value: formatContext(m.info.context_window) }),
+    m.last_verified_at ? `${tt("local.lastVerified")} ${formatRelative(m.last_verified_at)}` : tt("local.neverUsed"),
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
 }
 
 /** Detection runs only when the owner presses Detect (LOCAL_DETECTION.md rule 10). */
@@ -140,13 +155,13 @@ export function LocalPage() {
       .filter((f) => canAdd(f, addedUrls))
       .map((f) => (
         <Button key={f.port} size="sm" variant="primary" icon={Plus} onClick={() => void addFinding(f)} busy={adding === f.base_url}>
-          {list.length > 1 ? tt("local.addPort", { port: f.port }) : tt("local.add")}
+          {list.length > 1 ? tt("aiLocal.connectPort", { port: f.port }) : tt("aiLocal.connect")}
         </Button>
       ));
 
   const ownAccounts = (own: ProviderAccount[]) =>
     own.length === 0 ? (
-      <span className="faint">{tt("local.notAdded")}</span>
+      <span className="faint">{tt("aiLocal.notConnected")}</span>
     ) : (
       <div className="cell-stack">
         {own.map((a) => (
@@ -161,110 +176,74 @@ export function LocalPage() {
   return (
     <Page
       title={tt("local.title")}
-      description={tt("local.description")}
+      description={tt("aiLocal.description")}
       actions={
         <Button variant="primary" icon={Radar} onClick={() => void detect()} busy={detection.status === "running"}>
-          {tt("local.detect")}
+          {tt("aiLocal.find")}
         </Button>
       }
     >
       {detection.status === "error" && <ErrorState error={detection.error} title={tt("local.detectFailed")} onRetry={() => void detect()} />}
 
-      <Panel title={tt("local.servers")} flush>
+      <Panel title={tt("aiLocal.programs")} flush>
         {catalog.isPending ? (
           <Skeleton lines={5} />
         ) : (
-          <table aria-label={tt("local.localServers")} className="table local-table">
-            <thead>
-              <tr>
-                <th scope="col">{tt("local.server")}</th>
-                <th scope="col">{tt("local.defaultAddress")}</th>
-                <th scope="col">{tt("local.detection")}</th>
-                <th scope="col">{tt("accounts.col.account")}</th>
-                <th scope="col">
-                  <span className="sr-only">{tt("backups.col.actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {servers.map((d: ProviderDescriptor) => {
-                const mine = findingsFor(d, findings);
-                return (
-                  <tr key={d.kind}>
-                    <td>
-                      <div className="cell-stack">
-                        <span>{d.name}</span>
-                        <small>{d.notes}</small>
-                      </div>
-                    </td>
-                    <td>
-                      <span className="mono selectable">{d.default_base_url}</span>
-                    </td>
-                    <td>
-                      <DetectionCell detection={detection} findings={mine} />
-                    </td>
-                    <td>{ownAccounts(localAccounts.filter((a) => a.provider === d.kind))}</td>
-                    <td>
-                      <div className="row-actions">{addButtons(mine)}</div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <ul className="local-servers" aria-label={tt("local.localServers")}>
+            {servers.map((d: ProviderDescriptor) => {
+              const mine = findingsFor(d, findings);
+              return (
+                <li key={d.kind} className="local-server">
+                  <div className="cell-stack">
+                    <strong>{d.name}</strong>
+                    <small>{d.notes}</small>
+                  </div>
+                  <div className="local-server-state">
+                    {ownAccounts(localAccounts.filter((a) => a.provider === d.kind))}
+                    {/* Nothing is said about a search before the owner starts one. */}
+                    {detection.status !== "idle" && <DetectionCell detection={detection} findings={mine} />}
+                  </div>
+                  <div className="row-actions">{addButtons(mine)}</div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </Panel>
       {others.length > 0 && (
         <Panel title={tt("local.otherServers")} flush>
-          <table aria-label={tt("local.otherServers")} className="table local-table">
-            <thead>
-              <tr>
-                <th scope="col">{tt("local.port")}</th>
-                <th scope="col">{tt("local.detection")}</th>
-                <th scope="col">
-                  <span className="sr-only">{tt("backups.col.actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {others.map((f) => (
-                <tr key={f.port}>
-                  <td>
-                    <span className="mono">{f.port}</span>
-                  </td>
-                  <td>
-                    <DetectionCell detection={detection} findings={[f]} />
-                  </td>
-                  <td>
-                    <div className="row-actions">{addButtons([f])}</div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="local-servers" aria-label={tt("local.otherServers")}>
+            {others.map((f) => (
+              <li key={f.port} className="local-server">
+                <span>
+                  {tt("local.port")} <span className="mono">{f.port}</span>
+                </span>
+                <DetectionCell detection={detection} findings={[f]} />
+                <div className="row-actions">{addButtons([f])}</div>
+              </li>
+            ))}
+          </ul>
         </Panel>
       )}
-      <p className="note">
-        <Info size={13} aria-hidden />
-        <span>
-          {tt("local.detectionNote")} <Link to="/connections?add=1">{tt("nav.area.connections.label")}</Link>.
-        </span>
-      </p>
+      <Disclosure inline title={tt("aiLocal.howSearch")}>
+        <div className="local-about">
+          <p>
+            {tt("local.detectionNote")} <Link to="/connections?add=1">{tt("nav.area.connections.label")}</Link>.
+          </p>
+          <dl className="dl">
+            {servers.map((d) => (
+              <Fragment key={d.kind}>
+                <dt>{d.name}</dt>
+                <dd className="mono selectable">{d.default_base_url}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </div>
+      </Disclosure>
 
       <Panel
         title={localModels.length > 0 ? tt("local.localModelsCount", { count: localModels.length }) : tt("local.localModels")}
         flush
-        actions={
-          localModels.length > 0 && (
-            <select className="select" aria-label={tt("localProbe.bound")} title={tt("localProbe.bound")} value={bound} onChange={(e) => setBound(Number(e.target.value))}>
-              {PROBE_BOUNDS.map((b) => (
-                <option key={b} value={b}>
-                  {tt("localProbe.boundOption", { value: formatContext(b) })}
-                </option>
-              ))}
-            </select>
-          )
-        }
       >
         {models.isPending ? (
           <Skeleton />
@@ -272,7 +251,7 @@ export function LocalPage() {
           <ErrorState compact error={models.error} onRetry={() => void models.refetch()} />
         ) : localModels.length === 0 ? (
           <EmptyState compact icon={Cpu} title={tt("local.noModels")}>
-            <p>{localAccounts.length === 0 ? tt("local.noModelsAdd") : tt("local.noModelsPull")}</p>
+            <p>{localAccounts.length === 0 ? tt("aiLocal.emptyBody") : tt("local.noModelsPull")}</p>
           </EmptyState>
         ) : (
           <div className="table-wrap">
@@ -281,13 +260,8 @@ export function LocalPage() {
                 <tr>
                   <th scope="col">{tt("local.model")}</th>
                   <th scope="col">{tt("local.server")}</th>
-                  <th scope="col" className="col-num">{tt("local.sizeOnDisk")}</th>
-                  <th scope="col">{tt("local.parameters")}</th>
-                  <th scope="col">{tt("local.quantisation")}</th>
-                  <th scope="col" className="col-num">{tt("local.context")}</th>
                   <th scope="col">{tt("local.capabilities")}</th>
-                  <th scope="col">{tt("local.lastVerified")}</th>
-                  <th scope="col">{tt("localProbe.column")}</th>
+                  <th scope="col">{tt("aiLocal.checkColumn")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -296,6 +270,7 @@ export function LocalPage() {
                     <td>
                       <div className="cell-stack">
                         <span className="mono truncate selectable">{m.info.model_id}</span>
+                        <small>{modelFacts(m)}</small>
                         {!m.available && <small>{tt("local.noLongerListed")}</small>}
                       </div>
                     </td>
@@ -305,14 +280,9 @@ export function LocalPage() {
                         <small>{m.provider_name}</small>
                       </div>
                     </td>
-                    <td className="col-num">{m.info.size_bytes == null ? <span className="faint">{tt("local.notReported")}</span> : formatBytes(m.info.size_bytes)}</td>
-                    <td>{detail(m.info.details, "parameter_size") ?? <span className="faint">{tt("local.notReported")}</span>}</td>
-                    <td>{detail(m.info.details, "quantization_level") ?? <span className="faint">{tt("local.notReported")}</span>}</td>
-                    <td className="col-num">{m.info.context_window == null ? <span className="faint">{tt("common.unknown")}</span> : formatContext(m.info.context_window)}</td>
                     <td>
                       <CapabilityRow capabilities={m.info.capabilities} only={["tools", "vision", "embeddings"]} />
                     </td>
-                    <td>{m.last_verified_at ? formatRelative(m.last_verified_at) : <span className="faint">{tt("local.neverUsed")}</span>}</td>
                     <td>
                       <ProbeCell
                         report={latestProbe.get(probeKey(m.account_id, m.info.model_id))}
@@ -328,10 +298,20 @@ export function LocalPage() {
           </div>
         )}
       </Panel>
-      <p className="note">
-        <Info size={13} aria-hidden />
-        <span>{tt("localProbe.note")}</span>
-      </p>
+      {localModels.length > 0 && (
+        <Disclosure inline title={tt("aiLocal.aboutCheck")}>
+          <div className="local-about">
+            <p>{tt("localProbe.note")}</p>
+            <select className="select" aria-label={tt("localProbe.bound")} title={tt("localProbe.bound")} value={bound} onChange={(e) => setBound(Number(e.target.value))}>
+              {PROBE_BOUNDS.map((b) => (
+                <option key={b} value={b}>
+                  {tt("localProbe.boundOption", { value: formatContext(b) })}
+                </option>
+              ))}
+            </select>
+          </div>
+        </Disclosure>
+      )}
     </Page>
   );
 }

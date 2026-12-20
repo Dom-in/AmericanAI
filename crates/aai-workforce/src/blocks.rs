@@ -10,7 +10,7 @@
 use std::ops::Range;
 
 /// Byte range of the first complete block, including a trailing newline.
-pub(crate) fn find_block(text: &str, begin: &str, end: &str) -> Option<Range<usize>> {
+pub fn find_block(text: &str, begin: &str, end: &str) -> Option<Range<usize>> {
     let mut offset = 0;
     let mut start = None;
     for line in text.split_inclusive('\n') {
@@ -26,7 +26,7 @@ pub(crate) fn find_block(text: &str, begin: &str, end: &str) -> Option<Range<usi
 }
 
 /// Join two pieces of instructions with one blank line, dropping empty ones.
-pub(crate) fn join(before: &str, after: &str) -> String {
+pub fn join(before: &str, after: &str) -> String {
     let before = before.trim_end();
     let after = after.trim_start_matches(['\n', '\r']);
     match (before.is_empty(), after.trim().is_empty()) {
@@ -38,7 +38,7 @@ pub(crate) fn join(before: &str, after: &str) -> String {
 
 /// `text` without any block delimited by `begin` / `end`, wherever they are;
 /// unchanged when there is none.
-pub(crate) fn strip_block(text: &str, begin: &str, end: &str) -> String {
+pub fn strip_block(text: &str, begin: &str, end: &str) -> String {
     let Some(first) = find_block(text, begin, end) else {
         return text.to_string();
     };

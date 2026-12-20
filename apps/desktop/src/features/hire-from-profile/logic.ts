@@ -81,6 +81,7 @@ export const TOOL_LABEL: Record<string, string> = {
   deploy: "Deploy",
   "task.manage": "Manage tasks",
   "message.send": "Send messages",
+  "research.notebook": "Keep a research notebook",
   "re.analyze": "Static reverse engineering (every re.* tool)",
   "re.identify": "File type, size and hashes",
   "re.headers": "Structure, sections, imports and exports",

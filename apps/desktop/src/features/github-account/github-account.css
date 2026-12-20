@@ -1,0 +1,76 @@
+/* Connecting GitHub. Tokens only (styles/tokens.css). */
+
+.gh-steps,
+.gh-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+.gh-steps > section,
+.gh-fix {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+.gh-steps .field {
+  width: 100%;
+}
+.gh-steps h3,
+.gh-report h3 {
+  font-size: var(--t-13);
+  font-weight: var(--w-strong);
+}
+.gh-fix {
+  margin-top: var(--s5);
+}
+
+.gh-why summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.gh-why ul {
+  margin: var(--s2) 0;
+  padding-left: var(--s5);
+  list-style: disc;
+}
+
+.gh-repos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin-top: var(--s2);
+  overflow-wrap: anywhere;
+}
+.gh-rights {
+  margin: var(--s2) 0;
+}
+.gh-rights li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s1) var(--s4);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.gh-accounts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--border);
+}
+.gh-account-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.gh-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+}

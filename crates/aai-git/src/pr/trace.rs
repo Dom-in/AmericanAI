@@ -217,6 +217,16 @@ impl TraceStore {
         Ok(updated)
     }
 
+    pub async fn get(&self, id: TraceId) -> Result<Option<TraceRecord>, StorageError> {
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM git_trace WHERE id=?"
+        )))
+        .bind(id.to_string())
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(|r| from_row(&r)).transpose()
+    }
+
     pub async fn for_branch(
         &self,
         repo: RepositoryId,

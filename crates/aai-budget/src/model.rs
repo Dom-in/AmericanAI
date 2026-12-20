@@ -1,9 +1,9 @@
 //! The budget subsystem's types.
 
 use crate::error::{BudgetError, BudgetResult};
-use crate::money::{Limit, Metric, format_units};
+use crate::money::{Limit, Metric, format_micros, format_units};
 use crate::period::{Period, Span};
-use aai_core::id::{CompanyId, EmployeeId};
+use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -152,6 +152,18 @@ pub enum BlockReason {
         scope: Scope,
         period: Period,
     },
+    /// The task passed the owner's check-in amount and waits for an answer.
+    SpendCheckIn {
+        task: TaskId,
+        amount_micros: i64,
+        /// Known spend when it asked: a lower bound if `unpriced_requests > 0`.
+        spent_micros: i64,
+        unpriced_requests: u64,
+        /// The owner answered "keep paused".
+        kept_paused: bool,
+        /// True only for the check that asked: notify the owner once.
+        newly_asked: bool,
+    },
 }
 
 impl BlockReason {
@@ -189,6 +201,27 @@ impl BlockReason {
                 scope.describe(),
                 period.as_str()
             ),
+            Self::SpendCheckIn {
+                amount_micros,
+                spent_micros,
+                unpriced_requests,
+                kept_paused,
+                ..
+            } => format!(
+                "this task has spent {}{}; you asked to be told at {}; {}",
+                if *unpriced_requests > 0 {
+                    "at least "
+                } else {
+                    ""
+                },
+                format_micros(*spent_micros),
+                format_micros(*amount_micros),
+                if *kept_paused {
+                    "you kept it paused"
+                } else {
+                    "it waits until you say whether to keep going"
+                }
+            ),
         }
     }
 }
@@ -206,7 +239,7 @@ pub enum Decision {
         incidents: Vec<IncidentRef>,
     },
     /// Do not make the call. `resumes_at` is when the period resets; `None`
-    /// when only the owner can unblock it (unpriced usage).
+    /// when only the owner can unblock it (unpriced usage, a spend check-in).
     Block {
         reason: BlockReason,
         resumes_at: Option<DateTime<Utc>>,

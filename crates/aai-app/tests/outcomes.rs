@@ -237,14 +237,22 @@ impl World {
 }
 
 fn write_call(id: &str) -> MockStep {
+    tool_call(
+        id,
+        "fs_write",
+        json!({"path": "guide.md", "content": "hello"}),
+    )
+}
+
+fn tool_call(id: &str, name: &str, arguments: serde_json::Value) -> MockStep {
     MockStep::Respond(ChatResponse {
         model: "m".into(),
         message: Message {
             role: Role::Assistant,
             content: vec![ContentPart::ToolCall {
                 id: id.into(),
-                name: "fs_write".into(),
-                arguments: json!({"path": "guide.md", "content": "hello"}),
+                name: name.into(),
+                arguments,
             }],
         },
         stop_reason: StopReason::ToolUse,
@@ -519,6 +527,43 @@ async fn ask_me_first_holds_a_call_the_policy_would_let_run() {
         w.core.outcome_job_limits(&manager, &id, ask).await,
         Err(CoreError::PermissionDenied(_))
     ));
+}
+
+/// Both go online from inside a research session; neither runs here, so the
+/// test makes no request.
+#[tokio::test]
+async fn research_waits_for_the_owner_when_going_online_is_ticked() {
+    let w = world().await;
+    let mut e = NewEmployee::new(w.company, "Remy", "Researcher", RoleKind::Specialist);
+    e.profile.tool_permissions = vec!["web.search".into(), "web.fetch".into()];
+    let remy = w.core.org.hire_employee(e).await.unwrap().id;
+    for (name, arguments) in [
+        ("research_search", json!({"query": "price lists"})),
+        ("research_fetch", json!({"url": "https://example.com/"})),
+    ] {
+        let mut ask = limits(DOLLAR);
+        ask.must_ask = vec![GrantAction::Network];
+        let mut new = w.job(ask);
+        new.employee_id = remy;
+        let id = w
+            .core
+            .outcome_job_create(&w.owner, new)
+            .await
+            .unwrap()
+            .job
+            .id;
+        w.mock.push(tool_call("r1", name, arguments));
+        w.core.outcome_job_start(&w.owner, &id).await.unwrap();
+        w.idle().await;
+        assert_eq!(w.view(&id).await.figures.waiting_approvals, 1, "{name}");
+        let pending = w.core.approvals_pending(Some(w.company)).await.unwrap();
+        let options = w.core.grant_options(pending[0].request.id).await.unwrap();
+        assert!(
+            options.grant_note.unwrap().contains("asked first"),
+            "{name}"
+        );
+        w.core.outcome_job_stop(&w.owner, &id).await.unwrap();
+    }
 }
 
 #[tokio::test]

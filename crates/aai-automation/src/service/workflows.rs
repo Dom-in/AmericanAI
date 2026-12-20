@@ -30,12 +30,20 @@ impl AutomationService {
     /// old one is kept, and runs already triggered continue on the version
     /// they started with. Saving an identical definition changes nothing, and
     /// a change to `enabled` alone is applied without a new version.
-    pub async fn update(
+    pub async fn update(&self, id: WorkflowId, spec: WorkflowSpec) -> AutomationResult<Workflow> {
+        let current = self.get(id).await?;
+        self.update_from(current, spec).await
+    }
+
+    /// [`Self::update`] for an edit of `current`, the workflow as the caller
+    /// read it. Refused as a conflict when it was changed or switched on or
+    /// off since, so the edit cannot undo that.
+    pub async fn update_from(
         &self,
-        id: WorkflowId,
+        current: Workflow,
         mut spec: WorkflowSpec,
     ) -> AutomationResult<Workflow> {
-        let current = self.get(id).await?;
+        let id = current.id;
         if let Trigger::Webhook { token, .. } = &mut spec.trigger
             && token.is_empty()
         {
@@ -65,7 +73,7 @@ impl AutomationService {
             updated_at: self.now(),
             spec,
         };
-        self.store().update_workflow(&wf).await?;
+        self.store().update_workflow(&current, &wf).await?;
         if schedule_changed || self.store().get_schedule(id).await?.is_none() {
             self.reschedule(&wf).await?;
         }
@@ -91,6 +99,9 @@ impl AutomationService {
         }
         wf.spec.enabled = enabled;
         wf.updated_at = now;
+        if enabled {
+            self.inner.after.restart(id, now).await?;
+        }
         self.reschedule(&wf).await?;
         self.inner.wake.notify_one();
         Ok(wf)

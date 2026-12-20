@@ -19,6 +19,7 @@ import { projectsApi } from "./api-projects";
 import { teamApi } from "./api-team";
 import { AUDIT_PAGE_SIZE, auditQuery, type AuditFilters } from "./audit";
 import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "./events";
+import { createInvalidator } from "./invalidation";
 import { resourcesApi, type FallbackEntry, type SampleTask } from "./api-resources";
 import { searchApi } from "./api-search";
 import { toast } from "./toast";
@@ -47,20 +48,13 @@ export function useBackendEvents(): void {
     if (!hasBackend()) return;
     let disposed = false;
     const unlisten: (() => void)[] = [];
+    const stale = createInvalidator(client);
     const track = (p: Promise<() => void>) =>
       void p.then((off) => (disposed ? off() : unlisten.push(off))).catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
 
-    track(
-      listen<AppEvent>(BACKEND_EVENT, ({ payload }) => {
-        for (const queryKey of invalidationsFor(payload)) void client.invalidateQueries({ queryKey });
-      }),
-    );
+    track(listen<AppEvent>(BACKEND_EVENT, ({ payload }) => stale.add(invalidationsFor(payload))));
     track(listen(SESSION_LOCKED_EVENT, () => void client.invalidateQueries({ queryKey: queryKeys.session })));
-    track(
-      listen<number>(BACKEND_EVENTS_LAGGED, () => {
-        for (const queryKey of invalidateAllPrefixes()) void client.invalidateQueries({ queryKey });
-      }),
-    );
+    track(listen<number>(BACKEND_EVENTS_LAGGED, () => stale.add(invalidateAllPrefixes())));
     track(
       listen<AppNotification>(BACKEND_NOTIFICATION, ({ payload }) => {
         void client.invalidateQueries({ queryKey: queryKeys.notifications });
@@ -71,6 +65,7 @@ export function useBackendEvents(): void {
     );
     return () => {
       disposed = true;
+      stale.dispose();
       unlisten.forEach((off) => off());
     };
   }, [client]);

@@ -133,6 +133,7 @@ fn note(task: Option<TaskId>, run: Option<aai_core::id::RunId>, body: &str) -> N
         run_id: run,
         body: body.into(),
         sent_by: "user test".into(),
+        sender: None,
         channel: NoteChannel::Desk,
     }
 }
@@ -332,7 +333,8 @@ async fn a_note_cannot_grant_a_permission() {
     assert!(e.tools.executed.lock().unwrap().is_empty());
     assert!(!*e.tools.shell_granted.lock().unwrap());
     // The note says so to the model as well.
-    assert!(owner_note_text("x").contains("does not change your tools, permissions"));
+    assert!(owner_note_text("x", None).contains("does not change your tools, permissions"));
+    assert!(owner_note_text("x", Some("Mia (manager)")).contains("not the owner"));
 }
 
 #[tokio::test]

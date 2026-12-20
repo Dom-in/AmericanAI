@@ -44,7 +44,7 @@ export interface SentNote {
 }
 
 /** Longest note the backend takes (aai-runtime `MAX_NOTE_CHARS`). */
-export const MAX_NOTE_CHARS = 4000;
+export const MAX_NOTE_CHARS = 16_000;
 
 export const steerApi = {
   send: (request: NoteRequest) => call<SentNote>("note_send", { request }),

@@ -8,12 +8,12 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { announce } from "@/lib/announce";
 import type { LocalProbe, ProviderDescriptor } from "@/lib/api";
-import type { SimpleStarted, StartModel } from "@/lib/api-simple-start";
+import type { SimpleStarted } from "@/lib/api-simple-start";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { t } from "@/lib/i18n";
 import { begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
 import { ConnectStep, useConnectPanels, type AccountSlot } from "./ConnectStep";
-import { STEPS, clearProgress, exampleOf, findPick, loadProgress, saveProgress } from "./flow";
+import { STEPS, clearProgress, exampleOf, findPick, loadProgress, saveProgress, type StartOption } from "./flow";
 import { GoalStep } from "./GoalStep";
 import { HireStep } from "./HireStep";
 import { LanguageMenu, ProblemNote } from "./parts";
@@ -25,7 +25,7 @@ export interface FirstRunProps {
   locale: LocaleAdapter;
   /** Sign-in cards for the owner's own accounts, in order. */
   accounts?: readonly AccountSlot[];
-  models: readonly StartModel[];
+  models: readonly StartOption[];
   probes: readonly LocalProbe[];
   looking: boolean;
   catalog: readonly ProviderDescriptor[];
@@ -33,7 +33,7 @@ export interface FirstRunProps {
   onRefresh: () => Promise<unknown>;
   onFreeKey: () => void;
   onOther: () => void;
-  onStarted: (made: SimpleStarted, who: { name: string; title: string; goal: string }) => void;
+  onStarted: (made: SimpleStarted, who: { name: string; title: string; goal: string; demo: boolean }) => void;
   onSkip: () => void;
   /** Rendering tests: where to start, and a problem to show. */
   initialProgress?: Progress;
@@ -104,13 +104,13 @@ export function FirstRun(props: FirstRunProps) {
   const title = progress.title ?? suggested.title;
   const company = progress.company ?? suggested.company;
 
-  const start = (m: StartModel) =>
+  const start = (m: StartOption) =>
     void run(
       "start",
-      () => begin(backend, { company_id: null, company_name: company.trim(), employee_name: name.trim(), employee_title: title.trim(), goal: progress.goal.trim(), account_id: m.account_id, model_id: m.model_id }),
+      () => begin(backend, { company_id: null, company_name: company.trim(), employee_name: name.trim(), employee_title: title.trim(), goal: progress.goal.trim(), ai: m.ai }),
       (made) => {
         clearProgress();
-        props.onStarted(made, { name: name.trim(), title: title.trim(), goal: progress.goal.trim() });
+        props.onStarted(made, { name: name.trim(), title: title.trim(), goal: progress.goal.trim(), demo: m.cost === "test_only" });
       },
     );
 

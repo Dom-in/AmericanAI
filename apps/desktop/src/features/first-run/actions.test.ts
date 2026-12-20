@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AppError } from "@/lib/api";
 import { begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
 import { account, model, probe, service } from "./fixtures.test-data";
+import { modelOption } from "./flow";
 
 const failure = (code: "provider" | "invalid" | "internal", provider_kind: "auth" | "network" | "server" | null = null) => new AppError({ code, message: "said so", provider_kind, retry_after_secs: null });
 
@@ -12,7 +13,7 @@ function backend(patch: Partial<StartBackend> = {}): StartBackend {
     removeAccount: vi.fn(async () => null),
     discover: vi.fn(async () => ({ account_id: "new", models_found: 1 })),
     models: vi.fn(async () => [model("other", "old"), model("best", "new"), model("next", "new")]),
-    begin: vi.fn(async () => ({ company_id: "co", employee_id: "e", conversation_id: "c" })),
+    begin: vi.fn(async () => ({ company_id: "co", employee_id: "e" })),
     ...patch,
   };
 }
@@ -20,7 +21,7 @@ const problem = <T,>(o: Outcome<T>) => {
   if (o.ok) throw new Error("expected a problem");
   return o.problem;
 };
-const request = { company_id: null, company_name: "My company", employee_name: "Alex", employee_title: "Writer", goal: "posts", account_id: "new", model_id: "best" };
+const request = { company_id: null, company_name: "My company", employee_name: "Alex", employee_title: "Writer", goal: "posts", ai: { kind: "model" as const, account_id: "new", model_id: "best" } };
 
 describe("connecting", () => {
   it("adds the account, lists its models and takes the best one", async () => {
@@ -64,14 +65,14 @@ describe("connecting", () => {
 
   it("uses the practice mode that is already there", async () => {
     const b = backend();
-    expect(await connectDemo(b, [model("demo", "mock", "test_only")], "Practice")).toEqual({ ok: true, value: { accountId: "mock", modelId: "demo" } });
+    expect(await connectDemo(b, [modelOption(model("demo", "mock", "test_only"))], "Practice")).toEqual({ ok: true, value: { accountId: "mock", modelId: "demo" } });
     expect(b.addAccount).not.toHaveBeenCalled();
   });
 });
 
 describe("starting", () => {
   it("creates what the first chat needs", async () => {
-    expect(await begin(backend(), request)).toMatchObject({ ok: true, value: { conversation_id: "c" } });
+    expect(await begin(backend(), request)).toMatchObject({ ok: true, value: { employee_id: "e" } });
   });
 
   it("offers another AI when this one went away, and another try otherwise", async () => {

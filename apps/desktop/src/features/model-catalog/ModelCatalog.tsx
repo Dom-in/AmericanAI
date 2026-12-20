@@ -52,7 +52,7 @@ export interface ModelCatalogProps {
 
 const systemNow = () => new Date();
 const TITLE = () => translate("modelCatalog.title");
-const DESCRIPTION = () => translate("modelCatalog.description");
+const DESCRIPTION = () => translate("aiModels.catalogDescription");
 
 type Load =
   | { status: "loading" }
@@ -269,11 +269,11 @@ export function ModelCatalogBody({ api, now, pageSize, initialPage, initialStatu
           <span className="mc-synced" title={synced ? (formatDate(synced) ?? undefined) : undefined}>
             {syncedText}
           </span>
-          <Button icon={RefreshCw} busy={refreshing} onClick={() => void onRefresh()}>
-            {t("modelCatalog.refresh")}
-          </Button>
-          <Button variant="primary" icon={Plus} onClick={() => setManual({ open: true, entry: null })}>
+          <Button variant="ghost" icon={Plus} onClick={() => setManual({ open: true, entry: null })}>
             {t("modelCatalog.addManually")}
+          </Button>
+          <Button variant="primary" icon={RefreshCw} busy={refreshing} onClick={() => void onRefresh()}>
+            {t("modelCatalog.refresh")}
           </Button>
         </>
       }

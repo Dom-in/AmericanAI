@@ -81,3 +81,26 @@ pub fn forward_assistant(app: AppHandle, assistant: &aai_assistant::Assistant) {
         }
     });
 }
+
+/// Text added to a chat answer an external agent program is writing.
+pub const TEAM_CHAT_DELTA: &str = "aai://team-chat-delta";
+
+pub fn forward_team_chat(app: AppHandle, core: &aai_app::AppCore) {
+    let mut rx = core.team_chat_deltas();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(delta) => {
+                    if let Err(e) = app.emit(TEAM_CHAT_DELTA, &delta) {
+                        tracing::warn!(error = %e, "could not forward a chat answer to the webview");
+                    }
+                }
+                // The whole text so far is in the conversation page.
+                Err(RecvError::Lagged(missed)) => {
+                    tracing::warn!(missed, "chat answer forwarder lagged");
+                }
+                Err(RecvError::Closed) => break,
+            }
+        }
+    });
+}

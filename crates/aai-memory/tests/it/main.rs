@@ -7,6 +7,7 @@ mod lifecycle;
 mod listing;
 mod maintenance;
 mod search;
+mod secrets;
 mod semantic;
 mod transfer;
 
