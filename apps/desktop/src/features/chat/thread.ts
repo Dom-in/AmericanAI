@@ -34,13 +34,16 @@ export function startsNewTime(previous: string | null, at: string): boolean {
   return ms(at) - ms(previous) >= QUIET_GAP_MS || daysBetween(new Date(previous), new Date(at)) > 0;
 }
 
+/** Nothing in the conversation had been read. */
+export const READ_NOTHING = "";
+
 /**
  * What the thread shows, top to bottom. `readUpTo` is the last message the owner had read
- * when the conversation was opened: the "new" line goes before the first employee message after it.
+ * when the conversation was opened (null: nothing is new): the "new" line goes before the first employee message after it.
  */
 export function threadItems(messages: readonly ChatMessage[], readUpTo: string | null): ThreadItem[] {
   const out: ThreadItem[] = [];
-  const readSeq = readUpTo === null ? null : (messages.find((m) => m.id === readUpTo)?.seq ?? null);
+  const readSeq = readUpTo === null ? null : readUpTo === READ_NOTHING ? -Infinity : (messages.find((m) => m.id === readUpTo)?.seq ?? null);
   let marked = readSeq === null;
   messages.forEach((m, i) => {
     const prev = messages[i - 1];

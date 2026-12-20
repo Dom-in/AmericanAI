@@ -28,6 +28,11 @@ service for its model list, which costs nothing.
 - The owner's own Claude account comes first (`OwnAccount.tsx`). Signing in is
   Claude Code's own (`VendorSignIn`); the employee then answers through it. An
   API key inside Claude Code charges per use, so it does not count as the account.
+- The owner's own ChatGPT plan is next (`OwnChatGpt.tsx`, "Continue with
+  ChatGPT"). Never promise that a free account works. "Start" lets employees use
+  the plan and says so first, because answering in the chat counts as work.
+- When "Start" also changes the rules of a company that is already there
+  (allowing the apps on this PC), the last step says so in one line.
 - The test provider is always called a test: its replies are not a real AI.
 - Progress is kept in local storage (`flow.ts`) and never holds a key.
 - Every failure is a `Problem`: what happened, and one button that helps.

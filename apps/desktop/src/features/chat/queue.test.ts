@@ -3,6 +3,8 @@ import { QueryClient } from "@tanstack/react-query";
 
 const post = vi.hoisted(() => vi.fn());
 const list = vi.hoisted(() => vi.fn());
+const reply = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api-chat-tools", () => ({ chatToolsApi: { reply } }));
 vi.mock("@/lib/api-chat", () => ({ chatApi: { post, list } }));
 
 import type { ChatPresence } from "@/lib/api-chat";
@@ -48,6 +50,16 @@ describe("sendFollowUp", () => {
     post.mockRejectedValueOnce(new Error("busy"));
     expect(await sendFollowUp(client, bad)).toBe(false);
     expect(followUps.get()).toEqual([{ ...bad, held: true, error: "busy" }]);
+  });
+  it("sends the passage it answers along with it", async () => {
+    reply.mockReset().mockResolvedValue({});
+    const quote = { message_id: "m1", text: "two versions" };
+    const f = newFollowUp("a", "the second", quote);
+    addFollowUp(f);
+    await sendFollowUp(new QueryClient(), f);
+    expect(reply).toHaveBeenCalledWith("a", "the second", quote);
+    expect(post).not.toHaveBeenCalled();
+    expect(followUps.get()).toEqual([]);
   });
   it("never posts the same message twice at once", async () => {
     const f = newFollowUp("a", "once");

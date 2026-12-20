@@ -112,13 +112,6 @@ export function initials(name: string): string {
   return (first.charAt(0) + last.charAt(0)).toUpperCase();
 }
 
-/** A stable hue slot (0-5) for a monogram, so one person keeps one tile colour. */
-export function hueSlot(seed: string): number {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return h % 6;
-}
-
 export function handoverReasonText(reason: HandoverReason): string {
   switch (reason.type) {
     case "usage_limit":

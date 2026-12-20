@@ -14,6 +14,7 @@ function backend(patch: Partial<StartBackend> = {}): StartBackend {
     discover: vi.fn(async () => ({ account_id: "new", models_found: 1 })),
     models: vi.fn(async () => [model("other", "old"), model("best", "new"), model("next", "new")]),
     begin: vi.fn(async () => ({ company_id: "co", employee_id: "e" })),
+    allowPlan: vi.fn(async () => null),
     ...patch,
   };
 }
@@ -73,6 +74,17 @@ describe("connecting", () => {
 describe("starting", () => {
   it("creates what the first chat needs", async () => {
     expect(await begin(backend(), request)).toMatchObject({ ok: true, value: { employee_id: "e" } });
+  });
+
+  it("lets employees use the ChatGPT plan first, and only when Start said so", async () => {
+    const b = backend();
+    await begin(b, request);
+    expect(b.allowPlan).not.toHaveBeenCalled();
+    await begin(b, request, "plan");
+    expect(b.allowPlan).toHaveBeenCalledWith("plan");
+    const refused = backend({ allowPlan: async () => Promise.reject(failure("internal")) });
+    expect(problem(await begin(refused, request, "plan")).fix).toBe("retry");
+    expect(refused.begin, "an employee who may not answer is not made").not.toHaveBeenCalled();
   });
 
   it("offers another AI when this one went away, and another try otherwise", async () => {

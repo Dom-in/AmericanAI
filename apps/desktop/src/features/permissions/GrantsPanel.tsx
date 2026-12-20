@@ -40,7 +40,7 @@ export function GrantsPanel({ companyId }: { companyId: string }) {
                 className="grant"
                 to={`/employees/${g.employee}`}
                 dim={state !== "active"}
-                leading={<Avatar name={name} size="lg" />}
+                leading={<Avatar id={g.employee} name={name} size="lg" />}
                 title={
                   <span className="grant-title">
                     <strong>{name}</strong> <span>{g.summary}</span>
