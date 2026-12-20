@@ -238,8 +238,9 @@ mod tests {
     fn spelling_and_links_do_not_get_around_the_rule() {
         let t = Temp::new("links");
         let real = t.make("com.example");
+        let list = std::slice::from_ref(&real);
         let shouting = PathBuf::from(real.to_string_lossy().to_uppercase());
-        assert!(ask(&shouting, &[real.clone()]).is_err());
+        assert!(ask(&shouting, list).is_err());
         let junction = |link: &Path| {
             let made = std::process::Command::new("cmd")
                 .args(["/C", "mklink", "/J"])
@@ -251,10 +252,10 @@ mod tests {
         };
         let link = t.0.join("link");
         junction(&link);
-        assert!(ask(&link, &[real.clone()]).is_err());
+        assert!(ask(&link, list).is_err());
         let folder = t.make("profile");
         junction(&folder.join("data"));
-        assert!(ask(&folder, &[real.clone()]).is_err());
+        assert!(ask(&folder, list).is_err());
         // Remove the links themselves, not what they point to.
         std::fs::remove_dir(&link).unwrap();
         std::fs::remove_dir(folder.join("data")).unwrap();
