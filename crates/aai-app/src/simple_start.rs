@@ -539,4 +539,22 @@ mod tests {
         assert_eq!(listed_created(&json!({ "created_at": "soon" })), None);
         assert_eq!(listed_created(&json!({})), None);
     }
+
+    #[test]
+    fn a_plan_is_paid_by_the_plan_and_an_unknown_price_counts_as_metered() {
+        let priced = |price| AvailableModel {
+            account_id: AccountId::new(),
+            account_name: "a".into(),
+            provider_name: "a".into(),
+            facts: aai_staffing::ModelFacts {
+                price,
+                ..aai_staffing::ModelFacts::bare(aai_staffing::ModelKey {
+                    provider: "chat_gpt_plan".into(),
+                    model_id: "gpt-a".into(),
+                })
+            },
+        };
+        assert_eq!(cost_of(&priced(Price::Subscription)), StartCost::Plan);
+        assert_eq!(cost_of(&priced(Price::Unknown)), StartCost::Metered);
+    }
 }

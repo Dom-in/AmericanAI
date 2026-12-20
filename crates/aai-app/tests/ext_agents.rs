@@ -354,7 +354,7 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
         .expect("the run stops")
         .unwrap();
     match ended {
-        Ok(RunOutcome::Finished(report)) => assert_ne!(report.exit_code, Some(0)),
+        Err(e) => assert!(e.to_string().contains("the process tree was killed"), "{e}"),
         other => panic!("expected a stopped run, got {other:?}"),
     }
     denied(
