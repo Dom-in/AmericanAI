@@ -124,9 +124,16 @@ AI Resources, Build, Knowledge, Marketplace, Insight and Settings. Press
   and running work stops after its current step. Resume starts it again.
 - **Wake rules and quiet runs.** Optional timers start an employee's next task
   (off by default). The company page marks running work that has gone quiet.
+- **Overlap detection for parallel tasks.** Before a task starts, the app
+  predicts which files it will touch. If running work already holds one of
+  those files, the new task waits and starts when that work ends. You can
+  set a company to warn instead. Board cards show an "Overlap" or
+  "Waits: overlap" badge. Deleting or moving a file another task holds is
+  always refused.
 - **Automations** on a schedule, and **owner event hooks**. When a task is
-  done, a budget warning fires or a run needs attention, a hook can send you a
-  notification, start an automation or post a webhook.
+  done, a pull request opens, CI fails, a budget warning fires or a run needs
+  attention, a hook can send you a notification, start an automation or post
+  a webhook.
 
 ### Models and providers
 
@@ -243,6 +250,20 @@ The Marketplace **Agents** tab is still planned.
 
 ### Developer workflows
 
+- **Repositories** screen. Connect a repository (it is cloned into an empty
+  folder) and choose how employees work in it: which branch to work from, the
+  pull request base, and a new branch per change. Pushes that need your
+  approval, and the deletion of old branches, wait in an approval queue. The
+  clean-up is held while the emergency stop is on.
+- **CI watch.** The app follows CI on the pull requests of repositories you
+  selected for agents. When a commit's CI newly fails, it can file a fix task,
+  up to a number of attempts you set (1 to 10), and tell you when that limit
+  is reached. The Repositories screen shows CI badges.
+- **AmericasM defaults.** When you connect `Vonsek/AmericasM`, its settings
+  are set up for you: work branch and pull request base `dev`, a new branch
+  per change, and branches named `ai/{employee}/{task-slug}`. A company made
+  from the AmericasM dev team template gets the AmericasM Expert skill for its
+  Researcher and Lua & Resource Scripter.
 - **Project setup** checks for the tools a project needs, and offers to
   install a missing one with your approval.
 - **External CLI agents.** An employee can be staffed on a vendor's own coding
@@ -331,8 +352,15 @@ Per-vendor details: [Accounts and models](docs/user-guide/accounts-and-models.md
   tokens are priced at the full input price. Runs through a subscription CLI
   are not metered per task yet.
 - **Planned screens do nothing yet:** Communication, Bridge Network,
-  Repositories, Development, Testing and Knowledge Base.
-- **Repository sync and CI watch** are not in the app yet.
+  Development, Testing and Knowledge Base.
+- **Repositories:** "Install prerequisites" on the Repositories screen only
+  shows a hint. Some git operations are not built yet: listing a remote's
+  refs (`ls_remote`), opening a pull request for a branch that already
+  exists, and resetting a branch.
+- **Overlap detection has gaps.** Files changed by shell, build or git
+  commands are not checked against other tasks' leases, and neither are calls
+  you approve later. Overlap notices are kept in memory only: after a
+  restart, a held task is decided again the next time it starts.
 - **Partly connected:**
   - The router does not use the staffing eligibility rules at run time yet.
   - Approvals that were already pending when the app starts are not re-sent to
@@ -340,8 +368,9 @@ Per-vendor details: [Accounts and models](docs/user-guide/accounts-and-models.md
   - The destructive-command guard does not open script files or read git
     aliases from `.gitconfig`.
   - Local model probes run only when you ask.
-  - Nothing in the app sends "pull request opened" or "CI failed" events yet,
-    so hooks on those events do not fire.
+  - The "pull request opened" hook fires only for pull requests that
+    AmericanAI opens. The "CI failed" hook fires only for repositories that
+    CI watch follows.
 - **No settings screen yet** for the loop-breaker thresholds or the
   destructive-command guard. They use their defaults.
 - **Translations** are machine-made.
