@@ -31,6 +31,9 @@ const REVOKE_TIMEOUT: Duration = Duration::from_secs(15);
 pub struct SignInPlan {
     /// The sign-in service, as the server named it and as it names itself.
     pub issuer: String,
+    /// The host, and the port if it is unusual, of the page the browser will
+    /// open. The service may keep it somewhere else than its own address.
+    pub page_host: String,
     /// Rights that will be asked for, in the service's own words: untrusted.
     pub scopes: Vec<String>,
     /// The service does not let apps introduce themselves: the owner has to
@@ -63,6 +66,8 @@ impl fmt::Debug for OwnClient {
 pub struct SignInRequest {
     /// The service the owner was shown ([`SignInPlan::issuer`]).
     pub issuer: String,
+    /// The page the owner was shown ([`SignInPlan::page_host`]).
+    pub page_host: String,
     pub own_client: Option<OwnClient>,
     /// What the browser shows at the end.
     pub page: AnswerPage,
@@ -106,6 +111,15 @@ fn http(server: &McpServer) -> McpResult<(&HttpConfig, Url)> {
     }
     let url = Url::parse(&config.url).map_err(|e| McpError::Invalid(format!("server URL: {e}")))?;
     Ok((config, url))
+}
+
+/// A URL's host, with the port unless it is the usual one.
+fn host_of(url: &Url) -> String {
+    let host = url.host_str().unwrap_or_default();
+    match url.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_string(),
+    }
 }
 
 fn flow_error(e: OAuthError) -> McpError {
@@ -198,6 +212,7 @@ impl McpManager {
             scopes: self.scopes_to_ask(id, &found).await?,
             needs_own_client: found.service.registration_endpoint.is_none(),
             own_client_redirect_uri: format!("http://127.0.0.1:{OWN_CLIENT_PORT}{RETURN_PATH}"),
+            page_host: host_of(&found.service.authorization_endpoint),
             issuer: found.service.issuer,
         })
     }
@@ -330,9 +345,11 @@ impl McpManager {
     ) -> McpResult<(Net, Discovered, Client, super::Granted, Vec<String>)> {
         let (net, found) = self.discover(url).await?;
         let service = &found.service;
-        if service.issuer != request.issuer {
+        if service.issuer != request.issuer
+            || host_of(&service.authorization_endpoint) != request.page_host
+        {
             return Err(McpError::Conflict(
-                "the server now names a different sign-in service; check it again".into(),
+                "the server now names a different sign-in service or page; check it again".into(),
             ));
         }
         let scopes = self.scopes_to_ask(id, &found).await?;

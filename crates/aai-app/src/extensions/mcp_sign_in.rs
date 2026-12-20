@@ -50,14 +50,17 @@ impl AppCore {
         r
     }
 
-    /// Sign in at `issuer`, the service the owner was shown. Returns when the
+    /// Sign in at `issuer`, on the page at `page_host`, as the owner was shown
+    /// in the plan. Returns when the
     /// owner finished in the browser, cancelled or took too long. `open`
     /// opens the page ([`open_in_browser`] in the app).
+    #[allow(clippy::too_many_arguments)]
     pub async fn mcp_sign_in(
         &self,
         actor: &Actor,
         id: McpServerId,
         issuer: String,
+        page_host: String,
         own_client: Option<OwnClient>,
         page: AnswerPage,
         open: &(dyn Fn(&str) -> Result<(), OAuthError> + Send + Sync),
@@ -69,12 +72,14 @@ impl AppCore {
             json!({
                 "server_id": id.to_string(),
                 "issuer": issuer,
+                "page_host": page_host,
                 "own_client": own_client.as_ref().map(|c| &c.id),
             }),
         )
         .await?;
         let request = SignInRequest {
             issuer,
+            page_host,
             own_client,
             page,
             by: decided_by(actor),

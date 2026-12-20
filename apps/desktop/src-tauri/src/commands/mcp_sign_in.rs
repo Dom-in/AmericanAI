@@ -34,6 +34,7 @@ pub async fn mcp_sign_in(
     state: State<'_, AppState>,
     id: McpServerId,
     issuer: String,
+    page_host: String,
     own_client: Option<OwnClient>,
     page: PageText,
 ) -> ApiResult<SignInStatus> {
@@ -44,7 +45,7 @@ pub async fn mcp_sign_in(
     };
     Ok(state
         .core
-        .mcp_sign_in(&actor, id, issuer, own_client, page, &open_in_browser)
+        .mcp_sign_in(&actor, id, issuer, page_host, own_client, page, &open_in_browser)
         .await?)
 }
 

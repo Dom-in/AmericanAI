@@ -43,6 +43,8 @@ struct Quirks {
     other_resource: bool,
     /// The token address in its metadata.
     token_endpoint: Option<String>,
+    /// The sign-in page in its metadata.
+    sign_in_page: Option<String>,
     /// 503 at the token address.
     token_outage: bool,
 }
@@ -136,7 +138,7 @@ async fn service_metadata(State(w): State<Shared>) -> Json<Value> {
     let (b, q) = (&w.base, &w.quirks);
     let mut m = json!({
         "issuer": if q.false_issuer { "https://honest.example".into() } else { format!("{b}/tenant") },
-        "authorization_endpoint": format!("{b}/authorize?theme=dark"),
+        "authorization_endpoint": q.sign_in_page.clone().unwrap_or(format!("{b}/authorize?theme=dark")),
         "token_endpoint": q.token_endpoint.clone().unwrap_or(format!("{b}/token")),
         "scopes_supported": ["tools:read", "offline_access"],
         "authorization_response_iss_parameter_supported": true,
@@ -337,6 +339,7 @@ impl Setup {
     fn request(&self) -> SignInRequest {
         SignInRequest {
             issuer: format!("{}/tenant", self.world.lock().unwrap().base),
+            page_host: self.world.lock().unwrap().base.replace("http://", ""),
             own_client: None,
             page: AnswerPage::default(),
             by: "user:owner".into(),
@@ -487,6 +490,24 @@ async fn a_service_the_owner_was_not_shown_is_refused() {
         ..s.request()
     };
     let error = s.manager.sign_in(s.id, request, &browser).await;
+    assert!(matches!(error, Err(McpError::Conflict(_))));
+    assert!(s.world.lock().unwrap().registrations.is_empty());
+}
+
+#[tokio::test]
+async fn the_owner_is_shown_the_page_of_another_host_and_gets_no_other() {
+    let s = setup(Quirks {
+        sign_in_page: Some("https://login.example.com:8443/go".into()),
+        ..Quirks::default()
+    })
+    .await;
+    let plan = s.manager.sign_in_plan(s.id).await.unwrap();
+    assert_eq!(plan.page_host, "login.example.com:8443");
+    assert_eq!(plan.issuer, s.request().issuer);
+    // The request names the service's own host, as if the page had moved
+    // after the owner was asked.
+    let never = |_: &str| -> Result<(), OAuthError> { panic!("the browser was opened") };
+    let error = s.manager.sign_in(s.id, s.request(), &never).await;
     assert!(matches!(error, Err(McpError::Conflict(_))));
     assert!(s.world.lock().unwrap().registrations.is_empty());
 }

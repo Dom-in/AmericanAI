@@ -37,8 +37,17 @@ async fn only_a_person_signs_in_and_the_trail_holds_no_secret() {
         let core = &core;
         async move {
             let issuer = "https://auth.example.com".to_string();
-            core.mcp_sign_in(&actor, id, issuer, client, AnswerPage::default(), &never)
-                .await
+            let host = "auth.example.com".to_string();
+            core.mcp_sign_in(
+                &actor,
+                id,
+                issuer,
+                host,
+                client,
+                AnswerPage::default(),
+                &never,
+            )
+            .await
         }
     };
     let refused = attempt(Actor::System, client("app")).await;

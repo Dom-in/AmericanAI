@@ -130,9 +130,13 @@ withdraws them at the service (RFC 7009, when offered) and deletes them, and
   `iss` (RFC 9207) before the code is used.
 * `resource` (RFC 8707) is sent with every request for a token, and a token is
   sent only to the address it was issued for.
-* A server on the internet cannot name addresses in a private network or on
-  this computer (checked when the name is resolved). With a system proxy the
-  proxy resolves names, so only addresses written as numbers are checked.
+* Where requests may go: the internet; a private address only on the server's
+  own host, if that host has no public address; this computer only when the
+  owner typed `localhost` or a loopback address. Every lookup is checked and
+  the connection goes to a checked address. With a system proxy the proxy
+  resolves names, so only addresses written as numbers are checked.
+* The sign-in page may be on another host than the service's own address. The
+  plan names it, and a sign-in is refused if it is another one by then.
 * Scopes: the server's challenge, else its metadata, plus `offline_access`
   when offered, plus what was given before. A later "insufficient scope" is
   remembered and asked for at the next sign-in, never automatically.
