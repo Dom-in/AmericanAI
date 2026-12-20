@@ -11,7 +11,7 @@
 
 use super::context::conversation;
 use super::replies::reason_of;
-use super::store::{ChatNeed, Delivery, Pending, ReplyPath, ReplyState, ReplyUsage};
+use super::store::{Delivery, HoldCause, Pending, ReplyPath, ReplyState, ReplyUsage, Why};
 use crate::AppCore;
 use crate::cli_chat::{CliChatAnswer, CliChatEnd, CliChatMessage, CliChatRequest};
 use aai_budget::Origin;
@@ -102,35 +102,38 @@ impl CliReplies {
     }
 }
 
-/// Why nothing (more) was written, in plain words, and what the owner can do.
-fn why_not(end: &CliChatEnd, name: &str) -> (String, Option<ChatNeed>) {
+/// Why nothing (more) was written, in plain words, as a code and the app's
+/// own text. `None` when the answer is done.
+fn why_not(end: &CliChatEnd, name: &str) -> Option<Why> {
+    use HoldCause as C;
     let until = |at: &Option<chrono::DateTime<chrono::Utc>>| match at {
         Some(at) => format!(" until {}", at.format("%Y-%m-%d %H:%M UTC")),
         None => String::new(),
     };
-    match end {
-        CliChatEnd::Done => (String::new(), None),
-        CliChatEnd::Stopped => ("stopped".into(), None),
+    let (cause, detail) = match end {
+        CliChatEnd::Done => return None,
+        CliChatEnd::Stopped => (C::StoppedByYou, "stopped".to_string()),
         CliChatEnd::NotInstalled => (
+            C::Install,
             format!("the program {name} works through is not installed on this computer"),
-            Some(ChatNeed::Install),
         ),
         CliChatEnd::NotSignedIn => (
+            C::SignIn,
             format!("the program {name} works through is not signed in"),
-            Some(ChatNeed::SignIn),
         ),
         CliChatEnd::PlanLimit { resets_at } => (
+            C::UsageLimit,
             format!("the plan's usage limit is reached{}", until(resets_at)),
-            None,
         ),
-        CliChatEnd::NeedsApproval { reason, .. } => (reason.clone(), Some(ChatNeed::Allow)),
+        CliChatEnd::NeedsApproval { reason, .. } => (C::Allow, reason.clone()),
         CliChatEnd::OverBudget { reason, resumes_at } => {
-            (format!("{reason}{}", until(resumes_at)), None)
+            (C::Budget, format!("{reason}{}", until(resumes_at)))
         }
-        CliChatEnd::Busy { reason }
-        | CliChatEnd::NotAllowed { reason }
-        | CliChatEnd::Failed { reason } => (reason.clone(), None),
-    }
+        CliChatEnd::Busy { reason } => (C::Busy, reason.clone()),
+        CliChatEnd::NotAllowed { reason } => (C::NotAllowed, reason.clone()),
+        CliChatEnd::Failed { reason } => (C::Failed, reason.clone()),
+    };
+    Some(Why::new(cause, detail))
 }
 
 impl AppCore {
@@ -204,10 +207,13 @@ impl AppCore {
 
     /// What passes by itself: an answer being written, or the company's
     /// limit of employees working at once.
-    async fn cli_must_wait(&self, e: &Employee) -> CoreResult<Option<String>> {
+    async fn cli_must_wait(&self, e: &Employee) -> CoreResult<Option<Why>> {
         let writing = self.chat.cli.employees();
         if writing.contains(&e.id) {
-            return Ok(Some("is read after the answer being written now".into()));
+            return Ok(Some(Why::new(
+                HoldCause::Busy,
+                "is read after the answer being written now",
+            )));
         }
         let limit = self
             .org
@@ -224,7 +230,10 @@ impl AppCore {
             at_work += usize::from(self.org.get_employee(other).await?.company_id == e.company_id);
         }
         Ok((at_work >= limit).then(|| {
-            format!("the company's policy allows {limit} employee(s) working at once and {at_work} already are")
+            Why::new(
+                HoldCause::CompanyLimit,
+                format!("the company's policy allows {limit} employee(s) working at once and {at_work} already are"),
+            )
         }))
     }
 
@@ -302,11 +311,11 @@ impl AppCore {
         let answer = match answer {
             Ok(a) => a,
             Err(error) => {
-                let why = reason_of(&error);
+                let why = Why::new(HoldCause::Failed, reason_of(&error));
                 store
-                    .set_reply(reply, ReplyState::Stopped, Some(&why), None)
+                    .set_reply(reply, ReplyState::Stopped, Some(&why.detail), None)
                     .await?;
-                return store.put_back(messages, Delivery::Held, Some(&why)).await;
+                return store.hold(messages, &why).await;
             }
         };
         // Whatever the end: what was used was used.
@@ -314,28 +323,24 @@ impl AppCore {
             store.add_usage(reply, &ReplyUsage::of(&answer)).await?;
         }
         let text = answer.text.trim();
-        let (why, need) = why_not(&answer.end, &e.name);
-        if answer.end == CliChatEnd::Stopped {
+        let why = why_not(&answer.end, &e.name);
+        if let Some(why) = why.as_ref().filter(|w| w.cause == HoldCause::StoppedByYou) {
             // What waited behind it does not go out by itself either.
             let mut waiting = store.pending(e.id, Delivery::Waiting).await?;
             waiting.retain(|m| m.author == with);
-            store.hold(&waiting, &why, None).await?;
+            store.hold(&waiting, why).await?;
         }
+        let Some(why) = why else {
+            let (missing, posted) = match text.is_empty() {
+                true => (Some("finished without a written answer".to_string()), None),
+                false => self.post_answer(e.id, with, text).await?,
+            };
+            store
+                .set_reply(reply, ReplyState::Done, missing.as_deref(), posted)
+                .await?;
+            return store.delivered(reply).await;
+        };
         match answer.end {
-            CliChatEnd::Done if text.is_empty() => {
-                let why = "finished without a written answer";
-                store
-                    .set_reply(reply, ReplyState::Done, Some(why), None)
-                    .await?;
-                store.delivered(reply).await
-            }
-            CliChatEnd::Done => {
-                let (why, posted) = self.post_answer(e.id, with, text).await?;
-                store
-                    .set_reply(reply, ReplyState::Done, why.as_deref(), posted)
-                    .await?;
-                store.delivered(reply).await
-            }
             CliChatEnd::Busy { .. } => {
                 store.drop_reply(reply).await?;
                 store
@@ -345,17 +350,17 @@ impl AppCore {
             // Part of an answer is kept and shown as what it is.
             _ if !text.is_empty() => {
                 let (_, posted) = self.post_answer(e.id, with, text).await?;
-                let why = format!("{why}; the answer is incomplete");
+                let detail = format!("{}; the answer is incomplete", why.detail);
                 store
-                    .set_reply(reply, ReplyState::Stopped, Some(&why), posted)
+                    .set_reply(reply, ReplyState::Stopped, Some(&detail), posted)
                     .await?;
                 store.delivered(reply).await
             }
             _ => {
                 store
-                    .set_reply(reply, ReplyState::Stopped, Some(&why), None)
+                    .set_reply(reply, ReplyState::Stopped, Some(&why.detail), None)
                     .await?;
-                store.hold(messages, &why, need).await
+                store.hold(messages, &why).await
             }
         }
     }

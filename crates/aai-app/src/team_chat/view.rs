@@ -4,7 +4,9 @@
 //! itself, and no share of work done is computed.
 
 use super::replies::state_of_run;
-use super::store::{ChatNeed, Delivery, DeliveryRow, ReplyPath, ReplyRow, ReplyState, ReplyUsage};
+use super::store::{
+    ChatNeed, Delivery, DeliveryRow, HoldCause, ReplyPath, ReplyRow, ReplyState, ReplyUsage,
+};
 use crate::AppCore;
 use crate::run_wall::{WallCall, call_target};
 use crate::views::RunSummary;
@@ -36,7 +38,11 @@ pub enum MessageDelivery {
 pub struct DeliveryView {
     pub message_id: MessageId,
     pub state: MessageDelivery,
+    /// The app's own words, in English. Screens show [`Self::cause`] in the
+    /// owner's language and this as detail; older messages have no cause.
     pub reason: Option<String>,
+    /// Why it waits or is held, as a code.
+    pub cause: Option<HoldCause>,
     /// What the owner has to do before it can be sent.
     pub needs: Option<ChatNeed>,
     /// The task whose run has or gets it, when it is not a reply.
@@ -140,7 +146,8 @@ fn delivery_view(d: DeliveryRow) -> DeliveryView {
             }
         },
         reason: d.reason.filter(|_| d.read_by.is_none()),
-        needs: d.needs,
+        needs: d.cause.map_or(d.needs, HoldCause::needs),
+        cause: d.cause.filter(|_| d.read_by.is_none()),
         task_id: d.task_id,
         run_id: d.read_by,
         reply_id: d.reply_id,

@@ -29,7 +29,7 @@ pub(crate) use context::ChatPreparer;
 pub use queue::QueuedMessage;
 pub use replies::CHAT_REPLY_KIND;
 pub(crate) use replies::ChatState;
-pub use store::{ChatNeed, ReplyPath, ReplyState, ReplyUsage};
+pub use store::{ChatNeed, HoldCause, ReplyPath, ReplyState, ReplyUsage};
 pub use tools::{ChatQuote, QUOTE_MAX_CHARS};
 pub use view::{
     ChatRunView, DelegatedView, DeliveryView, HeldAction, MessageDelivery, PlanView, ReplyView,

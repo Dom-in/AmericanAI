@@ -7,7 +7,7 @@
 
 use super::replies::note_body;
 use super::speaker;
-use super::store::{Delivery, QueueRow};
+use super::store::{Delivery, HoldCause, QueueRow};
 use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource};
 use crate::AppCore;
 use aai_comms::{Message, Participant};
@@ -25,6 +25,7 @@ pub struct QueuedMessage {
     /// `waiting`, `held` or `next_step`.
     pub state: MessageDelivery,
     pub reason: Option<String>,
+    pub cause: Option<HoldCause>,
 }
 
 fn already_read() -> CoreError {
@@ -52,6 +53,7 @@ impl AppCore {
                 message_id: q.message.message_id,
                 body: q.message.body,
                 reason: q.reason,
+                cause: q.cause,
             })
             .collect())
     }
