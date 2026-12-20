@@ -387,6 +387,10 @@ assistant_reject_staff_proposal
 # checkup
 checkup_run
 checkup_apply_fix
+storage_report
+storage_set_retention
+storage_apply_retention
+storage_compact
 # undo
 undo_recent_runs
 undo_changes

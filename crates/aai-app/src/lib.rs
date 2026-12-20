@@ -63,6 +63,7 @@ pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
 pub mod staffing;
+pub mod storage_health;
 pub mod task_cost;
 pub mod undo_hooks;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
@@ -283,6 +284,7 @@ impl AppCore {
         core.backups = Some(Arc::new(
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
+        core.spawn_storage_sampler();
         Ok(core)
     }
 
