@@ -45,6 +45,8 @@ export default {
   "area.projects.description": "Projets avec objectifs, jalons et tâches ; l'avancement est calculé à partir des tâches.",
   "area.planning.label": "Planification",
   "area.planning.description": "Donnez un objectif au PDG ; relisez, révisez et approuvez son plan avant la création de toute tâche.",
+  "area.outcomes.label": "Résultats",
+  "area.outcomes.description": "Confiez un résultat à un employé, avec une échéance, une limite de dépense et des preuves.",
   "area.workflows.label": "Automatisations",
   "area.workflows.description": "Automatisations planifiées ou déclenchées par événement à partir de modèles : activez ou désactivez, lancez maintenant, décidez des étapes en attente et consultez chaque exécution.",
   "area.communication.label": "Communication",

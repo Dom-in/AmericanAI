@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-outcome-job-limits"
+description = "Enables the outcome_job_limits command without any pre-configured scope."
+commands.allow = ["outcome_job_limits"]
+
+[[permission]]
+identifier = "deny-outcome-job-limits"
+description = "Denies the outcome_job_limits command without any pre-configured scope."
+commands.deny = ["outcome_job_limits"]

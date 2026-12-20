@@ -45,6 +45,8 @@ export default {
   "area.projects.description": "Proyectos con objetivos, hitos y tareas; el progreso se calcula a partir de las propias tareas.",
   "area.planning.label": "Planificación",
   "area.planning.description": "Da al CEO un objetivo; revisa, corrige y aprueba su plan antes de crear ninguna tarea.",
+  "area.outcomes.label": "Resultados",
+  "area.outcomes.description": "Encarga un resultado a un empleado, con fecha límite, límite de gasto y pruebas de lo hecho.",
   "area.workflows.label": "Automatizaciones",
   "area.workflows.description": "Automatizaciones programadas y por eventos a partir de plantillas: actívalas o desactívalas, ejecútalas ya, decide sobre pasos retenidos y consulta cada ejecución.",
   "area.communication.label": "Comunicación",

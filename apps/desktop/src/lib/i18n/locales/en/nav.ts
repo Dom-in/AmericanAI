@@ -45,6 +45,8 @@ export default {
   "area.projects.description": "Projects with objectives, milestones and tasks; progress counted from the tasks themselves.",
   "area.planning.label": "Planning",
   "area.planning.description": "Give the CEO an objective; review, revise and approve its plan before any task is created.",
+  "area.outcomes.label": "Results",
+  "area.outcomes.description": "Give an employee a result to reach, with a deadline, a spending limit and proof of what is done.",
   "area.workflows.label": "Automations",
   "area.workflows.description": "Scheduled and event-driven automations from starters: switch on or off, run now, decide on held steps, and see every run.",
   "area.communication.label": "Communication",

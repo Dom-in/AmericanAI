@@ -46,7 +46,9 @@ pub use bridge_work::{
     Offload, OffloadState, REMOTE_TASK_KIND, REMOTE_WORK_EMPLOYEE, RemoteEmployee,
     RemoteTaskExecutor, RemoteTaskPayload, RemoteWork, RemoteWorkConfig,
 };
-pub use budget_models::{BUDGET_BLOCKED, BUDGET_CHECK_FAILED, BudgetedModels, CHECK_RETRY};
+pub use budget_models::{
+    BUDGET_BLOCKED, BUDGET_CHECK_FAILED, BudgetedModels, CALL_LIMITED, CHECK_RETRY, CallLimit,
+};
 pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,

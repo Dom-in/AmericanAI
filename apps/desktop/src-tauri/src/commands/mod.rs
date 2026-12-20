@@ -20,6 +20,7 @@ pub mod handbook;
 pub mod learning;
 pub mod models;
 pub mod notifications;
+pub mod outcomes;
 pub mod planning;
 pub mod projects;
 pub mod reports;

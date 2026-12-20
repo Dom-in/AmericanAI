@@ -1,0 +1,95 @@
+/* "Own this result" jobs (features/outcomes). Design tokens only. */
+.outcome-list,
+.outcome-criteria,
+.outcome-checkins {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.outcome-list {
+  gap: var(--s3);
+}
+.outcome {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.outcome p {
+  margin: 0;
+}
+.outcome-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.outcome-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.outcome-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  font-size: var(--t-13);
+}
+.outcome-met {
+  margin-block-end: var(--s2);
+}
+.outcome-criteria {
+  gap: var(--s2);
+}
+.outcome-criterion {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--s2);
+  overflow-wrap: anywhere;
+}
+.outcome-criterion.is-met > svg {
+  color: var(--ok);
+}
+.outcome-criterion.is-failing > svg {
+  color: var(--danger);
+}
+.outcome-proof {
+  display: block;
+}
+.outcome-note {
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+.outcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.outcome-more > summary {
+  cursor: pointer;
+  font-size: var(--t-13);
+}
+.outcome-more > :not(summary) {
+  margin-block-start: var(--s3);
+}
+.outcome-rules,
+.outcome-checkins {
+  display: grid;
+  gap: var(--s2);
+  font-size: var(--t-13);
+}
+.outcome-ask {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

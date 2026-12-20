@@ -45,6 +45,8 @@ export default {
   "area.projects.description": "Projekte mit Zielen, Meilensteinen und Aufgaben; der Fortschritt wird aus den Aufgaben berechnet.",
   "area.planning.label": "Planung",
   "area.planning.description": "Geben Sie dem CEO ein Ziel; prüfen, überarbeiten und genehmigen Sie den Plan, bevor Aufgaben entstehen.",
+  "area.outcomes.label": "Ergebnisse",
+  "area.outcomes.description": "Gib einem Mitarbeiter ein Ergebnis vor, mit Frist, Ausgabenlimit und Nachweis, was fertig ist.",
   "area.workflows.label": "Automatisierungen",
   "area.workflows.description": "Zeitgesteuerte und ereignisgesteuerte Automatisierungen aus Vorlagen: ein- oder ausschalten, jetzt ausführen, über angehaltene Schritte entscheiden und jeden Lauf sehen.",
   "area.communication.label": "Kommunikation",

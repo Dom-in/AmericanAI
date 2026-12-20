@@ -45,6 +45,8 @@ export default {
   "area.projects.description": "Projekty z celami, kamieniami milowymi i zadaniami; postęp liczony na podstawie samych zadań.",
   "area.planning.label": "Planowanie",
   "area.planning.description": "Wyznacz prezesowi cel; przejrzyj, popraw i zatwierdź jego plan, zanim powstanie jakiekolwiek zadanie.",
+  "area.outcomes.label": "Wyniki",
+  "area.outcomes.description": "Daj pracownikowi wynik do osiągnięcia: termin, limit wydatków i dowód, że gotowe.",
   "area.workflows.label": "Automatyzacje",
   "area.workflows.description": "Automatyzacje harmonogramowe i zdarzeniowe z gotowych wzorów: włączaj, wyłączaj, uruchamiaj teraz, decyduj o wstrzymanych krokach i przeglądaj przebiegi.",
   "area.communication.label": "Komunikacja",

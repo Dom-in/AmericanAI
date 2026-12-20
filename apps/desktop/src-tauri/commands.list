@@ -93,6 +93,13 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+outcome_jobs
+outcome_job_create
+outcome_job_start
+outcome_job_pause
+outcome_job_resume
+outcome_job_stop
+outcome_job_limits
 learning_set_enabled
 automation_templates
 automations_list
