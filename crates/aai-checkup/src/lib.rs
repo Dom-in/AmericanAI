@@ -29,6 +29,7 @@ pub mod ids;
 pub mod paths;
 pub mod signature;
 mod sql;
+pub mod storage;
 
 pub use error::{CheckError, CheckResult};
 pub use finding::{

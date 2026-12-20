@@ -1,5 +1,5 @@
 export default {
-  title: "Permissions",
+  title: "What AI may do",
   description: "Grants that let an employee do something without asking each time, and the actions no grant can ever allow.",
   grants: "Grants",
   showEnded: "Show revoked and expired",

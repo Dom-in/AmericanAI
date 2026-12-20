@@ -200,6 +200,10 @@ impl Tool for CompanyGitTool {
         self.prototype.descriptor()
     }
 
+    fn outgoing_text(&self) -> Vec<String> {
+        self.prototype.outgoing_text()
+    }
+
     fn assess(&self, ctx: &ToolContext, args: &Value) -> Result<CallAssessment, ToolError> {
         self.prototype.assess(ctx, args)
     }

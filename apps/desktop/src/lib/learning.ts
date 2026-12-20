@@ -1,5 +1,5 @@
 /** Presentation of lessons and review numbers. Pure, so it is unit tested. */
-import type { LessonReviewer, LessonSignal, ReviewStats } from "./api-learning";
+import type { LessonReviewer, LessonSignal, MemoryKind, MemorySourceKind, ReviewStats } from "./api-learning";
 import { t, localizeFields } from "@/lib/i18n";
 
 export const SIGNAL_LABEL: Record<LessonSignal, string> = {
@@ -28,4 +28,19 @@ export function firstPassText(stats: Pick<ReviewStats, "tasks_reviewed" | "first
   if (stats.tasks_reviewed === 0 || stats.first_pass_rate === null) return null;
   const pct = Math.round(stats.first_pass_rate * 100);
   return t("lib.firstPass", { accepted: stats.first_pass_accepted, count: stats.tasks_reviewed, pct });
+}
+
+/** What sort of memory this is, in words. */
+export function memoryKindLabel(kind: MemoryKind): string {
+  return t(`memory.kind.${kind}`);
+}
+
+/** Where a memory came from, in words. */
+export function memorySourceLabel(kind: MemorySourceKind): string {
+  return t(`memory.source.${kind}`);
+}
+
+/** Lessons are shown with their reviews; the rest are the employee's own notes. */
+export function splitMemory<T extends { kind: MemoryKind }>(items: readonly T[]): { lessons: T[]; notes: T[] } {
+  return { lessons: items.filter((m) => m.kind === "lesson"), notes: items.filter((m) => m.kind !== "lesson") };
 }

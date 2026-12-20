@@ -7,7 +7,7 @@
 
 use aai_app::AppCore;
 use aai_app::repos::ConnectRepositoryInput;
-use aai_app::repos::ci::WatchSettings;
+use aai_app::repos::ci::{CommentSettings, WatchSettings};
 use aai_app::repos::sync::SettingsPatch;
 use aai_git::local::{GitCli, Identity, PushOptions};
 use aai_git::pr::{BranchLink, TracePrState};
@@ -386,6 +386,48 @@ async fn ci_watch_settings_are_owner_only_and_a_tick_makes_no_request() {
     core.repo_tick().await;
     assert!(core.ci_watch_status(&rid).await.unwrap().is_empty());
     assert!(core.ci_watch_pr_status(&rid, 1).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn review_comment_settings_are_owner_only_checked_and_audited() {
+    let (core, owner, tmp) = world().await;
+    let Some(url) = origin(tmp.path()).await else {
+        return;
+    };
+    let rid = core
+        .connect_repository(&owner, input(tmp.path(), &url, "acme", "widgets"))
+        .await
+        .unwrap()
+        .repository
+        .id
+        .to_string();
+    assert!(!core.pr_comments_settings(&rid).await.unwrap().enabled);
+    let on = |logins: &[&str]| CommentSettings {
+        enabled: true,
+        max_fix_tasks: 2,
+        reviewers: logins.iter().map(|s| s.to_string()).collect(),
+    };
+    let saved = core
+        .pr_comments_settings_set(&owner, &rid, on(&["@ann", "Ann"]))
+        .await
+        .unwrap();
+    assert_eq!(saved, on(&["ann"]));
+    for (actor, settings) in [
+        (&owner, on(&[])),
+        (&owner, on(&["not a login"])),
+        (&Actor::System, on(&["eve"])),
+    ] {
+        assert!(
+            core.pr_comments_settings_set(actor, &rid, settings)
+                .await
+                .is_err()
+        );
+    }
+    assert_eq!(core.pr_comments_settings(&rid).await.unwrap(), saved);
+    assert_eq!(audited(&core, &owner, "pr_comments.settings.set").await, 1);
+    // No agent PRs and no account: the tick has nothing to ask GitHub.
+    core.repo_tick().await;
+    assert!(core.pr_comments_status(&rid).await.unwrap().is_empty());
 }
 
 #[tokio::test]

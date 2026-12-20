@@ -195,7 +195,7 @@
   padding-left: calc(var(--h-sm) + var(--s3));
 }
 /* The details repeat access and price with their sources, so the short line steps aside. */
-.mc-row:has(> .disclosure[open]) .mc-glance {
+.mc-row:has(> .disclosure > .disclosure-toggle[aria-expanded="true"]) .mc-glance {
   display: none;
 }
 .mc-row-disabled .mc-row-title h3,

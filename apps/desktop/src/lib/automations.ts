@@ -1,5 +1,6 @@
 /** Presentation of automations and their runs. Pure, so it is unit tested. */
 import type { RunStatus, StepStatus, WorkflowStats } from "./api-automations";
+import { localizeFields, localizeTable, plural, t } from "./i18n";
 import type { WorkTone as Tone } from "./work";
 
 export const RUN_STATUS: Record<RunStatus, { label: string; tone: Tone }> = {
@@ -15,6 +16,8 @@ export const RUN_STATUS: Record<RunStatus, { label: string; tone: Tone }> = {
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
+localizeTable(RUN_STATUS, "records.auto.run", ["label"]);
+
 export const STEP_STATUS: Record<StepStatus, string> = {
   running: "Running",
   retrying: "Retrying",
@@ -27,6 +30,7 @@ export const STEP_STATUS: Record<StepStatus, string> = {
   timed_out: "Timed out",
   rejected: "Rejected",
 };
+localizeFields(STEP_STATUS, "records.auto.step", Object.keys(STEP_STATUS) as StepStatus[]);
 
 const FINISHED: readonly RunStatus[] = ["succeeded", "succeeded_silently", "failed", "cancelled"];
 
@@ -48,8 +52,8 @@ export function runCountsText(stats: Pick<WorkflowStats, "total" | "by_status">)
   if (stats.total === 0) return null;
   const ok = (stats.by_status.succeeded ?? 0) + (stats.by_status.succeeded_silently ?? 0);
   const failed = stats.by_status.failed ?? 0;
-  const parts = [`${stats.total} ${stats.total === 1 ? "run" : "runs"}`, `${ok} succeeded`];
-  if (failed > 0) parts.push(`${failed} failed`);
+  const parts = [plural("records.auto.count.runs", stats.total), plural("records.auto.count.ok", ok)];
+  if (failed > 0) parts.push(plural("records.auto.count.failed", failed));
   return parts.join(" · ");
 }
 
@@ -57,12 +61,12 @@ export function runCountsText(stats: Pick<WorkflowStats, "total" | "by_status">)
 export function triggeredBy(kind: "schedule" | "event" | "webhook" | "manual", actor: string | null): string {
   switch (kind) {
     case "schedule":
-      return "On schedule";
+      return t("records.auto.by.schedule");
     case "event":
-      return "By an event";
+      return t("records.auto.by.event");
     case "webhook":
-      return "By a webhook";
+      return t("records.auto.by.webhook");
     case "manual":
-      return actor?.startsWith("user:") ? "Run now, by you" : "Run now";
+      return actor?.startsWith("user:") ? t("records.auto.by.you") : t("records.auto.by.manual");
   }
 }

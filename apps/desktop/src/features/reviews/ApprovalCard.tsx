@@ -6,12 +6,16 @@ import { Button, ErrorState } from "@/components/ui";
 import { api, type ApprovalOutcome, type ApprovalView } from "@/lib/api";
 import { reviewInboxApi } from "@/lib/api-review-inbox";
 import { queryKeys } from "@/lib/events";
-import { formatRelative } from "@/lib/format";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { toast } from "@/lib/toast";
 import { prettyArguments } from "@/lib/work";
 import { t as tt } from "@/lib/i18n";
 import { GrantChoices } from "@/features/permissions/GrantChoices";
+import { DraftText } from "@/features/draft-cards/DraftText";
+import { withTexts } from "@/features/draft-cards/logic";
+import { useDraftCard } from "@/features/draft-cards/useDraftCard";
+import { draftCardsApi } from "@/lib/api-draft-cards";
+import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
 
 function reportOutcome(outcome: ApprovalOutcome, approved: boolean) {
   const continued = outcome.resumed ? tt("reviews.continuing") : tt("reviews.notContinued", { reason: outcome.not_resumed_reason ?? tt("reviews.noReason") });
@@ -55,9 +59,12 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
   const cardRef = useRef<HTMLElement>(null);
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState("");
+  const draft = useDraftCard(r.id);
   const decide = useMutation({
     mutationFn: (approve: boolean) => {
       if (!approve) return api.approvalReject(r.id, reason.trim() || null);
+      // The owner changed the text: the approval is for exactly that text, checked again in Rust.
+      if (draft.isChanged) return draftCardsApi.approve(r.id, { digest: draft.digest, texts: { ...draft.changed }, fingerprint: fingerprint ?? null, note: null });
       return fingerprint ? reviewInboxApi.approve(r.id, fingerprint, null) : api.approvalApprove(r.id, null);
     },
     onSuccess: async (outcome, approve) => {
@@ -76,7 +83,7 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
     const key = e.key.toLowerCase();
     // Allowing runs a real action, so it needs Alt: a stray key or a dictated word must not approve.
     if (e.altKey) {
-      if (key !== "a") return;
+      if (key !== "a" || draft.isBlank) return;
       decide.mutate(true);
     } else if (key === "j") onStep(e.currentTarget, 1);
     else if (key === "k") onStep(e.currentTarget, -1);
@@ -110,19 +117,21 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
                 </Link>
               </>
             )}
-            {` · ${tt("reviews.asked", { when: formatRelative(r.created_at) })}`}
+            {" · "}
+            <WaitingSince since={r.created_at} />
           </small>
         </div>
         <RiskMark risk={r.risk} />
       </header>
 
       <p className="approval-summary selectable">{r.summary}</p>
+      <DraftText draft={draft} tool={r.tool} disabled={decide.isPending} />
       <div className="approval-action">
         <div className="approval-action-head">
           <span>{tt("reviews.exactlyWhat")}</span>
           <span className="faint">{r.effect === "read" ? tt("reviews.effectRead") : r.effect === "write" ? tt("reviews.effectWrite") : tt("reviews.effectNetwork")}</span>
         </div>
-        <pre className="code-plain selectable">{prettyArguments(r.arguments)}</pre>
+        <pre className="code-plain selectable">{prettyArguments(withTexts(r.arguments, draft.changed))}</pre>
         <div className="approval-cwd">
           <span className="faint">{tt("reviews.workingFolder")}</span> <span className="mono selectable">{r.workspace_root || tt("reviews.noneLower")}</span>
         </div>
@@ -132,7 +141,7 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
         {tt("reviews.allowingRunsOnce")}
       </p>
 
-      {!denying && <GrantChoices approvalId={r.id} disabled={decide.isPending} />}
+      {!denying && !draft.isChanged && <GrantChoices approvalId={r.id} disabled={decide.isPending} />}
       {decide.error && <ErrorState compact error={decide.error} title={tt("reviews.decisionFailed")} />}
       {denying && (
         <label className="approval-reason">
@@ -167,8 +176,8 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
             <Button onClick={() => setDenying(true)} disabled={decide.isPending}>
               {tt("reviews.deny")}
             </Button>
-            <Button variant="primary" onClick={() => decide.mutate(true)} busy={decide.isPending}>
-              {tt("reviews.allowOnce")}
+            <Button variant="primary" onClick={() => decide.mutate(true)} busy={decide.isPending} disabled={draft.isBlank}>
+              {draft.isChanged ? tt("draftCards.send") : tt("reviews.allowOnce")}
             </Button>
           </>
         )}

@@ -110,7 +110,7 @@ async fn setup(fail_tasks: bool) -> Setup {
 
 /// A real human actor: the owner of a fresh installation, with its own
 /// in-memory security database (the in-memory test DB has one connection).
-async fn human_owner() -> aai_security::Actor {
+pub(crate) async fn human_owner() -> aai_security::Actor {
     let db = Db::open_in_memory().await.unwrap();
     let svc = aai_security::SecurityService::new(
         db,

@@ -9,7 +9,7 @@ use aai_org::tools as org_tools;
 #[test]
 fn every_builtin_profile_validates_unchanged() {
     let all = builtin_profiles();
-    assert_eq!(all.len(), 10);
+    assert_eq!(all.len(), 18);
     for p in &all {
         let checked = validate_spec(p.spec.clone())
             .unwrap_or_else(|e| panic!("{} does not validate: {e}", p.spec.title));

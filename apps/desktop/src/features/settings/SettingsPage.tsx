@@ -10,7 +10,9 @@ import { formatBytes, humanize } from "@/lib/format";
 import { useEmergencyStop, usePreferenceState, useSystemInfo } from "@/lib/queries";
 import { useRoving } from "@/lib/roving";
 import { UI_SIZES, setDisplay, useDisplay, type UiSize } from "@/app/display";
+import { ComfortSettings } from "@/app/ComfortSettings";
 import { GettingStartedPanel } from "@/features/onboarding/GuideEntry";
+import { BackgroundPanel } from "@/features/lifecycle/BackgroundPanel";
 import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
 import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPresenceSettings";
 import { presenceApi } from "@/lib/api-presence";
@@ -45,6 +47,7 @@ export function SettingsPage() {
         { id: "settings-sec-start", label: t("onboarding.gettingStarted") },
         { id: "settings-sec-lock", label: t("settings.appLock") },
         backend ? { id: "settings-sec-discord", label: "Discord" } : null,
+        backend ? { id: "settings-sec-background", label: t("lifecycle.panelTitle") } : null,
         { id: "settings-sec-notify", label: t("notifySettings.title") },
         backend ? { id: "settings-sec-phone", label: t("phoneLink.title") } : null,
         { id: "settings-sec-pins", label: t("settings.pinnedAreas") },
@@ -115,6 +118,7 @@ export function SettingsPage() {
                     <Switch checked={display.motion === "reduce"} onChange={(on) => setDisplay({ motion: on ? "reduce" : "system" })} label={t("settings.reduceMotion")} />
                     <p className="field-hint">{t("settings.motionHint")}</p>
                   </dd>
+                  <ComfortSettings />
                   <dt>{t("settings.navigation")}</dt>
                   <dd>
                     <Switch checked={preferences.nav_collapsed} onChange={(nav_collapsed) => update({ nav_collapsed })} label={t("settings.hideSectionList")} />
@@ -134,6 +138,11 @@ export function SettingsPage() {
           {backend && (
             <Section id="settings-sec-discord">
               <DiscordPresenceSettings api={presenceApi} />
+            </Section>
+          )}
+          {backend && (
+            <Section id="settings-sec-background">
+              <BackgroundPanel />
             </Section>
           )}
           <Section id="settings-sec-notify">

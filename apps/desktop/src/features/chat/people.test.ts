@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import type { ChatList, ChatRow } from "@/lib/api-chat";
+import { NO_FILTER, findPerson, foldText, groupPeople, peopleOf, plainPreview, previewText, rowTime, unreadChats } from "./people";
+
+const row = (id: string, name: string, over: Partial<ChatRow> = {}): ChatRow => ({
+  employee_id: id,
+  name,
+  title: "Specialist",
+  department_id: null,
+  retired: false,
+  channel_id: null,
+  last_message: null,
+  unread: 0,
+  activity: { presence: "idle", reason: null, run_id: null, task_id: null },
+  ...over,
+});
+const said = (at: string, preview = "Hi", type: "owner" | "employee" = "employee"): ChatRow["last_message"] => ({
+  id: `m-${at}`,
+  author: type === "owner" ? { type } : { type, id: "x" },
+  kind: "chat",
+  preview,
+  created_at: at,
+});
+
+const list: ChatList = {
+  unread: 5,
+  companies: [
+    {
+      id: "c1",
+      name: "Studio",
+      departments: [
+        { id: "d1", name: "Design" },
+        { id: "d2", name: "Empty team" },
+      ],
+      employees: [
+        row("boss", "Nora", { title: "Team lead" }),
+        row("a", "Łukasz", { department_id: "d1" }),
+        row("b", "Mira", { department_id: "d1", unread: 4, last_message: said("2026-12-20T10:00:00Z") }),
+        row("c", "Felix", { department_id: "d1", unread: 1, last_message: said("2026-12-20T12:00:00Z"), activity: { presence: "working", reason: null, run_id: "r", task_id: "t" } }),
+        row("old", "Ewa", { department_id: "d1", retired: true, last_message: said("2026-12-01T12:00:00Z") }),
+        row("gone", "Iris", { department_id: "removed" }),
+      ],
+    },
+    { id: "c2", name: "Lab", departments: [{ id: "d9", name: "Research" }], employees: [row("z", "Oskar", { department_id: "d9" })] },
+  ],
+};
+
+describe("groupPeople", () => {
+  it("groups by team, newest conversation first, hiring order after that", () => {
+    const groups = groupPeople(list, NO_FILTER);
+    expect(groups.map((g) => g.title)).toEqual(["Studio", "Design", "Research", "No longer here"]);
+    expect(groups[1]?.people.map((p) => p.name)).toEqual(["Felix", "Mira", "Łukasz"]);
+    expect(groups[1]?.unread).toBe(5);
+  });
+  it("never loses a person whose team is unknown", () => {
+    const shown = groupPeople(list, NO_FILTER).flatMap((g) => g.people.map((p) => p.employee_id));
+    expect(shown.sort()).toEqual(peopleOf(list).map((p) => p.employee_id).sort());
+    expect(groupPeople(list, NO_FILTER)[0]?.people.map((p) => p.name)).toEqual(["Nora", "Iris"]);
+  });
+  it("names the company on a team only when there are several companies", () => {
+    expect(groupPeople(list, NO_FILTER)[1]?.companyName).toBe("Studio");
+    expect(groupPeople({ ...list, companies: [list.companies[0]!] }, NO_FILTER)[1]?.companyName).toBeNull();
+  });
+  it("filters by tab, words, state and company", () => {
+    const names = (f: object) => groupPeople(list, { ...NO_FILTER, ...f }).flatMap((g) => g.people.map((p) => p.name));
+    expect(names({ tab: "unread" })).toEqual(["Felix", "Mira"]);
+    expect(names({ text: "lukasz design" })).toEqual(["Łukasz"]);
+    expect(names({ text: "TEAM LEAD" })).toEqual(["Nora"]);
+    expect(names({ state: "working" })).toEqual(["Felix"]);
+    expect(names({ companyId: "c2" })).toEqual(["Oskar"]);
+    expect(names({ text: "nobody" })).toEqual([]);
+  });
+});
+
+describe("rows", () => {
+  it("counts conversations with something unread, not messages", () => {
+    expect(unreadChats(list)).toBe(2);
+    expect(unreadChats(undefined)).toBe(0);
+  });
+  it("finds a person with their team", () => {
+    expect(findPerson(list, "z")).toMatchObject({ companyName: "Lab", teamName: "Research" });
+    expect(findPerson(list, "nope")).toBeNull();
+  });
+  it("shows a message on one line without Markdown marks", () => {
+    expect(plainPreview("## Plan\n\n1. **Check** the `page`\n- [docs](https://x.y)\n```ts\ncode\n```")).toBe("Plan Check the page docs code");
+    expect(previewText(null)).toBe("No messages yet");
+    expect(previewText(said("2026-12-20T10:00:00Z", "**Do** it", "owner"))).toBe("You: Do it");
+  });
+  it("keeps markup in an employee's text as text", () => {
+    expect(plainPreview('<img src=x onerror="alert(1)">')).toBe('<img src=x onerror="alert(1)">');
+  });
+  it("gives the time today, then the day, then the date", () => {
+    const now = new Date(2026, 11, 20, 15, 0);
+    const at = (...d: [number, number, number, number, number]) => rowTime(new Date(...d).toISOString(), now);
+    expect(at(2026, 11, 20, 9, 5)).toMatch(/9:05/);
+    expect(at(2026, 11, 19, 23, 59)).toBe("Yesterday");
+    expect(at(2026, 11, 16, 12, 0)).toBe("Wed");
+    expect(at(2026, 10, 2, 12, 0)).toBe("Nov 2");
+    expect(rowTime("not a date", now)).toBe("");
+  });
+  it("folds accents and case", () => {
+    expect(foldText(" Żółć ÅSA ")).toBe("zolc asa");
+  });
+});

@@ -13,7 +13,8 @@ import { useOrgView, useProject } from "@/lib/queries";
 import { TASK_STATUS } from "@/lib/work";
 import { TaskDialog } from "@/features/tasks/TaskDialog";
 import { MilestoneDialog, ProjectDialog } from "./ProjectDialogs";
-import { t as tt } from "@/lib/i18n";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
+import { t as tt, tr } from "@/lib/i18n";
 
 export function ProjectPage() {
   const { projectId } = useParams();
@@ -23,7 +24,7 @@ export function ProjectPage() {
     <Page
       wide
       title={v ? v.dashboard.project.name : tt("projects.project")}
-      description={v ? `Created ${formatRelative(v.dashboard.project.created_at)} · updated ${formatRelative(v.dashboard.project.updated_at)}` : undefined}
+      description={v ? tt("projects.createdUpdated", { created: formatRelative(v.dashboard.project.created_at), updated: formatRelative(v.dashboard.project.updated_at) }) : undefined}
       actions={
         <Link to="/projects" className="btn btn-ghost">
           <ArrowLeft size={14} aria-hidden />
@@ -119,13 +120,15 @@ function ProjectBody({ view }: { view: ProjectView }) {
         )}
       </section>
 
-      <div className="metric-strip" aria-label={tt("projects.progress")}>
-        <Metric label={tt("projects.progress")} value={describeCompletion(progress.completion)} note={progress.completion?.basis === "effort" ? tt("projects.weightedByEffort") : tt("projects.countedInTasks")} />
-        <Metric label={tt("companies.openTasks")} value={String(c.remaining)} note={view.dashboard.unassigned_open > 0 ? tt("projects.nUnassigned", { count: view.dashboard.unassigned_open }) : tt("projects.allAssigned")} tone={view.dashboard.unassigned_open > 0 ? "warn" : undefined} />
-        <Metric label={tt("projects.inFlight")} value={String(c.in_flight)} />
-        <Metric label={tt("projects.blockedOrFailed")} value={String(c.blocked + c.failed)} tone={c.blocked + c.failed > 0 ? "danger" : undefined} />
-        <Metric label={tt("projects.overdue")} value={String(c.overdue)} tone={c.overdue > 0 ? "warn" : undefined} />
-      </div>
+      {view.tasks.length > 0 && (
+        <div className="metric-strip" aria-label={tt("projects.progress")}>
+          <Metric label={tt("projects.progress")} value={describeCompletion(progress.completion)} note={progress.completion?.basis === "effort" ? tt("projects.weightedByEffort") : tt("projects.countedInTasks")} />
+          <Metric label={tt("companies.openTasks")} value={String(c.remaining)} note={view.dashboard.unassigned_open > 0 ? tt("projects.nUnassigned", { count: view.dashboard.unassigned_open }) : tt("projects.allAssigned")} tone={view.dashboard.unassigned_open > 0 ? "warn" : undefined} />
+          <Metric label={tt("projects.inFlight")} value={String(c.in_flight)} />
+          <Metric label={tt("projects.blockedOrFailed")} value={String(c.blocked + c.failed)} tone={c.blocked + c.failed > 0 ? "danger" : undefined} />
+          <Metric label={tt("projects.overdue")} value={String(c.overdue)} tone={c.overdue > 0 ? "warn" : undefined} />
+        </div>
+      )}
 
       {progress.risks.length > 0 && (
         <Panel title={tt("projects.risksCount", { count: progress.risks.length })} flush>
@@ -139,46 +142,12 @@ function ProjectBody({ view }: { view: ProjectView }) {
                   </Link>{" "}
                   <span className="muted selectable">{r.message}</span>
                 </span>
-                <Badge tone={r.severity === "high" ? "danger" : "warn"}>{r.severity}</Badge>
+                <Badge tone={r.severity === "high" ? "danger" : "warn"}>{tr(`planning.severity.${r.severity}`, r.severity)}</Badge>
               </li>
             ))}
           </ul>
         </Panel>
       )}
-
-      <Panel
-        title={tt("projects.milestones")}
-        flush
-        actions={
-          <Button size="sm" icon={Plus} onClick={() => setAddingMilestone(true)} disabled={project.status === "cancelled"}>
-            {tt("projects.addMilestone")}
-          </Button>
-        }
-      >
-        {milestones.length === 0 ? (
-          <EmptyState compact icon={Flag} title={tt("projects.noMilestones")}>
-            <p>{tt("projects.noMilestonesBody")}</p>
-          </EmptyState>
-        ) : (
-          <ul className="fact-list">
-            {milestones.map((m) => (
-              <li key={m.milestone.id}>
-                <span className="cell-stack">
-                  <strong className="truncate">{m.milestone.name}</strong>
-                  <small className="muted">
-                    {describeCompletion(m.completion)}
-                    {m.milestone.due_date ? ` · ${tt("projects.dueOn", { date: formatDateTime(m.milestone.due_date) })}` : ""}
-                  </small>
-                </span>
-                <span className="link-row-end">
-                  {m.overdue && <Badge tone="warn">{tt("projects.overdue")}</Badge>}
-                  <Status tone={MILESTONE_STATUS[m.milestone.status].tone}>{MILESTONE_STATUS[m.milestone.status].label}</Status>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
 
       <Panel
         title={tt("projects.tasksCount", { count: view.tasks.length })}
@@ -190,7 +159,9 @@ function ProjectBody({ view }: { view: ProjectView }) {
         }
       >
         {view.tasks.length === 0 ? (
-          <EmptyState compact icon={ListChecks} title={tt("projects.noTasksYet")} />
+          <EmptyState compact icon={ListChecks} title={tt("projects.noTasksYet")}>
+            <p>{tt("projects.noTasksYetBody")}</p>
+          </EmptyState>
         ) : (
           <div className="table-wrap">
             <table aria-label={tt("projects.projectTasks")} className="table">
@@ -229,28 +200,64 @@ function ProjectBody({ view }: { view: ProjectView }) {
         )}
       </Panel>
 
-      {view.dashboard.recent_changes.length > 0 && (
-        <Panel title={tt("projects.recentChanges")} flush>
+      <Panel
+        title={tt("projects.milestones")}
+        flush
+        actions={
+          <Button size="sm" icon={Plus} onClick={() => setAddingMilestone(true)} disabled={project.status === "cancelled"}>
+            {tt("projects.addMilestone")}
+          </Button>
+        }
+      >
+        {milestones.length === 0 ? (
+          <EmptyState compact icon={Flag} title={tt("projects.noMilestones")}>
+            <p>{tt("projects.noMilestonesBody")}</p>
+          </EmptyState>
+        ) : (
           <ul className="fact-list">
-            {view.dashboard.recent_changes.map((h) => (
-              <li key={h.seq}>
-                <span className="truncate">
-                  <Link to={`/tasks/${h.task}`} className="strong-link">
-                    {titles.get(h.task) ?? tt("projects.task")}
-                  </Link>{" "}
-                  <span className="muted">
-                    {h.from ? `${TASK_STATUS[h.from].label} → ` : ""}
-                    {TASK_STATUS[h.to].label}
-                    {h.reason ? `: ${h.reason}` : ""}
-                  </span>
+            {milestones.map((m) => (
+              <li key={m.milestone.id}>
+                <span className="cell-stack">
+                  <strong className="truncate">{m.milestone.name}</strong>
+                  <small className="muted">
+                    {describeCompletion(m.completion)}
+                    {m.milestone.due_date ? ` · ${tt("projects.dueOn", { date: formatDateTime(m.milestone.due_date) })}` : ""}
+                  </small>
                 </span>
-                <span className="faint" title={formatDateTime(h.at)}>
-                  {formatRelative(h.at)}
+                <span className="link-row-end">
+                  {m.overdue && <Badge tone="warn">{tt("projects.overdue")}</Badge>}
+                  <Status tone={MILESTONE_STATUS[m.milestone.status].tone}>{MILESTONE_STATUS[m.milestone.status].label}</Status>
                 </span>
               </li>
             ))}
           </ul>
-        </Panel>
+        )}
+      </Panel>
+
+      {view.dashboard.recent_changes.length > 0 && (
+        <MoreOptions label={tt("projects.recentChanges")}>
+          <Panel flush>
+            <ul className="fact-list">
+              {view.dashboard.recent_changes.map((h) => (
+                <li key={h.seq}>
+                  <span className="truncate">
+                    <Link to={`/tasks/${h.task}`} className="strong-link">
+                      {titles.get(h.task) ?? tt("projects.task")}
+                    </Link>{" "}
+                    <span className="muted">
+                      {h.from ? `${TASK_STATUS[h.from].label} → ` : ""}
+                      {TASK_STATUS[h.to].label}
+                      {h.reason ? `: ${h.reason}` : ""}
+                    </span>
+                  </span>
+                  <span className="faint" title={formatDateTime(h.at)}>
+                    {formatRelative(h.at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </MoreOptions>
       )}
 
       {editing && <ProjectDialog companyId={project.company} project={project} onClose={() => setEditing(false)} />}

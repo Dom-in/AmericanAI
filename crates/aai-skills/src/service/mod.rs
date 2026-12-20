@@ -18,6 +18,7 @@ mod proposals;
 mod sources;
 
 pub use builtin::{BUILTIN_DEFAULT_ON, BUILTIN_FEATURED, BUILTIN_PACKAGE_ID, BUILTIN_VERSION};
+pub use install::{KEPT_VERSIONS, RestoreRequest};
 pub use market::{
     EssentialsPack, MarketItem, MarketOrigin, MarketState, MarketUpdate, Marketplace,
     OFFICIAL_PUBLISHER, TrustState,

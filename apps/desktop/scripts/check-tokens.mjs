@@ -14,7 +14,7 @@ const RULES = [
 ];
 // Stylesheets that must also take font weights and pixel line heights from tokens. A feature
 // stylesheet joins this list once it has moved to --w-* and --lh-*.
-const STRICT = new Set(["styles/base.css", "styles/shell.css", "styles/components.css"]);
+const STRICT = new Set(["styles/base.css", "styles/shell.css", "styles/components.css", "styles/home.css"]);
 const STRICT_RULES = [
   { name: "raw font-weight", test: /font-weight:\s*\d/ },
   { name: "raw line-height", test: /line-height:\s*\d+(?:\.\d+)?px/ },

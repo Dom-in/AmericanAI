@@ -46,6 +46,10 @@ pub struct ListingDetails {
     /// Names of the skills in the package, when known.
     #[serde(default)]
     pub skills: Vec<String>,
+    /// Agent profiles the package ships: their files (`contents.role_templates`)
+    /// when the listing was read from the package, else the names the index gives.
+    #[serde(default)]
+    pub agents: Vec<String>,
     /// When the publisher says it last changed. Free text.
     #[serde(default)]
     pub updated: Option<String>,

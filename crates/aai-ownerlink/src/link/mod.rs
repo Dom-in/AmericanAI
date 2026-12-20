@@ -10,10 +10,12 @@ mod config;
 mod guard;
 mod inbound;
 mod outbound;
+mod remind;
 mod resend;
 
 pub use config::{LinkConfig, integration_info};
 pub use inbound::LOCKED_REPLY;
+pub use remind::Reminder;
 pub use resend::Resend;
 
 use crate::channel::{ChannelFactory, OwnerChannel};
@@ -332,7 +334,7 @@ impl OwnerLink {
         let body = text::notice_text(notice);
         let now = self.clock.now();
         match notice {
-            Notice::Approval(a) => {
+            Notice::Approval(a) | Notice::Reminder { approval: a, .. } => {
                 let ok = phone_may_approve(a.risk, a.destructive);
                 self.store
                     .enqueue(

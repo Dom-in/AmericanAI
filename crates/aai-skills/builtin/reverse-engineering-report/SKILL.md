@@ -1,7 +1,7 @@
 ---
 name: reverse-engineering-report
 description: Statically analyse a file the owner has the right to analyse - identify its type, headers, imports, exports and strings of interest - and deliver a structured report with any hypothesis clearly marked as inference. Use when asked what an unknown binary, library, archive or data file is, what it depends on, or what it appears to do, without running it.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

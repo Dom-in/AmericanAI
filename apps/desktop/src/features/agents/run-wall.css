@@ -6,13 +6,23 @@
 .run-wall {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--s3);
+  column-gap: var(--s3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* The row gap is inside the cell, so a cell's measured height is the whole row's. */
+.run-wall-cell {
+  min-width: 0;
+  padding-bottom: var(--s3);
+}
+.run-wall-gap {
+  grid-column: 1 / -1;
+}
 .run-tile {
   display: grid;
+  box-sizing: border-box;
+  height: 100%;
   grid-template-rows: auto auto 1fr auto;
   gap: var(--s2);
   align-content: start;
@@ -36,6 +46,19 @@
   display: grid;
   flex: 1;
   min-width: 0;
+}
+.run-tile-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  min-width: 0;
+}
+.run-tile-name > .strong-link {
+  flex: 0 1 auto;
+}
+.run-tile-name > .faint {
+  flex: 1 1 0;
+  font-size: var(--t-12);
 }
 .run-tile-needs {
   flex: none;

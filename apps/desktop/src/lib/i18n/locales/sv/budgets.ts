@@ -1,5 +1,5 @@
 export default {
-  title: "Budgetar",
+  title: "Utgiftsgränser",
   description: "Tak för utgifter och tokens för varje företag och medarbetare. Siffrorna kommer från registrerad användning; en kostnad som inte är känd visas som okänd, aldrig som 0 $.",
   caps: "Tak",
   addCap: "Lägg till ett tak",

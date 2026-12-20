@@ -1,5 +1,5 @@
 export default {
-  title: "Permissões",
+  title: "O que a IA pode fazer",
   description: "Permissões que deixam um funcionário fazer algo sem perguntar toda vez, e as ações que nenhuma permissão pode liberar.",
   grants: "Permissões concedidas",
   showEnded: "Mostrar revogadas e expiradas",

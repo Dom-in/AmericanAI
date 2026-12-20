@@ -1,7 +1,7 @@
 ---
 name: runbook
 description: Write an operational runbook for a recurring or emergency procedure, with prerequisites, numbered steps, the expected result of each step, checks, rollback and who to call. Use when asked to document how to deploy, restore, rotate, recover or operate something, or to turn a one-off fix into a repeatable procedure.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

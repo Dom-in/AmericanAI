@@ -1,7 +1,7 @@
 ---
 name: bug-report-triage
 description: Triage an incoming bug report - confirm it is understandable, try to reproduce it, check for duplicates, assess severity and priority, and route it with a clear summary. Use when a new defect, crash, error report or "it doesn't work" message arrives, or when cleaning up a backlog of unsorted bugs.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

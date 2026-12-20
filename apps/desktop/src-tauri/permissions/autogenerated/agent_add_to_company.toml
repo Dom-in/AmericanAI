@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-add-to-company"
+description = "Enables the agent_add_to_company command without any pre-configured scope."
+commands.allow = ["agent_add_to_company"]
+
+[[permission]]
+identifier = "deny-agent-add-to-company"
+description = "Denies the agent_add_to_company command without any pre-configured scope."
+commands.deny = ["agent_add_to_company"]

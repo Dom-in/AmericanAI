@@ -1,0 +1,235 @@
+/** One conversation: messages, the way back to the end, and the message box. */
+import { ArrowDown, MessageCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { Button, EmptyState, Skeleton, Spinner, cx } from "@/components/ui";
+import { LoadProblem, failText } from "@/components/LoadProblem";
+import { useAnnounce } from "@/components/Announcer";
+import { api } from "@/lib/api";
+import { chatApi, type ChatPage } from "@/lib/api-chat";
+import { queryKeys } from "@/lib/events";
+import { useT } from "@/lib/i18n";
+import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
+import { runFinished } from "@/lib/work";
+import { toast } from "@/lib/toast";
+import { ChatComposer } from "./ChatComposer";
+import { useChatPages, useSendMessage } from "./data";
+import { FollowUps } from "./FollowUps";
+import { MessageBubble, OutgoingBubble } from "./MessageBubble";
+import { plainPreview, type Person } from "./people";
+import { PersonAvatar } from "./PersonAvatar";
+import { addFollowUp, newFollowUp } from "./queue";
+import { useDraft } from "./stored";
+import { lastIncoming, messagesOf, threadItems, timeLabel } from "./thread";
+import { useThreadScroll } from "./useThreadScroll";
+import { awaitsAnswer, questionState, withRuns } from "./work";
+import { FinishedRun, LiveWork, WaitingForReplies } from "./WorkLines";
+
+export function Conversation({ person: p, people }: { person: Person; people: readonly Person[] }) {
+  const t = useT();
+  const client = useQueryClient();
+  const announce = useAnnounce();
+  const pages = useChatPages(p.employee_id);
+  const stop = useEmergencyStop();
+  const [draft, setDraft] = useDraft(p.employee_id);
+  const { outgoing, send, drop } = useSendMessage(p.employee_id);
+  const messages = useMemo(() => messagesOf(pages.data?.pages), [pages.data]);
+
+  // Where the "new" line goes is decided when the conversation opens and stays put after that.
+  const opened = useRef<string | null | undefined>(undefined);
+  const newest = pages.data?.pages[0];
+  // A cached page may be older than what is unread, so wait for the one being fetched.
+  if (opened.current === undefined && newest && !pages.isFetching) opened.current = newest.unread > 0 ? newest.last_read_message_id : null;
+  const profile = useEmployeeProfile(p.employee_id);
+  const live = useRun(p.activity.presence === "idle" ? null : p.activity.run_id);
+  const older = pages.hasNextPage;
+  const items = useMemo(() => {
+    const ended = (profile.data?.recent_runs ?? []).filter((r) => runFinished(r.status) && r.id !== p.activity.run_id);
+    return withRuns(threadItems(messages, opened.current ?? null), pages.isSuccess ? ended : [], older);
+  }, [messages, profile.data, p.activity.run_id, pages.isSuccess, older]);
+
+  const last = messages[messages.length - 1];
+  const scroll = useThreadScroll(messages[0]?.id, `${last?.id}:${outgoing.length}:${p.activity.presence}`);
+
+  // ---- read state: only what the owner can actually see counts as read
+  const incoming = lastIncoming(messages);
+  const marked = useRef<string | null>(null);
+  const unread = p.unread > 0 || (newest?.unread ?? 0) > 0;
+  const { atEnd } = scroll;
+  const { mutate: markRead } = useMutation({
+    mutationFn: (upto: string) => chatApi.markRead(p.employee_id, upto),
+    onSuccess: (left, upto) => {
+      client.setQueryData<InfiniteData<ChatPage, string | null>>(queryKeys.teamChatPage(p.employee_id), (d) => d && { ...d, pages: d.pages.map((x, i) => (i === 0 ? { ...x, unread: left, last_read_message_id: upto } : x)) });
+      void client.invalidateQueries({ queryKey: queryKeys.teamChatList });
+    },
+    // Not marked: it stays unread and is tried again at the next chance.
+    onError: () => (marked.current = null),
+  });
+  useEffect(() => {
+    const mark = () => {
+      if (!incoming || !unread || !atEnd || marked.current === incoming.id || document.visibilityState !== "visible" || !document.hasFocus()) return;
+      marked.current = incoming.id;
+      markRead(incoming.id);
+    };
+    mark();
+    window.addEventListener("focus", mark);
+    document.addEventListener("visibilitychange", mark);
+    return () => {
+      window.removeEventListener("focus", mark);
+      document.removeEventListener("visibilitychange", mark);
+    };
+  }, [incoming, unread, atEnd, markRead]);
+
+  // ---- new messages are spoken once, as plain text
+  const spoken = useRef<number | null>(null);
+  useEffect(() => {
+    if (!pages.data) return;
+    const before = spoken.current;
+    spoken.current = last?.seq ?? 0;
+    if (before === null) return;
+    const fresh = messages.filter((m) => m.seq > before && m.author.type !== "owner");
+    const latest = fresh[fresh.length - 1];
+    if (latest) announce(fresh.length > 1 ? t("chat.saidMany", { name: p.name, count: fresh.length }) : t("chat.said", { name: p.name, text: plainPreview(latest.body).slice(0, 300) }));
+  }, [messages, last, pages.data, announce, p.name, t]);
+
+  const { isFetchingNextPage, fetchNextPage } = pages;
+  const olderMark = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = olderMark.current;
+    if (!el || !older || isFetchingNextPage || pages.isFetchNextPageError) return;
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && void fetchNextPage(), { root: scroll.scroller.current, rootMargin: "400px 0px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [older, isFetchingNextPage, pages.isFetchNextPageError, fetchNextPage, scroll.scroller, messages.length]);
+
+  const halt = useMutation({
+    mutationFn: (runId: string) => api.workStop(runId),
+    onSuccess: () => toast("success", t("chat.stopping", { name: p.name }), t("chat.stoppingDetail")),
+    onError: (e) => toast("error", t("chat.stopFailed", { name: p.name }), failText(e)),
+  });
+  const working = p.activity.presence === "working";
+  const runId = p.activity.run_id;
+
+  const box = useRef<HTMLTextAreaElement>(null);
+  const answer = useCallback(() => box.current?.focus(), []);
+  // An answer to their question goes at once; anything else waits until they are free.
+  const waits = useMemo(() => working && !awaitsAnswer(messages), [working, messages]);
+  /** They are busy: the message waits above the box, where it can still be changed. */
+  const queue = (text: string) => {
+    addFollowUp(newFollowUp(p.employee_id, text));
+    announce(t("chat.queued", { name: p.name }));
+  };
+  const submit = (text: string) => {
+    scroll.toEnd();
+    void send(text);
+  };
+
+  return (
+    <div className="conversation">
+      <h1 className="sr-only">{t("chat.chatWith", { name: p.name })}</h1>
+      <div className="conversation-scroll" ref={scroll.scroller} onScroll={scroll.onScroll} tabIndex={-1}>
+        <div className="conversation-column" ref={scroll.content} role="log" aria-label={t("chat.messages")} aria-live="off">
+          {pages.isPending && <Skeleton lines={4} />}
+          {pages.error && messages.length === 0 && <LoadProblem error={pages.error} title={t("chat.loadFailed")} onRetry={() => void pages.refetch()} />}
+          {older && (
+            <div className="conversation-older" ref={olderMark}>
+              {isFetchingNextPage ? (
+                <Spinner label={t("chat.loadingOlder")} />
+              ) : (
+                <Button size="sm" variant="ghost" onClick={() => void fetchNextPage()}>
+                  {t("chat.loadOlder")}
+                </Button>
+              )}
+            </div>
+          )}
+          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && <Opening person={p} />}
+
+          {items.map((item) => (
+            <div key={item.key} className={cx("thread-item", `thread-${item.type}`)} data-key={item.type === "message" ? item.key : undefined}>
+              {item.type === "time" ? (
+                <p className="thread-stamp">
+                  <time dateTime={item.at}>{timeLabel(item.at)}</time>
+                </p>
+              ) : item.type === "run" ? (
+                <FinishedRun run={item.run} />
+              ) : item.type === "new" ? (
+                <p className="thread-mark">{t("chat.newMessages")}</p>
+              ) : (
+                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} />
+              )}
+            </div>
+          ))}
+
+          {outgoing.map((m) => (
+            <OutgoingBubble
+              key={m.key}
+              message={m}
+              onRetry={() => {
+                drop(m.key);
+                submit(m.text);
+              }}
+              onPutBack={() => {
+                drop(m.key);
+                setDraft([m.text, draft].filter(Boolean).join("\n\n"));
+              }}
+            />
+          ))}
+
+          <LiveWork person={p} detail={live.data} />
+        </div>
+      </div>
+
+      <div className="conversation-foot">
+        {scroll.away && (
+          <button type="button" className={cx("jump-latest", unread && "has-new")} onClick={() => scroll.toEnd(true)} aria-label={t("chat.jumpLatest")} title={t("chat.jumpLatest")}>
+            <ArrowDown size={18} aria-hidden />
+          </button>
+        )}
+        <WaitingForReplies person={p} people={people} />
+        <FollowUps
+          employeeId={p.employee_id}
+          name={p.name}
+          onEdit={(text) => {
+            setDraft([text, draft].filter(Boolean).join("\n\n"));
+            box.current?.focus();
+          }}
+        />
+        <ChatComposer
+          boxRef={box}
+          name={p.name}
+          draft={draft}
+          onDraft={setDraft}
+          onSend={waits ? queue : submit}
+          sendLabel={waits ? t("chat.queueSend", { name: p.name }) : t("chat.send")}
+          closed={p.retired ? t("chat.hasLeft", { name: p.name }) : null}
+          note={stop.data?.engaged ? t("chat.stopEngaged", { name: p.name }) : null}
+          onStop={working && runId ? () => halt.mutate(runId) : null}
+          stopping={halt.isPending}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Before the first message: who this is, in one line, and what to do. */
+function Opening({ person: p }: { person: Person }) {
+  const t = useT();
+  return (
+    <div className="conversation-opening">
+      <PersonAvatar id={p.employee_id} name={p.name} size="xl" />
+      <EmptyState title={t("chat.openingTitle", { name: p.name })}>
+        <p>{t("chat.openingBody", { title: p.title, company: p.companyName })}</p>
+      </EmptyState>
+    </div>
+  );
+}
+
+export function NoConversation({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+  return (
+    <div className="conversation-none">
+      <EmptyState icon={MessageCircle} title={title} actions={action}>
+        <p>{body}</p>
+      </EmptyState>
+    </div>
+  );
+}

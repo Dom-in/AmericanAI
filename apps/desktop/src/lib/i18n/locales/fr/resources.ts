@@ -1,5 +1,5 @@
 export default {
-  title: "Ressources IA",
+  title: "État et limites de l’IA",
   description: "Tous les comptes et serveurs de modèles locaux que vos employés peuvent utiliser : état, temporisations, échecs récents, utilisation et coût enregistrés, limites réellement connues, qui utilise chacun en ce moment et l'ordre dans lequel ils sont essayés.",
   loadFailed: "Les ressources IA n'ont pas pu être chargées",
   noAccount: "Aucun compte IA n'est connecté",

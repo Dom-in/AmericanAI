@@ -161,6 +161,7 @@ fn digest_line(message: &Message, names: &HashMap<EmployeeId, String>) -> String
     let author = match message.author {
         Participant::Owner => "Owner".to_string(),
         Participant::System => "System".to_string(),
+        Participant::Person(id) => format!("person:{}", short(&id.to_string())),
         Participant::Employee(id) => names
             .get(&id)
             .cloned()

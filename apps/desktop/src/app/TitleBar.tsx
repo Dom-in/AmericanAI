@@ -10,14 +10,16 @@ import { t, useT } from "@/lib/i18n";
 
 interface Props {
   onOpenPalette: () => void;
+  /** Receives the element the open screen may fill (see titleBarSlot.tsx). */
+  slotRef: (el: HTMLElement | null) => void;
   stopState: EmergencyStopState | undefined;
   stopPending: boolean;
   onEngageStop: () => void;
   onRequestResume: () => void;
 }
 
-/** Custom Windows 11 title bar: brand, command search, the STOP control and window controls. */
-export function TitleBar({ onOpenPalette, stopState, stopPending, onEngageStop, onRequestResume }: Props) {
+/** Custom Windows 11 title bar: brand, the open screen's tabs, command search, the STOP control and window controls. */
+export function TitleBar({ onOpenPalette, slotRef, stopState, stopPending, onEngageStop, onRequestResume }: Props) {
   useT();
   return (
     <header className="titlebar" data-tauri-drag-region>
@@ -25,10 +27,11 @@ export function TitleBar({ onOpenPalette, stopState, stopPending, onEngageStop, 
         <Monogram size={18} />
         <Wordmark />
       </div>
+      <div className="titlebar-slot" ref={slotRef} data-tauri-drag-region />
       <div className="titlebar-center" data-tauri-drag-region>
-        <button type="button" className="palette-trigger" onClick={onOpenPalette} aria-keyshortcuts="Control+K">
-          <Search size={13} aria-hidden />
-          <span>{t("app.searchOrRun")}</span>
+        <button type="button" className="palette-trigger" onClick={onOpenPalette} aria-keyshortcuts="Control+K" aria-label={t("app.searchOrRun")} title={`${t("app.searchOrRun")} (Ctrl+K)`}>
+          <Search size={15} aria-hidden />
+          <span>{t("app.search")}</span>
           <Kbd>Ctrl+K</Kbd>
         </button>
       </div>

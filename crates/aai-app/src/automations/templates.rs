@@ -6,6 +6,8 @@
 //! cannot perform is named, with the reason, and the template cannot be
 //! created; a trigger nothing in this version sends is called out too.
 
+use super::github::GitHubEvent;
+use aai_automation::hooks::OwnerEvent;
 use aai_automation::{
     Schedule, ScheduleSpec, Step, StepKind, Trigger, Weekday, WorkflowSpec, WorkflowTemplate,
 };
@@ -106,6 +108,8 @@ pub fn availability(spec: &WorkflowSpec) -> Availability {
 
 fn trigger_note(trigger: &Trigger) -> Option<String> {
     match trigger {
+        // Sent by the repository tick and the git service.
+        t if GitHubEvent::of(t).is_some() || OwnerEvent::of(t).is_some() => None,
         Trigger::Event { kinds, topics, .. } if kinds.is_empty() && !topics.is_empty() => {
             Some(format!(
                 "Nothing in this version sends \"{}\", so this runs only when you choose Run now.",
@@ -124,10 +128,8 @@ fn trigger_note(trigger: &Trigger) -> Option<String> {
 pub fn trigger_summary(trigger: &Trigger) -> String {
     match trigger {
         Trigger::Schedule { schedule } => schedule_summary(schedule),
-        t @ Trigger::Event { .. } if aai_automation::hooks::OwnerEvent::of(t).is_some() => {
-            let event = aai_automation::hooks::OwnerEvent::of(t).map_or("", |e| e.label());
-            format!("When {event}")
-        }
+        t if let Some(event) = GitHubEvent::of(t) => event.summary().into(),
+        t if let Some(event) = OwnerEvent::of(t) => format!("When {}", event.label()),
         Trigger::Event { kinds, topics, .. } => {
             let mut names: Vec<String> = kinds
                 .iter()
@@ -327,6 +329,11 @@ mod tests {
         assert_eq!(a.unavailable[0].action, "employee.assign");
         assert!(a.trigger_note.unwrap().contains("github.issue.opened"));
         assert!(a.needs_company);
+    }
+
+    #[test]
+    fn the_opened_pull_request_hook_has_a_sender() {
+        assert_eq!(trigger_note(&OwnerEvent::PrOpened.trigger()), None);
     }
 
     #[test]

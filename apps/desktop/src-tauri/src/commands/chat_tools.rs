@@ -1,0 +1,58 @@
+//! Pin a conversation, mark one unread and answer a quoted passage (aai-app
+//! team_chat/tools.rs). Every command needs a signed-in person; aai-app
+//! checks role and company scope as `employee.message`.
+
+use crate::error::ApiResult;
+use crate::state::AppState;
+use aai_app::team_chat::ChatQuote;
+use aai_comms::Message;
+use aai_core::id::{EmployeeId, MessageId};
+use tauri::State;
+
+#[tauri::command]
+pub async fn team_chat_pins(state: State<'_, AppState>) -> ApiResult<Vec<EmployeeId>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.team_chat_pins(&actor).await?)
+}
+
+/// Returns the pins as they are afterwards.
+#[tauri::command]
+pub async fn team_chat_set_pinned(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    pinned: bool,
+) -> ApiResult<Vec<EmployeeId>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .team_chat_set_pinned(&actor, employee_id, pinned)
+        .await?)
+}
+
+/// Returns how many messages are unread now.
+#[tauri::command]
+pub async fn team_chat_mark_unread(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    from: Option<MessageId>,
+) -> ApiResult<u64> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .team_chat_mark_unread(&actor, employee_id, from)
+        .await?)
+}
+
+#[tauri::command]
+pub async fn team_chat_reply(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    body: String,
+    quote: ChatQuote,
+) -> ApiResult<Message> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .team_chat_reply(&actor, employee_id, &body, &quote)
+        .await?)
+}

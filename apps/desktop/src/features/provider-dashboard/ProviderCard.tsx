@@ -182,7 +182,7 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
       )}
 
       {(warning || login) && (
-        <Disclosure label={t("aiProviders.goodToKnow")}>
+        <Disclosure inline title={t("aiProviders.goodToKnow")}>
           <div className="pd-more">
           {warning && (
             <div className="pd-warning" role="note">

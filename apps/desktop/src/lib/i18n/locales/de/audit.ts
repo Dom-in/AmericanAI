@@ -1,5 +1,5 @@
 export default {
-  title: "Prüfprotokoll",
+  title: "Sicherheitsprotokoll",
   description: "Die manipulationssichere Sicherheitsspur: jede Entscheidung einer Person, jede Ablehnung und sicherheitsrelevante Ereignisse. Jeder Eintrag ist mit dem vorherigen verkettet.",
   whoActed: "Wer gehandelt hat",
   anyone: "Alle",

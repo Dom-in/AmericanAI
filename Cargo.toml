@@ -55,7 +55,7 @@ exclude = ["apps/desktop/src-tauri"]
 [workspace.package]
 version = "0.1.1"
 edition = "2024"
-license = "Proprietary"
+license = "AGPL-3.0-only"
 
 [workspace.dependencies]
 aai-core = { path = "crates/aai-core" }

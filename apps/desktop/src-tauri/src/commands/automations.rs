@@ -5,6 +5,7 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::automations::calendar::ScheduleCalendar;
+use aai_app::automations::github::{GitHubWatchSpec, GitHubWatchView};
 use aai_app::automations::{
     AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
     AutomationView, HookSpec, RunNowOutcome, Workflow, WorkflowId, WorkflowRun, WorkflowRunId,
@@ -270,4 +271,23 @@ pub async fn automation_cost_limit_set(
         .core
         .automation_cost_limit_set(&actor, id, limit_usd)
         .await?)
+}
+
+// ---- automations started by GitHub --------------------------------------------
+
+/// Every automation GitHub starts, with its last check and newest events.
+#[tauri::command]
+pub async fn github_watches_list(state: State<'_, AppState>) -> ApiResult<Vec<GitHubWatchView>> {
+    Ok(state.core.github_watches().await?)
+}
+
+/// Create an automation that a new issue, a label or a review comment by a
+/// listed person starts. Owner only, audited; it starts switched off.
+#[tauri::command]
+pub async fn github_watch_create(
+    state: State<'_, AppState>,
+    spec: GitHubWatchSpec,
+) -> ApiResult<Workflow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.github_watch_create(&actor, &spec).await?)
 }

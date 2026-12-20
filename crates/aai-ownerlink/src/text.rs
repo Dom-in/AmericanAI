@@ -88,6 +88,13 @@ pub fn approval_text(n: &ApprovalNotice) -> String {
 pub fn notice_text(n: &Notice) -> String {
     match n {
         Notice::Approval(a) => approval_text(a),
+        Notice::Reminder {
+            approval,
+            waited_hours,
+        } => cap_message(format!(
+            "Still waiting for you ({waited_hours} h)\n{}",
+            approval_text(approval)
+        )),
         Notice::TaskFinished {
             title,
             employee,

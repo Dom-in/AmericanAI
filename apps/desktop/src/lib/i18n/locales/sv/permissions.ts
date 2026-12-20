@@ -1,5 +1,5 @@
 export default {
-  title: "Behörigheter",
+  title: "Vad AI får göra",
   description: "Behörigheter som låter en medarbetare göra något utan att fråga varje gång, och de åtgärder som ingen behörighet någonsin kan tillåta.",
   grants: "Behörigheter",
   showEnded: "Visa återkallade och utgångna",

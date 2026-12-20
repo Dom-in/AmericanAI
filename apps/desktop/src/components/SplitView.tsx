@@ -34,21 +34,16 @@ function readWidth(key: string | undefined, min: number, max: number, fallback: 
   }
 }
 
-interface SplitViewProps {
-  list: ReactNode;
-  detail: ReactNode;
-  /** Remembers the list width under this name. Leave out to always start at `defaultWidth`. */
+interface ResizerOptions {
+  /** Remembers the width under this name. Leave out to always start at `defaultWidth`. */
   storageKey?: string;
-  defaultWidth?: number;
-  minWidth?: number;
-  maxWidth?: number;
-  /** Accessible names of the two panes. */
-  listLabel: string;
-  detailLabel: string;
-  className?: string;
+  defaultWidth: number;
+  minWidth: number;
+  maxWidth: number;
 }
 
-export function SplitView({ list, detail, storageKey, defaultWidth = 360, minWidth = 240, maxWidth = 640, listLabel, detailLabel, className }: SplitViewProps) {
+/** The width of a column the user can resize, with what its handle needs. Draw it with ResizeHandle. */
+export function useResizer({ storageKey, defaultWidth, minWidth, maxWidth }: ResizerOptions) {
   const [width, setWidth] = useState(() => readWidth(storageKey, minWidth, maxWidth, defaultWidth));
   const drag = useRef<{ x: number; width: number } | null>(null);
 
@@ -85,27 +80,48 @@ export function SplitView({ list, detail, storageKey, defaultWidth = 360, minWid
     drag.current = null;
     commit(width);
   };
+  return { width, minWidth, maxWidth, handlers: { onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } };
+}
 
+/** The divider on the right edge of a resizable column: drag it, or focus it and use the arrow keys. */
+export function ResizeHandle({ resizer }: { resizer: ReturnType<typeof useResizer> }) {
   return (
-    <div className={cx("split", className)} style={{ "--split-w": `${width}px` } as CSSProperties}>
+    <div
+      className="split-divider"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t("ui.resizeList")}
+      aria-valuenow={resizer.width}
+      aria-valuemin={resizer.minWidth}
+      aria-valuemax={resizer.maxWidth}
+      tabIndex={0}
+      {...resizer.handlers}
+    />
+  );
+}
+
+interface SplitViewProps {
+  list: ReactNode;
+  detail: ReactNode;
+  /** Remembers the list width under this name. Leave out to always start at `defaultWidth`. */
+  storageKey?: string;
+  defaultWidth?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  /** Accessible names of the two panes. */
+  listLabel: string;
+  detailLabel: string;
+  className?: string;
+}
+
+export function SplitView({ list, detail, storageKey, defaultWidth = 360, minWidth = 240, maxWidth = 640, listLabel, detailLabel, className }: SplitViewProps) {
+  const resizer = useResizer({ storageKey, defaultWidth, minWidth, maxWidth });
+  return (
+    <div className={cx("split", className)} style={{ "--split-w": `${resizer.width}px` } as CSSProperties}>
       <section className="split-list" aria-label={listLabel}>
         {list}
       </section>
-      <div
-        className="split-divider"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={t("ui.resizeList")}
-        aria-valuenow={width}
-        aria-valuemin={minWidth}
-        aria-valuemax={maxWidth}
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      />
+      <ResizeHandle resizer={resizer} />
       <section className="split-detail" aria-label={detailLabel}>
         {detail}
       </section>

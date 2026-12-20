@@ -5,7 +5,7 @@
 use crate::desk_notify::NotifyState;
 use crate::error::{ApiError, ApiResult};
 use aai_core::CoreError;
-use aai_notify::{FocusState, NotifyError, NotifyPrefs};
+use aai_notify::{DigestStatus, FocusState, NotifyError, NotifyPrefs};
 use tauri::State;
 
 pub(crate) fn api(e: NotifyError) -> ApiError {
@@ -45,6 +45,18 @@ pub async fn notify_focus(
     let link = aai_app::desktop_notify::focus_link(&screen, id.as_deref());
     state.notifier.set_open(link);
     Ok(state.notifier.focus())
+}
+
+/// What the next focus-mode digest holds and when it goes out.
+#[tauri::command]
+pub async fn notify_digest_status(state: State<'_, NotifyState>) -> ApiResult<DigestStatus> {
+    Ok(state.notifier.digest_status())
+}
+
+/// Send the digest now. `false` when nothing was waiting.
+#[tauri::command]
+pub async fn notify_digest_now(state: State<'_, NotifyState>) -> ApiResult<bool> {
+    Ok(state.notifier.digest_now())
 }
 
 #[cfg(test)]

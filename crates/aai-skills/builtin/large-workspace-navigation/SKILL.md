@@ -1,7 +1,7 @@
 ---
 name: large-workspace-navigation
 description: Work efficiently in a large multi-crate or multi-package repository - start from the repo map, search for symbols, read only the line ranges you need, and run builds and tests scoped to the crate you changed while respecting shared build folders and concurrency limits. Use when a repository is too big to read whole, when builds are slow or shared with other agents, or before changing code in an unfamiliar workspace.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

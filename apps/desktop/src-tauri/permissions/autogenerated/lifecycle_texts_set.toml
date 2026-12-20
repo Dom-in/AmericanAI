@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lifecycle-texts-set"
+description = "Enables the lifecycle_texts_set command without any pre-configured scope."
+commands.allow = ["lifecycle_texts_set"]
+
+[[permission]]
+identifier = "deny-lifecycle-texts-set"
+description = "Denies the lifecycle_texts_set command without any pre-configured scope."
+commands.deny = ["lifecycle_texts_set"]

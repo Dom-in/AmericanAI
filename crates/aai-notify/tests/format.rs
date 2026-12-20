@@ -66,7 +66,11 @@ fn titles_are_truncated_on_character_boundaries() {
 
 #[test]
 fn empty_or_hostile_titles_fall_back_to_fixed_text() {
-    let mut p = NotifyPolicy::new(NotifyPrefs::default()).unwrap();
+    let mut p = NotifyPolicy::new(NotifyPrefs {
+        focus: FocusMode::Off,
+        ..NotifyPrefs::default()
+    })
+    .unwrap();
     let now = Moment::now();
     let d = p.offer(
         Candidate::new(NotifyKind::RunFailed, "../../x", "\u{200B}\u{202E}\n"),

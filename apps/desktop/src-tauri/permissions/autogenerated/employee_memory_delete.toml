@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-memory-delete"
+description = "Enables the employee_memory_delete command without any pre-configured scope."
+commands.allow = ["employee_memory_delete"]
+
+[[permission]]
+identifier = "deny-employee-memory-delete"
+description = "Denies the employee_memory_delete command without any pre-configured scope."
+commands.deny = ["employee_memory_delete"]

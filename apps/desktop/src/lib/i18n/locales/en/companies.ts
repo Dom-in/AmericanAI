@@ -78,4 +78,7 @@ export default {
   "overlap.serialize": "Warn and run them one after the other",
   "overlap.warn": "Warn and run them at the same time",
   overlapHint: "Before tasks run in parallel, the files each will change are predicted. While they run, a second writer to a file is held or warned, and never deletes another task's files.",
+  reviewLimitLabel: "Hold new work when this many items wait for my review",
+  reviewLimitHint: "Leave empty for no limit (the default). From 1 to {max}. While your review queue (held actions and handed-in work) has this many items, new task starts wait; work already under way keeps going. Held tasks start again when the queue drops.",
+  reviewLimitInvalid: "Enter a whole number from 1 to {max}, or leave it empty.",
 };

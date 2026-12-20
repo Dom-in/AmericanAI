@@ -77,7 +77,7 @@ export function ModelsPage() {
             </div>
             <Switch checked={!filter.includeInactive} onChange={(v) => patch({ includeInactive: !v })} label={t("models.usableOnly")} />
           </div>
-          <Disclosure label={t("aiModels.moreFilters")}>
+          <Disclosure inline title={t("aiModels.moreFilters")}>
             <div className="toolbar">
               <select className="select" value={filter.provider} onChange={(e) => patch({ provider: e.target.value as ModelFilter["provider"] })} aria-label={t("models.provider")}>
                 <option value="all">{t("models.allProviders")}</option>

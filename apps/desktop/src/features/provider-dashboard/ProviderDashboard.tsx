@@ -148,7 +148,7 @@ export function DashboardBody({ api, providers, initialAccounts, externalAgents 
 
   return (
     <div className="pd">
-      <Disclosure label={t("providerDashboard.explainerTitle")}>
+      <Disclosure inline title={t("providerDashboard.explainerTitle")}>
         <div className="pd-explainer">
           <p>{rich(t("providerDashboard.explainerKey"), { term: strong(t("providerDashboard.connection.api_key")) })}</p>
           <p>{rich(t("providerDashboard.explainerSignIn"), { term: strong(t("providerDashboard.connection.subscription")) })}</p>

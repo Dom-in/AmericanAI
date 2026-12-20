@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { LayoutGrid, X } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { AgentStatusMark, Avatar } from "@/components/work";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@/components/ui";
-import { RUN_WALL_KEY, needsYou, runWallApi, toggleCompare, type WallTile } from "@/lib/api-run-wall";
+import { RUN_WALL_KEY, WALL_WINDOW_AFTER, needsYou, runWallApi, tilesInRow, toggleCompare, type WallTile } from "@/lib/api-run-wall";
 import { formatRelative } from "@/lib/format";
 import { plural, t } from "@/lib/i18n";
 import { useRun } from "@/lib/queries";
+import { useWindowedList } from "@/lib/useWindowedList";
 import { SpendChip } from "@/features/tasks/TaskCost";
 import { RunTranscript } from "./RunTranscript";
 import "./run-wall.css";
@@ -42,11 +43,9 @@ export function RunWall() {
   return (
     <>
       <p className="muted run-wall-hint">{t("runWall.compareHint")}</p>
-      <ul className="run-wall">
-        {list.map((tile) => (
-          <Tile key={tile.run.id} tile={tile} selected={live.includes(tile.run.id)} onCompare={() => setCompare((s) => toggleCompare(s, tile.run.id))} />
-        ))}
-      </ul>
+      <TileGrid tiles={list}>
+        {(tile) => <Tile tile={tile} selected={live.includes(tile.run.id)} onCompare={() => setCompare((s) => toggleCompare(s, tile.run.id))} />}
+      </TileGrid>
       {live.length > 0 && (
         <div className="run-compare">
           {live.map((id) => (
@@ -58,18 +57,59 @@ export function RunWall() {
   );
 }
 
+/**
+ * The grid of tiles. Past WALL_WINDOW_AFTER tiles only the rows near the screen are
+ * rendered; gaps of their height stand in for the rest. Each item says its place in
+ * the whole wall, so a screen reader still hears the real count.
+ */
+function TileGrid({ tiles, children }: { tiles: WallTile[]; children: (tile: WallTile) => ReactNode }) {
+  const [columns, setColumns] = useState(1);
+  const { ref, slots, focusProps } = useWindowedList<HTMLUListElement>({
+    count: Math.ceil(tiles.length / columns),
+    estimatedRowHeight: 280,
+    overscan: 2,
+    threshold: tiles.length > WALL_WINDOW_AFTER ? 0 : Number.POSITIVE_INFINITY,
+  });
+  // The stylesheet decides how many columns fit; read what it made.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setColumns(Math.max(1, getComputedStyle(el).gridTemplateColumns.split(" ").length));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return (
+    <ul className="run-wall" ref={ref} {...focusProps}>
+      {slots.flatMap((slot) =>
+        slot.kind === "gap"
+          ? [<li key={slot.key} className="run-wall-gap" aria-hidden="true" style={{ height: slot.size }} />]
+          : tilesInRow(tiles, slot.index, columns).map((tile, i) => (
+              <li key={tile.run.id} className="run-wall-cell" data-index={slot.index} aria-setsize={tiles.length} aria-posinset={slot.index * columns + i + 1}>
+                {children(tile)}
+              </li>
+            )),
+      )}
+    </ul>
+  );
+}
+
 function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean; onCompare: () => void }) {
   const r = tile.run;
   const call = tile.last_call;
   const more = tile.files_total - Math.min(FILES_SHOWN, tile.files_touched.length);
   return (
-    <li className={selected ? "run-tile is-selected" : "run-tile"}>
+    <div className={selected ? "run-tile is-selected" : "run-tile"}>
       <div className="run-tile-head">
         <Avatar name={r.employee_name} size="sm" />
         <div className="run-tile-who">
-          <Link to={`/employees/${r.employee_id}`} className="strong-link truncate">
-            {r.employee_name}
-          </Link>
+          <span className="run-tile-name">
+            <Link to={`/employees/${r.employee_id}`} className="strong-link truncate">
+              {r.employee_name}
+            </Link>
+            {tile.company_name && <span className="faint truncate">{tile.company_name}</span>}
+          </span>
           {r.task_id ? (
             <Link to={`/tasks/${r.task_id}`} className="link-btn truncate">
               {r.task_title ?? t("runWall.task")}
@@ -130,7 +170,7 @@ function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean
           {selected ? t("runWall.uncompare") : t("runWall.compare")}
         </Button>
       </div>
-    </li>
+    </div>
   );
 }
 

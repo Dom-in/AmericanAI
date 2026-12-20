@@ -29,6 +29,25 @@ impl TaskService {
             .await?)
     }
 
+    /// How many tasks there are per status, across companies. A status
+    /// without tasks is left out.
+    pub async fn status_counts(&self) -> Result<HashMap<TaskStatus, usize>, TaskError> {
+        Ok(self.tasks().status_counts().await?)
+    }
+
+    /// The id and title of every task of a company, finished ones included.
+    pub async fn task_titles(
+        &self,
+        company: CompanyId,
+    ) -> Result<Vec<(TaskId, String)>, TaskError> {
+        Ok(self.tasks().titles(company).await?)
+    }
+
+    /// Tasks completed at or after `since`, across companies, newest first.
+    pub async fn completed_since(&self, since: DateTime<Utc>) -> Result<Vec<Task>, TaskError> {
+        Ok(self.tasks().completed_since(since).await?)
+    }
+
     /// A task with its dependencies, dependents, subtasks and verification state.
     pub async fn task_detail(&self, id: TaskId) -> Result<TaskDetail, TaskError> {
         let task = self.require_task(id).await?;

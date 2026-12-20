@@ -23,7 +23,7 @@ export default {
   goodToKnow: "Conviene saber",
   source: "Fuente",
   acknowledge: "He leído los límites y cómo se usan mis datos",
-  pasteLead: "Copia la clave de {name} y pégala aquí. Se añade a la pestaña Agentes como una nueva conexión.",
+  pasteLead: "Copia la clave de {name} y pégala aquí. Se añade a Cuentas de IA como una nueva conexión.",
   keyLabel: "Clave de API de {name}",
   keyHint: "Se envía una sola vez al almacén de credenciales del sistema operativo. No volverás a verla.",
   connected: "{name} está conectado con tu clave gratis.",

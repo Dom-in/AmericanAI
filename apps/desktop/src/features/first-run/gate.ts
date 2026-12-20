@@ -2,8 +2,7 @@
  * When the first-run setup is shown, and what it remembers. A view preference in
  * this window's local storage; companies themselves always come from the backend.
  */
-import type { Connections, Extras, LocalStatus } from "./types";
-import type { LocalProbe, ProviderAccount } from "@/lib/api";
+import type { Extras } from "./types";
 
 const DONE_KEY = "aai.first-run.done";
 const EXTRAS_KEY = "aai.first-run.extras";
@@ -57,14 +56,4 @@ export function markFirstRunDone(): void {
 /** First launch: setup not finished here and the backend reports no company yet. */
 export function shouldShowFirstRun(done: boolean, companyCount: number | undefined): boolean {
   return !done && companyCount === 0;
-}
-
-/** What the first-run Connect step counts, from saved accounts and local server probes. */
-export function connectionsFrom(accounts: readonly ProviderAccount[], probes: readonly LocalProbe[]): Connections {
-  const local: LocalStatus[] = (["ollama", "lm_studio"] as const).map((runtime) => {
-    const p = probes.find((x) => x.provider === runtime);
-    return { runtime, running: !!p?.reachable, models: p?.reachable ? p.models.length : 0 };
-  });
-  // Signing in with a vendor's app is not connected in the backend yet, so its state stays unknown.
-  return { apiKeys: accounts.filter((a) => a.has_secret).length, signIn: [], local };
 }
