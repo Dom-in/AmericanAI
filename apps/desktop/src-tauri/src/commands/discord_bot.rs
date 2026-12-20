@@ -1,9 +1,9 @@
 //! The owner's Discord bot (aai-ownerlink through `aai_app::discord_bot`).
 //!
-//! Desk only: none of these can be reached from Discord. Setting up, adding
-//! people and channels, pairing, resuming and turning off take the signed-in
-//! person's actor; pausing and removing take none, because taking access
-//! away must always be possible. The token is sent here once and kept only
+//! Desk only: none of these can be reached from Discord. Everything that
+//! changes who is heard or where answers go takes the signed-in person's
+//! actor, and the link lets only the owner through. Pausing, and keeping
+//! answers out of a channel, are open to everyone. The token is sent here once and kept only
 //! in the OS credential store.
 
 use super::ownerlink::api;
@@ -63,11 +63,13 @@ pub async fn discord_bot_add_person(
 
 #[tauri::command]
 pub async fn discord_bot_remove_person(
+    state: State<'_, AppState>,
     phone: Phone<'_>,
     user_id: String,
 ) -> ApiResult<DiscordStatus> {
+    let actor = state.owner.current().await?.actor();
     let l = link(&phone)?;
-    l.remove_person(&user_id).await.map_err(api)?;
+    l.remove_person(&actor, &user_id).await.map_err(api)?;
     l.status().await.map_err(api)
 }
 
@@ -121,11 +123,13 @@ pub async fn discord_bot_set_details(
 
 #[tauri::command]
 pub async fn discord_bot_remove_channel(
+    state: State<'_, AppState>,
     phone: Phone<'_>,
     channel_id: String,
 ) -> ApiResult<DiscordStatus> {
+    let actor = state.owner.current().await?.actor();
     let l = link(&phone)?;
-    l.remove_channel(&channel_id).await.map_err(api)?;
+    l.remove_channel(&actor, &channel_id).await.map_err(api)?;
     l.status().await.map_err(api)
 }
 

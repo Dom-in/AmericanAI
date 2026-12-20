@@ -9,6 +9,7 @@ export default {
   fingerprint: "Huella del teléfono",
   pairedAt: "Emparejado",
   queued: "Mensajes pendientes de envío",
+  ownerOnly: "Solo el propietario puede configurarlo, emparejar un teléfono o desactivarlo: el teléfono emparejado aprueba como el propietario. Puedes pausarlo.",
   setUp: "Configurar",
   pair: "Emparejar teléfono",
   repair: "Emparejar otro teléfono",

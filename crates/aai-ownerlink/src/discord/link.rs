@@ -1,14 +1,15 @@
 //! [`DiscordLink`]: the state of the Discord bot and what the owner does
-//! with it at the desk. Every change needs a person with a verified
-//! session, except pausing and removing: taking access away must always be
-//! possible.
+//! with it at the desk. Everybody on the list acts as the owner, so every
+//! change of who is heard or where answers go needs the owner, signed in at
+//! the desk. Pausing, and keeping answers out of a channel, stay open to
+//! everyone: taking exposure away must always be possible.
 
 use super::rest::{DiscordFactory, DiscordRest};
 use super::store::{Ask, Bot, Channel, DiscordStore, Person};
 use super::{ChatCommands, parse_id};
 use crate::error::{ChannelError, LinkError, LinkResult};
 use crate::hooks::Hooks;
-use crate::link::{LinkConfig, OwnerLink, require_person};
+use crate::link::{LinkConfig, OwnerLink, require_owner};
 use crate::model::{ChannelKind, PairingCode};
 use crate::store::StoredEvent;
 use crate::text;
@@ -208,7 +209,7 @@ impl DiscordLink {
     /// Check the token with Discord and keep it in the credential store.
     /// Everybody has to pair again.
     pub async fn set_up(&self, actor: &Actor, token: &str) -> LinkResult<()> {
-        require_person(actor)?;
+        require_owner(actor)?;
         let token = token.trim();
         let rest = self.factory.rest(token).map_err(refused)?;
         let bot = rest.bot().await.map_err(refused)?;
@@ -231,7 +232,7 @@ impl DiscordLink {
 
     /// Put an account on the list. It is heard only once it has paired.
     pub async fn add_person(&self, actor: &Actor, user_id: &str, label: &str) -> LinkResult<()> {
-        require_person(actor)?;
+        require_owner(actor)?;
         let row = self.base.row().await?.filter(|r| r.enabled);
         let row = row.ok_or(LinkError::NotSetUp)?;
         let user_id = user_id.trim();
@@ -274,7 +275,8 @@ impl DiscordLink {
     }
 
     /// Works at once, also for a message being handled.
-    pub async fn remove_person(&self, user_id: &str) -> LinkResult<()> {
+    pub async fn remove_person(&self, actor: &Actor, user_id: &str) -> LinkResult<()> {
+        require_owner(actor)?;
         let hash = self.store.person(user_id).await?.map(|p| p.sender_hash);
         if self.store.remove_person(user_id).await? {
             self.log(
@@ -290,7 +292,7 @@ impl DiscordLink {
 
     /// Show a one-time code. Any account on the list may send it.
     pub async fn begin_pairing(&self, actor: &Actor) -> LinkResult<PairingCode> {
-        require_person(actor)?;
+        require_owner(actor)?;
         let people = self.store.people().await?;
         if !people.iter().any(|p| p.paired_at.is_none()) {
             return Err(LinkError::Invalid(
@@ -310,7 +312,7 @@ impl DiscordLink {
 
     /// Allow the bot in a channel it can see. Details start off.
     pub async fn add_channel(&self, actor: &Actor, channel_id: &str) -> LinkResult<()> {
-        require_person(actor)?;
+        require_owner(actor)?;
         if !self.is_on().await? {
             return Err(LinkError::NotSetUp);
         }
@@ -349,7 +351,7 @@ impl DiscordLink {
         details: bool,
     ) -> LinkResult<()> {
         if details {
-            require_person(actor)?;
+            require_owner(actor)?;
         }
         if !self.store.set_details(channel_id, details).await? {
             return Err(LinkError::Invalid("that channel is not chosen".into()));
@@ -364,7 +366,8 @@ impl DiscordLink {
         Ok(())
     }
 
-    pub async fn remove_channel(&self, channel_id: &str) -> LinkResult<()> {
+    pub async fn remove_channel(&self, actor: &Actor, channel_id: &str) -> LinkResult<()> {
+        require_owner(actor)?;
         if self.store.remove_channel(channel_id).await? {
             let detail = format!("the bot no longer listens in channel {channel_id}");
             self.log("ownerlink.channel_removed", None, detail).await;

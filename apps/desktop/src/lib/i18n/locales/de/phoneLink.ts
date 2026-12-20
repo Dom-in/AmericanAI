@@ -9,6 +9,7 @@ export default {
   fingerprint: "Telefon-Fingerabdruck",
   pairedAt: "Gekoppelt",
   queued: "Nachrichten in der Warteschlange",
+  ownerOnly: "Nur der Inhaber kann dies einrichten, ein Telefon koppeln oder es ausschalten: Das gekoppelte Telefon gibt als Inhaber frei. Pausieren können Sie es.",
   setUp: "Einrichten",
   pair: "Telefon koppeln",
   repair: "Anderes Telefon koppeln",

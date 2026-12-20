@@ -9,6 +9,7 @@ export default {
   fingerprint: "Impressão digital do telefone",
   pairedAt: "Pareado",
   queued: "Mensagens aguardando envio",
+  ownerOnly: "Só o proprietário pode configurar isto, parear um telefone ou desligar: o telefone pareado aprova como o proprietário. Você pode pausar.",
   setUp: "Configurar",
   pair: "Parear telefone",
   repair: "Parear outro telefone",

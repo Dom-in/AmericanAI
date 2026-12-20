@@ -53,9 +53,11 @@ The Paired, Paused and Error states also offer **Pause/Resume**, **Re-pair**, **
 
 None of these can be reached from the phone. Each needs a signed-in desktop session (`gate.rs`, owner role).
 Every call that sets up, pairs, unpairs, resumes or turns off the channel takes the
-caller's `&Actor` (the session actor from `gate.rs`) and refuses anything that is not
-a verified person (`actor.is_human()`) with `LinkError::NotAuthorised`. Never pass an
-employee, agent or system actor. Pause takes no actor: stopping must always be possible.
+caller's `&Actor` (the session actor from `gate.rs`) and refuses anything but the
+owner signed in at the desk (role Owner, password or unlocked session) with
+`LinkError::NotAuthorised`: whoever pairs decides held actions as the owner, so an
+Admin, Manager, Member or Viewer may not, and neither may a session made from the
+phone. Pause takes no actor: stopping must always be possible.
 
 | Command | Calls | Notes |
 |---|---|---|
@@ -189,3 +191,4 @@ never a user account.
 - **Lock and stop.** With the app locked, or with the emergency stop on, every command is refused, except the stop.
 - **What leaves.** Answers to questions that came from Discord, with secrets redacted, mentions off and previews off. What is written in the app stays there.
 - **Tested against a stand-in only** (`tests/discord_fake`), written from Discord's documentation. It has not been tried with the real Discord.
+- **Only the owner changes it.** Everybody on the list acts as the owner, so setting up, replacing the token, adding or removing people and channels, pairing, answers in a channel, resuming and turning off need the owner signed in at the desk (`require_owner`). Pausing and keeping answers out of a channel stay open to everyone.

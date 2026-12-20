@@ -33,7 +33,7 @@ The app's UI runs in Microsoft Edge WebView2. Windows 11 and current Windows
 |------|----------------|------|
 | `downloadBootstrapper` (previous setting, Tauri default) | smallest | fails: the installer must download WebView2 |
 | `embedBootstrapper` | about +1.8 MB | fails: the bootstrapper still downloads the runtime |
-| `offlineInstaller` (chosen) | about +130 MB | works: the full runtime installer is inside |
+| `offlineInstaller` (chosen) | about +295 MB (measured 2026-12-20) | works: the full runtime installer is inside |
 | `fixedRuntime` | about +180 MB installed per app | works, but the app then ships and must patch its own browser engine |
 
 `offlineInstaller` is the only mode that installs on an offline machine
