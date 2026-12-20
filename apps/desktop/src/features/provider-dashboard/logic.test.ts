@@ -65,7 +65,7 @@ describe("health", () => {
   it("maps failure kinds to plain states", () => {
     expect(accountHealth(account("a", { health: OUT_OF_CREDITS }), NOW).label).toBe("Out of credits");
     expect(accountHealth(account("a", { health: BAD_KEY }), NOW).label).toBe("Sign-in problem");
-    expect(accountHealth(account("a", { health: DOWN }), NOW).label).toBe("Provider down");
+    expect(accountHealth(account("a", { health: DOWN }), NOW).label).toBe("AI service is down");
     expect(accountHealth(account("a"), NOW).label).toBe("OK");
     expect(accountHealth(account("a", { enabled: false, health: BAD_KEY }), NOW).label).toBe("Disabled");
     expect(accountHealth(account("a", { health: { ...BAD_KEY, status: "unknown", last_error_kind: null } }), NOW).label).toBe("Not checked yet");
@@ -208,7 +208,7 @@ describe("credits and limits", () => {
     expect(parseMaxTokens("4,000", 64000)).toEqual({ value: 4000 });
     expect(parseMaxTokens("0", null)).toHaveProperty("error");
     expect(parseMaxTokens("1.5", null)).toHaveProperty("error");
-    expect(parseMaxTokens("70000", 64000)).toEqual({ error: "The provider allows at most 64,000 tokens for this model." });
+    expect(parseMaxTokens("70000", 64000)).toEqual({ error: "The AI service allows at most 64,000 tokens for this model." });
     expect(modelLimitText(ACCOUNTS[0]!.models[0]!)).toBe("Max 4,000 tokens per request");
     expect(modelLimitText(ACCOUNTS[0]!.models[1]!)).toBe("No limit set");
   });

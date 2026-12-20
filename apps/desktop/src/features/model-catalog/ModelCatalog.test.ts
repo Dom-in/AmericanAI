@@ -31,7 +31,7 @@ describe("ModelCatalog", () => {
     const html = renderToStaticMarkup(createElement(ModelCatalog, { api: pendingApi, now: () => NOW }));
     expect(html).toContain('aria-label="Loading"');
     expect(html).not.toContain("mc-row");
-    expect(html).not.toContain("Refresh from providers");
+    expect(html).not.toContain("Refresh the list");
     expect(html).not.toContain("Add model manually");
   });
 });
@@ -50,7 +50,7 @@ describe("ModelCatalogBody", () => {
   it("shows the toolbar, sync time, filters and paging", () => {
     const html = body();
     const t = text(html);
-    expect(t).toContain("Refresh from providers");
+    expect(t).toContain("Refresh the list");
     expect(t).toContain("Add model manually");
     expect(t).toContain("Last synced 5 minutes ago");
     expect(t).toContain("1–3 of 120");
@@ -84,7 +84,7 @@ describe("ModelRow", () => {
     expect(t).toContain("64K");
     expect(t).toContain("$3.00 in · $15.00 out");
     expect(t).toContain("per million tokens");
-    expect(t).toContain("from the provider, checked 2026-12-01");
+    expect(t).toContain("from the AI service, checked 2026-12-01");
     expect(html).toContain("mc-cap mc-cap-yes");
     expect(html).toContain("mc-cap mc-cap-no");
     expect(html).toContain("mc-cap mc-cap-unknown");
