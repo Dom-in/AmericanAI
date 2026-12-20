@@ -46,6 +46,8 @@ pub enum OutputFormat {
     ClaudeStreamJson,
     /// Gemini CLI `--output-format stream-json`.
     GeminiStreamJson,
+    /// The open Agent Client Protocol on stdin and stdout (see [`crate::acp`]).
+    AgentClientProtocol,
 }
 
 /// Whether AmericanAI may run the CLI unattended.
@@ -79,6 +81,8 @@ pub enum PromptDelivery {
     FileArgument,
     /// The prompt file is connected to stdin (read-only), then EOF.
     Stdin,
+    /// Sent as a message of the Agent Client Protocol.
+    Protocol,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +199,22 @@ impl ExternalAgentSpec {
         {
             return Err(invalid(
                 "prompt delivery is file_argument but no argument contains {prompt_file}",
+            ));
+        }
+        let speaks_acp = self.output_format == OutputFormat::AgentClientProtocol;
+        if speaks_acp != (self.prompt_delivery == PromptDelivery::Protocol) {
+            return Err(invalid(
+                "the Agent Client Protocol carries both the task and the output; set both or neither",
+            ));
+        }
+        if speaks_acp
+            && self
+                .args
+                .iter()
+                .any(|a| a.contains(PLACEHOLDER_PROMPT_FILE))
+        {
+            return Err(invalid(
+                "the task is sent over the Agent Client Protocol; remove {prompt_file} from the arguments",
             ));
         }
         if self.env_passthrough.len() > MAX_ENV_NAMES {

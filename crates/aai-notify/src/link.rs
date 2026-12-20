@@ -14,6 +14,8 @@ pub enum Screen {
     Home,
     /// The review queue (finished work and held tool calls).
     Reviews,
+    /// Employees' questions to the owner.
+    Questions,
     Task,
     Run,
     Planning,
@@ -92,6 +94,7 @@ impl DeepLink {
         match self.screen {
             Screen::Home => Some("/".into()),
             Screen::Reviews => Some("/reviews".into()),
+            Screen::Questions => Some("/questions".into()),
             Screen::Task => Some(with_id("/tasks")),
             Screen::Run => Some(with_id("/agents")),
             Screen::Planning => Some(with_id("/planning")),
@@ -111,6 +114,7 @@ fn screen_for(kind: NotifyKind) -> Screen {
     match kind {
         ToolApproval | Review => Screen::Reviews,
         AutomationApproval => Screen::Automations,
+        Question => Screen::Questions,
         PlanDecision => Screen::Planning,
         AssistantProposal => Screen::Assistant,
         InboxMessage | SystemNotice | Progress => Screen::Notifications,
@@ -190,6 +194,12 @@ mod tests {
         assert_eq!(
             DeepLink::for_many(NotifyKind::ToolApproval).screen,
             Screen::Reviews
+        );
+        assert_eq!(
+            DeepLink::for_item(NotifyKind::Question, "q1")
+                .route()
+                .as_deref(),
+            Some("/questions")
         );
         assert_eq!(DeepLink::for_item(NotifyKind::UsageLimit, "acc1").id, None);
         assert_eq!(

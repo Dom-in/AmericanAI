@@ -10,7 +10,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio_util::sync::CancellationToken;
 
 /// Stdin of the child.
@@ -44,8 +44,11 @@ pub enum ExitKind {
     Exited(Option<i32>),
     /// The time limit was hit; the tree was killed.
     TimedOut,
-    /// The line watcher asked to stop (a usage limit); the tree was killed.
+    /// The line watcher asked to stop (a usage limit), or a protocol client
+    /// gave up; the tree was killed.
     Stopped { reason: String },
+    /// A protocol agent reported the end of its task and was then shut down.
+    TurnEnded,
 }
 
 /// Called with each complete stdout line while the CLI runs. Returning
@@ -77,23 +80,15 @@ pub async fn launch(plan: &LaunchPlan, cancel: &CancellationToken) -> ExtResult<
     launch_watched(plan, cancel, None).await
 }
 
-/// [`launch`] with a watcher on stdout lines.
-pub async fn launch_watched(
-    plan: &LaunchPlan,
-    cancel: &CancellationToken,
-    watch: Option<LineWatch>,
-) -> ExtResult<LaunchOutcome> {
-    if cancel.is_cancelled() {
-        return Err(ExtAgentError::Cancelled);
-    }
-    let started = Instant::now();
-    let stdin = match &plan.stdin {
-        StdinSource::Null => Stdio::null(),
-        StdinSource::File(path) => Stdio::from(
-            std::fs::File::open(path)
-                .map_err(|e| ExtAgentError::io("opening the prompt file", e))?,
-        ),
-    };
+/// A started process and the guard that can kill its whole tree.
+pub(crate) struct Confined {
+    pub child: Child,
+    pub guard: TreeGuard,
+}
+
+/// Start the program with no shell, the plan's exact environment and this
+/// stdin, inside a killable process tree. `plan.stdin` is the caller's concern.
+pub(crate) fn spawn_confined(plan: &LaunchPlan, stdin: Stdio) -> ExtResult<Confined> {
     let mut cmd = Command::new(&plan.program);
     cmd.args(&plan.args)
         .current_dir(&plan.cwd)
@@ -112,16 +107,36 @@ pub async fn launch_watched(
         program: plan.program.display().to_string(),
         message: e.to_string(),
     })?;
-    let guard = match TreeGuard::attach(&child) {
-        Ok(g) => g,
+    match TreeGuard::attach(&child) {
+        Ok(guard) => Ok(Confined { child, guard }),
         Err(e) => {
             // Never let it run unconfined: kill it while still suspended.
             if let Err(kill) = child.start_kill() {
                 tracing::error!(error = %kill, "failed to kill an unconfined child");
             }
-            return Err(e);
+            Err(e)
         }
+    }
+}
+
+/// [`launch`] with a watcher on stdout lines.
+pub async fn launch_watched(
+    plan: &LaunchPlan,
+    cancel: &CancellationToken,
+    watch: Option<LineWatch>,
+) -> ExtResult<LaunchOutcome> {
+    if cancel.is_cancelled() {
+        return Err(ExtAgentError::Cancelled);
+    }
+    let started = Instant::now();
+    let stdin = match &plan.stdin {
+        StdinSource::Null => Stdio::null(),
+        StdinSource::File(path) => Stdio::from(
+            std::fs::File::open(path)
+                .map_err(|e| ExtAgentError::io("opening the prompt file", e))?,
+        ),
     };
+    let Confined { mut child, guard } = spawn_confined(plan, stdin)?;
     let stdout = child
         .stdout
         .take()
@@ -196,22 +211,78 @@ pub async fn launch_watched(
     })
 }
 
-async fn join(task: tokio::task::JoinHandle<std::io::Result<Captured>>) -> ExtResult<Captured> {
+pub(crate) async fn join(
+    task: tokio::task::JoinHandle<std::io::Result<Captured>>,
+) -> ExtResult<Captured> {
     task.await
         .map_err(|e| ExtAgentError::ProcessControl(format!("output reader failed: {e}")))?
         .map_err(|e| ExtAgentError::io("reading CLI output", e))
 }
 
-struct Captured {
-    text: String,
-    truncated: bool,
+pub(crate) struct Captured {
+    pub text: String,
+    pub truncated: bool,
 }
 
-/// Drain a stream completely (so the child never blocks on a full pipe)
-/// while retaining at most `cap` bytes: the first half and the latest half.
+/// Keeps at most `cap` bytes of a stream: the first half and the latest half.
 /// The cut is reported in the text, on its own line, so line-based parsers
 /// see at most one damaged line on each side of it.
-struct Watcher {
+pub(crate) struct HeadTail {
+    head_cap: usize,
+    tail_cap: usize,
+    head: Vec<u8>,
+    tail: VecDeque<u8>,
+    dropped: u64,
+}
+
+impl HeadTail {
+    pub(crate) fn new(cap: usize) -> Self {
+        Self {
+            head_cap: cap / 2,
+            tail_cap: cap - cap / 2,
+            head: Vec::new(),
+            tail: VecDeque::new(),
+            dropped: 0,
+        }
+    }
+
+    pub(crate) fn push(&mut self, mut chunk: &[u8]) {
+        if self.head.len() < self.head_cap {
+            let take = (self.head_cap - self.head.len()).min(chunk.len());
+            self.head.extend_from_slice(&chunk[..take]);
+            chunk = &chunk[take..];
+        }
+        self.tail.extend(chunk.iter().copied());
+        if self.tail.len() > self.tail_cap {
+            let excess = self.tail.len() - self.tail_cap;
+            self.tail.drain(..excess);
+            self.dropped += excess as u64;
+        }
+    }
+
+    pub(crate) fn push_line(&mut self, line: &str) {
+        self.push(line.as_bytes());
+        self.push(b"\n");
+    }
+
+    pub(crate) fn finish(self) -> Captured {
+        let tail: Vec<u8> = self.tail.into_iter().collect();
+        let mut text = String::from_utf8_lossy(&self.head).into_owned();
+        if self.dropped > 0 {
+            text.push_str(&format!(
+                "\n[... {} bytes of output omitted ...]\n",
+                self.dropped
+            ));
+        }
+        text.push_str(&String::from_utf8_lossy(&tail));
+        Captured {
+            text,
+            truncated: self.dropped > 0,
+        }
+    }
+}
+
+pub(crate) struct Watcher {
     watch: LineWatch,
     stop: CancellationToken,
     reason: Arc<Mutex<Option<String>>>,
@@ -245,18 +316,16 @@ impl Watcher {
     }
 }
 
-async fn capture<R: AsyncRead + Unpin>(
+/// Drain a stream completely (so the child never blocks on a full pipe)
+/// while retaining at most `cap` bytes of it.
+pub(crate) async fn capture<R: AsyncRead + Unpin>(
     mut reader: R,
     cap: usize,
     watcher: Option<Watcher>,
 ) -> std::io::Result<Captured> {
     let mut pending: Vec<u8> = Vec::new();
     let mut skipping = false;
-    let head_cap = cap / 2;
-    let tail_cap = cap - head_cap;
-    let mut head: Vec<u8> = Vec::new();
-    let mut tail: VecDeque<u8> = VecDeque::new();
-    let mut dropped: u64 = 0;
+    let mut kept = HeadTail::new(cap);
     let mut buf = vec![0u8; 16 * 1024];
     loop {
         let n = reader.read(&mut buf).await?;
@@ -266,27 +335,7 @@ async fn capture<R: AsyncRead + Unpin>(
         if let Some(w) = &watcher {
             w.feed(&mut pending, &mut skipping, &buf[..n]);
         }
-        let mut chunk = &buf[..n];
-        if head.len() < head_cap {
-            let take = (head_cap - head.len()).min(chunk.len());
-            head.extend_from_slice(&chunk[..take]);
-            chunk = &chunk[take..];
-        }
-        tail.extend(chunk.iter().copied());
-        if tail.len() > tail_cap {
-            let excess = tail.len() - tail_cap;
-            tail.drain(..excess);
-            dropped += excess as u64;
-        }
+        kept.push(&buf[..n]);
     }
-    let tail: Vec<u8> = tail.into_iter().collect();
-    let mut text = String::from_utf8_lossy(&head).into_owned();
-    if dropped > 0 {
-        text.push_str(&format!("\n[... {dropped} bytes of output omitted ...]\n"));
-    }
-    text.push_str(&String::from_utf8_lossy(&tail));
-    Ok(Captured {
-        text,
-        truncated: dropped > 0,
-    })
+    Ok(kept.finish())
 }

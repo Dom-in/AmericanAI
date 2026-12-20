@@ -20,6 +20,7 @@ const LARGE: &[&str] = &[
     "tool_approvals",
     "automation_runs",
     "automation_step_runs",
+    "employee_questions",
     "planner_sessions",
     "assistant_proposals",
     "comms_inbox",
@@ -37,6 +38,7 @@ fn table_of(alias: &str) -> &str {
         "a" => "tool_approvals",
         "g" => "automation_runs",
         "q" => "automation_step_runs",
+        "o" => "employee_questions",
         "s" => "planner_sessions",
         "p" => "assistant_proposals",
         "i" => "comms_inbox",
@@ -54,6 +56,7 @@ fn expected_index(name: &str) -> Option<&'static str> {
     Some(match name {
         "ATTN_APPROVALS" | "BADGE_APPROVALS" => "idx_tool_approvals_status",
         "ATTN_AUTOMATIONS" | "BADGE_AUTOMATIONS" => "idx_automation_runs_status",
+        "ATTN_QUESTIONS" | "BADGE_QUESTIONS" => "idx_employee_questions_status",
         "ATTN_PLANS" | "BADGE_PLANS" => "idx_planner_sessions_company",
         "ATTN_PROPOSALS" | "BADGE_PROPOSALS" => "idx_assistant_proposals_conversation",
         "ATTN_INBOX" | "BADGE_INBOX" => "idx_comms_inbox_recipient",
@@ -99,6 +102,13 @@ const SEED: &[&str] = &[
      SELECT 'a' || i, 'fs.write', '1', '{}', 'd', 'Write', 'low', 'write', 'r' || i, 'e' || (i % 300), 'c' || (i % 10), '/w',
             CASE WHEN i % 20 = 0 THEN 'pending' ELSE 'executed' END,
             strftime('%Y-%m-%dT%H:%M:%fZ', '2026-01-01', '+' || i || ' minutes')
+     FROM n",
+    "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 1999)
+     INSERT INTO employee_questions (id, company_id, employee_id, task_id, run_id, question, choices, recommended,
+                                     recommended_reason, asked_at, status, answer_choice, answered_by, answered_at)
+     SELECT 'q' || i, 'c' || (i % 10), 'e' || (i % 300), 't' || i, 'r' || i, 'Which one?', '[]', 0, 'why',
+            strftime('%Y-%m-%dT%H:%M:%fZ', '2026-01-01', '+' || i || ' minutes'),
+            CASE WHEN i % 20 = 0 THEN 'open' ELSE 'answered' END, 0, 'user:u', '2026-02-01T00:00:00Z'
      FROM n",
     "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 499)
      INSERT INTO automation_workflows (id, company_id, name, trigger_kind, version, definition, created_at, updated_at)

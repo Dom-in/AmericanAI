@@ -14,6 +14,7 @@ import { TASK_STATUS, formatDuration } from "@/lib/work";
 import { WorkLine } from "@/features/agents/lines";
 import { ContextMeter } from "@/features/context-meter/ContextMeter";
 import { SaveAsSkillButton } from "@/features/agents/SaveAsSkillButton";
+import { QuestionCards, useOpenQuestions } from "@/features/questions/QuestionCards";
 import { ApprovalCard } from "@/features/reviews/ApprovalCard";
 import type { Person } from "./people";
 import { PersonAvatar, WorkingDots } from "./PersonAvatar";
@@ -110,7 +111,10 @@ function RunCalls({ runId }: { runId: string }) {
 export function LiveWork({ person: p, detail, explained = false }: { person: Person; detail: RunDetail | undefined; /** Another line already says why they are on hold. */ explained?: boolean }) {
   const t = useT();
   const { activity } = p;
+  const questions = useOpenQuestions();
   if (activity.presence === "idle") return null;
+  // The card asks in full, so no second line says that they wait.
+  const asks = activity.presence === "waiting_for_you" && (questions.data ?? []).some((q) => q.employee_id === p.employee_id);
   const executions = detail?.executions ?? [];
   const plan = detail ? planOf(detail.notes) : null;
   return (
@@ -141,7 +145,8 @@ export function LiveWork({ person: p, detail, explained = false }: { person: Per
         </details>
       )}
       {activity.presence === "waiting_for_you" && <HeldActions person={p} />}
-      {!(explained && activity.presence === "on_hold") && <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} asked={detail?.run.status === "waiting_for_approval"} />}
+      {activity.presence === "waiting_for_you" && <QuestionCards employeeId={p.employee_id} />}
+      {!asks && !(explained && activity.presence === "on_hold") && <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} asked={detail?.run.status === "waiting_for_approval"} />}
     </section>
   );
 }

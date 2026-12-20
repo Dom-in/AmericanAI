@@ -37,6 +37,12 @@ impl CiError {
         Self::Invalid(m.into())
     }
 
+    /// GitHub refused because the token does not have the right. Other
+    /// refusals (an organisation's sign-in rule) are not this.
+    pub(crate) fn lacks_right(&self) -> bool {
+        matches!(self, Self::Forbidden(m) if aai_git::lacks_right(m))
+    }
+
     /// Errors that a later poll may not hit (network, 5xx, rate limit).
     pub fn is_transient(&self) -> bool {
         matches!(

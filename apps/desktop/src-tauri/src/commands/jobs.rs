@@ -241,7 +241,8 @@ pub async fn job_hire_proposals_list(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<SuggestedHire>> {
-    Ok(state.core.job_hire_proposals(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.job_hire_proposals(&actor, company_id).await?)
 }
 
 #[tauri::command]

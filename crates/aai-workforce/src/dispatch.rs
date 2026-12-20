@@ -331,10 +331,17 @@ impl Dispatcher {
                 .await
             }
             AgentStatus::WaitingForApproval => {
-                let what = run
-                    .state
-                    .awaiting_approval
-                    .as_ref()
+                let awaited = run.state.awaiting_approval.as_ref();
+                if awaited.is_some_and(|a| a.approval_id.starts_with(crate::QUESTION_PREFIX)) {
+                    return self
+                        .hold(
+                            task_id,
+                            TaskStatus::Waiting,
+                            reason.unwrap_or_else(|| "waiting for your answer".into()),
+                        )
+                        .await;
+                }
+                let what = awaited
                     .map(|a| format!("`{}`", a.tool))
                     .unwrap_or_else(|| "an action".into());
                 self.hold(

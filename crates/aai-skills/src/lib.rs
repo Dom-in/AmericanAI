@@ -50,6 +50,7 @@ mod service;
 pub mod signature;
 pub mod skill;
 mod store;
+mod trial;
 mod unpack;
 
 pub use catalog::{Catalog, CatalogEntry, RankedSkill, estimate_tokens};
@@ -95,5 +96,9 @@ pub use signature::{
 pub use skill::{
     Diagnostic, DiagnosticLevel, ParseMode, ParsedSkill, SKILL_FILE, SkillFolder, SkillMeta,
     parse_skill_md, read_skill_dir,
+};
+pub use trial::{
+    ExpectCheck, SkillTest, SkillTestInput, SkillTestRun, TEST_EXPECT_MAX_CHARS, TEST_EXPECTS_MAX,
+    TEST_INPUT_MAX_CHARS, TEST_NAME_MAX_CHARS, TESTS_PER_SKILL, TestVerdict, check_expects,
 };
 pub use unpack::unpack_repository_archive;

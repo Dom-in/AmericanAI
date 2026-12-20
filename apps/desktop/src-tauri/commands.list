@@ -131,6 +131,11 @@ task_merge_check
 merge_waits
 project_merge_rule
 project_merge_rule_set
+attachment_add
+attachment_remove
+attachment_open
+conversation_attachments
+attachments_check
 learning_set_enabled
 automation_templates
 automations_list
@@ -174,6 +179,12 @@ mcp_set_tool_approval
 skill_review
 skill_versions
 skill_version_restore
+skill_tests
+skill_testers
+skill_test_save
+skill_test_delete
+skill_test_start
+skill_test_judge
 skill_stage
 skill_marketplace
 skill_suggested_sources
@@ -340,6 +351,8 @@ analysis_authorisation_get
 git_accounts_list
 github_connect
 github_access
+github_saved_access
+github_repositories
 github_disconnect
 github_open_page
 git_connect_repository
@@ -466,6 +479,9 @@ assistant_review_company
 assistant_staff_proposals
 assistant_accept_staff_proposal
 assistant_reject_staff_proposal
+# suggested work
+suggested_work
+suggested_work_set
 # checkup
 checkup_run
 checkup_apply_fix
@@ -485,9 +501,12 @@ file_library_preview
 run_rewind_preview
 run_rewind
 run_rewinds
-# owner notes to a running employee
 context_meter
 context_compact
+# employees' questions to the owner
+questions_open
+question_answer
+# owner notes to a running employee
 note_send
 run_notes
 task_notes
