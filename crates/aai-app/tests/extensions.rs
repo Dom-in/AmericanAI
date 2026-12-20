@@ -475,6 +475,14 @@ async fn only_the_owner_lets_a_company_use_the_agent_apps() {
     };
     let owner = sign_in(boot.owner.id, "Olga").await;
     let apps = aai_extagent::PERM_EXTERNAL_AGENT;
+    let with_agent_apps = || {
+        let mut policy = aai_org::CompanyPolicy::default();
+        policy.allowed_tools.push(apps.to_string());
+        aai_org::TemplateOptions {
+            policy: Some(policy),
+            ..Default::default()
+        }
+    };
     for (name, role, scope) in [
         ("Ann", Role::Admin, CompanyScope::All),
         ("Mona", Role::Manager, CompanyScope::only([company])),
@@ -493,6 +501,22 @@ async fn only_the_owner_lets_a_company_use_the_agent_apps() {
         assert!(refused.is_err(), "{name} must not allow it");
         let policy = core.org.get_company(company).await.unwrap().policy;
         assert!(!policy.allowed_tools.iter().any(|t| t == apps), "{name}");
+
+        // Nor by making a new company that already allows it.
+        let options = with_agent_apps();
+        let before = core.org.list_companies().await.unwrap().len();
+        let refused = core
+            .admin_create_company_from_template(
+                &actor,
+                aai_org::templates::SOFTWARE_STUDIO,
+                options,
+            )
+            .await;
+        assert!(
+            refused.is_err(),
+            "{name} must not create one that allows it"
+        );
+        assert_eq!(core.org.list_companies().await.unwrap().len(), before);
     }
 
     core.extension_grant_set(&owner, company, None, apps, true)
@@ -500,4 +524,13 @@ async fn only_the_owner_lets_a_company_use_the_agent_apps() {
         .unwrap();
     let policy = core.org.get_company(company).await.unwrap().policy;
     assert!(policy.allowed_tools.iter().any(|t| t == apps));
+
+    // The same template and options are fine when the owner asks.
+    core.admin_create_company_from_template(
+        &owner,
+        aai_org::templates::SOFTWARE_STUDIO,
+        with_agent_apps(),
+    )
+    .await
+    .unwrap();
 }
