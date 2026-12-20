@@ -282,3 +282,24 @@
   font-size: var(--t-12);
   list-style: none;
 }
+
+/* ---- Rows without a picture, and rows inside a dialog ------------------------------- */
+
+.rec-row-plain {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.rec-card > .rec-row-plain + .rec-row-plain,
+.rec-list > .rec-row-plain + .rec-row-plain {
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+}
+.rec-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rec-fold > summary {
+  padding: var(--s3);
+  color: var(--text-muted);
+  cursor: pointer;
+}
