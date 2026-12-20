@@ -18,6 +18,21 @@ use serde_json::{Map, Value, json};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+/// Argument names that MCP tools use for text people read (issue and pull
+/// request text, comments, chat messages). Servers do not declare this, so
+/// only these usual names can be edited on the approval card. The approval
+/// covers the exact result either way.
+const TEXT_ARGUMENTS: [&str; 8] = [
+    "title",
+    "subject",
+    "body",
+    "text",
+    "message",
+    "comment",
+    "description",
+    "content",
+];
+
 /// One MCP tool in the registry.
 pub(super) struct McpRegistryTool {
     set: McpToolset,
@@ -143,6 +158,10 @@ fn classify(error: McpError, stopped: bool, exposed: &str) -> ToolError {
 impl Tool for McpRegistryTool {
     fn descriptor(&self) -> &ToolDescriptor {
         &self.descriptor
+    }
+
+    fn outgoing_text(&self) -> Vec<String> {
+        TEXT_ARGUMENTS.map(String::from).to_vec()
     }
 
     fn assess(&self, ctx: &ToolContext, _args: &Value) -> Result<CallAssessment, ToolError> {

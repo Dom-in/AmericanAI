@@ -16,6 +16,8 @@ export interface WallCall {
 
 export interface WallTile {
   run: RunSummary;
+  /** `null` when the run has no company or the company no longer exists. */
+  company_name: string | null;
   last_call: WallCall | null;
   /** Newest first, at most a dozen; `files_total` counts them all. */
   files_touched: string[];
@@ -33,6 +35,14 @@ export const runWallApi = {
 
 /** A run needs its owner: it holds a call for a decision. */
 export const needsYou = (tile: Pick<WallTile, "run" | "approval_id">) => tile.run.status === "waiting_for_approval" || tile.approval_id !== null;
+
+/** Up to this many tiles are all rendered; a longer wall renders only the rows near the screen. */
+export const WALL_WINDOW_AFTER = 50;
+
+/** The tiles in one row of a wall that is `columns` wide. */
+export function tilesInRow<T>(tiles: readonly T[], row: number, columns: number): T[] {
+  return tiles.slice(row * columns, (row + 1) * columns);
+}
 
 /** Keep at most two runs to compare; picking a third drops the oldest pick. */
 export function toggleCompare(selected: readonly string[], id: string): string[] {

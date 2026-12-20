@@ -177,6 +177,25 @@ async fn the_block_records_what_each_third_party_package_was_granted() {
     assert!(none.network_scope().is_none());
 }
 
+/// One employee was hired from `acme.agents`, granted one host; `None`: unknown.
+struct HiredFrom(aai_core::id::EmployeeId, Option<&'static str>);
+
+#[async_trait::async_trait]
+impl aai_workforce::EmployeePackages for HiredFrom {
+    async fn packages_of(
+        &self,
+        employee: aai_core::id::EmployeeId,
+    ) -> aai_core::CoreResult<std::collections::BTreeMap<String, Vec<String>>> {
+        let Some(host) = self.1 else {
+            return Err(aai_core::CoreError::Storage("offline".into()));
+        };
+        Ok((employee == self.0)
+            .then(|| ("acme.agents".to_string(), vec![host.to_string()]))
+            .into_iter()
+            .collect())
+    }
+}
+
 #[tokio::test]
 async fn run_tools_confine_a_run_with_a_skill_and_leave_others_alone() {
     let w = world().await;
@@ -248,6 +267,23 @@ async fn run_tools_confine_a_run_with_a_skill_and_leave_others_alone() {
     let run = engine.start(start(bob)).await.unwrap();
     preparer.prepare(&run).await.unwrap();
     assert!(scopes.get(run.id).is_none());
+
+    // Unless he was hired from a package: then that package's hosts are his
+    // limit, with no skill in the run.
+    let hired = |answer| {
+        SkillPreparer::new(w.skills.clone(), w.org.clone(), engine.store().clone())
+            .with_network_scopes(scopes.clone())
+            .with_employee_packages(Arc::new(HiredFrom(bob, answer)))
+            .wrapping(tools.clone())
+    };
+    hired(Some("api.acme.com")).prepare(&run).await.unwrap();
+    let scope = scopes.get(run.id).expect("hired from a package");
+    assert_eq!(scope.packages(), ["acme.agents"]);
+    assert!(allows(&scope, "https://api.acme.com/v1"));
+    assert!(!allows(&scope, "https://evil.example/"));
+    // Not readable: no host at all.
+    hired(None).prepare(&run).await.unwrap();
+    assert!(scopes.get(run.id).unwrap().is_closed());
 }
 
 // ---- Migration 0075: the limit survives a restart ----

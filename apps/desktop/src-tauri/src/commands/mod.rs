@@ -8,6 +8,7 @@
 
 pub mod accounts;
 pub mod activity;
+pub mod agent_market;
 pub mod apps;
 pub mod assistant;
 pub mod audit;
@@ -15,9 +16,11 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod companies;
+pub mod draft_cards;
 pub mod extensions;
 pub mod handbook;
 pub mod learning;
+pub mod lifecycle;
 pub mod models;
 pub mod notifications;
 pub mod outcomes;

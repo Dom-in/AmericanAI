@@ -12,6 +12,7 @@
 //! owner, and cannot approve anything itself.
 
 pub mod calendar;
+pub mod github;
 mod hooks;
 pub mod templates;
 mod wiring;
@@ -131,6 +132,7 @@ impl AppCore {
         };
         let workflows = self.automation.list(&filter).await?;
         let mut names: HashMap<CompanyId, String> = HashMap::new();
+        let on_github = self.repos.github.watched().await?;
         let now = aai_core::now();
         let mut out = Vec::with_capacity(workflows.len());
         for wf in workflows {
@@ -151,10 +153,16 @@ impl AppCore {
                 }
                 _ => None,
             };
+            let mut availability = templates::availability(&wf.spec);
+            if github::GitHubEvent::of(&wf.spec.trigger).is_some() && !on_github.contains(&wf.id) {
+                availability.trigger_note = Some(
+                    "Its GitHub repository is no longer connected, so nothing starts it.".into(),
+                );
+            }
             out.push(AutomationView {
                 stats: self.automation.stats(wf.id).await?,
                 trigger: templates::trigger_summary(&wf.spec.trigger),
-                availability: templates::availability(&wf.spec),
+                availability,
                 company_name,
                 next_run_at,
                 workflow: wf,

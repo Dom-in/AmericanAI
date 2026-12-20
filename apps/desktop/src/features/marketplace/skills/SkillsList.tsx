@@ -14,7 +14,7 @@ import { marketKeys, skillMarketApi, type MarketItem, type Marketplace } from ".
 import { appCardLink, appName, useAppConnected } from "./appLinks";
 import { AddButton, EssentialsButton, useReviewDialog } from "./actions";
 import { CATEGORY_ICON } from "./icons";
-import { ESSENTIALS_ID, byCategory, featuredItems, filterItems, provenanceOf } from "./logic";
+import { ESSENTIALS_ID, byCategory, featuredItems, filterItems, isAgentOnly, provenanceOf } from "./logic";
 import { SourcesPanel } from "./SourcesPanel";
 import "./skills.css";
 
@@ -62,7 +62,7 @@ export function SkillsListView({ market, query, category }: { market: Marketplac
           </CardGrid>
         </MarketSection>
       )}
-      {market.items.length === 0 ? (
+      {market.items.filter((i) => !isAgentOnly(i)).length === 0 ? (
         <EmptyState icon={BookOpen} title={t("marketplaceSkills.emptyTitle")}>
           <p>{t("marketplaceSkills.emptyBody")}</p>
         </EmptyState>

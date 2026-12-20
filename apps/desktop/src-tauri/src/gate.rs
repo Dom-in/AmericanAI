@@ -12,6 +12,11 @@ pub const ALLOWED_WHILE_LOCKED: &[&str] = &[
     "emergency_stop_set",
     // The lock screen follows the chosen theme.
     "settings_get",
+    // Closing the app stays possible; the status then holds counts, no names,
+    // and remembering a choice still needs a signed-in person.
+    "lifecycle_status",
+    "lifecycle_close",
+    "lifecycle_texts_set",
 ];
 
 pub fn allowed_while_locked(command: &str) -> bool {
@@ -41,6 +46,7 @@ mod tests {
             "session_lock",
             "lock_disable",
             "report_build",
+            "lifecycle_prefs_set",
         ] {
             assert!(
                 !allowed_while_locked(cmd),

@@ -37,6 +37,10 @@ company_safety_settings_get
 emergency_stop_get
 emergency_stop_set
 system_info
+lifecycle_status
+lifecycle_prefs_set
+lifecycle_close
+lifecycle_texts_set
 company_templates
 company_template
 companies_list
@@ -81,6 +85,9 @@ approvals_pending
 approvals_decided
 approval_approve
 approval_reject
+draft_card
+draft_card_approve
+draft_edits
 reviews_pending
 review_complete
 review_send_back
@@ -284,6 +291,11 @@ job_hire_preview
 job_hire_confirm
 job_hire_proposals_list
 job_hire_proposal_decide
+agent_marketplace
+agent_add_to_company
+agent_remove_from_company
+company_hiring_options
+agent_model_fit
 analysis_authorisation_record
 analysis_authorisation_revoke
 analysis_authorisation_get
@@ -312,6 +324,9 @@ ci_watch_status
 ci_watch_pr_status
 ci_watch_settings_get
 ci_watch_settings_set
+pr_comments_status
+pr_comments_settings_get
+pr_comments_settings_set
 # project setup
 project_setup_get
 project_setup_detect
@@ -375,6 +390,8 @@ automation_company_model_cap
 automation_company_model_cap_set
 schedule_calendar
 automation_cost_limit_set
+github_watches_list
+github_watch_create
 # skill proposals
 skill_proposals_list
 skill_proposal_get

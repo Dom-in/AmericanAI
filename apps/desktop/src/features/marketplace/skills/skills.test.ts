@@ -44,6 +44,7 @@ function builtin(skill: string, over: Partial<MarketItem> = {}): MarketItem {
     permissions: none,
     network_hosts: [],
     skills: [skill],
+    agents: [],
     version: "1.1.0",
     updated: null,
     origin: { kind: "built_in" },

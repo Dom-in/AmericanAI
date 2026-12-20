@@ -88,8 +88,8 @@ pub use project_notes::{
 };
 pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{
-    IncludedSkill, RefusedSkill, SKILLS_BEGIN, SKILLS_END, SkillContext, SkillContextConfig,
-    SkillPreparer, skill_grants, strip_skills, with_skills,
+    EmployeePackages, IncludedSkill, RefusedSkill, SKILLS_BEGIN, SKILLS_END, SkillContext,
+    SkillContextConfig, SkillPreparer, skill_grants, strip_skills, with_skills,
 };
 pub use tools::{
     BASELINE_PERMISSIONS, RegistryTools, RunCancellation, ToolOffer, company_workspace,

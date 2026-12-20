@@ -78,7 +78,7 @@ export default {
   "area.marketplaceApps.label": "Apps",
   "area.marketplaceApps.description": "Connect GitHub, Linear, Notion and other apps: what each can do, what it needs from you, and who may use it.",
   "area.marketplaceAgents.label": "Agents",
-  "area.marketplaceAgents.description": "Employee templates published by others.",
+  "area.marketplaceAgents.description": "Ready-made agent profiles to add to a company's hiring options: official ones from AmericanAI and reviewed packages from your sources.",
   "area.analytics.label": "Analytics",
   "area.analytics.description": "Usage and cost by account and by model over time, from recorded requests.",
   "area.reports.label": "Reports",

@@ -144,7 +144,7 @@ describe("shell logic", () => {
     expect(NAV_AREAS).toHaveLength(42);
     expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(42);
     expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(42);
-    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "outcomes", "workflows", "undo", "resources", "budgets", "models", "modelCatalog", "connections", "providers", "local", "externalAgents", "mcp", "repositories", "skills", "marketplaceSkills", "marketplaceApps", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
+    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "outcomes", "workflows", "undo", "resources", "budgets", "models", "modelCatalog", "connections", "providers", "local", "externalAgents", "mcp", "repositories", "skills", "marketplaceSkills", "marketplaceApps", "marketplaceAgents", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
   });
   it("maps locations to areas", () => {
     expect(areaForPath("/")?.id).toBe("home");
@@ -168,10 +168,10 @@ describe("shell logic", () => {
     expect(resolveTheme("system", true)).toBe("dark");
     expect(resolveTheme("system", false)).toBe("light");
     expect(resolveTheme("light", true)).toBe("light");
-    expect(parseAppearance(null)).toEqual({ theme: "dark", accent: "clay" });
+    expect(parseAppearance(null)).toEqual({ theme: "dark", accent: "orange" });
     expect(parseAppearance('{"theme":"light","accent":"teal"}')).toEqual({ theme: "light", accent: "teal" });
-    expect(parseAppearance('{"theme":"neon","accent":"plaid"}')).toEqual({ theme: "dark", accent: "clay" });
-    expect(parseAppearance("not json")).toEqual({ theme: "dark", accent: "clay" });
+    expect(parseAppearance('{"theme":"neon","accent":"plaid"}')).toEqual({ theme: "dark", accent: "orange" });
+    expect(parseAppearance("not json")).toEqual({ theme: "dark", accent: "orange" });
   });
   it("explains every failure kind and only retries transient ones blindly", () => {
     expect(failureCopy("rate_limited").title).toBe("Rate limited");

@@ -78,7 +78,7 @@ export default {
   "area.marketplaceApps.label": "Застосунки",
   "area.marketplaceApps.description": "Підключайте GitHub, Linear, Notion та інші застосунки: що вони вміють, що їм потрібно від вас і хто може ними користуватися.",
   "area.marketplaceAgents.label": "Агенти",
-  "area.marketplaceAgents.description": "Шаблони працівників, опубліковані іншими.",
+  "area.marketplaceAgents.description": "Готові профілі агентів, які можна додати до варіантів найму компанії: офіційні від AmericanAI та перевірені пакети з ваших джерел.",
   "area.analytics.label": "Аналітика",
   "area.analytics.description": "Використання та вартість за обліковими записами й моделями в часі, з записаних запитів.",
   "area.reports.label": "Звіти",

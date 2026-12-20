@@ -18,6 +18,7 @@ mod company_scope;
 mod company_writes;
 mod context_shaping;
 pub mod conversations;
+pub mod draft_cards;
 pub mod extensions;
 mod grant_check;
 pub mod grant_choices;
@@ -32,6 +33,7 @@ mod planner_adapters;
 pub mod planning;
 pub mod preferences;
 pub mod projects;
+pub mod quit;
 pub mod reports;
 pub mod resources;
 mod restore;
@@ -604,6 +606,11 @@ impl AppCore {
                                 )
                                 .with_registry(tools.clone())
                                 .with_network_scopes(network_scopes.clone())
+                                // So are employees hired from a package's agent.
+                                .with_employee_packages(Arc::new(jobs::market::HiredPackages::new(
+                                    &db,
+                                    skills.clone(),
+                                )))
                                 .wrapping(Arc::new(
                                     LearningPreparer::new(learning.clone(), engine.store().clone())
                                         .wrapping(run_tools),

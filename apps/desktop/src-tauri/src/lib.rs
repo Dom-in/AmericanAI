@@ -10,6 +10,7 @@ mod desk_phone;
 mod error;
 mod events;
 mod gate;
+mod lifecycle;
 mod logging;
 mod startup;
 mod state;
@@ -152,11 +153,27 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     commands::presence::spawn_presence_feed(app.handle().clone());
     commands::updates::spawn_startup_check(app.handle().clone());
+    // Closing the window, the tray and keeping the computer awake (v0.1.2).
+    lifecycle::start(app.handle());
     tracing::info!("backend initialised");
     Ok(())
 }
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Before any window or database is opened: with a copy of the app already
+    // running (perhaps behind its tray icon), show that one and end.
+    let data = std::env::var(DATA_DIR_ENV)
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| context.config().identifier.clone());
+    let name = lifecycle::instance::event_name(&data);
+    let Some(instance) =
+        lifecycle::instance::InstanceGuard::acquire(&name, lifecycle::instance::PATIENCE)
+    else {
+        eprintln!("AmericanAI is already running; its window was brought to the front.");
+        return;
+    };
     let handler: Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync> =
         Box::new(tauri::generate_handler![
             commands::accounts::provider_catalog,
@@ -198,6 +215,10 @@ pub fn run() {
             commands::system::emergency_stop_get,
             commands::system::emergency_stop_set,
             commands::system::system_info,
+            commands::lifecycle::lifecycle_status,
+            commands::lifecycle::lifecycle_prefs_set,
+            commands::lifecycle::lifecycle_close,
+            commands::lifecycle::lifecycle_texts_set,
             commands::companies::company_templates,
             commands::companies::company_template,
             commands::companies::companies_list,
@@ -242,6 +263,9 @@ pub fn run() {
             commands::reviews::approvals_decided,
             commands::reviews::approval_approve,
             commands::reviews::approval_reject,
+            commands::draft_cards::draft_card,
+            commands::draft_cards::draft_card_approve,
+            commands::draft_cards::draft_edits,
             commands::reviews::reviews_pending,
             commands::reviews::review_complete,
             commands::reviews::review_send_back,
@@ -439,6 +463,11 @@ pub fn run() {
             commands::jobs::job_hire_confirm,
             commands::jobs::job_hire_proposals_list,
             commands::jobs::job_hire_proposal_decide,
+            commands::agent_market::agent_marketplace,
+            commands::agent_market::agent_add_to_company,
+            commands::agent_market::agent_remove_from_company,
+            commands::agent_market::company_hiring_options,
+            commands::agent_market::agent_model_fit,
             commands::jobs::analysis_authorisation_record,
             commands::jobs::analysis_authorisation_revoke,
             commands::jobs::analysis_authorisation_get,
@@ -464,6 +493,9 @@ pub fn run() {
             commands::ci_watch::ci_watch_pr_status,
             commands::ci_watch::ci_watch_settings_get,
             commands::ci_watch::ci_watch_settings_set,
+            commands::ci_watch::pr_comments_status,
+            commands::ci_watch::pr_comments_settings_get,
+            commands::ci_watch::pr_comments_settings_set,
             commands::project_setup::project_setup_get,
             commands::project_setup::project_setup_detect,
             commands::project_setup::project_plan_save,
@@ -519,6 +551,8 @@ pub fn run() {
             commands::automations::automation_company_model_cap_set,
             commands::automations::schedule_calendar,
             commands::automations::automation_cost_limit_set,
+            commands::automations::github_watches_list,
+            commands::automations::github_watch_create,
             commands::skill_proposals::skill_proposals_list,
             commands::skill_proposals::skill_proposal_get,
             commands::skill_proposals::skill_proposal_edit,
@@ -584,13 +618,23 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // OS toasts, raised from Rust only (desk_notify.rs).
         .plugin(tauri_plugin_notification::init())
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::Focused(focused) = event {
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::Focused(focused) => {
                 desk_notify::window_focused(window.app_handle(), *focused);
             }
+            tauri::WindowEvent::CloseRequested { api, .. } => {
+                lifecycle::close_requested(window, api);
+            }
+            _ => {}
         })
         .manage(updater::UpdaterState::default())
-        .setup(setup)
+        .setup(move |app| {
+            setup(app)?;
+            let handle = app.handle().clone();
+            instance.watch(move || lifecycle::show_window(&handle));
+            app.manage(instance);
+            Ok(())
+        })
         .invoke_handler(move |invoke| {
             // The lock gate runs before any handler (see gate.rs). It also
             // refuses once the session has expired (OwnerSession::admits).
@@ -604,7 +648,7 @@ pub fn run() {
             }
             handler(invoke)
         })
-        .build(tauri::generate_context!());
+        .build(context);
     let app = match result {
         Ok(app) => app,
         Err(e) => {
@@ -617,6 +661,7 @@ pub fn run() {
         if let tauri::RunEvent::Exit = event
             && let Some(state) = handle.try_state::<AppState>()
         {
+            lifecycle::before_exit(handle);
             tauri::async_runtime::block_on(async {
                 state.stop_automation().await;
                 // MCP server programs started this session end with the app.
@@ -625,6 +670,10 @@ pub fn run() {
                 state.presence.shutdown().await;
                 desk_phone::shutdown(handle).await;
             });
+            // Last: a restart may start the next process now.
+            if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
+                instance.release();
+            }
         }
     });
 }

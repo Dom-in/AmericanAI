@@ -319,6 +319,49 @@ impl AutomationService {
         self.dispatch(Incoming::from_signal(signal)).await
     }
 
+    /// Deliver a signal to one workflow only, for a source that watches
+    /// something on that workflow's behalf (GitHub automations). Unlike
+    /// [`Self::on_signal`] no other workflow sees it, whatever its topics,
+    /// and waiting steps are not resumed. Every admission rule applies; a
+    /// held trigger comes back as [`SkipReason::Held`].
+    pub async fn on_signal_for(
+        &self,
+        id: WorkflowId,
+        signal: &Signal,
+    ) -> AutomationResult<TriggerOutcome> {
+        if signal.id.trim().is_empty() || signal.topic.trim().is_empty() {
+            return Err(AutomationError::BadInput(
+                "a signal needs an id and a topic".into(),
+            ));
+        }
+        let wf = self.get(id).await?;
+        let incoming = Incoming::from_signal(signal);
+        let not_for_it = || {
+            AutomationError::BadInput(format!(
+                "workflow {id} does not react to \"{}\"",
+                signal.topic
+            ))
+        };
+        let filter = match &wf.spec.trigger {
+            Trigger::Event {
+                kinds,
+                topics,
+                filter,
+            } if incoming.matches(kinds, topics) => filter,
+            _ => return Err(not_for_it()),
+        };
+        let mut payload_ids = Vec::new();
+        uuid_strings(&incoming.payload, &mut payload_ids, 0);
+        match self
+            .start_from_event(&wf, filter, &incoming, &payload_ids)
+            .await?
+        {
+            EventStart::Outcome(outcome) => Ok(outcome),
+            EventStart::Held(detail) => Ok(TriggerOutcome::Skipped(SkipReason::Held { detail })),
+            EventStart::NotForUs => Err(not_for_it()),
+        }
+    }
+
     async fn dispatch(&self, incoming: Incoming) -> AutomationResult<EventDispatch> {
         let mut report = EventDispatch::default();
 

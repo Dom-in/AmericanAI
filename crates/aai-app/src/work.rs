@@ -824,13 +824,25 @@ impl AppCore {
         let (approved, decided_by) = self
             .decide(actor, id, Verdict::Approve, note.as_deref())
             .await?;
+        self.run_approved(approved, &decided_by, None).await
+    }
+
+    /// Run a request that was just approved, once, and hand the result to the
+    /// employee. `told` goes in front of the result the employee sees.
+    pub(crate) async fn run_approved(
+        &self,
+        approved: ApprovalRequest,
+        decided_by: &str,
+        told: Option<String>,
+    ) -> CoreResult<ApprovalOutcome> {
+        let id = approved.id;
         let result = match self.approved_context(&approved).await {
             // Undo snapshots of the files it changes first (undo_hooks).
             Ok(ctx) => self.invoke_approved_guarded(&ctx, &approved).await?,
             Err(e) => {
                 // Approved but not runnable (employee gone, workspace missing): say so.
                 let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
-                self.publish_decision(&request, "approved", &decided_by, Some(&e.to_string()));
+                self.publish_decision(&request, "approved", decided_by, Some(&e.to_string()));
                 return Err(CoreError::Conflict(format!(
                     "the request was approved but could not be run: {e}"
                 )));
@@ -840,7 +852,7 @@ impl AppCore {
         self.publish_decision(
             &request,
             "approved",
-            &decided_by,
+            decided_by,
             result.error.as_ref().map(|e| e.message.as_str()),
         );
         if request.status != ApprovalStatus::Executed {
@@ -856,13 +868,12 @@ impl AppCore {
                 not_resumed_reason: Some(why),
             });
         }
+        let mut output = tool_output(&result);
+        if let Some(told) = told {
+            output.content.insert_str(0, &told);
+        }
         let (resumed, not_resumed_reason) = self
-            .hand_decision_to_run(
-                &request,
-                ApprovalResolution::Approved {
-                    output: tool_output(&result),
-                },
-            )
+            .hand_decision_to_run(&request, ApprovalResolution::Approved { output })
             .await;
         Ok(ApprovalOutcome {
             request,
@@ -962,7 +973,10 @@ impl AppCore {
 
     /// The context an approved call runs in: the requesting employee's current
     /// permissions, the company's current policy, and the original workspace.
-    async fn approved_context(&self, request: &ApprovalRequest) -> CoreResult<ToolContext> {
+    pub(crate) async fn approved_context(
+        &self,
+        request: &ApprovalRequest,
+    ) -> CoreResult<ToolContext> {
         let org_tools = self.org.effective_tools(request.employee_id).await?;
         let policy = match request.company_id {
             Some(c) => self.org.get_company(c).await?.policy.approval_policy,
