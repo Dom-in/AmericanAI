@@ -91,6 +91,23 @@ describe("models", () => {
     expect(modelChoice({ ...big!, vision: false }, { min_tier: "light", needs_vision: true }).reason).toBe("This job needs a model that accepts images.");
   });
 
+  it("lets the person choose an unrated model when only the rating is missing, and says so", () => {
+    const tiny = { ...MODELS[2]!, eligible: false, unrated_choice: true, reason: "this job needs a strong model or better; this one is unrated" };
+    const c = modelChoice(tiny, QA.spec);
+    expect(c).toMatchObject({ selectable: true, unrated: true, reason: "Not rated yet, so we can't say how good it is for this job." });
+    // Anything else against it, or a rating that is too low, still refuses.
+    expect(modelChoice({ ...tiny, vision: false }, { min_tier: "light", needs_vision: true }).selectable).toBe(false);
+    expect(modelChoice({ ...tiny, tier: "light" }, REVERSE_ENGINEER.spec).selectable).toBe(false);
+    expect(modelChoice({ ...tiny, unrated_choice: false }, QA.spec).selectable).toBe(false);
+  });
+
+  it("pre-chooses the only connected model, but never a refused one or one of several", () => {
+    const tiny = { ...MODELS[2]!, eligible: false, unrated_choice: true };
+    expect(initialModel(modelChoices([tiny], QA.spec), [])).toEqual({ provider: "ollama", model_id: "tiny", account_id: "acc-local" });
+    expect(initialModel(modelChoices([MODELS[0]!], REVERSE_ENGINEER.spec), [])).toBeNull();
+    expect(initialModel(modelChoices([tiny, MODELS[1]!], QA.spec), [])).toBeNull();
+  });
+
   it("orders selectable models first and pre-chooses only a preferred selectable one", () => {
     const choices = modelChoices(MODELS, REVERSE_ENGINEER.spec);
     expect(choices.map((c) => c.model.model_id)).toEqual(["big", "small", "tiny"]);
@@ -143,7 +160,7 @@ describe("hire", () => {
   });
 
   it("builds the request with a trimmed name and the purpose only for analysis jobs", () => {
-    const req = buildHireRequest(draft({ name: "  Rex " }), REVERSE_ENGINEER, ORG);
+    const req = buildHireRequest(draft({ name: "  Rex " }), REVERSE_ENGINEER, ORG, null);
     expect(req).toEqual({
       profile_id: "builtin:reverse_engineer",
       profile_version: 1,
@@ -153,10 +170,15 @@ describe("hire", () => {
       name: "Rex",
       model: { provider: "anthropic", model_id: "big", account_id: "acc-work" },
       stated_purpose: { purpose: "interoperability", statement: GOOD_PURPOSE.statement, rights_confirmed: true },
+      accept_unrated: false,
     });
-    expect(buildHireRequest(draft(), QA, ORG)?.stated_purpose).toBeNull();
-    expect(buildHireRequest(draft(), QA, ORG)?.name).toBeNull();
-    expect(buildHireRequest(draft({ model: null }), QA, ORG)).toBeNull();
+    expect(buildHireRequest(draft(), QA, ORG, null)?.stated_purpose).toBeNull();
+    expect(buildHireRequest(draft(), QA, ORG, null)?.name).toBeNull();
+    expect(buildHireRequest(draft({ model: null }), QA, ORG, null)).toBeNull();
+    // It carries that the person accepted an unrated model, and only then.
+    const unrated = modelChoice({ ...MODELS[2]!, eligible: false, unrated_choice: true }, QA.spec);
+    expect(buildHireRequest(draft(), QA, ORG, unrated)?.accept_unrated).toBe(true);
+    expect(buildHireRequest(draft(), QA, ORG, modelChoice(MODELS[1]!, QA.spec))?.accept_unrated).toBe(false);
   });
 
   it("words every outcome", () => {

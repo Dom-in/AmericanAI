@@ -12,7 +12,7 @@ export default {
   noFailures: "keine Fehler",
   inputTokens: "Eingabe-Tokens",
   outputTokens: "Ausgabe-Tokens",
-  asReported: "laut Anbietern",
+  asReported: "laut den KI-Diensten",
   knownCost: "Bekannte Kosten",
   acrossPriced: {"one": "über {count} bepreiste Anfrage", "other": "über {count} bepreiste Anfragen"},
   unknownCostRequests: "Anfragen mit unbekannten Kosten",
@@ -43,5 +43,5 @@ export default {
   usagePerPeriod: "Nutzung pro Zeitraum",
   tokensIn: "Tokens ein",
   tokensOut: "Tokens aus",
-  unknownCostNote: {"one": "{count} erfolgreiche Anfrage nutzte ein Modell ohne hinterlegte Preise, oder der Anbieter meldete keine Token-Zahlen. Ihre Kosten sind unbekannt, die tatsächliche Summe liegt also über den bekannten Kosten. Legen Sie unter KI-Modelle Preise für das Modell fest, um künftige Anfragen zu bepreisen.", "other": "{count} erfolgreiche Anfragen nutzten ein Modell ohne hinterlegte Preise, oder der Anbieter meldete keine Token-Zahlen. Ihre Kosten sind unbekannt, die tatsächliche Summe liegt also über den bekannten Kosten. Legen Sie unter KI-Modelle Preise für das Modell fest, um künftige Anfragen zu bepreisen."},
+  unknownCostNote: {"one": "{count} erfolgreiche Anfrage hat unbekannte Kosten: Für das Modell ist kein Preis hinterlegt, oder der KI-Dienst hat keine Tokens gemeldet. Die tatsächliche Summe ist höher als die bekannten Kosten. Legen Sie Preise unter KI-Modelle fest, um künftige Anfragen zu berechnen.", "other": "{count} erfolgreiche Anfragen haben unbekannte Kosten: Für das Modell ist kein Preis hinterlegt, oder der KI-Dienst hat keine Tokens gemeldet. Die tatsächliche Summe ist höher als die bekannten Kosten. Legen Sie Preise unter KI-Modelle fest, um künftige Anfragen zu berechnen."},
 };

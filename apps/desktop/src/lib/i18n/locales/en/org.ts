@@ -35,7 +35,7 @@ export default {
   shownOf: {"one": "{shown} of {count} employee", "other": "{shown} of {count} employees"},
   hired: "{name} hired",
   hireTitle: "Hire an employee",
-  hireDesc: "A persistent AI employee with a role and a place in the reporting line.",
+  hireDesc: "An AI employee who stays with the company, with a role and a manager.",
   name: "Name",
   nameRequired: "Give the employee a name.",
   jobTitle: "Job title",

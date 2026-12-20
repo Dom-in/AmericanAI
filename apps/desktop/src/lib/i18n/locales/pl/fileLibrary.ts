@@ -25,7 +25,7 @@ export default {
   changed: "Zmieniony",
   missing: "Już go tu nie ma",
   openTask: "Otwórz zadanie",
-  openRun: "Otwórz przebieg",
+  openRun: "Otwórz pracę",
   madeBy: "Utworzono: {name}, {when}",
   changedBy: "Zmieniono: {name}, {when}",
   copyPath: "Kopiuj ścieżkę",

@@ -108,7 +108,7 @@ export default {
   backingUp: "Backing up",
   backUp: "Back up",
   included: "Included: companies, employees, tasks, projects, conversations, approvals, usage records, settings and the audit trail; files in company workspaces.",
-  notIncluded: "Not included: build output and dependency folders in workspaces (target, node_modules), logs, and API keys. Keys stay in Windows Credential Manager and must be entered again on another computer.",
+  notIncluded: "Not included: build output and dependency folders (target, node_modules), logs, and API keys. Keys stay in the protected Windows password store and must be entered again on another computer.",
   keepsWorking: "The app keeps working while the copy is made.",
   encryptWithPassphrase: "Encrypt this backup with a passphrase",
   passphrase: "Passphrase",

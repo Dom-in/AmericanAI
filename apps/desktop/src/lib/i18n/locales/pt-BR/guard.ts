@@ -1,7 +1,7 @@
 export default {
   title: "Proteção contra comandos destrutivos",
   alwaysOn: "Sempre ativa",
-  body: "Esses comandos sempre aguardam sua aprovação pontual, em qualquer política de aprovação. Permissões permanentes e de execução nunca se aplicam a eles, e a proteção não pode ser desativada.",
+  body: "Estes comandos sempre esperam sua aprovação para aquela única vez, não importa o que mais você tenha permitido. \"Sempre permitir\" nunca os inclui, e esta proteção não pode ser desligada.",
   loadFailed: "Não foi possível carregar a proteção",
   coversTitle: "O que ela sempre pergunta",
   "kind.recursive_delete": "Exclui uma pasta e tudo o que há nela",

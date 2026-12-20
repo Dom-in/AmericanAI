@@ -120,7 +120,8 @@ impl AppCore {
         if app.support() != Support::Supported {
             return Err(CoreError::Invalid(match app.support() {
                 Support::OauthNotSupported => {
-                    "this app only offers OAuth sign-in, which is not supported yet".into()
+                    "this app signs you in with the browser, which has not been tried with it yet"
+                        .into()
                 }
                 _ => "this app is part of AmericanAI and is set up on its own page".into(),
             }));
