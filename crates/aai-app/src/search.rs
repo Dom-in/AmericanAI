@@ -377,6 +377,7 @@ impl AppCore {
             let author = match m.author {
                 Participant::Owner => "You".to_string(),
                 Participant::System => "System".to_string(),
+                Participant::Person(_) => "Another person".to_string(),
                 Participant::Employee(id) => employees
                     .get(&id)
                     .map(|e| e.name.clone())

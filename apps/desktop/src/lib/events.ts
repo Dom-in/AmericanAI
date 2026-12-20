@@ -113,6 +113,10 @@ export const queryKeys = {
   extAgents: ["ext-agents"] as const,
   checkup: ["checkup"] as const,
   digest: ["digest"] as const,
+  // The owner's conversations with employees (api-chat.ts).
+  teamChat: ["team-chat"] as const,
+  teamChatList: ["team-chat", "list"] as const,
+  teamChatPage: (employeeId: string) => ["team-chat", "page", employeeId] as const,
 };
 
 export type QueryKeyPrefix = readonly string[];
@@ -120,11 +124,11 @@ export type QueryKeyPrefix = readonly string[];
 const K = queryKeys;
 
 // A company's overview counts people and tasks, the briefing lists companies.
-const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work];
+const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList];
 // A task change can alter the board, a review queue, an employee's open work and the briefing.
-const TASK_CHANGE: QueryKeyPrefix[] = [K.tasks, K.reviews, K.work, K.companies, K.org];
+const TASK_CHANGE: QueryKeyPrefix[] = [K.tasks, K.reviews, K.work, K.companies, K.org, K.teamChatList];
 // A run changing state shows on the task, the employee and the agents screen.
-const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies];
+const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies, K.teamChatList];
 
 const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   company_created: [K.companies, K.work],
@@ -208,6 +212,9 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   external_agent_status_changed: [K.accounts, K.extAgents, K.staffing],
   owner_link_status_changed: [K.settings],
   checkup_completed: [K.checkup, K.digest],
+  message_posted: [K.teamChat],
+  message_updated: [K.teamChat],
+  messages_read: [K.teamChatList],
 };
 
 /**
@@ -229,5 +236,5 @@ export function resourceEvent(kind: string): boolean {
 
 /** Everything event-driven, for when the backend reports that events were dropped. */
 export function invalidateAllPrefixes(): QueryKeyPrefix[] {
-  return [K.activity, K.system, K.accounts, K.models, K.localProbes, K.usage, K.settings, K.emergencyStop, K.conversations, K.companies, K.org, K.tasks, K.work, K.approvals, K.reviews, K.notifications, K.backups, K.reports, K.automations, K.extensions, K.resources, K.budget, K.grants, K.modelCatalog, K.staffing, K.undo, K.repositories, K.prereqs, K.extAgents, K.checkup, K.digest];
+  return [K.activity, K.system, K.accounts, K.models, K.localProbes, K.usage, K.settings, K.emergencyStop, K.conversations, K.companies, K.org, K.tasks, K.work, K.approvals, K.reviews, K.notifications, K.backups, K.reports, K.automations, K.extensions, K.resources, K.budget, K.grants, K.modelCatalog, K.staffing, K.undo, K.repositories, K.prereqs, K.extAgents, K.checkup, K.digest, K.teamChat];
 }

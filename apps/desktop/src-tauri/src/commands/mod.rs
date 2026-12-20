@@ -66,4 +66,5 @@ pub mod skill_proposals;
 pub mod staffing;
 pub mod steer;
 pub mod task_cost;
+pub mod team_chat;
 pub mod undo;

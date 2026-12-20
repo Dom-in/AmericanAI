@@ -43,6 +43,7 @@ mod run_access;
 pub mod search;
 pub mod steer;
 pub mod team;
+pub mod team_chat;
 mod undo_snapshots;
 pub mod views;
 pub mod work;
@@ -163,6 +164,9 @@ pub struct AppCore {
     /// The tool registry: gatekeeper, approvals and audit log.
     pub tools: Arc<ToolRegistry>,
     pub notifications: NotificationService,
+    /// Messages between the owner and employees (the same service the
+    /// employees' `message.*` tools post through; see `team_chat`).
+    pub comms: CommsService,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
     /// checked here before they are applied. Its session authority is taken
     /// once by the desktop command layer; nothing that runs for an AI
@@ -394,7 +398,7 @@ impl AppCore {
         toolkit.memory = Some(memory);
         toolkit.tasks = Some(tasks.clone());
         let automation_comms = comms.clone();
-        toolkit.comms = Some(comms);
+        toolkit.comms = Some(comms.clone());
         register_workforce_tools(
             &mut registry,
             WorkforceToolServices {
@@ -712,6 +716,7 @@ impl AppCore {
             dispatcher,
             tools,
             notifications,
+            comms,
             security,
             planner,
             integrity: Arc::default(),
@@ -756,6 +761,7 @@ impl AppCore {
         ext_work.bind(core.clone());
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
+        core.spawn_message_events();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
         // Delegated work is followed for the life of the process; reports

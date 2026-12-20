@@ -105,6 +105,13 @@ pub enum EventKind {
     ExternalAgentStatusChanged,
     OwnerLinkStatusChanged,
     CheckupCompleted,
+    // The owner's conversations with employees (aai-app `team_chat`). Payloads
+    // carry ids only, never what a message says.
+    MessagePosted,
+    /// A message was edited or deleted (payload `change`).
+    MessageUpdated,
+    /// The owner's unread count in a conversation went down.
+    MessagesRead,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
