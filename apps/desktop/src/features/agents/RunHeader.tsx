@@ -46,9 +46,11 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
   const reported = (n: number | null) => (n == null ? t("runTrace.notAvailable") : formatInt(n));
   const tokens = tin == null && tout == null ? notRecorded : t("runView.tokens", { input: reported(tin), output: reported(tout) });
   const cost = onCli
-    ? cli.apiListPrice == null
-      ? t("runTrace.notAvailable")
-      : t("runTrace.apiEstimate", { amount: formatUsd(cli.apiListPrice) })
+    ? cli.apiListPrice != null
+      ? t("runTrace.apiEstimate", { amount: formatUsd(cli.apiListPrice) })
+      : cli.ownEstimate != null
+        ? t("runTrace.ownEstimateShort", { amount: formatUsd(cli.ownEstimate) })
+        : t("runTrace.notAvailable")
     : totals.knownCost == null
       ? notRecorded
       : totals.unpriced > 0

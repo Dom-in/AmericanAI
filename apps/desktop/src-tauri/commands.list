@@ -195,6 +195,10 @@ skill_source_refresh
 skill_market_add
 skill_market_remove_builtin
 skill_essentials_add
+skill_add_to
+skill_remove_from
+skill_placements
+skill_official_remove
 skill_approve
 skill_reject
 skill_uninstall
@@ -458,6 +462,14 @@ github_watches_list
 github_watch_create
 automation_run_options_set
 automation_ask_set
+# updates to Discord channels
+update_posts_list
+update_post_create
+update_post_update
+update_post_set_enabled
+update_post_remove
+update_post_test
+update_post_repository_private
 # skill proposals
 skill_proposals_list
 skill_proposal_get
@@ -517,6 +529,8 @@ team_chat_post
 team_chat_mark_read
 team_chat_send_held
 team_chat_allow
+team_chat_edit
+team_chat_remove
 team_chat_stop
 team_chat_run
 team_chat_wakes

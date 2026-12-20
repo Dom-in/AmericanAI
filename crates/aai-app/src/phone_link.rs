@@ -21,8 +21,8 @@ use aai_core::EventKind;
 use aai_core::RiskLevel;
 use aai_ownerlink::{
     AuditSink, ChannelDecision, ChannelFactory, DecisionOutcome, DecisionSink, EmergencyStop,
-    Hooks, LinkConfig, LinkEvent, Notice, OwnerLink, PhoneVerdict, RunnerHandle, StopRequest,
-    TelegramFactory,
+    Hooks, LinkConfig, LinkEvent, Notice, OwnerLink, PhoneVerdict, RunnerHandle, StopReport,
+    StopRequest, TelegramFactory,
 };
 use aai_security::{Actor, ActorRef, AuditEntry, AuditOutcome, Clock, SystemClock};
 use aai_tools::{ApprovalId, ApprovalStatus, Effect};
@@ -235,24 +235,15 @@ impl CoreStop {
 
 #[async_trait]
 impl EmergencyStop for CoreStop {
-    async fn engage(&self, r: &StopRequest) {
-        if let Err(e) = self.core.set_emergency_stop(true).await {
-            tracing::error!(error = %e, "the emergency stop from the phone could not be engaged");
-            return;
-        }
+    async fn engage(&self, r: &StopRequest) -> StopReport {
+        let stop = self.core.engage_emergency_stop().await;
         let reason = format!(
             "engaged from paired {} sender {}",
             r.channel.as_str(),
             r.sender_hash
         );
-        let receipt = self
-            .core
-            .security
-            .record_emergency_stop(None, &reason)
-            .await;
-        if let Some(e) = receipt.audit_error {
-            tracing::error!(error = %e, "the phone emergency stop is engaged but not on record");
-        }
+        self.core.record_emergency_stop(None, reason).await;
+        StopReport { saved: stop.saved }
     }
 }
 

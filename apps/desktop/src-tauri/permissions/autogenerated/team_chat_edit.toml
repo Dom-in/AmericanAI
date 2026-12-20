@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-team-chat-edit"
+description = "Enables the team_chat_edit command without any pre-configured scope."
+commands.allow = ["team_chat_edit"]
+
+[[permission]]
+identifier = "deny-team-chat-edit"
+description = "Denies the team_chat_edit command without any pre-configured scope."
+commands.deny = ["team_chat_edit"]

@@ -67,6 +67,18 @@ pub struct OwnerNote {
     pub delivered_at: Option<DateTime<Utc>>,
 }
 
+fn check_note_body(body: &str) -> Result<(), RuntimeError> {
+    if body.is_empty() {
+        return Err(RuntimeError::InvalidNote("the note is empty".into()));
+    }
+    if body.chars().count() > MAX_NOTE_CHARS {
+        return Err(RuntimeError::InvalidNote(format!(
+            "the note is longer than {MAX_NOTE_CHARS} characters"
+        )));
+    }
+    Ok(())
+}
+
 /// The columns `note_from` reads, as a literal so queries stay `&'static str`.
 macro_rules! note_cols {
     () => {
@@ -80,14 +92,7 @@ impl RunStore {
     /// neither a task nor a run.
     pub async fn add_note(&self, n: &NewNote) -> Result<OwnerNote, RuntimeError> {
         let body = n.body.trim();
-        if body.is_empty() {
-            return Err(RuntimeError::InvalidNote("the note is empty".into()));
-        }
-        if body.chars().count() > MAX_NOTE_CHARS {
-            return Err(RuntimeError::InvalidNote(format!(
-                "the note is longer than {MAX_NOTE_CHARS} characters"
-            )));
-        }
+        check_note_body(body)?;
         if n.task_id.is_none() && n.run_id.is_none() {
             return Err(RuntimeError::InvalidNote(
                 "a note needs a task or a run".into(),
@@ -136,6 +141,19 @@ impl RunStore {
         Ok(gone > 0)
     }
 
+    /// Change a note no run has read; it keeps its place. `false` when one has.
+    pub async fn rewrite_note(&self, id: &str, body: &str) -> Result<bool, RuntimeError> {
+        let body = body.trim();
+        check_note_body(body)?;
+        let changed = sqlx::query("UPDATE owner_notes SET body=? WHERE id=? AND status='queued'")
+            .bind(body)
+            .bind(id)
+            .execute(&self.pool)
+            .await?
+            .rows_affected();
+        Ok(changed > 0)
+    }
+
     /// Queued notes that `run` may take, oldest first: those for its task,
     /// and those sent to it that have no task.
     pub async fn queued_notes(&self, run: &Run) -> Result<Vec<OwnerNote>, RuntimeError> {
@@ -155,10 +173,11 @@ impl RunStore {
 
     /// In one transaction: mark `note` delivered to `run` at `step` and
     /// append `message` to the run's transcript. `None` when the note was no
-    /// longer queued (another run took it); nothing is appended then.
+    /// longer queued as it was read (another run took it, or it was changed
+    /// or taken back meanwhile); nothing is appended then.
     pub(crate) async fn deliver_note(
         &self,
-        note: &str,
+        note: &OwnerNote,
         run: RunId,
         step: u32,
         message: &Message,
@@ -167,12 +186,13 @@ impl RunStore {
         let at = ts(aai_core::now());
         let taken = sqlx::query(
             "UPDATE owner_notes SET status='delivered', delivered_run_id=?, delivered_step=?, delivered_at=?
-             WHERE id=? AND status='queued'",
+             WHERE id=? AND status='queued' AND body=?",
         )
         .bind(run.to_string())
         .bind(i64::from(step))
         .bind(&at)
-        .bind(note)
+        .bind(&note.id)
+        .bind(&note.body)
         .execute(&mut *tx)
         .await?
         .rows_affected();
@@ -190,7 +210,7 @@ impl RunStore {
         .await?;
         sqlx::query("UPDATE owner_notes SET delivered_seq=? WHERE id=?")
             .bind(seq)
-            .bind(note)
+            .bind(&note.id)
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;

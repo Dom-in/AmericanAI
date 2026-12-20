@@ -24,8 +24,8 @@ use aai_browser::{
     Fetcher as Http, Resolver, RobotsMode, RuleAction, RuleScope, SystemResolver,
 };
 use aai_skills::{
-    Fetched, Fetcher, Limits, LocalFetcher, Locator, SkillError, SkillResult, Source, SourceKind,
-    unpack_repository_archive,
+    Fetched, Fetcher, Limits, LocalFetcher, Locator, OFFICIAL_DOWNLOAD_HOST, SkillError,
+    SkillResult, Source, SourceKind, unpack_repository_archive,
 };
 use async_trait::async_trait;
 use reqwest::Url;
@@ -121,12 +121,29 @@ pub fn github_archive_url(repo: &str, reference: Option<&str>) -> Result<String,
 impl SkillSourceFetcher {
     /// The production fetcher for `source`.
     pub fn for_source(source: &Source, limits: Limits) -> SkillResult<Self> {
+        Self::reaching(
+            allowed_hosts(&source.location),
+            "single package download from a skill source the owner added",
+            limits,
+        )
+    }
+
+    /// The fetcher for official skills: GitHub's file host and nothing else.
+    pub fn for_official(limits: Limits) -> SkillResult<Self> {
+        Self::reaching(
+            vec![OFFICIAL_DOWNLOAD_HOST.to_string()],
+            "download of an official skill the owner chose",
+            limits,
+        )
+    }
+
+    fn reaching(allowed: Vec<String>, reason: &str, limits: Limits) -> SkillResult<Self> {
         let cfg = BrowserConfig {
             user_agent: USER_AGENT.to_string(),
-            // Not crawling: one download the owner asked for, from a source they added.
+            // Not crawling: one download the owner asked for.
             robots: RobotsMode::Ignore {
-                authorized_by: "owner (added this skill source)".into(),
-                reason: "single package download from a skill source the owner added".into(),
+                authorized_by: "owner (skill download)".into(),
+                reason: reason.into(),
             },
             limits: FetchLimits {
                 total_timeout: Duration::from_secs(120),
@@ -147,13 +164,7 @@ impl SkillSourceFetcher {
             .collect(),
             ..BrowserConfig::default()
         };
-        Self::with(
-            cfg,
-            Arc::new(SystemResolver),
-            allowed_hosts(&source.location),
-            true,
-            limits,
-        )
+        Self::with(cfg, Arc::new(SystemResolver), allowed, true, limits)
     }
 
     /// A fetcher with an explicit client configuration (tests use loopback and plain HTTP).

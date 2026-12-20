@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-posts-list"
+description = "Enables the update_posts_list command without any pre-configured scope."
+commands.allow = ["update_posts_list"]
+
+[[permission]]
+identifier = "deny-update-posts-list"
+description = "Denies the update_posts_list command without any pre-configured scope."
+commands.deny = ["update_posts_list"]

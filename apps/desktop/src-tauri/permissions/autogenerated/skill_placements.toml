@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-placements"
+description = "Enables the skill_placements command without any pre-configured scope."
+commands.allow = ["skill_placements"]
+
+[[permission]]
+identifier = "deny-skill-placements"
+description = "Denies the skill_placements command without any pre-configured scope."
+commands.deny = ["skill_placements"]

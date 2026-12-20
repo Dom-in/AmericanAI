@@ -159,6 +159,8 @@ pub struct Recorder {
     pub audit: Mutex<Vec<LinkEvent>>,
     /// Answer like the app does while the desktop is locked.
     pub locked: std::sync::atomic::AtomicBool,
+    /// Answer like the app does when it cannot save a stop.
+    pub stop_unsaved: std::sync::atomic::AtomicBool,
 }
 
 #[async_trait]
@@ -173,8 +175,11 @@ impl DecisionSink for Recorder {
 }
 #[async_trait]
 impl EmergencyStop for Recorder {
-    async fn engage(&self, r: &StopRequest) {
+    async fn engage(&self, r: &StopRequest) -> StopReport {
         self.stops.lock().unwrap().push(r.clone());
+        StopReport {
+            saved: !self.stop_unsaved.load(std::sync::atomic::Ordering::SeqCst),
+        }
     }
 }
 #[async_trait]

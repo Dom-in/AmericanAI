@@ -21,7 +21,8 @@ use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
 use aai_skills::{
-    Approval, Assignment, Package, Permissions, Review, Scope, SkillInfo, SkillRef, VersionState,
+    Approval, Assignment, OFFICIAL_SKILL_PREFIX, Package, Permissions, Review, Scope, SkillInfo,
+    SkillRef, VersionState,
 };
 pub use aai_skills::{
     Assignment as SkillAssignment, Package as SkillPackage, Permissions as SkillPermissions,
@@ -197,6 +198,13 @@ impl AppCore {
         self.audit_skill_failure(actor, &resource, "approve", &r)
             .await;
         r?;
+        // A download that employees were waiting for (see `skill_moved`).
+        if let Some(name) = package_id.strip_prefix(OFFICIAL_SKILL_PREFIX)
+            && aai_skills::MOVED_BUILTINS.contains(&name)
+            && let Err(e) = self.keep_moved_skill(name).await
+        {
+            tracing::error!(error = %e, skill = name, "the skill is installed, but who had it before could not be carried over; tried again at the next start");
+        }
         Ok(self.skills.package(package_id).await?)
     }
 

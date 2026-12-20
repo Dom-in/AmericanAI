@@ -160,6 +160,11 @@ pub const PATTERNS: &[Pattern] = &[
         source: "observed (core.telegram.org shows an example only; regex from gitleaks)",
     },
     Pattern {
+        kind: "discord_webhook_token",
+        regex: r"(?i)\bdiscord(?:app)?\.com/api/(?:v[0-9]{1,3}/)?webhooks/[0-9]{15,20}/(?P<s>[A-Za-z0-9_-]{20,})",
+        source: "path official (docs.discord.com/developers/resources/webhook: /webhooks/{webhook.id}/{webhook.token}); length observed",
+    },
+    Pattern {
         kind: "jwt",
         regex: r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}",
         source: "RFC 7519 compact serialisation (base64url of a JSON header starts with eyJ)",

@@ -62,6 +62,8 @@ impl AppCore {
         self.spawn_housekeeping(config.housekeeping, config.undo_retention);
         // Repository sync and CI watch (see `repos`).
         self.spawn_repo_ticks(crate::repos::REPO_TICK_INTERVAL);
+        // Updates to Discord channels (see `update_posts`).
+        self.spawn_update_posts(crate::repos::REPO_TICK_INTERVAL);
     }
 
     /// The hourly housekeeping tick. The first pass runs at once (startup).

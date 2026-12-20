@@ -25,6 +25,7 @@ was looked up in the npm or PyPI registry; the programs were not started.
 | `grafana` | Grafana | Runs here with uvx; Grafana address and Grafana service account token | https://github.com/grafana/mcp-grafana#readme |
 | `playwright` | Playwright browser | Runs here with npx; no key | https://github.com/microsoft/playwright-mcp#readme |
 | `telegram` | Telegram (phone link) | Built in | https://github.com/Dom-in/AmericanAI/tree/main/crates/aai-ownerlink |
+| `discord-updates` | GitHub updates in Discord | Built in; webhook address of a channel | https://docs.discord.com/developers/resources/webhook |
 | `microsoft-learn` | Microsoft Learn docs | No key | https://github.com/MicrosoftDocs/mcp |
 | `deepwiki` | DeepWiki | No key | https://docs.devin.ai/work-with-devin/deepwiki-mcp |
 | `cloudflare-docs` | Cloudflare docs | No key | https://github.com/cloudflare/mcp-server-cloudflare |
