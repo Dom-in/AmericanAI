@@ -366,6 +366,7 @@ impl AppCore {
             Ok(o) => o.run.status.is_terminal(),
             Err(_) => true,
         };
+        let mut assignee = ended.as_ref().ok().map(|o| o.run.employee_id);
         let stop_requested = match &ended {
             Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
             Err(_) => false,
@@ -418,7 +419,9 @@ impl AppCore {
                 // The worker stays registered until its error is recorded, so
                 // nobody sees the task idle without the failure that ended it.
                 drop(guard);
-                let company = self.tasks.get_task(task_id).await.ok().map(|t| t.company);
+                let task = self.tasks.get_task(task_id).await.ok();
+                assignee = task.as_ref().and_then(|t| t.assignee);
+                let company = task.map(|t| t.company);
                 self.bus.publish(Event::new(
                     EventKind::AgentFailed,
                     format!("Work could not continue: {e}"),
@@ -427,6 +430,7 @@ impl AppCore {
             }
         }
         self.overlap_work_ended(task_id, release_leases).await;
+        self.chat_work_ended(task_id, assignee).await;
     }
 
     /// Continue a run held for approval once its held call has been decided.
@@ -740,6 +744,7 @@ impl AppCore {
                 not_resumed_reason: why,
             });
         }
+        self.chat_recover().await?;
         self.work.lock().recovery = Some(report.clone());
         Ok(report)
     }

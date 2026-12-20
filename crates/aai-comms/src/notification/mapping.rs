@@ -14,6 +14,12 @@ mod payload;
 
 use payload::{HandoverReason, Payload};
 
+/// The task is a reply to the owner (aai-app `CHAT_REPLY_KIND`): its answer
+/// arrives as an unread message, so its completion is not announced again.
+fn answers_in_chat(p: &Payload<'_>) -> bool {
+    p.text(&["task_kind"]).as_deref() == Some("chat_reply")
+}
+
 /// The notification a bus event should raise, if the user would care about it.
 ///
 /// Pure and total: it never panics, whatever the payload looks like.
@@ -78,6 +84,7 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
                 .to_ascii_lowercase();
             let name = p.task_name();
             match status.as_str() {
+                "completed" | "complete" | "done" if answers_in_chat(&p) => return None,
                 "completed" | "complete" | "done" => keyed(
                     make(
                         NotificationKind::TaskCompleted,
@@ -111,6 +118,7 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
                 _ => return None,
             }
         }
+        EventKind::AgentCompleted if answers_in_chat(&p) => return None,
         EventKind::AgentCompleted => {
             let n = make(
                 NotificationKind::TaskCompleted,

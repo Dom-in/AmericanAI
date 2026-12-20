@@ -200,7 +200,7 @@ impl Engine {
                             EventKind::AgentCompleted,
                             format!("{} completed: {}", run.state.identity.name, short(&run.objective)),
                             &run,
-                            json!({"steps": run.state.steps, "model_switches": run.state.model_switches}),
+                            json!({"steps": run.state.steps, "model_switches": run.state.model_switches, "task_kind": run.state.needs.task_kind}),
                         );
                         break;
                     }

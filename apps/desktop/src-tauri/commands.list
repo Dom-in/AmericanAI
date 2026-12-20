@@ -446,6 +446,12 @@ team_chat_list
 team_chat_page
 team_chat_post
 team_chat_mark_read
+team_chat_send_held
+team_chat_allow
+team_chat_stop
+team_chat_run
+team_chat_wakes
+team_chat_set_wakes
 team_chat_pins
 team_chat_set_pinned
 team_chat_mark_unread

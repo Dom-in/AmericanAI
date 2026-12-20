@@ -1,6 +1,8 @@
 //! The owner's conversations with employees, over the one message store the
 //! employees' `message.*` tools already post to (aai-comms). Nothing is
-//! stored twice: this module lists, pages, posts and marks read.
+//! stored twice: this module lists, pages, posts and marks read;
+//! [`replies`] gets the owner's messages answered, [`store`] keeps what
+//! became of each and [`view`] shows it.
 //!
 //! Every call is authorised as `employee.message` (a signed-in person, role
 //! and company scope); refusals are audited by the security service and
@@ -13,6 +15,22 @@
 //! What an employee writes is untrusted text to show. What the owner writes
 //! is a message: it never approves a held call and never changes a grant,
 //! a budget or a pause. Those have their own commands and checks.
+
+mod cli;
+mod context;
+mod replies;
+mod store;
+mod view;
+
+pub use cli::ChatDelta;
+pub(crate) use context::ChatPreparer;
+pub use replies::CHAT_REPLY_KIND;
+pub(crate) use replies::ChatState;
+pub use store::{ChatNeed, ReplyPath, ReplyState, ReplyUsage};
+pub use view::{
+    ChatRunView, DelegatedView, DeliveryView, HeldAction, MessageDelivery, PlanView, ReplyView,
+    ToolCount,
+};
 
 use crate::AppCore;
 use aai_comms::{
@@ -28,6 +46,9 @@ use serde::Serialize;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use tokio::sync::broadcast::error::RecvError;
+
+/// Longest message to an employee: one owner note holds it.
+pub const MAX_CHAT_CHARS: usize = 15_000;
 
 mod tools;
 
@@ -117,6 +138,10 @@ pub struct ChatPage {
     /// Where the owner had read up to; `None` when never marked.
     pub last_read_message_id: Option<MessageId>,
     pub unread: u64,
+    /// What became of the person's own messages on this page.
+    pub deliveries: Vec<DeliveryView>,
+    /// The replies they led to, oldest first, and any in progress.
+    pub replies: Vec<ReplyView>,
 }
 
 /// Who `actor` is in a conversation: the owner only with the owner's role.
@@ -131,6 +156,18 @@ fn speaker(actor: &Actor) -> CoreResult<Participant> {
 }
 
 impl AppCore {
+    /// How an employee is told who writes, for anyone but the owner:
+    /// "Mia (manager)".
+    pub(crate) async fn person_label(&self, actor: &Actor) -> CoreResult<Option<String>> {
+        match actor.human() {
+            Some(p) if p.role() != Role::Owner => {
+                let name = self.security.own_name(p).await?;
+                Ok(Some(format!("{name} ({})", p.role().as_str())))
+            }
+            _ => Ok(None),
+        }
+    }
+
     async fn chat_employee(&self, actor: &Actor, id: EmployeeId) -> CoreResult<Employee> {
         let employee = self.org.get_employee(id).await?;
         self.security
@@ -257,6 +294,16 @@ impl AppCore {
             with_run.extend(run.task_id);
             note(run.employee_id, run_activity(run, executing));
         }
+        // Answers of external agent programs have no run.
+        for employee in self.chat.cli.employees() {
+            note(
+                employee,
+                ChatActivity {
+                    presence: ChatPresence::Working,
+                    ..ChatActivity::IDLE
+                },
+            );
+        }
         // A worker that has just been registered may not have made its run yet.
         for work in running.values() {
             if let Some(employee) = work.employee_id
@@ -293,6 +340,8 @@ impl AppCore {
             has_more: false,
             last_read_message_id: None,
             unread: 0,
+            deliveries: Vec::new(),
+            replies: Vec::new(),
         };
         let Some(channel) = self.comms.find_direct_channel(me, employee.into()).await? else {
             return Ok(out);
@@ -309,6 +358,8 @@ impl AppCore {
             .await?
             .map(|s| s.last_read_message_id);
         out.unread = self.comms.unread_count(channel.id, me).await?;
+        let ids: Vec<MessageId> = out.messages.iter().map(|m| m.id).collect();
+        (out.deliveries, out.replies) = self.chat_outcomes(employee, me, &ids).await?;
         Ok(out)
     }
 
@@ -333,7 +384,8 @@ impl AppCore {
     }
 
     /// Write to an employee as the signed-in person. Audited as
-    /// `employee.message`, before it is stored: without a record nothing is sent.
+    /// `employee.message`, before it is stored: without a record nothing is
+    /// sent. The message is then taken up in the background (see [`replies`]).
     pub async fn team_chat_post(
         &self,
         actor: &Actor,
@@ -362,6 +414,11 @@ impl AppCore {
         if body.trim().is_empty() {
             return Err(CoreError::Invalid("the message is empty".into()));
         }
+        if body.chars().count() > MAX_CHAT_CHARS {
+            return Err(CoreError::Invalid(format!(
+                "the message is longer than {MAX_CHAT_CHARS} characters"
+            )));
+        }
         let me = speaker(actor)?;
         let channel = self.comms.direct_channel(me, to.id.into()).await?;
         let mut new = NewMessage::chat(channel.id, me, body);
@@ -379,7 +436,9 @@ impl AppCore {
                 details,
             )
             .await?;
-        Ok(self.comms.post(new).await?)
+        let message = self.comms.post(new).await?;
+        self.chat_enqueue(actor, &to, message.id).await?;
+        Ok(message)
     }
 
     /// Mark the conversation read up to and including `upto`. Returns what

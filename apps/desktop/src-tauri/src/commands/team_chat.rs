@@ -4,9 +4,9 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::team_chat::{ChatList, ChatPage};
+use aai_app::team_chat::{ChatList, ChatPage, ChatRunView};
 use aai_comms::{Message, Page};
-use aai_core::id::{EmployeeId, MessageId};
+use aai_core::id::{EmployeeId, MessageId, RunId};
 use tauri::State;
 
 #[tauri::command]
@@ -58,4 +58,53 @@ pub async fn team_chat_mark_read(
         .core
         .team_chat_mark_read(&actor, employee_id, upto)
         .await?)
+}
+
+/// Send the messages that are on hold. Returns how many; refused with the
+/// reason while they still may not go out.
+#[tauri::command]
+pub async fn team_chat_send_held(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<usize> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.team_chat_send_held(&actor, employee_id).await?)
+}
+
+/// Allow the employee's external agent program to answer in the chat, then
+/// send what was held. Only from a button that says so.
+#[tauri::command]
+pub async fn team_chat_allow(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<usize> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.team_chat_allow(&actor, employee_id).await?)
+}
+
+/// Stop the reply in progress. Messages not read yet are put on hold.
+#[tauri::command]
+pub async fn team_chat_stop(state: State<'_, AppState>, employee_id: EmployeeId) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.team_chat_stop(&actor, employee_id).await?)
+}
+
+/// What a run did: calls, plan, held actions and delegated work.
+#[tauri::command]
+pub async fn team_chat_run(state: State<'_, AppState>, run_id: RunId) -> ApiResult<ChatRunView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.team_chat_run(&actor, run_id).await?)
+}
+
+/// Whether a message starts a run of an employee who is not working.
+#[tauri::command]
+pub async fn team_chat_wakes(state: State<'_, AppState>) -> ApiResult<bool> {
+    state.owner.current().await?;
+    Ok(state.core.team_chat_wakes().await?)
+}
+
+#[tauri::command]
+pub async fn team_chat_set_wakes(state: State<'_, AppState>, on: bool) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.set_team_chat_wakes(&actor, on).await?)
 }
