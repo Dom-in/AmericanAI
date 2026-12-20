@@ -216,9 +216,12 @@ fetch and review again, roll back, or uninstall.
 `PackageDiff`: files added, removed and changed, skills added and removed, permissions newly
 requested and no longer requested, publisher-name and signing-key changes, a downgrade flag and a
 one-paragraph summary. The installed version keeps being served until the new one is approved.
-The same version number with different content is refused. `rollback(id)` restores the previous
-approved version together with the permissions that were granted to *it*, after verifying its
-files; the last two approved versions are kept on disk.
+The same version number with different content is refused. `restore(id, RestoreRequest)` makes any
+kept earlier approved version the installed one again, together with the permissions that were
+granted to *it*, after verifying its files. The request names the content hash and the permissions
+the person was shown; anything else is refused. `rollback(id)` does the same for the previous
+version. The installed version and up to `KEPT_VERSIONS` (5) earlier approved ones are kept on disk.
+Built-in packages follow the application's version and cannot be restored.
 
 **Uninstall.** `uninstall(id)` deletes the package's rows (versions, skills, assignments, usage) and
 its directory. Built-in packages can be disabled, not uninstalled.
@@ -382,7 +385,7 @@ review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: 
 ## Built-in starter skills
 
 `install_builtin_skills()` installs package `americanai.starter-skills` ("AmericanAI Essentials",
-version 1.1.0) from data embedded in the binary (`builtin/`). Its 32 skills cover productivity,
+version 1.1.1) from data embedded in the binary (`builtin/`). Its 32 skills cover productivity,
 documents, design, research, data and analytics, automation and coding, including "Working in
 AmericanAI". Each says what it never does. They are written for AmericanAI, contain instructions
 only, request no permissions and are granted none. They go through the same copy,

@@ -88,8 +88,39 @@ fn result(v: &Value) -> Vec<AgentEvent> {
         text: cut(&text),
         is_error,
     }];
+    let u = model_usage(v).unwrap_or_else(|| main_loop_usage(v));
+    if u != Usage::default() {
+        events.push(AgentEvent::Usage(u));
+    }
+    events
+}
+
+/// The run's tokens from `modelUsage`: subagents included, and a running
+/// total over the run's results. `None` unless every model has its counts.
+/// <https://code.claude.com/docs/en/agent-sdk/cost-tracking>
+fn model_usage(v: &Value) -> Option<Usage> {
+    let models = v.get("modelUsage")?.as_object().filter(|m| !m.is_empty())?;
+    let sum = |key: &str| {
+        models
+            .values()
+            .map(|m| m.get(key).and_then(Value::as_u64))
+            .try_fold(0u64, |n, m| m.map(|m| n.saturating_add(m)))
+    };
+    Some(Usage {
+        input_tokens: Some(sum("inputTokens")?),
+        output_tokens: Some(sum("outputTokens")?),
+        cost_usd: v.get("total_cost_usd").and_then(Value::as_f64),
+        cache_read_tokens: sum("cacheReadInputTokens"),
+        cache_write_tokens: sum("cacheCreationInputTokens"),
+        model: only_model(v),
+        running_total: true,
+    })
+}
+
+/// Without per-model counts: `usage`, which leaves subagents out.
+fn main_loop_usage(v: &Value) -> Usage {
     let usage = v.get("usage");
-    let u = Usage {
+    Usage {
         input_tokens: usage
             .and_then(|u| u.get("input_tokens"))
             .and_then(Value::as_u64),
@@ -104,11 +135,8 @@ fn result(v: &Value) -> Vec<AgentEvent> {
             .and_then(|u| u.get("cache_creation_input_tokens"))
             .and_then(Value::as_u64),
         model: only_model(v),
-    };
-    if u != Usage::default() {
-        events.push(AgentEvent::Usage(u));
+        running_total: false,
     }
-    events
 }
 
 /// The model named in `modelUsage` when exactly one is.
@@ -201,5 +229,46 @@ mod tests {
         let u = usage_of(parse_line(&line)).unwrap();
         assert_eq!(u.model, None);
         assert_eq!((u.cache_read_tokens, u.cache_write_tokens), (None, None));
+    }
+
+    #[test]
+    fn subagents_count_and_a_later_result_replaces_the_running_total() {
+        let line = |input: u64, usage_input: u64| {
+            json!({
+                "type": "result", "subtype": "success", "result": "done",
+                "usage": {"input_tokens": usage_input, "output_tokens": usage_input},
+                "modelUsage": {"m": {"inputTokens": input, "outputTokens": 5,
+                    "cacheReadInputTokens": 7, "cacheCreationInputTokens": 0}}
+            })
+        };
+        // The main loop alone used 10; with its subagents the run used 90.
+        let mut events = parse_line(&line(40, 10));
+        events.extend(parse_line(&line(90, 10)));
+        // A crash can end with a zeroed result.
+        events.extend(parse_line(&json!({
+            "type": "result", "subtype": "error_during_execution",
+            "usage": {"input_tokens": 0, "output_tokens": 0},
+            "modelUsage": {"m": {"inputTokens": 0, "outputTokens": 0}}
+        })));
+        let u = super::super::total_usage(&events).unwrap();
+        assert_eq!((u.input_tokens, u.output_tokens), (Some(90), Some(5)));
+        assert_eq!(
+            (u.cache_read_tokens, u.cache_write_tokens),
+            (Some(7), Some(0))
+        );
+        assert_eq!(u.model.as_deref(), Some("m"));
+    }
+
+    #[test]
+    fn several_models_add_up_but_name_no_single_model() {
+        let u = usage_of(parse_line(&json!({
+            "type": "result", "subtype": "success", "result": "done",
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+            "modelUsage": {"a": {"inputTokens": 10, "outputTokens": 1},
+                           "b": {"inputTokens": 20, "outputTokens": 2}}
+        })))
+        .unwrap();
+        assert_eq!((u.input_tokens, u.output_tokens), (Some(30), Some(3)));
+        assert_eq!(u.model, None);
     }
 }

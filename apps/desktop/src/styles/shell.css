@@ -55,17 +55,26 @@
 /* ---- Title bar ------------------------------------------------------------ */
 
 .titlebar {
-  display: grid;
-  grid-template-columns: 1fr minmax(240px, 420px) 1fr;
+  display: flex;
   align-items: center;
   height: var(--titlebar-h);
-  padding-left: var(--s3);
 }
+/* As wide as the rail and the people column, so the tabs start where the chat starts. */
 .titlebar-brand {
   display: flex;
   align-items: center;
   gap: var(--s2);
+  flex: none;
+  min-width: calc(var(--rail-w) + var(--people-now, 0px));
+  padding: 0 var(--s4) 0 18px;
+}
+/* Filled by the open screen (app/titleBarSlot.tsx). */
+.titlebar-slot {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
   min-width: 0;
+  height: 100%;
 }
 .titlebar-brand > * {
   pointer-events: none;
@@ -84,6 +93,22 @@
 .titlebar-center {
   display: flex;
   justify-content: center;
+  flex: 0 1 360px;
+}
+/* With tabs in the bar, search is one button. */
+.titlebar-slot:not(:empty) + .titlebar-center {
+  flex: none;
+}
+.titlebar-slot:not(:empty) + .titlebar-center .palette-trigger {
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+.titlebar-slot:not(:empty) + .titlebar-center .palette-trigger > :not(svg) {
+  display: none;
 }
 .palette-trigger {
   display: flex;
@@ -91,12 +116,12 @@
   gap: var(--s2);
   width: 100%;
   height: var(--h-sm);
-  padding: 0 var(--s2);
-  border: 1px solid var(--border-input);
-  border-radius: var(--r-md);
-  background: var(--bg-app);
+  padding: 0 var(--s1) 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
   color: var(--text-faint);
-  font-size: var(--t-12);
+  font-size: var(--t-13);
   text-align: left;
 }
 .palette-trigger > span:first-of-type {
@@ -104,19 +129,21 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .palette-trigger:hover {
-    border-color: var(--text-faint);
-    color: var(--text-muted);
+    border-color: var(--border-strong);
+    color: var(--text);
   }
 }
 .palette-trigger:focus-visible {
-  border-radius: var(--r-md);
+  border-radius: var(--r-full);
 }
 .titlebar-end {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--s3);
+  gap: var(--s2);
+  flex: 1 0 auto;
   height: 100%;
+  padding-left: var(--s2);
 }
 
 .stop-control {
@@ -126,12 +153,12 @@
   height: var(--h-sm);
   padding: 0 var(--s3) 0 var(--s2);
   border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
-  border-radius: var(--r-md);
   background: transparent;
   color: var(--danger);
   font-size: var(--t-12);
   font-weight: var(--w-bold);
   letter-spacing: 0.02em;
+  border-radius: var(--r-full);
 }
 @media (hover: hover) and (pointer: fine) {
   .stop-control:hover:not(:disabled) {
@@ -156,7 +183,7 @@
   letter-spacing: 0;
 }
 .stop-control:focus-visible {
-  border-radius: var(--r-md);
+  border-radius: var(--r-full);
 }
 
 .window-controls {
@@ -214,7 +241,7 @@
   }
 }
 
-/* ---- Navigation: rail of hubs + context list -------------------------------- */
+/* ---- Navigation: the rail, the More panel, the list beside the rail ---------- */
 
 .rail {
   display: flex;
@@ -223,24 +250,38 @@
   width: var(--rail-w);
   flex: none;
   min-height: 0;
-  padding: var(--s1) 0 var(--s2);
+  padding: var(--s2) 0;
 }
 .rail-list {
   display: grid;
-  gap: var(--s0);
+  justify-items: center;
+  gap: var(--s1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.rail-pins {
+/* Pins, approvals that wait, and the open screen when it has no button of its own. */
+.rail-extra {
   min-height: 0;
+  width: 100%;
   margin-top: var(--s2);
   padding-top: var(--s2);
-  border-top: 1px solid var(--border);
   overflow-y: auto;
   scrollbar-width: none;
 }
+.rail-extra::before {
+  content: "";
+  width: 20px;
+  height: 1px;
+  margin-bottom: var(--s1);
+  background: var(--border-strong);
+}
+.rail-more {
+  flex: none;
+  margin-top: var(--s1);
+}
 .rail-foot {
+  flex: none;
   margin-top: auto;
   padding-top: var(--s2);
 }
@@ -248,55 +289,96 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: var(--h-row);
+  width: 40px;
+  height: 40px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-lg);
   background: transparent;
   color: var(--text-muted);
+  transition: background-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .rail-btn:hover:not(:disabled) {
-    background: var(--bg-raised);
+  .rail-btn:hover {
+    background: var(--bg-hover);
     color: var(--text);
   }
 }
-.rail-btn:disabled {
-  opacity: 0.35;
-}
-.rail-btn.is-planned {
-  color: var(--text-faint);
-}
-.rail-btn.is-active {
+.rail-btn.is-open {
   background: var(--bg-hover);
-  color: var(--accent-text);
-}
-.rail-btn.is-active::before {
-  content: "";
-  position: absolute;
-  left: -8px;
-  top: 6px;
-  bottom: 6px;
-  width: 2px;
-  border-radius: 0 1px 1px 0;
-  background: var(--accent-text);
-}
-/* While the emergency stop is engaged the marker says so on every screen. */
-.app[data-stopped] .rail-btn.is-active::before {
-  background: var(--danger);
-}
-.rail-btn.is-current-pin {
   color: var(--text);
 }
-.rail-planned {
+.rail-btn.is-active {
+  background: var(--row-selected);
+  color: var(--accent-text);
+}
+.rail-btn:focus-visible {
+  border-radius: var(--r-lg);
+}
+/* A forced-colours mode drops the fill: draw the edge instead. */
+@media (forced-colors: active) {
+  .rail-btn.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.rail-count {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--bg-chrome);
-  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  top: 1px;
+  right: 1px;
+  box-shadow: 0 0 0 2px var(--bg-chrome);
+}
+.rail-count.is-working {
+  background: var(--info);
+  color: var(--bg-chrome);
+}
+
+.more-panel {
+  position: fixed;
+  left: calc(var(--rail-w) + var(--s1));
+  top: calc(var(--titlebar-h) + var(--s2));
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100% - var(--rail-w) - var(--s6)));
+  max-height: calc(100% - var(--titlebar-h) - var(--statusbar-h) - var(--s4));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+  animation: more-in var(--d-base) var(--ease-out);
+}
+@keyframes more-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+.more-groups {
+  flex: 1;
+  min-height: 0;
+  columns: 3;
+  column-gap: var(--s3);
+  padding: var(--s3);
+  overflow-y: auto;
+}
+.more-group {
+  break-inside: avoid;
+  padding-bottom: var(--s3);
+}
+.more-head {
+  padding: var(--s1) 10px;
+  color: var(--text-faint);
+  font-size: var(--t-12);
+  line-height: var(--lh-20);
+  font-weight: var(--w-medium);
+}
+.more-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--border);
 }
 
 .context {
@@ -333,28 +415,30 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: var(--h-md);
+  height: var(--h-row);
   padding: 0 10px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text);
   font-size: var(--t-13);
+  font-weight: var(--w-regular);
   white-space: nowrap;
   text-decoration: none;
 }
 .nav-item > svg {
   flex: none;
+  color: var(--text-muted);
 }
 @media (hover: hover) and (pointer: fine) {
   .nav-item:hover {
-    background: var(--bg-raised);
+    background: var(--bg-hover);
     color: var(--text);
     text-decoration: none;
   }
 }
 .nav-item.is-active {
-  background: var(--bg-hover);
+  background: var(--row-selected);
   color: var(--text);
   font-weight: var(--w-strong);
 }
@@ -379,19 +463,10 @@
     color: var(--text-muted);
   }
 }
-/* Planned areas carry a hollow marker; live areas carry none. */
-.nav-planned {
-  width: 7px;
-  height: 7px;
-  margin-right: 3px;
-  flex: none;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--border-strong);
-}
 .nav-pin {
   position: absolute;
   right: 3px;
-  top: 3px;
+  top: 5px;
   display: grid;
   place-items: center;
   width: 24px;
@@ -416,14 +491,76 @@
     opacity: 1;
   }
 }
-.nav-row:has(.nav-pin.is-pinned) .nav-planned,
-.nav-row:focus-within .nav-planned {
-  opacity: 0;
+/* The pin sits where the count is, so the count steps aside while the pin shows. */
+.nav-row:has(.nav-pin.is-pinned) .count-badge {
+  margin-right: 22px;
 }
 @media (hover: hover) and (pointer: fine) {
-  .nav-row:hover .nav-planned {
-    opacity: 0;
+  .nav-row:hover .count-badge {
+    margin-right: 22px;
   }
+}
+
+/* ---- Messenger layout (app/ChatFrame.tsx) ----------------------------------- */
+
+.frame {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+}
+.frame-people {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--people-live, var(--people-w));
+  min-height: 0;
+  background: var(--bg-app);
+}
+.frame-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.frame-panel {
+  flex: none;
+  width: var(--panel-w);
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--bg-app);
+  animation: anim-fade var(--d-base) var(--ease-out);
+}
+/* In a narrow window the panel lies over the conversation instead of squeezing it. */
+@media (max-width: 1160px) {
+  .frame {
+    position: relative;
+  }
+  .frame-panel {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: var(--z-sticky);
+    box-shadow: var(--shadow-pop);
+  }
+}
+.slot-start {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.slot-end {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--s1);
+  padding: 0 var(--s2);
 }
 
 /* ---- Status bar ----------------------------------------------------------- */
@@ -524,8 +661,13 @@
   border-radius: var(--r-md);
 }
 .palette-item.is-active {
-  background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent-text);
+  background: var(--row-selected);
+}
+@media (forced-colors: active) {
+  .palette-item.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 .palette-title {
   flex: none;
@@ -660,4 +802,38 @@
   border-radius: var(--r-md);
   font-size: var(--t-16);
   letter-spacing: 0.04em;
+}
+
+/* ---- Keyboard shortcut sheet ------------------------------------------------ */
+
+.shortcut-sheet {
+  display: grid;
+  gap: var(--s4);
+}
+.shortcut-sheet-head {
+  margin-bottom: var(--s2);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.shortcut-list {
+  display: grid;
+  margin: 0;
+}
+.shortcut-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) 1fr;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s1h) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.shortcut-row dd {
+  margin: 0;
+}
+.shortcut-chord {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1h);
+  color: var(--text-faint);
+  font-size: var(--t-12);
 }

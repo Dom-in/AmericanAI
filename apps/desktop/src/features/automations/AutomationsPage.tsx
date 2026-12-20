@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
+import { GitBranch, History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Segmented, Skeleton, Switch } from "@/components/ui";
+import { GitHubTriggerDialog } from "@/features/github-triggers/GitHubTriggerDialog";
+import { GitHubTriggerStatus } from "@/features/github-triggers/GitHubTriggerStatus";
 import { automationsApi, type AutomationView } from "@/lib/api-automations";
 import { runCountsText } from "@/lib/automations";
 import { queryKeys } from "@/lib/events";
@@ -22,6 +24,7 @@ export function AutomationsPage() {
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [hooking, setHooking] = useState(false);
+  const [fromGitHub, setFromGitHub] = useState(false);
   const [history, setHistory] = useState<AutomationView | null>(null);
   const [tab, setTab] = useState<"list" | "calendar">("list");
 
@@ -37,6 +40,9 @@ export function AutomationsPage() {
           </Button>
           <Button icon={Zap} onClick={() => setHooking(true)}>
             {t("automationHooks.newOnEvent")}
+          </Button>
+          <Button icon={GitBranch} onClick={() => setFromGitHub(true)}>
+            {t("githubTriggers.open")}
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
             {t("automations.newFromStarter")}
@@ -83,6 +89,7 @@ export function AutomationsPage() {
       <RunHistory workflowId={history?.workflow.id ?? null} workflowName={history?.workflow.name ?? null} onShowAll={() => setHistory(null)} />
       <TemplateDialog open={creating} onClose={() => setCreating(false)} />
       <HookDialog open={hooking} onClose={() => setHooking(false)} />
+      <GitHubTriggerDialog open={fromGitHub} onClose={() => setFromGitHub(false)} />
     </Page>
   );
 }
@@ -149,6 +156,7 @@ function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: (
             <span className="muted">{view.availability.trigger_note}</span>
           </>
         )}
+        <GitHubTriggerStatus workflowId={wf.id} enabled={wf.enabled} />
       </span>
       <span className="row-actions">
         <Switch label={t("automations.switchOn", { name: wf.name })} compact checked={wf.enabled} disabled={toggle.isPending || (!wf.enabled && !runnable)} onChange={(on) => toggle.mutate(on)} />

@@ -6,7 +6,7 @@ export default {
   partlyContinued: "{started} continued, {failed} could not",
   unknownReason: "unknown reason",
   retryFailed: "Waiting runs could not be retried",
-  title: "Agents",
+  title: "Who is working",
   description: "Every run across your companies: who is working, on which model, and who is held up and why.",
   hideKey: "Hide status key",
   statusKey: "Status key",

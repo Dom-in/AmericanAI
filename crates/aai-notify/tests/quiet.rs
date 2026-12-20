@@ -20,6 +20,7 @@ fn night() -> NotifyPrefs {
             start: t(22, 0),
             end: t(7, 0),
         }),
+        focus: FocusMode::Off,
         ..Default::default()
     }
 }

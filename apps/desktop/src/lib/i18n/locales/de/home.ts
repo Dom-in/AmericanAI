@@ -58,4 +58,11 @@ export default {
   doneToday: "Heute erledigt",
   doneLoadFailed: "Erledigte Aufgaben konnten nicht geladen werden",
   noneDoneToday: "Heute wurde keine Aufgabe erledigt.",
+  workingNow: "Arbeitet gerade",
+  startFromTasks: "Arbeit unter Aufgaben starten.",
+  nSteps: {"one": "{count} Schritt", "other": "{count} Schritte"},
+  gatewayAccounts: "Aktivierte KI-Konten: {count}",
+  gatewayModels: "verfügbare Modelle: {count}",
+  noCompanyTitle: "Erstelle dein erstes Unternehmen",
+  noCompanyBody: "Ein Unternehmen bündelt deine KI-Mitarbeitenden und ihre Arbeit. Sobald es existiert, siehst du hier, was auf dich wartet und wer gerade arbeitet.",
 };

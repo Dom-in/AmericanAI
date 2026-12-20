@@ -104,7 +104,7 @@ describe("shared parts", () => {
 describe("navigation", () => {
   it("has its own rail icon, landing on Skills", () => {
     const ids = HUBS.map((h) => h.id);
-    expect(ids.indexOf("marketplace")).toBe(ids.indexOf("knowledge") + 1);
+    expect(ids.indexOf("marketplace")).toBe(ids.indexOf("resources") + 1);
     expect(ids.indexOf("insight")).toBe(ids.indexOf("marketplace") + 1);
     expect(areasOfHub("marketplace").map((a) => a.path)).toEqual(["/marketplace/skills", "/marketplace/apps", "/marketplace/agents"]);
     expect(hubLanding("marketplace").path).toBe("/marketplace/skills");

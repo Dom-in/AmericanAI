@@ -1,7 +1,7 @@
 ---
 name: accessibility-review
 description: Review a screen, component or page for accessibility problems — keyboard use, focus, names and roles, contrast, motion, forms and errors — and report each with its impact and a fix. Use when asked for an accessibility check, a WCAG review, keyboard or screen-reader testing notes, or before shipping a new screen.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

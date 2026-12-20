@@ -1,5 +1,5 @@
 export default {
-  title: "Granskningslogg",
+  title: "Säkerhetslogg",
   description: "Den manipuleringssäkra säkerhetsloggen: varje beslut en person fattat, varje avslag och säkerhetsrelevanta händelser. Varje post är kedjad till den föregående.",
   whoActed: "Vem som agerade",
   anyone: "Vem som helst",

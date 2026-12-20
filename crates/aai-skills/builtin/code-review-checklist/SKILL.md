@@ -1,7 +1,7 @@
 ---
 name: code-review-checklist
 description: Review a code change methodically for correctness, safety, tests and maintainability, and report findings ordered by importance. Use when asked to review a diff, pull request, patch or commit, or before handing your own change to someone else.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

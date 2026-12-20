@@ -145,3 +145,59 @@ async fn active_workload_counts_what_the_scheduler_counted() {
     assert_eq!(counted.get(&ada), Some(&2));
     assert_eq!(counted.get(&bob), Some(&1));
 }
+
+#[tokio::test]
+async fn counts_titles_and_completions_match_the_full_list() {
+    let fx = Fx::new().await;
+    let ada = fx.add_employee("Ada").await;
+    let open = fx.task("Open").await;
+    let running = fx.task("Running").await;
+    let first = fx.task("Done first").await;
+    let second = fx.task("Done second").await;
+    fx.start(running.id, ada).await;
+    let before = aai_core::now();
+    fx.finish(first.id, ada).await;
+    fx.finish(second.id, ada).await;
+    let other = fx.add_company("Other").await;
+    let elsewhere = fx
+        .svc
+        .create_task(aai_tasks::NewTask::new(other, "Elsewhere"))
+        .await
+        .unwrap();
+
+    let mut expected: HashMap<TaskStatus, usize> = HashMap::new();
+    for t in fx.svc.list_tasks(&TaskFilter::default()).await.unwrap() {
+        *expected.entry(t.status).or_default() += 1;
+    }
+    assert_eq!(fx.svc.status_counts().await.unwrap(), expected);
+    assert_eq!(expected.get(&TaskStatus::Completed), Some(&2));
+
+    // Titles include finished tasks and stay inside the company.
+    let titles: HashMap<TaskId, String> = fx
+        .svc
+        .task_titles(fx.company)
+        .await
+        .unwrap()
+        .into_iter()
+        .collect();
+    assert_eq!(titles.len(), 4);
+    assert_eq!(titles[&open.id], "Open");
+    assert_eq!(titles[&first.id], "Done first");
+    assert!(!titles.contains_key(&elsewhere.id));
+
+    let done = fx.svc.completed_since(before).await.unwrap();
+    assert_eq!(ids(&done), vec![second.id, first.id], "newest first");
+    let later = aai_core::now() + chrono::Duration::hours(1);
+    assert!(fx.svc.completed_since(later).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn counting_by_status_reads_an_index_and_no_task_row() {
+    let fx = Fx::new().await;
+    let plan: Vec<(i64, i64, i64, String)> =
+        sqlx::query_as("EXPLAIN QUERY PLAN SELECT status, COUNT(*) FROM tasks GROUP BY status")
+            .fetch_all(fx.db.pool())
+            .await
+            .unwrap();
+    assert!(plan[0].3.contains("COVERING INDEX"), "{}", plan[0].3);
+}

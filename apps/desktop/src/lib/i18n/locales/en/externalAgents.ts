@@ -1,5 +1,5 @@
 export default {
-  title: "Agent apps",
+  title: "AI apps on this PC",
   description: "Vendor coding-agent CLIs your employees can run: signed in with your own account through the vendor's CLI, or with an API key you stored.",
   checkAgain: "Check again",
   waiting: "Waiting for your approval",

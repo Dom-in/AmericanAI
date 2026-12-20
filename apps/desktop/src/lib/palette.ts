@@ -56,8 +56,9 @@ export function matchScore(query: string, text: string): number | null {
 /**
  * Commands matching `query`, best first. With an empty query the original
  * order is kept. Titles outrank keyword and hint matches; ties keep input order.
+ * `boost` (optional) adds a small bonus per command, e.g. from how often it is used.
  */
-export function filterCommands<C extends Pick<PaletteCommand, "title" | "keywords" | "hint" | "section">>(commands: readonly C[], query: string): C[] {
+export function filterCommands<C extends Pick<PaletteCommand, "title" | "keywords" | "hint" | "section">>(commands: readonly C[], query: string, boost?: (command: C) => number): C[] {
   if (query.trim() === "") return [...commands];
   const scored: (ScoredCommand<C> & { index: number })[] = [];
   commands.forEach((command, index) => {
@@ -66,7 +67,7 @@ export function filterCommands<C extends Pick<PaletteCommand, "title" | "keyword
     const extra = normalise(`${command.keywords ?? ""} ${command.hint ?? ""} ${command.section}`);
     const secondary = extra.includes(normalise(query).trim()) ? matchScore(query, extra) : null;
     const score = Math.max(title === null ? -1 : title + 1000, secondary === null ? -1 : secondary);
-    if (score >= 0) scored.push({ command, score, index });
+    if (score >= 0) scored.push({ command, score: score + (boost?.(command) ?? 0), index });
   });
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
   return scored.map((s) => s.command);

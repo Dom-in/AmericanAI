@@ -1,7 +1,7 @@
 ---
 name: decision-record
 description: Write a short decision record (an ADR) that captures the context, the options considered with their trade-offs, the decision and its consequences. Use when a technical or product choice has been made or must be made and should be written down, or when asked "why did we choose X".
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

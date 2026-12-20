@@ -174,7 +174,7 @@
   gap: var(--s3);
   flex: 1;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--list-row-min-h);
   padding: var(--s2) var(--s3);
   border: 0;
   background: transparent;

@@ -38,7 +38,7 @@ pub use channel::{
 pub use channels::telegram::{TelegramFactory, looks_like_bot_token};
 pub use error::{ChannelError, LinkError, LinkResult};
 pub use hooks::{AuditSink, DecisionOutcome, DecisionSink, EmergencyStop, Hooks};
-pub use link::{LOCKED_REPLY, LinkConfig, OwnerLink, Resend, integration_info};
+pub use link::{LOCKED_REPLY, LinkConfig, OwnerLink, Reminder, Resend, integration_info};
 pub use model::{
     ApprovalNotice, ChannelDecision, ChannelKind, IntegrationStatus, LinkEvent, Notice,
     PairingCode, PhoneVerdict, StatusView, StopRequest, phone_may_approve,

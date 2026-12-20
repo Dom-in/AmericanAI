@@ -39,7 +39,7 @@ export default {
   sendAll: "Send all {count}",
   sendToCompany: "Send to {company}",
   theCompany: "the company",
-  placeholder: "Ask for something, or how things are going. Enter to send, Shift+Enter for a new line.",
+  placeholder: "Ask for something, or how things are going.",
   messageLabel: "Message to the main assistant",
   send: "Send",
   footPaused: "Automatic is paused: requests are proposed, not sent.",

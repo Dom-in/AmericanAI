@@ -47,7 +47,7 @@ export function useSearchCommands(query: string, open: boolean) {
           id: `search-${hit.kind}-${i}-${href ?? hit.title}`,
           section: SEARCH_SECTION[hit.kind],
           title: hit.title,
-          hint: href ? searchHint(hit, companyId === null) : [searchHint(hit, companyId === null), "no screen shows this yet"].filter(Boolean).join(" · "),
+          hint: href ? searchHint(hit, companyId === null) : [searchHint(hit, companyId === null), t("records.search.noScreen")].filter(Boolean).join(" · "),
           run: () => {
             if (!href) return;
             const c = searchCompany(hit);
@@ -82,7 +82,9 @@ export function useSearchCommands(query: string, open: boolean) {
           {company.name}
         </button>
       )}
-      {status && <span className="palette-search-status">{status}</span>}
+      <span className="palette-search-status" role="status">
+        {status}
+      </span>
     </div>
   );
 

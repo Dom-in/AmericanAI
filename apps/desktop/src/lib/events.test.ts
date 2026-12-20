@@ -46,6 +46,16 @@ describe("invalidationsFor", () => {
     expect(prefixes("agent_status_changed")).not.toContain("approvals");
   });
 
+  it("refreshes conversations with employees from messages, and their list from work", () => {
+    expect(prefixes("message_posted")).toContain("team-chat");
+    expect(prefixes("message_updated")).toContain("team-chat");
+    // Reading changes the counts, not the messages.
+    expect(prefixes("messages_read")).toContain("team-chat/list");
+    expect(prefixes("messages_read")).not.toContain("team-chat");
+    expect(prefixes("agent_blocked")).toContain("team-chat/list");
+    expect(prefixes("employee_hired")).toContain("team-chat/list");
+  });
+
   it("refreshes the integration screens from their kinds", () => {
     expect(prefixes("budget_blocked")).toEqual(expect.arrayContaining(["budget", "digest", "work"]));
     expect(prefixes("work_paused")).toEqual(expect.arrayContaining(["org", "companies", "work"]));

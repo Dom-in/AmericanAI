@@ -36,6 +36,15 @@ Tauri command layer (`apps/desktop/src-tauri`) is outside the workspace; run
   small pull request (one feature or one fix) into `dev`.
 - CI runs on every pull request into `dev` or `main` and must pass.
 
+## Licence of contributions
+
+AmericanAI is offered under AGPL-3.0-only and under a commercial licence
+([LICENSING.md](LICENSING.md)). By opening a pull request you confirm that you
+may submit the work, you license it under AGPL-3.0-only, and you allow the
+project owner to offer it under other licences too, including commercial ones.
+You keep the copyright. Say in the pull request if code comes from somewhere
+else, with its source and licence.
+
 ## Rules
 
 - **A task is complete only when its acceptance criteria are met and its tests

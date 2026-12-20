@@ -1,7 +1,7 @@
 ---
 name: ui-copy-review
 description: Review the words in a user interface — labels, buttons, errors, empty states, confirmations — for clarity, consistency and tone, and propose concrete rewrites. Use when asked to review UI text, microcopy, error messages, onboarding wording or a screen's copy before release.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

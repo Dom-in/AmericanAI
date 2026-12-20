@@ -1,5 +1,5 @@
 export default {
-  title: "Budgets",
+  title: "Limites de dépenses",
   description: "Plafonds de dépenses et de tokens pour chaque entreprise et chaque employé. Les chiffres viennent de l'utilisation enregistrée ; un coût inconnu est affiché comme inconnu, jamais comme 0 $.",
   caps: "Plafonds",
   addCap: "Ajouter un plafond",

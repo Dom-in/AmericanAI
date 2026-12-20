@@ -78,4 +78,7 @@ export default {
   "overlap.serialize": "Avisar y ejecutarlas una tras otra",
   "overlap.warn": "Avisar y ejecutarlas a la vez",
   overlapHint: "Antes de ejecutar tareas en paralelo se predicen los archivos que cambiará cada una. Mientras se ejecutan, un segundo escritor de un archivo queda en espera o recibe un aviso, y nunca borra los archivos de otra tarea.",
+  reviewLimitLabel: "Detener el trabajo nuevo cuando esta cantidad de elementos espere mi revisión",
+  reviewLimitHint: "Déjalo vacío para no poner límite (predeterminado). De 1 a {max}. Mientras tu cola de revisión (acciones retenidas y trabajo entregado) tenga esta cantidad, los nuevos inicios de tareas esperan; el trabajo en curso continúa. Las tareas retenidas vuelven a empezar cuando la cola baja.",
+  reviewLimitInvalid: "Escribe un número entero de 1 a {max}, o déjalo vacío.",
 };

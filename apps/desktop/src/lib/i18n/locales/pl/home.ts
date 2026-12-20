@@ -58,4 +58,11 @@ export default {
   doneToday: "Ukończone dziś",
   doneLoadFailed: "Nie udało się wczytać ukończonych zadań",
   noneDoneToday: "Dziś nie ukończono żadnego zadania.",
+  workingNow: "Pracuje teraz",
+  startFromTasks: "Rozpocznij pracę w Zadaniach.",
+  nSteps: {"one": "{count} krok", "few": "{count} kroki", "many": "{count} kroków", "other": "{count} kroku"},
+  gatewayAccounts: "Włączone konta AI: {count}",
+  gatewayModels: "dostępne modele: {count}",
+  noCompanyTitle: "Utwórz pierwszą firmę",
+  noCompanyBody: "Firma skupia Twoich pracowników AI i ich pracę. Gdy powstanie, tutaj pojawi się to, co czeka na Ciebie, i kto pracuje.",
 };
