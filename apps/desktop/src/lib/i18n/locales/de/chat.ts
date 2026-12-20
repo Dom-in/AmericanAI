@@ -186,6 +186,7 @@ export default {
   "cause.usage_limit": "Der KI-Plan, den {name} nutzt, hat sein Limit vorerst erreicht.",
   "cause.no_model": "Für {name} ist noch kein KI-Modell bereit.",
   "cause.approval": "{name} wartet auf Ihre Entscheidung zu einer Aktion.",
+  "cause.question": "{name} hat Ihnen eine Frage gestellt. Beantworten Sie sie zuerst auf ihrer Karte.",
   "cause.allow": "{name} braucht Ihre Erlaubnis, um im Chat zu antworten.",
   "cause.sign_in": "Die KI-App, die {name} nutzt, ist auf diesem Computer nicht angemeldet.",
   "cause.install": "Die KI-App, die {name} nutzt, ist auf diesem Computer nicht installiert.",

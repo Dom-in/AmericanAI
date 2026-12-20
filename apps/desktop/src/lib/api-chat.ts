@@ -179,6 +179,7 @@ export type ChatHoldCause =
   | "usage_limit"
   | "no_model"
   | "approval"
+  | "question"
   | "allow"
   | "sign_in"
   | "install"

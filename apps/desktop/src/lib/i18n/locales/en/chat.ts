@@ -186,6 +186,7 @@ export default {
   "cause.usage_limit": "The AI plan {name} uses has reached its limit for now.",
   "cause.no_model": "No AI model is ready for {name} yet.",
   "cause.approval": "{name} waits for your decision on an action.",
+  "cause.question": "{name} asked you a question. Answer it on its card first.",
   "cause.allow": "{name} needs your permission to answer in the chat.",
   "cause.sign_in": "The AI app {name} uses is not signed in on this computer.",
   "cause.install": "The AI app {name} uses is not installed on this computer.",

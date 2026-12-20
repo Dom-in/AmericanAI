@@ -59,6 +59,7 @@ const CAUSES: ReadonlySet<string> = new Set<ChatHoldCause>([
   "usage_limit",
   "no_model",
   "approval",
+  "question",
   "allow",
   "sign_in",
   "install",

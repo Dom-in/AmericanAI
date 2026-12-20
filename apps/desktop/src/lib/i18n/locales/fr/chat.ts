@@ -186,6 +186,7 @@ export default {
   "cause.usage_limit": "Le forfait d’IA utilisé par {name} a atteint sa limite pour le moment.",
   "cause.no_model": "Aucun modèle d’IA n’est encore prêt pour {name}.",
   "cause.approval": "{name} attend votre décision sur une action.",
+  "cause.question": "{name} vous a posé une question. Répondez-y d’abord sur sa carte.",
   "cause.allow": "{name} a besoin de votre autorisation pour répondre dans le chat.",
   "cause.sign_in": "L’app d’IA utilisée par {name} n’est pas connectée sur cet ordinateur.",
   "cause.install": "L’app d’IA utilisée par {name} n’est pas installée sur cet ordinateur.",

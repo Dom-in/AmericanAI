@@ -186,6 +186,7 @@ export default {
   "cause.usage_limit": "Plan AI, z którego korzysta {name}, na razie osiągnął limit.",
   "cause.no_model": "Dla tej osoby nie ma jeszcze gotowego modelu AI: {name}.",
   "cause.approval": "{name} czeka na twoją decyzję w sprawie działania.",
+  "cause.question": "Masz pytanie do odpowiedzi. Autor: {name}. Najpierw odpowiedz na jego karcie.",
   "cause.allow": "{name} potrzebuje twojej zgody, żeby odpowiadać na czacie.",
   "cause.sign_in": "Aplikacja AI, z której korzysta {name}, nie jest zalogowana na tym komputerze.",
   "cause.install": "Aplikacja AI, z której korzysta {name}, nie jest zainstalowana na tym komputerze.",

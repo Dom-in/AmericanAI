@@ -186,6 +186,7 @@ export default {
   "cause.usage_limit": "AI-planen som {name} använder har nått sin gräns för tillfället.",
   "cause.no_model": "Ingen AI-modell är klar för {name} än.",
   "cause.approval": "{name} väntar på ditt beslut om en åtgärd.",
+  "cause.question": "{name} har ställt en fråga till dig. Svara på dess kort först.",
   "cause.allow": "{name} behöver ditt tillstånd för att svara i chatten.",
   "cause.sign_in": "AI-appen som {name} använder är inte inloggad på den här datorn.",
   "cause.install": "AI-appen som {name} använder är inte installerad på den här datorn.",

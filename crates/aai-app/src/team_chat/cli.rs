@@ -323,8 +323,18 @@ impl AppCore {
             store.add_usage(reply, &ReplyUsage::of(&answer)).await?;
         }
         let text = answer.text.trim();
-        let why = why_not(&answer.end, &e.name);
-        if let Some(why) = why.as_ref().filter(|w| w.cause == HoldCause::StoppedByYou) {
+        let mut why = why_not(&answer.end, &e.name);
+        // Stopped by the emergency stop, not by a Stop on this answer: say which.
+        if let Some(w) = why.as_mut().filter(|w| w.cause == HoldCause::StoppedByYou)
+            && self.is_stopped()
+        {
+            w.cause = HoldCause::EmergencyStop;
+            w.detail = "the emergency stop is on".into();
+        }
+        if let Some(why) = why
+            .as_ref()
+            .filter(|w| matches!(w.cause, HoldCause::StoppedByYou | HoldCause::EmergencyStop))
+        {
             // What waited behind it does not go out by itself either.
             let mut waiting = store.pending(e.id, Delivery::Waiting).await?;
             waiting.retain(|m| m.author == with);

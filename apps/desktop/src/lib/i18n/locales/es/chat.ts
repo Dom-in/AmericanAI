@@ -186,6 +186,7 @@ export default {
   "cause.usage_limit": "El plan de IA que usa {name} llegó a su límite por ahora.",
   "cause.no_model": "Todavía no hay un modelo de IA listo para {name}.",
   "cause.approval": "{name} espera tu decisión sobre una acción.",
+  "cause.question": "{name} te hizo una pregunta. Respóndela primero en su tarjeta.",
   "cause.allow": "{name} necesita tu permiso para responder en el chat.",
   "cause.sign_in": "La app de IA que usa {name} no tiene la sesión iniciada en este equipo.",
   "cause.install": "La app de IA que usa {name} no está instalada en este equipo.",

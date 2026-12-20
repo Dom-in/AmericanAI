@@ -152,6 +152,8 @@ pub enum HoldCause {
     NoModel,
     /// An action waits for a decision on its card.
     Approval,
+    /// A question to the owner waits for an answer on its card.
+    Question,
     /// The owner has to allow the employee's program to answer in the chat.
     Allow,
     /// The employee's program is not signed in.
@@ -181,6 +183,7 @@ impl HoldCause {
             Self::UsageLimit => "usage_limit",
             Self::NoModel => "no_model",
             Self::Approval => "approval",
+            Self::Question => "question",
             Self::Allow => "allow",
             Self::SignIn => "sign_in",
             Self::Install => "install",
