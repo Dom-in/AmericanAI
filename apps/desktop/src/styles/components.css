@@ -5,14 +5,14 @@
   align-items: center;
   justify-content: center;
   gap: var(--s2);
-  height: 30px;
+  height: var(--h-md);
   padding: 0 var(--s3);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
   background: var(--bg-raised);
   color: var(--text);
   font-size: var(--t-13);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -30,7 +30,7 @@
   border-radius: var(--r-md);
 }
 .btn-sm {
-  height: 26px;
+  height: var(--h-sm);
   padding: 0 var(--s2);
   font-size: var(--t-12);
 }
@@ -38,7 +38,7 @@
   background: var(--accent);
   border-color: transparent;
   color: var(--on-accent);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
@@ -59,7 +59,7 @@
   background: var(--danger-solid);
   border-color: transparent;
   color: var(--on-danger);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 @media (hover: hover) and (pointer: fine) {
   .btn-danger:hover:not(:disabled) {
@@ -119,7 +119,7 @@
 .select,
 .textarea {
   width: 100%;
-  height: 30px;
+  height: var(--h-md);
   padding: 0 var(--s2);
   border: 1px solid var(--border-input);
   border-radius: var(--r-md);
@@ -131,7 +131,7 @@
 .textarea {
   height: auto;
   padding: var(--s2);
-  line-height: 20px;
+  line-height: var(--lh-20);
   resize: vertical;
 }
 .select {
@@ -198,21 +198,21 @@
   align-items: baseline;
   gap: var(--s2);
   font-size: var(--t-12);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--text);
 }
 .field-optional {
-  font-weight: 400;
+  font-weight: var(--w-regular);
   color: var(--text-faint);
 }
 .field-hint {
   font-size: var(--t-12);
-  line-height: 16px;
+  line-height: var(--lh-16);
   color: var(--text-muted);
 }
 .field-error {
   font-size: var(--t-12);
-  line-height: 16px;
+  line-height: var(--lh-16);
   color: var(--danger);
 }
 /* The empty error region takes no space: cancel the grid gap above it. */
@@ -239,17 +239,17 @@
   align-items: center;
   gap: var(--s2);
   min-height: 24px;
-  padding: 2px;
+  padding: var(--s0);
   border: 0;
   background: none;
   color: var(--text);
-  border-radius: 999px;
+  border-radius: var(--r-full);
 }
 .switch-track {
   position: relative;
   width: 30px;
   height: 16px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--bg-hover);
   box-shadow: inset 0 0 0 1px var(--border-input);
 }
@@ -286,7 +286,7 @@
 
 .segmented {
   display: inline-flex;
-  padding: 2px;
+  padding: var(--s0);
   border: 1px solid var(--border-input);
   border-radius: var(--r-md);
   background: var(--bg-sunken);
@@ -299,7 +299,7 @@
   background: transparent;
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 @media (hover: hover) and (pointer: fine) {
   .segmented-item:hover {
@@ -319,12 +319,12 @@
   align-items: center;
   gap: var(--s1);
   height: 18px;
-  padding: 0 6px;
+  padding: 0 var(--s1h);
   border-radius: var(--r-sm);
   background: var(--bg-hover);
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   white-space: nowrap;
 }
 .badge-ok {
@@ -347,7 +347,7 @@
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1h);
   white-space: nowrap;
   color: var(--text);
 }
@@ -414,7 +414,7 @@
   place-items: center;
   min-width: 18px;
   height: 18px;
-  padding: 0 4px;
+  padding: 0 var(--s1);
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
   border-radius: var(--r-sm);
@@ -486,7 +486,7 @@
   min-width: 0;
 }
 .page-desc {
-  margin-top: 2px;
+  margin-top: var(--s0);
   max-width: 76ch;
   color: var(--text-muted);
 }
@@ -549,14 +549,14 @@
   margin-top: var(--s1);
   font-family: var(--font-display);
   font-size: var(--t-28);
-  line-height: 36px;
-  font-weight: 600;
+  line-height: var(--lh-36);
+  font-weight: var(--w-strong);
   letter-spacing: -0.01em;
 }
 .metric-note {
-  margin-top: 2px;
+  margin-top: var(--s0);
   font-size: var(--t-12);
-  line-height: 16px;
+  line-height: var(--lh-16);
   color: var(--text-muted);
 }
 
@@ -575,13 +575,13 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 32px;
+  height: var(--h-row);
   padding: 0 var(--s3);
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   text-align: left;
   white-space: nowrap;
 }
@@ -623,7 +623,7 @@
 .row-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 2px;
+  gap: var(--s0);
 }
 .cell-stack {
   display: grid;
@@ -631,7 +631,7 @@
 }
 .cell-stack small {
   font-size: var(--t-12);
-  line-height: 16px;
+  line-height: var(--lh-16);
   color: var(--text-muted);
 }
 
@@ -677,14 +677,14 @@
 }
 .error-state > svg {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--s0);
   color: var(--danger);
 }
 .error-state-body {
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: var(--s0);
   overflow-wrap: anywhere;
 }
 .error-state-compact {
@@ -700,11 +700,11 @@
   border-radius: 0 var(--r-md) var(--r-md) 0;
   color: var(--text-muted);
   font-size: var(--t-12);
-  line-height: 18px;
+  line-height: var(--lh-18);
 }
 .note > svg {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--s0);
 }
 .note-warn {
   border-left-color: var(--warn);
@@ -761,10 +761,10 @@
 }
 .dialog-title {
   font-size: var(--t-16);
-  line-height: 24px;
+  line-height: var(--lh-24);
 }
 .dialog-desc {
-  margin-top: 2px;
+  margin-top: var(--s0);
   color: var(--text-muted);
 }
 .dialog-body {
@@ -844,7 +844,7 @@
 .toast-text p {
   color: var(--text-muted);
   font-size: var(--t-12);
-  line-height: 18px;
+  line-height: var(--lh-18);
 }
 
 /* ---- Toolbar, chips, definition lists ------------------------------------ */
@@ -869,15 +869,15 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
+  gap: var(--s1h);
+  height: var(--h-sm);
   padding: 0 var(--s3);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: transparent;
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 @media (hover: hover) and (pointer: fine) {
   .chip:hover {
@@ -891,7 +891,7 @@
   color: var(--text);
 }
 .chip:focus-visible {
-  border-radius: 999px;
+  border-radius: var(--r-full);
 }
 
 .dl {
@@ -913,7 +913,7 @@
   border: 0;
   background: none;
   color: var(--accent-text);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 @media (hover: hover) and (pointer: fine) {
   .link-btn:hover {

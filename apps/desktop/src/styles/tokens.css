@@ -2,7 +2,8 @@
  * Design tokens. Everything visual derives from these variables.
  *
  * Structure: neutrals and semantic colours per theme, one accent per
- * [data-accent], a 4px spacing grid, a six-step type scale (12px is the smallest).
+ * [data-accent], a 4px spacing grid, a six-step type scale (12px is the smallest) with a
+ * line height for each step, and four font weights.
  * Red is reserved for danger and the emergency stop; it is never an accent.
  */
 
@@ -30,14 +31,24 @@
   --t-16: 16px;
   --t-20: 20px;
   --t-28: 28px;
+  /* Line heights on the 4px grid (18px is the one half step, for dense two-line rows). */
+  --lh-16: 16px;
+  --lh-18: 18px;
+  --lh-20: 20px;
+  --lh-24: 24px;
+  --lh-28: 28px;
+  --lh-36: 36px;
+  /* Weights: body, controls, headings and labels; bold only for the brand and the STOP control. */
   --w-regular: 400;
   --w-medium: 500;
-  --w-strong: 650;
+  --w-strong: 600;
+  --w-bold: 700;
 
   /* Control heights */
   --h-xs: 22px;
   --h-sm: 26px;
   --h-md: 30px;
+  --h-row: 32px;
   --h-lg: 36px;
 
   /* Shape */
