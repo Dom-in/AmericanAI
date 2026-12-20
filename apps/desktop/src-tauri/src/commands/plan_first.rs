@@ -5,6 +5,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::plan_first::{PlanFirstMode, PlanScope, TaskPlanFirst};
 use aai_core::id::TaskId;
 use aai_tools::ApprovalId;
@@ -16,7 +17,11 @@ pub async fn plan_first_get(
     state: State<'_, AppState>,
     scope: PlanScope,
 ) -> ApiResult<Option<PlanFirstMode>> {
-    Ok(state.core.plan_first_mode(scope).await?)
+    Ok(state
+        .reading(scope.into())
+        .await?
+        .plan_first_mode(scope)
+        .await?)
 }
 
 /// Set or (with `null`) remove the option at `scope`.
@@ -36,7 +41,11 @@ pub async fn task_plan_first(
     state: State<'_, AppState>,
     task_id: TaskId,
 ) -> ApiResult<TaskPlanFirst> {
-    Ok(state.core.task_plan_first(task_id).await?)
+    Ok(state
+        .reading(Readable::Task(task_id))
+        .await?
+        .task_plan_first(task_id)
+        .await?)
 }
 
 /// Store the owner's edited version of a held plan, before approving it.

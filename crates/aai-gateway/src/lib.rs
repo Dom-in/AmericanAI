@@ -40,4 +40,4 @@ pub use providers::{MockProvider, MockStep};
 pub use registry::RegisteredModel;
 pub use secrets::{KeyringStore, MemorySecretStore, SecretError, SecretStore};
 pub use types::*;
-pub use usage::{CallContext, UsageBreakdown, UsageGroup, UsageSummary};
+pub use usage::{CallContext, RunStepUsage, UsageBreakdown, UsageGroup, UsageSummary};

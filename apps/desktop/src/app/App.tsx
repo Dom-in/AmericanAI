@@ -5,6 +5,7 @@ import { hasBackend } from "@/lib/api";
 import { useBackendEvents, useCompanies, usePreferences, useSessionState } from "@/lib/queries";
 import { firstRunDone, shouldShowFirstRun } from "@/features/first-run/gate";
 import { migrateFirstRunExtras } from "@/features/first-run/backend";
+import { LifecycleHost } from "@/features/lifecycle/LifecycleHost";
 import { LockScreen } from "./LockScreen";
 import { AppShell } from "./AppShell";
 import { applyAppearance } from "./appearance";
@@ -19,7 +20,12 @@ const FirstRunScreen = lazy(() => import("@/features/first-run/FirstRunScreen").
 
 export function App() {
   if (!hasBackend()) return <NoBackend />;
-  return <ConnectedApp />;
+  return (
+    <>
+      <ConnectedApp />
+      <LifecycleHost />
+    </>
+  );
 }
 
 function ConnectedApp() {
