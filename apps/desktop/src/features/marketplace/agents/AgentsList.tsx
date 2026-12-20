@@ -15,6 +15,7 @@ import { marketplacePath, type MarketplaceListProps } from "../registry";
 import { AddButton, useReviewDialog } from "../skills/actions";
 import { agentKeys, agentMarketApi, type AgentMarketplace } from "./api";
 import { AddToCompanyDialog, type AddTarget } from "./AddToCompanyDialog";
+import { ShareEmployeeDialog } from "./ShareEmployeeDialog";
 import { AGENT_ICON } from "./icons";
 import { byCategory, entries, featuredEntries, filterEntries, provenanceOfEntry, type AgentEntry } from "./logic";
 import "./agents.css";
@@ -42,6 +43,7 @@ export function AgentsListView({ market, query, category }: { market: AgentMarke
   const t = useT();
   const review = useReviewDialog();
   const [adding, setAdding] = useState<AddTarget | null>(null);
+  const [sharing, setSharing] = useState(false);
   const all = entries(market);
   const shown = filterEntries(all, query, category);
   const filtering = query.trim() !== "" || category !== null;
@@ -71,6 +73,12 @@ export function AgentsListView({ market, query, category }: { market: AgentMarke
         )
       )}
       {!filtering && all.every((e) => e.kind === "builtin") && <p className="muted agent-intro">{t("marketplaceAgents.packagesHint")}</p>}
+      {!filtering && (
+        <Button size="sm" variant="ghost" onClick={() => setSharing(true)}>
+          {t("marketplaceAgents.share.open")}
+        </Button>
+      )}
+      {sharing && <ShareEmployeeDialog onClose={() => setSharing(false)} />}
       {adding && <AddToCompanyDialog target={adding} onClose={() => setAdding(null)} />}
       {review.dialog}
     </>

@@ -348,6 +348,8 @@ agent_add_to_company
 agent_remove_from_company
 company_hiring_options
 agent_model_fit
+employee_template_preview
+employee_template_save
 analysis_authorisation_record
 analysis_authorisation_revoke
 analysis_authorisation_get

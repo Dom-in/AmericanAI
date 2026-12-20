@@ -41,6 +41,7 @@ mod org;
 mod profile;
 mod skill;
 mod store;
+mod template;
 mod tier;
 pub mod tools;
 
@@ -66,4 +67,5 @@ pub use profile::{
 };
 pub use skill::{JobSkill, normalize_name};
 pub use store::{CUSTOM_PREFIX, JobLibrary};
+pub use template::{AgentTemplate, EmployeeJob, agent_template};
 pub use tier::MinTier;

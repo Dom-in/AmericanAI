@@ -11,6 +11,7 @@
 //!   [`AppCore::connected_pool`](crate::AppCore::connected_pool) (staffing).
 //! * [`market`]: the Marketplace's Agents tab and a company's hiring
 //!   options (official profiles and agent packages).
+//! * [`template`]: an employee's job as a shareable agent package.
 //! * `proposals`: hires the assistant proposed that name a job profile.
 //! * `authorisation`: recording and withdrawing the owner's analysis
 //!   authorisation for a task.
@@ -20,6 +21,7 @@ mod describe;
 mod hire;
 pub mod market;
 mod proposals;
+pub mod template;
 
 pub use aai_jobs::HiringOrigin;
 pub use describe::{AiPart, AiSkip, DraftRequest, DraftedJob};

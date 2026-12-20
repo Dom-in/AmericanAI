@@ -13,6 +13,7 @@ import { filterItems } from "../skills/logic";
 import type { AgentMarketplace, AgentPackage, BuiltinAgent, PackageAgent } from "./api";
 import { AgentDetailView, ModelFitList } from "./AgentDetail";
 import { AgentsListView } from "./AgentsList";
+import { TemplatePreview } from "./ShareEmployeeDialog";
 import { byCategory, entries, featuredEntries, filterEntries, modelFitSummary, packageCategory, provenanceOfEntry, skillCardKey, toolsGiven, withheldKey } from "./logic";
 import { tab } from "./tab";
 
@@ -232,5 +233,19 @@ describe("Agents tab", () => {
 
   it("an unknown key shows a not-found page", () => {
     expect(text(createElement(AgentDetailView, { market: market([]), itemId: "builtin:nope" }))).toContain("This agent is not listed");
+  });
+});
+
+describe("sharing an employee as a template", () => {
+  it("shows what was taken out, the exact files and that the owner must read it", () => {
+    const out = text(createElement(TemplatePreview, { preview: { title: "Baker", summary: "Bakes.", folder_name: "baker-template", files: [{ path: "agents/baker.json", text: "{ the file }" }], removed: [{ place: "instructions", kind: "address", text: "crm.acme.local" }, { place: "duties", kind: "secret", text: "" }], kept: [{ place: "title", kind: "file_name", text: "Nowak.docx" }], notes: ["skills: none were listed"], license: "AGPL-3.0-only" } }));
+    expect(out).toContain("Read everything before you share it");
+    expect(out).toContain("crm.acme.local address, in the instructions");
+    expect(out).toContain("A key or password, not shown here");
+    expect(out).toContain("Nowak.docx file name, in the title");
+    expect(out).toContain("skills: none were listed");
+    expect(out).toContain("AGPL-3.0-only");
+    expect(out).toContain("agents/baker.json");
+    expect(out).toContain("{ the file }");
   });
 });
