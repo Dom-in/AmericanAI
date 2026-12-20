@@ -58,4 +58,11 @@ export default {
   doneToday: "Зроблено сьогодні",
   doneLoadFailed: "Не вдалося завантажити завершені завдання",
   noneDoneToday: "Сьогодні не завершено жодного завдання.",
+  workingNow: "Працює зараз",
+  startFromTasks: "Почніть роботу із Завдань.",
+  nSteps: {"one": "{count} крок", "few": "{count} кроки", "many": "{count} кроків", "other": "{count} кроку"},
+  gatewayAccounts: "Увімкнені облікові записи ШІ: {count}",
+  gatewayModels: "доступні моделі: {count}",
+  noCompanyTitle: "Створіть першу компанію",
+  noCompanyBody: "Компанія об’єднує ваших ШІ-працівників і їхню роботу. Щойно вона з’явиться, тут буде видно, що чекає на вас і хто працює.",
 };
