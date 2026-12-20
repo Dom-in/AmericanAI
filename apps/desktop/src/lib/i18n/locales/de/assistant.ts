@@ -39,7 +39,7 @@ export default {
   sendAll: "Alle {count} senden",
   sendToCompany: "An {company} senden",
   theCompany: "das Unternehmen",
-  placeholder: "Bitten Sie um etwas oder fragen Sie, wie es läuft. Eingabe zum Senden, Umschalt+Eingabe für eine neue Zeile.",
+  placeholder: "Bitten Sie um etwas oder fragen Sie, wie es läuft.",
   messageLabel: "Nachricht an den Hauptassistenten",
   send: "Senden",
   footPaused: "Die Automatik ist pausiert: Anfragen werden vorgeschlagen, nicht gesendet.",
