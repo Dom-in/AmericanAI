@@ -7,4 +7,13 @@ export default {
   hireLede: "Give them a name and a job. You can change everything later.",
   moreChoices: "More choices",
   moreChoicesHint: "Level, department, manager and skills. You can leave these as they are.",
+  otherWays: "Other ways to start:",
+  noMission: "No mission yet. Say what this company is for, so its employees know.",
+  hireFirstBody: "Hire someone first. Then you can give them work.",
+  handbookHint: "Rules you want every employee to follow, written once.",
+  planFirstHint: "Ask to see a plan before work starts.",
+  extensionsTitle: "Extra apps and skills",
+  extensionsHint: "Which added apps and skills this company may use.",
+  pausesHint: "Stop new work for one department or one person, and see what was paused before.",
+  pausesActive: "Paused right now: {count}",
 };

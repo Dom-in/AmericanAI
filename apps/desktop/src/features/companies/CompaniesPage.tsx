@@ -12,6 +12,7 @@ import { CompanyOverviewPanel } from "./CompanyOverviewPanel";
 import { CreateCompanyDialog } from "./CreateCompanyDialog";
 import { EditCompanyDialog } from "./EditCompanyDialog";
 import { ImportSetupDialog } from "./ImportSetupDialog";
+import "./companies.css";
 
 export { TaskBriefRow } from "./TaskBriefRow";
 
@@ -38,17 +39,9 @@ export function CompaniesPage() {
       title={tt("companies.title")}
       description={tt("companies.description")}
       actions={
-        <>
-          <Button icon={FileUp} onClick={() => setImporting(true)}>
-            {tt("bundleImport.open")}
-          </Button>
-          <Button icon={UserCog} onClick={() => void navigate("/companies/new")}>
-            {tt("companies.withBoss")}
-          </Button>
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
-            {tt("companies.newCompany")}
-          </Button>
-        </>
+        <Button variant={list.length > 0 ? "secondary" : "primary"} icon={Plus} onClick={() => setCreating(true)}>
+          {tt("companies.newCompany")}
+        </Button>
       }
     >
       {companies.error && <ErrorState error={companies.error} title={tt("companies.loadFailed")} onRetry={() => void companies.refetch()} />}
@@ -77,8 +70,8 @@ export function CompaniesPage() {
       )}
 
       {list.length > 0 && (
-        <div className="company-layout">
-          <ul className="company-list" aria-label={tt("companies.title")}>
+        <div className={cx("company-layout", list.length === 1 && "company-layout-one")}>
+          {list.length > 1 && <ul className="company-list" aria-label={tt("companies.title")}>
             {list.map((c) => {
               const brief = briefOf(c.id);
               return (
@@ -93,9 +86,21 @@ export function CompaniesPage() {
                 </li>
               );
             })}
-          </ul>
-          {company && <CompanyOverviewPanel company={company} onEdit={() => setEditing(company)} />}
+          </ul>}
+          {company && <CompanyOverviewPanel key={company.id} company={company} onEdit={() => setEditing(company)} />}
         </div>
+      )}
+
+      {companies.data && (
+        <p className="company-other-ways">
+          <span className="muted">{tt("companyScreens.otherWays")}</span>
+          <Button size="sm" variant="ghost" icon={UserCog} onClick={() => void navigate("/companies/new")}>
+            {tt("companies.withBoss")}
+          </Button>
+          <Button size="sm" variant="ghost" icon={FileUp} onClick={() => setImporting(true)}>
+            {tt("bundleImport.open")}
+          </Button>
+        </p>
       )}
 
       {creating && (
