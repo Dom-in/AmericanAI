@@ -2,6 +2,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::team::{CompanyStartReport, CompanyWorkState};
 use aai_app::views::TaskBrief;
 use aai_core::id::CompanyId;
@@ -13,7 +14,7 @@ pub async fn company_work_state(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<CompanyWorkState> {
-    Ok(state.core.company_work_state(company_id).await?)
+    Ok(state.reading(Readable::Company(company_id)).await?.company_work_state(company_id).await?)
 }
 
 /// Let the company work and start its assigned work. Audited.
@@ -42,5 +43,6 @@ pub async fn tasks_completed_since(
     state: State<'_, AppState>,
     since: DateTime<Utc>,
 ) -> ApiResult<Vec<TaskBrief>> {
-    Ok(state.core.tasks_completed_since(since).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.tasks_completed_since_for(&actor, since).await?)
 }

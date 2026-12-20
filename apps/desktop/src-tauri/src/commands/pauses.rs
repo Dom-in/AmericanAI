@@ -10,6 +10,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::change_audit::ChangeRecord;
 use aai_app::safety::{HeldWork, QuietRuns};
 use aai_core::id::{CompanyId, EmployeeId};
@@ -86,7 +87,8 @@ pub async fn work_held(
     state: State<'_, AppState>,
     company_id: Option<CompanyId>,
 ) -> ApiResult<Vec<HeldWork>> {
-    Ok(state.core.work_held(company_id))
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.work_held_for(&actor, company_id).await?)
 }
 
 #[tauri::command]
@@ -94,7 +96,7 @@ pub async fn org_active_pauses(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<PauseRecord>> {
-    Ok(state.core.org.active_pauses(company_id).await?)
+    Ok(state.reading(Readable::Company(company_id)).await?.org.active_pauses(company_id).await?)
 }
 
 #[tauri::command]
@@ -102,7 +104,7 @@ pub async fn org_paused_employees(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<HashMap<EmployeeId, PauseReason>> {
-    Ok(state.core.org.paused_employees(company_id).await?)
+    Ok(state.reading(Readable::Company(company_id)).await?.org.paused_employees(company_id).await?)
 }
 
 #[tauri::command]
@@ -111,7 +113,7 @@ pub async fn org_pause_history(
     company_id: CompanyId,
     limit: u32,
 ) -> ApiResult<Vec<PauseRecord>> {
-    Ok(state.core.org.pause_history(company_id, limit).await?)
+    Ok(state.reading(Readable::Company(company_id)).await?.org.pause_history(company_id, limit).await?)
 }
 
 #[tauri::command]
@@ -119,7 +121,7 @@ pub async fn employee_wake_rules(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<WakeRules> {
-    Ok(state.core.org.wake_rules(employee_id).await?)
+    Ok(state.reading(Readable::Employee(employee_id)).await?.org.wake_rules(employee_id).await?)
 }
 
 #[tauri::command]
@@ -151,7 +153,7 @@ pub async fn company_quiet_thresholds(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<QuietThresholds> {
-    Ok(state.core.org.quiet_thresholds(company_id).await?)
+    Ok(state.reading(Readable::Company(company_id)).await?.org.quiet_thresholds(company_id).await?)
 }
 
 #[tauri::command]
@@ -186,5 +188,5 @@ pub async fn company_quiet_runs(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<QuietRuns> {
-    Ok(state.core.quiet_runs(company_id, aai_core::now()).await?)
+    Ok(state.reading(Readable::Company(company_id)).await?.quiet_runs(company_id, aai_core::now()).await?)
 }

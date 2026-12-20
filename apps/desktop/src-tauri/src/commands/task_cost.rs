@@ -3,6 +3,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::task_cost::{CostPreview, SpendMeter};
 use aai_core::id::TaskId;
 use tauri::State;
@@ -14,7 +15,7 @@ pub async fn task_cost_preview(
     state: State<'_, AppState>,
     task_id: TaskId,
 ) -> ApiResult<CostPreview> {
-    Ok(state.core.task_cost_preview(task_id).await?)
+    Ok(state.reading(Readable::Task(task_id)).await?.task_cost_preview(task_id).await?)
 }
 
 /// What the task's model requests have recorded, with the caps that apply.
@@ -23,5 +24,5 @@ pub async fn task_spend_meter(
     state: State<'_, AppState>,
     task_id: TaskId,
 ) -> ApiResult<SpendMeter> {
-    Ok(state.core.task_spend_meter(task_id).await?)
+    Ok(state.reading(Readable::Task(task_id)).await?.task_spend_meter(task_id).await?)
 }

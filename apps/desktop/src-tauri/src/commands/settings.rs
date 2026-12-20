@@ -1,5 +1,6 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::Preferences;
 use aai_app::company_settings::CompanySafetySettings;
 use aai_core::id::CompanyId;
@@ -27,5 +28,5 @@ pub async fn company_safety_settings_get(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<CompanySafetySettings> {
-    Ok(state.core.company_safety_settings(company_id).await?)
+    Ok(state.reading(Readable::Company(company_id)).await?.company_safety_settings(company_id).await?)
 }
