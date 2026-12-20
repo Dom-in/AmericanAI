@@ -23,7 +23,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
-    // Token tests read styles/tokens.css as text (?raw); other CSS stays unprocessed.
-    css: { include: [/tokens\.css/] },
+    // Tests read these two stylesheets as text (?raw); other CSS stays unprocessed.
+    css: { include: [/tokens\.css/, /avatar\.css/] },
   },
 });
