@@ -242,6 +242,8 @@ pub fn interpret_status(
             };
         }
         ExitKind::Exited(code) => *code,
+        // Only a protocol conversation ends this way; a status command has none.
+        ExitKind::TurnEnded => None,
     };
     let has = |m: &str| stdout.contains(m) || stderr.contains(m);
     if check.signed_out_marker.as_deref().is_some_and(has) {

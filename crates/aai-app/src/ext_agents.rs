@@ -9,11 +9,14 @@
 //! verified human and is audited.
 
 mod gate;
+mod permission;
 mod service;
 mod staffing;
 mod usage;
 mod work;
 
+pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
+pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
 pub use service::ExtAgents;
 pub use staffing::ExtAgentRepo;
 pub(crate) use staffing::staffed_on;
@@ -31,6 +34,7 @@ use aai_extagent::{
 use aai_security::{Action, Actor, Resource};
 use serde::Serialize;
 use serde_json::json;
+use std::sync::Arc;
 
 /// Types the command layer passes through.
 pub use aai_extagent::{ApprovalRecord as ExtApproval, ExternalAgentSpec as ExtAgentSpec};
@@ -122,6 +126,9 @@ pub struct ExtRunInput {
     pub prompt: String,
     /// The branch the PR targets, e.g. `origin/dev`.
     pub base_ref: Option<String>,
+    /// How an Agent Client Protocol agent asks the owner for permission.
+    /// `None`: it is told no every time.
+    pub permissions: Option<Arc<RunPermissions>>,
 }
 
 impl AppCore {

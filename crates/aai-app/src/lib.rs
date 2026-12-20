@@ -450,6 +450,10 @@ impl AppCore {
         // their tools (below).
         let plan_first = aai_workforce::PlanFirst::new(db.pool().clone());
         plan_first.register(&mut registry)?;
+        // Permission requests of Agent Client Protocol agents are held calls
+        // of this tool (see `ext_agents::permission`).
+        let ext_waiting = ext_agents::Waiting::default();
+        registry.register(ext_agents::PermissionTool::new(ext_waiting.clone()))?;
         let tools = Arc::new(registry);
         let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
@@ -505,6 +509,7 @@ impl AppCore {
             )
             .with_cancellation(cancellation.clone())
             .with_offer_filter(Arc::new(mcp_tools.clone()))
+            .with_offer_filter(Arc::new(ext_agents::HidePermissionTool))
             .with_grant_check(grant_check.clone())
             // Network calls stay inside what the run's third-party skills were granted.
             .with_network_scopes(network_scopes.clone())
@@ -698,8 +703,13 @@ impl AppCore {
             .with_skills(skills.clone())
             .with_automation(automation.clone())
             .with_mcp(mcp.clone());
-        let ext_agents =
-            ext_agents::ExtAgents::new(&db, org.clone(), emergency_stop.clone(), secrets.clone());
+        let ext_agents = ext_agents::ExtAgents::new(
+            &db,
+            org.clone(),
+            emergency_stop.clone(),
+            secrets.clone(),
+            ext_waiting,
+        );
 
         let repos = repos::RepoServices::new(repos::RepoParts {
             db: &db,

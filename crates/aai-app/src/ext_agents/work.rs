@@ -84,7 +84,7 @@ fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome
             retry_at: h.notice.resets_at.as_deref().and_then(reported_reset),
         };
     }
-    let success = report.exit_code == Some(0) && !report.final_is_error && !report.timed_out;
+    let success = report.succeeded();
     let mut summary = report.fenced_summary.clone();
     summary.push_str(&format!(
         "\n\nWorktree {} (branch {}): {} changed file(s), uncommitted.",
@@ -162,6 +162,9 @@ impl ExternalWork for ExtWork {
         );
         let wt = worktree_for(&company_git, task, run, &repo, &root).await?;
         let worktree = Worktree::open(&wt.path, &company_git.worktree_root(task.company)?)?;
+        let permissions = core
+            .ext_run_permissions(run, task.company, agent, &wt.path)
+            .await?;
         let outcome = core
             .ext_agents
             .run(
@@ -176,6 +179,7 @@ impl ExternalWork for ExtWork {
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(wt.base_commit.clone()),
+                    permissions: Some(permissions),
                 },
                 core.is_stopped(),
             )

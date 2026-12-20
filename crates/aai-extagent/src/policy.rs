@@ -16,7 +16,7 @@
 //!    under `AlwaysAsk` every launch needs its own one-time approval.
 
 use crate::error::ExtResult;
-use crate::spec::{API_KEY_EXPOSURE_WARNING, CUSTOM_CLI_WARNING, ExternalAgentSpec};
+use crate::spec::{API_KEY_EXPOSURE_WARNING, CUSTOM_CLI_WARNING, ExternalAgentSpec, OutputFormat};
 use crate::store::{ApprovalRecord, ApprovalScope, ApprovalState, ExtAgentStore, StoredSpec};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{ApprovalDecision, ApprovalPolicy, RiskLevel};
@@ -206,6 +206,13 @@ fn first_use_reason(stored: &StoredSpec) -> String {
     }
     if spec.auth.mode == crate::auth::AuthMode::ApiKey {
         text.push_str(&format!(" WARNING: {API_KEY_EXPOSURE_WARNING}"));
+    }
+    if spec.output_format == OutputFormat::AgentClientProtocol {
+        text.push_str(
+            " It speaks the Agent Client Protocol: when it asks for permission, the question \
+             comes to a person and is never answered yes automatically. Whether it asks is up \
+             to the agent.",
+        );
     }
     if spec.runs_repo_config() {
         text.push_str(

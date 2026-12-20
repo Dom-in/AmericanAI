@@ -11,6 +11,8 @@
 //! * [`launch`]: no shell, cleared environment, prompt in a file, stdin
 //!   closed or the prompt file, bounded output, timeout, and on Windows a Job
 //!   Object so cancel / emergency stop kills the whole process tree.
+//! * [`acp`]: agents that speak the open Agent Client Protocol; their
+//!   permission requests go to a person and are never accepted automatically.
 //! * [`parse`]: output into neutral [`AgentEvent`]s; untrusted, fenced before
 //!   any model sees it, never executed.
 //! * [`policy`]: permission, first-use owner approval, company approval
@@ -25,6 +27,7 @@
 //! boundaries are the worktree as working directory, the owner's approval to
 //! launch, the Job Object, and review of the resulting diff. See README.md.
 
+pub mod acp;
 pub mod argcheck;
 pub mod auth;
 pub mod connect;
@@ -43,6 +46,7 @@ pub mod spec;
 pub mod store;
 pub mod terminal;
 
+pub use acp::{PermissionAnswer, PermissionAsk, PermissionBroker};
 pub use auth::{Allowance, ApiKeyConfig, AuthConfig, AuthMode, LoginCommand, StatusCheck};
 pub use connect::{ConnectionStatus, Detection, connection_status, detect, interpret_status};
 pub use diff::{ChangeSet, ChangedFile, REPO_CONFIG_PATHS, change_set, is_repo_config_path};
