@@ -4,10 +4,28 @@
  * audited. A message never approves anything and never changes what an
  * employee may do. Same mirroring rules as `api.ts`.
  *
+ * A message to an employee who is working reaches the run in progress; to one
+ * who is not, it starts one reply (`ChatPage.deliveries` and `.replies` say
+ * what became of it).
+ *
  * Keep it fresh with the bus events `message_posted`, `message_updated` and
  * `messages_read` (query keys under `queryKeys.teamChat`).
  */
-import { call, type CompanyId, type DepartmentId, type EmployeeId, type IsoDateTime, type RunId, type TaskId, type Uuid } from "./api";
+import {
+  call,
+  type CompanyId,
+  type DepartmentId,
+  type EmployeeId,
+  type IsoDateTime,
+  type ModelRef,
+  type RiskLevel,
+  type RunId,
+  type RunSummary,
+  type TaskId,
+  type TaskStatus,
+  type Uuid,
+} from "./api";
+import type { WallCall } from "./api-run-wall";
 
 export type MessageId = Uuid;
 export type ChannelId = Uuid;
@@ -128,6 +146,76 @@ export interface ChatPage {
   has_more: boolean;
   last_read_message_id: MessageId | null;
   unread: number;
+  /** What became of the owner's messages on this page. Older messages may have none. */
+  deliveries: ChatDelivery[];
+  /** The replies they led to, oldest first, and any in progress. */
+  replies: ChatReply[];
+}
+
+/**
+ * aai-app `MessageDelivery`. `waiting` goes out by itself, `held` only when the
+ * owner presses Send (`chatApi.sendHeld`), `next_step` is handed over and read
+ * at the run's next step, `read` has been read.
+ */
+export type ChatDeliveryState = "waiting" | "held" | "next_step" | "read";
+
+/** aai-app `DeliveryView`. */
+export interface ChatDelivery {
+  message_id: MessageId;
+  state: ChatDeliveryState;
+  /** Why it waits or is held. */
+  reason: string | null;
+  task_id: TaskId | null;
+  /** The run that read it. */
+  run_id: RunId | null;
+  reply_id: string | null;
+}
+
+/** aai-app `ReplyState`, from the state of the run, never from its words. */
+export type ChatReplyState = "working" | "waiting" | "done" | "stopped";
+
+/** aai-app `ReplyView`. */
+export interface ChatReply {
+  id: string;
+  /** `cli`: through the employee's external agent program. */
+  path: "engine" | "cli";
+  state: ChatReplyState;
+  /** What it waits for, or why it stopped. */
+  reason: string | null;
+  /** The message with the answer. */
+  message_id: MessageId | null;
+  task_id: TaskId | null;
+  /** Details: `chatApi.run`. */
+  run_id: RunId | null;
+  model: ModelRef | null;
+  /** Model turns taken. */
+  steps: number;
+  tools: { tool: string; calls: number; not_succeeded: number }[];
+  started_at: IsoDateTime;
+  ended_at: IsoDateTime | null;
+}
+
+/** aai-app `ChatRunView`: what a run did, for the lines inside the chat. */
+export interface ChatRun {
+  run: RunSummary;
+  state: ChatReplyState;
+  reason: string | null;
+  /** Oldest first. */
+  calls: WallCall[];
+  /** Held for a person: decide with the approval commands, never by a message. */
+  approvals: { approval_id: string; tool: string; summary: string; risk: RiskLevel; since: IsoDateTime }[];
+  /** As handed in. Which steps are done is not recorded. */
+  plan: { approval_id: string; approved: boolean; summary: string; steps: string[] } | null;
+  completed: string[];
+  pending: string[];
+  delegated: {
+    task_id: TaskId;
+    title: string;
+    status: TaskStatus;
+    assignee_id: EmployeeId | null;
+    assignee_name: string | null;
+    executing: boolean;
+  }[];
 }
 
 /** At most one of `before` and `after`; neither gives the newest messages. */
@@ -150,4 +238,12 @@ export const chatApi = {
   post: (employeeId: EmployeeId, body: string) => call<ChatMessage>("team_chat_post", { employeeId, body }),
   /** Mark read up to and including `upto`; returns what is still unread. */
   markRead: (employeeId: EmployeeId, upto: MessageId) => call<number>("team_chat_mark_read", { employeeId, upto }),
+  /** Send what is on hold, on the owner's click only. Returns how many; fails with the reason while they may not go out. */
+  sendHeld: (employeeId: EmployeeId) => call<number>("team_chat_send_held", { employeeId }),
+  /** Stop the reply in progress; messages not read yet go on hold. */
+  stop: (employeeId: EmployeeId) => call<void>("team_chat_stop", { employeeId }),
+  run: (runId: RunId) => call<ChatRun>("team_chat_run", { runId }),
+  /** Whether a message starts an employee who is not working (on by default). */
+  wakes: () => call<boolean>("team_chat_wakes"),
+  setWakes: (on: boolean) => call<void>("team_chat_set_wakes", { on }),
 } as const;

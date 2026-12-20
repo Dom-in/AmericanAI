@@ -1,0 +1,547 @@
+//! What happened to each message the owner sent, and the replies it led to
+//! (migration 0084). The messages are in aai-comms.
+
+use aai_comms::{CommsError, Participant};
+use aai_core::id::{CompanyId, EmployeeId, MessageId, RunId, TaskId};
+use aai_core::{CoreError, CoreResult};
+use aai_runtime::{AgentStatus, ModelRef};
+use aai_storage::sqlx::{self, Row, SqlitePool, sqlite::SqliteRow};
+use aai_storage::{StorageError, parse_ts, ts};
+use chrono::{DateTime, Utc};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Delivery {
+    Waiting,
+    Held,
+    InRun,
+    Answering,
+    Delivered,
+}
+
+impl Delivery {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Held => "held",
+            Self::InRun => "in_run",
+            Self::Answering => "answering",
+            Self::Delivered => "delivered",
+        }
+    }
+}
+
+/// How a reply stands, or ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplyState {
+    Working,
+    /// Unfinished: `reason` says what it waits for.
+    Waiting,
+    Done,
+    /// Ended without finishing: `reason` says why.
+    Stopped,
+}
+
+impl ReplyState {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Working => "working",
+            Self::Waiting => "waiting",
+            Self::Done => "done",
+            Self::Stopped => "stopped",
+        }
+    }
+    pub(super) fn is_open(self) -> bool {
+        matches!(self, Self::Working | Self::Waiting)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplyPath {
+    /// A task run on AmericanAI's own engine.
+    Engine,
+    /// The employee's external agent program.
+    Cli,
+}
+
+/// A person's message not read yet.
+#[derive(Debug, Clone)]
+pub(super) struct Pending {
+    pub message_id: MessageId,
+    pub body: String,
+    /// The owner or another person: whose conversation it is in.
+    pub author: Participant,
+    pub sent_by: String,
+    /// How the employee is told who writes, when it is not the owner.
+    pub sender: Option<String>,
+    pub note_id: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct ReplyRow {
+    pub id: String,
+    pub employee_id: EmployeeId,
+    /// Whose conversation it answers.
+    pub with: Participant,
+    pub path: ReplyPath,
+    pub task_id: Option<TaskId>,
+    pub state: ReplyState,
+    pub reason: Option<String>,
+    pub message_id: Option<MessageId>,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: Option<DateTime<Utc>>,
+    /// The latest run of its task, as recorded.
+    pub run: Option<RunRow>,
+    pub task_cancelled: bool,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct RunRow {
+    pub id: RunId,
+    pub status: AgentStatus,
+    pub reason: Option<String>,
+    pub model: Option<ModelRef>,
+    pub steps: u32,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct DeliveryRow {
+    pub message_id: MessageId,
+    pub state: Delivery,
+    pub reason: Option<String>,
+    pub task_id: Option<TaskId>,
+    pub reply_id: Option<String>,
+    /// The run that read it, when one did.
+    pub read_by: Option<RunId>,
+}
+
+#[derive(Clone)]
+pub(super) struct ChatStore {
+    pool: SqlitePool,
+}
+
+type Res<T> = CoreResult<T>;
+
+fn db(e: sqlx::Error) -> CoreError {
+    StorageError::from(e).into()
+}
+
+fn id<T: std::str::FromStr>(what: &str, raw: &str) -> Res<T> {
+    raw.parse()
+        .map_err(|_| CoreError::Internal(format!("stored {what} {raw:?} is not valid")))
+}
+
+fn opt_id<T: std::str::FromStr>(r: &SqliteRow, col: &str) -> Res<Option<T>> {
+    r.get::<Option<String>, _>(col)
+        .map(|s| id(col, &s))
+        .transpose()
+}
+
+fn person(raw: &str) -> Res<Participant> {
+    Participant::from_key(raw).map_err(CommsError::into)
+}
+
+fn tag<T: DeserializeOwned>(raw: &str) -> Res<T> {
+    serde_json::from_value(serde_json::Value::String(raw.into()))
+        .map_err(|_| CoreError::Internal(format!("stored chat state {raw:?} is not known")))
+}
+
+const REPLY: &str = "SELECT p.*, r.id AS run_id, r.status AS run_status,
+        json_extract(r.state, '$.status_reason') AS run_reason,
+        json_extract(r.state, '$.current_model') AS run_model,
+        json_extract(r.state, '$.steps') AS run_steps,
+        COALESCE(t.status = 'cancelled', 0) AS task_cancelled
+     FROM chat_replies p
+     LEFT JOIN tasks t ON t.id = p.task_id
+     LEFT JOIN agent_runs r ON r.id =
+        (SELECT x.id FROM agent_runs x WHERE x.task_id = p.task_id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)";
+
+fn reply_from(r: &SqliteRow) -> Res<ReplyRow> {
+    let run = match opt_id::<RunId>(r, "run_id")? {
+        None => None,
+        Some(run) => Some(RunRow {
+            id: run,
+            status: tag(r.get("run_status"))?,
+            reason: r.get("run_reason"),
+            model: r
+                .get::<Option<String>, _>("run_model")
+                .map(|m| serde_json::from_str(&m))
+                .transpose()
+                .map_err(|e| CoreError::Internal(format!("stored run model: {e}")))?,
+            steps: r
+                .get::<Option<i64>, _>("run_steps")
+                .and_then(|n| u32::try_from(n).ok())
+                .unwrap_or(0),
+        }),
+    };
+    Ok(ReplyRow {
+        id: r.get("id"),
+        employee_id: id("employee id", r.get("employee_id"))?,
+        with: person(r.get("with_person"))?,
+        path: tag(r.get("path"))?,
+        task_id: opt_id(r, "task_id")?,
+        state: tag(r.get("state"))?,
+        reason: r.get("reason"),
+        message_id: opt_id(r, "message_id")?,
+        started_at: parse_ts(r.get("started_at"))?,
+        ended_at: r
+            .get::<Option<String>, _>("ended_at")
+            .map(|s| parse_ts(&s))
+            .transpose()?,
+        run,
+        task_cancelled: r.get("task_cancelled"),
+    })
+}
+
+/// `n` placeholders for an `IN (...)` list.
+fn marks(n: usize) -> String {
+    vec!["?"; n].join(",")
+}
+
+impl ChatStore {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+
+    // ---- deliveries ------------------------------------------------------
+
+    pub async fn add(
+        &self,
+        message: MessageId,
+        employee: EmployeeId,
+        company: CompanyId,
+        author: Participant,
+        sent_by: &str,
+        sender: Option<&str>,
+    ) -> Res<()> {
+        sqlx::query(
+            "INSERT INTO chat_deliveries (message_id, employee_id, company_id, author, sent_by, sender, state, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, 'waiting', ?)",
+        )
+        .bind(message.to_string())
+        .bind(employee.to_string())
+        .bind(company.to_string())
+        .bind(author.key())
+        .bind(sent_by)
+        .bind(sender)
+        .bind(ts(aai_core::now()))
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
+    /// Messages to `employee` in `state`, in the order they were sent.
+    pub async fn pending(&self, employee: EmployeeId, state: Delivery) -> Res<Vec<Pending>> {
+        let rows = sqlx::query(
+            "SELECT d.message_id, d.author, d.sent_by, d.sender, d.note_id, m.body
+             FROM chat_deliveries d JOIN comms_messages m ON m.id = d.message_id
+             WHERE d.employee_id = ? AND d.state = ? AND m.deleted_at IS NULL ORDER BY m.seq",
+        )
+        .bind(employee.to_string())
+        .bind(state.as_str())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
+        rows.iter().map(pending_from).collect()
+    }
+
+    /// Messages handed to `task` as notes that no run has read yet.
+    pub async fn unread_in(&self, task: TaskId) -> Res<Vec<Pending>> {
+        let rows = sqlx::query(
+            "SELECT d.message_id, d.author, d.sent_by, d.sender, d.note_id, m.body
+             FROM chat_deliveries d
+             JOIN comms_messages m ON m.id = d.message_id
+             JOIN owner_notes n ON n.id = d.note_id AND n.status = 'queued'
+             WHERE d.task_id = ? AND d.state = 'in_run' ORDER BY m.seq",
+        )
+        .bind(task.to_string())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
+        rows.iter().map(pending_from).collect()
+    }
+
+    /// Tasks holding messages no run has read yet.
+    pub async fn tasks_with_unread(&self) -> Res<Vec<TaskId>> {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT DISTINCT d.task_id FROM chat_deliveries d
+             JOIN owner_notes n ON n.id = d.note_id AND n.status = 'queued'
+             WHERE d.state = 'in_run' AND d.task_id IS NOT NULL",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
+        rows.iter().map(|(t,)| id("task id", t)).collect()
+    }
+
+    /// Employees with messages that go out by themselves.
+    pub async fn employees_waiting(&self) -> Res<Vec<EmployeeId>> {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT d.employee_id FROM chat_deliveries d
+             JOIN comms_messages m ON m.id = d.message_id AND m.deleted_at IS NULL
+             WHERE d.state = 'waiting' GROUP BY d.employee_id ORDER BY MIN(m.seq)",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
+        rows.iter().map(|(e,)| id("employee id", e)).collect()
+    }
+
+    /// Move messages to a state without a run (`waiting`, `held`), or keep
+    /// them there with a new reason.
+    pub async fn put_back(
+        &self,
+        messages: &[Pending],
+        state: Delivery,
+        reason: Option<&str>,
+    ) -> Res<()> {
+        for m in messages {
+            sqlx::query(
+                "UPDATE chat_deliveries SET state = ?, reason = ?, note_id = NULL, task_id = NULL,
+                        reply_id = NULL, updated_at = ? WHERE message_id = ?",
+            )
+            .bind(state.as_str())
+            .bind(reason)
+            .bind(ts(aai_core::now()))
+            .bind(m.message_id.to_string())
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
+        }
+        Ok(())
+    }
+
+    pub async fn in_run(
+        &self,
+        message: MessageId,
+        task: TaskId,
+        note: &str,
+        reply: Option<&str>,
+        reason: Option<&str>,
+    ) -> Res<()> {
+        sqlx::query(
+            "UPDATE chat_deliveries SET state = 'in_run', reason = ?, note_id = ?, task_id = ?,
+                    reply_id = ?, updated_at = ? WHERE message_id = ?",
+        )
+        .bind(reason)
+        .bind(note)
+        .bind(task.to_string())
+        .bind(reply)
+        .bind(ts(aai_core::now()))
+        .bind(message.to_string())
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
+    /// Every message that would go out by itself now waits for a person.
+    pub async fn hold_all(&self, reason: &str) -> Res<Vec<EmployeeId>> {
+        let employees = self.employees_waiting().await?;
+        sqlx::query(
+            "UPDATE chat_deliveries SET state = 'held', reason = ?, updated_at = ? WHERE state = 'waiting'",
+        )
+        .bind(reason)
+        .bind(ts(aai_core::now()))
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(employees)
+    }
+
+    /// What became of these messages. Messages sent before this existed, or
+    /// by anyone but the owner, have no row.
+    pub async fn deliveries(&self, messages: &[MessageId]) -> Res<Vec<DeliveryRow>> {
+        if messages.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Only `?` placeholders are formatted in; every value is bound.
+        let sql = format!(
+            "SELECT d.*, n.delivered_run_id FROM chat_deliveries d
+             LEFT JOIN owner_notes n ON n.id = d.note_id AND n.status = 'delivered'
+             WHERE d.message_id IN ({})",
+            marks(messages.len())
+        );
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
+        for m in messages {
+            q = q.bind(m.to_string());
+        }
+        let rows = q.fetch_all(&self.pool).await.map_err(db)?;
+        rows.iter()
+            .map(|r| {
+                Ok(DeliveryRow {
+                    message_id: id("message id", r.get("message_id"))?,
+                    state: tag(r.get("state"))?,
+                    reason: r.get("reason"),
+                    task_id: opt_id(r, "task_id")?,
+                    reply_id: r.get("reply_id"),
+                    read_by: opt_id(r, "delivered_run_id")?,
+                })
+            })
+            .collect()
+    }
+
+    // ---- replies ---------------------------------------------------------
+
+    pub async fn add_reply(
+        &self,
+        employee: EmployeeId,
+        company: CompanyId,
+        with: Participant,
+        path: ReplyPath,
+        task: Option<TaskId>,
+    ) -> Res<String> {
+        let reply = aai_core::id::EventId::new().to_string();
+        sqlx::query(
+            "INSERT INTO chat_replies (id, employee_id, company_id, with_person, path, task_id, state, started_at)
+             VALUES (?, ?, ?, ?, ?, ?, 'working', ?)",
+        )
+        .bind(&reply)
+        .bind(employee.to_string())
+        .bind(company.to_string())
+        .bind(with.key())
+        .bind(match path {
+            ReplyPath::Engine => "engine",
+            ReplyPath::Cli => "cli",
+        })
+        .bind(task.map(|t| t.to_string()))
+        .bind(ts(aai_core::now()))
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(reply)
+    }
+
+    /// A reply that never started: as if it had not been tried.
+    pub async fn drop_reply(&self, reply: &str) -> Res<()> {
+        sqlx::query("DELETE FROM chat_replies WHERE id = ?")
+            .bind(reply)
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
+        Ok(())
+    }
+
+    pub async fn set_reply(
+        &self,
+        reply: &str,
+        state: ReplyState,
+        reason: Option<&str>,
+        message: Option<MessageId>,
+    ) -> Res<()> {
+        let now = ts(aai_core::now());
+        sqlx::query(
+            "UPDATE chat_replies SET state = ?, reason = ?, message_id = COALESCE(?, message_id),
+                    ended_at = ? WHERE id = ?",
+        )
+        .bind(state.as_str())
+        .bind(reason)
+        .bind(message.map(|m| m.to_string()))
+        .bind((!state.is_open()).then_some(now))
+        .bind(reply)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
+    pub async fn reply_of_task(&self, task: TaskId) -> Res<Option<ReplyRow>> {
+        self.one_reply(format!("{REPLY} WHERE p.task_id = ?"), &[task.to_string()])
+            .await
+    }
+
+    /// The employee's newest reply to `with` that has not ended.
+    pub async fn open_reply(
+        &self,
+        employee: EmployeeId,
+        with: Participant,
+    ) -> Res<Option<ReplyRow>> {
+        self.one_reply(
+            format!(
+                "{REPLY} WHERE p.employee_id = ? AND p.with_person = ? AND p.state IN ('working', 'waiting')
+                 ORDER BY p.started_at DESC, p.id DESC LIMIT 1"
+            ),
+            &[employee.to_string(), with.key()],
+        )
+        .await
+    }
+
+    async fn one_reply(&self, sql: String, binds: &[String]) -> Res<Option<ReplyRow>> {
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
+        for b in binds {
+            q = q.bind(b);
+        }
+        let row = q.fetch_optional(&self.pool).await.map_err(db)?;
+        row.as_ref().map(reply_from).transpose()
+    }
+
+    /// The replies these messages led to or hold, and the employee's open ones.
+    pub async fn replies(
+        &self,
+        employee: EmployeeId,
+        with: Participant,
+        messages: &[MessageId],
+    ) -> Res<Vec<ReplyRow>> {
+        let m = marks(messages.len());
+        let sql = format!(
+            "{REPLY} WHERE p.employee_id = ? AND p.with_person = ? AND (p.state IN ('working', 'waiting') OR p.message_id IN ({m})
+                OR p.id IN (SELECT reply_id FROM chat_deliveries WHERE message_id IN ({m})))
+             ORDER BY p.started_at, p.id"
+        );
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(employee.to_string())
+            .bind(with.key());
+        for _ in 0..2 {
+            for id in messages {
+                q = q.bind(id.to_string());
+            }
+        }
+        let rows = q.fetch_all(&self.pool).await.map_err(db)?;
+        rows.iter().map(reply_from).collect()
+    }
+
+    /// Tool calls per run and tool: (run, tool, calls, not succeeded).
+    pub async fn tool_counts(&self, runs: &[RunId]) -> Res<Vec<(RunId, String, u32, u32)>> {
+        if runs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let sql = format!(
+            "SELECT run_id, tool, COUNT(*) AS calls,
+                    SUM(status IN ('failed', 'uncertain')) AS failed
+             FROM tool_executions WHERE run_id IN ({}) GROUP BY run_id, tool ORDER BY MIN(started_at)",
+            marks(runs.len())
+        );
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
+        for r in runs {
+            q = q.bind(r.to_string());
+        }
+        let rows = q.fetch_all(&self.pool).await.map_err(db)?;
+        let n = |v: i64| u32::try_from(v).unwrap_or(u32::MAX);
+        rows.iter()
+            .map(|r| {
+                Ok((
+                    id("run id", r.get("run_id"))?,
+                    r.get("tool"),
+                    n(r.get("calls")),
+                    n(r.get("failed")),
+                ))
+            })
+            .collect()
+    }
+}
+
+fn pending_from(r: &SqliteRow) -> Res<Pending> {
+    Ok(Pending {
+        message_id: id("message id", r.get("message_id"))?,
+        body: r.get("body"),
+        author: person(r.get("author"))?,
+        sent_by: r.get("sent_by"),
+        sender: r.get("sender"),
+        note_id: r.get("note_id"),
+    })
+}

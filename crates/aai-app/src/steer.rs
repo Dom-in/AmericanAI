@@ -134,6 +134,7 @@ impl AppCore {
                 run_id: run.as_ref().map(|r| r.id),
                 body: req.body,
                 sent_by: format!("user {}", person.user_id()),
+                sender: self.person_label(actor).await?,
                 channel: NoteChannel::Desk,
             })
             .await?;

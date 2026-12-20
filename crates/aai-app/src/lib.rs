@@ -157,6 +157,8 @@ pub struct AppCore {
     /// Messages between the owner and employees (the same service the
     /// employees' `message.*` tools post through; see `team_chat`).
     pub comms: CommsService,
+    /// Whose messages are being taken up right now (see `team_chat`).
+    pub(crate) chat: team_chat::ChatState,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
     /// checked here before they are applied. Its session authority is taken
     /// once by the desktop command layer; nothing that runs for an AI
@@ -702,6 +704,7 @@ impl AppCore {
             tools,
             notifications,
             comms,
+            chat: Default::default(),
             security,
             planner,
             integrity: Arc::default(),
@@ -827,6 +830,7 @@ impl AppCore {
             if halted > 0 {
                 tracing::warn!(halted, "emergency stop halted running chat turns");
             }
+            self.chat_hold_everything().await;
         }
         let (kind, msg) = if stop {
             (
