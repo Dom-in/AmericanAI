@@ -36,6 +36,8 @@ export default {
   cancelFailed: "Nie udało się anulować logowania w {app}",
   defaultNew: "Nowi pracownicy z tego korzystają",
   defaultHint: "U obecnych pracowników nic się nie zmieni.",
+  employeesNote: "Twoi pracownicy jeszcze nie korzystają z tego konta.",
+  employeesChoose: "Wybierz, kto może z niego korzystać",
   defaultFailed: "Nie udało się zmienić ustawienia dla nowych pracowników",
   apiTitle: "Użyj zamiast tego klucza API {vendor}",
   apiNote: "Opłata za użycie dla {vendor}, niezależnie od planu.",

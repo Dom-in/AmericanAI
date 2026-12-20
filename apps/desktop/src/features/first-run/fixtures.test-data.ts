@@ -1,5 +1,6 @@
 /** Records as the backend sends them, for the guided start's tests. */
 import type { LocalProbe, ProviderAccount, ProviderDescriptor } from "@/lib/api";
+import type { ChatGptPlanAccount } from "@/lib/api-chatgpt";
 import type { StartCost, StartModel } from "@/lib/api-simple-start";
 import type { VendorSignInView } from "@/lib/api-vendor-sign-in";
 import { modelOption, type StartOption } from "./flow";
@@ -31,6 +32,17 @@ export const signIn = (patch: Partial<VendorSignInView> = {}): VendorSignInView 
   has_api_key_page: true,
   default_for_new: false,
   employees_allowed: false,
+  ...patch,
+});
+
+export const plan = (account_id: string, patch: Partial<ChatGptPlanAccount> = {}): ChatGptPlanAccount => ({
+  account_id,
+  email: null,
+  active: true,
+  state: "ready",
+  background_use: false,
+  show_welcome: false,
+  connected_at: "2026-12-20T10:00:00Z",
   ...patch,
 });
 

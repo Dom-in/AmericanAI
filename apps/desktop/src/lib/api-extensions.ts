@@ -211,12 +211,16 @@ export type AssignScope = { kind: "global" } | { kind: "company" | "department" 
 
 export interface ExtensionGrant {
   tool: string;
-  kind: "mcp" | "skill";
+  /** `agent_apps`: the apps on this PC that work with the owner's own account. */
+  kind: "mcp" | "skill" | "agent_apps";
   label: string;
   known: boolean;
   company_allows: boolean;
   employee_has: boolean | null;
 }
+
+/** aai-extagent `PERM_EXTERNAL_AGENT`: working through an app on this PC with the owner's account. */
+export const AGENT_APPS = "external_agent.run";
 
 export const extensionsApi = {
   mcpServers: () => call<McpServerView[]>("mcp_servers"),

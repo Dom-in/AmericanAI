@@ -90,6 +90,8 @@ export default {
   "area.settings.description": "Apparence, emplacement des données et informations sur cette installation.",
   "area.backups.label": "Sauvegardes",
   "area.backups.description": "Sauvegardez vos données maintenant, copiez les sauvegardes ailleurs et restaurez-en une, avec d'abord une copie de sécurité.",
+  "area.files.label": "Fichiers",
+  "area.files.description": "Tout ce que vos employés ont créé ou modifié, du plus récent au plus ancien.",
   "area.undo.label": "Annuler des modifications",
   "area.undo.description": "Les fichiers modifiés par chaque exécution, et la remise d'un fichier ou d'une exécution entière dans son état d'avant, avec confirmation.",
   "area.budgets.label": "Limites de dépenses",

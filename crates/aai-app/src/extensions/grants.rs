@@ -1,10 +1,11 @@
-//! Granting MCP servers and skills: the company must allow the grant
+//! Granting MCP servers, skills and the agent apps on this PC: the company must allow the grant
 //! (`allowed_tools`) and the employee must hold it (`tool_permissions`).
 //! Either one alone gives nothing.
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
+use aai_extagent::PERM_EXTERNAL_AGENT;
 use aai_org::CompanyPatch;
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
 use serde::Serialize;
@@ -15,11 +16,13 @@ use serde_json::json;
 pub enum ExtensionKind {
     Mcp,
     Skill,
+    /// The agent apps on this PC, signed in with the owner's own account.
+    AgentApps,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExtensionGrant {
-    /// `mcp.<slug>` or `skill.<package>/<name>`.
+    /// `mcp.<slug>`, `skill.<package>/<name>` or `external_agent.run`.
     pub tool: String,
     pub kind: ExtensionKind,
     pub label: String,
@@ -31,7 +34,9 @@ pub struct ExtensionGrant {
 }
 
 fn kind_of(tool: &str) -> Option<ExtensionKind> {
-    if tool.starts_with("mcp.") && tool.len() > 4 {
+    if tool == PERM_EXTERNAL_AGENT {
+        Some(ExtensionKind::AgentApps)
+    } else if tool.starts_with("mcp.") && tool.len() > 4 {
         Some(ExtensionKind::Mcp)
     } else if tool.starts_with("skill.") && tool.len() > 6 {
         Some(ExtensionKind::Skill)
@@ -41,7 +46,7 @@ fn kind_of(tool: &str) -> Option<ExtensionKind> {
 }
 
 impl AppCore {
-    /// Every MCP server and installed skill, and whether the company allows
+    /// The agent apps, every MCP server and installed skill, and whether the company allows
     /// it and (with `employee`) whether the employee holds it.
     pub async fn extension_grants(
         &self,
@@ -78,6 +83,11 @@ impl AppCore {
                 tool,
             });
         };
+        push(
+            PERM_EXTERNAL_AGENT.to_string(),
+            "Agent apps on this PC".to_string(),
+            true,
+        );
         for (tool, label) in known {
             push(tool, label, true);
         }
@@ -102,7 +112,7 @@ impl AppCore {
         let tool = tool.trim();
         if kind_of(tool).is_none() {
             return Err(CoreError::Invalid(
-                "only mcp.<server> and skill.<package>/<name> grants are changed here".into(),
+                "only mcp.<server>, skill.<package>/<name> and external_agent.run grants are changed here".into(),
             ));
         }
         if granted {
@@ -115,6 +125,11 @@ impl AppCore {
             }
         }
         let (action, resource) = match employee {
+            // Employees would work through the owner's own signed-in account,
+            // so this is the owner's decision, as in the company's settings.
+            None if granted && kind_of(tool) == Some(ExtensionKind::AgentApps) => {
+                (Action::PolicyChange, Resource::Policy)
+            }
             None => (Action::CompanyUpdate, Resource::Company(company)),
             Some(e) => (
                 if granted {
@@ -133,14 +148,14 @@ impl AppCore {
                 actor,
                 action,
                 &resource,
-                json!({ "grant": tool, "granted": granted }),
+                json!({ "grant": tool, "granted": granted, "company_id": company }),
             )
             .await?;
         let r = self.apply_grant(company, employee, tool, granted).await;
         if let Err(e) = &r {
             let entry = AuditEntry::new(actor, action, &resource, AuditOutcome::Failed)
                 .with_reason(e.to_string())
-                .with_details(json!({ "grant": tool }));
+                .with_details(json!({ "grant": tool, "company_id": company }));
             if let Err(audit) = self.security.audit().record(entry).await {
                 tracing::error!(error = %audit, "could not record that a grant change was not applied");
             }
@@ -199,6 +214,8 @@ mod tests {
     fn only_extension_grants_are_handled_here() {
         assert_eq!(kind_of("mcp.github"), Some(ExtensionKind::Mcp));
         assert_eq!(kind_of("skill.builtin/writing"), Some(ExtensionKind::Skill));
+        assert_eq!(kind_of(PERM_EXTERNAL_AGENT), Some(ExtensionKind::AgentApps));
+        assert_eq!(kind_of("external_agent.other"), None);
         assert_eq!(kind_of("shell"), None);
         assert_eq!(kind_of("mcp."), None);
     }

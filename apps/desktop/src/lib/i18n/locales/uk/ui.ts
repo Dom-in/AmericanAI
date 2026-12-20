@@ -11,7 +11,6 @@ export default {
   mock: "Тестовий",
   local: "Локальний",
   cloudApi: "Хмарний API",
-  capLegend: "Легенда можливостей",
   yes: "Так",
   no: "Ні",
   unknownCap: "Невідомо",

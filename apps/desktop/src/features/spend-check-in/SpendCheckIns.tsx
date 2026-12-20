@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { failText, LoadProblem } from "@/components/LoadProblem";
 import { Button, Panel } from "@/components/ui";
@@ -9,6 +9,11 @@ import { plural, t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import "./spend-check-in.css";
 
+const waitingQuery = (companyId: string) => ({ queryKey: [...BUDGET_KEY, "check-ins", companyId], queryFn: () => spendCheckInApi.waiting(companyId) });
+
+/** Every question waiting in these companies, for a screen that counts or must not say the same twice. */
+export const useSpendCheckIns = (companyIds: readonly string[]): SpendCheckIn[] => useQueries({ queries: companyIds.map(waitingQuery) }).flatMap((q) => q.data ?? []);
+
 /**
  * Tasks that passed the owner's amount and wait for an answer. Renders nothing when no
  * task waits, so it can sit on any screen. Pass `taskId` to show only that task's question
@@ -16,7 +21,7 @@ import "./spend-check-in.css";
  */
 export function SpendCheckIns({ companyId, taskId }: { companyId: string; taskId?: string }) {
   const client = useQueryClient();
-  const waiting = useQuery({ queryKey: [...BUDGET_KEY, "check-ins", companyId], queryFn: () => spendCheckInApi.waiting(companyId) });
+  const waiting = useQuery(waitingQuery(companyId));
   const answer = useMutation({
     mutationFn: ({ task, choice }: { task: string; choice: CheckInAnswer }) => spendCheckInApi.answer(task, choice),
     onSuccess: (reply, { choice }) => {
