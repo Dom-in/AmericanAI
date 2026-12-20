@@ -95,7 +95,7 @@ a:focus-visible,
    Navigation, menus and tab lists are not running text: their links are
    styled as controls, so list items inside them are left out. */
 p a:not(.btn),
-li a:not(.btn):not(.list-row-main):not(nav a, [role="menu"] a, [role="tablist"] a),
+li a:not(.btn):not(.list-row-main):not(.card-link):not(nav a, [role="menu"] a, [role="tablist"] a),
 dd a:not(.btn),
 .prose a,
 .md a,

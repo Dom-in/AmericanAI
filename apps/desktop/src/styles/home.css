@@ -1,0 +1,120 @@
+/* ---- Home ------------------------------------------------------------------- */
+/* What needs you, who is working now, the figures, then recent activity. */
+
+.home-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-lg);
+  color: var(--text-muted);
+}
+.home-clear > svg {
+  color: var(--ok);
+}
+.home-quiet {
+  border-style: dashed;
+}
+
+.home-needs {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.home-need-kind {
+  flex: none;
+  min-width: 72px;
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+}
+
+/* One compact card per running employee. */
+.home-working {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-run {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  color: var(--text);
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .home-run:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-raised);
+    text-decoration: none;
+  }
+}
+.home-run-who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.home-run-task {
+  font-weight: var(--w-strong);
+}
+.home-run-meta {
+  color: var(--text-faint);
+  font-size: var(--t-12);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accounts and models as one line under the figures. */
+.home-gateway {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+.home-gateway > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.home-gateway.is-trouble > svg {
+  color: var(--warn);
+}
+
+.home-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--s5);
+  align-items: start;
+}
+.home-side {
+  display: grid;
+  gap: var(--s5);
+  min-width: 0;
+}
+.home-panel-empty {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  color: var(--text-muted);
+}
+@media (max-width: 1100px) {
+  .home-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

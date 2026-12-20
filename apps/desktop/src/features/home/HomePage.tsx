@@ -1,29 +1,52 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Activity, KeyRound, MessageSquarePlus, Plus, RefreshCw, Sparkles } from "lucide-react";
+/**
+ * Home: what needs you, who is working now, a few figures that open their
+ * lists, then recent activity. Gateway health (accounts and models) is one line.
+ * Every figure comes from recorded data; nothing is estimated to fill space.
+ */
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Activity, Building2, CheckCircle2, CircleDollarSign, KeyRound, MessageSquarePlus, Plus, RefreshCw, ShieldCheck, Sparkles, TriangleAlert, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useAppActions } from "@/app/actions";
-import { ActivityLine, HealthDetail, HealthStatusMark } from "@/components/domain";
-import { Button, EmptyState, ErrorState, Metric, Page, Panel, Skeleton } from "@/components/ui";
-import { formatCompact, formatInt, formatRelative, formatUsd } from "@/lib/format";
+import { ActivityLine } from "@/components/domain";
+import { List, ListRow } from "@/components/ListRow";
+import { AgentStatusMark } from "@/components/work";
+import { Button, EmptyState, ErrorState, Page, Panel, Section, Skeleton, StatTile, type Tone } from "@/components/ui";
+import { api } from "@/lib/api";
+import { queryKeys } from "@/lib/events";
+import { formatInt, formatRelative, formatUsd } from "@/lib/format";
 import { isSelectable } from "@/lib/models";
-import { useAccounts, useActivity, useCatalog, useConversations, useModels, useUsageSummary } from "@/lib/queries";
+import { useAccounts, useActivity, useBriefing, useConversations, useModels, useTasksDoneSince, useUsageSummary } from "@/lib/queries";
 import { rangeStart } from "@/lib/ranges";
+import { NEED_LABEL, needsYou, startOfToday, type NeedKind } from "@/lib/today";
+import { toast } from "@/lib/toast";
 import { GuideLink, HomeGuideCard } from "@/features/onboarding/GuideEntry";
-import { TodayPanel } from "./TodayPanel";
 import { formatDate, t } from "@/lib/i18n";
+
+const NEED_TONE: Record<NeedKind, Exclude<Tone, "neutral">> = {
+  approval: "warn",
+  review: "accent",
+  error: "danger",
+  blocked: "warn",
+  failed: "danger",
+  waiting: "accent",
+  interrupted: "warn",
+};
 
 export function HomePage() {
   const client = useQueryClient();
   const actions = useAppActions();
   const accounts = useAccounts();
   const models = useModels();
-  const catalog = useCatalog();
-  const conversations = useConversations();
+  const briefing = useBriefing();
   const since = useMemo(() => rangeStart(1), []);
   const usage = useUsageSummary(since);
-  const activity = useActivity([], 14);
   const [busy, setBusy] = useState<"mock" | "discover" | null>(null);
+  const dismiss = useMutation({
+    mutationFn: (taskId: string) => api.workDismissError(taskId),
+    onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.work }),
+    onError: (e) => toast("error", t("home.dismissFailed"), e.message),
+  });
 
   const run = (kind: "mock" | "discover", action: () => Promise<void>) => async () => {
     setBusy(kind);
@@ -39,200 +62,266 @@ export function HomePage() {
   const enabled = list.filter((a) => a.enabled);
   const healthy = enabled.filter((a) => a.health.status === "healthy").length;
   const trouble = enabled.filter((a) => a.health.status === "degraded" || a.health.status === "unavailable").length;
-  const untested = enabled.filter((a) => a.health.status === "unknown").length;
   const usable = (models.data ?? []).filter(isSelectable);
-  const mockCount = usable.filter((m) => m.provider === "mock").length;
-  const localCount = usable.filter((m) => m.local).length - mockCount;
-  const cloudCount = usable.length - localCount - mockCount;
-  const events = activity.data?.pages.flatMap((p) => p.events) ?? [];
-  const providerName = (kind: string) => catalog.data?.find((d) => d.kind === kind)?.name ?? kind;
-  const u = usage.data;
   const noAccounts = accounts.data !== undefined && list.length === 0;
+  const b = briefing.data;
+  const needs = b ? needsYou(b) : [];
+  const u = usage.data;
 
   return (
-    <div className="with-today">
-      <Page
-        title={t("home.title")}
-        description={today}
-        actions={
-          <>
-            <Button icon={RefreshCw} onClick={run("discover", actions.discoverAll)} busy={busy === "discover"} disabled={enabled.length === 0}>
-              {t("home.discoverModels")}
-            </Button>
-            <Button variant="primary" icon={MessageSquarePlus} onClick={() => void actions.newConversation()}>
-              {t("app.newConversation")}
-            </Button>
-          </>
-        }
-      >
-        {accounts.error && <ErrorState error={accounts.error} title={t("home.accountsLoadFailed")} onRetry={() => void accounts.refetch()} />}
-        <HomeGuideCard />
+    <Page
+      title={t("home.title")}
+      description={today}
+      actions={
+        <Button variant="primary" icon={MessageSquarePlus} onClick={() => void actions.newConversation()}>
+          {t("app.newConversation")}
+        </Button>
+      }
+    >
+      <HomeGuideCard />
 
-        {noAccounts && (
-          <Panel>
-            <EmptyState
-              icon={KeyRound}
-              title={t("home.connectFirst")}
-              actions={
-                <>
-                  <Button variant="primary" icon={Plus} onClick={actions.openAddAccount}>
-                    {t("home.addAccount")}
-                  </Button>
-                  <Button onClick={run("mock", actions.addMockAccount)} busy={busy === "mock"}>
-                    {t("home.useMock")}
-                  </Button>
-                  <GuideLink />
-                </>
-              }
-            >
-              <p>{t("home.connectBody1")}</p>
-              <p>{t("home.connectBody2")}</p>
-            </EmptyState>
-          </Panel>
-        )}
-
-        <div className="metric-strip" aria-label={t("home.atAGlance")}>
-          <Metric
-            label={t("home.accounts")}
-            value={accounts.data ? formatInt(enabled.length) : "…"}
-            note={
-              accounts.data
-                ? enabled.length === 0
-                  ? t("home.noneEnabled")
-                  : [healthy > 0 && t("home.nHealthy", { count: healthy }), trouble > 0 && t("app.needAttention", { count: trouble }), untested > 0 && t("home.nNotTested", { count: untested })].filter(Boolean).join(" · ")
-                : undefined
-            }
-            tone={trouble > 0 ? "warn" : undefined}
-          />
-          <Metric label={t("home.modelsAvailable")} value={models.data ? formatInt(usable.length) : "…"} note={models.data ? (usable.length === 0 ? t("home.runDiscovery") : [cloudCount > 0 && t("home.nCloud", { count: cloudCount }), localCount > 0 && t("home.nLocal", { count: localCount }), mockCount > 0 && t("home.nMock", { count: mockCount })].filter(Boolean).join(" · ")) : undefined} />
-          <Metric label={t("home.requestsToday")} value={u ? formatInt(u.requests) : "…"} note={u ? (u.failures > 0 ? t("home.nFailures", { count: u.failures }) : u.requests > 0 ? t("home.noFailures") : t("home.noneYet")) : undefined} tone={u && u.failures > 0 ? "danger" : undefined} />
-          <Metric label={t("home.tokensToday")} value={u ? formatCompact(u.input_tokens + u.output_tokens) : "…"} note={u ? t("home.tokensInOut", { input: formatCompact(u.input_tokens), output: formatCompact(u.output_tokens) }) : undefined} />
-          <Metric
-            label={t("home.knownCostToday")}
-            value={u ? formatUsd(u.known_cost_usd) : "…"}
-            note={
-              u ? (
-                u.requests_with_unknown_cost > 0 ? (
-                  <span className="tone-warn">
-                    {t("home.plusUnknownCost", { count: u.requests_with_unknown_cost })}
-                  </span>
-                ) : u.requests > 0 ? (
-                  t("home.everyRequestPriced")
-                ) : (
-                  t("home.noRequestsYet")
-                )
-              ) : undefined
-            }
-          />
-        </div>
-        {usage.error && <ErrorState error={usage.error} title={t("home.usageLoadFailed")} onRetry={() => void usage.refetch()} />}
-
-        <div className="home-grid">
-          <Panel
-            title={t("home.accounts")}
-            flush
+      {noAccounts && (
+        <Panel>
+          <EmptyState
+            icon={KeyRound}
+            title={t("home.connectFirst")}
             actions={
-              <Link to="/accounts" className="link-btn">
-                {t("home.manage")}
+              <>
+                <Button variant="primary" icon={Plus} onClick={actions.openAddAccount}>
+                  {t("home.addAccount")}
+                </Button>
+                <Button onClick={run("mock", actions.addMockAccount)} busy={busy === "mock"}>
+                  {t("home.useMock")}
+                </Button>
+                <GuideLink />
+              </>
+            }
+          >
+            <p>{t("home.connectBody1")}</p>
+            <p>{t("home.connectBody2")}</p>
+          </EmptyState>
+        </Panel>
+      )}
+
+      {briefing.error ? (
+        <ErrorState error={briefing.error} title={t("home.todayLoadFailed")} onRetry={() => void briefing.refetch()} />
+      ) : !b ? (
+        <Skeleton lines={4} />
+      ) : b.companies.length === 0 ? (
+        <Panel>
+          <EmptyState
+            icon={Building2}
+            title={t("home.noCompanyTitle")}
+            actions={
+              <Link to="/companies/new" className="btn btn-primary">
+                {t("ui.createCompany")}
               </Link>
             }
           >
-            {accounts.isPending ? (
-              <Skeleton />
-            ) : list.length === 0 ? (
-              <EmptyState compact title={t("home.noAccounts")}>
-                <p>{t("home.noAccountsBody")}</p>
-              </EmptyState>
+            <p>{t("home.noCompanyBody")}</p>
+          </EmptyState>
+        </Panel>
+      ) : (
+        <>
+          <Section title={t("home.needsYou")} count={needs.length}>
+            {needs.length === 0 ? (
+              <p className="home-clear">
+                <CheckCircle2 size={16} aria-hidden /> {t("home.nothingWaiting")}
+              </p>
             ) : (
-              <table aria-label={t("home.accounts")} className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t("home.account")}</th>
-                    <th scope="col">{t("home.health")}</th>
-                    <th scope="col">{t("home.detail")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((a) => (
-                    <tr key={a.id} className={a.enabled ? undefined : "is-dim"}>
-                      <td>
-                        <div className="cell-stack">
-                          <span className="truncate">{a.display_name}</span>
-                          <small>{providerName(a.provider)}</small>
-                        </div>
-                      </td>
-                      <td>
-                        <HealthStatusMark account={a} />
-                      </td>
-                      <td>
-                        <HealthDetail health={a.health} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </Panel>
-
-          <Panel
-            title={t("home.recentActivity")}
-            flush
-            actions={
-              <Link to="/activity" className="link-btn">
-                {t("home.fullLog")}
-              </Link>
-            }
-          >
-            {activity.isPending ? (
-              <Skeleton />
-            ) : activity.error ? (
-              <ErrorState compact error={activity.error} onRetry={() => void client.invalidateQueries({ queryKey: ["activity"] })} />
-            ) : events.length === 0 ? (
-              <EmptyState compact icon={Activity} title={t("home.nothingYet")}>
-                <p>{t("home.nothingYetBody")}</p>
-              </EmptyState>
-            ) : (
-              <ul className="activity-list">
-                {events.map((e) => (
-                  <ActivityLine key={e.id} event={e} />
+              <List label={t("home.needsYou")} className="home-needs">
+                {needs.map((n) => (
+                  <ListRow
+                    key={n.key}
+                    to={n.to}
+                    tone={NEED_TONE[n.kind]}
+                    leading={<span className={`home-need-kind tone-${NEED_TONE[n.kind]}`}>{NEED_LABEL[n.kind]}</span>}
+                    title={n.title}
+                    meta={n.detail ?? undefined}
+                    actions={
+                      n.dismissTask ? (
+                        <Button size="sm" variant="ghost" onClick={() => dismiss.mutate(n.dismissTask as string)}>
+                          {t("ui.dismiss")}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
                 ))}
-              </ul>
+              </List>
             )}
-          </Panel>
+          </Section>
 
-          <Panel
-            title={t("home.recentConversations")}
-            flush
-            actions={
-              <Link to="/workspace" className="link-btn">
-                {t("home.openWorkspace")}
-              </Link>
-            }
-          >
-            {conversations.isPending ? (
-              <Skeleton lines={2} />
-            ) : (conversations.data ?? []).length === 0 ? (
-              <EmptyState compact icon={Sparkles} title={t("home.noConversations")}>
-                <p>{t("home.noConversationsBody")}</p>
-              </EmptyState>
+          <Section title={t("home.workingNow")} count={b.working.length}>
+            {b.working.length === 0 ? (
+              <p className="home-clear home-quiet">
+                {t("home.nobodyWorking")} <Link to="/tasks">{t("home.startFromTasks")}</Link>
+              </p>
             ) : (
-              <ul className="link-list">
-                {(conversations.data ?? []).slice(0, 6).map((c) => (
-                  <li key={c.id}>
-                    <Link to={`/workspace/${c.id}`} className="link-row">
-                      <span className="truncate">{c.title}</span>
-                      <span className="faint num">
-                        {t("home.nMessages", { count: c.message_count })} · {formatRelative(c.updated_at)}
+              <ul className="home-working">
+                {b.working.map((r) => (
+                  <li key={r.id}>
+                    <Link to={`/agents/${r.id}`} className="home-run card-link">
+                      <span className="home-run-who">
+                        <span className="truncate">{r.employee_name}</span>
+                        <AgentStatusMark status={r.status} />
+                      </span>
+                      <span className="home-run-task truncate">{r.task_title ?? t("ui.noTask")}</span>
+                      <span className="home-run-meta truncate">
+                        {[r.current_model?.model_id, t("home.nSteps", { count: r.steps }), formatRelative(r.updated_at)].filter(Boolean).join(" · ")}
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
-          </Panel>
+          </Section>
+        </>
+      )}
+
+      <div className="stat-grid" aria-label={t("home.atAGlance")}>
+        <StatTile label={t("home.approvalsWaiting")} icon={ShieldCheck} to="/reviews" value={b ? formatInt(b.pending_approvals.length) : "…"} tone={b && b.pending_approvals.length > 0 ? "warn" : undefined} note={b ? t("home.workToCheck", { count: b.reviewing_tasks.length }) : undefined} />
+        <StatTile label={t("home.blockedTasks")} icon={TriangleAlert} to="/tasks" value={b ? formatInt(b.blocked_tasks.length) : "…"} tone={b && b.blocked_tasks.length > 0 ? "warn" : undefined} note={b && b.failed_tasks.length > 0 ? t("home.nFailedTasks", { count: b.failed_tasks.length }) : undefined} />
+        <StatTile label={t("home.requestsToday")} icon={Zap} to="/analytics" value={u ? formatInt(u.requests) : "…"} tone={u && u.failures > 0 ? "danger" : undefined} note={u ? (u.failures > 0 ? t("home.nFailures", { count: u.failures }) : u.requests > 0 ? t("home.noFailures") : t("home.noneYet")) : undefined} />
+        <StatTile
+          label={t("home.knownCostToday")}
+          icon={CircleDollarSign}
+          to="/analytics"
+          value={u ? formatUsd(u.known_cost_usd) : "…"}
+          note={u ? (u.requests_with_unknown_cost > 0 ? <span className="tone-warn">{t("home.plusUnknownCost", { count: u.requests_with_unknown_cost })}</span> : u.requests > 0 ? t("home.everyRequestPriced") : t("home.noRequestsYet")) : undefined}
+        />
+      </div>
+      {usage.error && <ErrorState compact error={usage.error} title={t("home.usageLoadFailed")} onRetry={() => void usage.refetch()} />}
+
+      <GatewayLine
+        loading={!accounts.data || !models.data}
+        error={accounts.error}
+        onRetry={() => void accounts.refetch()}
+        enabled={enabled.length}
+        healthy={healthy}
+        trouble={trouble}
+        models={usable.length}
+        discovering={busy === "discover"}
+        onDiscover={run("discover", actions.discoverAll)}
+      />
+
+      <div className="home-lower">
+        <RecentActivity />
+        <div className="home-side">
+          <DoneToday />
+          <RecentConversations />
         </div>
-      </Page>
-      <TodayPanel />
+      </div>
+    </Page>
+  );
+}
+
+/** Accounts and models in one sentence, with the two actions that fix "nothing works". */
+function GatewayLine({ loading, error, onRetry, enabled, healthy, trouble, models, discovering, onDiscover }: { loading: boolean; error: Error | null; onRetry: () => void; enabled: number; healthy: number; trouble: number; models: number; discovering: boolean; onDiscover: () => void }) {
+  if (error) return <ErrorState compact error={error} title={t("home.accountsLoadFailed")} onRetry={onRetry} />;
+  return (
+    <div className={`home-gateway${trouble > 0 ? " is-trouble" : ""}`}>
+      <KeyRound size={14} aria-hidden />
+      <p>
+        {loading
+          ? "…"
+          : [
+              t("home.gatewayAccounts", { count: enabled }),
+              healthy > 0 && t("home.nHealthy", { count: healthy }),
+              trouble > 0 && t("app.needAttention", { count: trouble }),
+              t("home.gatewayModels", { count: models }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+      </p>
+      <Button size="sm" variant="ghost" icon={RefreshCw} onClick={onDiscover} busy={discovering} disabled={enabled === 0}>
+        {t("home.discoverModels")}
+      </Button>
+      <Link to="/resources" className="link-btn">
+        {t("home.manage")}
+      </Link>
     </div>
+  );
+}
+
+function RecentActivity() {
+  const client = useQueryClient();
+  const activity = useActivity([], 12);
+  const events = activity.data?.pages.flatMap((p) => p.events) ?? [];
+  return (
+    <Panel
+      title={t("home.recentActivity")}
+      flush
+      actions={
+        <Link to="/activity" className="link-btn">
+          {t("home.fullLog")}
+        </Link>
+      }
+    >
+      {activity.isPending ? (
+        <Skeleton />
+      ) : activity.error ? (
+        <ErrorState compact error={activity.error} onRetry={() => void client.invalidateQueries({ queryKey: ["activity"] })} />
+      ) : events.length === 0 ? (
+        <EmptyState compact icon={Activity} title={t("home.nothingYet")}>
+          <p>{t("home.nothingYetBody")}</p>
+        </EmptyState>
+      ) : (
+        <ul className="activity-list">
+          {events.map((e) => (
+            <ActivityLine key={e.id} event={e} />
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function DoneToday() {
+  const done = useTasksDoneSince(startOfToday());
+  return (
+    <Panel title={t("home.doneToday")} flush>
+      {done.error ? (
+        <ErrorState compact error={done.error} title={t("home.doneLoadFailed")} onRetry={() => void done.refetch()} />
+      ) : !done.data ? (
+        <Skeleton lines={2} />
+      ) : done.data.length === 0 ? (
+        <p className="home-panel-empty">{t("home.noneDoneToday")}</p>
+      ) : (
+        <List label={t("home.doneToday")}>
+          {done.data.slice(0, 6).map((task) => (
+            <ListRow key={task.id} to={`/tasks/${task.id}`} title={task.title} meta={[task.assignee_name, task.company_name, formatRelative(task.updated_at)].filter(Boolean).join(" · ")} />
+          ))}
+        </List>
+      )}
+    </Panel>
+  );
+}
+
+function RecentConversations() {
+  const conversations = useConversations();
+  return (
+    <Panel
+      title={t("home.recentConversations")}
+      flush
+      actions={
+        <Link to="/workspace" className="link-btn">
+          {t("home.openWorkspace")}
+        </Link>
+      }
+    >
+      {conversations.isPending ? (
+        <Skeleton lines={2} />
+      ) : (conversations.data ?? []).length === 0 ? (
+        <EmptyState compact icon={Sparkles} title={t("home.noConversations")}>
+          <p>{t("home.noConversationsBody")}</p>
+        </EmptyState>
+      ) : (
+        <List label={t("home.recentConversations")}>
+          {(conversations.data ?? []).slice(0, 5).map((c) => (
+            <ListRow key={c.id} to={`/workspace/${c.id}`} title={c.title} trailing={<span className="faint num">{formatRelative(c.updated_at)}</span>} />
+          ))}
+        </List>
+      )}
+    </Panel>
   );
 }
