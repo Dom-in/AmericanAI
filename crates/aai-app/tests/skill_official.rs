@@ -76,7 +76,7 @@ async fn world() -> World {
         .await
         .unwrap();
     let (session, _) = authority
-        .login(boot.owner.id, &Secret::new(password))
+        .login(boot.owner.id, &Secret::new(password.into()))
         .await
         .unwrap();
     let company = core
@@ -345,7 +345,7 @@ async fn an_admin_of_one_company_sees_and_changes_only_that_company() {
         .unwrap();
     let (session, _) = w
         .authority
-        .login(max.id, &Secret::new(password))
+        .login(max.id, &Secret::new(password.into()))
         .await
         .unwrap();
     let max = session.actor();
