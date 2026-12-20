@@ -4,7 +4,12 @@ The owner's digest: what needs attention, "waiting on you" badges, and a
 summary of the day for the Home "Today" panel. No model is involved, nothing
 is written, and every number comes from a recorded row.
 
-Status: built and tested, not wired. No desktop command calls it yet.
+Status: wired. The desktop commands `digest_needs_attention`, `digest_badges`
+and `digest_today` call it (`apps/desktop/src-tauri/src/commands/digest.rs`),
+and `aai_app::desktop_notify` reads `needs_attention` every 30 s to raise
+toasts, the focus-mode digest and the reminders about decisions that have
+waited long (`AttentionItem::since`). The wiring notes below are the original
+plan.
 
 ## What it answers
 

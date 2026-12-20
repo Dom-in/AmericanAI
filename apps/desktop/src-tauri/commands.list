@@ -453,6 +453,8 @@ run_report
 notify_prefs_get
 notify_prefs_set
 notify_focus
+notify_digest_status
+notify_digest_now
 # ownerlink
 ownerlink_status
 ownerlink_setup

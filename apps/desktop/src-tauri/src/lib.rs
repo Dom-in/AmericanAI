@@ -603,6 +603,8 @@ pub fn run() {
             commands::notify::notify_prefs_get,
             commands::notify::notify_prefs_set,
             commands::notify::notify_focus,
+            commands::notify::notify_digest_status,
+            commands::notify::notify_digest_now,
             commands::ownerlink::ownerlink_status,
             commands::ownerlink::ownerlink_setup,
             commands::ownerlink::ownerlink_pair,
