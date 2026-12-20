@@ -118,7 +118,7 @@ function GoalItem({ row, projects, tasks, onEdit, onLink }: { row: GoalRow; proj
         <ul className="goal-links">
           {links.map((l) => (
             <li key={`${l.target.kind}-${l.target.id}`}>
-              <Link to={l.to} className="truncate">
+              <Link to={l.to} className="strong-link truncate">
                 {l.name}
               </Link>
               <IconButton icon={X} size={12} label={t("goals.unlink", { name: l.name })} disabled={unlink.isPending} onClick={() => unlink.mutate(l.target)} />
