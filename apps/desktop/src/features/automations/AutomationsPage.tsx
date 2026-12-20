@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
+import { CalendarClock, History, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Segmented, Skeleton, Switch } from "@/components/ui";
@@ -14,6 +14,7 @@ import { HeldRuns } from "./HeldRuns";
 import { RunHistory } from "./RunHistory";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 import { HookDialog } from "./HookDialog";
+import { PlainScheduleDialog } from "./PlainScheduleDialog";
 import { TemplateDialog } from "./TemplateDialog";
 
 export function AutomationsPage() {
@@ -21,6 +22,7 @@ export function AutomationsPage() {
   const stop = useEmergencyStop();
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [describing, setDescribing] = useState(false);
   const [hooking, setHooking] = useState(false);
   const [history, setHistory] = useState<AutomationView | null>(null);
   const [tab, setTab] = useState<"list" | "calendar">("list");
@@ -38,8 +40,11 @@ export function AutomationsPage() {
           <Button icon={Zap} onClick={() => setHooking(true)}>
             {t("automationHooks.newOnEvent")}
           </Button>
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
+          <Button icon={Plus} onClick={() => setCreating(true)}>
             {t("automations.newFromStarter")}
+          </Button>
+          <Button variant="primary" icon={CalendarClock} onClick={() => setDescribing(true)}>
+            {t("plainSchedule.newButton")}
           </Button>
         </>
       }
@@ -67,8 +72,8 @@ export function AutomationsPage() {
           </div>
         )}
         {list.data && list.data.length === 0 && (
-          <EmptyState compact title={t("automations.none")} actions={<Button onClick={() => setCreating(true)}>{t("automations.chooseStarter")}</Button>}>
-            <p>{t("automations.noneBody")}</p>
+          <EmptyState compact title={t("automations.none")} actions={<Button onClick={() => setDescribing(true)}>{t("plainSchedule.newButton")}</Button>}>
+            <p>{t("plainSchedule.emptyBody")}</p>
           </EmptyState>
         )}
         {list.data && list.data.length > 0 && (
@@ -81,6 +86,7 @@ export function AutomationsPage() {
       </Panel>
       )}
       <RunHistory workflowId={history?.workflow.id ?? null} workflowName={history?.workflow.name ?? null} onShowAll={() => setHistory(null)} />
+      <PlainScheduleDialog open={describing} onClose={() => setDescribing(false)} />
       <TemplateDialog open={creating} onClose={() => setCreating(false)} />
       <HookDialog open={hooking} onClose={() => setHooking(false)} />
     </Page>
