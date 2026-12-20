@@ -174,3 +174,35 @@ async fn a_package_id_that_cannot_exist_is_refused() {
         assert!(matches!(refused, Err(BundleError::Rejected(_))), "{id:?}");
     }
 }
+
+#[tokio::test]
+async fn a_file_saying_no_package_is_pointed_out_and_web_tools_still_need_accepting() {
+    let (src, company) = source("acme.agents").await;
+    let mut file = exported(&src, company).await;
+    for e in file["payload"]["employees"].as_array_mut().unwrap() {
+        if e["name"] == "Hana" {
+            e["origin"] = json!({ "kind": "no_package" });
+            e["tool_permissions"] = json!(["web.fetch"]);
+        }
+    }
+    file["integrity"] = Value::Null;
+    let dst = Install::new().await;
+    let plan = dst.bundle.preview_text(&file.to_string()).await.unwrap();
+    assert!(warned(
+        &plan,
+        "According to the file these employees came from no package: Hana. That cannot be checked."
+    ));
+    let hana = key_of(&plan, "Hana");
+    let web = plan
+        .permission_changes
+        .iter()
+        .find(|c| c.id.starts_with(&hana) && c.id.contains("web.fetch"))
+        .unwrap_or_else(|| panic!("{:?}", plan.permission_changes));
+    assert!(!web.accepted);
+    // There is no package limit to record for her.
+    assert!(
+        plan.permission_changes
+            .iter()
+            .all(|c| c.id != format!("{hana}.network"))
+    );
+}
