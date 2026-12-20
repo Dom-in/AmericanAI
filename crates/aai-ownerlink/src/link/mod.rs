@@ -10,9 +10,11 @@ mod config;
 mod guard;
 mod inbound;
 mod outbound;
+mod resend;
 
 pub use config::{LinkConfig, integration_info};
 pub use inbound::LOCKED_REPLY;
+pub use resend::Resend;
 
 use crate::channel::{ChannelFactory, OwnerChannel};
 use crate::crypto;

@@ -349,3 +349,193 @@ async fn setting_up_the_phone_link_needs_the_person_at_the_desk() {
     link.disable(&owner, true).await.unwrap();
     assert!(!link.status().await.unwrap().enabled);
 }
+
+/// A phone that pairs with whatever code the test hands it, and keeps what it is sent.
+#[derive(Clone, Default)]
+struct Phone {
+    inbound: Arc<std::sync::Mutex<Vec<InboundEvent>>>,
+    sent: Arc<std::sync::Mutex<Vec<OutboundMessage>>>,
+}
+
+impl Phone {
+    fn text(&self, text: &str) {
+        let mut inbound = self.inbound.lock().unwrap();
+        let cursor = inbound.len() as i64 + 1;
+        inbound.push(InboundEvent {
+            cursor,
+            sender: aai_ownerlink::SenderIdentity {
+                chat_id: "77".into(),
+                user_id: "77".into(),
+                private_chat: true,
+            },
+            kind: aai_ownerlink::InboundKind::Text(text.into()),
+        });
+    }
+    /// Messages with buttons: the approval messages.
+    fn approvals(&self) -> Vec<OutboundMessage> {
+        self.sent
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| !m.buttons.is_empty())
+            .cloned()
+            .collect()
+    }
+}
+
+#[async_trait]
+impl OwnerChannel for Phone {
+    async fn verify(&self) -> Result<(), ChannelError> {
+        Ok(())
+    }
+    async fn poll(&self, cursor: Option<i64>, _: u64) -> Result<PollBatch, ChannelError> {
+        let from = cursor.unwrap_or(0);
+        let events: Vec<InboundEvent> = self
+            .inbound
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| e.cursor >= from)
+            .cloned()
+            .collect();
+        let next_cursor = events.last().map(|e| e.cursor + 1);
+        Ok(PollBatch {
+            events,
+            next_cursor,
+        })
+    }
+    async fn send(&self, _: &PeerAddress, m: &OutboundMessage) -> Result<MessageRef, ChannelError> {
+        let mut sent = self.sent.lock().unwrap();
+        sent.push(m.clone());
+        Ok(MessageRef(sent.len().to_string()))
+    }
+    async fn answer_button(&self, _: &str, _: &str) -> Result<(), ChannelError> {
+        Ok(())
+    }
+}
+
+impl ChannelFactory for Phone {
+    fn kind(&self) -> ChannelKind {
+        ChannelKind::Telegram
+    }
+    fn connect(&self, _: &str) -> Result<Arc<dyn OwnerChannel>, ChannelError> {
+        Ok(Arc::new(self.clone()))
+    }
+}
+
+/// The desk, locked or not as the test says.
+struct Desk {
+    authority: Arc<SessionAuthority>,
+    locked: std::sync::atomic::AtomicBool,
+}
+
+impl ChannelActors for Desk {
+    fn actor(&self, c: String, s: String) -> ActorFuture<'_, Result<Actor, String>> {
+        Box::pin(async move {
+            self.authority
+                .owner_channel_actor(&c, &s)
+                .await
+                .map_err(|e| e.to_string())
+        })
+    }
+    fn end(&self, actor: Actor) -> ActorFuture<'_, ()> {
+        Box::pin(async move {
+            self.authority
+                .end_owner_channel_actor(&actor)
+                .await
+                .unwrap()
+        })
+    }
+    fn is_locked(&self) -> bool {
+        self.locked.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn approvals_held_at_start_are_offered_to_the_phone_once_when_the_desk_is_unlocked() {
+    use aai_security::Clock;
+    let w = world().await;
+    let id = w.held_delete().await;
+    let phone = Phone::default();
+    let clock = aai_security::ManualClock::new(chrono::Utc::now());
+    let desk = Arc::new(Desk {
+        authority: w.authority.clone(),
+        locked: std::sync::atomic::AtomicBool::new(true),
+    });
+    let restart = || {
+        w.core.phone_link_with(
+            Arc::new(phone.clone()),
+            desk.clone(),
+            Arc::new(clock.clone()),
+            LinkConfig {
+                poll_timeout_secs: 0,
+                ..LinkConfig::default()
+            },
+        )
+    };
+
+    // Pair the phone at the desk.
+    let pl = restart();
+    let (session, _) = w.authority.start_unlocked_session().await.unwrap();
+    let owner = session.actor();
+    pl.link().enable(&owner, "123:abc").await.unwrap();
+    let code = pl.link().begin_pairing(&owner).await.unwrap();
+    phone.text(&code.code);
+    pl.link().poll_once().await.unwrap();
+    assert!(pl.link().status().await.unwrap().paired);
+    pl.link().flush_outbox().await.unwrap();
+
+    // "Start" with the delete already held while the desk is locked:
+    // nothing is offered, the locked app would refuse the buttons.
+    pl.sync_feed(&w.core).await;
+    pl.sync_feed(&w.core).await;
+    pl.link().flush_outbox().await.unwrap();
+    assert!(phone.approvals().is_empty());
+
+    // Quiet hours hold it back too.
+    let mut prefs = w.core.notifications.preferences().await.unwrap();
+    let t = clock.now().time();
+    prefs.quiet_hours = Some(aai_comms::QuietHours {
+        start: t - chrono::Duration::minutes(30),
+        end: t + chrono::Duration::minutes(30),
+        utc_offset_minutes: 0,
+    });
+    w.core.notifications.set_preferences(&prefs).await.unwrap();
+    desk.locked
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    pl.sync_feed(&w.core).await;
+    pl.link().flush_outbox().await.unwrap();
+    assert!(phone.approvals().is_empty());
+
+    // Unlocked, outside quiet hours: offered once, Deny only (a delete).
+    clock.advance_secs(3600);
+    pl.sync_feed(&w.core).await;
+    pl.sync_feed(&w.core).await;
+    pl.link().flush_outbox().await.unwrap();
+    let sent = phone.approvals();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        sent[0]
+            .buttons
+            .iter()
+            .map(|b| b.label.as_str())
+            .collect::<Vec<_>>(),
+        ["Deny"]
+    );
+
+    // Another restart while those buttons are live: not sent again.
+    let again = restart();
+    again.sync_feed(&w.core).await;
+    again.link().flush_outbox().await.unwrap();
+    assert_eq!(phone.approvals().len(), 1);
+
+    // Decided at the desk, then a restart after the buttons ran out: nothing to offer.
+    let aid = aai_tools::ApprovalId(id.parse().unwrap());
+    w.core.reject_tool_call(&owner, aid, None).await.unwrap();
+    clock.advance_secs(3600);
+    let after = restart();
+    after.sync_feed(&w.core).await;
+    after.link().flush_outbox().await.unwrap();
+    assert_eq!(phone.approvals().len(), 1);
+    assert_eq!(w.status(&id).await, ApprovalStatus::Rejected);
+}
