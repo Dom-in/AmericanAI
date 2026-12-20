@@ -71,6 +71,17 @@ pub async fn team_chat_send_held(
     Ok(state.core.team_chat_send_held(&actor, employee_id).await?)
 }
 
+/// Allow the employee's external agent program to answer in the chat, then
+/// send what was held. Only from a button that says so.
+#[tauri::command]
+pub async fn team_chat_allow(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<usize> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.team_chat_allow(&actor, employee_id).await?)
+}
+
 /// Stop the reply in progress. Messages not read yet are put on hold.
 #[tauri::command]
 pub async fn team_chat_stop(state: State<'_, AppState>, employee_id: EmployeeId) -> ApiResult<()> {

@@ -21,9 +21,10 @@ mod replies;
 mod store;
 mod view;
 
+pub use cli::ChatDelta;
 pub use replies::CHAT_REPLY_KIND;
 pub(crate) use replies::ChatState;
-pub use store::{ReplyPath, ReplyState};
+pub use store::{ChatNeed, ReplyPath, ReplyState};
 pub use view::{
     ChatRunView, DelegatedView, DeliveryView, HeldAction, MessageDelivery, PlanView, ReplyView,
     ToolCount,
@@ -286,6 +287,16 @@ impl AppCore {
                 || self.engine.is_executing(run.id);
             with_run.extend(run.task_id);
             note(run.employee_id, run_activity(run, executing));
+        }
+        // Answers of external agent programs have no run.
+        for employee in self.chat.cli.employees() {
+            note(
+                employee,
+                ChatActivity {
+                    presence: ChatPresence::Working,
+                    ..ChatActivity::IDLE
+                },
+            );
         }
         // A worker that has just been registered may not have made its run yet.
         for work in running.values() {

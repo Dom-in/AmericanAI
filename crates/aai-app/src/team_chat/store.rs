@@ -68,6 +68,28 @@ pub enum ReplyPath {
     Cli,
 }
 
+/// What the owner has to do before a held message can go out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatNeed {
+    /// Allow the employee's program to answer in the chat (`team_chat_allow`).
+    Allow,
+    /// Sign in to the employee's program.
+    SignIn,
+    /// Install it.
+    Install,
+}
+
+impl ChatNeed {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Allow => "allow",
+            Self::SignIn => "sign_in",
+            Self::Install => "install",
+        }
+    }
+}
+
 /// A person's message not read yet.
 #[derive(Debug, Clone)]
 pub(super) struct Pending {
@@ -113,6 +135,7 @@ pub(super) struct DeliveryRow {
     pub message_id: MessageId,
     pub state: Delivery,
     pub reason: Option<String>,
+    pub needs: Option<ChatNeed>,
     pub task_id: Option<TaskId>,
     pub reply_id: Option<String>,
     /// The run that read it, when one did.
@@ -302,7 +325,7 @@ impl ChatStore {
     ) -> Res<()> {
         for m in messages {
             sqlx::query(
-                "UPDATE chat_deliveries SET state = ?, reason = ?, note_id = NULL, task_id = NULL,
+                "UPDATE chat_deliveries SET state = ?, reason = ?, needs = NULL, note_id = NULL, task_id = NULL,
                         reply_id = NULL, updated_at = ? WHERE message_id = ?",
             )
             .bind(state.as_str())
@@ -314,6 +337,78 @@ impl ChatStore {
             .map_err(db)?;
         }
         Ok(())
+    }
+
+    /// Hold messages until the owner sends them, saying what is needed first.
+    pub async fn hold(
+        &self,
+        messages: &[Pending],
+        reason: &str,
+        needs: Option<ChatNeed>,
+    ) -> Res<()> {
+        self.put_back(messages, Delivery::Held, Some(reason))
+            .await?;
+        let Some(needs) = needs else {
+            return Ok(());
+        };
+        for m in messages {
+            sqlx::query("UPDATE chat_deliveries SET needs = ? WHERE message_id = ?")
+                .bind(needs.as_str())
+                .bind(m.message_id.to_string())
+                .execute(&self.pool)
+                .await
+                .map_err(db)?;
+        }
+        Ok(())
+    }
+
+    /// Given to an agent program, which is writing `reply`.
+    pub async fn answering(&self, messages: &[Pending], reply: &str) -> Res<()> {
+        self.put_back(messages, Delivery::Answering, None).await?;
+        for m in messages {
+            sqlx::query("UPDATE chat_deliveries SET reply_id = ? WHERE message_id = ?")
+                .bind(reply)
+                .bind(m.message_id.to_string())
+                .execute(&self.pool)
+                .await
+                .map_err(db)?;
+        }
+        Ok(())
+    }
+
+    /// The program has answered what it was given for `reply`.
+    pub async fn delivered(&self, reply: &str) -> Res<()> {
+        sqlx::query(
+            "UPDATE chat_deliveries SET state = 'delivered', reason = NULL, updated_at = ?
+             WHERE reply_id = ? AND state = 'answering'",
+        )
+        .bind(ts(aai_core::now()))
+        .bind(reply)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
+    /// The app closed while agent programs were writing: their answers have
+    /// stopped, and what they were given is held.
+    pub async fn close_interrupted(&self, reason: &str) -> Res<()> {
+        let now = ts(aai_core::now());
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        for sql in [
+            "UPDATE chat_replies SET state = 'stopped', reason = ?, ended_at = ?
+             WHERE path = 'cli' AND state IN ('working', 'waiting')",
+            "UPDATE chat_deliveries SET state = 'held', reason = ?, updated_at = ?
+             WHERE state = 'answering'",
+        ] {
+            sqlx::query(sql)
+                .bind(reason)
+                .bind(&now)
+                .execute(&mut *tx)
+                .await
+                .map_err(db)?;
+        }
+        tx.commit().await.map_err(db)
     }
 
     pub async fn in_run(
@@ -378,6 +473,10 @@ impl ChatStore {
                     message_id: id("message id", r.get("message_id"))?,
                     state: tag(r.get("state"))?,
                     reason: r.get("reason"),
+                    needs: r
+                        .get::<Option<String>, _>("needs")
+                        .map(|n| tag(&n))
+                        .transpose()?,
                     task_id: opt_id(r, "task_id")?,
                     reply_id: r.get("reply_id"),
                     read_by: opt_id(r, "delivered_run_id")?,

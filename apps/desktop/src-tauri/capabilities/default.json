@@ -399,6 +399,7 @@
     "allow-team-chat-post",
     "allow-team-chat-mark-read",
     "allow-team-chat-send-held",
+    "allow-team-chat-allow",
     "allow-team-chat-stop",
     "allow-team-chat-run",
     "allow-team-chat-wakes",

@@ -165,6 +165,11 @@ export interface ChatDelivery {
   state: ChatDeliveryState;
   /** Why it waits or is held. */
   reason: string | null;
+  /**
+   * What the owner has to do before it can be sent: allow the employee's
+   * program to answer in the chat (`chatApi.allow`), sign in to it, install it.
+   */
+  needs: "allow" | "sign_in" | "install" | null;
   task_id: TaskId | null;
   /** The run that read it. */
   run_id: RunId | null;
@@ -182,6 +187,8 @@ export interface ChatReply {
   state: ChatReplyState;
   /** What it waits for, or why it stopped. */
   reason: string | null;
+  /** The text so far while an agent program writes it; `CHAT_DELTA_EVENT` adds to it. */
+  draft: string | null;
   /** The message with the answer. */
   message_id: MessageId | null;
   task_id: TaskId | null;
@@ -226,6 +233,16 @@ export interface ChatCursor {
   limit?: number;
 }
 
+/** Tauri event with text added to the answer an agent program is writing. Re-read the page when the reply ends. */
+export const CHAT_DELTA_EVENT = "aai://team-chat-delta";
+
+/** aai-app `ChatDelta`. */
+export interface ChatDelta {
+  employee_id: EmployeeId;
+  reply_id: string;
+  text: string;
+}
+
 export const chatApi = {
   list: () => call<ChatList>("team_chat_list"),
   page: (employeeId: EmployeeId, cursor: ChatCursor = {}) =>
@@ -240,6 +257,11 @@ export const chatApi = {
   markRead: (employeeId: EmployeeId, upto: MessageId) => call<number>("team_chat_mark_read", { employeeId, upto }),
   /** Send what is on hold, on the owner's click only. Returns how many; fails with the reason while they may not go out. */
   sendHeld: (employeeId: EmployeeId) => call<number>("team_chat_send_held", { employeeId }),
+  /**
+   * Allow the employee's agent program to answer in the chat and send what was
+   * held for it. Only from a button that says so. Returns how many were sent.
+   */
+  allow: (employeeId: EmployeeId) => call<number>("team_chat_allow", { employeeId }),
   /** Stop the reply in progress; messages not read yet go on hold. */
   stop: (employeeId: EmployeeId) => call<void>("team_chat_stop", { employeeId }),
   run: (runId: RunId) => call<ChatRun>("team_chat_run", { runId }),

@@ -4,7 +4,7 @@
 //! itself, and no share of work done is computed.
 
 use super::replies::state_of_run;
-use super::store::{Delivery, DeliveryRow, ReplyPath, ReplyRow, ReplyState};
+use super::store::{ChatNeed, Delivery, DeliveryRow, ReplyPath, ReplyRow, ReplyState};
 use crate::AppCore;
 use crate::run_wall::{WallCall, call_target};
 use crate::views::RunSummary;
@@ -37,6 +37,8 @@ pub struct DeliveryView {
     pub message_id: MessageId,
     pub state: MessageDelivery,
     pub reason: Option<String>,
+    /// What the owner has to do before it can be sent.
+    pub needs: Option<ChatNeed>,
     /// The task whose run has or gets it, when it is not a reply.
     pub task_id: Option<TaskId>,
     pub run_id: Option<RunId>,
@@ -61,6 +63,9 @@ pub struct ReplyView {
     pub state: ReplyState,
     /// What it waits for, or why it stopped.
     pub reason: Option<String>,
+    /// The text so far, while an agent program writes it; more follows as
+    /// [`super::ChatDelta`].
+    pub draft: Option<String>,
     /// The message with the answer.
     pub message_id: Option<MessageId>,
     pub task_id: Option<TaskId>,
@@ -132,6 +137,7 @@ fn delivery_view(d: DeliveryRow) -> DeliveryView {
             }
         },
         reason: d.reason.filter(|_| d.read_by.is_none()),
+        needs: d.needs,
         task_id: d.task_id,
         run_id: d.read_by,
         reply_id: d.reply_id,
@@ -210,6 +216,7 @@ impl AppCore {
             None => (r.state, r.reason),
         };
         ReplyView {
+            draft: self.chat.cli.draft(r.employee_id, &r.id),
             id: r.id,
             path: r.path,
             state,

@@ -56,17 +56,20 @@ const CONTEXT_CHARS: usize = 8000;
 const MAX_ANSWER_CHARS: usize = 30_000;
 
 const STOPPED: &str = "the emergency stop is on";
+const NOT_WOKEN: &str = "starting employees from the chat is switched off";
 
 /// Live state of the replies. Never held across an await, except the
 /// per-employee turn.
 #[derive(Clone, Default)]
 pub(crate) struct ChatState {
     turns: Arc<Mutex<HashMap<EmployeeId, Arc<tokio::sync::Mutex<()>>>>>,
+    /// Answers of external agent programs under way.
+    pub(super) cli: super::cli::CliReplies,
 }
 
 impl ChatState {
     /// Whoever holds this decides about the employee's messages.
-    fn turn(&self, employee: EmployeeId) -> Arc<tokio::sync::Mutex<()>> {
+    pub(super) fn turn(&self, employee: EmployeeId) -> Arc<tokio::sync::Mutex<()>> {
         let mut turns = self.turns.lock().unwrap_or_else(|p| p.into_inner());
         turns.entry(employee).or_default().clone()
     }
@@ -197,6 +200,9 @@ impl AppCore {
     /// Stop the reply to this person. What was not read yet is held.
     pub async fn team_chat_stop(&self, actor: &Actor, employee: EmployeeId) -> CoreResult<()> {
         self.chat_employee(actor, employee).await?;
+        if self.chat.cli.stop(employee, speaker(actor)?) {
+            return Ok(());
+        }
         let reply = self
             .chat_store()
             .open_reply(employee, speaker(actor)?)
@@ -342,13 +348,19 @@ impl AppCore {
             };
         }
         if cli {
-            return self.start_cli_reply(e, waiting).await;
+            if !asked && !self.team_chat_wakes().await? {
+                return store
+                    .put_back(&waiting, Delivery::Held, Some(NOT_WOKEN))
+                    .await;
+            }
+            return self.start_cli_reply(e, author, waiting).await;
         }
         match self.open_engine_reply(e.id, author).await? {
             Some(reply) => self.continue_reply(&reply, waiting).await,
             None if !asked && !self.team_chat_wakes().await? => {
-                let why = "starting employees from the chat is switched off";
-                store.put_back(&waiting, Delivery::Held, Some(why)).await
+                store
+                    .put_back(&waiting, Delivery::Held, Some(NOT_WOKEN))
+                    .await
             }
             None => self.start_engine_reply(e, author, waiting).await,
         }
@@ -595,15 +607,20 @@ impl AppCore {
                 }
                 self.chat_changed(employee);
             }
-            match self.chat_store().employees_waiting().await {
-                Ok(waiting) => {
-                    for e in waiting {
-                        self.chat_pump(e).await;
-                    }
-                }
-                Err(e) => tracing::error!(error = %e, "waiting messages could not be read"),
-            }
+            self.chat_pump_waiting().await;
         })
+    }
+
+    /// Take up every message that waits: whatever it waited for may have ended.
+    pub(super) async fn chat_pump_waiting(&self) {
+        match self.chat_store().employees_waiting().await {
+            Ok(waiting) => {
+                for e in waiting {
+                    self.chat_pump(e).await;
+                }
+            }
+            Err(e) => tracing::error!(error = %e, "waiting messages could not be read"),
+        }
     }
 
     async fn chat_settle(&self, task: TaskId) -> CoreResult<()> {
@@ -740,6 +757,9 @@ impl AppCore {
     /// waits from the last session.
     pub(crate) async fn chat_recover(&self) -> CoreResult<()> {
         let store = self.chat_store();
+        store
+            .close_interrupted("the app was closed while it was being answered")
+            .await?;
         for task in store.tasks_with_unread().await? {
             let open = self.dispatcher.open_run(task).await?;
             let parked = open.is_some_and(|r| {
@@ -773,7 +793,7 @@ impl AppCore {
 }
 
 /// The plain reason in an error, without its category.
-fn reason_of(e: &CoreError) -> String {
+pub(super) fn reason_of(e: &CoreError) -> String {
     match e {
         CoreError::Conflict(m) | CoreError::PermissionDenied(m) | CoreError::Invalid(m) => {
             m.clone()
