@@ -14,15 +14,13 @@ use aai_core::{CoreError, CoreResult, EventKind};
 use aai_security::{Action, Actor, Resource};
 use aai_storage::Db;
 use aai_storage::sqlx::{self, Row};
-use aai_tools::{ApprovalId, DestructiveKind, parse_patterns};
+use aai_tools::{ApprovalId, DestructiveKind, HELD_BY_GUARD, parse_patterns};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 /// The settings key the extra patterns are stored under.
 const KEY: &str = "destructive_guard";
-/// The note the gatekeeper puts on a held destructive call starts with this.
-const HOLD_NOTE_PREFIX: &str = "Destructive action:";
 /// At most this many recent holds are shown.
 pub const MAX_RECENT: usize = 50;
 
@@ -169,12 +167,11 @@ impl AppCore {
                     json_extract(payload, '$.grant_note') AS note
              FROM events
              WHERE kind = ? AND json_valid(payload)
-               AND substr(json_extract(payload, '$.grant_note'), 1, ?) = ?
+               AND json_extract(payload, '$.' || ?) = 1
              ORDER BY at DESC LIMIT ?",
         )
         .bind(kind)
-        .bind(HOLD_NOTE_PREFIX.len() as i64)
-        .bind(HOLD_NOTE_PREFIX)
+        .bind(HELD_BY_GUARD)
         .bind(MAX_RECENT as i64)
         .fetch_all(self.db.pool())
         .await
@@ -294,16 +291,35 @@ mod tests {
         assert_eq!(entry.details["after"], json!(["terraform destroy"]));
 
         // A held destructive call shows up as a recent hold.
-        sqlx::query("INSERT INTO events (id, kind, at, summary, payload) VALUES (?, ?, ?, ?, ?)")
-            .bind("ev-1")
-            .bind(serde_json::to_value(EventKind::AgentBlocked).unwrap().as_str().unwrap())
+        // The field says so, not the wording of the card: a card that only
+        // reads like one is not a guard hold.
+        for (id, held, note) in [
+            ("ev-1", Some(true), "Runs `rm -rf build`."),
+            (
+                "ev-2",
+                Some(false),
+                "Destructive action: not from the guard.",
+            ),
+            ("ev-3", None, "Destructive action: no field."),
+        ] {
+            let mut payload =
+                json!({"approval_id": ApprovalId::new().to_string(), "grant_note": note});
+            if let Some(held) = held {
+                payload[HELD_BY_GUARD] = json!(held);
+            }
+            let kind = serde_json::to_value(EventKind::AgentBlocked).unwrap();
+            sqlx::query(
+                "INSERT INTO events (id, kind, at, summary, payload) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(kind.as_str().unwrap())
             .bind(aai_storage::ts(Utc::now()))
             .bind("Approval needed")
-            .bind(json!({"approval_id": ApprovalId::new().to_string(),
-                "grant_note": "Destructive action: `rm -rf build` deletes a folder and everything in it (build)."}).to_string())
+            .bind(payload.to_string())
             .execute(core.db.pool())
             .await
             .unwrap();
+        }
         let holds = core.guard_overview(&owner, 10).await.unwrap().recent_holds;
         assert_eq!(holds.len(), 1);
         assert!(holds[0].note.contains("rm -rf build"));
