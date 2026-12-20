@@ -329,3 +329,12 @@
   flex: none;
   color: var(--accent-text);
 }
+
+/* The owner's own account. A key has its own way below, so the card's is left out. */
+.start-account {
+  display: grid;
+  gap: var(--s2);
+}
+.start-account .vendor-signin-key {
+  display: none;
+}

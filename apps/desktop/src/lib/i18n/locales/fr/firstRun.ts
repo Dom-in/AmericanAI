@@ -91,4 +91,7 @@ export default {
   "fix.other_key": "Saisir à nouveau la clé",
   "fix.other_ai": "Choisir une autre IA",
   "fix.more_ways": "Voir d'autres façons",
+  "cost.plan": "Utilise votre propre forfait, dans ses limites. AmericanAI n'ajoute aucun coût.",
+  "hire.yourAccount": "votre compte",
+  "hire.allow": "En démarrant, vous autorisez l'application {app} à écrire les réponses de {name} dans ce chat. Elle n'y reçoit aucun outil.",
 };

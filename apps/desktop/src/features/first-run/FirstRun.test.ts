@@ -10,9 +10,10 @@ import { LOCALES, setLocale, t } from "@/lib/i18n";
 import type { StartBackend } from "./actions";
 import { FIRST_JOBS, FirstJobs, jobText } from "./FirstJobs";
 import { FirstRun, type FirstRunProps } from "./FirstRun";
-import { model, probe, service } from "./fixtures.test-data";
-import { EMPTY_PROGRESS, SHOWN_CHOICES } from "./flow";
+import { option as model, probe, service, signIn } from "./fixtures.test-data";
+import { EMPTY_PROGRESS, SHOWN_CHOICES, accountOption } from "./flow";
 import { appLocaleAdapter } from "./locale";
+import { OwnAccount } from "./OwnAccount";
 import type { Progress } from "./types";
 
 const never = () => {
@@ -57,7 +58,7 @@ describe("step 1, connect", () => {
   });
 
   it("puts accounts first, then this computer, shows three ways and keeps the key last", () => {
-    const html = render({ accounts: [{ id: "x", node: createElement("div", null, "ACCOUNT CARD") }], probes: [probe("ollama"), probe("lm_studio")] });
+    const html = render({ accounts: [{ id: "x", render: () => createElement("div", null, "ACCOUNT CARD") }], probes: [probe("ollama"), probe("lm_studio")] });
     const text = textOf(html);
     expect(html.match(/<li>/g)).toHaveLength(SHOWN_CHOICES);
     expect(text.indexOf("ACCOUNT CARD")).toBeLessThan(text.indexOf("Use Ollama"));
@@ -107,6 +108,23 @@ describe("step 3, the employee", () => {
   });
 });
 
+describe("the owner's own Claude account", () => {
+  const own = accountOption(signIn(), "your account")!;
+
+  it("is one click once it is signed in, and says what it costs", () => {
+    const html = render({ accounts: [{ id: "claude-code", render: (use) => createElement(OwnAccount, { agentId: "claude-code", option: own, onUse: use }) }], models: [own] });
+    expect(ways(html)).toEqual(["Use your Claude account", "Just look around", "I have an API key"]);
+    expect(textOf(html)).toContain("Uses your own plan, within its limits");
+  });
+
+  it("says on the card what Start allows", () => {
+    const text = textOf(render({ models: [own], initialProgress: at("hire", { pick: { accountId: own.account_id, modelId: own.model_id }, goal: "Plan my week" }) }));
+    expect(text).toContain("Answers with Claude (your account)");
+    expect(text).toContain("With Start you let the Claude Code app write Alex's answers in this chat");
+    expect(textOf(render({ models: [model("m", "a")], initialProgress: at("hire") }))).not.toContain("With Start you let");
+  });
+});
+
 describe("every step", () => {
   it("has the language at the top and a way out", () => {
     for (const step of ["connect", "goal", "hire"] as const) {
@@ -134,8 +152,8 @@ describe("every step", () => {
 });
 
 describe("the first chat", () => {
-  const starter = { conversationId: "c", employee: "Alex", title: "Planner", goal: "Plan my week" };
-  const jobs = (demo = false) => textOf(renderToStaticMarkup(createElement(FirstJobs, { starter, demo, onChoose: never })));
+  const starter = { employeeId: "e", employee: "Alex", title: "Planner", goal: "Plan my week", demo: false };
+  const jobs = (demo = false) => textOf(renderToStaticMarkup(createElement(FirstJobs, { starter: { ...starter, demo }, onChoose: never })));
 
   it("opens with a welcome from the app and three ways to begin", () => {
     const text = jobs();

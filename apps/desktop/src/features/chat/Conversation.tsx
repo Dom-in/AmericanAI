@@ -11,6 +11,8 @@ import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { useEmergencyStop } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { FirstJobs } from "@/features/first-run/FirstJobs";
+import { clearStarter, starterFor } from "@/lib/starter";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
 import { MessageBubble, OutgoingBubble } from "./MessageBubble";
@@ -99,7 +101,16 @@ export function Conversation({ person: p }: { person: Person }) {
   const working = p.activity.presence === "working";
   const runId = p.activity.run_id;
 
+  // Set by the guided start: a welcome from the app and three first jobs.
+  const starter = useMemo(() => starterFor(p.employee_id), [p.employee_id]);
+  const column = scroll.content;
+  const choose = (text: string) => {
+    setDraft(text);
+    column.current?.closest(".conversation")?.querySelector<HTMLTextAreaElement>(".chat-box textarea")?.focus();
+  };
+
   const submit = (text: string) => {
+    clearStarter(p.employee_id);
     scroll.toEnd();
     void send(text);
   };
@@ -122,7 +133,7 @@ export function Conversation({ person: p }: { person: Person }) {
               )}
             </div>
           )}
-          {pages.isSuccess && messages.length === 0 && outgoing.length === 0 && <Opening person={p} />}
+          {pages.isSuccess && messages.length === 0 && outgoing.length === 0 && (starter ? <FirstJobs starter={starter} onChoose={choose} /> : <Opening person={p} />)}
 
           {items.map((item) => (
             <div key={item.key} className={cx("thread-item", `thread-${item.type}`)} data-key={item.type === "message" ? item.key : undefined}>

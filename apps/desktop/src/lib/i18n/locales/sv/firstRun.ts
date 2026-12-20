@@ -91,4 +91,7 @@ export default {
   "fix.other_key": "Ange nyckeln igen",
   "fix.other_ai": "Välj en annan AI",
   "fix.more_ways": "Visa andra sätt",
+  "cost.plan": "Använder din egen plan, inom dess gränser. AmericanAI tar inget extra betalt.",
+  "hire.yourAccount": "ditt konto",
+  "hire.allow": "Med Starta låter du appen {app} skriva svaren från {name} i den här chatten. Den får inga verktyg där.",
 };
