@@ -8,6 +8,7 @@
 
 mod attempt;
 mod destructive_gate;
+mod edited;
 mod exec;
 mod grant_gate;
 mod net_gate;

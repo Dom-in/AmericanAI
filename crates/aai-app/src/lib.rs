@@ -16,6 +16,7 @@ pub mod chat;
 pub mod checkup;
 mod context_shaping;
 pub mod conversations;
+pub mod draft_cards;
 pub mod extensions;
 mod grant_check;
 pub mod grant_choices;

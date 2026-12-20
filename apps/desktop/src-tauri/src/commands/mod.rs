@@ -15,6 +15,7 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod companies;
+pub mod draft_cards;
 pub mod extensions;
 pub mod handbook;
 pub mod learning;

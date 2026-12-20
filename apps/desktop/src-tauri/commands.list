@@ -81,6 +81,9 @@ approvals_pending
 approvals_decided
 approval_approve
 approval_reject
+draft_card
+draft_card_approve
+draft_edits
 reviews_pending
 review_complete
 review_send_back
