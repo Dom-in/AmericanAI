@@ -4,6 +4,7 @@
  * as `api.ts`. Every text a server supplies (names of tools, descriptions,
  * hints) is untrusted and is shown as the server's claim.
  */
+import type { SignInStatus } from "./api-mcp-sign-in";
 import { call, type CompanyId, type EmployeeId, type IsoDateTime, type Uuid } from "./api";
 
 export type McpServerId = Uuid;
@@ -93,6 +94,9 @@ export interface McpServerView {
   registered_at_start: string[];
   restart_needed: boolean;
   permission: string;
+  /** The browser sign-in, if there is one. */
+  sign_in: SignInStatus | null;
+  can_sign_in: boolean;
 }
 
 export interface ToolSyncReport {

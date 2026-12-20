@@ -12,7 +12,7 @@ export default {
   commandHint: "Das Programm und seine Argumente, z. B. npx -y some-mcp-server. Nichts wird ausgeführt, bis Sie genau diesen Befehl freigeben.",
   address: "Adresse",
   addressHint: "https://… oder http:// nur für diesen Computer.",
-  noAuth: "Server, die ein Passwort oder Token benötigen, werden in dieser Version auf diesem Bildschirm nicht unterstützt.",
+  noAuth: "Nach dem Hinzufügen eines entfernten Dienstes kannst du dich im Browser anmelden, wenn der Dienst das anbietet. Ein eingegebenes Passwort oder Token wird hier noch nicht unterstützt.",
   addFailed: "Der Server wurde nicht hinzugefügt",
   approvedToast: "{name} für Mitarbeiter freigegeben",
   approvedToastBody: "Erlauben Sie ihn für ein Unternehmen und einen Mitarbeiter und starten Sie AmericanAI dann neu.",

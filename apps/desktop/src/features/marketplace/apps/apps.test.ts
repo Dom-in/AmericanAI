@@ -104,7 +104,7 @@ describe("the apps list", () => {
     expect(out).toContain("Featured");
     expect(out).toContain("All apps");
     expect(out.indexOf("Featured")).toBeLessThan(out.indexOf("All apps"));
-    expect(out).toContain("OAuth sign-in: not supported yet");
+    expect(out).toContain("Browser sign-in: not tried yet");
     expect(out).toContain("Community");
     expect(out).toContain("Needs an API token");
     expect(out).toContain("MCP Servers");
@@ -149,7 +149,7 @@ describe("an app's page", () => {
 
   it("does not offer Connect for an OAuth-only server", () => {
     const out = text(createElement(AppDetailView, { card: cards[2]!, backTo: "/", onConnect: () => {} }));
-    expect(out).toContain("does not support yet");
+    expect(out).toContain("can't be connected from here");
     expect(out).not.toMatch(/>\s*Connect\s*</);
   });
 });
