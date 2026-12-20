@@ -1,7 +1,7 @@
 //! One sign-in attempt from the button to verified tokens, and the types the
 //! screens read. Saving the result as an account is `gateway/chatgpt.rs`.
 
-use super::crypto::{Attempt, new_host_id, same};
+use super::crypto::{Attempt, new_host_id};
 use super::id_token::{self, Identity};
 use super::oauth::{OAuth, Returning, safe_code};
 use super::store::{PlanRecord, PlanStore};

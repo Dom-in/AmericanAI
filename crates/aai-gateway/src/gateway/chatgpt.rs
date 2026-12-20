@@ -99,7 +99,7 @@ impl Gateway {
     ) -> Result<ProviderAccount, GatewayError> {
         let now = aai_core::now();
         let created = signed_in.returning.is_none();
-        let id = signed_in.returning.unwrap_or_else(AccountId::new);
+        let id = signed_in.returning.unwrap_or_default();
         let record = signed_in.record(id);
         let mut account = if created {
             ProviderAccount {
