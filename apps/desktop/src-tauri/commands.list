@@ -364,6 +364,7 @@ automation_company_model_cap
 automation_company_model_cap_set
 schedule_calendar
 automation_cost_limit_set
+automation_ask_set
 # skill proposals
 skill_proposals_list
 skill_proposal_get

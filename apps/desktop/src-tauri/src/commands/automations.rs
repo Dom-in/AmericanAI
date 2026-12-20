@@ -6,7 +6,7 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::automations::calendar::ScheduleCalendar;
 use aai_app::automations::{
-    AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
+    AskStep, AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
     AutomationView, HookSpec, RunNowOutcome, Workflow, WorkflowId, WorkflowRun, WorkflowRunId,
 };
 use aai_core::id::CompanyId;
@@ -104,6 +104,22 @@ pub async fn automation_approvals(
     state: State<'_, AppState>,
 ) -> ApiResult<Vec<AutomationApproval>> {
     Ok(state.core.automation_approvals().await?)
+}
+
+/// Ask the owner before `step` runs, or (`null`) stop asking. Applies to runs
+/// that start from now on.
+#[tauri::command]
+pub async fn automation_ask_set(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+    step: String,
+    ask: Option<AskStep>,
+) -> ApiResult<Workflow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_ask_set(&actor, id, &step, ask.as_ref())
+        .await?)
 }
 
 /// Approve or reject the step a run is held at.

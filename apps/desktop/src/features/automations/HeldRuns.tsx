@@ -3,10 +3,11 @@ import { useState } from "react";
 import { Button, ErrorState, Panel } from "@/components/ui";
 import { automationsApi, type PendingApproval, type WorkflowRun } from "@/lib/api-automations";
 import { queryKeys } from "@/lib/events";
-import { formatRelative } from "@/lib/format";
+import { formatDateTime, formatRelative } from "@/lib/format";
 import { useAutomationApprovals, useAutomationRuns } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { unansweredNote } from "./ask";
 
 /**
  * Runs that cannot go on without a person: a held step to approve or reject,
@@ -42,6 +43,7 @@ function useRefresh() {
 function HeldStep({ pending }: { pending: PendingApproval }) {
   const refresh = useRefresh();
   const [note, setNote] = useState("");
+  const silence = unansweredNote(pending);
   const decide = useMutation({
     mutationFn: (approve: boolean) => automationsApi.decide(pending.run.id, approve, note.trim() || null),
     onSuccess: (_run, approve) => {
@@ -55,7 +57,16 @@ function HeldStep({ pending }: { pending: PendingApproval }) {
       <span>
         <strong>{pending.workflow_name}</strong>: <span className="selectable">{pending.approval.prompt}</span>
         <br />
-        <span className="faint">{t("automations.asked", { time: formatRelative(pending.approval.requested_at) })}</span>
+        <span className="faint">
+          {t("automations.asked", { time: formatRelative(pending.approval.requested_at) })}
+          {silence && ` · ${t(`automationAsk.${silence.key}`, { time: formatDateTime(silence.at) })}`}
+        </span>
+        {pending.then && (
+          <>
+            <br />
+            <span className="muted">{t("automationAsk.heldThen", { step: pending.then })}</span>
+          </>
+        )}
         <br />
         <input className="input" placeholder={t("automations.note")} aria-label={t("automations.noteLabel")} value={note} onChange={(e) => setNote(e.target.value)} />
       </span>

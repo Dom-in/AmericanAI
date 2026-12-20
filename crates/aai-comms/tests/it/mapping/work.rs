@@ -353,4 +353,17 @@ fn a_held_automation_asks_the_owner() {
         held.dedupe_key.as_deref(),
         Some("automation_approval:run-9:ask")
     );
+    let again = must(
+        EventKind::WorkflowNeedsApproval,
+        "",
+        json!({"workflow_run_id": "run-9", "step_id": "ask", "workflow_name": "Weekly post", "prompt": "Publish it?", "reminders": 2}),
+    );
+    assert_eq!(
+        again.title,
+        "Automation still waiting for your answer: Weekly post"
+    );
+    assert_eq!(
+        again.dedupe_key.as_deref(),
+        Some("automation_approval:run-9:ask:2")
+    );
 }

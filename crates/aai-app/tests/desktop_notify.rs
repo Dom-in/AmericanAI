@@ -154,3 +154,20 @@ async fn unreadable_stored_preferences_are_an_error_and_keep_toasts_off() {
     assert!(notifier.set_prefs(None).await.is_ok());
     assert!(notifier.prefs().await.is_ok());
 }
+
+#[test]
+fn only_a_reminder_of_a_held_automation_comes_from_the_event() {
+    let held = |reminders: u32| {
+        aai_core::Event::new(
+            aai_core::EventKind::WorkflowNeedsApproval,
+            "",
+            json!({"workflow_run_id": "g1", "workflow_name": "Weekly post", "reminders": reminders}),
+        )
+    };
+    assert!(aai_app::desktop_notify::reminder_candidate(&held(0)).is_none());
+    let c = aai_app::desktop_notify::reminder_candidate(&held(1)).unwrap();
+    assert_eq!(
+        (c.kind, c.subject_id.as_str(), c.title.as_str()),
+        (NotifyKind::AutomationApproval, "g1", "Weekly post")
+    );
+}

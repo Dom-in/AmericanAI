@@ -11,11 +11,13 @@
 //! like a held tool call). An automation acts as the system, never as the
 //! owner, and cannot approve anything itself.
 
+mod ask;
 pub mod calendar;
 mod hooks;
 pub mod templates;
 mod wiring;
 
+pub use aai_automation::ask::{AskStep, Unanswered};
 pub use aai_automation::hooks::{HookAction, HookSpec, OwnerEvent};
 pub(crate) use calendar::RunCostFromHistory;
 pub(crate) use hooks::{HookActions, LateEngine, hook_catalog};
