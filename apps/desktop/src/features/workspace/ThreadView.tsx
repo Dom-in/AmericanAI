@@ -12,10 +12,11 @@ import { findModel, isSelectable } from "@/lib/models";
 import { useConversationThread, useEmergencyStop, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { clearTurnStartFailure, startTurn, stopTurn, useActiveTurn, useTurnStartFailure } from "@/lib/turns";
-import { Markdown } from "./Markdown";
+import { RichReply } from "@/features/chat/rich/RichReply";
 import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
 import { rich } from "@/components/RichText";
+import { ChatGptPlanNote } from "@/features/chatgpt-sign-in";
 import { Composer } from "./Composer";
 
 // ---- thread -------------------------------------------------------------------
@@ -195,7 +196,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
               </header>
               {turn.text && (
                 <div className="msg-body">
-                  <Markdown text={turn.text} streaming />
+                  <RichReply text={turn.text} streaming />
                 </div>
               )}
             </article>
@@ -252,6 +253,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
         blocked={stopped ? t("workspace.blockedStop") : !selected ? t(noModels ? "workspace.blockedConnect" : "workspace.blockedChoose") : null}
         modelLabel={selected ? `${selected.info.display_name} · ${selected.account_name}` : null}
       />
+      <ChatGptPlanNote accountId={selected?.account_id ?? null} />
     </>
   );
 }

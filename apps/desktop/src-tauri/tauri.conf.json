@@ -6,13 +6,14 @@
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm build",
+    "beforeBuildCommand": "pnpm notices && pnpm build",
     "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "AmericanAI",
         "width": 1360,
         "height": 860,
@@ -26,7 +27,8 @@
     ],
     "security": {
       "capabilities": [
-        "default"
+        "default",
+        "recovery"
       ],
       "csp": {
         "default-src": "'self'",

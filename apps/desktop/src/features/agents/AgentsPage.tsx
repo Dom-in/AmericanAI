@@ -17,6 +17,8 @@ import { useAgentRuns, useEmergencyStop, useRun } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { AGENT_STATUS, handoverReasonText, runFinished } from "@/lib/work";
 import { t } from "@/lib/i18n";
+import { ContextMeter } from "@/features/context-meter/ContextMeter";
+import { RunStatus } from "@/features/run-status/RunStatus";
 import { ProjectNotesPanel } from "@/features/project-notes/ProjectNotesPanel";
 import "./runs.css";
 
@@ -75,7 +77,7 @@ export function AgentsPage() {
             ]}
             onChange={setView}
           />
-          <Button onClick={() => setShowKey((s) => !s)} aria-expanded={showKey}>
+          <Button variant="ghost" onClick={() => setShowKey((s) => !s)} aria-expanded={showKey}>
             {showKey ? t("runs.hideKey") : t("runs.statusKey")}
           </Button>
         </>
@@ -102,7 +104,15 @@ export function AgentsPage() {
       )}
       {view === "list" && runs.data && all.length === 0 && (
         <div className="panel">
-          <EmptyState icon={Users} title={t("runs.noRuns")}>
+          <EmptyState
+            icon={Users}
+            title={t("runs.noRuns")}
+            actions={
+              <Link to="/tasks" className="btn btn-primary">
+                <span>{t("companyScreens.goToTasks")}</span>
+              </Link>
+            }
+          >
             <p>{t("runs.noRunsBody")}</p>
           </EmptyState>
         </div>
@@ -112,28 +122,22 @@ export function AgentsPage() {
           <Panel title={t("runs.workingNow", { count: working.length })} flush>
             {working.length === 0 ? <EmptyState compact title={t("runs.nobodyWorking")} /> : list(working)}
           </Panel>
-          <Panel
-            title={t("runs.heldUp", { count: held.length })}
-            flush
-            actions={
-              waitingForModel.length > 0 ? (
-                <Button size="sm" icon={RotateCw} onClick={() => resume.mutate()} busy={resume.isPending} disabled={stopState.data?.engaged} title={stopState.data?.engaged ? t("runs.releaseStopFirst") : undefined}>
-                  {t("runs.retryWaiting", { count: waitingForModel.length })}
-                </Button>
-              ) : undefined
-            }
-          >
-            {held.length === 0 ? (
-              <EmptyState compact title={t("runs.nothingHeld")} />
-            ) : (
-              <>
-                {waitingForModel.length > 0 && (
-                  <p className="panel-note muted">{t("runs.waitingNote")}</p>
-                )}
-                {list(held)}
-              </>
-            )}
-          </Panel>
+          {held.length > 0 && (
+            <Panel
+              title={t("runs.heldUp", { count: held.length })}
+              flush
+              actions={
+                waitingForModel.length > 0 ? (
+                  <Button size="sm" icon={RotateCw} onClick={() => resume.mutate()} busy={resume.isPending} disabled={stopState.data?.engaged} title={stopState.data?.engaged ? t("runs.releaseStopFirst") : undefined}>
+                    {t("runs.retryWaiting", { count: waitingForModel.length })}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {waitingForModel.length > 0 && <p className="panel-note muted">{t("runs.waitingNote")}</p>}
+              {list(held)}
+            </Panel>
+          )}
           {finished.length > 0 && (
             <Panel title={t("runs.recentlyFinished")} flush>
               {list(finished)}
@@ -216,6 +220,7 @@ function RunBody({ detail }: { detail: RunDetail }) {
     <>
       <RunHeader detail={detail} />
       <RunTranscript detail={detail} />
+      <RunStatus runId={r.id} showWorking={false} showFinished={false} />
 
       <div className="profile-grid">
         <Panel title={t("runs.objective")}>
@@ -223,6 +228,8 @@ function RunBody({ detail }: { detail: RunDetail }) {
         </Panel>
         <Panel title={runFinished(r.status) ? t("runs.result") : t("runs.resultSoFar")}>{detail.result ? <p className="prose selectable">{detail.result}</p> : <p className="muted">{t("runs.nothingHandedIn")}</p>}</Panel>
       </div>
+
+      <ContextMeter target={{ run: r.id }} />
 
       <Panel title={t("runs.ownNotes")}>
         {n.completed.length + n.decisions.length + n.findings.length + n.files_modified.length + n.blockers.length + n.pending.length === 0 && !n.next_action ? (

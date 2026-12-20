@@ -47,8 +47,13 @@ impl Engine {
                     ),
                 )
                 .await?;
-            self.set_status(run, AgentStatus::Blocked, Some(reason.clone()))
-                .await?;
+            self.stop(
+                run,
+                AgentStatus::Blocked,
+                reason.clone(),
+                StopCause::Blocker,
+            )
+            .await?;
             self.publish(
                 EventKind::AgentBlocked,
                 format!("{} is blocked: {reason}", run.state.identity.name),

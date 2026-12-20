@@ -51,7 +51,11 @@ pub enum Category {
     Data,
     Automation,
     Coding,
+    Hosting,
     Communication,
+    Customers,
+    Marketing,
+    Finance,
     Other,
 }
 

@@ -19,9 +19,10 @@ site goes and what it must do.
 | Unpriced usage (no known price) blocks unattended work under a money cap unless the company allows it | `set_allow_unpriced`, table `budget_settings` |
 | `reserve` / `check_within` / `settle` for runs in progress | `src/gate.rs`, table `budget_reservations` |
 | Incidents, once per cap, kind, period and cap amount; choices Raise-and-resume / Keep-paused / Dismiss, needing a verified human `aai_security::Actor` and returning `AuditData` | `src/admin.rs`, `src/incidents.rs`, table `budget_incidents` |
+| Spend check-in: a task stops and asks once when its own recorded spend reaches an amount the owner set for the company (off by default). `check_task` blocks it with `BlockReason::SpendCheckIn` until `answer_check_in` says keep going; the owner's own calls are never held | `src/check_in.rs`, tables `spend_check_in_settings`, `spend_check_ins` |
 | A cap below what is already spent this period is refused (`BudgetError::CapBelowSpend`) | `BudgetGate::set_cap` |
 
-Migration: `crates/aai-storage/migrations/0033_budgets.sql`.
+Migrations: `0033_budgets.sql` and `0099_spend_check_ins.sql` in `crates/aai-storage/migrations`.
 
 ### Where spend comes from
 
@@ -90,7 +91,7 @@ The person's company scope must include the company.
 
 | Change | Role needed |
 |---|---|
-| Lets more be spent: raise a cap, remove a cap, Raise-and-resume, allow unpriced usage | Owner |
+| Lets more be spent: raise a cap, remove a cap, Raise-and-resume, allow unpriced usage, raise or turn off the check-in amount, keep going | Owner |
 | Restricts or acknowledges: new or lower cap, Keep-paused, Dismiss, block unpriced usage | Manager, Admin or Owner |
 
 So a manager (or an admin) cannot accept a budget raise, whatever proposal
@@ -204,6 +205,7 @@ Home and Reviews show a banner; publish only when `newly_opened` is true.
   expiry, unpriced holds, settling, the 24-hour maximum.
 - `tests/admin.rs`: cap rules, currency, audit data, every incident choice,
   re-opening after a raise, cascade on company delete.
+- `tests/check_in.rs`: spend check-ins: once per task, answers, withdrawn questions, roles.
 - `tests/unpriced.rs`: unpriced usage, scope validation, status.
 - `tests/authority.rs`: non-humans refused; managers tighten but cannot
   loosen or accept a raise; admins cannot loosen; company scope enforced.

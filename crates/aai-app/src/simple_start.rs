@@ -6,20 +6,27 @@
 //! model, with no tools: in the chat it can write answers and nothing else.
 //! The company keeps the default policy.
 //!
+//! Or the employee answers through the owner's own Claude account, in the
+//! unmodified vendor app the owner signed in to ([`StartAi::Agent`]). Then
+//! the company lets employees use such apps, this employee may, and "Start"
+//! is the owner's "yes" to answers in the chat only: a task through the app
+//! still asks first.
+//!
 //! [`AppCore::simple_start_models`] lists the models that employee could use,
-//! best first; [`AppCore::simple_start_begin`] creates the company, the
-//! employee, its model chain and an empty conversation. Neither calls a
-//! model: the first request leaves only when the owner sends a message.
+//! best first; [`AppCore::simple_start_begin`] creates the company and the
+//! employee. Neither calls a model: the first request leaves only when the
+//! owner sends a message.
 
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
-use crate::conversations::{Conversation, ConversationId, NewConversation};
 use crate::staffing::staffing_err;
 use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
+use aai_extagent::PERM_EXTERNAL_AGENT;
+use aai_extagent::signin::{AccountState, Billing};
 use aai_models::{Capability, infer};
-use aai_org::{Company, Employee, NewCompany, NewEmployee, RoleKind};
-use aai_security::Actor;
+use aai_org::{Company, CompanyPatch, Employee, NewCompany, NewEmployee, RoleKind};
+use aai_security::{Action, Actor, Resource};
 use aai_staffing::{
     AvailableModel, Chain, ChainStep, FailureCondition, ModelCatalogue, Position, Price, Tier,
     TryStep, TryTarget,
@@ -30,6 +37,8 @@ use std::collections::HashMap;
 
 /// Provider id of the built-in test provider, whose replies are scripted.
 const MOCK: &str = "mock";
+/// The only vendor app that can answer in the chat (`crate::cli_chat`).
+const CHAT_AGENT: &str = "claude-code";
 /// Most models offered: a newcomer picks from a short list.
 const MAX_OPTIONS: usize = 12;
 
@@ -59,6 +68,25 @@ pub struct StartModel {
     pub cost: StartCost,
 }
 
+/// What the first employee answers with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum StartAi {
+    /// A model of a connected account.
+    Model {
+        account_id: AccountId,
+        model_id: String,
+    },
+    /// A vendor app signed in with the owner's own account.
+    Agent { agent_id: String },
+}
+
+/// [`StartAi`] once it was found ready.
+enum ReadyAi {
+    Model(Box<AvailableModel>),
+    Agent(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimpleStartRequest {
     /// Hire into this company; `None` creates one called `company_name`.
@@ -71,15 +99,13 @@ pub struct SimpleStartRequest {
     /// What the owner wants help with, in their own words.
     #[serde(default)]
     pub goal: String,
-    pub account_id: AccountId,
-    pub model_id: String,
+    pub ai: StartAi,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimpleStarted {
     pub company_id: CompanyId,
     pub employee_id: EmployeeId,
-    pub conversation_id: ConversationId,
 }
 
 /// Ids that name something other than a chat model. A hint from the name
@@ -147,31 +173,17 @@ fn listed_created(details: &serde_json::Value) -> Option<i64> {
     })
 }
 
-/// What the employee is told about itself before the first message.
-fn persona(e: &Employee, company: &str, goal: &str) -> String {
-    let goal = goal.trim();
-    let mut p = format!(
-        "You are {}, {} at {company}. You talk directly with the owner of the company.\n\
-         Answer in the language the owner writes in, in plain words, and give a useful result \
-         straight away. Ask a question only when you cannot start without the answer.\n\
-         In this chat you can only write replies. You cannot open files, use the internet, run \
-         programs or send anything, so never say that you did. If that is needed, say so.",
-        e.name, e.title
-    );
-    if !goal.is_empty() {
-        p.push_str("\nThe owner hired you to help with this: ");
-        p.push_str(goal);
-    }
-    p
-}
-
 impl AppCore {
     /// Connected models a first employee could use, best first: the staffing
     /// rules decide which are allowed and in what order, a tier nobody set is
     /// filled in from the rules' own suggestion (nothing is saved), and the
     /// newest comes first where a provider reports neither rating nor price.
     /// The test provider comes last. Empty when nothing usable is connected.
-    pub async fn simple_start_models(&self) -> CoreResult<Vec<StartModel>> {
+    /// For someone who may see the accounts.
+    pub async fn simple_start_models(&self, actor: &Actor) -> CoreResult<Vec<StartModel>> {
+        self.security
+            .require(actor, Action::AccountView, &Resource::Account(None))
+            .await?;
         let pool = self.connected_pool().await?;
         let stats = self.staffing_review_stats().await?;
         let tiers: HashMap<_, _> = self
@@ -254,142 +266,172 @@ impl AppCore {
         if req.company_id.is_none() && company_name.is_empty() {
             return Err(CoreError::Invalid("the company needs a name".into()));
         }
-        let pool = self.connected_pool().await?;
-        let model = pool
-            .available_models()
-            .into_iter()
-            .find(|m| m.account_id == req.account_id && m.facts.key.model_id == req.model_id)
-            .ok_or_else(|| {
-                CoreError::Invalid(format!(
-                    "{} is not ready on that connection; choose another one",
-                    req.model_id
-                ))
-            })?;
+        let ai = self.ready_ai(&req.ai).await?;
 
-        let company = self.start_company(actor, req, name, title).await?;
+        let company = self.start_company(actor, req, &ai, name, title).await?;
         let employee = self
-            .start_employee(actor, &company, name, title, &model)
+            .start_employee(actor, &company, name, title, &ai)
             .await?;
-        if self
-            .staffing
-            .chain(employee.id)
-            .await
-            .map_err(staffing_err)?
-            .is_none()
-        {
-            self.staffing
-                .save_chain(
-                    actor,
-                    employee.id,
-                    &first_chain(employee.id, &model),
-                    None,
-                    "set up by the guided start",
-                    &pool,
-                )
-                .await
-                .map_err(staffing_err)?;
+        match &ai {
+            ReadyAi::Model(model) => self.start_on_model(actor, employee.id, model).await?,
+            ReadyAi::Agent(agent) => {
+                self.ext_agent_set_staffing(actor, employee.id, Some(agent))
+                    .await?;
+                self.cli_chat_allow(actor, employee.id).await?;
+            }
         }
-        let conversation = self
-            .conversations()
-            .create(NewConversation {
-                title: Some(employee.name.clone()),
-                system_prompt: Some(persona(&employee, &company.name, &req.goal)),
-                account_id: Some(req.account_id),
-                model_id: Some(req.model_id.clone()),
-            })
-            .await?;
         self.record_change(
             actor,
             ChangeRecord::new("simple_start.begin", "company")
                 .id(company.id)
                 .company(company.id)
-                .details(json!({
-                    "employee_id": employee.id,
-                    "account_id": req.account_id,
-                    "model_id": req.model_id,
-                    "conversation_id": conversation.id,
-                })),
+                .details(json!({ "employee_id": employee.id, "ai": req.ai })),
         )
         .await;
         Ok(SimpleStarted {
             company_id: company.id,
             employee_id: employee.id,
-            conversation_id: conversation.id,
         })
     }
 
-    /// An empty conversation with an employee that already has a model chain
-    /// (the boss the "New company" wizard just hired). Calls no model.
-    pub async fn simple_start_chat(&self, employee: EmployeeId) -> CoreResult<Conversation> {
-        let e = self.org.get_employee(employee).await?;
-        let company = self.org.get_company(e.company_id).await?;
-        let chain = self
-            .staffing
-            .chain(employee)
+    /// The chosen AI, if it can answer now. Asks no model anything.
+    async fn ready_ai(&self, ai: &StartAi) -> CoreResult<ReadyAi> {
+        match ai {
+            StartAi::Model {
+                account_id,
+                model_id,
+            } => self
+                .connected_pool()
+                .await?
+                .available_models()
+                .into_iter()
+                .find(|m| m.account_id == *account_id && m.facts.key.model_id == *model_id)
+                .map(|m| ReadyAi::Model(Box::new(m)))
+                .ok_or_else(|| {
+                    CoreError::Invalid(format!(
+                        "{model_id} is not ready on that connection; choose another one"
+                    ))
+                }),
+            StartAi::Agent { agent_id } => {
+                if agent_id != CHAT_AGENT {
+                    return Err(CoreError::Invalid(format!(
+                        "{agent_id} cannot answer in the chat"
+                    )));
+                }
+                let app = self.vendor_sign_in(agent_id).await?;
+                // An API key inside the app would charge per use, which is
+                // not what "your own account" says.
+                let on_account = matches!(
+                    app.account,
+                    Some(AccountState::SignedIn {
+                        billing: Billing::Plan | Billing::NotReported,
+                        ..
+                    })
+                );
+                if !(app.in_use && on_account) {
+                    return Err(CoreError::Invalid(format!(
+                        "{} is not signed in with your own account; sign in again",
+                        app.app
+                    )));
+                }
+                Ok(ReadyAi::Agent(agent_id.clone()))
+            }
+        }
+    }
+
+    async fn start_on_model(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+        model: &AvailableModel,
+    ) -> CoreResult<()> {
+        let chain = self.staffing.chain(employee).await.map_err(staffing_err)?;
+        if chain.is_some() {
+            return Ok(());
+        }
+        let pool = self.connected_pool().await?;
+        self.staffing
+            .save_chain(
+                actor,
+                employee,
+                &first_chain(employee, model),
+                None,
+                "set up by the guided start",
+                &pool,
+            )
             .await
-            .map_err(staffing_err)?
-            .ok_or_else(|| CoreError::Invalid(format!("{} has no AI chosen yet", e.name)))?;
-        let ready = self.connected_pool().await?.available_models();
-        let model = chain
-            .chain
-            .steps
-            .iter()
-            .filter_map(ChainStep::as_try)
-            .find_map(|t| {
-                ready.iter().find(|m| {
-                    m.facts.key.model_id == t.target.model_id()
-                        && match &t.target {
-                            TryTarget::Provider { provider, .. } => {
-                                *provider == m.facts.key.provider
-                            }
-                            TryTarget::Account { account_id, .. }
-                            | TryTarget::Local { account_id, .. } => *account_id == m.account_id,
-                        }
-                })
-            })
-            .ok_or_else(|| CoreError::Invalid(format!("no AI chosen for {} is ready", e.name)))?;
-        Ok(self
-            .conversations()
-            .create(NewConversation {
-                title: Some(e.name.clone()),
-                system_prompt: Some(persona(&e, &company.name, "")),
-                account_id: Some(model.account_id),
-                model_id: Some(model.facts.key.model_id.clone()),
-            })
-            .await?)
+            .map_err(staffing_err)?;
+        Ok(())
     }
 
     /// The company to hire into: the one asked for, the one an earlier
-    /// attempt left behind (same name, nobody else in it), or a new one.
+    /// attempt left behind (same name, nobody else in it), or a new one. One
+    /// that exists needs the right to hire there, also when the employee turns
+    /// out to exist already, and one the actor may not see is never matched.
     async fn start_company(
         &self,
         actor: &Actor,
         req: &SimpleStartRequest,
+        ai: &ReadyAi,
         name: &str,
         title: &str,
     ) -> CoreResult<Company> {
         if let Some(id) = req.company_id {
-            return Ok(self.org.get_company(id).await?);
+            self.may_hire_into(actor, id).await?;
+            let company = self.org.get_company(id).await?;
+            return self.start_policy(actor, company, ai).await;
         }
         let wanted = req.company_name.trim();
-        for c in self.org.list_companies().await? {
+        for c in self.companies_for(actor).await? {
             if c.name != wanted {
                 continue;
             }
             let people = self.org.list_employees(c.id, true).await?;
             if people.iter().all(|e| e.name == name && e.title == title) {
-                return Ok(c);
+                self.may_hire_into(actor, c.id).await?;
+                return self.start_policy(actor, c, ai).await;
             }
         }
-        self.admin_create_company(
-            actor,
-            NewCompany {
-                name: wanted.to_string(),
-                mission: req.goal.trim().to_string(),
-                ..Default::default()
-            },
-        )
-        .await
+        let mut new = NewCompany {
+            name: wanted.to_string(),
+            mission: req.goal.trim().to_string(),
+            ..Default::default()
+        };
+        if matches!(ai, ReadyAi::Agent(_)) {
+            new.policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+        }
+        self.admin_create_company(actor, new).await
+    }
+
+    /// A company that exists, letting employees use vendor apps when the
+    /// first employee needs one.
+    async fn start_policy(
+        &self,
+        actor: &Actor,
+        company: Company,
+        ai: &ReadyAi,
+    ) -> CoreResult<Company> {
+        if matches!(ai, ReadyAi::Model(_)) || company.policy.allows_tool(PERM_EXTERNAL_AGENT) {
+            return Ok(company);
+        }
+        let mut policy = company.policy;
+        policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+        let patch = CompanyPatch {
+            policy: Some(policy),
+            ..Default::default()
+        };
+        self.admin_update_company(actor, company.id, patch).await
+    }
+
+    async fn may_hire_into(&self, actor: &Actor, company: CompanyId) -> CoreResult<()> {
+        let resource = Resource::Employee {
+            company,
+            employee: None,
+        };
+        self.security
+            .require(actor, Action::EmployeeHire, &resource)
+            .await?;
+        Ok(())
     }
 
     async fn start_employee(
@@ -398,21 +440,33 @@ impl AppCore {
         company: &Company,
         name: &str,
         title: &str,
-        model: &AvailableModel,
+        ai: &ReadyAi,
     ) -> CoreResult<Employee> {
+        let tools: Vec<String> = match ai {
+            ReadyAi::Model(_) => Vec::new(),
+            ReadyAi::Agent(_) => vec![PERM_EXTERNAL_AGENT.into()],
+        };
         let existing = self
             .org
             .list_employees(company.id, false)
             .await?
             .into_iter()
-            .find(|e| e.name == name && e.title == title && e.role_kind == RoleKind::Specialist);
+            .find(|e| {
+                e.name == name
+                    && e.title == title
+                    && e.role_kind == RoleKind::Specialist
+                    && e.profile.tool_permissions == tools
+            });
         if let Some(e) = existing {
             return Ok(e);
         }
-        // No tools and no raised authority: hiring here grants nothing.
+        // No raised authority, and no tools except the vendor app itself.
         let mut new = NewEmployee::new(company.id, name, title, RoleKind::Specialist);
         new.profile.model_policy.requires_tools = false;
-        new.profile.model_policy.preferred_models = vec![model.facts.key.model_id.clone()];
+        new.profile.tool_permissions = tools;
+        if let ReadyAi::Model(m) = ai {
+            new.profile.model_policy.preferred_models = vec![m.facts.key.model_id.clone()];
+        }
         self.admin_hire_employee(actor, new).await
     }
 }

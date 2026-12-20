@@ -14,6 +14,12 @@ mod payload;
 
 use payload::{HandoverReason, Payload};
 
+/// The task is a reply to the owner (aai-app `CHAT_REPLY_KIND`): its answer
+/// arrives as an unread message, so its completion is not announced again.
+fn answers_in_chat(p: &Payload<'_>) -> bool {
+    p.text(&["task_kind"]).as_deref() == Some("chat_reply")
+}
+
 /// The notification a bus event should raise, if the user would care about it.
 ///
 /// Pure and total: it never panics, whatever the payload looks like.
@@ -32,6 +38,7 @@ use payload::{HandoverReason, Payload};
 /// | `ProjectUpdated` to completed | `MilestoneReached` |
 /// | `EmergencyStop` / `EmergencyResume` | `CriticalIssue` / `SystemNotice` |
 /// | `ManagerReassigned` | `SystemNotice` |
+/// | `WorkflowNeedsApproval` | `ApprovalNeeded` |
 ///
 /// Everything else (creation, routine updates, per-request telemetry) is
 /// activity-feed material and yields `None`.
@@ -77,6 +84,7 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
                 .to_ascii_lowercase();
             let name = p.task_name();
             match status.as_str() {
+                "completed" | "complete" | "done" if answers_in_chat(&p) => return None,
                 "completed" | "complete" | "done" => keyed(
                     make(
                         NotificationKind::TaskCompleted,
@@ -110,6 +118,7 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
                 _ => return None,
             }
         }
+        EventKind::AgentCompleted if answers_in_chat(&p) => return None,
         EventKind::AgentCompleted => {
             let n = make(
                 NotificationKind::TaskCompleted,
@@ -339,6 +348,31 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
             titled("Manager reassigned", p.employee_name()),
             summary.to_string(),
         ),
+        EventKind::WorkflowNeedsApproval => {
+            // Each reminder is news of its own, so it gets its own key.
+            let reminder = p.text(&["reminders"]).filter(|n| n != "0");
+            let title = match reminder {
+                Some(_) => "Automation still waiting for your answer",
+                None => "Automation needs your answer",
+            };
+            let key = p.text(&["workflow_run_id"]).map(|run| {
+                let step = p.text(&["step_id"]).unwrap_or_default();
+                match &reminder {
+                    Some(n) => format!("{run}:{step}:{n}"),
+                    None => format!("{run}:{step}"),
+                }
+            });
+            keyed(
+                make(
+                    NotificationKind::ApprovalNeeded,
+                    Severity::Warning,
+                    titled(title, p.text(&["workflow_name"])),
+                    p.text(&["prompt"]).unwrap_or_else(detail),
+                ),
+                "automation_approval",
+                key,
+            )
+        }
         EventKind::CompanyCreated
         | EventKind::CompanyUpdated
         | EventKind::CompanyDeleted

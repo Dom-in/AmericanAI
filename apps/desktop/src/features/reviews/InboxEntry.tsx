@@ -10,6 +10,7 @@ import { queryKeys } from "@/lib/events";
 import { CHANGE_TONE, UNDO_KEY, changeLabel } from "@/lib/undo";
 import { formatRelative } from "@/lib/format";
 import { formatNumber, t as tt } from "@/lib/i18n";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { ApprovalCard } from "./ApprovalCard";
 import { ReviewCard } from "./ReviewCard";
 import { cleanComments, reasonText, type ReviewComment } from "./inbox-logic";
@@ -28,8 +29,9 @@ export function InboxEntry({ item, onStep }: { item: InboxItem; onStep: (from: H
       {item.approval && <ApprovalCard view={item.approval} fingerprint={item.fingerprint} onStep={onStep} />}
       <InboxRisk item={item} onMarkSeen={() => seen.mutate()} busy={seen.isPending} />
       {seen.error && <ErrorState compact error={seen.error} title={tt("reviewInbox.markSeenFailed")} />}
-      <InboxFiles item={item} comments={item.kind === "work_review" ? comments : null} onComments={setComments} />
+      {/* What the employee handed in comes before the files it changed. */}
       {item.review && <ReviewCard view={item.review} fingerprint={item.fingerprint} comments={comments} onSentBack={() => setComments([])} />}
+      <InboxFiles item={item} comments={item.kind === "work_review" ? comments : null} onComments={setComments} />
     </div>
   );
 }
@@ -41,7 +43,6 @@ export function InboxRisk({ item, onMarkSeen, busy = false }: { item: InboxItem;
     <section className="inbox-risk" aria-label={tt("reviewInbox.whyTitle")}>
       <header className="inbox-risk-head">
         <RiskMark risk={risk.level} />
-        <span className="num">{tt("reviewInbox.score", { score: formatNumber(risk.score) })}</span>
         {item.seen === "unseen" && <Badge tone="accent">{tt("reviewInbox.seen.unseen")}</Badge>}
         {item.seen === "seen" && <Badge>{tt("reviewInbox.seen.seen", { when: item.seen_at ? formatRelative(item.seen_at) : "" })}</Badge>}
         {item.seen === "changed_since_seen" && <Badge tone="warn">{tt("reviewInbox.seen.changed")}</Badge>}
@@ -53,15 +54,6 @@ export function InboxRisk({ item, onMarkSeen, busy = false }: { item: InboxItem;
         )}
       </header>
       {item.seen === "changed_since_seen" && <p className="tone-warn">{tt("reviewInbox.changedBody")}</p>}
-      {risk.reasons.length === 0 ? (
-        <p className="muted">{tt("reviewInbox.noReasons")}</p>
-      ) : (
-        <ul className="inbox-reasons">
-          {risk.reasons.map((r, i) => (
-            <li key={i}>{reasonText(r)}</li>
-          ))}
-        </ul>
-      )}
       {report && (
         <p className="muted">
           {tt("reviewInbox.report", { passed: formatNumber(report.checks_passed), failed: formatNumber(report.checks_failed), unknown: formatNumber(report.checks_unknown) })}{" "}
@@ -80,7 +72,23 @@ export function InboxRisk({ item, onMarkSeen, busy = false }: { item: InboxItem;
           {tt("reviewInbox.problem", { problem: p })}
         </p>
       ))}
-      <p className="faint">{tt("reviewInbox.rankRule")}</p>
+      {/* High risk explains itself; for the rest the reasons are one click away. */}
+      <MoreOptions label={tt("reviewInbox.whyTitle")} startOpen={risk.level === "high" || risk.level === "critical"}>
+        <div className="inbox-why">
+          {risk.reasons.length === 0 ? (
+            <p className="muted">{tt("reviewInbox.noReasons")}</p>
+          ) : (
+            <ul className="inbox-reasons">
+              {risk.reasons.map((r, i) => (
+                <li key={i}>{reasonText(r)}</li>
+              ))}
+            </ul>
+          )}
+          <p className="faint">
+            <span className="num">{tt("reviewInbox.score", { score: formatNumber(risk.score) })}</span>. {tt("reviewInbox.rankRule")}
+          </p>
+        </div>
+      </MoreOptions>
     </section>
   );
 }

@@ -53,8 +53,14 @@ pub struct Finding {
 }
 
 /// `name = value`, `name: value`, `"name": "value"`, `?name=value`.
-static ASSIGNMENT: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r#"(?P<n>[A-Za-z_][A-Za-z0-9_.-]{0,63})["']?\s*[:=]\s*(?:"(?P<dq>[^"\r\n]*)"|'(?P<sq>[^'\r\n]*)'|(?P<bare>[^\s,;&"'<>\[\]{}()]+))"#)
+/// The name with its separator and the value are matched apart, so a harmless
+/// name never swallows a sensitive one: `error: password=abc`.
+static ASSIGNMENT: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r#"(?P<n>[A-Za-z_][A-Za-z0-9_.-]{0,63})["']?\s*[:=]\s*"#).ok());
+
+/// The value that follows directly after an [`ASSIGNMENT`].
+static VALUE: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r#"^(?:"(?P<dq>[^"\r\n]*)"|'(?P<sq>[^'\r\n]*)'|(?P<bare>[^\s,;&"'<>\[\]{}()]+))"#)
         .ok()
 });
 
@@ -145,6 +151,48 @@ fn overlaps(findings: &[Finding], start: usize, end: usize) -> bool {
     findings.iter().any(|f| start < f.end && f.start < end)
 }
 
+/// The parts of `start..end` that no finding covers yet, without surrounding
+/// white space.
+fn uncovered(text: &str, findings: &[Finding], start: usize, end: usize) -> Vec<(usize, usize)> {
+    let mut covered: Vec<(usize, usize)> = findings
+        .iter()
+        .filter(|f| start < f.end && f.start < end)
+        .map(|f| (f.start, f.end))
+        .collect();
+    covered.sort_unstable();
+    covered.push((end, end));
+    let mut gaps = Vec::new();
+    let mut pos = start;
+    for (from, to) in covered {
+        if pos < from {
+            let gap = &text[pos..from];
+            let lead = gap.len() - gap.trim_start().len();
+            let len = gap.trim().len();
+            if len > 0 {
+                gaps.push((pos + lead, pos + lead + len));
+            }
+        }
+        pos = pos.max(to);
+    }
+    gaps
+}
+
+/// Where the plain name in front of a value begins, if `part` ends in one:
+/// the `api_key=` of `<something>/api_key=`. Otherwise the end of `part`.
+fn name_start(part: &str) -> usize {
+    let Some(before) = part.strip_suffix('=') else {
+        return part.len();
+    };
+    let start = before
+        .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+        .map_or(0, |i| i + 1);
+    if start == before.len() || looks_random(&before[start..]) {
+        part.len()
+    } else {
+        start
+    }
+}
+
 /// Scan a text for secret-looking values. Findings do not overlap and are
 /// sorted by position. The text of a finding is never copied into it.
 pub fn find_secrets(text: &str) -> Vec<Finding> {
@@ -165,54 +213,72 @@ pub fn find_secrets(text: &str) -> Vec<Finding> {
             }
         }
     }
-    if let Some(re) = ASSIGNMENT.as_ref() {
+    if let (Some(re), Some(value_re)) = (ASSIGNMENT.as_ref(), VALUE.as_ref()) {
+        let mut value_end = 0;
         for caps in re.captures_iter(text) {
-            let (Some(name), Some(value)) = (
-                caps.name("n"),
-                caps.name("dq")
-                    .or_else(|| caps.name("sq"))
-                    .or_else(|| caps.name("bare")),
-            ) else {
+            let (Some(whole), Some(name)) = (caps.get(0), caps.name("n")) else {
                 continue;
             };
-            let v = value.as_str();
-            let sensitive = match sensitivity_of_name(name.as_str()) {
-                Sensitivity::None => false,
-                Sensitivity::Always => true,
-                // `max_tokens: 4096`, `token: true`, `key: null` are not secrets.
-                // Nor is the scheme word of `Authorization: Bearer <token>`;
-                // the token after it is caught by `authorization_value`.
-                Sensitivity::Text => {
-                    v.parse::<f64>().is_err()
-                        && ![
-                            "true", "false", "null", "none", "bearer", "basic", "token", "digest",
-                        ]
-                        .contains(&v.to_ascii_lowercase().as_str())
-                }
+            // Inside a value that was already hidden because of its own name.
+            // One that reaches past it still counts: in `token:\n password: x`
+            // the empty token takes `password:` as its value.
+            if whole.end() < value_end {
+                continue;
+            }
+            let sensitivity = sensitivity_of_name(name.as_str());
+            if sensitivity == Sensitivity::None {
+                continue;
+            }
+            let Some(value) = value_re.captures(&text[whole.end()..]).and_then(|v| {
+                v.name("dq")
+                    .or_else(|| v.name("sq"))
+                    .or_else(|| v.name("bare"))
+                    .map(|m| whole.end() + m.start()..whole.end() + m.end())
+            }) else {
+                continue;
             };
-            if sensitive
-                && !v.is_empty()
-                && v != REDACTED
-                && !overlaps(&out, value.start(), value.end())
-            {
+            let v = &text[value.clone()];
+            // `max_tokens: 4096`, `token: true`, `key: null` are not secrets.
+            // Nor is the scheme word of `Authorization: Bearer <token>`;
+            // the token after it is caught by `authorization_value`.
+            let sensitive = sensitivity == Sensitivity::Always
+                || (v.parse::<f64>().is_err()
+                    && ![
+                        "true", "false", "null", "none", "bearer", "basic", "token", "digest",
+                    ]
+                    .contains(&v.to_ascii_lowercase().as_str()));
+            if !sensitive || v.is_empty() || v == REDACTED {
+                continue;
+            }
+            value_end = value.end;
+            for (start, end) in uncovered(text, &out, value.start, value.end) {
                 out.push(Finding {
                     kind: "named_value",
                     confidence: Confidence::Medium,
-                    start: value.start(),
-                    end: value.end(),
+                    start,
+                    end,
                 });
             }
         }
     }
     if let Some(re) = TOKEN.as_ref() {
         for m in re.find_iter(text) {
-            if looks_random(m.as_str()) && !overlaps(&out, m.start(), m.end()) {
-                out.push(Finding {
-                    kind: "high_entropy",
-                    confidence: Confidence::Low,
-                    start: m.start(),
-                    end: m.end(),
-                });
+            if !looks_random(m.as_str()) {
+                continue;
+            }
+            for (start, mut end) in uncovered(text, &out, m.start(), m.end()) {
+                // Keep the name of a value that is hidden: `api_key=[redacted]`.
+                if end < m.end() {
+                    end = start + name_start(&text[start..end]);
+                }
+                if start < end {
+                    out.push(Finding {
+                        kind: "high_entropy",
+                        confidence: Confidence::Low,
+                        start,
+                        end,
+                    });
+                }
             }
         }
     }
@@ -222,18 +288,26 @@ pub fn find_secrets(text: &str) -> Vec<Finding> {
 
 /// Replace every secret-looking value in `text` with `[redacted]`.
 pub fn redact(text: &str) -> String {
-    let findings = find_secrets(text);
+    redact_findings(text, &find_secrets(text))
+}
+
+/// Replace the given findings of `text` (from [`find_secrets`], possibly
+/// filtered by the caller) with `[redacted]`.
+pub fn redact_findings(text: &str, findings: &[Finding]) -> String {
     if findings.is_empty() {
         return text.to_string();
     }
     let mut out = String::with_capacity(text.len());
     let mut pos = 0;
-    for f in &findings {
+    for f in findings {
         if f.start < pos {
             continue;
         }
         out.push_str(&text[pos..f.start]);
-        out.push_str(REDACTED);
+        // Findings that touch are one hidden stretch.
+        if f.start > pos || pos == 0 {
+            out.push_str(REDACTED);
+        }
         pos = f.end;
     }
     out.push_str(&text[pos..]);
@@ -321,5 +395,7 @@ fn named_pair_sensitivity(map: &serde_json::Map<String, Value>) -> Sensitivity {
 
 /// Number of patterns that compiled; equals `PATTERNS.len()` in a correct build.
 pub fn compiled_pattern_count() -> usize {
-    COMPILED.len() + usize::from(ASSIGNMENT.is_some()) + usize::from(TOKEN.is_some())
+    COMPILED.len()
+        + usize::from(ASSIGNMENT.is_some() && VALUE.is_some())
+        + usize::from(TOKEN.is_some())
 }

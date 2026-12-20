@@ -1,0 +1,94 @@
+/** What each button of the guided start does, and every way it can go wrong. */
+import { describe, expect, it, vi } from "vitest";
+import { AppError } from "@/lib/api";
+import { begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
+import { account, model, probe, service } from "./fixtures.test-data";
+import { modelOption } from "./flow";
+
+const failure = (code: "provider" | "invalid" | "internal", provider_kind: "auth" | "network" | "server" | null = null) => new AppError({ code, message: "said so", provider_kind, retry_after_secs: null });
+
+function backend(patch: Partial<StartBackend> = {}): StartBackend {
+  return {
+    addAccount: vi.fn(async () => account("new")),
+    removeAccount: vi.fn(async () => null),
+    discover: vi.fn(async () => ({ account_id: "new", models_found: 1 })),
+    models: vi.fn(async () => [model("other", "old"), model("best", "new"), model("next", "new")]),
+    begin: vi.fn(async () => ({ company_id: "co", employee_id: "e" })),
+    allowPlan: vi.fn(async () => null),
+    ...patch,
+  };
+}
+const problem = <T,>(o: Outcome<T>) => {
+  if (o.ok) throw new Error("expected a problem");
+  return o.problem;
+};
+const request = { company_id: null, company_name: "My company", employee_name: "Alex", employee_title: "Writer", goal: "posts", ai: { kind: "model" as const, account_id: "new", model_id: "best" } };
+
+describe("connecting", () => {
+  it("adds the account, lists its models and takes the best one", async () => {
+    const b = backend();
+    expect(await connectKey(b, service("open_router"), "  key  ")).toEqual({ ok: true, value: { accountId: "new", modelId: "best" } });
+    expect(b.addAccount).toHaveBeenCalledWith({ provider: "open_router", display_name: "OpenRouter", api_key: "key" });
+    expect(b.removeAccount).not.toHaveBeenCalled();
+    expect(b.begin, "connecting starts nothing").not.toHaveBeenCalled();
+  });
+
+  it("connects a local server at the address it answered on, without a key", async () => {
+    const b = backend();
+    await connectLocal(b, probe("ollama"));
+    expect(b.addAccount).toHaveBeenCalledWith({ provider: "ollama", display_name: "Ollama", base_url: "http://127.0.0.1:11434" });
+  });
+
+  it.each([
+    ["auth", "other_key"],
+    ["network", "retry"],
+    ["server", "more_ways"],
+  ] as const)("says what happened on a %s failure, offers one fix and leaves no account behind", async (kind, fix) => {
+    const b = backend({ discover: vi.fn(async () => Promise.reject(failure("provider", kind))) });
+    const p = problem(await connectKey(b, service("open_router"), "secret-key"));
+    expect(p.title).toContain("OpenRouter");
+    expect(p.detail).not.toBe("");
+    expect(p.fix).toBe(fix);
+    expect(JSON.stringify(p)).not.toContain("secret-key");
+    expect(b.removeAccount).toHaveBeenCalledWith("new");
+  });
+
+  it("does not go on with an account that has no model to chat with", async () => {
+    const b = backend({ models: async () => [model("other", "old")] });
+    expect(problem(await connectLocal(b, probe("ollama"))).fix).toBe("look_again");
+    expect(b.removeAccount).toHaveBeenCalledWith("new");
+  });
+
+  it("tells the owner when the failed account could not be removed", async () => {
+    const b = backend({ models: async () => [], removeAccount: async () => Promise.reject(failure("internal")) });
+    expect(problem(await connectLocal(b, probe("ollama"))).detail).toContain("stays in your list");
+  });
+
+  it("uses the practice mode that is already there", async () => {
+    const b = backend();
+    expect(await connectDemo(b, [modelOption(model("demo", "mock", "test_only"))], "Practice")).toEqual({ ok: true, value: { accountId: "mock", modelId: "demo" } });
+    expect(b.addAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe("starting", () => {
+  it("creates what the first chat needs", async () => {
+    expect(await begin(backend(), request)).toMatchObject({ ok: true, value: { employee_id: "e" } });
+  });
+
+  it("lets employees use the ChatGPT plan first, and only when Start said so", async () => {
+    const b = backend();
+    await begin(b, request);
+    expect(b.allowPlan).not.toHaveBeenCalled();
+    await begin(b, request, "plan");
+    expect(b.allowPlan).toHaveBeenCalledWith("plan");
+    const refused = backend({ allowPlan: async () => Promise.reject(failure("internal")) });
+    expect(problem(await begin(refused, request, "plan")).fix).toBe("retry");
+    expect(refused.begin, "an employee who may not answer is not made").not.toHaveBeenCalled();
+  });
+
+  it("offers another AI when this one went away, and another try otherwise", async () => {
+    expect(problem(await begin(backend({ begin: async () => Promise.reject(failure("invalid")) }), request)).fix).toBe("other_ai");
+    expect(problem(await begin(backend({ begin: async () => Promise.reject(failure("internal")) }), request)).fix).toBe("retry");
+  });
+});

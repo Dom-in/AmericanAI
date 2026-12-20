@@ -51,12 +51,6 @@
 .tm-ring-error { stroke: var(--danger); }
 .tm-ring-off { stroke: var(--text-faint); stroke-dasharray: 4 3; }
 
-.tm-face.tm-hue-0 { fill: var(--tile-0); }
-.tm-face.tm-hue-1 { fill: var(--tile-1); }
-.tm-face.tm-hue-2 { fill: var(--tile-2); }
-.tm-face.tm-hue-3 { fill: var(--tile-3); }
-.tm-face.tm-hue-4 { fill: var(--tile-4); }
-.tm-face.tm-hue-5 { fill: var(--tile-5); }
 .tm-owner-face {
   fill: var(--bg-raised);
   stroke: var(--border-strong);

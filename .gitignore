@@ -14,3 +14,6 @@ graphify-out/
 *.key
 *.pfx
 *.p12
+
+# Made by tools/third-party-notices.mjs in every installer build.
+apps/desktop/src/features/about/third-party.generated.json

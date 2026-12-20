@@ -53,7 +53,7 @@ export function ChatTabs({ tabs, activeId, onClose, onNew, peopleHidden, onShowP
                     }
                   }}
                 >
-                  <PersonAvatar name={p.name} size="sm" activity={active ? undefined : p.activity} unread={active ? 0 : p.unread} />
+                  <PersonAvatar id={p.employee_id} name={p.name} size="sm" activity={active ? undefined : p.activity} unread={active ? 0 : p.unread} />
                   <span className="chat-tab-name truncate">{p.name}</span>
                   {active && <span className="chat-tab-role truncate">{p.title}</span>}
                 </Link>

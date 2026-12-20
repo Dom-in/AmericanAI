@@ -291,6 +291,11 @@ impl App {
             .create(&self.owner, self.input(events))
             .await
             .unwrap();
+        assert!(!v.enabled, "off until the owner switches it on");
+        let t = self.tick(0).await;
+        assert_eq!((t.checked, t.messages), (0, 0));
+        let v = self.posts().set_enabled(&self.owner, v.id, true).await;
+        let v = v.unwrap();
         assert!(v.enabled);
         let t = self.tick(0).await;
         assert_eq!((t.messages, t.errors), (0, vec![]), "no backlog");
@@ -430,15 +435,16 @@ async fn the_address_is_only_in_the_credential_store() {
     let audit = serde_json::to_string(&audit.entries).unwrap();
     assert!(audit.contains("update_posts") && !audit.contains(&token()));
     for table in ["update_posts", "update_post_items", "update_post_repos"] {
-        let columns: Vec<String> =
-            sqlx::query_scalar(&format!("SELECT name FROM pragma_table_info('{table}')"))
-                .fetch_all(a.core.db.pool())
-                .await
-                .unwrap();
+        let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT name FROM pragma_table_info('{table}')"
+        )))
+        .fetch_all(a.core.db.pool())
+        .await
+        .unwrap();
         for c in columns {
-            let hits: i64 = sqlx::query_scalar(&format!(
+            let hits: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT COUNT(*) FROM {table} WHERE instr(CAST({c} AS TEXT), ?) > 0"
-            ))
+            )))
             .bind(token())
             .fetch_one(a.core.db.pool())
             .await

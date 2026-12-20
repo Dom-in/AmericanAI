@@ -1,6 +1,7 @@
-/** The message box: one rounded field, Enter to send, and Stop while the employee works. */
+/** The message box: one rounded field, the owner's send key, and Stop while the employee works. */
 import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
+import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { Spinner, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
@@ -12,6 +13,8 @@ interface Props {
   draft: string;
   onDraft: (text: string) => void;
   onSend: (text: string) => void;
+  /** What sending does right now: send, or wait until the employee is free. */
+  sendLabel: string;
   /** Why nothing can be written here any more, if so. */
   closed: string | null;
   /** Something the owner should know before writing; sending still works. */
@@ -21,7 +24,7 @@ interface Props {
   stopping: boolean;
 }
 
-export function ChatComposer({ boxRef: ref, name, draft, onDraft, onSend, closed, note, onStop, stopping }: Props) {
+export function ChatComposer({ boxRef: ref, name, draft, onDraft, onSend, sendLabel, closed, note, onStop, stopping }: Props) {
   const t = useT();
   const text = draft.trim();
 
@@ -49,7 +52,7 @@ export function ChatComposer({ boxRef: ref, name, draft, onDraft, onSend, closed
     ref.current?.focus();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isSendKeyEvent(e.nativeEvent, getSendKey())) {
       e.preventDefault();
       send();
     }
@@ -71,7 +74,7 @@ export function ChatComposer({ boxRef: ref, name, draft, onDraft, onSend, closed
             {stopping ? <Spinner label="" /> : <Square size={13} fill="currentColor" aria-hidden />}
           </button>
         ) : (
-          <button type="button" className={cx("chat-go", text !== "" && "is-ready")} onClick={send} disabled={text === ""} aria-label={t("chat.send")} title={t("chat.send")}>
+          <button type="button" className={cx("chat-go", text !== "" && "is-ready")} onClick={send} disabled={text === ""} aria-label={sendLabel} title={sendLabel}>
             <ArrowUp size={18} aria-hidden />
           </button>
         )}

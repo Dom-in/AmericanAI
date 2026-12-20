@@ -1,27 +1,32 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ListChecks, Plus, Search } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, ListChecks, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { CompanyGate, CompanyPicker, PriorityMark, TaskStatusMark } from "@/components/work";
+import { Avatar, CompanyGate, CompanyPicker, PriorityMark, TaskStatusMark } from "@/components/work";
 import { GapRow } from "@/components/GapRow";
-import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Page, Section, Segmented, Skeleton } from "@/components/ui";
 import { PRIORITIES, TASK_STATUSES, api, type Priority, type ProposedAssignment, type Task, type TaskStatus } from "@/lib/api";
+import { useCurrentCompany } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { useAssignmentProposals, useOrgView, useTasks } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { useWindowedList } from "@/lib/useWindowedList";
-import { PRIORITY, TASK_STATUS, isOpenTask, sortTasks, type TaskSort, type TaskSortKey } from "@/lib/work";
+import { PRIORITY, TASK_STATUS, sortTasks, type TaskSort, type TaskSortKey } from "@/lib/work";
 import { GuideLink } from "@/features/onboarding/GuideEntry";
 import { TaskDialog } from "./TaskDialog";
 import { TaskViewSwitch, useCreateKey } from "./TaskViews";
 import { DueMark } from "./DueMark";
-import { matchesAssignee, matchesText } from "./due";
+import { matchesAssignee, matchesScope, matchesText, type TaskScope } from "./due";
 import { t as tt, localizeFields } from "@/lib/i18n";
 
 export function TasksPage() {
   const [creating, setCreating] = useState(false);
   useCreateKey(useCallback(() => setCreating(true), []));
+  // While there are no tasks the empty state holds the one button, so the header stays quiet.
+  const { company } = useCurrentCompany();
+  const tasks = useTasks({ company: company?.id ?? null }, company != null);
+  const started = (tasks.data ?? []).length > 0;
   return (
     <Page
       wide
@@ -30,10 +35,14 @@ export function TasksPage() {
       actions={
         <>
           <CompanyPicker />
-          <TaskViewSwitch current="list" />
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)} aria-keyshortcuts="C" title={tt("tasks.newTaskKey")}>
-            {tt("tasks.newTask")}
-          </Button>
+          {started && (
+            <>
+              <TaskViewSwitch current="list" />
+              <Button variant="primary" icon={Plus} onClick={() => setCreating(true)} aria-keyshortcuts="C" title={tt("tasks.newTaskKey")}>
+                {tt("tasks.newTask")}
+              </Button>
+            </>
+          )}
         </>
       }
     >
@@ -42,13 +51,11 @@ export function TasksPage() {
   );
 }
 
-type Scope = "open" | "all" | TaskStatus;
-
 const COLUMNS: readonly { key: TaskSortKey; label: string }[] = [
   { key: "title", label: "Task" },
   { key: "status", label: "Status" },
-  { key: "priority", label: "Priority" },
   { key: "assignee", label: "Assigned to" },
+  { key: "priority", label: "Priority" },
   { key: "deadline", label: "Due" },
   { key: "updated", label: "Updated" },
 ];
@@ -59,7 +66,10 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
   const tasks = useTasks({ company: companyId });
   const org = useOrgView(companyId, true);
   const [text, setText] = useState("");
-  const [scope, setScope] = useState<Scope>("open");
+  const [scope, setScope] = useState<TaskScope>("open");
+  const [status, setStatus] = useState<TaskStatus | "">("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
   const [priority, setPriority] = useState<Priority | "">("");
   const [assignee, setAssignee] = useState("");
   const [sort, setSort] = useState<TaskSort>({ key: "updated", dir: "desc" });
@@ -69,19 +79,21 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
 
   const shown = useMemo(() => {
     const filtered = (tasks.data ?? []).filter((t) => {
-      if (scope === "open" ? !isOpenTask(t.status) : scope !== "all" && t.status !== scope) return false;
+      if (!matchesScope(t.status, scope) || (status && t.status !== status)) return false;
       if (priority && t.priority !== priority) return false;
       return matchesAssignee(t.assignee, assignee) && matchesText(t, text);
     });
     return sortTasks(filtered, sort, (id) => (id ? (names.get(id) ?? "") : ""));
-  }, [tasks.data, text, scope, priority, assignee, sort, names]);
+  }, [tasks.data, text, scope, status, priority, assignee, sort, names]);
   // The backend has no paging for tasks (TaskFilter has no limit), so long lists are windowed here.
   const win = useWindowedList({ count: shown.length, estimatedRowHeight: 48 });
 
-  const filtered = text.trim() !== "" || scope !== "open" || priority !== "" || assignee !== "";
+  const extraFilters = [status, priority, assignee].filter(Boolean).length;
+  const filtered = text.trim() !== "" || scope !== "open" || extraFilters > 0;
   const clearFilters = () => {
     setText("");
     setScope("open");
+    setStatus("");
     setPriority("");
     setAssignee("");
   };
@@ -92,51 +104,80 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
     <>
       {tasks.error && <ErrorState error={tasks.error} title={tt("tasks.loadFailed")} onRetry={() => void tasks.refetch()} />}
       <Proposals companyId={companyId} tasks={tasks.data ?? []} nameOf={nameOf} />
-      <section className="panel">
-        <header className="panel-head">
-          <div className="toolbar">
-            <label className="search">
-              <Search size={14} aria-hidden />
-              <span className="sr-only">{tt("tasks.search")}</span>
-              <input className="input" placeholder={tt("tasks.search")} value={text} onChange={(e) => setText(e.target.value)} />
-            </label>
-            <select className="select" aria-label={tt("tasks.col.status.label")} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
-              <option value="open">{tt("tasks.openTasks")}</option>
-              <option value="all">{tt("tasks.allTasks")}</option>
-              {TASK_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {TASK_STATUS[s].label}
-                </option>
-              ))}
-            </select>
-            <select className="select" aria-label={tt("tasks.col.priority.label")} value={priority} onChange={(e) => setPriority(e.target.value as Priority | "")}>
-              <option value="">{tt("tasks.anyPriority")}</option>
-              {PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {PRIORITY[p].label}
-                </option>
-              ))}
-            </select>
-            <select className="select" aria-label={tt("tasks.col.assignee.label")} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-              <option value="">{tt("tasks.anyone")}</option>
-              <option value="none">{tt("tasks.unassigned")}</option>
-              {(org.data?.employees ?? []).map((r) => (
-                <option key={r.employee.id} value={r.employee.id}>
-                  {r.employee.name}
-                </option>
-              ))}
-            </select>
-            {filtered && (
-              <Button size="sm" variant="ghost" onClick={clearFilters}>
-                {tt("tasks.clearFilters")}
+      <section className="task-list" aria-label={tt("tasks.title")}>
+        {(tasks.data ?? []).length > 0 && (
+          <div className="task-tools">
+            <div className="toolbar">
+              <label className="search">
+                <Search size={14} aria-hidden />
+                <span className="sr-only">{tt("tasks.search")}</span>
+                <input className="input" placeholder={tt("tasks.search")} value={text} onChange={(e) => setText(e.target.value)} />
+              </label>
+              <Segmented<TaskScope>
+                label={tt("tasks.scopeLabel")}
+                value={scope}
+                options={[
+                  { value: "open", label: tt("tasks.scopeOpen") },
+                  { value: "finished", label: tt("tasks.scopeFinished") },
+                  { value: "all", label: tt("tasks.scopeAll") },
+                ]}
+                onChange={(next) => {
+                  setScope(next);
+                  // A status outside the chosen group would always show an empty list.
+                  if (status && !matchesScope(status, next)) setStatus("");
+                }}
+              />
+              <Button variant="ghost" icon={SlidersHorizontal} onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} aria-controls={filtersId}>
+                {extraFilters > 0 ? tt("tasks.filtersOn", { n: extraFilters }) : tt("tasks.filters")}
               </Button>
-            )}
+              {filtered && (
+                <Button variant="ghost" onClick={clearFilters}>
+                  {tt("tasks.clearFilters")}
+                </Button>
+              )}
+            </div>
+            <div className="toolbar" id={filtersId} hidden={!filtersOpen}>
+              <select
+                className="select"
+                aria-label={tt("tasks.col.status.label")}
+                value={status}
+                onChange={(e) => {
+                  const next = e.target.value as TaskStatus | "";
+                  setStatus(next);
+                  if (next && !matchesScope(next, scope)) setScope("all");
+                }}
+              >
+                <option value="">{tt("tasks.anyStatus")}</option>
+                {TASK_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {TASK_STATUS[s].label}
+                  </option>
+                ))}
+              </select>
+              <select className="select" aria-label={tt("tasks.col.priority.label")} value={priority} onChange={(e) => setPriority(e.target.value as Priority | "")}>
+                <option value="">{tt("tasks.anyPriority")}</option>
+                {PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {PRIORITY[p].label}
+                  </option>
+                ))}
+              </select>
+              <select className="select" aria-label={tt("tasks.col.assignee.label")} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+                <option value="">{tt("tasks.anyone")}</option>
+                <option value="none">{tt("tasks.unassigned")}</option>
+                {(org.data?.employees ?? []).map((r) => (
+                  <option key={r.employee.id} value={r.employee.id}>
+                    {r.employee.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        </header>
-        <div className="panel-body panel-body-flush">
+        )}
+        <div className="task-list-body">
           {tasks.isPending ? (
             <Skeleton lines={5} />
-          ) : (tasks.data ?? []).length === 0 ? (
+          ) : tasks.error ? null : (tasks.data ?? []).length === 0 ? (
             <EmptyState
               icon={ListChecks}
               title={tt("tasks.noTasks")}
@@ -197,9 +238,16 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
                         <TaskStatusMark status={t.status} />
                       </td>
                       <td>
-                        <PriorityMark priority={t.priority} />
+                        {t.assignee ? (
+                          <span className="person-cell">
+                            <Avatar id={t.assignee} name={nameOf(t.assignee)} size="sm" />
+                            <span className="truncate">{nameOf(t.assignee)}</span>
+                          </span>
+                        ) : (
+                          <span className="muted">{tt("tasks.unassigned")}</span>
+                        )}
                       </td>
-                      <td>{t.assignee ? nameOf(t.assignee) : <span className="muted">{tt("tasks.unassigned")}</span>}</td>
+                      <td>{t.priority === "normal" ? <span className="faint">{PRIORITY.normal.label}</span> : <PriorityMark priority={t.priority} />}</td>
                       <td>
                         <DueMark deadline={t.deadline} status={t.status} />
                       </td>
@@ -213,7 +261,7 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
           )}
         </div>
         {(tasks.data ?? []).length > 0 && (
-          <footer className="table-foot">
+          <footer className="task-list-foot faint">
             {tt("tasks.shownOf", { shown: shown.length, count: (tasks.data ?? []).length })}
           </footer>
         )}
@@ -240,7 +288,7 @@ function Proposals({ companyId, tasks, nameOf }: { companyId: string; tasks: rea
   if (list.length === 0) return null;
   const titleOf = (id: string) => tasks.find((t) => t.id === id)?.title ?? tt("ui.task");
   return (
-    <Panel title={tt("tasks.suggested")} flush>
+    <Section title={tt("tasks.suggested")} className="task-suggestions">
       <ul className="fact-list">
         {list.map((p) => (
           <li key={`${p.task}-${p.employee}`}>
@@ -248,22 +296,22 @@ function Proposals({ companyId, tasks, nameOf }: { companyId: string; tasks: rea
               <Link to={`/tasks/${p.task}`} className="strong-link">
                 {titleOf(p.task)}
               </Link>{" "}
-              <span className="muted">
-                → {nameOf(p.employee)} · {tt("tasks.covers", { pct: Math.round(p.skill_coverage * 100) })}
+              <small className="muted task-suggestion-why">
+                {tt("tasks.suggestedFor", { name: nameOf(p.employee) })} · {tt("tasks.covers", { pct: Math.round(p.skill_coverage * 100) })}
                 {p.missing_skills.length > 0 ? ` ${tt("tasks.missing", { list: p.missing_skills.join(", ") })}` : ""} · {tt("tasks.wouldHave", { load: p.load_after, max: p.max_concurrent_tasks })}
-              </span>
+              </small>
             </span>
             <span className="row-actions">
               <Button size="sm" onClick={() => accept.mutate({ p, start: false })} disabled={accept.isPending}>
                 {tt("tasks.assign")}
               </Button>
-              <Button size="sm" variant="primary" onClick={() => accept.mutate({ p, start: true })} disabled={accept.isPending}>
+              <Button size="sm" onClick={() => accept.mutate({ p, start: true })} disabled={accept.isPending}>
                 {tt("tasks.assignAndStart")}
               </Button>
             </span>
           </li>
         ))}
       </ul>
-    </Panel>
+    </Section>
   );
 }

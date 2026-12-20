@@ -1,6 +1,7 @@
 /** Presentation and query building for the audit log viewer. Pure, unit tested. */
 import type { AnchorStatus, AuditActor, AuditOutcomeKind, AuditQuery } from "./api-audit";
 import type { WorkTone } from "./work";
+import { humanize } from "./format";
 import { t, localizeTable, tr } from "@/lib/i18n";
 
 export interface AuditFilters {
@@ -39,6 +40,17 @@ export const ACTOR_KIND_LABEL: Record<AuditActor["kind"], string> = {
   system: "System",
   device: "Device",
 };
+
+/** An action code in words: "approval.approve_high" reads "Approval: approve high". */
+export function actionLabel(action: string): string {
+  const [area = "", ...rest] = action.split(".");
+  return rest.length === 0 ? humanize(area) : `${humanize(area)}: ${rest.join(" ").replace(/_/g, " ")}`;
+}
+
+/** How many filters are set besides the outcome, which is always in view. */
+export function hiddenFilterCount(f: AuditFilters): number {
+  return [f.actorKind, f.actorId, f.action.trim(), f.companyId].filter(Boolean).length;
+}
 
 /** Who acted, with a name when one is known. Unknown ids are shown, never guessed. */
 export function actorLabel(actor: AuditActor, employeeName: (id: string) => string | undefined): string {

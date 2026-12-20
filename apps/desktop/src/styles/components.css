@@ -660,7 +660,7 @@
   white-space: nowrap;
 }
 .table td {
-  height: 44px;
+  height: var(--row-h);
   padding: var(--s2) var(--s3);
   border-bottom: 1px solid var(--border);
   vertical-align: middle;

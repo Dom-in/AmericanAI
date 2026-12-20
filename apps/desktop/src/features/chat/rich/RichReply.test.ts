@@ -53,6 +53,17 @@ describe("RichReply", () => {
     expect(out).toContain("Not done:");
   });
 
+  it("shows a diagram with its controls, and only its code while it is still arriving", () => {
+    const done = html("```mermaid\nflowchart LR\nA-->B\n```", true);
+    expect(done).toContain("Preview");
+    expect(done).toContain("Drawing the diagram");
+    const open = html("```mermaid\nflowchart LR\nA--", true);
+    expect(open).toContain("A--");
+    expect(open).not.toContain("Preview");
+    // A reply that was stopped halfway is tried anyway.
+    expect(html("```mermaid\nflowchart LR\nA-->B")).toContain("Preview");
+  });
+
   it("looks the same when it is streamed, apart from the fade", () => {
     const text = "## A\n\n| x | y |\n|---|---|\n| 1 | 2 |\n\nEnd.\n";
     expect(html(text, true).replaceAll(" rr-in", "")).toBe(html(text));

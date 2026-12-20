@@ -16,6 +16,7 @@
 //! | [`condition`] | The condition language: parse, statically check, evaluate |
 //! | [`template`] | `{{ path }}` substitution in action parameters |
 //! | [`path`] | Field paths shared by both |
+//! | [`phrase`] | Schedules in plain words (English, Polish), read without a model |
 //! | [`cron`], [`schedule`] | Cron expressions, presets, time zones and daylight saving |
 //! | [`action`] | [`ActionExecutor`], [`ActionCatalog`], [`SecretLookup`], [`EmergencyStop`] |
 //! | [`validate`] | Save-time validation returning every problem |
@@ -57,6 +58,8 @@
 //!   they are announced; a lost bus event never loses a run.
 
 pub mod action;
+pub mod after;
+pub mod ask;
 pub mod clock;
 pub mod condition;
 pub mod cost_check;
@@ -69,6 +72,7 @@ pub mod hooks;
 pub mod ids;
 pub mod model;
 pub mod path;
+pub mod phrase;
 pub mod precheck;
 pub mod schedule;
 pub mod service;
@@ -94,15 +98,16 @@ pub use health::{
 pub use ids::{IncidentId, WorkflowId, WorkflowRunId};
 pub use model::{
     ApprovalDecisionRecord, ApprovalSource, ApprovalState, ConcurrencyPolicy, Edge, EdgeLabel,
-    Position, RetryPolicy, RunStatus, SCHEMA_VERSION, Step, StepKind, StepRun, StepStatus,
-    StopOutcome, Trigger, TriggerInfo, TriggerKind, Workflow, WorkflowRun, WorkflowSpec,
+    IfUnanswered, Position, RetryPolicy, RunStatus, SCHEMA_VERSION, Step, StepKind, StepRun,
+    StepStatus, StopOutcome, Trigger, TriggerInfo, TriggerKind, Workflow, WorkflowRun,
+    WorkflowSpec,
 };
 pub use precheck::{CheckOutput, CheckProbe, NoProbes, PreCheck, ProbeContext, ProbeFindings};
 pub use schedule::{MissedRunPolicy, Schedule, ScheduleSpec, Weekday};
 pub use service::{
     AutomationService, AutomationServiceBuilder, EngineConfig, EventDispatch, PendingApproval,
-    RecoveryReport, RunDetail, Signal, SkipReason, TickReport, TriggerOutcome, UpcomingRun,
-    VerificationDecision,
+    RecoveryReport, RunDetail, RunOptions, Signal, SkipReason, TickReport, TriggerOutcome,
+    UpcomingRun, VerificationDecision,
 };
 pub use store::{Page, RunFilter, WorkflowFilter, WorkflowStats};
 pub use templates::WorkflowTemplate;

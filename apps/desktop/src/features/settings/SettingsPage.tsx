@@ -10,9 +10,12 @@ import { formatBytes, humanize } from "@/lib/format";
 import { useEmergencyStop, usePreferenceState, useSystemInfo } from "@/lib/queries";
 import { useRoving } from "@/lib/roving";
 import { UI_SIZES, setDisplay, useDisplay, type UiSize } from "@/app/display";
+import { ComfortSettings } from "@/app/ComfortSettings";
 import { GettingStartedPanel } from "@/features/onboarding/GuideEntry";
 import { BackgroundPanel } from "@/features/lifecycle/BackgroundPanel";
+import { HelperAppUpdates } from "@/features/helper-apps/HelperAppUpdates";
 import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
+import { AboutPanel } from "@/features/about/AboutPanel";
 import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPresenceSettings";
 import { presenceApi } from "@/lib/api-presence";
 import { AppLockPanel } from "./AppLockPanel";
@@ -117,6 +120,7 @@ export function SettingsPage() {
                     <Switch checked={display.motion === "reduce"} onChange={(on) => setDisplay({ motion: on ? "reduce" : "system" })} label={t("settings.reduceMotion")} />
                     <p className="field-hint">{t("settings.motionHint")}</p>
                   </dd>
+                  <ComfortSettings />
                   <dt>{t("settings.navigation")}</dt>
                   <dd>
                     <Switch checked={preferences.nav_collapsed} onChange={(nav_collapsed) => update({ nav_collapsed })} label={t("settings.hideSectionList")} />
@@ -228,30 +232,11 @@ export function SettingsPage() {
 
           <Section id="settings-sec-updates">
             <UpdatesPanel />
+            <HelperAppUpdates />
           </Section>
 
           <Section id="settings-sec-about">
-            <Panel title={t("settings.about")}>
-              {system.data ? (
-                <dl className="dl settings-dl">
-                  <dt>AmericanAI</dt>
-                  <dd className="num">
-                    {t("settings.version", { version: system.data.app_version })}
-                    {system.data.debug_build ? ` ${t("settings.devBuild")}` : ""}
-                  </dd>
-                  <dt>{t("settings.runtime")}</dt>
-                  <dd className="num">
-                    Tauri {system.data.tauri_version} · {system.data.os} {system.data.arch}
-                  </dd>
-                  <dt>{t("settings.inThisBuild")}</dt>
-                  <dd>{NAV_AREAS.filter((a) => a.status === "live").map((a) => a.label).join(", ")}</dd>
-                  <dt>{t("settings.planned")}</dt>
-                  <dd className="muted">{NAV_AREAS.filter((a) => a.status === "planned").map((a) => a.label).join(", ")}</dd>
-                </dl>
-              ) : (
-                <Skeleton lines={2} />
-              )}
-            </Panel>
+            <AboutPanel system={system.data} />
           </Section>
         </div>
       </div>

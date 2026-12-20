@@ -1,0 +1,80 @@
+/* Company goals. Tokens only (pnpm lint:tokens). */
+
+.goal-reason {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s1);
+  min-width: 0;
+  font-size: var(--t-12);
+  color: var(--text-muted);
+}
+.goal-reason svg {
+  flex: none;
+  align-self: center;
+}
+/* On the task page, above the task's facts. */
+.goal-reason + .dl {
+  margin-top: var(--s3);
+}
+.goal-why {
+  display: block;
+  margin: var(--s1) 0 0;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.goal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.goal-list > li {
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.goal-list > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.goal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.goal-head strong {
+  overflow-wrap: anywhere;
+}
+.goal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  list-style: none;
+  margin: var(--s2) 0 0;
+  padding: 0;
+}
+.goal-links li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  max-width: 100%;
+  padding-left: var(--s2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  font-size: var(--t-12);
+}
+.goal-progress {
+  margin: var(--s2) 0 0;
+  font-size: var(--t-12);
+}
+.goal-closed {
+  margin-top: var(--s3);
+}
+.goal-closed summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.goal-closed .goal-list {
+  margin-top: var(--s3);
+}

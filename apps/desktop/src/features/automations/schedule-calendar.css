@@ -159,6 +159,7 @@
   }
 }
 
-.automations-tabs {
-  margin-block-end: var(--s3);
+.cal-cost {
+  color: var(--text);
+  font-weight: var(--w-medium);
 }

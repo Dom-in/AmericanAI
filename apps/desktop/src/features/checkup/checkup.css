@@ -1,0 +1,107 @@
+/* Health check. Tokens only (pnpm lint:tokens). */
+
+.checkup-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.checkup-hero-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-lg);
+  background: var(--bg-hover);
+}
+.checkup-hero-icon.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.checkup-hero-icon.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.checkup-hero-icon.is-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.checkup-hero-text {
+  display: grid;
+  flex: 1;
+  gap: var(--s0);
+  min-width: 0;
+}
+.checkup-hero-text h2 {
+  font-size: var(--t-16);
+  line-height: var(--lh-24);
+}
+.checkup-hero-text p,
+.checkup-item-text > p {
+  max-width: 72ch;
+  color: var(--text-muted);
+}
+
+.checkup-list,
+.checkup-checks ul {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checkup-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.checkup-item-text {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: var(--s1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.checkup-item-text h3 {
+  font-size: var(--t-14);
+}
+.checkup-item > .btn {
+  flex: none;
+}
+.checkup-item summary,
+.checkup-checks > summary {
+  width: fit-content;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+.checkup-item-details {
+  margin-top: var(--s1);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.checkup-checks[open] > summary {
+  margin-bottom: var(--s3);
+}
+.checkup-checks li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+}
+
+@media (max-width: 760px) {
+  .checkup-hero,
+  .checkup-item {
+    flex-wrap: wrap;
+  }
+}

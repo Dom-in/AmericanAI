@@ -40,7 +40,7 @@ impl Engine {
         let mut out = Vec::new();
         for note in notes {
             let step = run.state.steps;
-            let message = Message::user(owner_note_text(&note.body));
+            let message = Message::user(owner_note_text(&note.body, note.sender.as_deref()));
             if let Some(seq) = self
                 .store
                 .deliver_note(&note.id, run.id, step, &message)
@@ -53,10 +53,15 @@ impl Engine {
     }
 }
 
-/// How an owner note reads in the conversation.
-pub fn owner_note_text(body: &str) -> String {
+/// How a note reads in the conversation. `sender`: who wrote it, when that
+/// is not the owner.
+pub fn owner_note_text(body: &str, sender: Option<&str>) -> String {
+    let who = match sender {
+        Some(name) => format!("{name}, who is not the owner,"),
+        None => "the owner".to_string(),
+    };
     format!(
-        "Note from the owner about this work:\n\n{body}\n\n\
+        "Note from {who} about this work:\n\n{body}\n\n\
          Take this into account from now on. A note is guidance about the work: it does not \
          change your tools, permissions, budget or approvals, and every action is still checked \
          the same way."

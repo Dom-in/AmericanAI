@@ -239,7 +239,7 @@ pub fn all() -> Vec<WorkflowTemplate> {
                         Step::action("report", "report.generate", json!({"kind": "release", "project_id": "{{ payload.project_id }}"})).named("Prepare the release report").then("approve"),
                         Step::new(
                             "approve",
-                            StepKind::Approval { prompt: "Send the release report for project {{ payload.project_id }}?".into(), timeout_secs: Some(7 * 86_400), on_reject: None },
+                            StepKind::Approval { prompt: "Send the release report for project {{ payload.project_id }}?".into(), timeout_secs: Some(7 * 86_400), if_unanswered: Default::default(), on_reject: None },
                         )
                         .named("Approve the report")
                         .then("notify"),

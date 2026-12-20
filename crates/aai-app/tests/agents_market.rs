@@ -471,6 +471,7 @@ async fn the_model_class_maps_to_connected_models_and_a_hire_gets_the_skills() {
                 name: Some("Rhea".into()),
                 model,
                 stated_purpose: None,
+                accept_unrated: false,
             },
         )
         .await
@@ -541,6 +542,7 @@ fn hire_of(w: &World, profile_id: &str, model: HireModelRef) -> ProfileHire {
         name: Some("Rhea".into()),
         model,
         stated_purpose: None,
+        accept_unrated: false,
     }
 }
 
@@ -983,19 +985,15 @@ async fn a_new_version_replaces_the_option_and_a_narrower_grant_blocks_the_old_p
         assert_eq!(options[0].profile.id, opt.profile.id);
 
         // Beta still has the 1.0.0 profile, whose git tool is no longer
-        // granted. The second update also drops version 1.0.0 itself.
+        // granted. Older approved versions are kept for going back, so the
+        // reason stays the same after the second update.
         let err = w
             .core
             .job_hire_preview(&first.id, other, None)
             .await
             .unwrap_err()
             .to_string();
-        let reason = if to == "1.1.0" {
-            "no longer allowed to use git"
-        } else {
-            "changed since this agent was added"
-        };
-        assert!(err.contains(reason), "{to}: {err}");
+        assert!(err.contains("no longer allowed to use git"), "{to}: {err}");
     }
 
     // Both companies count as having the agent, and the agent's key removes

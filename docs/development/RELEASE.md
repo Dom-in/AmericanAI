@@ -47,6 +47,20 @@ When WebView2 is already present the bundled runtime installer is not run.
 **Not verified:** installing on a machine without WebView2 (per-user WebView2
 install without administrator rights). Test on such a VM before relying on it.
 
+### Licences of other software
+
+`pnpm tauri build` first runs `pnpm notices` (`tools/third-party-notices.mjs`), also in
+`scripts/release-build.ps1` and the release workflow. It writes
+`apps/desktop/src/features/about/third-party.generated.json` (about 1 MB, not in git) from the two
+`Cargo.lock` files and the installed npm packages. The file becomes part of the program and is
+shown in Settings → This app → About → "Licences of other software"; it is read only when opened.
+
+The build stops when a package has no licence, no licence text, or a licence that is not on the list
+in `tools/licences/rule.mjs`. Read the licence yourself before adding one to that list. CI runs the
+same rule (`--check`) on every pull request, so a release should not be the first to find out.
+The script names packages whose choice of licence matters, such as `elkjs`: GPL in the AGPL build,
+EPL-2.0 in a commercial one.
+
 ### Uninstall and user data
 
 Tauri's NSIS uninstaller (Settings → Apps → AmericanAI → Uninstall, or the

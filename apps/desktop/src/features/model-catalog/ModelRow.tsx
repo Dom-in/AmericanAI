@@ -1,8 +1,9 @@
 /**
- * One model in the catalogue: name and ids, sizes, capability chips, price,
- * access tier, badges and the owner's controls (star, enable, limits).
+ * One model in the catalogue: name, badges, access tier and price at a glance, with the owner's
+ * controls (star, use, limits). Sizes, sources and capabilities are one click away in "Details".
  */
 import { ExternalLink, Pencil, SlidersHorizontal, Star, Trash2 } from "lucide-react";
+import { Disclosure } from "@/components/Disclosure";
 import { Badge, IconButton, Switch, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { providerLabel, capabilityChips, entryId, formatTokens, isNew, limitsSummary, priceView, tierView, unavailableLabel } from "./logic";
@@ -47,13 +48,14 @@ export function ModelRow({ entry, now, accountName, companyNames, busy, onFavour
             <span>{providerLabel(entry.provider)}</span>
             <span aria-hidden>·</span>
             <span>{scopeLabel}</span>
-            {entry.family && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{t("modelCatalog.familyOf", { family: entry.family })}</span>
-              </>
-            )}
           </p>
+        </div>
+        <div className="mc-glance">
+          <Badge tone={tier.tone} title={tier.unverified ? t("modelCatalog.unverifiedHint") : undefined}>
+            {tier.label}
+          </Badge>
+          {tier.caveat && <span className="mc-caveat">{tier.caveat}</span>}
+          <span className={cx(!price.known && "mc-unknown")}>{price.known ? `${price.text} ${price.unit}` : price.unit}</span>
         </div>
         <div className="mc-row-badges">
           {isNew(entry, now) && <Badge tone="accent">{t("modelCatalog.newBadge")}</Badge>}
@@ -62,7 +64,7 @@ export function ModelRow({ entry, now, accountName, companyNames, busy, onFavour
           {entry.local && entry.access.tier !== "local" && <Badge>{t("modelCatalog.onThisComputer")}</Badge>}
         </div>
         <div className="mc-row-controls">
-          <Switch checked={entry.settings.enabled} onChange={(v) => onEnabled(entry, v)} label={entry.settings.enabled ? t("modelCatalog.enabled") : t("modelCatalog.disabled")} disabled={busy} />
+          <Switch checked={entry.settings.enabled} onChange={(v) => onEnabled(entry, v)} label={t("aiModels.useModel", { name: entry.display_name })} compact disabled={busy} />
           <IconButton icon={SlidersHorizontal} label={t("modelCatalog.limitsFor", { name: entry.display_name })} disabled={busy} onClick={() => onLimits(entry)} />
           {entry.origin === "manual" && (
             <>
@@ -73,67 +75,6 @@ export function ModelRow({ entry, now, accountName, companyNames, busy, onFavour
         </div>
       </div>
 
-      <dl className="mc-facts">
-        <div>
-          <dt>{t("modelCatalog.context")}</dt>
-          <dd className={cx(entry.context_window == null && "mc-unknown")}>{formatTokens(entry.context_window)}</dd>
-        </div>
-        <div>
-          <dt>{t("modelCatalog.maxOutput")}</dt>
-          <dd className={cx(entry.max_output_tokens == null && "mc-unknown")}>{formatTokens(entry.max_output_tokens)}</dd>
-        </div>
-        <div className="mc-fact-wide">
-          <dt>{t("modelCatalog.price")} {price.known && <span className="mc-fact-unit">{price.unit}</span>}</dt>
-          <dd>
-            <span className={cx(!price.known && "mc-unknown")}>{price.text}</span>
-            {price.cached && <span className="mc-meta"> · {price.cached}</span>}
-            <span className="mc-meta mc-provenance">
-              {price.known ? (
-                <>
-                  {price.source}
-                  {price.checked && <>, {price.checked}</>}
-                  {price.sourceUrl && <SourceLink url={price.sourceUrl} />}
-                </>
-              ) : (
-                price.unit
-              )}
-            </span>
-            {price.currencyNote && <span className="mc-meta mc-provenance">{price.currencyNote}</span>}
-          </dd>
-        </div>
-        <div className="mc-fact-wide">
-          <dt>{t("modelCatalog.access")}</dt>
-          <dd>
-            <Badge tone={tier.tone} title={tier.unverified ? t("modelCatalog.unverifiedHint") : undefined}>
-              {tier.label}
-            </Badge>
-            {tier.caveat && <span className="mc-caveat">{tier.caveat}</span>}
-            {tier.limit && <span className="mc-meta mc-provenance">{tier.limit}</span>}
-            {(tier.source || tier.checked) && (
-              <span className="mc-meta mc-provenance">
-                {tier.source}
-                {tier.source && tier.checked && ", "}
-                {tier.checked}
-                {tier.sourceUrl && <SourceLink url={tier.sourceUrl} />}
-              </span>
-            )}
-          </dd>
-        </div>
-      </dl>
-
-      <ul className="mc-caps" aria-label={t("modelCatalog.capabilities")}>
-        {chips.map((c) => (
-          <li key={c.capability} className={cx("mc-cap", `mc-cap-${c.support}`, c.inferred && "mc-cap-inferred")} title={c.note ? t("modelCatalog.capTitleNote", { label: c.label, value: c.value, note: c.note }) : t("modelCatalog.capTitle", { label: c.label, value: c.value })}>
-            <span className="mc-cap-mark" aria-hidden>
-              {c.support === "yes" ? "✓" : c.support === "no" ? "✕" : "?"}
-            </span>
-            <span>{c.label}</span>
-            <span className="sr-only">: {c.value}</span>
-            {c.note && <span className="mc-cap-note">{c.note}</span>}
-          </li>
-        ))}
-      </ul>
-
       {(limits || entry.settings.priority !== DEFAULT_PRIORITY) && (
         <p className="mc-limits">
           {limits}
@@ -141,6 +82,70 @@ export function ModelRow({ entry, now, accountName, companyNames, busy, onFavour
           {entry.settings.priority !== DEFAULT_PRIORITY && t("modelCatalog.priorityValue", { n: entry.settings.priority })}
         </p>
       )}
+
+      <Disclosure inline title={t("aiModels.details")}>
+        {entry.family && <p className="mc-meta">{t("modelCatalog.familyOf", { family: entry.family })}</p>}
+        <dl className="mc-facts">
+          <div>
+            <dt>{t("modelCatalog.context")}</dt>
+            <dd className={cx(entry.context_window == null && "mc-unknown")}>{formatTokens(entry.context_window)}</dd>
+          </div>
+          <div>
+            <dt>{t("modelCatalog.maxOutput")}</dt>
+            <dd className={cx(entry.max_output_tokens == null && "mc-unknown")}>{formatTokens(entry.max_output_tokens)}</dd>
+          </div>
+          <div className="mc-fact-wide">
+            <dt>{t("modelCatalog.price")} {price.known && <span className="mc-fact-unit">{price.unit}</span>}</dt>
+            <dd>
+              <span className={cx(!price.known && "mc-unknown")}>{price.text}</span>
+              {price.cached && <span className="mc-meta"> · {price.cached}</span>}
+              <span className="mc-meta mc-provenance">
+                {price.known ? (
+                  <>
+                    {price.source}
+                    {price.checked && <>, {price.checked}</>}
+                    {price.sourceUrl && <SourceLink url={price.sourceUrl} />}
+                  </>
+                ) : (
+                  price.unit
+                )}
+              </span>
+              {price.currencyNote && <span className="mc-meta mc-provenance">{price.currencyNote}</span>}
+            </dd>
+          </div>
+          <div className="mc-fact-wide">
+            <dt>{t("modelCatalog.access")}</dt>
+            <dd>
+              <Badge tone={tier.tone} title={tier.unverified ? t("modelCatalog.unverifiedHint") : undefined}>
+                {tier.label}
+              </Badge>
+              {tier.caveat && <span className="mc-caveat">{tier.caveat}</span>}
+              {tier.limit && <span className="mc-meta mc-provenance">{tier.limit}</span>}
+              {(tier.source || tier.checked) && (
+                <span className="mc-meta mc-provenance">
+                  {tier.source}
+                  {tier.source && tier.checked && ", "}
+                  {tier.checked}
+                  {tier.sourceUrl && <SourceLink url={tier.sourceUrl} />}
+                </span>
+              )}
+            </dd>
+          </div>
+        </dl>
+
+        <ul className="mc-caps" aria-label={t("modelCatalog.capabilities")}>
+          {chips.map((c) => (
+            <li key={c.capability} className={cx("mc-cap", `mc-cap-${c.support}`, c.inferred && "mc-cap-inferred")} title={c.note ? t("modelCatalog.capTitleNote", { label: c.label, value: c.value, note: c.note }) : t("modelCatalog.capTitle", { label: c.label, value: c.value })}>
+              <span className="mc-cap-mark" aria-hidden>
+                {c.support === "yes" ? "✓" : c.support === "no" ? "✕" : "?"}
+              </span>
+              <span>{c.label}</span>
+              <span className="sr-only">: {c.value}</span>
+              {c.note && <span className="mc-cap-note">{c.note}</span>}
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
     </article>
   );
 }

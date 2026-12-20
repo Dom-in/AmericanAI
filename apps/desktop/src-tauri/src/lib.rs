@@ -9,14 +9,17 @@ mod desk_notify;
 mod desk_phone;
 mod error;
 mod events;
+mod external_links;
 mod gate;
 mod lifecycle;
 mod logging;
+mod recovery;
 mod startup;
 mod state;
 mod updater;
 
 use aai_app::AppCore;
+use aai_app::recovery::starts::{StartMode, Starts};
 use state::AppState;
 use std::path::PathBuf;
 use tauri::Manager;
@@ -45,10 +48,20 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let log_guard = logging::init(&log_dir)?;
     tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %data_dir.display(), "starting AmericanAI");
 
+    // Counted before anything that can fail; repeated failures open the
+    // recovery window and nothing else.
+    let starts = recovery::begin(&data_dir);
+    if starts.mode() == StartMode::Recovery {
+        let state = recovery::RecoveryState::new(data_dir, log_dir);
+        return recovery::open(app, starts, state, log_guard);
+    }
+    recovery::open_main_window(app)?;
+
     let core = match tauri::async_runtime::block_on(AppCore::open(&data_dir)) {
         Ok(core) => core,
         Err(e) => {
             tracing::error!(error = %e, data_dir = %data_dir.display(), "could not open the application database");
+            starts.note_failure(&e.to_string());
             // Flush the log line before the process ends.
             drop(log_guard);
             startup::fail(
@@ -58,6 +71,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     };
+    tauri::async_runtime::block_on(recovery::apply_layout_reset(&starts, &core));
     if core.is_stopped() {
         tracing::warn!(
             "emergency stop is engaged from a previous session; model activity stays halted until it is released"
@@ -66,6 +80,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     events::forward(app.handle().clone(), &core.bus);
     events::forward_notifications(app.handle().clone(), &core.notifications);
     events::forward_assistant(app.handle().clone(), &core.assistant);
+    events::forward_team_chat(app.handle().clone(), &core);
 
     tauri::async_runtime::block_on(async {
         if cfg!(debug_assertions)
@@ -84,6 +99,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Err(e) => tracing::error!(error = %e, "the mock script could not be loaded"),
             }
+        }
+        if starts.is_safe() {
+            tracing::warn!(
+                "safe start: unfinished runs, automations, background checks and the phone link stay off"
+            );
+            return;
         }
         // Runs that were mid-work when the application last stopped are
         // reconciled and continued; the events appear in the activity log.
@@ -105,8 +126,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     // Automations start after interrupted work is reconciled, so a run they
     // trigger never races startup recovery.
-    let automation = match tauri::async_runtime::block_on(core.start_automation()) {
-        Ok(handle) => {
+    let automation = match (!starts.is_safe())
+        .then(|| tauri::async_runtime::block_on(core.start_automation()))
+    {
+        None => None,
+        Some(Ok(handle)) => {
             let r = handle.recovery();
             tracing::info!(
                 requeued = r.requeued.len(),
@@ -116,22 +140,26 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             );
             Some(handle)
         }
-        Err(e) => {
+        Some(Err(e)) => {
             tracing::error!(error = %e, "the automation engine could not start; automations will not run this session");
             None
         }
     };
     // Every background tick (resource watch, housekeeping, ...): see aai_app::background.
-    tauri::async_runtime::block_on(async {
-        core.spawn_background(aai_app::background::BackgroundConfig {
-            resource_watch: RESOURCE_WATCH,
-            ..Default::default()
-        })
-    });
+    if !starts.is_safe() {
+        tauri::async_runtime::block_on(async {
+            core.spawn_background(aai_app::background::BackgroundConfig {
+                resource_watch: RESOURCE_WATCH,
+                ..Default::default()
+            })
+        });
+    }
     let owner = tauri::async_runtime::block_on(async {
         let owner = state::OwnerSession::start(&core).await;
         // Kept for the webview: a failed or incomplete trail is shown as a banner.
         core.verify_audit_trail().await;
+        // After the check: its first entry would change what the check finds.
+        recovery::audit_restore(&starts, &core).await;
         owner
     });
 
@@ -140,7 +168,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Desktop toasts (v0.1.1).
     desk_notify::start(app, &core);
     // The owner's phone link (v0.1.1).
-    desk_phone::start(app, &core);
+    desk_phone::start(app, &core, !starts.is_safe());
     app.manage(log_guard);
     app.manage(AppState {
         core,
@@ -156,6 +184,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Closing the window, the tray and keeping the computer awake (v0.1.2).
     lifecycle::start(app.handle());
     tracing::info!("backend initialised");
+    starts.note_shown();
+    app.manage(starts);
     Ok(())
 }
 
@@ -182,6 +212,13 @@ pub fn run() {
             commands::accounts::account_update,
             commands::accounts::account_remove,
             commands::accounts::account_reset_health,
+            commands::chatgpt::chatgpt_accounts,
+            commands::chatgpt::chatgpt_sign_in,
+            commands::chatgpt::chatgpt_sign_in_cancel,
+            commands::chatgpt::chatgpt_sign_out,
+            commands::chatgpt::chatgpt_set_background_use,
+            commands::chatgpt::chatgpt_welcome_seen,
+            commands::chatgpt::chatgpt_open_usage,
             commands::accounts::connection_test_plan,
             commands::accounts::test_connection,
             commands::models::models_discover,
@@ -219,6 +256,17 @@ pub fn run() {
             commands::lifecycle::lifecycle_prefs_set,
             commands::lifecycle::lifecycle_close,
             commands::lifecycle::lifecycle_texts_set,
+            commands::safe_mode::startup_ready,
+            commands::safe_mode::safe_mode_active,
+            commands::safe_mode::safe_mode_leave,
+            recovery::commands::recovery_overview,
+            recovery::commands::recovery_backups,
+            recovery::commands::recovery_log,
+            recovery::commands::recovery_open_folder,
+            recovery::commands::recovery_start,
+            recovery::commands::recovery_reset_layout,
+            recovery::commands::recovery_restore_plan,
+            recovery::commands::recovery_restore_stage,
             commands::companies::company_templates,
             commands::companies::company_template,
             commands::companies::companies_list,
@@ -260,6 +308,9 @@ pub fn run() {
             commands::work::agent_runs,
             commands::work::run_get,
             commands::work::run_wall,
+            commands::run_status::run_status,
+            commands::run_status::employee_run_status,
+            commands::run_status::run_keep_going,
             commands::work::briefing,
             commands::reviews::approvals_pending,
             commands::reviews::approvals_decided,
@@ -275,11 +326,18 @@ pub fn run() {
             commands::review_inbox::review_inbox_mark_seen,
             commands::review_inbox::review_inbox_approve,
             commands::review_inbox::review_inbox_complete,
+            commands::goals::company_goals,
+            commands::goals::company_goal_save,
+            commands::goals::company_goal_link,
             commands::handbook::company_handbook,
             commands::handbook::company_handbook_save,
             commands::simple_start::simple_start_models,
             commands::simple_start::simple_start_begin,
-            commands::simple_start::simple_start_chat,
+            commands::merged_done::task_merge_status,
+            commands::merged_done::task_merge_check,
+            commands::merged_done::merge_waits,
+            commands::merged_done::project_merge_rule,
+            commands::merged_done::project_merge_rule_set,
             commands::learning::employee_lessons,
             commands::learning::employee_review_stats,
             commands::learning::lesson_delete,
@@ -292,6 +350,9 @@ pub fn run() {
             commands::automations::automations_list,
             commands::automations::automation_create,
             commands::automations::automation_create_hook,
+            commands::automations::schedule_phrase_read,
+            commands::automations::scheduled_task_preview,
+            commands::automations::automation_create_scheduled_task,
             commands::automations::automation_set_enabled,
             commands::automations::automation_delete,
             commands::automations::automation_run_now,
@@ -310,6 +371,10 @@ pub fn run() {
             commands::extensions::mcp_server_add,
             commands::extensions::mcp_approve_launch,
             commands::extensions::mcp_refresh_tools,
+            commands::mcp_sign_in::mcp_sign_in_plan,
+            commands::mcp_sign_in::mcp_sign_in,
+            commands::mcp_sign_in::mcp_sign_in_cancel,
+            commands::mcp_sign_in::mcp_sign_out,
             commands::extensions::mcp_set_tool,
             commands::extensions::mcp_update_server,
             commands::extensions::mcp_server_remove,
@@ -417,6 +482,13 @@ pub fn run() {
             commands::ext_agents::ext_agent_set_repo_trusted,
             commands::ext_agents::ext_agent_staffing,
             commands::ext_agents::ext_agent_set_staffing,
+            commands::vendor_sign_in::vendor_sign_ins,
+            commands::vendor_sign_in::vendor_sign_in,
+            commands::vendor_sign_in::vendor_sign_in_start,
+            commands::vendor_sign_in::vendor_sign_in_cancel,
+            commands::vendor_sign_in::vendor_sign_out,
+            commands::vendor_sign_in::vendor_set_default,
+            commands::vendor_sign_in::vendor_open_page,
             commands::staffing::staffing_get_chain,
             commands::staffing::staffing_save_chain,
             commands::staffing::staffing_propose_chain,
@@ -459,6 +531,7 @@ pub fn run() {
             commands::jobs::job_profile_update,
             commands::jobs::job_profile_delete,
             commands::jobs::job_known_tools,
+            commands::jobs::job_draft,
             commands::jobs::job_hire_models,
             commands::jobs::job_hire_preview,
             commands::jobs::job_hire_confirm,
@@ -473,6 +546,10 @@ pub fn run() {
             commands::jobs::analysis_authorisation_revoke,
             commands::jobs::analysis_authorisation_get,
             commands::git::git_accounts_list,
+            commands::git::github_connect,
+            commands::git::github_access,
+            commands::git::github_disconnect,
+            commands::git::github_open_page,
             commands::git::git_connect_repository,
             commands::repo_sync::repo_sync_list,
             commands::repo_sync::repo_sync_remote_branches,
@@ -524,6 +601,10 @@ pub fn run() {
             commands::budget::budget_set_allow_unpriced,
             commands::budget::budget_incidents,
             commands::budget::budget_resolve_incident,
+            commands::spend_check_in::spend_check_in_amount,
+            commands::spend_check_in::spend_check_in_set,
+            commands::spend_check_in::spend_check_ins,
+            commands::spend_check_in::spend_check_in_answer,
             commands::task_cost::task_cost_preview,
             commands::task_cost::task_spend_meter,
             commands::grants::grants_list,
@@ -560,6 +641,8 @@ pub fn run() {
             commands::automations::automation_cost_limit_set,
             commands::automations::github_watches_list,
             commands::automations::github_watch_create,
+            commands::automations::automation_run_options_set,
+            commands::automations::automation_ask_set,
             commands::update_posts::update_posts_list,
             commands::update_posts::update_post_create,
             commands::update_posts::update_post_update,
@@ -597,9 +680,13 @@ pub fn run() {
             commands::undo::undo_restore_run,
             commands::undo::undo_restore_file,
             commands::undo::undo_set_kept,
+            commands::file_library::file_library_list,
+            commands::file_library::file_library_preview,
             commands::rewind::run_rewind_preview,
             commands::rewind::run_rewind,
             commands::rewind::run_rewinds,
+            commands::context_meter::context_meter,
+            commands::context_meter::context_compact,
             commands::steer::note_send,
             commands::steer::run_notes,
             commands::steer::task_notes,
@@ -607,6 +694,12 @@ pub fn run() {
             commands::team_chat::team_chat_page,
             commands::team_chat::team_chat_post,
             commands::team_chat::team_chat_mark_read,
+            commands::team_chat::team_chat_send_held,
+            commands::team_chat::team_chat_allow,
+            commands::team_chat::team_chat_stop,
+            commands::team_chat::team_chat_run,
+            commands::team_chat::team_chat_wakes,
+            commands::team_chat::team_chat_set_wakes,
             commands::chat_tools::team_chat_pins,
             commands::chat_tools::team_chat_set_pinned,
             commands::chat_tools::team_chat_mark_unread,
@@ -660,7 +753,11 @@ pub fn run() {
         .setup(move |app| {
             setup(app)?;
             let handle = app.handle().clone();
-            instance.watch(move || lifecycle::show_window(&handle));
+            instance.watch(move || {
+                if !recovery::show_window(&handle) {
+                    lifecycle::show_window(&handle);
+                }
+            });
             app.manage(instance);
             Ok(())
         })
@@ -687,10 +784,15 @@ pub fn run() {
         }
     };
     app.run(|handle, event| {
-        if let tauri::RunEvent::Exit = event
-            && let Some(state) = handle.try_state::<AppState>()
-        {
-            lifecycle::before_exit(handle);
+        if !matches!(event, tauri::RunEvent::Exit) {
+            return;
+        }
+        lifecycle::before_exit(handle);
+        if let Some(starts) = handle.try_state::<Starts>() {
+            starts.note_exit();
+        }
+        // Absent while the recovery window is open.
+        if let Some(state) = handle.try_state::<AppState>() {
             tauri::async_runtime::block_on(async {
                 state.stop_automation().await;
                 // MCP server programs started this session end with the app.
@@ -699,10 +801,10 @@ pub fn run() {
                 state.presence.shutdown().await;
                 desk_phone::shutdown(handle).await;
             });
-            // Last: a restart may start the next process now.
-            if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
-                instance.release();
-            }
+        }
+        // Last: a restart may start the next process now.
+        if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
+            instance.release();
         }
     });
 }

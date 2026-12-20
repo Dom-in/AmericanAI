@@ -8,9 +8,9 @@
  */
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowRight, BotMessageSquare, Check, ExternalLink, Send, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BotMessageSquare, Check, ExternalLink, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Spinner, Status, Switch, cx } from "@/components/ui";
 import { Avatar } from "@/components/work";
 import { hasBackend } from "@/lib/api";
@@ -46,8 +46,10 @@ import { setCurrentCompanyId } from "@/lib/company";
 import { formatRelative } from "@/lib/format";
 import { useBriefing } from "@/lib/queries";
 import { toast } from "@/lib/toast";
-import { Markdown } from "@/features/workspace/Markdown";
+import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
+import { getSendKey, isSendKeyEvent } from "@/app/appearance";
+import { mergeDraft } from "@/app/paletteUsage";
 import { t } from "@/lib/i18n";
 import { AssistantInbox } from "./AssistantInbox";
 import "./assistant.css";
@@ -211,7 +213,7 @@ function AssistantSidebar({ status, delegations }: { status: ReturnType<typeof a
                   void navigate("/companies");
                 }}
               >
-                <Avatar name={c.name} size="sm" square />
+                <Avatar id={c.id} name={c.name} size="sm" square />
                 <span className="assistant-conv-text">
                   <span className="truncate conv-title">{c.name}</span>
                   <span className="conv-meta truncate">
@@ -250,6 +252,13 @@ function ThreadView({ thread, delegations, delegationsReady, delegationsError, p
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const [draft, setDraft] = useState("");
+  // A question typed in the command palette arrives as a draft; the owner still presses send.
+  const location = useLocation();
+  useEffect(() => {
+    const asked = (location.state as { draft?: unknown } | null)?.draft;
+    // Text already in the box stays, above the new question.
+    if (typeof asked === "string") setDraft((d) => mergeDraft(d, asked));
+  }, [location.key, location.state]);
   const [pending, setPending] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ text: string; error: Error } | null>(null);
 
@@ -416,7 +425,7 @@ function MessageItem({ message, delegation, delegationsReady, proposals }: { mes
       </header>
       {message.body && (
         <div className="msg-body selectable">
-          <Markdown text={message.body} />
+          <RichReply text={message.body} />
         </div>
       )}
       {delegation ? <DelegationCard delegation={delegation} /> : message.delegation_id && delegationsReady ? <p className="faint assistant-note">{t("assistant.noLongerListed")}</p> : null}
@@ -471,7 +480,7 @@ function DelegationCard({ delegation: d }: { delegation: DelegationView }) {
   return (
     <div className={cx("assistant-card", `assistant-card-${look.tone}`)}>
       <div className="assistant-card-head">
-        <Avatar name={d.company_name} size="sm" square />
+        <Avatar id={d.company_id} name={d.company_name} size="sm" square />
         <span className="assistant-card-company truncate">
           {rich(t("assistant.sentTo"), { company: <strong>{d.company_name}</strong> })}
           <span className="faint"> · {DELEGATION_KIND_LABEL[d.kind] ?? d.kind}</span>
@@ -506,7 +515,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
       <ul className="assistant-proposal-list">
         {proposal.actions.map((a, i) => (
           <li key={i} className="assistant-card-head">
-            <Avatar name={a.company_name} size="sm" square />
+            <Avatar id={a.company} name={a.company_name} size="sm" square />
             <span className="assistant-card-company">
               <span className="assistant-card-title">{a.title}</span>
               <span className="faint">
@@ -552,7 +561,7 @@ function Composer({ draft, onDraft, onSend, busy, paused }: { draft: string; onD
   }, [busy]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isSendKeyEvent(e.nativeEvent, getSendKey())) {
       e.preventDefault();
       onSend();
     }
@@ -572,8 +581,8 @@ function Composer({ draft, onDraft, onSend, busy, paused }: { draft: string; onD
           aria-label={t("assistant.messageLabel")}
           maxLength={8000}
         />
-        <Button variant="primary" icon={Send} onClick={onSend} disabled={busy || draft.trim() === ""} busy={busy}>
-          {t("assistant.send")}
+        <Button className="composer-go" variant="primary" icon={ArrowUp} title={t("assistant.send")} onClick={onSend} disabled={busy || draft.trim() === ""} busy={busy}>
+          <span className="sr-only">{t("assistant.send")}</span>
         </Button>
       </div>
       <div className="composer-foot faint">

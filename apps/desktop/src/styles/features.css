@@ -69,46 +69,10 @@
 
 /* ---- Accounts ------------------------------------------------------------- */
 
-.provider-head {
-  display: grid;
-  gap: var(--s1);
-  padding: var(--s3) var(--s4);
-  border-bottom: 1px solid var(--border);
-}
 .provider-title {
   display: flex;
   align-items: center;
   gap: var(--s2);
-}
-.provider-notes {
-  display: flex;
-  gap: 6px;
-  color: var(--text-muted);
-  font-size: var(--t-12);
-  line-height: 18px;
-  max-width: 100ch;
-}
-.provider-notes > svg {
-  flex: none;
-  margin-top: 3px;
-}
-.accounts-table td {
-  vertical-align: top;
-  padding-top: 10px;
-  padding-bottom: 10px;
-}
-.accounts-table td:nth-child(2) {
-  max-width: 280px;
-}
-.accounts-table td:nth-child(3) {
-  max-width: 340px;
-}
-.account-name {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  min-width: 0;
-  font-weight: 600;
 }
 
 .account-dialog {
@@ -214,12 +178,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.models-table td:nth-child(5),
-.models-table td:nth-child(7) {
+.models-table td:nth-child(4),
+.models-table td:nth-child(5) {
   white-space: nowrap;
-}
-.models-table td:nth-child(5) small {
-  white-space: normal;
 }
 .model-name {
   display: flex;
@@ -232,14 +193,10 @@
   font-size: var(--t-12);
 }
 
-.cap-row,
-.cap-legend {
+.cap-row {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--s1);
-}
-.cap-legend {
-  align-items: center;
 }
 .cap {
   display: inline-flex;
@@ -482,22 +439,42 @@
   width: 24px;
   height: 24px;
 }
-/* The owner's turn: a soft bubble on the right, without its name repeated as a label. */
+/* The owner's turn: the same bubble on the right as in the chat with employees. */
 .msg-user {
   justify-self: end;
+  gap: 0;
   max-width: min(85%, 560px);
-  padding: var(--s3) var(--s4);
-  border-radius: var(--r-lg);
-  background: var(--bg-raised);
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r-bubble);
+  background: var(--bubble-own);
+  color: var(--on-bubble-own);
 }
 .msg-user .msg-head {
   min-height: 0;
-  color: var(--text-muted);
+}
+.msg-user .msg-head .faint {
+  color: inherit;
+}
+.msg-user ::selection {
+  background: var(--on-bubble-own);
+  color: var(--bubble-own);
 }
 .msg-user.is-pending {
   opacity: 0.7;
 }
-/* The reply reads as the page itself: no box, no stripe. */
+/* A reply: a quiet bubble on the left. */
+.msg-assistant > .msg-body {
+  justify-self: start;
+  max-width: 100%;
+  padding: 10px var(--s4);
+  border-radius: var(--r-bubble);
+  background: var(--bubble-peer);
+  color: var(--on-bubble-peer);
+}
+/* Tables and code need the width; a bubble only as wide as its text would fold them up. */
+.msg-assistant > .msg-body:has(.rr-card) {
+  justify-self: stretch;
+}
 .msg-assistant.is-streaming .msg-author::after {
   content: "";
   display: inline-block;
@@ -855,20 +832,37 @@
   display: flex;
   align-items: flex-end;
   gap: var(--s2);
-  padding: var(--s3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  padding: 6px 6px 6px var(--s4);
+  border: 1px solid var(--border-strong);
+  border-radius: 25px;
   background: var(--bg-surface);
-  box-shadow: var(--shadow-2);
 }
 .composer-box:focus-within {
-  border-color: var(--accent-text);
+  border-color: var(--text-muted);
+}
+/* Send and stop: one round button; its name is in the tooltip and for screen readers. */
+.composer-go {
+  gap: 0;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--r-full);
+}
+.composer-go.is-stop {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg-app);
+}
+.composer-go.is-stop svg {
+  width: 13px;
+  fill: currentColor;
 }
 .composer-input {
   flex: 1;
-  min-height: 52px;
+  min-height: 36px;
   max-height: 220px;
-  padding: 4px var(--s2);
+  padding: 7px 0;
   border: 0;
   background: transparent;
   font-size: var(--t-14);
@@ -892,76 +886,8 @@
   white-space: nowrap;
 }
 
-/* ---- Activity ------------------------------------------------------------- */
-
-.event-row + .event-row {
-  border-top: 1px solid var(--border);
-}
-.event-main {
-  display: grid;
-  grid-template-columns: 13px 14px 160px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s3);
-  width: 100%;
-  min-height: 36px;
-  padding: 0 var(--s4);
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
-@media (hover: hover) and (pointer: fine) {
-  .event-main:hover:not(:disabled) {
-    background: var(--bg-raised);
-  }
-}
-.event-main:disabled {
-  color: inherit;
-}
-.event-main > svg:first-child {
-  color: var(--text-faint);
-}
-.event-kind {
-  color: var(--text-muted);
-  font-size: var(--t-12);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.event-detail {
-  display: grid;
-  gap: var(--s2);
-  padding: var(--s2) var(--s4) var(--s3) 58px;
-  font-size: var(--t-12);
-}
-.event-detail pre {
-  margin: 0;
-  padding: var(--s3);
-  border-radius: var(--r-md);
-  background: var(--bg-sunken);
-  border: 1px solid var(--border);
-  overflow-x: auto;
-  line-height: 18px;
-}
-.event-log-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s4);
-}
-
 /* ---- Analytics ------------------------------------------------------------ */
 
-.analytics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(640px, 1fr));
-  gap: var(--s5);
-  align-items: start;
-}
-.analytics-grid .table td:first-child {
-  width: 34%;
-  min-width: 150px;
-  max-width: 260px;
-}
 .share-bar {
   display: block;
   height: 3px;
@@ -1088,12 +1014,12 @@
 
 /* ---- Settings ------------------------------------------------------------- */
 
-/* A section index beside the long settings page; it folds away on narrow windows. */
+/* Groups of settings beside the chosen group; above it on narrow windows. */
 .settings-layout {
   display: grid;
-  grid-template-columns: 184px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   align-items: start;
-  gap: var(--s8);
+  gap: var(--s6);
 }
 .settings-index {
   position: sticky;
@@ -1101,45 +1027,68 @@
 }
 .settings-index ul {
   display: grid;
-  gap: var(--s0);
+  gap: var(--s1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .settings-index-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
   width: 100%;
-  padding: var(--s1h) var(--s3);
+  padding: var(--s3);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: none;
   color: var(--text-muted);
   font: inherit;
   text-align: left;
 }
+.settings-index-item > svg {
+  flex: none;
+  margin-top: var(--s0);
+}
+.settings-index-text {
+  display: grid;
+  min-width: 0;
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+.settings-index-text small {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: var(--w-regular);
+}
 @media (hover: hover) and (pointer: fine) {
   .settings-index-item:hover {
     background: var(--bg-hover);
-    color: var(--text);
   }
 }
 .settings-index-item.is-current {
   background: var(--bg-selected);
-  color: var(--text);
-  font-weight: var(--w-medium);
+  color: var(--accent-text);
 }
 .settings-sections {
   display: grid;
   gap: var(--s5);
   min-width: 0;
 }
-.settings-section {
-  scroll-margin-top: var(--s4);
+.settings-sections .panel {
+  border-radius: var(--r-xl);
 }
 @media (max-width: 1000px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--s4);
   }
   .settings-index {
+    position: static;
+  }
+  .settings-index ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-index-text small {
     display: none;
   }
 }

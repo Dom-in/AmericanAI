@@ -150,6 +150,7 @@ fn reason_of<'a>(sel: &'a Selection, model_id: &str) -> &'a ExclusionReason {
         .reason
 }
 
+mod chatgpt_plan;
 mod context_window;
 mod filters;
 mod no_route;

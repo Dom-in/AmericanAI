@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage, ChatPage } from "@/lib/api-chat";
-import { lastIncoming, messagesOf, startsNewTime, threadItems, timeLabel } from "./thread";
+import { READ_NOTHING, lastIncoming, messagesOf, startsNewTime, threadItems, timeLabel } from "./thread";
 
 const base = new Date(2026, 11, 20, 12, 0).getTime();
 const msg = (seq: number, who: "owner" | "system" | string, minute: number, kind: ChatMessage["kind"] = "chat"): ChatMessage => ({
@@ -18,7 +18,7 @@ const msg = (seq: number, who: "owner" | "system" | string, minute: number, kind
   created_at: new Date(base + minute * 60_000).toISOString(),
   edited_at: null,
 });
-const page = (messages: ChatMessage[]): ChatPage => ({ employee_id: "e", channel_id: "ch", messages, has_more: false, last_read_message_id: null, unread: 0 });
+const page = (messages: ChatMessage[]): ChatPage => ({ employee_id: "e", channel_id: "ch", messages, has_more: false, last_read_message_id: null, unread: 0, deliveries: [], replies: [] });
 const shape = (items: ReturnType<typeof threadItems>) => items.map((i) => (i.type === "message" ? `${i.message.id}${i.first ? "(" : ""}${i.last ? ")" : ""}` : i.type));
 
 describe("messagesOf", () => {
@@ -44,6 +44,8 @@ describe("threadItems", () => {
   it("marks once where reading stopped, before the first message from someone else", () => {
     const all = [msg(1, "e", 0), msg(2, "owner", 1), msg(3, "e", 2), msg(4, "e", 3)];
     expect(shape(threadItems(all, "m1"))).toEqual(["time", "m1()", "m2()", "new", "m3(", "m4)"]);
+    // Nothing read at all: the line goes before their first message.
+    expect(shape(threadItems([msg(1, "owner", 0), msg(2, "e", 1)], READ_NOTHING))).toEqual(["time", "m1()", "new", "m2()"]);
     expect(shape(threadItems(all, "m4"))).not.toContain("new");
     expect(shape(threadItems(all, null))).not.toContain("new");
     // The marker is further back than what is loaded: no line is better than a wrong one.

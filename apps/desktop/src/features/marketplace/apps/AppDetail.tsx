@@ -7,6 +7,7 @@ import { UPDATES_APP_ID } from "../../update-posts/model";
 import { UpdatesAppDetail } from "../../update-posts/UpdatesAppDetail";
 import { DetailHeader, DetailLayout, DetailSection, InfoBlock, type InfoRow } from "../components";
 import { marketplacePath, type MarketplaceDetailProps } from "../registry";
+import { AppLogo } from "./AppLogo";
 import { ConnectDialog } from "./ConnectDialog";
 import { ConnectionPanel } from "./ConnectionPanel";
 import { useApps } from "./links";
@@ -63,8 +64,13 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
   return (
     <DetailLayout
       backTo={backTo}
-      header={<DetailHeader name={app.name} publisher={app.publisher} provenance={app.provenance} version={app.version} summary={app.summary} actions={actions} />}
-      aside={<InfoBlock rows={info} />}
+      header={<DetailHeader name={app.name} publisher={app.publisher} provenance={app.provenance} version={app.version} summary={app.summary} icon={<AppLogo id={app.id} name={app.name} />} actions={actions} />}
+      aside={
+        <>
+          <InfoBlock rows={info} />
+          <p className="muted market-note app-trademarks">{t("marketplaceApps.trademarks")}</p>
+        </>
+      }
     >
       {connection && <ConnectionPanel app={app} connection={connection} />}
       <DetailSection title={t("marketplaceApps.whatItDoes")}>
