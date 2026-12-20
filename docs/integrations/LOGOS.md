@@ -34,7 +34,6 @@ All pages read on 2026-12-20.
 | App | Owner's rule | What it says | What we do for it |
 | --- | --- | --- | --- |
 | `github` | [GitHub brand toolkit, Logo](https://brand.github.com/foundations/logo) | "Use a permitted GitHub logo to inform others that your project integrates with GitHub." Not changed, not as our own logo, less prominent than our name, no implied endorsement. The same page says in general that other use needs written permission. | Black Invertocat on light, white on dark, as supplied. |
-| `linear` | [Linear brand guidelines](https://linear.app/brand) | The logomark is "a concise way to refer to Linear" in tight layouts. Not altered, no implied relationship, not part of our name, not combined with other graphics. | The logomark alone, without a frame. Linear's `logo-dark.svg` (dark ink) is shown on our light theme and `logo-light.svg` on our dark one. |
 | `trello` | [Atlassian trademark guidelines](https://www.atlassian.com/legal/trademark), [logo guidelines](https://atlassian.design/foundations/logos) | Product logos may be used "to identify that your own products are designed for and compatible with Atlassian's products", from an official Atlassian site and without modification. | App logomark, no container, the product's name as alternative text. The server behind this entry is a community project; the card says so. |
 | `atlassian` | The same two pages | The same. | The Atlassian mark, because the entry covers Jira and Confluence: the brand version on light, the inverse one on dark. |
 | `telegram` | [Telegram logos](https://telegram.org/tour/screenshots) | "Please feel free to use these Telegram logos for article illustrations, graphs, 'forward to Telegram' buttons, etc. Just make sure people understand you're not representing Telegram officially." | One file for both themes; the note about owners and partnership is on the page. |
@@ -57,8 +56,6 @@ All pages read on 2026-12-20.
 | --- | --- | --- |
 | `github.light.svg` | [GitHub_Logos.zip](https://brand.github.com/GitHub_Logos.zip), `SVG/GitHub_Invertocat_Black.svg` | `693d7abe6f899646cc2e96856723b45e95f71885a54910b2749f6decdf7e1ee1` |
 | `github.dark.svg` | same archive, `SVG/GitHub_Invertocat_White.svg` | `ccd84c89b1056345608fc3489357f8acc7397e49a3cdc2d418b6c8016911d47b` |
-| `linear.light.svg` | [Linear-Brand-Assets.zip](https://static.linear.app/design-assets/Linear-Brand-Assets.zip?v=3), `logo-dark.svg` | `e683e95a5eb9b360ae06360c0350fd1b5fcf3d2222ef9de8e71fa0bc413dccc3` |
-| `linear.dark.svg` | same archive, `logo-light.svg` | `32f9883452188b39787f8242c7bfce723ded255f35f13254e727871d3dae2fd1` |
 | `trello.svg` | [trello_app.zip](https://atlassian.design/assets/e546a3882806/logos/trello_app.zip), `svg/Trello_icon.svg` | `8e0693f3d8c757c43cf702bb34e7d57012792355f1a8799207d006cf7d84f211` |
 | `atlassian.light.svg` | [atlassian_logo.zip](https://atlassian.design/assets/e546a3882806/logos/atlassian_logo.zip), `Atlassian Mark/SVG/Atlassian mark brand RGB.svg` | `4bde9a5f2253655b939847e8df0434bb718bd979922e2f13008a4ffe750c361d` |
 | `atlassian.dark.svg` | same archive, `Atlassian Mark/SVG/Atlassian mark inverse RGB.svg` | `bd4503224b66618b57600d6adf3f03e7a1a783a52319de7bee2dd626544a004e` |
@@ -88,6 +85,7 @@ All pages read on 2026-12-20.
 | --- | --- | --- |
 | `notion` | Only marks approved in the brand guidelines or an agreement may be used. The guidelines allow saying that an integration works with Notion, but approve no logo for it. Unclear, so no. | [Trademark guidelines](https://notion.notion.site/Notion-Trademark-Usage-Guidelines-9826313c686a4f6e9d8a48347162714b) |
 | `stripe` | The terms cover showing that you are a Stripe user; for other uses they ask you to write to trademarks@stripe.com first. | [Marks usage terms](https://stripe.com/legal/marks) |
+| `linear` | May refer to Linear, but not combined with other graphics without written consent; whether a list of apps counts is unclear. | [Linear brand guidelines](https://linear.app/brand) |
 | `grafana` | Any use beyond work on Grafana's own open source projects needs a licence agreement or written permission. | [Trademark policy](https://grafana.com/trademark-policy/) |
 | `playwright` | A Microsoft project. Microsoft's logos and product icons "can never be used without an express license". We found no separate rule for Playwright's. | [Microsoft trademark guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks) |
 | `slack` | "Most uses require a specific written license", and the marks may not be distributed or made available to others. | [Slack brand terms](https://slack.com/terms-of-service/slack-brand) |
