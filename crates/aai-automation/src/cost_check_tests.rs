@@ -50,6 +50,7 @@ fn step(source: ApprovalSource, approved: Option<bool>) -> StepRun {
             reference: None,
             prompt: String::new(),
             requested_at: Utc::now(),
+            reminders: 0,
             decision: approved.map(|approved| ApprovalDecisionRecord {
                 approved,
                 by: "owner".into(),

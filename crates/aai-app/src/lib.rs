@@ -24,6 +24,7 @@ pub mod conversations;
 pub mod draft_cards;
 pub mod employee_memory;
 pub mod extensions;
+pub mod file_library;
 pub mod goals;
 mod grant_check;
 pub mod grant_choices;
@@ -458,7 +459,8 @@ impl AppCore {
             bus.clone(),
             Arc::new(extensions::McpSecrets(secrets.clone())),
             extensions::mcp_config(&db).await?,
-        );
+        )
+        .with_token_store(secrets.clone());
         let mcp_tools = McpToolset::new(mcp.clone());
         let mcp_registration = mcp_tools.register(&mut registry).await?;
         extensions::log_registration(&mcp_registration);

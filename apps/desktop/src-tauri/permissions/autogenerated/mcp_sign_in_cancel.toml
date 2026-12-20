@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mcp-sign-in-cancel"
+description = "Enables the mcp_sign_in_cancel command without any pre-configured scope."
+commands.allow = ["mcp_sign_in_cancel"]
+
+[[permission]]
+identifier = "deny-mcp-sign-in-cancel"
+description = "Denies the mcp_sign_in_cancel command without any pre-configured scope."
+commands.deny = ["mcp_sign_in_cancel"]

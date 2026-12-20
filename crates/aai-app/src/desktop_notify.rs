@@ -10,7 +10,7 @@
 
 use crate::AppCore;
 use aai_comms::Delivery;
-use aai_core::EventKind;
+use aai_core::{Event, EventKind};
 use aai_digest::{AttentionItem, AttentionOptions, BadgeOptions};
 use aai_notify::{
     BadgeSuggestion, Candidate, Decision, DeepLink, DigestStatus, FocusState, Moment,
@@ -286,6 +286,20 @@ pub fn candidate_from_delivery(d: &Delivery) -> Option<Candidate> {
     Some(Candidate::new(kind, subject, n.title.clone()))
 }
 
+/// A reminder that an automation still waits for the owner. `None` for the
+/// first ask: the digest poll reports that one.
+pub fn reminder_candidate(e: &Event) -> Option<Candidate> {
+    let text = |key: &str| e.payload.get(key).and_then(|v| v.as_str());
+    if e.payload.get("reminders").and_then(|v| v.as_u64())? == 0 {
+        return None;
+    }
+    Some(Candidate::new(
+        NotifyKind::AutomationApproval,
+        text("workflow_run_id")?,
+        text("workflow_name").unwrap_or_default(),
+    ))
+}
+
 /// A digest "needs attention" item as a toast candidate.
 pub fn candidate_from_attention(item: &AttentionItem) -> Option<Candidate> {
     let kind = serde_json::to_value(item.kind).ok()?;
@@ -338,6 +352,11 @@ impl AppCore {
                     e = bus.recv() => match e {
                         Ok(e) if e.kind == EventKind::EmergencyStop => {
                             notifier.offer(Candidate::new(NotifyKind::EmergencyStop, ESTOP_SUBJECT, "Emergency stop engaged"));
+                        }
+                        Ok(e) if e.kind == EventKind::WorkflowNeedsApproval => {
+                            if let Some(c) = reminder_candidate(&e) {
+                                notifier.offer(c);
+                            }
                         }
                         Ok(e) if e.kind == EventKind::EmergencyResume => {
                             notifier.retract(NotifyKind::EmergencyStop, ESTOP_SUBJECT);

@@ -2,13 +2,14 @@
 import { Clock3, Pencil, SendHorizontal, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import type { ChatQuote } from "@/lib/api-chat-tools";
 import { IconButton } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { followUps, removeFollowUp, sendFollowUp } from "./queue";
 import { useStored } from "./stored";
 
-/** `onEdit` takes the text back into the message box. */
-export function FollowUps({ employeeId, name, onEdit }: { employeeId: string; name: string; onEdit: (text: string) => void }) {
+/** `onEdit` takes the text, and the passage it answers, back into the message box. */
+export function FollowUps({ employeeId, name, onEdit }: { employeeId: string; name: string; onEdit: (text: string, quote: ChatQuote | null) => void }) {
   const t = useT();
   const client = useQueryClient();
   const [all] = useStored(followUps);
@@ -28,6 +29,11 @@ export function FollowUps({ employeeId, name, onEdit }: { employeeId: string; na
               <span className="truncate selectable" title={f.text}>
                 {f.text}
               </span>
+              {f.quote && (
+                <span className="follow-up-quote truncate">
+                  {t("chatTools.quoted")} {f.quote.text}
+                </span>
+              )}
               {f.error && (
                 <span className="tone-danger truncate" role="alert">
                   {t("chat.notSent")} {f.error}
@@ -51,7 +57,7 @@ export function FollowUps({ employeeId, name, onEdit }: { employeeId: string; na
               disabled={sending === f.id}
               onClick={() => {
                 removeFollowUp(f.id);
-                onEdit(f.text);
+                onEdit(f.text, f.quote ?? null);
               }}
             />
             <IconButton icon={X} size={14} label={t("chat.removeFollowUp")} disabled={sending === f.id} onClick={() => removeFollowUp(f.id)} />

@@ -12,6 +12,10 @@
   flex: none;
   align-self: center;
 }
+/* On the task page, above the task's facts. */
+.goal-reason + .dl {
+  margin-top: var(--s3);
+}
 .goal-why {
   display: block;
   margin: var(--s1) 0 0;

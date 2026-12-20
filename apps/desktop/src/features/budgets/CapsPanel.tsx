@@ -98,7 +98,7 @@ function CapRow({ cap, scope, reading, onEdit, onRemove }: { cap: Cap; scope: st
   return (
     <li className="budget-row">
       {cap.scope.employee ? (
-        <Avatar name={scope} />
+        <Avatar id={cap.scope.employee} name={scope} />
       ) : (
         <span className="rec-mark" aria-hidden>
           <Building2 size={16} />

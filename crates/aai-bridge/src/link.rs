@@ -56,6 +56,15 @@ enum Outbound {
     Close,
 }
 
+/// Room for one message in a session's outbound queue.
+pub(crate) struct SendSlot<'a>(mpsc::Permit<'a, Outbound>);
+
+impl SendSlot<'_> {
+    pub(crate) fn send(self, message: Message) {
+        self.0.send(Outbound::Message(Box::new(message)));
+    }
+}
+
 /// What a role does with the messages of one session.
 #[async_trait]
 pub(crate) trait LinkHandler: Send + Sync {
@@ -244,17 +253,21 @@ impl Link {
     /// Queue a message. Waits while the queue is full; a peer that stays
     /// unresponsive for `send_timeout` loses the session.
     pub(crate) async fn send(&self, message: Message) -> BridgeResult<()> {
+        self.reserve().await?.send(message);
+        Ok(())
+    }
+
+    /// Wait for room in the queue, like [`Self::send`], without sending yet.
+    /// Sending into the slot then never waits for the peer, so it can be done
+    /// while holding a lock the emergency stop needs.
+    pub(crate) async fn reserve(&self) -> BridgeResult<SendSlot<'_>> {
         if self.is_closed() {
             return Err(BridgeError::Closed);
         }
-        match self
-            .out
-            .send_timeout(Outbound::Message(Box::new(message)), self.send_timeout)
-            .await
-        {
-            Ok(()) => Ok(()),
-            Err(mpsc::error::SendTimeoutError::Closed(_)) => Err(BridgeError::Closed),
-            Err(mpsc::error::SendTimeoutError::Timeout(_)) => {
+        match tokio::time::timeout(self.send_timeout, self.out.reserve()).await {
+            Ok(Ok(permit)) => Ok(SendSlot(permit)),
+            Ok(Err(_)) => Err(BridgeError::Closed),
+            Err(_) => {
                 self.closed_locally.store(true, Ordering::SeqCst);
                 self.mark_closed();
                 Err(BridgeError::Timeout("peer is not reading"))
@@ -315,6 +328,15 @@ impl Link {
             cancel.cancel();
         }
         stopped
+    }
+
+    /// Cancel one request this side is serving. False if it is not running.
+    pub(crate) fn cancel_serving(&self, request_id: Uuid) -> bool {
+        let Some(cancel) = self.inference_serving.lock().remove(&request_id) else {
+            return false;
+        };
+        cancel.cancel();
+        true
     }
 
     /// Fail everything that was waiting for the peer.
@@ -562,8 +584,8 @@ impl Services {
                 payload,
             } => self.serve_inference(link, request_id, model, payload).await,
             Message::InferenceCancel { request_id } => {
-                if let Some(cancel) = link.inference_serving.lock().remove(&request_id) {
-                    cancel.cancel();
+                if !link.cancel_serving(request_id) {
+                    tracing::trace!(%request_id, "cancel for a request that already ended");
                 }
                 Ok(CommonOutcome::Handled)
             }
@@ -955,6 +977,18 @@ impl Services {
         model: &str,
         payload: Value,
     ) -> BridgeResult<InferenceStream> {
+        let slot = link.reserve().await?;
+        Self::start_inference(link, slot, model, payload)
+    }
+
+    /// Register an inference call and send its request into `slot`. Does not
+    /// wait: the call is visible to [`Link::stop_inference`] before it is sent.
+    pub(crate) fn start_inference(
+        link: &Arc<Link>,
+        slot: SendSlot<'_>,
+        model: &str,
+        payload: Value,
+    ) -> BridgeResult<InferenceStream> {
         let request_id = Uuid::now_v7();
         let (events, rx) = mpsc::channel(INFERENCE_BUFFER);
         link.inference_calls.lock().insert(
@@ -970,13 +1004,17 @@ impl Services {
             link: link.clone(),
             finished: false,
         };
-        // On failure the stream's Drop removes the registration again.
-        link.send(Message::InferenceRequest {
+        // Checked after registering: a session that closed while the caller
+        // held the slot may already have failed its pending calls, and nobody
+        // would end this one. The stream's Drop removes the registration.
+        if link.is_closed() {
+            return Err(BridgeError::Closed);
+        }
+        slot.send(Message::InferenceRequest {
             request_id,
             model: model.to_string(),
             payload,
-        })
-        .await?;
+        });
         Ok(stream)
     }
 

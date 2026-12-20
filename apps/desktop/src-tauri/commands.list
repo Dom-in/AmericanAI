@@ -141,6 +141,9 @@ automation_templates
 automations_list
 automation_create
 automation_create_hook
+schedule_phrase_read
+scheduled_task_preview
+automation_create_scheduled_task
 automation_set_enabled
 automation_delete
 automation_run_now
@@ -159,6 +162,10 @@ mcp_servers
 mcp_server_add
 mcp_approve_launch
 mcp_refresh_tools
+mcp_sign_in_plan
+mcp_sign_in
+mcp_sign_in_cancel
+mcp_sign_out
 mcp_set_tool
 mcp_update_server
 mcp_server_remove
@@ -320,6 +327,7 @@ job_profile_clone
 job_profile_update
 job_profile_delete
 job_known_tools
+job_draft
 job_hire_models
 job_hire_preview
 job_hire_confirm
@@ -335,6 +343,10 @@ analysis_authorisation_revoke
 analysis_authorisation_get
 # git
 git_accounts_list
+github_connect
+github_access
+github_disconnect
+github_open_page
 git_connect_repository
 # repo sync
 repo_sync_list
@@ -437,6 +449,7 @@ automation_cost_limit_set
 github_watches_list
 github_watch_create
 automation_run_options_set
+automation_ask_set
 # skill proposals
 skill_proposals_list
 skill_proposal_get
@@ -471,6 +484,8 @@ undo_changes
 undo_restore_run
 undo_restore_file
 undo_set_kept
+file_library_list
+file_library_preview
 # rewind a run to step N
 run_rewind_preview
 run_rewind

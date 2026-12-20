@@ -146,3 +146,78 @@ fn an_unknown_format_is_refused() {
     let json = json!({ "format": 2, "checked": "x", "apps": [] }).to_string();
     assert!(parse_catalogue(&json).is_err());
 }
+
+/// Where every entry was read; see the page itself.
+const SOURCES: &str = include_str!("../../../../../docs/integrations/APPS.md");
+
+#[test]
+fn every_app_is_in_the_record_of_sources() {
+    for app in &builtin_catalogue().unwrap().apps {
+        let source = app.docs_url.as_deref().unwrap_or(&app.source_url);
+        let row = SOURCES
+            .lines()
+            .find(|l| l.starts_with(&format!("| `{}` |", app.id)))
+            .unwrap_or_else(|| panic!("{} is missing in docs/integrations/APPS.md", app.id));
+        assert!(row.contains(source), "{}: {row}", app.id);
+    }
+}
+
+#[test]
+fn local_programs_are_pinned_to_the_version_shown() {
+    for app in &builtin_catalogue().unwrap().apps {
+        let Connect::Local { command, args, .. } = &app.connect else {
+            continue;
+        };
+        let pin = match command.as_str() {
+            "npx" => format!("@{}", app.version),
+            "uvx" => format!("=={}", app.version),
+            other => panic!("{}: no rule for {other}", app.id),
+        };
+        assert!(
+            args.iter().any(|a| a.ends_with(&pin)),
+            "{} starts {args:?}, not version {}",
+            app.id,
+            app.version
+        );
+    }
+}
+
+#[test]
+fn browser_sign_in_apps_ask_for_nothing_else() {
+    for app in &builtin_catalogue().unwrap().apps {
+        let oauth = app.needs.iter().any(|n| n.kind == NeedKind::Oauth);
+        assert_eq!(
+            oauth,
+            app.support() == Support::OauthNotSupported,
+            "{}",
+            app.id
+        );
+        if oauth {
+            assert_eq!(app.needs.len(), 1, "{}", app.id);
+        }
+    }
+}
+
+/// What the owner presses Connect on must turn into a server `aai-mcp` takes.
+#[test]
+fn every_connectable_app_makes_a_valid_server() {
+    use crate::extensions::apps::model::{https_setting, transport};
+    for app in &builtin_catalogue().unwrap().apps {
+        if app.support() != Support::Supported {
+            continue;
+        }
+        let mut refs = BTreeMap::new();
+        let mut settings = BTreeMap::new();
+        for need in &app.needs {
+            if need.kind.is_secret() {
+                refs.insert(need.id.clone(), format!("mcp.app.{}.x.{}", app.id, need.id));
+            } else {
+                let value = "https://example.com:6333".to_string();
+                https_setting(&need.label, &value).unwrap();
+                settings.insert(need.id.clone(), value);
+            }
+        }
+        let server = transport(app, &refs, &settings).unwrap_or_else(|e| panic!("{}: {e}", app.id));
+        aai_mcp::config::validate(&app.name, &server).unwrap_or_else(|e| panic!("{}: {e}", app.id));
+    }
+}

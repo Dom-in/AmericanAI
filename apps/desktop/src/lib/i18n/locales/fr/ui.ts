@@ -11,7 +11,6 @@ export default {
   mock: "Fictif",
   local: "Local",
   cloudApi: "API cloud",
-  capLegend: "Légende des capacités",
   yes: "Oui",
   no: "Non",
   unknownCap: "Inconnu",

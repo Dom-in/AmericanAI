@@ -94,4 +94,6 @@ export default {
   "cost.plan": "Använder din egen plan, inom dess gränser. AmericanAI tar inget extra betalt.",
   "hire.yourAccount": "ditt konto",
   "hire.allow": "Med Starta låter du appen {app} skriva svaren från {name} i den här chatten. Den får inga verktyg där.",
+  "hire.allowCompany": "Om du redan har ett företag som heter {company} tillåter Starta även externa appar som {app} där, när du har godkänt det för varje anställd.",
+  "hire.allowPlan": "Med Starta låter du dina anställda använda ditt ChatGPT-abonnemang, även när du är borta. Deras arbete räknas mot ditt abonnemang. Du kan stänga av det under AI-konton.",
 };

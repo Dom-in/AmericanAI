@@ -123,11 +123,21 @@ impl AppCore {
         template_id: &str,
         options: TemplateOptions,
     ) -> CoreResult<InstantiatedCompany> {
-        let checks = [(
+        let mut checks = vec![(
             Action::CompanyCreate,
             Resource::App,
             json!({ "template": template_id }),
         )];
+        let default = CompanyPolicy::default();
+        if let Some(policy) = &options.policy
+            && normalized(policy) != normalized(&default)
+        {
+            checks.push((
+                Action::PolicyChange,
+                Resource::Policy,
+                json!({ "change": "company_policy", "before": default, "after": policy }),
+            ));
+        }
         self.audited(actor, &checks, async {
             Ok(self
                 .org

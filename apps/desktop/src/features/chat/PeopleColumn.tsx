@@ -1,9 +1,10 @@
 /** The people column: search, filter, All / Unread, and everyone grouped by team. */
-import { ChevronDown, ListFilter, PanelLeftClose, Plus, Search, Users, X } from "lucide-react";
+import { ChevronDown, Ellipsis, ListFilter, MailOpen, PanelLeftClose, Pin, PinOff, Plus, Search, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Link } from "react-router";
 import { AvatarStack } from "@/components/avatar";
 import { Button, EmptyState, IconButton, Skeleton, cx } from "@/components/ui";
+import { useChatPins, useMarkUnread, useSetPinned } from "@/features/chat-tools";
 import { LoadProblem } from "@/components/LoadProblem";
 import type { ChatList } from "@/lib/api-chat";
 import { debouncedAnnouncer } from "@/lib/announce";
@@ -31,7 +32,8 @@ export function PeopleColumn({ list, loading, error, onRetry, activeId, searchRe
   const t = useT();
   const [filter, setFilter] = useState<PeopleFilter>(NO_FILTER);
   const [closed, setClosed] = useStored(closedGroups);
-  const groups = useMemo(() => (list ? groupPeople(list, filter) : []), [list, filter]);
+  const pins = useChatPins().data;
+  const groups = useMemo(() => (list ? groupPeople(list, filter, pins) : []), [list, filter, pins]);
   const shown = groups.reduce((n, g) => n + g.people.length, 0);
   const unread = unreadChats(list);
   const narrowed = filter.text.trim() !== "" || filter.state !== "any" || filter.companyId !== null;
@@ -107,6 +109,7 @@ export function PeopleColumn({ list, loading, error, onRetry, activeId, searchRe
             key={g.key}
             group={g}
             activeId={activeId}
+            pins={pins}
             // A search shows its matches even in a group the owner keeps closed.
             closed={!narrowed && filter.tab === "all" && closed.includes(g.key)}
             onToggle={() => setClosed((c) => (c.includes(g.key) ? c.filter((k) => k !== g.key) : [...c, g.key]))}
@@ -159,7 +162,7 @@ function FilterMenu({ filter, list, onChange }: { filter: PeopleFilter; list: Ch
   );
 }
 
-function Group({ group, activeId, closed, onToggle }: { group: PeopleGroup; activeId: string | undefined; closed: boolean; onToggle: () => void }) {
+function Group({ group, activeId, pins, closed, onToggle }: { group: PeopleGroup; activeId: string | undefined; /** Undefined until they are known. */ pins: readonly string[] | undefined; closed: boolean; onToggle: () => void }) {
   const t = useT();
   const id = `people-${group.key}`;
   return (
@@ -185,7 +188,7 @@ function Group({ group, activeId, closed, onToggle }: { group: PeopleGroup; acti
       {!closed && (
         <ul id={id}>
           {group.people.map((p) => (
-            <PersonRow key={p.employee_id} person={p} active={p.employee_id === activeId} />
+            <PersonRow key={p.employee_id} person={p} active={p.employee_id === activeId} pinned={pins?.includes(p.employee_id)} />
           ))}
         </ul>
       )}
@@ -193,12 +196,47 @@ function Group({ group, activeId, closed, onToggle }: { group: PeopleGroup; acti
   );
 }
 
-function PersonRow({ person: p, active }: { person: Person; active: boolean }) {
+/** What can be done with a conversation, behind "…" on its row. */
+function RowMenu({ person: p, pinned, close }: { person: Person; pinned: boolean | undefined; close: () => void }) {
+  const t = useT();
+  const pin = useSetPinned(p.employee_id);
+  const unread = useMarkUnread(p.employee_id);
+  return (
+    <div className="chat-menu">
+      {pinned !== undefined && (
+        <button
+          type="button"
+          onClick={() => {
+            pin.mutate(!pinned);
+            close();
+          }}
+        >
+          {pinned ? <PinOff size={15} aria-hidden /> : <Pin size={15} aria-hidden />}
+          <span className="truncate">{t(pinned ? "chatTools.unpin" : "chatTools.pin", { name: p.name })}</span>
+        </button>
+      )}
+      {p.last_message && p.unread === 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            unread.mutate(null);
+            close();
+          }}
+        >
+          <MailOpen size={15} aria-hidden />
+          <span className="truncate">{t("chatTools.markUnread")}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PersonRow({ person: p, active, pinned }: { person: Person; active: boolean; pinned: boolean | undefined }) {
   const t = useT();
   const last = p.last_message;
   const waiting = p.activity.presence === "waiting_for_you";
   return (
-    <li>
+    <li className="person-row">
       <Link to={`/chat/${p.employee_id}`} data-stop className={cx("person", active && "is-active", p.unread > 0 && "is-unread")} aria-current={active ? "page" : undefined}>
         <PersonAvatar id={p.employee_id} name={p.name} size="lg" activity={p.activity} unread={p.unread} />
         <span className="person-text">
@@ -218,6 +256,11 @@ function PersonRow({ person: p, active }: { person: Person; active: boolean }) {
           </span>
         </span>
       </Link>
+      {(pinned !== undefined || (p.last_message && p.unread === 0)) && (
+        <Popover label={t("chatTools.rowMenu", { name: p.name })} icon={Ellipsis}>
+          {(close) => <RowMenu person={p} pinned={pinned} close={close} />}
+        </Popover>
+      )}
     </li>
   );
 }

@@ -211,6 +211,13 @@
 
 /* ---- Forms ---------------------------------------------------------------------- */
 
+.rp-offered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
 .rp-form {
   display: flex;
   flex-direction: column;

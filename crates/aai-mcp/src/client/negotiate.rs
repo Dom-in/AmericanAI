@@ -7,6 +7,8 @@ pub(super) fn is_definitive(error: &McpError) -> bool {
     matches!(
         error,
         McpError::Auth { .. }
+            | McpError::SignInNeeded
+            | McpError::SignIn(_)
             | McpError::ConnectionClosed(_)
             | McpError::Spawn(_)
             | McpError::Cancelled

@@ -160,6 +160,9 @@ pub struct ApprovalState {
     /// What the approver is asked.
     pub prompt: String,
     pub requested_at: DateTime<Utc>,
+    /// How often the owner was asked again since `requested_at`.
+    #[serde(default)]
+    pub reminders: u32,
     #[serde(default)]
     pub decision: Option<ApprovalDecisionRecord>,
 }

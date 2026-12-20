@@ -38,7 +38,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
   const commands = useMemo<PaletteCommand[]>(() => {
     const darkNow = document.documentElement.dataset.theme !== "light";
     const act: PaletteCommand[] = [
-      { id: "act-new-conversation", section: t("app.sectionActions"), title: t("app.newConversation"), shortcut: "Ctrl+N", keywords: "chat start", run: () => void actions.newConversation() },
+      { id: "act-new-conversation", section: t("app.sectionActions"), title: t("app.newConversation"), shortcut: "Ctrl+N", keywords: "chat start", run: actions.writeToSomeone },
       { id: "act-add-account", section: t("app.sectionActions"), title: t("app.addAccount"), keywords: "provider api key connect", run: actions.openAddAccount },
       { id: "act-discover", section: t("app.sectionActions"), title: t("app.discoverAll"), keywords: "refresh test connection sync", run: () => void actions.discoverAll() },
       { id: "act-theme", section: t("app.sectionActions"), title: darkNow ? t("app.lightTheme") : t("app.darkTheme"), keywords: "toggle theme appearance dark light", run: () => update({ theme: darkNow ? "light" : "dark" }) },

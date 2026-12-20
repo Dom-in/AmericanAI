@@ -422,6 +422,7 @@ version = "0.1.1"
 dependencies = [
  "aai-core",
  "aai-gateway",
+ "aai-oauth",
  "aai-storage",
  "async-trait",
  "base64 0.22.1",
@@ -438,6 +439,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
  "uuid",
  "windows-sys 0.61.2",
 ]
@@ -1054,6 +1056,7 @@ dependencies = [
  "aai-jobs",
  "aai-models",
  "aai-notify",
+ "aai-oauth",
  "aai-org",
  "aai-ownerlink",
  "aai-planner",
