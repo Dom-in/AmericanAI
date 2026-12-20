@@ -1,10 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { Page } from "@/components/ui";
+import { firstRunDone, markFirstRunDone } from "@/features/first-run/gate";
+import { api, toAppError } from "@/lib/api";
+import { simpleStartApi } from "@/lib/api-simple-start";
+import { setOnboardingDismissed } from "@/lib/onboarding";
+import { toast } from "@/lib/toast";
 import { companyWizardApi } from "@/lib/api-staffing";
 import { queryKeys } from "@/lib/events";
 import { t as tt } from "@/lib/i18n";
 import { CompanyWizard } from "./CompanyWizard";
+
+async function chatWithBoss(companyId: string): Promise<string> {
+  const { employees } = await api.orgView(companyId, false);
+  const boss = employees.find((e) => e.employee.role_kind === "ceo")?.employee;
+  return boss ? `/workspace/${(await simpleStartApi.chat(boss.id)).id}` : "/companies";
+}
 
 /** `/companies/new`: the wizard over the staffing commands. */
 export function NewCompanyPage() {
@@ -15,8 +26,21 @@ export function NewCompanyPage() {
       <CompanyWizard
         api={companyWizardApi}
         onOpenAgents={() => void navigate("/connections")}
-        onCreated={() => {
+        onCreated={(made) => {
           for (const key of [queryKeys.companies, queryKeys.org, queryKeys.staffing]) void client.invalidateQueries({ queryKey: key });
+          // Came here from the guided start: it ends in a chat, as it does there.
+          if (!firstRunDone()) {
+            markFirstRunDone();
+            setOnboardingDismissed(true);
+            chatWithBoss(made.company_id).then(
+              (path) => navigate(path),
+              (e: unknown) => {
+                toast("error", tt("firstRun.problem.begin"), toAppError(e).message);
+                void navigate("/companies");
+              },
+            );
+            return;
+          }
           void navigate("/companies");
         }}
         onCancel={() => void navigate("/companies")}

@@ -12,7 +12,8 @@ use tauri::State;
 /// Connected models a first employee could use, best first.
 #[tauri::command]
 pub async fn simple_start_models(state: State<'_, AppState>) -> ApiResult<Vec<StartModel>> {
-    Ok(state.core.simple_start_models().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.simple_start_models(&actor).await?)
 }
 
 /// The guided start's "Start" button. Authorised and audited as the
@@ -32,5 +33,6 @@ pub async fn simple_start_chat(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<Conversation> {
-    Ok(state.core.simple_start_chat(employee_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.simple_start_chat(&actor, employee_id).await?)
 }

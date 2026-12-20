@@ -1,92 +1,147 @@
 /**
- * Mounts the first-run setup with the app's real backend. Shown by App on first
- * launch when there is no company yet; stays until the owner clicks Finish.
+ * The guided start over the app's real backend. Shown by App on first launch
+ * while there is no company, and by `/welcome` for as long as there is none.
  */
-import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Dialog } from "@/components/Dialog";
 import { AccountDialog } from "@/features/accounts/AccountDialog";
-import { CreateCompanyDialog } from "@/features/companies/CreateCompanyDialog";
-import { FREE_KEY_PROVIDERS } from "@/features/free-key-guide/data";
-import { findProvider, newAccountFor } from "@/features/free-key-guide/logic";
+import { FreeKeyGuide } from "@/features/free-key-guide/FreeKeyGuide";
 import { api } from "@/lib/api";
+import { simpleStartApi } from "@/lib/api-simple-start";
 import { setCurrentCompanyId } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
-import { useCatalog } from "@/lib/queries";
-import { FirstRun } from "./FirstRun";
+import { setOnboardingDismissed } from "@/lib/onboarding";
+import { useCatalog, useLocalProbes } from "@/lib/queries";
+import { saveStarter } from "@/lib/starter";
+import { ErrorState, Skeleton } from "@/components/ui";
+import { connectKey, type StartBackend } from "./actions";
+import type { AccountSlot } from "./ConnectStep";
 import { extrasBackend } from "./backend";
-import { saveExtras } from "./extras";
-import { connectionsFrom, markFirstRunDone } from "./gate";
+import { presenceOffForNewInstall } from "./extras";
+import { FirstRun } from "./FirstRun";
+import { EMPTY_PROGRESS, hasProgress, loadProgress, saveProgress } from "./flow";
+import { markFirstRunDone } from "./gate";
 import { appLocaleAdapter } from "./locale";
-import type { FirstRunAdapter } from "./types";
 
-type Overlay = "account" | "company" | null;
+/**
+ * Where the sign-in cards for the owner's own accounts go (Claude, ChatGPT).
+ * A card belongs here only when an employee on that account can answer in the
+ * chat; a sign-in that leads nowhere is worse than none.
+ */
+const ACCOUNT_SLOTS: readonly AccountSlot[] = [];
 
-export function FirstRunScreen({ onFinish }: { onFinish: () => void }) {
+const backend: StartBackend = {
+  addAccount: api.accountAdd,
+  removeAccount: api.accountRemove,
+  discover: api.modelsDiscover,
+  models: simpleStartApi.models,
+  begin: simpleStartApi.begin,
+};
+
+export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (path: string) => void; firstLaunch?: boolean }) {
   const client = useQueryClient();
   const catalog = useCatalog();
-  const [overlay, setOverlay] = useState<Overlay>(null);
-  const closed = useRef<(() => void) | null>(null);
+  const probes = useLocalProbes();
+  const models = useQuery({ queryKey: [...queryKeys.models, "simple-start"], queryFn: simpleStartApi.models });
+  const [overlay, setOverlay] = useState<"free-key" | "account" | null>(null);
 
-  /** Opens a dialog and resolves when it closes. */
-  const openOverlay = (which: Exclude<Overlay, null>) =>
-    new Promise<void>((resolve) => {
-      closed.current = resolve;
-      setOverlay(which);
-    });
-  const closeOverlay = () => {
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!firstLaunch || checked.current || hasProgress()) return;
+    checked.current = true;
+    presenceOffForNewInstall(extrasBackend).then(
+      () => saveProgress(loadProgress() ?? EMPTY_PROGRESS),
+      (e: unknown) => console.warn("Discord presence could not be switched off for a new install; trying again next launch", e),
+    );
+  }, [firstLaunch]);
+
+  const refresh = async () => {
+    void probes.refetch();
+    void client.invalidateQueries({ queryKey: queryKeys.accounts });
+    // Also the chat's own model list, so the employee's AI is there when the chat opens.
+    void client.invalidateQueries({ queryKey: queryKeys.models });
+    await models.refetch();
+  };
+  const close = () => {
     setOverlay(null);
-    closed.current?.();
-    closed.current = null;
-    void client.invalidateQueries();
+    void refresh();
+  };
+  const leave = (path: string) => {
+    markFirstRunDone();
+    onFinish(path);
   };
 
-  const adapter: FirstRunAdapter = {
-    ...appLocaleAdapter(),
-    getConnections: async () => {
-      const [accounts, probes] = await Promise.all([api.accountsList(), api.localProbeAll()]);
-      return connectionsFrom(accounts, probes);
-    },
-    addApiKey: () => {
-      // The provider list must be loaded to add a key; until then the button reports why.
-      if (!catalog.data) throw catalog.error ?? new Error(t("firstRun.catalogLoading"));
-      return openOverlay("account");
-    },
-    saveApiKey: async (kind, key) => {
-      const provider = findProvider(FREE_KEY_PROVIDERS, kind);
-      if (!provider) throw new Error(kind);
-      await api.accountAdd(newAccountFor(provider, key));
-    },
-    openExternal: (url) => {
-      window.open(url, "_blank", "noopener,noreferrer");
-    },
-    startCompanyWizard: () => openOverlay("company"),
-    saveExtras: async (extras) => {
-      await saveExtras(extrasBackend, extras);
-      void client.invalidateQueries({ queryKey: queryKeys.settings });
-    },
-    finish: () => {
-      // The extras were saved to the backend when the owner left the Extras step.
-      markFirstRunDone();
-      onFinish();
-    },
-  };
+  if (models.isPending || catalog.isPending) return <Skeleton lines={6} />;
+  const broken = models.error ?? catalog.error;
+  if (broken && !(models.data && catalog.data)) {
+    return (
+      <ErrorState
+        error={broken}
+        title={t("firstRun.problem.open")}
+        onRetry={() => {
+          void models.refetch();
+          void catalog.refetch();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="page-scroll">
-      <div className="page">
-        <FirstRun adapter={adapter} />
-        {overlay === "account" && catalog.data && <AccountDialog catalog={catalog.data} account={null} models={[]} onClose={closeOverlay} onAdded={closeOverlay} />}
-        {overlay === "company" && (
-          <CreateCompanyDialog
-            onClose={closeOverlay}
-            onCreated={(c) => {
-              setCurrentCompanyId(c.id);
-              closeOverlay();
+      <FirstRun
+        backend={backend}
+        locale={appLocaleAdapter()}
+        accounts={ACCOUNT_SLOTS}
+        models={models.data ?? []}
+        probes={probes.data ?? []}
+        looking={probes.isFetching}
+        catalog={catalog.data ?? []}
+        onRefresh={refresh}
+        onFreeKey={() => setOverlay("free-key")}
+        onOther={() => setOverlay("account")}
+        onStarted={(made, who) => {
+          for (const key of [queryKeys.companies, queryKeys.org, queryKeys.staffing, queryKeys.conversationList]) void client.invalidateQueries({ queryKey: key });
+          setCurrentCompanyId(made.company_id);
+          // The checklist would ask for the same things again; Settings still has it.
+          setOnboardingDismissed(true);
+          saveStarter({ conversationId: made.conversation_id, employee: who.name, title: who.title, goal: who.goal });
+          leave(`/workspace/${made.conversation_id}`);
+        }}
+        onSkip={() => leave("/")}
+      />
+      {overlay === "free-key" && (
+        <Dialog open onClose={close} title={t("firstRun.key.free")}>
+          <FreeKeyGuide
+            onClose={close}
+            adapter={{
+              openExternal: (url) => {
+                window.open(url, "_blank", "noopener,noreferrer");
+              },
+              onKeyReady: async (kind, key) => {
+                const service = catalog.data?.find((d) => d.kind === kind);
+                if (!service) throw new Error(kind);
+                const r = await connectKey(backend, service, key);
+                if (!r.ok) throw new Error(`${r.problem.title}. ${r.problem.detail}`);
+              },
             }}
           />
-        )}
-      </div>
+        </Dialog>
+      )}
+      {overlay === "account" && catalog.data && (
+        <AccountDialog
+          catalog={catalog.data}
+          account={null}
+          models={[]}
+          onClose={() => setOverlay(null)}
+          onAdded={(a) => {
+            setOverlay(null);
+            // Without its model list the new account could answer nothing.
+            api.modelsDiscover(a.id).then(refresh, refresh);
+          }}
+        />
+      )}
     </div>
   );
 }

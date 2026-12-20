@@ -4,10 +4,13 @@
 
 use aai_app::AppCore;
 use aai_app::simple_start::{SimpleStartRequest, StartCost};
-use aai_core::id::AccountId;
+use aai_core::CoreError;
+use aai_core::id::{AccountId, CompanyId};
 use aai_gateway::{InfoSource, MockProvider, ModelInfo, NewAccount, Pricing, ProviderKind, Role};
 use aai_org::RoleKind;
-use aai_security::Actor;
+use aai_security::{
+    Actor, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret, SessionAuthority,
+};
 use aai_staffing::{ModelKey, Tier};
 use serde_json::json;
 use std::sync::Arc;
@@ -64,12 +67,14 @@ fn request(account: AccountId, model: &str) -> SimpleStartRequest {
 #[tokio::test]
 async fn nothing_connected_offers_nothing() {
     let core = AppCore::open_in_memory().await.unwrap();
-    assert!(core.simple_start_models().await.unwrap().is_empty());
+    let owner = owner(&core).await;
+    assert!(core.simple_start_models(&owner).await.unwrap().is_empty());
 }
 
 #[tokio::test]
 async fn an_unrated_key_offers_its_newest_chat_model_and_never_calls_it_free() {
     let core = AppCore::open_in_memory().await.unwrap();
+    let owner = owner(&core).await;
     account(
         &core,
         ProviderKind::OpenAi,
@@ -82,7 +87,7 @@ async fn an_unrated_key_offers_its_newest_chat_model_and_never_calls_it_free() {
         ],
     )
     .await;
-    let offered = core.simple_start_models().await.unwrap();
+    let offered = core.simple_start_models(&owner).await.unwrap();
     let ids: Vec<&str> = offered.iter().map(|m| m.model_id.as_str()).collect();
     assert_eq!(ids, ["gpt-new", "gpt-old"]);
     assert!(offered.iter().all(|m| m.cost == StartCost::Metered));
@@ -115,7 +120,7 @@ async fn the_owners_rating_wins_and_the_test_provider_is_last() {
         )
         .await
         .unwrap();
-    let offered = core.simple_start_models().await.unwrap();
+    let offered = core.simple_start_models(&owner).await.unwrap();
     assert_eq!(offered.first().unwrap().model_id, "gpt-a");
     assert_eq!(offered.last().unwrap().cost, StartCost::TestOnly);
     let llama = offered.iter().find(|m| m.model_id == "llama").unwrap();
@@ -225,10 +230,98 @@ async fn hiring_into_an_existing_company_and_opening_a_chat_with_them() {
     assert_eq!(made.company_id, company.id);
     assert_eq!(core.org.list_companies().await.unwrap().len(), 1);
 
-    let chat = core.simple_start_chat(made.employee_id).await.unwrap();
+    let chat = core
+        .simple_start_chat(&owner, made.employee_id)
+        .await
+        .unwrap();
     assert_eq!(chat.account_id, Some(acc));
     assert_eq!(chat.title, "Ola");
     let thread = core.conversation_thread(chat.id).await.unwrap();
     assert!(thread.messages.iter().all(|m| m.role != Role::User));
     assert!(mock.requests().is_empty());
+}
+
+fn password(name: &str) -> String {
+    format!("{name}-long-Passw0rd")
+}
+
+/// A signed-in person with `role` who may see `company` only, named after both.
+async fn person(
+    core: &AppCore,
+    authority: &SessionAuthority,
+    owner: &Actor,
+    role: UserRole,
+    company: CompanyId,
+) -> Actor {
+    let name = format!("{role:?}-{company}");
+    let new = NewUser {
+        display_name: name.clone(),
+        role,
+        scope: CompanyScope::only([company]),
+        credential: NewCredential::password(password(&name)),
+    };
+    let user = core.security.create_user(owner, new).await.unwrap();
+    let secret = Secret::new(password(&name));
+    authority.login(user.id, &secret).await.unwrap().0.actor()
+}
+
+/// Reusing a company or an employee that is already there creates neither,
+/// so it must be checked like hiring one.
+#[tokio::test]
+async fn an_existing_company_is_reused_only_by_someone_who_may_hire_there() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let authority = core.security.take_session_authority().unwrap();
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(password("Owner"))))
+        .await
+        .unwrap();
+    let secret = Secret::new(password("Owner"));
+    let owner = authority
+        .login(boot.owner.id, &secret)
+        .await
+        .unwrap()
+        .0
+        .actor();
+    let (acc, _) = account(&core, ProviderKind::OpenAi, vec![listed("gpt", 1)]).await;
+    let made = core
+        .simple_start_begin(&owner, &request(acc, "gpt"))
+        .await
+        .unwrap();
+    let other = core
+        .org
+        .create_company(aai_org::NewCompany::named("Other"))
+        .await
+        .unwrap()
+        .id;
+    let by_id = SimpleStartRequest {
+        company_id: Some(made.company_id),
+        ..request(acc, "gpt")
+    };
+    let denied = |e: CoreError| assert!(matches!(e, CoreError::PermissionDenied(_)), "{e:?}");
+
+    let viewer = person(&core, &authority, &owner, UserRole::Viewer, made.company_id).await;
+    let outsider = person(&core, &authority, &owner, UserRole::Manager, other).await;
+    for who in [&viewer, &outsider] {
+        for req in [&by_id, &request(acc, "gpt")] {
+            denied(core.simple_start_begin(who, req).await.unwrap_err());
+        }
+        denied(
+            core.simple_start_chat(who, made.employee_id)
+                .await
+                .unwrap_err(),
+        );
+    }
+    denied(core.simple_start_models(&viewer).await.unwrap_err());
+    assert_eq!(core.conversations().list().await.unwrap().len(), 1);
+
+    let manager = person(
+        &core,
+        &authority,
+        &owner,
+        UserRole::Manager,
+        made.company_id,
+    )
+    .await;
+    let again = core.simple_start_begin(&manager, &by_id).await.unwrap();
+    assert_eq!(again.employee_id, made.employee_id);
 }

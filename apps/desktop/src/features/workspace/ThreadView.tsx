@@ -17,6 +17,8 @@ import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
 import { rich } from "@/components/RichText";
 import { Composer } from "./Composer";
+import { FirstJobs } from "@/features/first-run/FirstJobs";
+import { clearStarter, starterFor } from "@/lib/starter";
 
 // ---- thread -------------------------------------------------------------------
 
@@ -32,7 +34,9 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const [away, setAway] = useState(false);
-  const [draft, setDraft] = useState("");
+  // The guided start leaves the owner's own words here; nothing is sent until they press Send.
+  const [starter] = useState(() => starterFor(conversationId));
+  const [draft, setDraft] = useState(starter?.goal ?? "");
 
   const conversation = thread.data?.conversation;
   const messages = thread.data?.messages ?? [];
@@ -100,6 +104,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
     const text = draft.trim();
     if (!text || !selected || generating || stopped) return;
     setDraft("");
+    clearStarter(conversationId);
     begin(text);
   };
 
@@ -153,6 +158,8 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
                 >
                   <p>{t("workspace.noModelBody")}</p>
                 </EmptyState>
+              ) : starter ? (
+                <FirstJobs starter={starter} demo={selected?.provider === "mock"} onChoose={setDraft} />
               ) : (
                 <EmptyState icon={Sparkles} title={t("workspace.askTitle")}>
                   <p>
