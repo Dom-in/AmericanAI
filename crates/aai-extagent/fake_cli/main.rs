@@ -9,6 +9,11 @@ fn main() {
     let mode = args.first().map(String::as_str).unwrap_or("");
     match mode {
         "--version" => println!("fake-cli 1.2.3 (test)"),
+        // Claude Code's shape (`auth login|status|logout`) and Antigravity's
+        // (`login`, `login --status`, `logout`).
+        "auth" => account(args.get(1).map_or("", String::as_str), true),
+        "login" if args.get(1).is_some_and(|a| a == "--status") => account("status", false),
+        "login" | "logout" => account(mode, false),
         // Reads the prompt file, edits a file in cwd, prints Claude stream-json.
         "claude" => {
             let prompt = std::fs::read_to_string(&args[1]).expect("prompt file");
@@ -110,6 +115,68 @@ fn main() {
         }
         other => {
             eprintln!("unknown mode {other:?}");
+            std::process::exit(2);
+        }
+    }
+}
+
+/// Printed wherever a real CLI might print something private; a test looks
+/// for it in the app's logs and answers.
+const PRIVATE: &str = "private-person@example.com token fake-oauth-0123456789";
+
+/// A sign-in. A file `mode` next to this program says how it goes, and a
+/// file `signed-in` there is the login it keeps.
+fn account(what: &str, json: bool) {
+    let exe = std::env::current_exe().expect("exe");
+    let here = exe.parent().expect("folder");
+    let mode = std::fs::read_to_string(here.join("mode")).unwrap_or_default();
+    let login = here.join("signed-in");
+    let keep = || std::fs::write(&login, "yes").expect("keep the login");
+    eprintln!("{what}: {PRIVATE}");
+    if what == "status" {
+        let signed_in = login.exists();
+        match (json, mode.trim()) {
+            (true, "strange") => println!("<html>{PRIVATE}</html>"),
+            (true, "api-key") => println!(r#"{{"authMethod":"api_key","email":"{PRIVATE}"}}"#),
+            (true, _) if signed_in => println!(
+                r#"{{"authMethod":"claude.ai","email":"{PRIVATE}","loginExpiresAt":"2027-01-19T10:00:00.000Z"}}"#
+            ),
+            (true, _) => println!(r#"{{"authMethod":"none","loginExpiresAt":null}}"#),
+            (false, _) => println!("{PRIVATE}"),
+        }
+        std::process::exit(if signed_in || mode.trim() == "api-key" {
+            0
+        } else {
+            1
+        });
+    }
+    println!("{what}: {PRIVATE}");
+    match (what, mode.trim()) {
+        ("login", "gives-up") => std::process::exit(1),
+        ("login", "waits") => std::thread::sleep(Duration::from_secs(120)),
+        ("login", "stays-open") => {
+            keep();
+            std::thread::sleep(Duration::from_secs(120));
+        }
+        ("login", _) => {
+            // Like the real one: the end of its input ends the sign-in.
+            std::thread::spawn(|| {
+                let mut code = String::new();
+                if std::io::stdin().read_line(&mut code).is_ok() {
+                    std::process::exit(1);
+                }
+            });
+            std::thread::sleep(Duration::from_millis(400));
+            keep();
+        }
+        ("logout", "stuck") => std::process::exit(1),
+        ("logout", _) => {
+            if login.exists() {
+                std::fs::remove_file(&login).expect("forget the login");
+            }
+        }
+        _ => {
+            eprintln!("unknown account command {what:?}");
             std::process::exit(2);
         }
     }

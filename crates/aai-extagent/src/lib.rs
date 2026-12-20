@@ -39,6 +39,7 @@ pub mod policy;
 pub mod presets;
 mod report;
 pub mod runner;
+pub mod signin;
 pub mod spec;
 pub mod store;
 pub mod terminal;
@@ -54,7 +55,7 @@ pub use launch::{
 pub use parse::{
     AgentEvent, LimitNotice, Usage, UsageWindow, fence_for_model, parse_output, usage_windows,
 };
-pub use paths::{PRIVATE_DIR, PromptFile, Worktree, resolve_executable};
+pub use paths::{PRIVATE_DIR, PromptFile, Worktree, locate_cli, resolve_executable};
 pub use policy::{
     LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, PERM_EXTERNAL_AGENT, check_launch,
 };
