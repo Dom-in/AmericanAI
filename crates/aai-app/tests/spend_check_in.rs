@@ -182,7 +182,9 @@ async fn only_people_who_may_view_the_company_read_its_check_ins() {
         .bootstrap_owner("Olga", Some(NewCredential::password(PASSWORD)))
         .await
         .unwrap();
-    let login = authority.login(boot.owner.id, &Secret::new(PASSWORD)).await;
+    let login = authority
+        .login(boot.owner.id, &Secret::new(PASSWORD.to_string()))
+        .await;
     let owner = login.unwrap().0.actor();
     let user = core
         .security
@@ -197,7 +199,9 @@ async fn only_people_who_may_view_the_company_read_its_check_ins() {
         )
         .await
         .unwrap();
-    let login = authority.login(user.id, &Secret::new(PASSWORD)).await;
+    let login = authority
+        .login(user.id, &Secret::new(PASSWORD.to_string()))
+        .await;
     let member = login.unwrap().0.actor();
 
     assert_eq!(
