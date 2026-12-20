@@ -104,6 +104,17 @@ impl World {
         account: AccountId,
         files: &[AttachmentId],
     ) -> CoreResult<aai_app::ConversationMessage> {
+        self.send_told(text, account, files, false).await
+    }
+
+    /// `told`: the owner saw that earlier files go to a new account.
+    async fn send_told(
+        &self,
+        text: Option<&str>,
+        account: AccountId,
+        files: &[AttachmentId],
+        told: bool,
+    ) -> CoreResult<aai_app::ConversationMessage> {
         let req = TurnRequest {
             request_id: uuid::Uuid::now_v7().to_string(),
             conversation_id: self.chat,
@@ -111,6 +122,7 @@ impl World {
             account_id: account,
             model_id: "m".into(),
             attachments: files.to_vec(),
+            older_files_ok: told,
         };
         self.core.run_turn_as(&self.owner, req, |_| {}).await
     }
@@ -252,6 +264,60 @@ async fn files_never_fall_back_to_an_account_the_owner_did_not_choose() {
 }
 
 #[tokio::test]
+async fn earlier_files_reach_a_new_account_only_after_the_owner_was_told() {
+    let w = world().await;
+    let (first, _) = w.account("First", Support::Yes).await;
+    let (second, provider) = w.account("Second", Support::Yes).await;
+    let (blind, blind_provider) = w.account("Blind", Support::No).await;
+    let png = w.add("a.png", PNG).await;
+    w.send(Some("look"), first, &[png.id]).await.unwrap();
+    let new_to = async |account| {
+        let check = w
+            .core
+            .attachments_check(&w.owner, &[], account, "m", Some(w.chat))
+            .await
+            .unwrap();
+        (check.earlier_files, check.earlier_files_new_here)
+    };
+    assert_eq!(new_to(first).await, (1, 0));
+    assert_eq!(new_to(second).await, (1, 1));
+    // Choosing the account in the conversation is not the same as being told.
+    w.core
+        .set_conversation_model(w.chat, second, "m")
+        .await
+        .unwrap();
+    assert_eq!(new_to(second).await, (1, 1));
+
+    // Neither a new message nor asking again sends them unannounced.
+    let before = w.core.conversation_thread(w.chat).await.unwrap();
+    for text in [Some("and now?"), None] {
+        let refused = w.send(text, second, &[]).await;
+        assert!(
+            matches!(refused, Err(CoreError::Conflict(_))),
+            "{refused:?}"
+        );
+    }
+    assert!(provider.requests().is_empty());
+    let after = w.core.conversation_thread(w.chat).await.unwrap();
+    assert_eq!(before.messages.len(), after.messages.len());
+
+    // A model that gets no picture needs no word about it.
+    assert_eq!(new_to(blind).await, (1, 0));
+    w.send(Some("x"), blind, &[]).await.unwrap();
+    assert!(!blind_provider.requests()[0].messages[0].has_images());
+
+    // Once told, that account has them, and the first one still does.
+    w.send_told(Some("and now?"), second, &[], true)
+        .await
+        .unwrap();
+    assert!(provider.requests()[0].messages[0].has_images());
+    for account in [second, first] {
+        assert_eq!(new_to(account).await, (1, 0));
+        w.send(Some("more"), account, &[]).await.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn unsent_files_belong_to_the_person_who_added_them() {
     let w = world().await;
     let (account, _) = w.account("Work", Support::Yes).await;
@@ -272,6 +338,7 @@ async fn unsent_files_belong_to_the_person_who_added_them() {
             account_id: account,
             model_id: "m".into(),
             attachments: vec![txt.id],
+            older_files_ok: false,
         };
         assert!(w.core.run_turn_as(nosy, req, |_| {}).await.is_err());
     }

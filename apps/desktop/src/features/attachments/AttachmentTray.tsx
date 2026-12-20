@@ -30,11 +30,12 @@ export function AttachButton({ attachments, disabled }: { attachments: Attachmen
 
 /**
  * The picked files and what sending them means. Goes directly above the text
- * field; renders nothing while there are no files and nothing is dragged.
+ * field; renders nothing while there is nothing to show or say.
  */
 export function AttachmentTray({ attachments }: { attachments: Attachments }) {
   const { files, check, checkError, dragging } = attachments;
-  if (files.length === 0 && !dragging) return null;
+  const notes = check ? sendNotes(files, check) : [];
+  if (files.length === 0 && !dragging && notes.length === 0 && !checkError) return null;
   return (
     <div className="attach-tray">
       {dragging && <p className="attach-drop">{t("attachments.dropHere")}</p>}
@@ -67,13 +68,12 @@ export function AttachmentTray({ attachments }: { attachments: Attachments }) {
         </ul>
       )}
       <div className="attach-notes" aria-live="polite">
-        {check &&
-          sendNotes(files, check).map((n) => (
-            <p key={n.text} className={cx("attach-note", `is-${n.tone}`)}>
-              {n.tone !== "info" && <TriangleAlert size={13} aria-hidden />}
-              <span>{n.text}</span>
-            </p>
-          ))}
+        {notes.map((n) => (
+          <p key={n.text} className={cx("attach-note", `is-${n.tone}`)}>
+            {n.tone !== "info" && <TriangleAlert size={13} aria-hidden />}
+            <span>{n.text}</span>
+          </p>
+        ))}
         {checkError && (
           <p className="attach-note is-block">
             <span>{t("attachments.checkFailed")}</span>

@@ -44,6 +44,8 @@ export interface AttachmentCheck {
   blocked: boolean;
   may_hold_secrets: AttachmentId[];
   earlier_files: number;
+  /** How many of those this account was never sent; 0 when the model runs on this computer. */
+  earlier_files_new_here: number;
 }
 
 export const attachmentsApi = {

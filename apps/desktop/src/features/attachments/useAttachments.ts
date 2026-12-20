@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { toAppError } from "@/lib/api";
-import { attachmentsApi, type AttachmentCheck, type AttachmentId } from "@/lib/api-attachments";
+import { attachmentsApi, type Attachment, type AttachmentCheck, type AttachmentId } from "@/lib/api-attachments";
 import { MAX_FILES, READ_LIMIT_BYTES, fileToBase64, fitFiles, pastedFiles, pictureUrl, refusalText, type DraftFile } from "@/lib/attachments";
 import { plural, t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -22,10 +22,14 @@ export interface Attachments {
   canSend: boolean;
   /** Pass these with the message. */
   ids: AttachmentId[];
+  /** Pass this with the message: the owner sees that files already in the chat go to a new account. */
+  olderFilesOk: boolean;
   add: (picked: readonly File[]) => void;
   remove: (key: string) => void;
-  /** After the message was sent: forget the files, they now belong to it. */
+  /** The message is on its way: forget the files, they now belong to it. */
   sent: () => void;
+  /** The message could not be sent: its files are still waiting. */
+  restore: (files: readonly DraftFile[]) => void;
   dragging: boolean;
   /** Spread on the composer's outer element. */
   dropProps: {
@@ -83,16 +87,18 @@ export function useAttachments(target: AttachmentTargetCheck | null): Attachment
   );
 
   const sent = useCallback(() => change(() => []), [change]);
+  const restore = useCallback((back: readonly DraftFile[]) => change((f) => [...back, ...f]), [change]);
 
   const ids = files.flatMap((f) => (f.attachment ? [f.attachment.id] : []));
   const check = useQuery({
     queryKey: ["attachments", "check", ...(target?.key ?? []), ids],
     queryFn: () => (target as AttachmentTargetCheck).run(ids),
-    enabled: target !== null && ids.length > 0,
+    // Without new files too: switching the model may send earlier ones to a new account.
+    enabled: target !== null,
     // Depends on the model list and the conversation, which change elsewhere.
     staleTime: 0,
   });
-  const answer = ids.length > 0 ? (check.data ?? null) : null;
+  const answer = check.data ?? null;
   const adding = files.some((f) => f.state === "adding");
 
   return {
@@ -100,11 +106,14 @@ export function useAttachments(target: AttachmentTargetCheck | null): Attachment
     check: answer,
     checkError: ids.length > 0 ? check.error : null,
     retryCheck: () => void check.refetch(),
-    canSend: !adding && (ids.length === 0 || (answer !== null && !answer.blocked)),
+    // Without new files a failed check does not stop the chat: the backend refuses on its own.
+    canSend: !adding && (answer ? !answer.blocked : target === null || (ids.length === 0 && check.isError)),
     ids,
+    olderFilesOk: (answer?.earlier_files_new_here ?? 0) > 0,
     add,
     remove,
     sent,
+    restore,
     dragging: depth > 0,
     dropProps: {
       // Enter and leave also fire for children, hence the count.
@@ -133,6 +142,16 @@ export function useAttachments(target: AttachmentTargetCheck | null): Attachment
       add(pasted);
     },
   };
+}
+
+/** The files on a conversation's messages, by message. */
+export function useConversationFiles(conversationId: string): ReadonlyMap<string, Attachment[]> {
+  const files = useQuery({ queryKey: ["attachments", "conversation", conversationId], queryFn: () => attachmentsApi.ofConversation(conversationId) });
+  return useMemo(() => {
+    const byMessage = new Map<string, Attachment[]>();
+    for (const f of files.data ?? []) byMessage.set(f.message_id, [...(byMessage.get(f.message_id) ?? []), f.attachment]);
+    return byMessage;
+  }, [files.data]);
 }
 
 async function store(file: File): Promise<Partial<DraftFile>> {

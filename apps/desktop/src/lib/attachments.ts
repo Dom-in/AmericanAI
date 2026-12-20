@@ -71,10 +71,14 @@ export function sendNotes(files: readonly DraftFile[], check: AttachmentCheck): 
   for (const a of ready) {
     if (check.may_hold_secrets.includes(a.id)) notes.push({ tone: "warn", text: t("attachments.note.secret", { name: a.name }) });
   }
+  if (check.earlier_files_new_here > 0) {
+    notes.push({ tone: "warn", text: plural("attachments.note.earlierNew", check.earlier_files_new_here, { provider: check.provider, account: check.account_name }) });
+  }
+  if (ready.length === 0) return notes;
   if (check.on_this_computer) {
     notes.push({ tone: "info", text: t("attachments.note.staysHere") });
   } else {
-    const earlier = check.earlier_files > 0 ? " " + plural("attachments.note.earlier", check.earlier_files) : "";
+    const earlier = check.earlier_files > 0 && check.earlier_files_new_here === 0 ? " " + plural("attachments.note.earlier", check.earlier_files) : "";
     notes.push({ tone: "info", text: t("attachments.note.goesTo", { provider: check.provider, account: check.account_name }) + earlier });
   }
   return notes;

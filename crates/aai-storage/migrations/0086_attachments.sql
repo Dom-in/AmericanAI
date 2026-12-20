@@ -19,6 +19,16 @@ CREATE TABLE attachments (
 );
 CREATE INDEX idx_attachments_target ON attachments(target_kind, target_id, position);
 
+-- Which accounts a file was sent to. A conversation's files go again with
+-- every message, so the owner is told when an account would get one for the
+-- first time.
+CREATE TABLE attachment_recipients (
+    attachment_id TEXT NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,
+    account_id    TEXT NOT NULL,
+    first_sent_at TEXT NOT NULL,
+    PRIMARY KEY (attachment_id, account_id)
+);
+
 -- A row goes with what it belongs to, however that is removed (a cascade
 -- fires these too). Files without a row are then removed by the app.
 CREATE TRIGGER attachments_conversation_message_gone AFTER DELETE ON conversation_messages

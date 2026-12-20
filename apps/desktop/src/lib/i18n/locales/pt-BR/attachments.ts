@@ -20,4 +20,5 @@ export default {
   "note.goesTo": "Se você enviar, os arquivos vão para {provider} (conta: {account}).",
   tooMany: { one: "{count} arquivo não foi adicionado", other: "{count} arquivos não foram adicionados" },
   "note.earlier": { one: "{count} arquivo anterior desta conversa vai junto de novo.", other: "{count} arquivos anteriores desta conversa vão junto de novo." },
+  "note.earlierNew": { one: "Se você enviar, {count} arquivo anterior desta conversa vai pela primeira vez para {provider} (conta: {account}).", other: "Se você enviar, {count} arquivos anteriores desta conversa vão pela primeira vez para {provider} (conta: {account})." },
 };

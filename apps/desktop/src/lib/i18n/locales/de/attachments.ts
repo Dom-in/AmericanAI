@@ -20,4 +20,5 @@ export default {
   "note.goesTo": "Beim Senden gehen die Dateien an {provider} (Konto: {account}).",
   tooMany: { one: "{count} Datei wurde nicht hinzugefügt", other: "{count} Dateien wurden nicht hinzugefügt" },
   "note.earlier": { one: "{count} frühere Datei aus diesem Chat wird erneut mitgeschickt.", other: "{count} frühere Dateien aus diesem Chat werden erneut mitgeschickt." },
+  "note.earlierNew": { one: "Beim Senden geht {count} frühere Datei aus diesem Chat zum ersten Mal an {provider} (Konto: {account}).", other: "Beim Senden gehen {count} frühere Dateien aus diesem Chat zum ersten Mal an {provider} (Konto: {account})." },
 };

@@ -20,4 +20,5 @@ export default {
   "note.goesTo": "If you send this, the files go to {provider} (account: {account}).",
   tooMany: { one: "{count} file was not added", other: "{count} files were not added" },
   "note.earlier": { one: "{count} earlier file in this chat goes along again.", other: "{count} earlier files in this chat go along again." },
+  "note.earlierNew": { one: "{count} earlier file in this chat goes to {provider} (account: {account}) for the first time if you send this.", other: "{count} earlier files in this chat go to {provider} (account: {account}) for the first time if you send this." },
 };

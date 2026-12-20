@@ -309,6 +309,7 @@ impl AppCore {
             &marker_key,
         )
         .await?;
+        let restored = startup.restore_applied;
         let db = Db::open(&layout.db_path).await?;
         let mut core =
             Self::assemble(db, secrets, data_dir.join(backups::WORKSPACES_DIR_NAME)).await?;
@@ -316,7 +317,8 @@ impl AppCore {
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
         core.spawn_storage_sampler();
-        core.sweep_attachments().await;
+        core.sweep_attachments(restored || aai_backup::holds_replaced_data(data_dir))
+            .await;
         Ok(core)
     }
 
@@ -976,10 +978,11 @@ impl AppCore {
     }
 
     pub async fn delete_conversation(&self, id: ConversationId) -> CoreResult<()> {
+        let files = self.files_of(id).await?;
         if !self.conversations().delete(id).await? {
             return Err(CoreError::not_found("conversation", id));
         }
-        self.sweep_attachments().await;
+        self.delete_attachment_files(files).await;
         Ok(())
     }
 

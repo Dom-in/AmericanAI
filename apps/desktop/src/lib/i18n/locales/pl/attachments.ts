@@ -20,4 +20,5 @@ export default {
   "note.goesTo": "Po wysłaniu pliki trafią do {provider} (konto: {account}).",
   tooMany: { one: "Nie dodano {count} pliku", few: "Nie dodano {count} plików", many: "Nie dodano {count} plików", other: "Nie dodano {count} pliku" },
   "note.earlier": { one: "{count} wcześniejszy plik z tego czatu zostanie wysłany ponownie.", few: "{count} wcześniejsze pliki z tego czatu zostaną wysłane ponownie.", many: "{count} wcześniejszych plików z tego czatu zostanie wysłanych ponownie.", other: "{count} wcześniejszego pliku z tego czatu zostanie wysłane ponownie." },
+  "note.earlierNew": { one: "Po wysłaniu {count} wcześniejszy plik z tego czatu trafi po raz pierwszy do {provider} (konto: {account}).", few: "Po wysłaniu {count} wcześniejsze pliki z tego czatu trafią po raz pierwszy do {provider} (konto: {account}).", many: "Po wysłaniu {count} wcześniejszych plików z tego czatu trafi po raz pierwszy do {provider} (konto: {account}).", other: "Po wysłaniu {count} wcześniejszego pliku z tego czatu trafi po raz pierwszy do {provider} (konto: {account})." },
 };

@@ -2,6 +2,7 @@
 //! three restore steps, and the startup order (a staged restore is applied
 //! and a pre-migration copy is kept before the database is opened).
 
+use aai_app::attachments::AddedAttachment;
 use aai_app::backups::{self, startup::prepare_data_folder};
 use aai_app::{AppCore, BackupFolder};
 use aai_backup::BackupKind;
@@ -165,6 +166,49 @@ async fn a_backup_restores_through_a_restart() {
     for d in &applied.previous_state_dirs {
         assert!(!d.exists(), "{}", d.display());
     }
+    close(core).await;
+}
+
+#[tokio::test]
+async fn files_the_replaced_data_needs_outlive_a_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let secrets = Arc::new(MemorySecretStore::default());
+    let files = dir.path().join("attachments");
+    let core = open(dir.path(), &secrets).await;
+    let actor = owner(&core).await;
+    // What a backup from before attachments existed looks like: no such folder.
+    std::fs::remove_dir(&files).unwrap();
+    let report = core.backup_create(&actor, None).await.unwrap();
+    let AddedAttachment::Added { attachment } = core
+        .attachment_add(&actor, "a.txt", "bWluZQ==")
+        .await
+        .unwrap()
+    else {
+        panic!("refused");
+    };
+    let file = files.join(attachment.id.to_string());
+    let plan = core.restore_plan(&report.path, None).await.unwrap();
+    assert_eq!(plan.description.roots_left_untouched, ["attachments"]);
+    core.restore_stage(&actor, &plan.confirmation_token, None, false)
+        .await
+        .unwrap();
+    close(core).await;
+
+    // Kept at the start that restores, and at later ones while the replaced
+    // database is still there.
+    for restored in [true, false] {
+        let core = open(dir.path(), &secrets).await;
+        let status = core.backup_status().unwrap();
+        assert_eq!(status.startup.restore_applied, restored);
+        assert_eq!(core.attachments.usage().await.unwrap().0, 0, "no row");
+        assert!(file.exists(), "restore applied at this start: {restored}");
+        close(core).await;
+    }
+
+    // With the replaced data gone nothing needs the file any more.
+    std::fs::remove_dir_all(dir.path().join(".aai-restore")).unwrap();
+    let core = open(dir.path(), &secrets).await;
+    assert!(!file.exists());
     close(core).await;
 }
 

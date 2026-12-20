@@ -7,12 +7,15 @@
 //!
 //! What leaves this computer: a file goes to the one account the person
 //! picked for the message ([`AppCore::attachments_check`] says which, before
-//! sending). While a conversation holds files the router may not fall back
+//! sending). Files already in the conversation go again with every message;
+//! an account that never had them gets them only after the person was told
+//! ([`crate::TurnRequest::older_files_ok`]). While a conversation holds files the router may not fall back
 //! to another account, because nobody agreed to that provider.
 //!
 //! File contents are untrusted: text is fenced as material, pictures are
-//! data, nothing is ever opened or run. Employees cannot reach the folder
-//! (the data folder is hard-refused to their tools).
+//! data, nothing is ever opened or run. Employees' tools cannot delete or
+//! overwrite the folder (hard-refused), and the workspace fence and approvals
+//! hold back reading it, as for the database.
 
 mod content;
 mod parts;
@@ -130,6 +133,9 @@ pub struct AttachmentCheck {
     pub may_hold_secrets: Vec<AttachmentId>,
     /// Files already in the conversation, which go along again.
     pub earlier_files: usize,
+    /// How many of those this account was never sent. Zero when the model
+    /// runs on this computer.
+    pub earlier_files_new_here: usize,
 }
 
 fn person(actor: &Actor) -> CoreResult<UserId> {
@@ -248,14 +254,12 @@ impl AppCore {
                 may_hold_secrets.push(file.id);
             }
         }
-        let earlier_files = match conversation {
-            Some(c) => self
-                .attachments
-                .of_conversation(&c.to_string())
-                .await?
-                .len(),
-            None => 0,
+        let earlier = match conversation {
+            Some(c) => self.attachments.of_conversation(&c.to_string()).await?,
+            None => Vec::new(),
         };
+        let earlier_files = earlier.len();
+        let earlier_files_new_here = self.files_new_to(earlier, &account, model_id).await?;
         Ok(AttachmentCheck {
             provider: account.provider.descriptor().name.to_string(),
             account_name: account.display_name.clone(),
@@ -265,6 +269,7 @@ impl AppCore {
             blocked: blocked(&files, sees_pictures),
             may_hold_secrets,
             earlier_files,
+            earlier_files_new_here,
         })
     }
 
@@ -331,9 +336,31 @@ impl AppCore {
             .map_or(Support::Unknown, |m| m.info.capabilities.vision))
     }
 
-    /// Remove files whose message is gone. The deletion itself is already
-    /// committed, so a failure here is logged and the next sweep retries.
-    pub(crate) async fn sweep_attachments(&self) {
+    /// The files of a conversation that is about to be deleted.
+    pub(crate) async fn files_of(&self, id: ConversationId) -> CoreResult<Vec<AttachmentId>> {
+        let stored = self.attachments.of_conversation(&id.to_string()).await?;
+        Ok(stored.into_iter().map(|s| s.attachment.id).collect())
+    }
+
+    /// Delete files whose message was just deleted. That is committed, so a
+    /// failure here is logged and the clean-up at the next start retries.
+    pub(crate) async fn delete_attachment_files(&self, ids: Vec<AttachmentId>) {
+        if let Err(e) = self.attachments.delete_files(ids).await {
+            tracing::warn!(error = %e, "a deleted attachment's file could not be removed yet");
+        }
+    }
+
+    /// Clean up at start. `keep_unknown`: the data folder still holds what a
+    /// restore replaced. A backup made before attachments existed leaves the
+    /// folder alone, so its files have no rows in the restored database, but
+    /// the replaced one still needs them.
+    pub(crate) async fn sweep_attachments(&self, keep_unknown: bool) {
+        if let Err(e) = self.attachments.prepare().await {
+            tracing::warn!(error = %e, "the attachments folder could not be prepared");
+        }
+        if keep_unknown {
+            return;
+        }
         match self.attachments.sweep().await {
             Ok(0) => {}
             Ok(removed) => tracing::info!(removed, "deleted attachments without a message"),

@@ -20,4 +20,5 @@ export default {
   "note.goesTo": "Si envías esto, los archivos van a {provider} (cuenta: {account}).",
   tooMany: { one: "No se añadió {count} archivo", other: "No se añadieron {count} archivos" },
   "note.earlier": { one: "{count} archivo anterior de este chat se envía de nuevo.", other: "{count} archivos anteriores de este chat se envían de nuevo." },
+  "note.earlierNew": { one: "Si envías esto, {count} archivo anterior de este chat va por primera vez a {provider} (cuenta: {account}).", other: "Si envías esto, {count} archivos anteriores de este chat van por primera vez a {provider} (cuenta: {account})." },
 };

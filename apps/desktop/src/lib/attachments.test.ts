@@ -13,6 +13,7 @@ const check = (over: Partial<AttachmentCheck> = {}): AttachmentCheck => ({
   blocked: false,
   may_hold_secrets: [],
   earlier_files: 0,
+  earlier_files_new_here: 0,
   ...over,
 });
 
@@ -44,6 +45,19 @@ describe("sendNotes", () => {
     const notes = sendNotes([draft("a", "text"), draft("b", "text")], check({ may_hold_secrets: ["b"], earlier_files: 2 }));
     expect(notes.filter((n) => n.tone === "warn").map((n) => n.text)).toEqual([expect.stringContaining("b.x")]);
     expect(notes.at(-1)?.text).toContain("2 earlier files");
+  });
+});
+
+describe("earlier files and a new account", () => {
+  it("says so without any new file, and names who gets them", () => {
+    const notes = sendNotes([], check({ earlier_files: 3, earlier_files_new_here: 2 }));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.tone).toBe("warn");
+    for (const word of ["2 earlier files", "Anthropic", "Work"]) expect(notes[0]?.text).toContain(word);
+  });
+
+  it("says nothing when that account already has them", () => {
+    expect(sendNotes([], check({ earlier_files: 3 }))).toEqual([]);
   });
 });
 

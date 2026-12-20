@@ -2,6 +2,7 @@
 
 use super::content::AttachmentKind;
 use super::{Attachment, AttachmentId, AttachmentTarget};
+use aai_core::id::AccountId;
 use aai_core::{CoreError, CoreResult};
 use aai_security::UserId;
 use aai_storage::sqlx::{self, Row, Sqlite, SqlitePool, Transaction, sqlite::SqliteRow};
@@ -132,7 +133,7 @@ impl AttachmentStore {
         .rows_affected()
             > 0;
         if gone {
-            self.sweep().await?;
+            self.delete_files([id]).await?;
         }
         Ok(gone)
     }
@@ -169,21 +170,91 @@ impl AttachmentStore {
         Ok(())
     }
 
-    /// Delete the files no row refers to, and rows picked long ago and never
-    /// sent. Returns how many files went. Only touches files this store named.
-    /// Creates the folder: a backup leaves out folders that do not exist, and
-    /// restoring such a backup would leave newer files behind without rows.
-    pub async fn sweep(&self) -> CoreResult<usize> {
-        let _guard = self.files.lock().await;
-        let stale = aai_core::now() - chrono::Duration::hours(STAGED_KEPT_HOURS);
-        sqlx::query("DELETE FROM attachments WHERE target_kind IS NULL AND created_at < ?")
-            .bind(ts(stale))
+    /// Which of `ids` `account` was never sent.
+    pub(super) async fn never_sent_to(
+        &self,
+        account: AccountId,
+        ids: &[AttachmentId],
+    ) -> CoreResult<usize> {
+        let sent: HashSet<String> = sqlx::query_as::<_, (String,)>(
+            "SELECT attachment_id FROM attachment_recipients WHERE account_id = ?",
+        )
+        .bind(account.to_string())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(StorageError::from)?
+        .into_iter()
+        .map(|(id,)| id)
+        .collect();
+        Ok(ids
+            .iter()
+            .filter(|id| !sent.contains(&id.to_string()))
+            .count())
+    }
+
+    pub(super) async fn record_sent(
+        &self,
+        account: AccountId,
+        ids: &[AttachmentId],
+    ) -> CoreResult<()> {
+        for id in ids {
+            sqlx::query(
+                "INSERT OR IGNORE INTO attachment_recipients (attachment_id, account_id, first_sent_at)
+                 VALUES (?, ?, ?)",
+            )
+            .bind(id.to_string())
+            .bind(account.to_string())
+            .bind(ts(aai_core::now()))
             .execute(&self.pool)
             .await
             .map_err(StorageError::from)?;
+        }
+        Ok(())
+    }
+
+    pub(super) async fn exists(&self, id: AttachmentId) -> bool {
+        tokio::fs::try_exists(self.path(id)).await.unwrap_or(false)
+    }
+
+    /// Delete the files of rows that were just removed, and nothing else.
+    pub(super) async fn delete_files(
+        &self,
+        ids: impl IntoIterator<Item = AttachmentId>,
+    ) -> CoreResult<()> {
+        for id in ids {
+            let path = self.path(id);
+            match tokio::fs::remove_file(&path).await {
+                Ok(()) => {}
+                Err(e) if e.kind() == ErrorKind::NotFound => {}
+                Err(e) => return Err(file_error("delete", &path, &e)),
+            }
+        }
+        Ok(())
+    }
+
+    /// For the start of the app. Drops files picked long ago and never sent
+    /// and creates the folder: a backup leaves out folders that do not exist.
+    pub(super) async fn prepare(&self) -> CoreResult<()> {
         tokio::fs::create_dir_all(&self.dir)
             .await
             .map_err(|e| file_error("create", &self.dir, &e))?;
+        let before = aai_core::now() - chrono::Duration::hours(STAGED_KEPT_HOURS);
+        let stale: Vec<(String,)> = sqlx::query_as(
+            "DELETE FROM attachments WHERE target_kind IS NULL AND created_at < ? RETURNING id",
+        )
+        .bind(ts(before))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(StorageError::from)?;
+        self.delete_files(stale.iter().filter_map(|(id,)| id.parse().ok()))
+            .await
+    }
+
+    /// Delete the files no row refers to. Returns how many went. Only touches
+    /// files this store named. Not for a data folder that still holds what a
+    /// restore replaced: there the files may belong to that older database.
+    pub async fn sweep(&self) -> CoreResult<usize> {
+        let _guard = self.files.lock().await;
         let mut entries = tokio::fs::read_dir(&self.dir)
             .await
             .map_err(|e| file_error("list", &self.dir, &e))?;

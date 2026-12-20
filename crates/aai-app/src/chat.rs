@@ -40,6 +40,10 @@ pub struct TurnRequest {
     /// `account_id` only: no other account is tried for this turn.
     #[serde(default)]
     pub attachments: Vec<AttachmentId>,
+    /// The person was told that files already in the conversation go to
+    /// `account_id` for the first time. Without it such a turn is refused.
+    #[serde(default)]
+    pub older_files_ok: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -283,6 +287,10 @@ impl AppCore {
             self.turns.register(&req.request_id, conv_id)?
         };
 
+        if !req.older_files_ok {
+            self.require_told_about_files(conv_id, &account, &model_id)
+                .await?;
+        }
         let user_message = match &req.text {
             Some(text) => {
                 if text.trim().is_empty() && req.attachments.is_empty() {
@@ -608,6 +616,7 @@ mod tests {
             account_id: account,
             model_id: model.into(),
             attachments: vec![],
+            older_files_ok: false,
         }
     }
 

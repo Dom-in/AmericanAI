@@ -20,4 +20,5 @@ export default {
   "note.goesTo": "Om du skickar går filerna till {provider} (konto: {account}).",
   tooMany: { one: "{count} fil lades inte till", other: "{count} filer lades inte till" },
   "note.earlier": { one: "{count} tidigare fil i chatten skickas med igen.", other: "{count} tidigare filer i chatten skickas med igen." },
+  "note.earlierNew": { one: "Om du skickar går {count} tidigare fil i chatten för första gången till {provider} (konto: {account}).", other: "Om du skickar går {count} tidigare filer i chatten för första gången till {provider} (konto: {account})." },
 };

@@ -33,6 +33,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--r-md);
   background: var(--bg-raised);
+  color: var(--text);
   text-align: left;
 }
 .attach-item.is-failed {
@@ -131,4 +132,14 @@
   font-size: var(--t-12);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* In the model chat. */
+.composer > .attach-tray {
+  margin-bottom: var(--s2);
+}
+.msg-user > .attach-sent {
+  margin: var(--s1) 0;
+}
+.composer-box > .icon-btn {
+  align-self: center;
 }
