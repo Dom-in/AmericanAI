@@ -41,6 +41,10 @@ pub struct Usage {
     /// The same tokens per model, when the CLI reported them that way.
     #[serde(default)]
     pub models: Vec<ModelTokens>,
+    /// The CLI said it knew no price for a model it used: no figure for the
+    /// run is complete from here on, not even an earlier one.
+    #[serde(default)]
+    pub cost_unknown: bool,
 }
 
 /// Tokens one model used in a run, as the CLI reported them.
@@ -55,6 +59,49 @@ pub struct ModelTokens {
 
 /// Most models kept for one run.
 pub(crate) const MAX_MODELS: usize = 50;
+
+/// Longest model name kept, in characters.
+pub const MAX_MODEL_NAME: usize = 200;
+
+/// Highest cost figure believed for one run, in USD. Anything above it is a
+/// broken number (a value like 1e308 would add up to Infinity), not a cost.
+pub const MAX_RUN_ESTIMATE_USD: f64 = 100_000.0;
+
+/// `usd` when it is a believable cost for one run; otherwise nothing, logged.
+pub fn sane_estimate(usd: f64) -> Option<f64> {
+    if usd.is_finite() && (0.0..=MAX_RUN_ESTIMATE_USD).contains(&usd) {
+        return Some(usd);
+    }
+    tracing::warn!(
+        usd,
+        "dropped a CLI cost figure outside 0..={MAX_RUN_ESTIMATE_USD} USD"
+    );
+    None
+}
+
+/// A model name cut to [`MAX_MODEL_NAME`] characters.
+pub(crate) fn model_name(name: &str) -> String {
+    name.chars().take(MAX_MODEL_NAME).collect()
+}
+
+/// One row per model name: names that are the same (after cutting) are
+/// added together instead of stored twice.
+pub fn merge_models(models: Vec<ModelTokens>) -> Vec<ModelTokens> {
+    let mut out: Vec<ModelTokens> = Vec::with_capacity(models.len());
+    for mut m in models {
+        m.model = model_name(&m.model);
+        match out.iter_mut().find(|o| o.model == m.model) {
+            Some(o) => {
+                add(&mut o.input_tokens, m.input_tokens);
+                add(&mut o.output_tokens, m.output_tokens);
+                add(&mut o.cache_read_tokens, m.cache_read_tokens);
+                add(&mut o.cache_write_tokens, m.cache_write_tokens);
+            }
+            None => out.push(m),
+        }
+    }
+    out
+}
 
 impl Usage {
     fn is_zero(&self) -> bool {
@@ -223,7 +270,9 @@ pub fn total_usage(events: &[AgentEvent]) -> Option<Usage> {
                 if total.is_none() || !u.is_zero() {
                     let before = total.take().and_then(|t| t.cost_usd);
                     let mut now = u.clone();
-                    now.cost_usd = now.cost_usd.or(before);
+                    if !u.cost_unknown {
+                        now.cost_usd = now.cost_usd.or(before);
+                    }
                     total = Some(now);
                 }
                 continue;
@@ -236,14 +285,21 @@ pub fn total_usage(events: &[AgentEvent]) -> Option<Usage> {
             if u.model.is_some() {
                 t.model = u.model.clone();
             }
-            if let Some(c) = u.cost_usd {
-                t.cost_usd = Some(if u.cost_running_total {
-                    c
-                } else {
-                    t.cost_usd.unwrap_or(0.0) + c
-                });
+            if u.cost_unknown {
+                t.cost_usd = None;
+                t.cost_unknown = true;
+            } else if let Some(c) = u.cost_usd {
+                if u.cost_running_total {
+                    t.cost_usd = Some(c);
+                    t.cost_unknown = false;
+                } else if !t.cost_unknown {
+                    t.cost_usd = Some(t.cost_usd.unwrap_or(0.0) + c);
+                }
             }
         }
+    }
+    if let Some(t) = total.as_mut() {
+        t.cost_usd = t.cost_usd.and_then(sane_estimate);
     }
     total
 }

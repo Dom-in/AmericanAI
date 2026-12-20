@@ -10,7 +10,9 @@
 //! The result event carries no text, so [`synthesise_final`] turns the
 //! streamed assistant text into the final result.
 
-use super::{AgentEvent, MAX_MODELS, ModelTokens, Usage, brief, cut, str_field};
+use super::{
+    AgentEvent, MAX_MODELS, ModelTokens, Usage, brief, cut, merge_models, model_name, str_field,
+};
 use serde_json::Value;
 
 /// Gemini CLI built-in tools that write files, with the parameter naming the file.
@@ -82,7 +84,7 @@ fn usage(stats: &Value) -> Usage {
     let counted = input.unwrap_or(0).saturating_add(output.unwrap_or(0));
     let model = match stats.get("models").and_then(Value::as_object) {
         Some(m) if m.len() == 1 && n("total_tokens").is_some_and(|t| t <= counted) => {
-            m.keys().next().map(|name| cut(name))
+            m.keys().next().map(|name| model_name(name))
         }
         _ => None,
     };
@@ -91,7 +93,7 @@ fn usage(stats: &Value) -> Usage {
         output_tokens: output,
         cache_read_tokens: cached,
         model,
-        models: per_model(stats).unwrap_or_default(),
+        models: per_model(stats).map(merge_models).unwrap_or_default(),
         ..Usage::default()
     }
 }
@@ -109,7 +111,7 @@ fn per_model(stats: &Value) -> Option<Vec<ModelTokens>> {
             let (input, output) = (n("input_tokens")?, n("output_tokens")?);
             let cached = n("cached");
             (n("total_tokens")? <= input.saturating_add(output)).then(|| ModelTokens {
-                model: cut(name),
+                model: model_name(name),
                 input_tokens: Some(input.saturating_sub(cached.unwrap_or(0))),
                 output_tokens: Some(output),
                 cache_read_tokens: cached,
