@@ -149,7 +149,8 @@ impl World {
         };
         let user = self.core.security.create_user(&self.owner, new);
         let id = user.await.unwrap().id;
-        let login = self.authority.login(id, &Secret::new(PASSWORD.to_string()));
+        let password = Secret::new(PASSWORD.to_string());
+        let login = self.authority.login(id, &password);
         login.await.unwrap().0.actor()
     }
 
