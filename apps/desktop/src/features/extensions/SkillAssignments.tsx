@@ -6,6 +6,7 @@ import { extensionsApi, type AssignScope, type SkillAssignment } from "@/lib/api
 import { queryKeys } from "@/lib/events";
 import { scopeLabel } from "@/lib/extensions";
 import { useCompanies, useOrgView } from "@/lib/queries";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { toast } from "@/lib/toast";
 import { useT } from "@/lib/i18n";
 
@@ -61,51 +62,53 @@ export function SkillAssignments({ packageId, name, assignments, names }: { pack
           ))}
         </ul>
       )}
-      <div className="row-actions">
-        <select className="select select-inline" aria-label={t("extensions.assignTo")} value={kind} disabled={busy} onChange={(e) => { setKind(e.target.value as Kind); setTargetId(""); }}>
-          <option value="global">{t("extensions.everyone")}</option>
-          <option value="company">{t("extensions.aCompany")}</option>
-          <option value="department">{t("extensions.aDepartment")}</option>
-          <option value="employee">{t("extensions.anEmployee")}</option>
-        </select>
-        {kind !== "global" && (
-          <select className="select select-inline" aria-label={t("extensions.company")} value={companyId} disabled={busy} onChange={(e) => { setCompanyId(e.target.value); setTargetId(""); }}>
-            <option value="">{t("extensions.chooseCompany")}</option>
-            {(companies.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+      <MoreOptions label={t("extensions.changeWho")}>
+        <div className="row-actions">
+          <select className="select select-inline" aria-label={t("extensions.assignTo")} value={kind} disabled={busy} onChange={(e) => { setKind(e.target.value as Kind); setTargetId(""); }}>
+            <option value="global">{t("extensions.everyone")}</option>
+            <option value="company">{t("extensions.aCompany")}</option>
+            <option value="department">{t("extensions.aDepartment")}</option>
+            <option value="employee">{t("extensions.anEmployee")}</option>
           </select>
-        )}
-        {kind === "department" && companyId && (
-          <select className="select select-inline" aria-label={t("extensions.department")} value={targetId} disabled={busy} onChange={(e) => setTargetId(e.target.value)}>
-            <option value="">{org.data && org.data.departments.length === 0 ? t("extensions.noDepartments") : t("extensions.chooseDepartment")}</option>
-            {(org.data?.departments ?? []).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
+          {kind !== "global" && (
+            <select className="select select-inline" aria-label={t("extensions.company")} value={companyId} disabled={busy} onChange={(e) => { setCompanyId(e.target.value); setTargetId(""); }}>
+              <option value="">{t("extensions.chooseCompany")}</option>
+              {(companies.data ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {kind === "department" && companyId && (
+            <select className="select select-inline" aria-label={t("extensions.department")} value={targetId} disabled={busy} onChange={(e) => setTargetId(e.target.value)}>
+              <option value="">{org.data && org.data.departments.length === 0 ? t("extensions.noDepartments") : t("extensions.chooseDepartment")}</option>
+              {(org.data?.departments ?? []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {kind === "employee" && companyId && (
+            <select className="select select-inline" aria-label={t("extensions.employee")} value={targetId} disabled={busy} onChange={(e) => setTargetId(e.target.value)}>
+              <option value="">{t("extensions.chooseEmployee")}</option>
+              {(org.data?.employees ?? []).map((r) => (
+                <option key={r.employee.id} value={r.employee.id}>
+                  {r.employee.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <select className="select select-inline" aria-label={t("extensions.onOrOff")} value={enabled ? "on" : "off"} disabled={busy} onChange={(e) => setEnabled(e.target.value === "on")}>
+            <option value="on">{t("extensions.optOn")}</option>
+            <option value="off">{t("extensions.optOff")}</option>
           </select>
-        )}
-        {kind === "employee" && companyId && (
-          <select className="select select-inline" aria-label={t("extensions.employee")} value={targetId} disabled={busy} onChange={(e) => setTargetId(e.target.value)}>
-            <option value="">{t("extensions.chooseEmployee")}</option>
-            {(org.data?.employees ?? []).map((r) => (
-              <option key={r.employee.id} value={r.employee.id}>
-                {r.employee.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <select className="select select-inline" aria-label={t("extensions.onOrOff")} value={enabled ? "on" : "off"} disabled={busy} onChange={(e) => setEnabled(e.target.value === "on")}>
-          <option value="on">{t("extensions.optOn")}</option>
-          <option value="off">{t("extensions.optOff")}</option>
-        </select>
-        <Button size="sm" busy={assign.isPending} disabled={!scope || busy} onClick={() => scope && assign.mutate(scope)}>
-          {t("extensions.assign")}
-        </Button>
-      </div>
+          <Button size="sm" busy={assign.isPending} disabled={!scope || busy} onClick={() => scope && assign.mutate(scope)}>
+            {t("extensions.assign")}
+          </Button>
+        </div>
+      </MoreOptions>
     </div>
   );
 }
