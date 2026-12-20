@@ -74,6 +74,20 @@ Phone and notifications
 - First-run Discord and update choices saved in the backend. Discord presence
   is connected (#22).
 
+Repositories and CI
+- Repository sync in the app: the Repositories screen, connecting a
+  repository, sync settings, and an approval queue for held pushes and
+  branch clean-up. Opened pull requests trigger the `pr.opened` owner hook
+  (#60).
+- CI watch in the app: fix tasks for newly failing CI, a fix-attempt cap
+  (1 to 10) and the `ci.failed` owner hook (#62).
+- AmericasM defaults: connecting `Vonsek/AmericasM` sets its sync settings
+  (work branch and PR base `dev`, branch per change), and the AmericasM dev
+  team template enables the AmericasM Expert skill for its named roles (#66).
+- Overlap detection and expiring file leases for parallel tasks: a task that
+  shares a file with running work waits (or warns, per company), with badges
+  on the board (#68).
+
 Setup and checkup
 - Project setup, prerequisite checks and the missing-tool popup (#29).
 - Checkup runs and applies its safe fixes (#38).
