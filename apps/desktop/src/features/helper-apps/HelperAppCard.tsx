@@ -2,9 +2,8 @@
  * One helper app (Claude Code, Codex CLI, Git): what it is, who makes it,
  * where it comes from and what a click does, then the install as it happens.
  *
- *   <HelperAppCard appId="claude-code" onReady={() => recheck()} />
- *
  * Self-contained: it loads its own data and needs no company or employee.
+ * See README.md for how to place it.
  */
 import { Download, ExternalLink, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -183,9 +182,9 @@ function EndedJob({ job, name, there }: { job: HelperJob; name: string; there: b
   return (
     <div role="alert">
       <p>
-        <Status tone="danger">{t(job.action === "update" ? "helperApps.updateFailed" : "helperApps.installFailed", { app: name })}</Status>{" "}
-        {t(`helperApps.why.${job.failure ?? "other"}`, { app: name })}
+        <Status tone="danger">{t(job.action === "update" ? "helperApps.updateFailed" : "helperApps.installFailed", { app: name })}</Status>
       </p>
+      <p>{t(`helperApps.why.${job.failure ?? "other"}`, { app: name })}</p>
       {job.details && (
         <details className="helper-app-details">
           <summary>{t("helperApps.details")}</summary>

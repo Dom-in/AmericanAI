@@ -1,4 +1,4 @@
-/** Settings > Updates: the helper apps on this computer, and whether a newer version is published. */
+/** In the Updates part of Settings: the helper apps on this computer, and whether a newer version is published. */
 import { Download, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
 import { Button, ErrorState, Panel, Skeleton, Status } from "@/components/ui";
@@ -96,9 +96,10 @@ export function HelperAppRow({ app, busy, error, onUpdate, onCancel, onOpenPage 
         )}
         {!running && app.offer?.action === "update" && <p className="field-hint">{t("helperApps.termsNoteUpdate", { publisher: app.publisher })}</p>}
         {job?.state === "failed" && (
-          <p role="alert">
-            <Status tone="danger">{t(job.action === "update" ? "helperApps.updateFailed" : "helperApps.installFailed", { app: app.name })}</Status> {t(`helperApps.why.${job.failure ?? "other"}`, { app: app.name })}
-          </p>
+          <div role="alert">
+            <Status tone="danger">{t(job.action === "update" ? "helperApps.updateFailed" : "helperApps.installFailed", { app: app.name })}</Status>
+            <p className="field-hint">{t(`helperApps.why.${job.failure ?? "other"}`, { app: app.name })}</p>
+          </div>
         )}
         {error != null && (
           <p className="field-error" role="alert">
