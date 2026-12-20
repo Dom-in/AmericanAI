@@ -86,6 +86,7 @@ fn is_loopback_host(url: &Url) -> bool {
         || literal_ip(url).is_some_and(|ip| ip.is_loopback())
 }
 
+type BoxError = Box<dyn std::error::Error + Send + Sync>;
 type Lookup = Arc<dyn Fn(String) -> BoxFuture<'static, std::io::Result<Vec<IpAddr>>> + Send + Sync>;
 
 fn system_lookup() -> Lookup {
@@ -96,6 +97,28 @@ fn system_lookup() -> Lookup {
         }
         .boxed()
     })
+}
+
+/// Why a name was not connected to. Found again in the request's error by
+/// [`failed`], so the owner reads the reason. The name may also be that of
+/// the system's proxy, which reqwest looks up the same way.
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "{0} leads into a private network, so it was not used. If {0} is your proxy, set the proxy by its IP address instead"
+)]
+struct Private(String);
+
+/// What went wrong with a request, without its address.
+fn failed(error: reqwest::Error) -> McpError {
+    let error = error.without_url();
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(&error);
+    while let Some(e) = cause {
+        if let Some(private) = e.downcast_ref::<Private>() {
+            return McpError::Transport(private.to_string());
+        }
+        cause = e.source();
+    }
+    McpError::Transport(error.to_string())
 }
 
 /// Which addresses a server and its sign-in service may lead to.
@@ -145,17 +168,17 @@ impl Reach {
     }
 
     /// The addresses to connect to for a name, all of them allowed.
-    async fn resolve(&self, name: &str, lookup: &Lookup) -> Result<Vec<IpAddr>, String> {
+    async fn resolve(&self, name: &str, lookup: &Lookup) -> Result<Vec<IpAddr>, BoxError> {
         if let Self::Own { host, addresses } = self
             && host == name
         {
             return Ok(addresses.clone());
         }
-        let mut found = lookup(name.to_string()).await.map_err(|e| e.to_string())?;
+        let mut found = lookup(name.to_string()).await?;
         if matches!(self, Self::Own { .. }) {
             found.retain(|ip| place(*ip) == Place::Internet);
             if found.is_empty() {
-                return Err("the name leads into a private network".into());
+                return Err(Private(name.to_string()).into());
             }
         }
         Ok(found)
@@ -240,7 +263,6 @@ impl Net {
     }
 
     async fn send(&self, request: RequestBuilder) -> McpResult<(u16, Option<Value>)> {
-        let failed = |e: reqwest::Error| McpError::Transport(e.without_url().to_string());
         let response = request
             .header(ACCEPT, "application/json")
             .send()
@@ -303,7 +325,7 @@ impl Net {
             .json(body)
             .send()
             .await
-            .map_err(|e| McpError::Transport(e.without_url().to_string()))
+            .map_err(failed)
     }
 }
 
@@ -512,7 +534,14 @@ mod tests {
             .unwrap();
         let url = format!("https://auth.example.com:{port}/register");
         let url = net.check("x", &url).unwrap();
-        assert!(net.post_json(url, &serde_json::json!({})).await.is_err());
+        let error = net.post_json(url, &serde_json::json!({})).await;
+        let error = error.unwrap_err().to_string();
+        // The owner reads which name it was, and what to do if it is a proxy.
+        assert!(
+            error.contains("auth.example.com leads into a private"),
+            "{error}"
+        );
+        assert!(error.contains("proxy"), "{error}");
         let seen = tokio::time::timeout(Duration::from_millis(200), listener.accept()).await;
         assert!(seen.is_err(), "the listener was reached");
     }
