@@ -15,6 +15,12 @@ export function AppsList({ query, category }: MarketplaceListProps) {
   return <AppsListView data={apps.data} error={apps.error} loading={apps.isPending} onRetry={() => void apps.refetch()} query={query} category={category} />;
 }
 
+/** For the shell's search: how many apps match, or `null` until they are loaded. */
+export function useAppMatches(query: string): number | null {
+  const apps = useApps();
+  return apps.data ? filterApps(apps.data.apps, query, null).length : null;
+}
+
 export interface AppsListViewProps extends MarketplaceListProps {
   data: AppsOverview | undefined;
   error: unknown;
@@ -27,11 +33,9 @@ export function AppsListView({ data, error, loading, onRetry, query, category }:
   if (loading || !data) return <Skeleton lines={4} />;
   const all = filterApps(data.apps, query, category);
   const featured = featuredApps(data.apps, query, category);
+  const rest = all.filter((c) => !featured.includes(c));
   return (
     <>
-      <p className="muted market-note">
-        {t("marketplaceApps.intro")} <Link to="/mcp">{t("marketplaceApps.advancedLink")}</Link>
-      </p>
       {featured.length > 0 && (
         <MarketSection title={t("marketplaceApps.featured")}>
           <CardGrid label={t("marketplaceApps.featured")}>{featured.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
@@ -42,11 +46,15 @@ export function AppsListView({ data, error, loading, onRetry, query, category }:
           <p>{data.apps.length === 0 ? t("marketplaceApps.emptyBody") : t("marketplaceApps.noMatchBody")}</p>
         </EmptyState>
       ) : (
-        <MarketSection title={t("marketplaceApps.allApps")}>
-          <CardGrid label={t("marketplaceApps.allApps")}>{all.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
-        </MarketSection>
+        rest.length > 0 && (
+          <MarketSection title={featured.length > 0 ? t("marketplaceApps.allApps") : null}>
+            <CardGrid label={t("marketplaceApps.tab")}>{rest.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
+          </MarketSection>
+        )
       )}
-      <p className="muted market-note">{t("marketplaceApps.checked", { date: data.checked })}</p>
+      <p className="muted market-note">
+        {t("marketplaceApps.checked", { date: data.checked })} {t("marketplaceApps.advanced")} <Link to="/mcp">{t("marketplaceApps.advancedLink")}</Link>
+      </p>
     </>
   );
 }
@@ -69,7 +77,6 @@ function AppCardView({ card }: { card: AppCard }) {
       name={app.name}
       publisher={app.publisher}
       provenance={app.provenance}
-      version={app.version}
       summary={app.summary}
       action={action}
       meta={<span className="muted">{t(`marketplaceApps.needsShort.${needsSummary(app)}`)}</span>}
