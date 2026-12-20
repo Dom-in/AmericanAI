@@ -62,6 +62,7 @@ pub mod task_cost;
 pub mod undo_hooks;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
+mod overlap_git;
 mod overlap_tools;
 // v0.1.1: desktop toasts.
 pub mod desktop_notify;
@@ -525,7 +526,12 @@ impl AppCore {
                     org: org.clone(),
                     tasks: tasks.clone(),
                     bus: bus.clone(),
-                    overlap: work.overlap.clone(),
+                    // Lookups only: which worktrees a task has, and their changes.
+                    worktrees: Some(aai_git::WorktreeManager::new(
+                        db.pool().clone(),
+                        git_cli.clone(),
+                        workspaces.clone(),
+                    )),
                 },
             )),
             // Owner pauses park a run after its current step (see `safety::pauses`).

@@ -11,13 +11,20 @@
 //!   the other task) in [`OverlapMode::Serialize`], and runs with a warning
 //!   in [`OverlapMode::Warn`].
 //!
-//! After a write that ran, the files are leased to the task as `written`.
-//! Coordination only: a call this layer lets through still goes through
-//! every permission and approval check underneath. Not covered: files
-//! changed by `shell.run`, build or git tools (as with undo), and calls a
-//! person approved later, which run through `invoke_approved_guarded`.
+//! `git.commit` and `git.push` are checked too, against the files they would
+//! record or publish from the task's worktrees (see [`crate::overlap_git`]):
+//! a commit follows the write rule, a push is only warned about. This is
+//! where files a run changed with `shell.run` or a build are caught.
+//!
+//! After a write, commit or push that ran, the files are leased to the task
+//! as `written`. Coordination only: a call this layer lets through still
+//! goes through every permission and approval check underneath. Not covered:
+//! files changed by `shell.run` or a build until they are committed with
+//! `git.commit`, git commands run from a shell, and calls a person approved
+//! later, which run through `invoke_approved_guarded`.
 
 use crate::overlap::{OverlapKind, OverlapNotice, repo_relative};
+use crate::overlap_git::{self, GitWrite};
 use crate::undo_hooks::UndoGuard;
 use aai_core::id::TaskId;
 use aai_core::{Event, EventKind, OverlapMode};
@@ -39,12 +46,19 @@ pub struct LeaseContext {
     pub org: aai_org::OrgService,
     pub tasks: aai_tasks::TaskService,
     pub bus: aai_core::EventBus,
-    pub(crate) overlap: crate::overlap::OverlapState,
+    /// The registry of task worktrees, to see what a `git.commit` or
+    /// `git.push` would record or publish. Without it, git writes are not
+    /// lease-checked.
+    pub worktrees: Option<aai_git::WorktreeManager>,
 }
 
 impl LeaseContext {
     fn leases(&self) -> aai_tasks::overlap::WorkLeases {
         aai_tasks::overlap::WorkLeases::new(&self.db)
+    }
+
+    fn notices(&self) -> aai_tasks::overlap::OverlapNotices {
+        aai_tasks::overlap::OverlapNotices::new(&self.db)
     }
 
     async fn mode(&self, company: aai_core::id::CompanyId) -> OverlapMode {
@@ -97,6 +111,9 @@ pub(crate) fn verdict(tool_id: &str, held_by_others: bool, mode: OverlapMode) ->
     match (held_by_others, tool_id, mode) {
         (false, _, _) => WriteVerdict::Run,
         (true, "fs.delete" | "fs.move", _) => WriteVerdict::Refuse,
+        // A push publishes the task's own branch and changes no one else's
+        // files; its files were checked when they were committed.
+        (true, "git.push", _) => WriteVerdict::Warn,
         (true, _, OverlapMode::Serialize) => WriteVerdict::Hold,
         (true, _, OverlapMode::Warn) => WriteVerdict::Warn,
     }
@@ -146,21 +163,32 @@ impl ToolExecutor for LeaseTools {
         let (Some(task), Some(company)) = (run.task_id, run.company_id) else {
             return self.inner.execute(run, tool, arguments).await;
         };
-        if !self.guard.guards(tool) {
-            return self.inner.execute(run, tool, arguments).await;
-        }
-        let root = aai_workforce::company_workspace(&self.workspaces, Some(company));
-        // Anything that does not resolve is refused by the layers underneath.
-        let files: Vec<String> = match Workspace::new(&root) {
-            Ok(ws) => self
-                .guard
-                .targets(&ws, tool, arguments)
-                .unwrap_or_default()
-                .iter()
-                .filter_map(|p| ws.relative(p))
-                .map(|rel| repo_relative(&rel))
-                .collect(),
-            Err(_) => Vec::new(),
+        let tool_id = self
+            .registry
+            .get(tool)
+            .map_or_else(|| tool.to_string(), |t| t.descriptor().id.clone());
+        let git_write = GitWrite::of(&tool_id);
+        let files: Vec<String> = match (git_write, &core.worktrees) {
+            (Some(write), Some(worktrees)) => {
+                overlap_git::files_of(worktrees, task, run.employee_id, write, arguments).await
+            }
+            (Some(_), None) => Vec::new(),
+            (None, _) if !self.guard.guards(tool) => Vec::new(),
+            (None, _) => {
+                let root = aai_workforce::company_workspace(&self.workspaces, Some(company));
+                // Anything that does not resolve is refused by the layers underneath.
+                match Workspace::new(&root) {
+                    Ok(ws) => self
+                        .guard
+                        .targets(&ws, tool, arguments)
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|p| ws.relative(p))
+                        .map(|rel| repo_relative(&rel))
+                        .collect(),
+                    Err(_) => Vec::new(),
+                }
+            }
         };
         if files.is_empty() {
             return self.inner.execute(run, tool, arguments).await;
@@ -174,10 +202,6 @@ impl ToolExecutor for LeaseTools {
             }
         };
         let mode = core.mode(company).await;
-        let tool_id = self
-            .registry
-            .get(tool)
-            .map_or_else(|| tool.to_string(), |t| t.descriptor().id.clone());
         let decision = verdict(&tool_id, !holders.is_empty(), mode);
         let mut warning = None;
         if decision != WriteVerdict::Run {
@@ -189,10 +213,27 @@ impl ToolExecutor for LeaseTools {
                         "ERROR [lease_held]: NOT RUN: {text} is being worked on by another task. A task never deletes or moves another task's files. Leave them, or ask your manager."
                     ),
                 ),
+                WriteVerdict::Hold if git_write == Some(GitWrite::Commit) => (
+                    OverlapKind::WriteHeld,
+                    format!(
+                        "ERROR [lease_held]: NOT COMMITTED: this commit would record your changes to {text}, which another task is changing right now. Commit your other files first (git_commit with paths) and try again later, or ask your manager; do not revert its changes."
+                    ),
+                ),
                 WriteVerdict::Hold => (
                     OverlapKind::WriteHeld,
                     format!(
                         "ERROR [lease_held]: NOT RUN: {text} is being changed by another task right now. Work on other files first and try again later, or ask your manager; do not overwrite or revert its changes."
+                    ),
+                ),
+                _ if git_write.is_some() => (
+                    OverlapKind::WriteWarned,
+                    format!(
+                        "WARNING [lease_overlap]: your branch changes {text}, which another task is also changing. The {} went ahead; expect to reconcile the two changes when they are merged.",
+                        if git_write == Some(GitWrite::Push) {
+                            "push"
+                        } else {
+                            "commit"
+                        }
                     ),
                 ),
                 _ => (
@@ -203,7 +244,7 @@ impl ToolExecutor for LeaseTools {
                 ),
             };
             for (other, (title, shared)) in &by_task {
-                core.overlap.add(OverlapNotice {
+                let notice = OverlapNotice {
                     company_id: company,
                     task_id: task,
                     other_task_id: *other,
@@ -213,7 +254,10 @@ impl ToolExecutor for LeaseTools {
                     modules: Vec::new(),
                     reason: message.clone(),
                     at: now,
-                });
+                };
+                if let Err(e) = core.notices().add(&notice).await {
+                    tracing::warn!(task = %task, error = %e, "could not store an overlap notice");
+                }
             }
             core.bus.publish(Event::new(
                 EventKind::TaskUpdated,
@@ -266,5 +310,10 @@ mod tests {
         }
         assert_eq!(verdict("fs.write", true, OverlapMode::Serialize), Hold);
         assert_eq!(verdict("fs.edit", true, OverlapMode::Warn), Warn);
+        // A commit follows the write rule; a push is only ever warned about.
+        assert_eq!(verdict("git.commit", true, OverlapMode::Serialize), Hold);
+        assert_eq!(verdict("git.commit", true, OverlapMode::Warn), Warn);
+        assert_eq!(verdict("git.push", true, OverlapMode::Serialize), Warn);
+        assert_eq!(verdict("git.push", false, OverlapMode::Serialize), Run);
     }
 }
