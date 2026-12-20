@@ -1,9 +1,10 @@
 //! Counts starts that did not finish, in a small file in the data folder.
 //!
-//! The count goes up before anything that can fail and back to zero once the
-//! window has reported that it is showing (`startup_ready`). A start that
-//! crashes, hangs until it is ended, or shows a blank window therefore stays
-//! counted. The file is kept outside the database because the database may be
+//! The count goes up before anything that can fail. It goes back to zero once
+//! the window has reported that it is showing (`startup_ready`) and the app
+//! then ran for [`SETTLE`] or was closed in an orderly way. A start that
+//! crashes early, hangs until it is ended, or shows a blank window therefore
+//! stays counted. The file is kept outside the database because the database may be
 //! what is broken; it holds no user data, and losing it only resets the count.
 
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,9 @@ pub const FAILED_STARTS_LIMIT: u32 = 3;
 /// Opens the recovery window on purpose: `americanai.exe --recovery`.
 pub const RECOVERY_ARG: &str = "--recovery";
 pub const FILE_NAME: &str = "start-state.json";
+/// How long the app must keep running after its window showed. Automations and
+/// unfinished work begin in this time, so a crash they cause still counts.
+pub const SETTLE: Duration = Duration::from_secs(30);
 /// Closing the window this soon is a change of mind, not a failed start.
 const CLOSED_EARLY: Duration = Duration::from_secs(5);
 /// A reason is shown on one screen; longer ones are in the log.
@@ -106,15 +110,18 @@ impl Starts {
         *self.shown.lock().unwrap_or_else(|p| p.into_inner()) = Some(Instant::now());
     }
 
-    /// The window is up. After a safe start one more failure is enough to
-    /// come back to the recovery window, because a normal start is unproven.
+    /// The window is up. [`Self::note_settled`] follows after [`SETTLE`].
     pub fn note_ready(&self) {
-        if self.mode == StartMode::Recovery || self.ready.swap(true, Ordering::SeqCst) {
-            return;
-        }
+        self.ready.store(true, Ordering::SeqCst);
+    }
+
+    /// This start worked. After a safe start one more failure is enough to
+    /// come back to the recovery window, because a normal start is unproven.
+    pub fn note_settled(&self) {
         let failed = match self.mode {
+            StartMode::Normal => 0,
             StartMode::Safe => FAILED_STARTS_LIMIT - 1,
-            _ => 0,
+            StartMode::Recovery => return,
         };
         self.update_logged(|r| {
             r.failed = failed;
@@ -129,10 +136,12 @@ impl Starts {
     }
 
     fn note_exit_after(&self, shown_for: Option<Duration>) {
-        if self.mode == StartMode::Recovery || self.ready.load(Ordering::SeqCst) {
+        if self.mode == StartMode::Recovery {
             return;
         }
-        if shown_for.is_some_and(|d| d < CLOSED_EARLY) {
+        if self.ready.load(Ordering::SeqCst) {
+            self.note_settled();
+        } else if shown_for.is_some_and(|d| d < CLOSED_EARLY) {
             self.update_logged(|r| r.failed = r.failed.saturating_sub(1));
         }
     }
@@ -219,12 +228,25 @@ mod tests {
     }
 
     #[test]
-    fn a_start_that_shows_its_window_clears_the_count() {
+    fn a_start_that_settles_clears_the_count() {
         let dir = tempfile::tempdir().unwrap();
         start(dir.path());
-        start(dir.path()).note_ready();
+        start(dir.path()).note_settled();
         let next = start(dir.path());
         assert_eq!((next.mode(), next.failed()), (StartMode::Normal, 1));
+        // So does closing the app in an orderly way once the window was up.
+        next.note_ready();
+        next.note_exit();
+        assert_eq!(start(dir.path()).failed(), 1);
+    }
+
+    #[test]
+    fn a_crash_soon_after_the_window_showed_is_counted() {
+        let dir = tempfile::tempdir().unwrap();
+        for _ in 0..FAILED_STARTS_LIMIT {
+            start(dir.path()).note_ready();
+        }
+        assert_eq!(start(dir.path()).mode(), StartMode::Recovery);
     }
 
     #[test]
@@ -248,7 +270,7 @@ mod tests {
             .unwrap();
         let safe = start(dir.path());
         assert!(safe.is_safe());
-        safe.note_ready();
+        safe.note_settled();
         assert_eq!(start(dir.path()).mode(), StartMode::Normal);
         assert_eq!(start(dir.path()).mode(), StartMode::Recovery);
     }

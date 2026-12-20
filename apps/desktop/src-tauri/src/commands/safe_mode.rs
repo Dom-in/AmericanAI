@@ -2,14 +2,21 @@
 //! and a safe start says so and can be left again (see `crate::recovery`).
 
 use crate::error::{ApiError, ApiResult};
-use aai_app::recovery::starts::{StartMode, Starts};
+use aai_app::recovery::starts::{SETTLE, StartMode, Starts};
 use aai_core::CoreError;
-use tauri::State;
+use tauri::{Manager, State};
 
-/// The window has been showing for a few seconds: this start worked.
+/// The window is showing. The start counts as a good one once the app has
+/// also kept running for a while; the answer comes at once.
 #[tauri::command]
-pub fn startup_ready(starts: State<'_, Starts>) {
+pub fn startup_ready(app: tauri::AppHandle, starts: State<'_, Starts>) {
     starts.note_ready();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SETTLE).await;
+        if let Some(starts) = app.try_state::<Starts>() {
+            starts.note_settled();
+        }
+    });
 }
 
 /// Whether this is a safe start: no automations or other background work.
