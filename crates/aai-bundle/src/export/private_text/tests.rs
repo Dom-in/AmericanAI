@@ -48,7 +48,7 @@ fn hosts_go_with_and_without_a_path() {
             "acme.shop",
             "acme.pl:8443",
             "acme.pl:8443/login",
-            "acme.pl/find?customer=Nowak&token=abc",
+            "acme.pl/find?customer=Nowak&page=2",
             "acme.pl?ref=7",
             "shop.acme.rs",
             "acme.rs/admin",
@@ -112,7 +112,7 @@ fn ip_addresses_go() {
     let c = run("Server (10.0.0.5), printer 10.0.0.6; gateway=10.0.0.1. Then fe80::1.");
     assert_eq!(
         c.text,
-        "Server ([link removed]), printer [link removed]; gateway=[link removed]. Then [link removed]"
+        "Server ([link removed]), printer [link removed]; gateway=[link removed]. Then [link removed]."
     );
 }
 
@@ -280,4 +280,57 @@ fn odd_text_is_handled() {
             assert!(!c.text.contains(gone), "{gone}: {}", c.text);
         }
     }
+}
+
+#[test]
+fn an_address_holding_a_secret_goes_out_whole() {
+    let c = run(
+        "Use acme.pl/find?customer=Nowak&token=ghp_0123456789abcdefABCDEF0123456789abcd today.",
+    );
+    assert_eq!(c.text, "Use [link removed] today.");
+    assert_eq!(pieces(&c.removed, PieceKind::Secret), vec![""]);
+    let address = pieces(&c.removed, PieceKind::Address);
+    assert_eq!(address.len(), 1, "{:?}", c.removed);
+    assert!(
+        address[0].starts_with("acme.pl/find?customer=Nowak&"),
+        "{address:?}"
+    );
+    assert!(address[0].ends_with(SECRET_REMOVED), "{address:?}");
+    assert!(!address[0].contains("ghp_"), "{address:?}");
+}
+
+#[test]
+fn a_secret_notice_is_never_cut_in_two() {
+    for text in [
+        "Key token=abc, ghp_0123456789abcdefABCDEF0123456789abcd here.",
+        "See acme.pl?ghp_0123456789abcdefABCDEF0123456789abcd",
+        "x\u{E000}y [secret removed] z",
+    ] {
+        let c = run(text);
+        assert!(!c.text.contains('\u{E000}'), "{text}: {}", c.text);
+        assert!(!c.text.contains("ghp_"), "{text}: {}", c.text);
+        assert_eq!(
+            c.text.matches("removed]").count(),
+            c.text.matches('[').count(),
+            "{text}: {}",
+            c.text
+        );
+    }
+}
+
+#[test]
+fn the_sentence_keeps_its_punctuation() {
+    let c = run("See orders.acme.pl/admin, https://acme.pl/x. Or (acme.pl/y); fine.");
+    assert_eq!(
+        run("At [2001:db8::1]. Or 2001:db8::.").text,
+        "At [link removed]. Or [link removed]."
+    );
+    assert_eq!(
+        c.text,
+        "See [link removed], [link removed]. Or ([link removed]); fine."
+    );
+    assert_eq!(
+        pieces(&c.removed, PieceKind::Address),
+        vec!["orders.acme.pl/admin", "https://acme.pl/x", "acme.pl/y"]
+    );
 }

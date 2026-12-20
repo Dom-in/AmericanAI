@@ -156,6 +156,11 @@ impl Names {
     }
 }
 
+/// Stands for a removed secret while words are read. Not alphanumeric, so
+/// it separates the pieces of a word.
+const SECRET_MARK: char = '\u{E000}';
+const SECRET_MARK_STR: &str = "\u{E000}";
+
 /// Clean one text.
 pub(super) fn clean(text: &str, names: &Names) -> Cleaned {
     let (mut removed, mut kept) = (Vec::new(), Vec::new());
@@ -163,6 +168,12 @@ pub(super) fn clean(text: &str, names: &Names) -> Cleaned {
     if secrets > 0 {
         push_once(&mut removed, piece(PieceKind::Secret, ""));
     }
+    // While words are read, a removed secret is one character, so an
+    // address that held it (`acme.pl/find?token=...`) goes out whole and
+    // nothing of the notice is left behind.
+    let text = text
+        .replace(SECRET_MARK, "\u{FFFD}")
+        .replace(SECRET_REMOVED, SECRET_MARK_STR);
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
         let line = paths::remove(line, &mut removed, &mut kept);
@@ -172,6 +183,12 @@ pub(super) fn clean(text: &str, names: &Names) -> Cleaned {
             out.push_str(&part[word.len()..]);
         }
     }
+    for p in removed.iter_mut().chain(kept.iter_mut()) {
+        if p.text.contains(SECRET_MARK) {
+            p.text = p.text.replace(SECRET_MARK, SECRET_REMOVED);
+        }
+    }
+    let out = out.replace(SECRET_MARK, SECRET_REMOVED);
     let mut text = remove_numbers(&out, &mut removed);
     for n in &names.list {
         text = remove_name(&text, n, &mut removed);
@@ -229,8 +246,10 @@ fn remove_word(word: &str, names: &Names, removed: &mut Vec<Piece>, out: &mut St
     let lower = word.to_lowercase();
     // A whole link goes with everything attached to it.
     if lower.contains("://") || lower.contains("www.") || shapes::is_ipv6(word) {
-        push_once(removed, piece(PieceKind::Address, word));
+        let (link, tail) = split_tail(word);
+        push_once(removed, piece(PieceKind::Address, link));
         out.push_str(LINK_REMOVED);
+        out.push_str(tail);
         return;
     }
     let mut pos = 0;
@@ -246,7 +265,9 @@ fn remove_word(word: &str, names: &Names, removed: &mut Vec<Piece>, out: &mut St
         // What follows a path or a question mark belongs to the address:
         // `orders.acme.example/find?customer=Nowak`.
         if kind == PieceKind::Address && body.contains(['/', '?']) {
-            push_once(removed, piece(kind, &word[pos..]));
+            let (link, tail) = split_tail(&word[pos..]);
+            push_once(removed, piece(kind, link));
+            out.push_str(tail);
             return;
         }
         let text = if kind == PieceKind::Secret { "" } else { body };
@@ -254,6 +275,23 @@ fn remove_word(word: &str, names: &Names, removed: &mut Vec<Piece>, out: &mut St
         out.push_str(&part[body.len()..]);
         pos += part.len();
     }
+}
+
+/// A word without the punctuation that closes the sentence after it:
+/// `acme.pl/admin,` is the address `acme.pl/admin` and a comma.
+fn split_tail(word: &str) -> (&str, &str) {
+    let closes = |c: char| {
+        matches!(
+            c,
+            '.' | ',' | ';' | '!' | '?' | ')' | ']' | '}' | '>' | '\'' | '"'
+        )
+    };
+    let mut end = word.trim_end_matches(closes).len();
+    // `[2001:db8::1]` keeps its closing bracket.
+    if word[..end].contains('[') && !word[..end].contains(']') && word[end..].starts_with(']') {
+        end += 1;
+    }
+    word.split_at(end)
 }
 
 fn classify(s: &str, names: &Names) -> Option<PieceKind> {
