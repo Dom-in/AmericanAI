@@ -11,7 +11,7 @@ export default {
   moreAccessBody: "The service asks for: {scopes}. Sign in again if you want to allow it.",
   title: "Sign in to {name}",
   where: "Your browser will open {host}. You sign in there, and AmericanAI never sees your password.",
-  otherAddress: "This page is at a different address from the service itself, {issuer}. Some services work this way. Continue only if you know {host}.",
+  otherAddress: "This page belongs to {host}, but the access goes to {issuer}. Continue only if you trust {issuer}.",
   checkAddress: "Check the address in the browser before you type anything. The service chose it, not AmericanAI.",
   asksFor: "It will ask you to allow:",
   stillYours: "Signing in does not allow any new tools. Your employees can only use the tools you allow.",

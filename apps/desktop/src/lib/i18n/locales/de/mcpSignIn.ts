@@ -11,7 +11,7 @@ export default {
   moreAccessBody: "Der Dienst verlangt: {scopes}. Melde dich erneut an, wenn du das erlauben willst.",
   title: "Bei {name} anmelden",
   where: "Dein Browser öffnet {host}. Du meldest dich dort an, und AmericanAI sieht dein Passwort nie.",
-  otherAddress: "Diese Seite hat eine andere Adresse als der Dienst selbst, {issuer}. Manche Dienste arbeiten so. Mach nur weiter, wenn du {host} kennst.",
+  otherAddress: "Diese Seite gehört zu {host}, aber den Zugriff erhält {issuer}. Mach nur weiter, wenn du {issuer} vertraust.",
   checkAddress: "Prüfe die Adresse im Browser, bevor du etwas eingibst. Der Dienst hat sie gewählt, nicht AmericanAI.",
   asksFor: "Der Dienst bittet dich um Erlaubnis für:",
   stillYours: "Die Anmeldung erlaubt keine neuen Werkzeuge. Deine Mitarbeiter können nur die Werkzeuge nutzen, die du erlaubst.",

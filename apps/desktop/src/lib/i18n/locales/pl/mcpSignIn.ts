@@ -11,7 +11,7 @@ export default {
   moreAccessBody: "Usługa prosi o: {scopes}. Zaloguj się ponownie, jeśli chcesz na to pozwolić.",
   title: "Zaloguj się do: {name}",
   where: "Przeglądarka otworzy {host}. Logujesz się tam, a AmericanAI nigdy nie widzi twojego hasła.",
-  otherAddress: "Ta strona ma inny adres niż sama usługa, {issuer}. Niektóre usługi tak działają. Kontynuuj tylko, jeśli znasz {host}.",
+  otherAddress: "Ta strona należy do {host}, ale dostęp otrzyma {issuer}. Kontynuuj tylko, jeśli ufasz {issuer}.",
   checkAddress: "Zanim coś wpiszesz, sprawdź adres w przeglądarce. Wybrała go usługa, nie AmericanAI.",
   asksFor: "Usługa poprosi cię o zgodę na:",
   stillYours: "Zalogowanie nie zezwala na żadne nowe narzędzia. Twoi pracownicy mogą używać tylko narzędzi, na które zezwalasz.",

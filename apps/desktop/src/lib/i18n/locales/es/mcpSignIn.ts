@@ -11,7 +11,7 @@ export default {
   moreAccessBody: "El servicio pide: {scopes}. Inicia sesión de nuevo si quieres permitirlo.",
   title: "Iniciar sesión en {name}",
   where: "Tu navegador abrirá {host}. Inicias sesión allí y AmericanAI nunca ve tu contraseña.",
-  otherAddress: "Esta página tiene una dirección distinta de la del propio servicio, {issuer}. Algunos servicios funcionan así. Continúa solo si conoces {host}.",
+  otherAddress: "Esta página pertenece a {host}, pero el acceso lo recibe {issuer}. Continúa solo si confías en {issuer}.",
   checkAddress: "Comprueba la dirección en el navegador antes de escribir nada. La ha elegido el servicio, no AmericanAI.",
   asksFor: "Te pedirá permiso para:",
   stillYours: "Iniciar sesión no permite ninguna herramienta nueva. Tus empleados solo pueden usar las herramientas que permitas.",

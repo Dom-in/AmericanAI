@@ -11,7 +11,7 @@ export default {
   moreAccessBody: "O serviço pede: {scopes}. Entre novamente se quiser permitir.",
   title: "Entrar em {name}",
   where: "Seu navegador vai abrir {host}. Você entra por lá, e o AmericanAI nunca vê sua senha.",
-  otherAddress: "Esta página tem um endereço diferente do próprio serviço, {issuer}. Alguns serviços funcionam assim. Continue somente se você conhece {host}.",
+  otherAddress: "Esta página pertence a {host}, mas quem recebe o acesso é {issuer}. Continue somente se você confia em {issuer}.",
   checkAddress: "Confira o endereço no navegador antes de digitar qualquer coisa. Quem o escolheu foi o serviço, não o AmericanAI.",
   asksFor: "Ele vai pedir sua permissão para:",
   stillYours: "Entrar não permite nenhuma ferramenta nova. Seus funcionários só podem usar as ferramentas que você permitir.",

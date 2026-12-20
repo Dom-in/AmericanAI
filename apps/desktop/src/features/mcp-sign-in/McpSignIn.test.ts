@@ -56,7 +56,8 @@ describe("before the browser opens", () => {
     const other = render(createElement(PlanFacts, { plan: { ...plan, page_host: "login.example.net" } }));
     expect(other).toContain("Your browser will open login.example.net.");
     expect(other).toContain('role="alert"');
-    expect(other).toContain("the service itself, auth.example.com");
+    // The page may be a well-known company's; the service gets the access, so that is whom to trust.
+    expect(other).toContain("This page belongs to login.example.net, but the access goes to auth.example.com. Continue only if you trust auth.example.com.");
   });
 
   it("shows the return address and hides the app secret while typing", () => {

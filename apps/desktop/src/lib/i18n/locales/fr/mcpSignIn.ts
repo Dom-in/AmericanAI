@@ -11,7 +11,7 @@ export default {
   moreAccessBody: "Le service demande : {scopes}. Reconnectez-vous si vous voulez l'autoriser.",
   title: "Se connecter à {name}",
   where: "Votre navigateur ouvrira {host}. Vous vous connectez là-bas et AmericanAI ne voit jamais votre mot de passe.",
-  otherAddress: "Cette page a une autre adresse que le service lui-même, {issuer}. Certains services fonctionnent ainsi. Continuez seulement si vous connaissez {host}.",
+  otherAddress: "Cette page appartient à {host}, mais c'est {issuer} qui reçoit l'accès. Continuez seulement si vous faites confiance à {issuer}.",
   checkAddress: "Vérifiez l'adresse dans le navigateur avant de saisir quoi que ce soit. C'est le service qui l'a choisie, pas AmericanAI.",
   asksFor: "Il vous demandera d'autoriser :",
   stillYours: "Se connecter n'autorise aucun nouvel outil. Vos employés ne peuvent utiliser que les outils que vous autorisez.",

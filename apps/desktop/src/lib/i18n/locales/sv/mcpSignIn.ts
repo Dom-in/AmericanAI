@@ -11,7 +11,7 @@ export default {
   moreAccessBody: "Tjänsten ber om: {scopes}. Logga in igen om du vill tillåta det.",
   title: "Logga in på {name}",
   where: "Webbläsaren öppnar {host}. Du loggar in där, och AmericanAI ser aldrig ditt lösenord.",
-  otherAddress: "Sidan har en annan adress än själva tjänsten, {issuer}. Vissa tjänster fungerar så. Fortsätt bara om du känner till {host}.",
+  otherAddress: "Sidan tillhör {host}, men åtkomsten går till {issuer}. Fortsätt bara om du litar på {issuer}.",
   checkAddress: "Kontrollera adressen i webbläsaren innan du skriver något. Tjänsten har valt den, inte AmericanAI.",
   asksFor: "Du kommer att få frågan om du tillåter:",
   stillYours: "Inloggningen tillåter inga nya verktyg. Dina anställda kan bara använda de verktyg du tillåter.",
