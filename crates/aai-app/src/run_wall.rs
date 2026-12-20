@@ -9,6 +9,7 @@ use aai_core::CoreResult;
 use aai_runtime::{ExecutionStatus, ToolExecution};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use std::collections::HashMap;
 
 /// Longest target text kept on a tile.
 const TARGET_MAX: usize = 160;
@@ -28,6 +29,8 @@ pub struct WallCall {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct WallTile {
     pub run: RunSummary,
+    /// `None` when the run has no company or the company no longer exists.
+    pub company_name: Option<String>,
     pub last_call: Option<WallCall>,
     /// Files the run's tool calls and notes say it created or changed, newest
     /// first, at most [`FILES_MAX`].
@@ -76,6 +79,13 @@ impl AppCore {
     /// A tile for every unfinished run, in the order of the Runs page.
     pub async fn run_wall(&self) -> CoreResult<Vec<WallTile>> {
         let store = self.engine.store();
+        let companies: HashMap<_, _> = self
+            .org
+            .list_companies()
+            .await?
+            .into_iter()
+            .map(|c| (c.id, c.name))
+            .collect();
         let mut tiles = Vec::new();
         for summary in self.agent_runs(None, 0).await? {
             let run = store.get(summary.id).await?;
@@ -95,6 +105,9 @@ impl AppCore {
                     .awaiting_approval
                     .as_ref()
                     .map(|a| a.approval_id.clone()),
+                company_name: summary
+                    .company_id
+                    .and_then(|id| companies.get(&id).cloned()),
                 run: summary,
                 last_call,
                 files_touched: files,
