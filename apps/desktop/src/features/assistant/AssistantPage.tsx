@@ -8,7 +8,7 @@
  */
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowRight, BotMessageSquare, Check, ExternalLink, Send, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BotMessageSquare, Check, ExternalLink, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Spinner, Status, Switch, cx } from "@/components/ui";
@@ -46,7 +46,7 @@ import { setCurrentCompanyId } from "@/lib/company";
 import { formatRelative } from "@/lib/format";
 import { useBriefing } from "@/lib/queries";
 import { toast } from "@/lib/toast";
-import { Markdown } from "@/features/workspace/Markdown";
+import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
 import { t } from "@/lib/i18n";
 import { AssistantInbox } from "./AssistantInbox";
@@ -416,7 +416,7 @@ function MessageItem({ message, delegation, delegationsReady, proposals }: { mes
       </header>
       {message.body && (
         <div className="msg-body selectable">
-          <Markdown text={message.body} />
+          <RichReply text={message.body} />
         </div>
       )}
       {delegation ? <DelegationCard delegation={delegation} /> : message.delegation_id && delegationsReady ? <p className="faint assistant-note">{t("assistant.noLongerListed")}</p> : null}
@@ -572,8 +572,8 @@ function Composer({ draft, onDraft, onSend, busy, paused }: { draft: string; onD
           aria-label={t("assistant.messageLabel")}
           maxLength={8000}
         />
-        <Button variant="primary" icon={Send} onClick={onSend} disabled={busy || draft.trim() === ""} busy={busy}>
-          {t("assistant.send")}
+        <Button className="composer-go" variant="primary" icon={ArrowUp} title={t("assistant.send")} onClick={onSend} disabled={busy || draft.trim() === ""} busy={busy}>
+          <span className="sr-only">{t("assistant.send")}</span>
         </Button>
       </div>
       <div className="composer-foot faint">
