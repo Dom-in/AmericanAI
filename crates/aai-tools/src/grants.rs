@@ -112,6 +112,9 @@ pub enum GrantAnswer {
     Allowed { grant_id: String },
     /// No grant covers it; the approval policy decides as usual.
     NeedsHuman { reason: String },
+    /// A person must decide this call even if the approval policy would let
+    /// it run: it is held. Only ever stricter than `NeedsHuman`.
+    MustAsk { reason: String },
     /// Never run it.
     Refused { kind: GrantRefusal, reason: String },
 }

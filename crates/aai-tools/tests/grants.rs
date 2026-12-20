@@ -424,3 +424,37 @@ async fn builtin_tools_map_to_grant_actions() {
         assert_eq!(GrantAction::for_tool(d), action, "{id}");
     }
 }
+
+/// Always wants a person, like an owner's "ask me first" rule.
+struct AskFirst;
+
+#[async_trait]
+impl GrantCheck for AskFirst {
+    async fn check(&self, _call: &GrantCall) -> Result<GrantAnswer, String> {
+        Ok(GrantAnswer::MustAsk {
+            reason: "asked first".into(),
+        })
+    }
+
+    fn hard_refusal(&self, _call: &GrantCall) -> Option<String> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn must_ask_holds_a_call_the_policy_would_run() {
+    let s = setup(RiskLevel::Low, Effect::Write).await;
+    let args = json!({"msg": "x"});
+    let plain = s.ctx(ApprovalPolicy::AskForHighRisk);
+    let ran =
+        s.f.registry
+            .invoke(&plain, "test.grant_probe", args.clone())
+            .await;
+    assert_eq!(ran.status, ToolStatus::Success, "{:?}", ran.error);
+
+    let asking = plain.with_grants(Arc::new(AskFirst));
+    let held = s.f.registry.invoke(&asking, "test.grant_probe", args).await;
+    assert_eq!(held.status, ToolStatus::ApprovalPending);
+    assert_eq!(held.data["grant_note"], "asked first");
+    assert_eq!(s.runs.load(Ordering::SeqCst), 1);
+}

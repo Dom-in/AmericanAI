@@ -85,6 +85,46 @@ When an employee hands in a task that has acceptance criteria, it stops on
    - **Send back**: write **What needs to change**. Keep **Start work again
      straight away** on to have the employee work on it again immediately.
 
+## Own this result
+
+**Work > Results** gives one employee a result to reach instead of a list of
+tasks. You write the result, how you will know it is done, the deadline and the
+spending limit. Saving starts nothing: work and spending begin when you choose
+**Start**.
+
+- **Done** means every line of proof has passing evidence. The card shows how
+  many are proven out of the total.
+- **Spending limit** covers the job's task and all its subtasks. Each step is
+  checked before the model is called, and work stops when the next step could
+  pass the limit. Nothing is set aside for steps already under way, so every
+  employee working on the job at that moment can add the cost of one call over
+  the limit. Leave a small margin when the amount matters. The company's own
+  budget applies as well. Follow-up work an employee only suggests is not part
+  of the job.
+- **Not counted in the limit:** models without a known price (refused unless the
+  owner allows them in Budgets; then they count as nothing, so the limit does
+  not hold them), failed calls a provider still charges for, and paid web
+  search.
+- **Ask me first** holds the kinds of action you tick until you answer on
+  **Reviews**, even when the company's policy would allow them. A job never gives
+  an employee a new permission. What each kind covers:
+  - "goes online" covers web search, reading web pages, connected apps on the
+    internet, and everything under "sends or publishes something";
+  - "sends or publishes something" covers pushing code, opening a pull request,
+    and tools whose name says send, post, publish, release or deploy;
+  - "runs programs" covers every command, also one that installs, deletes or
+    publishes something, and connected apps that run on this PC. Tick it to be
+    asked about those. The usual approval rules apply either way;
+  - a connected app's tool whose name says delete or install counts as that kind
+    only;
+  - the company's own records (results, notes, messages between employees and
+    plans) never ask.
+- **Check-ins** are read from the records and call no model. A passed deadline
+  is reported; it does not stop the work.
+- Only the owner can raise the limit or take something off "ask me first".
+- An employee who works through a vendor's own app cannot own a result, because
+  that app's cost cannot be held to a limit.
+
 ## Lessons
 
 Employees learn from your reviews. When you send work back with feedback, or

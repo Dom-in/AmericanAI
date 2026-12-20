@@ -115,6 +115,13 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+outcome_jobs
+outcome_job_create
+outcome_job_start
+outcome_job_pause
+outcome_job_resume
+outcome_job_stop
+outcome_job_limits
 employee_memory
 employee_memory_update
 employee_memory_delete

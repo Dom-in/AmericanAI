@@ -37,6 +37,7 @@ pub mod local_detect;
 pub mod merged_done;
 pub mod model_probe;
 pub mod models;
+pub mod outcomes;
 mod planner_adapters;
 pub mod planning;
 pub mod preferences;
@@ -523,6 +524,12 @@ impl AppCore {
             &project_setup,
             Arc::new(grant_check::PolicyGrants::new(grant_policy.clone())),
         ));
+        // What the owner put under "ask me first" in a job is held before any
+        // grant is asked; it can only add a question (see `outcomes`).
+        let grant_check: Arc<dyn aai_tools::GrantCheck> = Arc::new(outcomes::JobGrants {
+            inner: grant_check,
+            store: outcomes::OutcomeStore::new(db.pool().clone()),
+        });
         // Kept in the database (and audited) so a run waiting for a person's
         // approval keeps its limit across a restart; loaded before any run
         // can continue, narrowed to the grants in force now.
@@ -578,6 +585,12 @@ impl AppCore {
             gateway.clone(),
             &db,
         )
+        // A job's own spending limit, in front of the company's caps.
+        .with_call_limit(Arc::new(outcomes::JobLimits {
+            store: outcomes::OutcomeStore::new(db.pool().clone()),
+            budget: budget.clone(),
+            notifications: notifications.clone(),
+        }))
         .with_events(bus.clone());
         let engine = Engine::new(
             &db,

@@ -22,6 +22,8 @@ pub(super) enum GrantStep {
     /// No grant applies: the approval policy decides. Carries the grant
     /// check's reason, shown on the approval card.
     Policy { note: Option<String> },
+    /// Hold for a person whatever the approval policy allows.
+    Hold { note: String },
 }
 
 /// The question for the grant check, built from the vetted call and the
@@ -79,6 +81,7 @@ impl ToolRegistry {
             }
             Ok(GrantAnswer::Allowed { grant_id }) => GrantStep::Run { grant_id },
             Ok(GrantAnswer::NeedsHuman { reason }) => GrantStep::Policy { note: Some(reason) },
+            Ok(GrantAnswer::MustAsk { reason }) => GrantStep::Hold { note: reason },
             Ok(GrantAnswer::Refused { kind, reason }) => {
                 GrantStep::Refuse(ToolError::PolicyDenied(refusal_text(kind, &reason)))
             }
