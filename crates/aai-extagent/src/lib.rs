@@ -60,7 +60,8 @@ pub use launch::{
     ExitKind, LaunchOutcome, LaunchPlan, LineWatch, StdinSource, launch, launch_watched,
 };
 pub use parse::{
-    AgentEvent, LimitNotice, Usage, UsageWindow, fence_for_model, parse_output, usage_windows,
+    AgentEvent, LimitNotice, ModelTokens, Usage, UsageWindow, fence_for_model, parse_output,
+    usage_windows,
 };
 pub use paths::{PRIVATE_DIR, PromptFile, Worktree, locate_cli, resolve_executable};
 pub use policy::{
