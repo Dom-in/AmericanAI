@@ -5,7 +5,7 @@ export default {
   ways: "Wybierz sposób połączenia",
   waysMore: "Połącz kolejne",
   localTitle: "AI na tym komputerze",
-  localBody: "Użyj Ollama, LM Studio lub innego programu, który uruchamia AI na tym komputerze. Bez klucza i bez rachunku od dostawcy.",
+  localBody: "Użyj Ollama, LM Studio lub innego programu, który uruchamia AI na tym komputerze. Bez klucza i bez rachunku od usługi AI.",
   localAction: "Poszukaj",
   keyTitle: "Klucz z usługi AI",
   keyBody: "Wklej klucz API z OpenAI, Anthropic, Google lub innej usługi. Większość usług pobiera opłaty za użycie.",

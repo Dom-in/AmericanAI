@@ -10,7 +10,7 @@ export default {
   noModelYet: "nie wybrano jeszcze modelu",
   noEstimate: "bez modelu nie ma szacunku",
   basisPast: {"one": "Ile zużyło {count} zakończone podobne zadanie: {input} tokenów promptu, {output} tokenów wyjścia, {calls} wywołań modelu.", "few": "Ile zużyły {count} zakończone podobne zadania: {input} tokenów promptu, {output} tokenów wyjścia, {calls} wywołań modelu.", "many": "Ile zużyło {count} zakończonych podobnych zadań: {input} tokenów promptu, {output} tokenów wyjścia, {calls} wywołań modelu.", "other": "Ile zużyło {count} zakończonego podobnego zadania: {input} tokenów promptu, {output} tokenów wyjścia, {calls} wywołań modelu."},
-  basisOneCall: "Nie ma jeszcze zakończonego podobnego zadania, więc jedno wywołanie modelu: około {input} tokenów promptu (oszacowane z treści zadania) i do {output} tokenów wyjścia. Przebieg zwykle wykonuje więcej wywołań.",
+  basisOneCall: "Nie ma jeszcze zakończonego podobnego zadania, więc jedno wywołanie modelu: około {input} tokenów promptu (oszacowane z treści zadania) i do {output} tokenów wyjścia. Praca nad zadaniem zwykle wymaga więcej wywołań.",
   cacheNote: "Tokeny promptu z pamięci podręcznej są liczone po pełnej cenie wejścia, więc praca z pamięcią podręczną może kosztować mniej.",
   nothingYet: "jeszcze nic",
   atLeast: "co najmniej {amount}",

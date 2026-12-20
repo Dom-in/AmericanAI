@@ -26,7 +26,7 @@ export default {
   planNote: "Wird über {app} genutzt, mit den Limits deines Tarifs.",
   accountNote: "Wird über {app} genutzt, mit den Limits deines Kontos.",
   keyNote: "{app} ist mit einem API-Schlüssel eingerichtet: Abrechnung nach Nutzung, nicht über einen Tarif.",
-  otherNote: "{app} ist mit einem anderen Anbieter eingerichtet, der die Nutzung abrechnet.",
+  otherNote: "{app} ist mit einem anderen KI-Dienst eingerichtet, der die Nutzung abrechnet.",
   endsAt: "Melde dich bis {date} erneut an.",
   signOut: "Abmelden",
   signOutTitle: "Von {app} abmelden?",

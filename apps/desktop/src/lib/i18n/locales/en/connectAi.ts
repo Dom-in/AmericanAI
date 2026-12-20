@@ -5,7 +5,7 @@ export default {
   ways: "Choose how to connect",
   waysMore: "Connect another",
   localTitle: "An AI on this PC",
-  localBody: "Use Ollama, LM Studio or another program that runs AI on this computer. No key, and no provider bill.",
+  localBody: "Use Ollama, LM Studio or another program that runs AI on this computer. No key, and no bill from an AI service.",
   localAction: "Look for one",
   keyTitle: "A key from an AI service",
   keyBody: "Paste an API key from OpenAI, Anthropic, Google or another service. Most services charge for what you use.",

@@ -105,7 +105,7 @@ describe("WizardBody", () => {
     const reasonId = disabled.match(/(\S+-reason)"/)?.[1];
     expect(reasonId).toBeTruthy();
     expect(html).toMatch(new RegExp(`id="${reasonId}"><span class="cw-option-reason-label">Not available: </span>`));
-    expect(html).toContain("<dt>API key</dt><dd>Uses an API key; the provider bills the key&#x27;s account.</dd>");
+    expect(html).toContain("<dt>API key</dt><dd>Uses an API key; the AI service charges for each use.</dd>");
     expect(html).not.toMatch(/class="cw-kind"[^>]*title=/);
   });
 
@@ -129,7 +129,7 @@ describe("WizardBody", () => {
 
   it("step 3: embeds the fallback chain editor for the boss", () => {
     const html = render({ initialDraft: filledDraft(), initialStep: 2 });
-    expect(html).toContain("Boss&#x27;s fallback agents");
+    expect(html).toContain("Who steps in for the boss");
     expect(html).toContain("Every change is kept for this company as you make it");
     // The shared editor loads through the boss adapter; its first frame is a loading state.
     expect(html).toContain('aria-label="Loading"');
@@ -137,7 +137,7 @@ describe("WizardBody", () => {
 
   it("step 4: three choices with explanations and the rules", () => {
     const html = render({ initialDraft: filledDraft(), initialStep: 3 });
-    expect(html).toContain("Boss sets up models and fallbacks");
+    expect(html).toContain("Boss chooses models and backups");
     expect(html).toContain("Ask me");
     expect(html).toContain("Automatically, within the rules");
     expect(html).toContain("I&#x27;ll do it myself");
@@ -149,7 +149,7 @@ describe("WizardBody", () => {
   it("step 5: summary and an enabled Create button", () => {
     const html = render({ initialDraft: filledDraft(), initialStep: 4 });
     expect(html).toContain("Big Model, Anthropic");
-    expect(html).toContain("No fallback agents");
+    expect(html).toContain("No backup agents");
     expect(html).toContain("Blank company");
     expect(buttonTag(html, "Create company")).not.toContain("disabled");
     expect(html).toContain('aria-label="Change boss"');

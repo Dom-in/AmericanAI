@@ -47,4 +47,6 @@ export default {
   back: "Back",
   save: "Save and choose its AI",
   saveFailed: "The job was not saved",
+  kept: "The job \"{title}\" was kept",
+  keptWhere: "Nobody was hired. To hire for it later, choose \"{describe}\", then \"{pick}\".",
 };

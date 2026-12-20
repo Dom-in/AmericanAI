@@ -209,8 +209,8 @@ describe("create request and summary", () => {
     expect(byLabel["Start from"]?.detail).toMatch(/plus 8 people/);
     expect(byLabel["Boss"]?.value).toBe("Big Model, Anthropic");
     expect(byLabel["Boss"]?.detail).toBe("Signed in: Signed in as owner. Frontier tier.");
-    expect(byLabel["Fallback agents"]?.value).toBe("1 fallback agent");
-    expect(byLabel["Fallback agents"]?.detail).toBe("Try Big Model (Signed in as owner), then try Pro Model (Work key), then ask me.");
-    expect(byLabel["Boss sets up models and fallbacks"]?.value).toBe("Ask me");
+    expect(byLabel["Backup agents"]?.value).toBe("1 backup agent");
+    expect(byLabel["Backup agents"]?.detail).toBe("Try Big Model (Signed in as owner), then try Pro Model (Work key), then ask me.");
+    expect(byLabel["Boss chooses models and backups"]?.value).toBe("Ask me");
   });
 });

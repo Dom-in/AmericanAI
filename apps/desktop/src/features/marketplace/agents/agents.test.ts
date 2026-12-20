@@ -136,7 +136,7 @@ describe("Agents tab helpers", () => {
   });
 
   it("says plainly when no model is connected or none fits", () => {
-    const m = (eligible: boolean): EligibleModel => ({ provider: "mock", model_id: "m", account_id: "a", display_name: "Mock", source_label: "Mock, demo", tier: "strong", vision: false, local: false, eligible, reason: eligible ? null : "too weak" });
+    const m = (eligible: boolean): EligibleModel => ({ provider: "mock", model_id: "m", account_id: "a", display_name: "Mock", source_label: "Mock, demo", tier: "strong", vision: false, local: false, eligible, unrated_choice: false, reason: eligible ? null : "too weak" });
     expect(modelFitSummary([]).state).toBe("none_connected");
     expect(modelFitSummary([m(false)])).toEqual({ state: "none_fits", total: 1 });
     const fits = modelFitSummary([m(true), m(false)]);
