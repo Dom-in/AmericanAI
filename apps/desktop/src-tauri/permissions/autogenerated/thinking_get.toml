@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-thinking-get"
+description = "Enables the thinking_get command without any pre-configured scope."
+commands.allow = ["thinking_get"]
+
+[[permission]]
+identifier = "deny-thinking-get"
+description = "Denies the thinking_get command without any pre-configured scope."
+commands.deny = ["thinking_get"]
