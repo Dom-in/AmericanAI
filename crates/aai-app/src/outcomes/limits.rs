@@ -269,7 +269,7 @@ mod tests {
         for id in OWN_RECORDS
             .iter()
             .chain(&ASKED)
-            .filter(|id| !optional.contains(id))
+            .filter(|id| !optional.contains(*id))
         {
             assert!(tools.iter().any(|d| d.id == *id), "no tool is called {id}");
         }
