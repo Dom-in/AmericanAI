@@ -1,6 +1,8 @@
 //! Test fixture: a tiny stand-in for a vendor coding-agent CLI. Behaviour is
 //! chosen by the first argument. Only std, so it builds fast.
 
+mod chat;
+
 use std::io::{Read, Write};
 use std::time::Duration;
 
@@ -9,6 +11,9 @@ fn main() {
     let mode = args.first().map(String::as_str).unwrap_or("");
     match mode {
         "--version" => println!("fake-cli 1.2.3 (test)"),
+        // Claude Code's print mode, as a chat answer uses it.
+        "-p" => chat::answer(&args),
+        "auth" => chat::auth_status(),
         // Reads the prompt file, edits a file in cwd, prints Claude stream-json.
         "claude" => {
             let prompt = std::fs::read_to_string(&args[1]).expect("prompt file");

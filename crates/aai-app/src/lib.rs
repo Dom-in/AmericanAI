@@ -14,6 +14,7 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod checkup;
+pub mod cli_chat;
 mod company_scope;
 mod company_writes;
 mod context_shaping;
@@ -163,6 +164,8 @@ pub struct AppCore {
     /// Messages between the owner and employees (the same service the
     /// employees' `message.*` tools post through; see `team_chat`).
     pub comms: CommsService,
+    /// Whose messages are being taken up right now (see `team_chat`).
+    pub(crate) chat: team_chat::ChatState,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
     /// checked here before they are applied. Its session authority is taken
     /// once by the desktop command layer; nothing that runs for an AI
@@ -558,6 +561,9 @@ impl AppCore {
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
+        // A reply in the chat also gets the conversation it belongs to.
+        let chat_context =
+            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), run_tools);
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
@@ -595,7 +601,7 @@ impl AppCore {
                                 .with_network_scopes(network_scopes.clone())
                                 .wrapping(Arc::new(
                                     LearningPreparer::new(learning.clone(), engine.store().clone())
-                                        .wrapping(run_tools),
+                                        .wrapping(Arc::new(chat_context)),
                                 )),
                             )),
                         )),
@@ -708,6 +714,7 @@ impl AppCore {
             tools,
             notifications,
             comms,
+            chat: Default::default(),
             security,
             planner,
             integrity: Arc::default(),
@@ -833,6 +840,7 @@ impl AppCore {
             if halted > 0 {
                 tracing::warn!(halted, "emergency stop halted running chat turns");
             }
+            self.chat_hold_everything().await;
         }
         let (kind, msg) = if stop {
             (

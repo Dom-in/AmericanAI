@@ -84,7 +84,7 @@ impl Dispatcher {
             briefed.objective.push_str("\n\n");
             briefed
                 .objective
-                .push_str(&aai_runtime::owner_note_text(&n.body));
+                .push_str(&aai_runtime::owner_note_text(&n.body, n.sender.as_deref()));
         }
         let outcome = match x.work(&task, &briefed, agent).await {
             Ok(o) => o,
