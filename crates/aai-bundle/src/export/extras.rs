@@ -151,7 +151,8 @@ fn mcp_def(
                 .map(|(h, value)| named_fill(ctx, &key, &name, "header", h, value))
                 .collect();
             let bearer_token = match &c.auth {
-                HttpAuth::None => None,
+                // A sign-in belongs to this computer: the importer signs in there.
+                HttpAuth::None | HttpAuth::OAuth => None,
                 HttpAuth::Bearer { .. } => Some(ctx.placeholders.add(
                     &key,
                     PlaceholderKind::SecretReference,

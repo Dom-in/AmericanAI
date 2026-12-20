@@ -1,7 +1,7 @@
 export default {
   title: "Skydd mot destruktiva kommandon",
   alwaysOn: "Alltid på",
-  body: "De här kommandona väntar alltid på ditt engångsgodkännande, oavsett godkännandepolicy. Stående behörigheter och körningsbehörigheter gäller aldrig för dem, och skyddet kan inte stängas av.",
+  body: "De här kommandona väntar alltid på ditt engångsgodkännande, vad du än har tillåtit i övrigt. ”Tillåt alltid” gäller aldrig dem, och skyddet kan inte stängas av.",
   loadFailed: "Det gick inte att läsa in skyddet",
   coversTitle: "Vad det alltid frågar om",
   "kind.recursive_delete": "Tar bort en mapp och allt i den",

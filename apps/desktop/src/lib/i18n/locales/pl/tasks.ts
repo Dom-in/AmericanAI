@@ -49,7 +49,7 @@ export default {
   moveEllipsis: "Przenieś…",
   stopWorkTitle: "Zatrzymać trwającą pracę?",
   stopAndMove: "Zatrzymaj i przenieś do: {column}",
-  stopWorkBody: "{name} pracuje teraz nad „{title}”. Przeniesienie do {column} zatrzyma ten przebieg przy następnym kroku. Dotychczasowa praca zostanie zachowana.",
+  stopWorkBody: "{name} pracuje teraz nad „{title}”. Przeniesienie do {column} zatrzyma tę pracę przy następnym kroku. To, co już zrobiono, zostanie zachowane.",
   nTasks: {"one": "{count} zadanie", "few": "{count} zadania", "many": "{count} zadań", "other": "{count} zadania"},
   updated: "Zaktualizowano zadanie",
   created: "Utworzono zadanie",

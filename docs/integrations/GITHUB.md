@@ -65,9 +65,9 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   other services cannot be read. GitHub Actions is read through its workflow
   runs and jobs instead, and commit statuses through the combined status. The
   CI watch then says "some checks not read", never "passing". Automatic merging
-  asks for a passed result it could read and for GitHub's own merge state
-  `clean` (documented for GraphQL as "Mergeable and passing commit status");
-  without the right for commit statuses or Actions it merges nothing.
+  needs every result to be readable: if any is not, it merges nothing, names
+  what it could not read and leaves the merge to a person on GitHub. GitHub's
+  own merge state (`clean`) does not stand in for unread results.
 - The rights are tried once after connecting or replacing a token, and on
   "Check again". The result is kept with its date (`git_accounts.access_json`).
 - Browser sign-in (device flow) is not built. The owner would have to register

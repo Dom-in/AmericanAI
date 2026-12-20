@@ -39,9 +39,6 @@ pub struct MergeReadiness {
     /// Approvals that count (latest review per reviewer, on the current head).
     pub approvals: u32,
     pub approvals_needed: u32,
-    /// What this decision could not see, for the person reading it.
-    #[serde(default)]
-    pub not_covered: Vec<String>,
 }
 
 /// Approving reviewers and reviewers requesting changes, from each reviewer's
@@ -144,31 +141,23 @@ pub fn merge_readiness(i: &MergeInputs<'_>) -> MergeReadiness {
     for c in i.checks.pending() {
         b.push(format!("check '{}' is still running", c.name));
     }
-    // Results that could not be read are never taken for passed.
-    let mut not_covered = Vec::new();
+    // Unknown is not passed. GitHub's own merge state ("clean") is checked
+    // above too, but never stands in for a result that was not read.
     for unread in &i.checks.unread {
-        match unread {
-            UnreadChecks::Statuses => b.push(
-                "some checks could not be read: the GitHub token needs the right 'Commit statuses: read'".into(),
-            ),
-            UnreadChecks::CheckRuns => b.push(
-                "some checks could not be read: the GitHub token needs the right 'Actions: read'".into(),
-            ),
-            // No fine-grained token can read these. GitHub counts them in its
-            // own merge state ("clean": mergeable and passing commit status),
-            // so that verdict is required, plus a passed result seen here.
-            UnreadChecks::OtherApps => {
-                if !matches!(pr.mergeable_state.as_deref(), Some("clean" | "has_hooks")) {
-                    b.push("some checks could not be read, and GitHub does not report that all of them passed".into());
-                }
-                if !i.checks.checks.iter().any(|c| c.state == CheckState::Success) {
-                    b.push("some checks could not be read, and none of the others passed".into());
-                }
-                not_covered.push(
-                    "check runs of other services than GitHub Actions could not be read with this token; only GitHub's own merge state covers them".into(),
-                );
+        let what = match unread {
+            UnreadChecks::Statuses => {
+                "commit statuses (the GitHub token lacks the right 'Commit statuses: read')"
             }
-        }
+            UnreadChecks::OtherApps => {
+                "check runs of other services than GitHub Actions (fine-grained GitHub tokens cannot read them)"
+            }
+            UnreadChecks::CheckRuns => {
+                "check runs, including GitHub Actions (the GitHub token lacks the right 'Actions: read')"
+            }
+        };
+        b.push(format!(
+            "some check results could not be read: {what}; a person has to merge this pull request on GitHub"
+        ));
     }
     let mut required: Vec<&str> = policy.required_checks.iter().map(String::as_str).collect();
     for c in &protection.required_checks {
@@ -233,7 +222,6 @@ pub fn merge_readiness(i: &MergeInputs<'_>) -> MergeReadiness {
         blockers: b,
         approvals,
         approvals_needed: needed,
-        not_covered,
     }
 }
 
@@ -429,33 +417,22 @@ mod tests {
         blocked(&c, "tests are required");
     }
 
+    /// Everything else is fine, GitHub's own state included; still no merge.
     #[test]
-    fn unread_checks_never_count_as_passed() {
-        for unread in [UnreadChecks::Statuses, UnreadChecks::CheckRuns] {
+    fn unread_checks_always_leave_the_merge_to_a_person() {
+        for (unread, named) in [
+            (UnreadChecks::Statuses, "commit statuses"),
+            (UnreadChecks::OtherApps, "other services"),
+            (UnreadChecks::CheckRuns, "Actions: read"),
+        ] {
             let mut c = Case::good();
+            assert_eq!(c.pr.mergeable_state.as_deref(), Some("clean"));
             c.unread = vec![unread];
-            blocked(&c, "some checks could not be read");
+            blocked(&c, named);
+            let r = c.eval();
+            assert_eq!(r.blockers.len(), 1, "{r:?}");
+            assert!(r.blockers[0].contains("a person has to merge"));
         }
-        // Other services' check runs: only with GitHub's own verdict...
-        let mut c = Case::good();
-        c.unread = vec![UnreadChecks::OtherApps];
-        let r = c.eval();
-        assert!(r.ready && r.not_covered.len() == 1, "{r:?}");
-        for state in [None, Some("unstable".to_string())] {
-            c.pr.mergeable_state = state;
-            blocked(&c, "GitHub does not report that all of them passed");
-        }
-        // ...and a passed result that was read.
-        let mut c = Case::good();
-        c.unread = vec![UnreadChecks::OtherApps];
-        c.policy.required_checks.clear();
-        c.checks = vec![check("docs", CheckState::Neutral)];
-        blocked(&c, "none of the others passed");
-        // A required check that is not among the read ones blocks as before.
-        let mut c = Case::good();
-        c.unread = vec![UnreadChecks::OtherApps];
-        c.protection.required_checks = vec!["other/scan".into()];
-        blocked(&c, "required check 'other/scan' has not been reported");
     }
 
     #[test]

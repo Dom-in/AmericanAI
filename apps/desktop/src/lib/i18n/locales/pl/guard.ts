@@ -1,7 +1,7 @@
 export default {
   title: "Ochrona przed niszczącymi poleceniami",
   alwaysOn: "Zawsze włączona",
-  body: "Te polecenia zawsze czekają na Twoją jednorazową zgodę, przy każdej zasadzie zatwierdzania. Stałe uprawnienia i uprawnienia na przebieg nigdy ich nie obejmują, a ochrony nie da się wyłączyć.",
+  body: "Te polecenia zawsze czekają na twoją jednorazową zgodę, niezależnie od tego, na co jeszcze zezwolisz. „Zawsze zezwalaj” nigdy ich nie obejmuje, a tej ochrony nie da się wyłączyć.",
   loadFailed: "Nie udało się wczytać ochrony",
   coversTitle: "O co zawsze pyta",
   "kind.recursive_delete": "Usuwa folder z całą zawartością",

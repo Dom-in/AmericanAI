@@ -940,10 +940,10 @@ async fn auto_merge_never_merges_failing_unreviewed_or_unconfigured_work() {
     ));
 }
 
-/// A fine-grained token in a private repository: GitHub Actions and commit
-/// statuses are read, other services' check runs are not.
+/// A fine-grained token in a private repository: everything that can be read
+/// passed and GitHub says "clean", but some results could not be read.
 #[tokio::test]
-async fn auto_merge_with_unreadable_check_runs_needs_githubs_own_verdict() {
+async fn auto_merge_never_merges_with_unread_check_results() {
     let (f, repo, sha) = pr_fixture(PrMode::AutoMerge, merge_policy()).await;
     let path = |end: &str| {
         format!(
@@ -951,34 +951,24 @@ async fn auto_merge_with_unreadable_check_runs_needs_githubs_own_verdict() {
             repo.owner, repo.name
         )
     };
-    let job = |conclusion: &str| {
-        vec![json!({"name": "ci/test", "status": "completed", "conclusion": conclusion})]
-    };
     {
         let mut s = f.fake.lock();
         s.lacks = vec![path("check-runs")];
-        s.statuses.clear();
         s.runs = Some(vec![
             json!({"id": 1, "name": "CI", "head_sha": sha, "status": "completed", "conclusion": "success"}),
         ]);
-        s.jobs = job("failure");
-        s.pulls[0]["mergeable_state"] = json!("unstable");
+        s.jobs = vec![json!({"name": "build", "status": "completed", "conclusion": "success"})];
+        s.pulls[0]["mergeable_state"] = json!("clean");
     }
-    assert_not_merged(&f, &repo, None, "check 'ci/test' failed").await;
-    // Another service failed; only GitHub's verdict tells.
-    f.fake.lock().jobs = job("success");
-    assert_not_merged(&f, &repo, None, "some checks could not be read").await;
-    f.fake.lock().pulls[0]["mergeable_state"] = json!("clean");
-    // Without the right to read commit statuses nothing is merged.
-    f.fake.lock().lacks.push(path("status"));
+    assert_not_merged(&f, &repo, None, "check runs of other services").await;
+    f.fake.lock().lacks = vec![path("status")];
     assert_not_merged(&f, &repo, None, "Commit statuses: read").await;
-    f.fake.lock().lacks.pop();
-    let AutoMergeOutcome::Merged { readiness, .. } =
-        f.service.try_auto_merge(&repo, 5, None).await.unwrap()
-    else {
-        panic!("expected a merge")
-    };
-    assert_eq!(readiness.not_covered.len(), 1);
+    // With every result readable the same pull request merges.
+    f.fake.lock().lacks.clear();
+    assert!(matches!(
+        f.service.try_auto_merge(&repo, 5, None).await.unwrap(),
+        AutoMergeOutcome::Merged { .. }
+    ));
 }
 
 #[tokio::test]

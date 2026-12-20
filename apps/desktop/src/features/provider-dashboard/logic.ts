@@ -33,14 +33,14 @@ export type Tone = "neutral" | "ok" | "warn" | "danger" | "accent";
 // ---- Grouping and search ------------------------------------------------------------
 
 export const GROUP_LABEL: Record<ProviderGroup, string> = {
-  cloud: "Cloud providers",
+  cloud: "Online AI services",
   aggregator: "Aggregators",
   local: "Local",
 };
 localizeFields(GROUP_LABEL, "providerDashboard.group", ["cloud", "aggregator", "local"]);
 
 export const GROUP_HINT: Record<ProviderGroup, string> = {
-  cloud: "The model maker's own API. Billed by the provider.",
+  cloud: "Straight from the company that makes the model. That company charges you.",
   aggregator: "One key for many model makers. Billed by the aggregator.",
   local: "Runs on this computer or your own server. No per-token charge.",
 };
@@ -211,7 +211,7 @@ export const LOGIN_STATE_LABEL: Record<VendorLoginState, string> = {
   signed_in: "Signed in",
   not_signed_in: "Not signed in",
   app_not_installed: "App not installed",
-  not_allowed: "Not allowed by the vendor's terms",
+  not_allowed: "Not allowed by the company's terms",
   key_set: "Key saved",
   key_not_set: "No key saved",
   unknown: "Sign-in state unknown",
@@ -300,7 +300,7 @@ export function describeBillingClaim(claim: BillingClaim): string {
   return t(claim.may_end ? "providerDashboard.claimMayEnd" : "providerDashboard.claim", { label: BILLING_LABEL[claim.kind], text });
 }
 
-export const BILLING_NOT_DOCUMENTED = "Not documented. Check the provider's pricing page.";
+export const BILLING_NOT_DOCUMENTED = "We have no information. Check the AI service's price page.";
 
 // ---- Connection test ---------------------------------------------------------------
 
@@ -317,7 +317,7 @@ export function testCostNote(billing: TestBilling, connection: ConnectionKind = 
 
 // ---- Credits and limits -------------------------------------------------------------
 
-export const BALANCE_NOT_AVAILABLE = "Not available from this provider";
+export const BALANCE_NOT_AVAILABLE = "This AI service does not show it";
 export const RATE_LIMITS_NOT_PUBLISHED = "Not published";
 
 /** Remaining credits, or the plain "not available" line. Never estimated. */

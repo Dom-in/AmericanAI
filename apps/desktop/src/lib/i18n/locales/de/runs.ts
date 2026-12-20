@@ -41,7 +41,7 @@ export default {
   switched: {"one": "{count}-mal gewechselt", "other": "{count}-mal gewechselt"},
   steps: "Schritte",
   tokens: "Tokens",
-  tokensValue: "{input} ein · {output} aus, laut Anbieter",
+  tokensValue: "{input} ein · {output} aus, laut KI-Dienst",
   finished: "Beendet",
   notFinished: "Nicht beendet",
   objective: "Ziel",

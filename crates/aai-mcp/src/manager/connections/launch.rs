@@ -1,6 +1,7 @@
 //! Launch checks and opening a transport for a server.
 
 use super::*;
+use crate::oauth::ServerTokens;
 
 impl Inner {
     pub(crate) fn slot(&self, id: McpServerId) -> Arc<Slot> {
@@ -112,15 +113,23 @@ impl Inner {
                         .ok_or_else(|| McpError::SecretMissing(token.to_string()))?;
                     headers.push(("Authorization".to_string(), format!("Bearer {value}")));
                 }
-                Ok((
-                    Arc::new(HttpTransport::new(
-                        &config.url,
-                        headers,
-                        self.config.transport_limits,
-                        self.config.connect_timeout,
-                    )?),
-                    true,
-                ))
+                let transport = HttpTransport::new(
+                    &config.url,
+                    headers,
+                    self.config.transport_limits,
+                    self.config.connect_timeout,
+                )?;
+                let transport = if config.auth == HttpAuth::OAuth {
+                    let sign_ins = self.sign_ins.get().ok_or(McpError::SignInNeeded)?;
+                    transport.with_bearer_source(Arc::new(ServerTokens {
+                        sign_ins: sign_ins.clone(),
+                        id: server.id,
+                        server_url: config.url.clone(),
+                    }))
+                } else {
+                    transport
+                };
+                Ok((Arc::new(transport), true))
             }
         }
     }

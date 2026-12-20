@@ -1,33 +1,26 @@
 /** AI Resources: wording and pure helpers for the resources screen and its fallback editor. */
 import type { Tone } from "@/components/ui";
+import { t, tr } from "@/lib/i18n";
 import type { AccessKind, AccountResource, FallbackEntry, LimitBar, PreviewStep } from "./api-resources";
 
-export const ACCESS_COPY: Record<AccessKind, { label: string; note: string }> = {
-  api_key: {
-    label: "API key",
-    note: "Pay-per-use API access: the provider bills every request to the plan behind this key. Not a subscription sign-in.",
-  },
-  subscription: {
-    label: "ChatGPT plan",
-    note: "Your own ChatGPT plan, connected with OpenAI's sign-in. Usage counts against that plan, not against an API key.",
-  },
-  open_endpoint: {
-    label: "Open endpoint",
-    note: "An endpoint used without a key. Whether it charges is up to whoever runs it.",
-  },
-  local_server: {
-    label: "Local server",
-    note: "Runs on this computer's own hardware; the provider records no per-request charge.",
-  },
-  demo: {
-    label: "Offline demo",
-    note: "The built-in demo provider. It answers with canned text and never contacts anyone.",
-  },
-};
+const ACCESS_KINDS: AccessKind[] = ["api_key", "subscription", "open_endpoint", "local_server", "demo"];
 
-export const LIMIT_SOURCE_LABEL: Record<LimitBar["source"], string> = {
-  configured_monthly_budget: "Monthly budget you set",
-};
+/** Read when shown, so the text follows the chosen language. */
+export const ACCESS_COPY = Object.fromEntries(
+  ACCESS_KINDS.map((kind) => [
+    kind,
+    {
+      get label() {
+        return tr(`resources.access.${kind}.label`, kind);
+      },
+      get note() {
+        return tr(`resources.access.${kind}.note`, "");
+      },
+    },
+  ]),
+) as Record<AccessKind, { readonly label: string; readonly note: string }>;
+
+export const limitSourceLabel = (source: LimitBar["source"]): string => tr(`resources.limitSource.${source}`, source);
 
 /** Remaining share of a limit, 0..1. */
 export function remainingShare(bar: Pick<LimitBar, "limit_usd" | "used_usd">): number {
@@ -84,21 +77,20 @@ export function addableEntries(accounts: readonly AccountResource[], order: read
 
 export function entryLabel(e: FallbackEntry, accounts: readonly AccountResource[]): string {
   const a = accounts.find((x) => x.account.id === e.account_id);
-  const name = a?.account.display_name ?? "A removed account";
-  return e.model_id ? `${name}: ${e.model_id}` : `${name}: any model`;
+  const name = a?.account.display_name ?? t("resources.removedAccount");
+  return e.model_id ? `${name}: ${e.model_id}` : t("resources.entryAny", { account: name });
 }
 
-/** The router's behaviour under an order, in words. */
+/** What the app does under an order, in words. */
 export function describeOrder(order: readonly FallbackEntry[], accounts: readonly AccountResource[]): string {
-  if (order.length === 0) {
-    return "No order is set: each request goes to the model the router ranks best for the task (capabilities, cost, health and measured results), skipping accounts that are cooling down, disabled or over their monthly budget.";
-  }
-  const first = entryLabel(order[0]!, accounts);
-  const rest = order.length > 1 ? ` If it cannot take the work (cooling down, over budget, missing a capability, or failing), the next entry is tried, down the list.` : "";
-  return `Employees without their own model policy start on ${first}.${rest} Models not listed are tried after the list, in the router's ranking. An employee's own fallback order replaces this one.`;
+  if (order.length === 0) return t("resources.orderNone");
+  const parts = [t("resources.orderFirst", { first: entryLabel(order[0]!, accounts) })];
+  if (order.length > 1) parts.push(t("resources.orderNext"));
+  parts.push(t("resources.orderRest"));
+  return parts.join(" ");
 }
 
-/** "1st choice", "added by the router" and so on, for a preview step. */
+/** Where a preview step came from: its place in the list, or chosen by the app. */
 export function stepNote(step: Pick<PreviewStep, "listed_position">): string {
-  return step.listed_position === null ? "not listed, ranked by the router" : `entry ${step.listed_position + 1} in the list`;
+  return step.listed_position === null ? t("resources.stepNotListed") : t("resources.stepListed", { n: step.listed_position + 1 });
 }

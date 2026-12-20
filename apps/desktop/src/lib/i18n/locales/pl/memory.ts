@@ -1,6 +1,6 @@
 export default {
   title: "Pamięć",
-  lede: "Co {name} zachowuje między zadaniami: lekcje z Twoich przeglądów, które trafiają do jego przebiegów, oraz notatki, które postanowił zapamiętać. Usunięcie kasuje je na zawsze.",
+  lede: "Co {name} zachowuje między zadaniami: lekcje z Twoich przeglądów, z których korzysta w pracy, oraz notatki, które postanowił zapamiętać. Usunięcie kasuje je na zawsze.",
   cut: "Pokazano {shown} najnowszych z {total}.",
   notesHeading: "Własne notatki",
   loadFailed: "Nie udało się wczytać pamięci",
@@ -44,7 +44,7 @@ export default {
   "kind.fact": "Fakt",
   "kind.lesson": "Lekcja",
   "source.task": "z zadania",
-  "source.run": "z przebiegu",
+  "source.run": "z pracy",
   "source.message": "z wiadomości",
   "source.document": "z dokumentu",
   "source.url": "ze strony internetowej",

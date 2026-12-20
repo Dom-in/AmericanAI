@@ -11,7 +11,7 @@ import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
 import { formatClock, formatDateTime, formatInt, formatRelative, formatTokens, formatUntil, formatUsd, humanize } from "@/lib/format";
 import { useResourcesOverview } from "@/lib/queries";
-import { ACCESS_COPY, LIMIT_SOURCE_LABEL, aheadOfPace, limitTone, remainingShare } from "@/lib/resources";
+import { ACCESS_COPY, aheadOfPace, limitSourceLabel, limitTone, remainingShare } from "@/lib/resources";
 import { rich } from "@/components/RichText";
 import { plural, t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -253,7 +253,7 @@ function LimitRow({ bar }: { bar: LimitBar }) {
   return (
     <div className="limit">
       <div className="limit-line">
-        <span>{LIMIT_SOURCE_LABEL[bar.source]}</span>
+        <span>{limitSourceLabel(bar.source)}</span>
         <span className="num">
           {t("resources.leftOf", { left: formatUsd(left), limit: formatUsd(bar.limit_usd) })}
         </span>

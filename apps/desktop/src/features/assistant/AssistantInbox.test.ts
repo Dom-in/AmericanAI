@@ -131,6 +131,6 @@ describe("AssistantInbox", () => {
 
   it("offers a staffing review only when there are companies", () => {
     expect(render(createElement(ReviewCompany, { companies: [] }))).toBe("");
-    expect(render(createElement(ReviewCompany, { companies: [{ id: COMPANY, name: "Acme" }] }))).toContain("Review staffing");
+    expect(render(createElement(ReviewCompany, { companies: [{ id: COMPANY, name: "Acme" }] }))).toContain("Check the team");
   });
 });
