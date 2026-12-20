@@ -45,7 +45,15 @@ pub async fn mcp_sign_in(
     };
     Ok(state
         .core
-        .mcp_sign_in(&actor, id, issuer, page_host, own_client, page, &open_in_browser)
+        .mcp_sign_in(
+            &actor,
+            id,
+            issuer,
+            page_host,
+            own_client,
+            page,
+            &open_in_browser,
+        )
         .await?)
 }
 
