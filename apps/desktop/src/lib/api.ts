@@ -1357,6 +1357,8 @@ export interface RunSummary {
   /** A worker in this process is driving the run right now. */
   executing: boolean;
   stop_requested: boolean;
+  /** The question to the owner the run waits for, if it asked one (`api-questions`). */
+  question_id?: string | null;
 }
 
 export interface TaskBrief {

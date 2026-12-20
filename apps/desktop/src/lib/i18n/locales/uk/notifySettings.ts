@@ -20,6 +20,7 @@ export default {
   "group.info": "Добрі новини",
   "kind.tool_approval": "Потрібне погодження",
   "kind.automation_approval": "Автоматизація чекає на вашу відповідь",
+  "kind.question": "Працівник має запитання",
   "kind.plan_decision": "План потребує рішення",
   "kind.review": "Робота готова до перегляду",
   "kind.assistant_proposal": "Пропозиція асистента",

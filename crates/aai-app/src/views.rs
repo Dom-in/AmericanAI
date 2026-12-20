@@ -49,6 +49,9 @@ pub struct RunSummary {
     /// A background worker is driving this run right now.
     pub executing: bool,
     pub stop_requested: bool,
+    /// The question to the owner the run waits for, if it asked one (its text
+    /// is in `status_reason`; see `questions`).
+    pub question_id: Option<String>,
 }
 
 /// A task as shown in lists outside its own company context.
@@ -244,6 +247,12 @@ fn summarize(
         finished_at: run.finished_at,
         executing: active.is_some(),
         stop_requested: active.is_some_and(|w| w.stop_requested),
+        question_id: run
+            .state
+            .awaiting_approval
+            .as_ref()
+            .and_then(|a| a.approval_id.strip_prefix(aai_workforce::QUESTION_PREFIX))
+            .map(str::to_string),
     }
 }
 

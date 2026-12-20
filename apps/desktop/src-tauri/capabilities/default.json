@@ -484,6 +484,8 @@
     "allow-run-rewinds",
     "allow-context-meter",
     "allow-context-compact",
+    "allow-questions-open",
+    "allow-question-answer",
     "allow-note-send",
     "allow-run-notes",
     "allow-task-notes",

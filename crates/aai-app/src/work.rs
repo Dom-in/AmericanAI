@@ -443,7 +443,7 @@ impl AppCore {
     /// Returns whether a worker now drives it, and why not when it does not.
     ///
     /// Boxed: it starts a worker, whose worker may call it again.
-    fn continue_if_decided<'a>(
+    pub(crate) fn continue_if_decided<'a>(
         &'a self,
         run: &'a Run,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = (bool, Option<String>)> + Send + 'a>>

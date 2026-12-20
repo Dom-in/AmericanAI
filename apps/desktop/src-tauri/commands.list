@@ -490,9 +490,12 @@ file_library_preview
 run_rewind_preview
 run_rewind
 run_rewinds
-# owner notes to a running employee
 context_meter
 context_compact
+# employees' questions to the owner
+questions_open
+question_answer
+# owner notes to a running employee
 note_send
 run_notes
 task_notes

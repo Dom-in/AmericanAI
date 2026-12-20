@@ -119,7 +119,7 @@ function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean
           )}
         </div>
         {needsYou(tile) && (
-          <Link to="/reviews" className="run-tile-needs" title={t("runWall.needsYouTitle")}>
+          <Link to={r.question_id ? "/questions" : "/reviews"} className="run-tile-needs" title={r.question_id ? t("questions.needTitle", { name: r.employee_name }) : t("runWall.needsYouTitle")}>
             <Badge tone="warn">{t("runWall.needsYou")}</Badge>
           </Link>
         )}

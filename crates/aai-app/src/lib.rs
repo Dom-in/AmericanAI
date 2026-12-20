@@ -39,6 +39,7 @@ mod planner_adapters;
 pub mod planning;
 pub mod preferences;
 pub mod projects;
+pub mod questions;
 pub mod quit;
 pub mod reports;
 pub mod resources;
@@ -481,6 +482,9 @@ impl AppCore {
         // their tools (below).
         let plan_first = aai_workforce::PlanFirst::new(db.pool().clone());
         plan_first.register(&mut registry)?;
+        // `owner.ask`: employees' questions to the owner (see `questions`).
+        let questions = aai_workforce::QuestionStore::new(db.pool().clone());
+        registry.register(aai_workforce::AskOwnerTool::new(questions.clone()))?;
         let tools = Arc::new(registry);
         let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
@@ -573,27 +577,31 @@ impl AppCore {
             // reads the owner's decision through `approval_resolution`.
             // Outside it, file leases: a write to a file another task is
             // working on is held or warned, never silently made (`overlap`).
-            Arc::new(overlap_tools::LeaseTools::new(
-                Arc::new(undo_hooks::UndoTools::new(
-                    run_tools.clone(),
-                    undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
-                    workspaces.clone(),
-                )),
-                undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
-                workspaces.clone(),
-                tools.clone(),
-                overlap_tools::LeaseContext {
-                    db: db.clone(),
-                    org: org.clone(),
-                    tasks: tasks.clone(),
-                    bus: bus.clone(),
-                    // Lookups only: which worktrees a task has, and their changes.
-                    worktrees: Some(aai_git::WorktreeManager::new(
-                        db.pool().clone(),
-                        git_cli.clone(),
+            // Outermost, a question to the owner makes its run wait for the answer.
+            Arc::new(aai_workforce::QuestionTools::new(
+                Arc::new(overlap_tools::LeaseTools::new(
+                    Arc::new(undo_hooks::UndoTools::new(
+                        run_tools.clone(),
+                        undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
                         workspaces.clone(),
                     )),
-                },
+                    undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
+                    workspaces.clone(),
+                    tools.clone(),
+                    overlap_tools::LeaseContext {
+                        db: db.clone(),
+                        org: org.clone(),
+                        tasks: tasks.clone(),
+                        bus: bus.clone(),
+                        // Lookups only: which worktrees a task has, and their changes.
+                        worktrees: Some(aai_git::WorktreeManager::new(
+                            db.pool().clone(),
+                            git_cli.clone(),
+                            workspaces.clone(),
+                        )),
+                    },
+                )),
+                questions,
             )),
             // Owner pauses park a run after its current step (see `safety::pauses`).
             pauses.control_after(work.control(emergency_stop.clone())),

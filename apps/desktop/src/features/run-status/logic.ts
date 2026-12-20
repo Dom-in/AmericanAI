@@ -20,12 +20,15 @@ export function toneOf(line: RunStatusLine): Tone {
   }
 }
 
-export const sentence = (line: RunStatusLine) => t(`runStatus.line.${line.reason}`, { name: line.employee_name, steps: line.steps });
+/** Held by a question to the owner: it needs an answer, not an approval. */
+const asksOwner = (line: RunStatusLine) => line.reason === "approval" && (line.approval_id?.startsWith("question:") ?? false);
+
+export const sentence = (line: RunStatusLine) => (asksOwner(line) ? t("questions.needTitle", { name: line.employee_name }) : t(`runStatus.line.${line.reason}`, { name: line.employee_name, steps: line.steps }));
 
 /** What to know or do next: what blocks the work first, then advice. */
 export function hints(line: RunStatusLine): string[] {
   const out: string[] = [];
-  if (line.blocked_by) out.push(t(`runStatus.block.${line.blocked_by}`, { name: line.employee_name }));
+  if (line.blocked_by && !(line.blocked_by === "approval" && asksOwner(line))) out.push(t(`runStatus.block.${line.blocked_by}`, { name: line.employee_name }));
   else if (line.keep_going && line.reason === "blocker") out.push(t("runStatus.hint.blocker"));
   if (line.retry_at) out.push(t("runStatus.hint.retryAt", { time: formatDateTime(line.retry_at) }));
   if (line.keep_going === "start_again") out.push(t("runStatus.hint.startAgain"));
@@ -49,7 +52,7 @@ export function nextLink(line: RunStatusLine): NextLink | null {
     reassigned: toTask,
     company_stopped: { to: "/employees", label: t("runStatus.link.team") },
     owner_pause: { to: `/employees/${line.employee_id}`, label: t("runStatus.link.employee", { name: line.employee_name }) },
-    approval: { to: "/reviews", label: t("runStatus.link.approval") },
+    approval: asksOwner(line) ? { to: "/questions", label: t("questions.answer") } : { to: "/reviews", label: t("runStatus.link.approval") },
     budget: { to: "/budgets", label: t("runStatus.link.budget") },
   };
   if (line.blocked_by) return byBlock[line.blocked_by] ?? null;
