@@ -213,6 +213,8 @@ export const useTasks = (filter: TaskFilter, enabled = true) => useQuery({ query
 export const useBoard = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskBoard(companyId ?? ""), queryFn: () => api.taskBoard(companyId as string), enabled: !!companyId });
 export const useTask = (id: string | null) => useQuery({ queryKey: queryKeys.taskDetail(id ?? ""), queryFn: () => api.taskGet(id as string), enabled: !!id });
+export const useWorkOverlaps = (companyId: string | null) =>
+  useQuery({ queryKey: queryKeys.taskOverlaps(companyId ?? ""), queryFn: () => api.workOverlaps(companyId as string), enabled: !!companyId });
 export const useAssignmentProposals = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskProposals(companyId ?? ""), queryFn: () => api.assignmentProposals(companyId as string, 10), enabled: !!companyId });
 

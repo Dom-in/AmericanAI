@@ -74,4 +74,8 @@ export default {
   bossProposalDeclined: "Ustawienie odrzucono",
   bossProposalDecideFailed: "Nie udało się zapisać decyzji",
   bossProposalsFailed: "Nie udało się wczytać proponowanych ustawień",
+  overlapLabel: "Zadania, które zmieniłyby te same pliki",
+  "overlap.serialize": "Ostrzegaj i uruchamiaj je po kolei",
+  "overlap.warn": "Ostrzegaj i uruchamiaj je jednocześnie",
+  overlapHint: "Zanim zadania ruszą równolegle, przewidywane są pliki, które każde zmieni. Podczas pracy drugi piszący do pliku jest wstrzymywany lub ostrzegany i nigdy nie usuwa plików innego zadania.",
 };

@@ -144,4 +144,6 @@ export default {
   waitForLabel: "Tâche que celle-ci doit attendre",
   addWaitFor: "Ajouter une tâche à attendre…",
   addDependency: "Ajouter une dépendance",
+  overlapHeld: "En attente : chevauchement",
+  overlapWarn: "Chevauchement",
 };

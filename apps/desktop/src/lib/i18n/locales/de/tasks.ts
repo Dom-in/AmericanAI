@@ -144,4 +144,6 @@ export default {
   waitForLabel: "Aufgabe, auf die diese warten soll",
   addWaitFor: "Aufgabe zum Warten hinzufügen…",
   addDependency: "Abhängigkeit hinzufügen",
+  overlapHeld: "Wartet: Überschneidung",
+  overlapWarn: "Überschneidung",
 };

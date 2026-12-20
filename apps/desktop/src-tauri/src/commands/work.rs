@@ -2,6 +2,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::overlap::OverlapNotice;
 use aai_app::{ActiveWork, Briefing, ResumeAttempt, RunDetail, RunSummary, WorkCounts};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use tauri::State;
@@ -30,6 +31,16 @@ pub async fn work_stop(state: State<'_, AppState>, run_id: RunId) -> ApiResult<(
 #[tauri::command]
 pub fn work_running(state: State<'_, AppState>) -> Vec<ActiveWork> {
     state.core.work_running()
+}
+
+/// Tasks of the company that overlap (or would) with other work on the same
+/// files, with the reason and what was done about it. For the task board.
+#[tauri::command]
+pub async fn work_overlaps(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<Vec<OverlapNotice>> {
+    Ok(state.core.work_overlaps(company_id).await?)
 }
 
 /// Counts for the status bar.

@@ -5,9 +5,9 @@ import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/work";
 import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, cx } from "@/components/ui";
-import { api, type BoardLane, type ColumnKey, type MoveOutcome, type Task } from "@/lib/api";
+import { api, type BoardLane, type ColumnKey, type MoveOutcome, type OverlapNotice, type Task } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
-import { useAgentRuns, useBoard, useOrgView } from "@/lib/queries";
+import { useAgentRuns, useBoard, useOrgView, useWorkOverlaps } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { TASK_STATUS, columnKeyId } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
@@ -62,11 +62,28 @@ function refusalOf(task: Task, outcome: Extract<MoveOutcome, { outcome: "refused
   return { title: tt("tasks.notMoved", { title: task.title }), message: outcome.message, details };
 }
 
+/** Overlap kinds that mean the task (or one of its writes) is waiting. */
+const WAITING_OVERLAPS = new Set<OverlapNotice["kind"]>(["held", "write_held", "delete_refused"]);
+
+function OverlapMark({ notices }: { notices: OverlapNotice[] }) {
+  const waiting = notices.some((n) => WAITING_OVERLAPS.has(n.kind));
+  const reasons = notices.map((n) => n.reason).join("\n");
+  return (
+    <span className="agent-status agent-status-warn" title={reasons}>
+      <span aria-hidden>{waiting ? tt("tasks.overlapHeld") : tt("tasks.overlapWarn")}</span>
+      <span className="sr-only">
+        {waiting ? tt("tasks.overlapHeld") : tt("tasks.overlapWarn")}: {reasons}
+      </span>
+    </span>
+  );
+}
+
 function Board({ companyId, creating, onCreatingChange }: { companyId: string; creating: boolean; onCreatingChange: (open: boolean) => void }) {
   const client = useQueryClient();
   const board = useBoard(companyId);
   const org = useOrgView(companyId, true);
   const runs = useAgentRuns(companyId);
+  const overlaps = useWorkOverlaps(companyId);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [interrupt, setInterrupt] = useState<{ task: Task; column: ColumnKey; columnName: string } | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -75,6 +92,11 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
 
   const names = useMemo(() => new Map((org.data?.employees ?? []).map((r) => [r.employee.id, r.employee.name])), [org.data]);
   const executing = useMemo(() => new Set((runs.data ?? []).filter((r) => r.executing && r.task_id).map((r) => r.task_id as string)), [runs.data]);
+  const overlapsByTask = useMemo(() => {
+    const byTask = new Map<string, OverlapNotice[]>();
+    for (const n of overlaps.data ?? []) byTask.set(n.task_id, [...(byTask.get(n.task_id) ?? []), n]);
+    return byTask;
+  }, [overlaps.data]);
   const lanes = board.data?.lanes ?? [];
   const laneById = useMemo(() => new Map(lanes.map((l) => [columnKeyId(l.column.key), l])), [lanes]);
 
@@ -190,6 +212,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                     const criteria = task.spec.acceptance_criteria.length;
                     const evidenced = new Set((task.result?.evidence ?? []).filter((ev) => ev.passed && ev.criterion_index != null).map((ev) => ev.criterion_index)).size;
                     const working = executing.has(task.id);
+                    const overlap = overlapsByTask.get(task.id);
                     return (
                       <li key={task.id}>
                         <article
@@ -212,6 +235,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                             <PriorityMark priority={task.priority} />
                             {working && <span className="agent-status agent-status-accent">{tt("tasks.beingWorkedOn")}</span>}
                             {working && <SpendChip taskId={task.id} />}
+                            {overlap && <OverlapMark notices={overlap} />}
                             {criteria > 0 && (
                               <span className={cx("evidence-mark", evidenced === criteria && "is-complete")} title={tt("tasks.evidenceOf", { done: evidenced, total: criteria })}>
                                 <ClipboardCheck size={12} aria-hidden />

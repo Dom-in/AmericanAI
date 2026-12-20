@@ -74,4 +74,8 @@ export default {
   bossProposalDeclined: "The set-up was declined",
   bossProposalDecideFailed: "The decision could not be saved",
   bossProposalsFailed: "Proposed model set-ups could not be loaded",
+  overlapLabel: "Tasks that would change the same files",
+  "overlap.serialize": "Warn and run them one after the other",
+  "overlap.warn": "Warn and run them at the same time",
+  overlapHint: "Before tasks run in parallel, the files each will change are predicted. While they run, a second writer to a file is held or warned, and never deletes another task's files.",
 };

@@ -85,6 +85,7 @@
     "allow-work-assign-and-start",
     "allow-work-stop",
     "allow-work-running",
+    "allow-work-overlaps",
     "allow-work-counts",
     "allow-work-resume-waiting",
     "allow-work-dismiss-error",

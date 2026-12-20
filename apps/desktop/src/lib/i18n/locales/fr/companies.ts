@@ -74,4 +74,8 @@ export default {
   bossProposalDeclined: "La configuration a été refusée",
   bossProposalDecideFailed: "La décision n'a pas pu être enregistrée",
   bossProposalsFailed: "Les configurations proposées n'ont pas pu être chargées",
+  overlapLabel: "Tâches qui modifieraient les mêmes fichiers",
+  "overlap.serialize": "Avertir et les exécuter l'une après l'autre",
+  "overlap.warn": "Avertir et les exécuter en même temps",
+  overlapHint: "Avant que des tâches s'exécutent en parallèle, les fichiers que chacune modifiera sont prédits. Pendant l'exécution, un second rédacteur d'un fichier est mis en attente ou averti, et ne supprime jamais les fichiers d'une autre tâche.",
 };

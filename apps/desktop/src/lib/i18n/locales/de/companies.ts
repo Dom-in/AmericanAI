@@ -74,4 +74,8 @@ export default {
   bossProposalDeclined: "Die Einrichtung wurde abgelehnt",
   bossProposalDecideFailed: "Die Entscheidung konnte nicht gespeichert werden",
   bossProposalsFailed: "Vorgeschlagene Modell-Einrichtungen konnten nicht geladen werden",
+  overlapLabel: "Aufgaben, die dieselben Dateien ändern würden",
+  "overlap.serialize": "Warnen und nacheinander ausführen",
+  "overlap.warn": "Warnen und gleichzeitig ausführen",
+  overlapHint: "Bevor Aufgaben parallel laufen, wird vorhergesagt, welche Dateien jede ändert. Während sie laufen, wird ein zweiter Schreiber einer Datei angehalten oder gewarnt und löscht nie die Dateien einer anderen Aufgabe.",
 };

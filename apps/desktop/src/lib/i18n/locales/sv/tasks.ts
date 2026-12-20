@@ -144,4 +144,6 @@ export default {
   waitForLabel: "Uppgift som den här ska vänta på",
   addWaitFor: "Lägg till en uppgift att vänta på…",
   addDependency: "Lägg till beroende",
+  overlapHeld: "Väntar: överlapp",
+  overlapWarn: "Överlapp",
 };
