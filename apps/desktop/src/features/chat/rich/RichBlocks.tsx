@@ -1,11 +1,14 @@
 /** Parsing and rendering. Lazy-loaded through `RichReply.tsx`; do not import directly. */
 import { Check } from "lucide-react";
-import { memo, useState } from "react";
+import { createContext, memo, useContext, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { copyText } from "@/lib/clipboard";
 import { t, useT } from "@/lib/i18n";
+import { insideFence } from "@/lib/stream";
 import { CodeCard } from "./CodeCard";
+import { DiagramCard } from "./DiagramCard";
+import { isDiagramLanguage } from "./diagramRules";
 import { MAX_BLOCK_CHARS } from "./split";
 import { tableComponents } from "./TableCard";
 import { treeText, type TreeNode } from "./table";
@@ -14,6 +17,14 @@ function languageOf(code: { properties?: Record<string, unknown> } | undefined):
   const names = code?.properties?.className;
   const found = Array.isArray(names) ? names.find((n) => typeof n === "string" && n.startsWith("language-")) : undefined;
   return typeof found === "string" ? found.slice("language-".length, "language-".length + 24) || null : null;
+}
+
+/** Whether the code being shown is still arriving: a half-written diagram is not drawn. */
+const OpenFence = createContext(false);
+
+function Fenced({ code, language }: { code: string; language: string | null }) {
+  const open = useContext(OpenFence);
+  return isDiagramLanguage(language) ? <DiagramCard source={code} open={open} /> : <CodeCard code={code} language={language} />;
 }
 
 /** A checklist mark. It shows what the model wrote and is not a control. */
@@ -38,7 +49,7 @@ const components: Components = {
   h6: ({ children }) => <h6 className="rr-h3">{children}</h6>,
   pre: ({ node }) => {
     const code = node?.children.find((c) => c.type === "element" && c.tagName === "code");
-    return <CodeCard code={code ? treeText(code as TreeNode).replace(/\n$/, "") : ""} language={code?.type === "element" ? languageOf(code) : null} />;
+    return <Fenced code={code ? treeText(code as TreeNode).replace(/\n$/, "") : ""} language={code?.type === "element" ? languageOf(code) : null} />;
   },
   input: ({ checked }) => <TaskMark done={checked === true} />,
   // Following a link would navigate the app's own window away. Links are shown, and copied on click.
@@ -61,7 +72,7 @@ const components: Components = {
  * when it ends. Whether it fades in is decided once, when it first appears.
  */
 const Block = memo(
-  function Block({ text, fresh }: { text: string; fresh: boolean }) {
+  function Block({ text, fresh, open }: { text: string; fresh: boolean; open: boolean }) {
     const [arrived] = useState(fresh);
     const className = arrived ? "rr selectable rr-in" : "rr selectable";
     if (text.length > MAX_BLOCK_CHARS) {
@@ -73,20 +84,22 @@ const Block = memo(
     }
     return (
       <div className={className}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-          {text}
-        </ReactMarkdown>
+        <OpenFence value={open}>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+            {text}
+          </ReactMarkdown>
+        </OpenFence>
       </div>
     );
   },
-  (a, b) => a.text === b.text,
+  (a, b) => a.text === b.text && a.open === b.open,
 );
 
 export default function RichBlocks({ blocks, fresh }: { blocks: readonly string[]; fresh: boolean }) {
   return (
     <div className="rr-blocks">
       {blocks.map((block, i) => (
-        <Block key={i} text={block} fresh={fresh} />
+        <Block key={i} text={block} fresh={fresh} open={fresh && i === blocks.length - 1 && insideFence(block)} />
       ))}
     </div>
   );
