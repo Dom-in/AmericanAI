@@ -99,7 +99,9 @@ pub fn open_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Erro
         .iter()
         .find(|w| w.label == MAIN_LABEL)
         .ok_or("tauri.conf.json does not describe the main window")?;
-    WebviewWindowBuilder::from_config(app.handle(), config)?.build()?;
+    WebviewWindowBuilder::from_config(app.handle(), config)?
+        .on_new_window(|url, _| crate::external_links::open(&url))
+        .build()?;
     Ok(())
 }
 

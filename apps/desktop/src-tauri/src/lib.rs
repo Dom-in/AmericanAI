@@ -9,6 +9,7 @@ mod desk_notify;
 mod desk_phone;
 mod error;
 mod events;
+mod external_links;
 mod gate;
 mod lifecycle;
 mod logging;
