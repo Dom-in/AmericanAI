@@ -18,6 +18,7 @@ pub mod companies;
 pub mod extensions;
 pub mod handbook;
 pub mod learning;
+pub mod lifecycle;
 pub mod models;
 pub mod notifications;
 pub mod planning;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lifecycle-prefs-set"
+description = "Enables the lifecycle_prefs_set command without any pre-configured scope."
+commands.allow = ["lifecycle_prefs_set"]
+
+[[permission]]
+identifier = "deny-lifecycle-prefs-set"
+description = "Denies the lifecycle_prefs_set command without any pre-configured scope."
+commands.deny = ["lifecycle_prefs_set"]

@@ -38,8 +38,18 @@ pub async fn org_pause(
     scope: PauseScope,
     reason: String,
 ) -> ApiResult<PauseRecord> {
+    pause_scope(&state, scope, &reason).await
+}
+
+/// Pause as the signed-in owner, on record and announced (the window and the
+/// tray menu).
+pub(crate) async fn pause_scope(
+    state: &AppState,
+    scope: PauseScope,
+    reason: &str,
+) -> ApiResult<PauseRecord> {
     let actor = state.owner.current().await?.actor();
-    let record = state.core.pause_work(scope, &reason, &actor).await?;
+    let record = state.core.pause_work(scope, reason, &actor).await?;
     state
         .core
         .record_change(
@@ -50,7 +60,7 @@ pub async fn org_pause(
                 .details(json!({ "scope": scope, "reason": reason })),
         )
         .await;
-    announce(&state, EventKind::WorkPaused, "Work was paused", &record);
+    announce(state, EventKind::WorkPaused, "Work was paused", &record);
     Ok(record)
 }
 
@@ -60,9 +70,17 @@ pub async fn org_resume(
     scope: PauseScope,
     note: Option<String>,
 ) -> ApiResult<PauseRecord> {
+    resume_scope(&state, scope, &note.unwrap_or_default()).await
+}
+
+/// Resume as the signed-in owner, on record and announced.
+pub(crate) async fn resume_scope(
+    state: &AppState,
+    scope: PauseScope,
+    note: &str,
+) -> ApiResult<PauseRecord> {
     let actor = state.owner.current().await?.actor();
-    let note = note.unwrap_or_default();
-    let (record, restarted) = state.core.resume_work(scope, &note, &actor).await?;
+    let (record, restarted) = state.core.resume_work(scope, note, &actor).await?;
     for r in restarted.iter().filter(|r| !r.started) {
         tracing::info!(task = %r.task_id, reason = ?r.error, "held work was not started again after a resume");
     }
@@ -76,7 +94,7 @@ pub async fn org_resume(
                 .details(json!({ "scope": scope, "note": note })),
         )
         .await;
-    announce(&state, EventKind::WorkResumed, "Work was resumed", &record);
+    announce(state, EventKind::WorkResumed, "Work was resumed", &record);
     Ok(record)
 }
 

@@ -29,6 +29,7 @@ mod planner_adapters;
 pub mod planning;
 pub mod preferences;
 pub mod projects;
+pub mod quit;
 pub mod reports;
 pub mod resources;
 mod restore;
