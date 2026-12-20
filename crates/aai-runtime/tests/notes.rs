@@ -227,7 +227,7 @@ async fn a_note_sent_during_a_tool_call_is_read_at_the_next_step_boundary() {
     );
 
     // The model's second request ends with the note.
-    let reqs = e.model.requests.lock().unwrap();
+    let reqs = e.model.requests.lock().unwrap().clone();
     assert!(is_note(reqs[1].last().unwrap(), "Use the docs folder"));
     assert!(!reqs[0].iter().any(|m| is_note(m, "docs")));
 
