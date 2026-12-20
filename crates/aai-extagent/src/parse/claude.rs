@@ -97,11 +97,27 @@ fn result(v: &Value) -> Vec<AgentEvent> {
             .and_then(|u| u.get("output_tokens"))
             .and_then(Value::as_u64),
         cost_usd: v.get("total_cost_usd").and_then(Value::as_f64),
+        cache_read_tokens: usage
+            .and_then(|u| u.get("cache_read_input_tokens"))
+            .and_then(Value::as_u64),
+        cache_write_tokens: usage
+            .and_then(|u| u.get("cache_creation_input_tokens"))
+            .and_then(Value::as_u64),
+        model: only_model(v),
     };
     if u != Usage::default() {
         events.push(AgentEvent::Usage(u));
     }
     events
+}
+
+/// The model named in `modelUsage` when exactly one is.
+fn only_model(v: &Value) -> Option<String> {
+    let models = v.get("modelUsage")?.as_object()?;
+    match models.keys().collect::<Vec<_>>().as_slice() {
+        [one] => Some(cut(one)),
+        _ => None,
+    }
 }
 
 /// Error categories after which the run stops and hands over instead of
@@ -144,4 +160,46 @@ pub(super) fn limit_in(v: &Value) -> Option<LimitNotice> {
         category: category.to_string(),
         resets_at,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn usage_of(events: Vec<AgentEvent>) -> Option<Usage> {
+        events.into_iter().find_map(|e| match e {
+            AgentEvent::Usage(u) => Some(u),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn result_reports_cache_tokens_and_the_single_model() {
+        let line = json!({
+            "type": "result", "subtype": "success", "is_error": false, "result": "done",
+            "usage": {"input_tokens": 10, "output_tokens": 20,
+                      "cache_read_input_tokens": 300, "cache_creation_input_tokens": 40},
+            "modelUsage": {"claude-sonnet-4-5": {"inputTokens": 10}}
+        });
+        let u = usage_of(parse_line(&line)).unwrap();
+        assert_eq!((u.input_tokens, u.output_tokens), (Some(10), Some(20)));
+        assert_eq!(
+            (u.cache_read_tokens, u.cache_write_tokens),
+            (Some(300), Some(40))
+        );
+        assert_eq!(u.model.as_deref(), Some("claude-sonnet-4-5"));
+    }
+
+    #[test]
+    fn several_models_or_no_cache_fields_stay_unknown() {
+        let line = json!({
+            "type": "result", "subtype": "success", "result": "done",
+            "usage": {"input_tokens": 1, "output_tokens": 2},
+            "modelUsage": {"a": {}, "b": {}}
+        });
+        let u = usage_of(parse_line(&line)).unwrap();
+        assert_eq!(u.model, None);
+        assert_eq!((u.cache_read_tokens, u.cache_write_tokens), (None, None));
+    }
 }

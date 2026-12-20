@@ -147,6 +147,7 @@ impl InferenceBackend for GatewayInferenceBackend {
             employee_id: None,
             task_id: None,
             purpose: Some("bridge_peer".into()),
+            ..Default::default()
         };
         let response = tokio::select! {
             r = self.gateway.chat(account, &chat, &ctx) => r,

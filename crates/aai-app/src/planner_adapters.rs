@@ -57,6 +57,7 @@ impl PlannerModel for CeoModel {
             employee_id: Some(self.ceo),
             task_id: None,
             purpose: Some("plan".into()),
+            ..Default::default()
         };
         let mut routing = RoutingRequest::new(request, "planning")
             .with_preferences(self.policy.preferences.clone())
