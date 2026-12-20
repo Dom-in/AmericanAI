@@ -171,9 +171,13 @@ fn known_credential_formats_are_found_and_removed() {
             format!("({secret})"),
         ] {
             let findings = find_secrets(&text);
+            // The named pattern, not a low-confidence piece next to it: since a
+            // secret next to another finding is hidden too, the rest of a
+            // webhook address can also be found as high entropy.
             let hit = findings.iter().find(|f| {
-                text[f.start..f.end].contains(secret.as_str())
-                    || secret.contains(&text[f.start..f.end])
+                f.confidence == Confidence::High
+                    && (text[f.start..f.end].contains(secret.as_str())
+                        || secret.contains(&text[f.start..f.end]))
             });
             let hit = hit.unwrap_or_else(|| panic!("{kind} not found in {text:?}"));
             assert_eq!(hit.kind, *kind, "{text:?}");
