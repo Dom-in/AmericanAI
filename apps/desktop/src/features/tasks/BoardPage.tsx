@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ClipboardCheck, Plus, Search, X } from "lucide-react";
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/work";
@@ -11,6 +11,7 @@ import { useAgentRuns, useBoard, useOrgView, useWorkOverlaps } from "@/lib/queri
 import { toast } from "@/lib/toast";
 import { TASK_STATUS, columnKeyId } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
+import { TaskViewSwitch, useCreateKey } from "./TaskViews";
 import { SpendChip } from "./TaskCost";
 import { DueMark } from "./DueMark";
 import { matchesAssignee, matchesText } from "./due";
@@ -18,6 +19,7 @@ import { t as tt } from "@/lib/i18n";
 
 export function BoardPage() {
   const [creating, setCreating] = useState(false);
+  useCreateKey(useCallback(() => setCreating(true), []));
   return (
     <div className="board-page">
       <header className="page-head board-head">
@@ -27,10 +29,8 @@ export function BoardPage() {
         </div>
         <div className="page-actions">
           <CompanyPicker />
-          <Link to="/tasks" className="btn btn-secondary">
-            <span>{tt("tasks.listView")}</span>
-          </Link>
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
+          <TaskViewSwitch current="board" />
+          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)} aria-keyshortcuts="C" title={tt("tasks.newTaskKey")}>
             {tt("tasks.newTask")}
           </Button>
         </div>

@@ -1,7 +1,6 @@
 export default {
   title: "Tâches",
   description: "Tout ce qui a été demandé à l'entreprise. Ouvrez une tâche pour lancer le travail ou voir ce qui s'est passé.",
-  boardView: "Vue tableau",
   newTask: "Nouvelle tâche",
   "col.title.label": "Tâche",
   "col.status.label": "Statut",
@@ -35,7 +34,6 @@ export default {
   assignAndStart: "Attribuer et démarrer",
   boardTitle: "Tableau des tâches",
   boardDesc: "Faites glisser une carte pour changer son statut, ou utilisez le menu Déplacer. Les déplacements non autorisés sont refusés avec la raison.",
-  listView: "Vue liste",
   waitingOn: "En attente de : {list}",
   withoutEvidence: "Sans preuve validée : {list}",
   openSubtasks: "Sous-tâches ouvertes : {list}",
@@ -160,4 +158,8 @@ export default {
   openInbox: "Ouvrir dans Relectures",
   approvalsLoadFailed: "Les demandes en attente n'ont pas pu être chargées",
   reloadApprovals: "Recharger",
+  viewLabel: "Vue",
+  viewList: "Liste",
+  viewBoard: "Tableau",
+  newTaskKey: "Nouvelle tâche (C)",
 };

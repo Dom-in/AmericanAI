@@ -1,7 +1,6 @@
 export default {
   title: "Завдання",
   description: "Усе, що доручили компанії. Відкрийте завдання, щоб почати роботу або переглянути, що сталося.",
-  boardView: "Вигляд дошки",
   newTask: "Нове завдання",
   "col.title.label": "Завдання",
   "col.status.label": "Статус",
@@ -35,7 +34,6 @@ export default {
   assignAndStart: "Призначити й почати",
   boardTitle: "Дошка завдань",
   boardDesc: "Перетягніть картку, щоб змінити статус, або скористайтеся меню «Перемістити». Недозволені переміщення відхиляються з поясненням.",
-  listView: "Вигляд списку",
   waitingOn: "Чекає на: {list}",
   withoutEvidence: "Без успішного доказу: {list}",
   openSubtasks: "Відкриті підзавдання: {list}",
@@ -160,4 +158,8 @@ export default {
   openInbox: "Відкрити в Перевірках",
   approvalsLoadFailed: "Не вдалося завантажити запити, що очікують",
   reloadApprovals: "Перезавантажити",
+  viewLabel: "Вигляд",
+  viewList: "Список",
+  viewBoard: "Дошка",
+  newTaskKey: "Нове завдання (C)",
 };

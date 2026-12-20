@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ListChecks, Plus, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CompanyGate, CompanyPicker, PriorityMark, TaskStatusMark } from "@/components/work";
 import { GapRow } from "@/components/GapRow";
@@ -14,12 +14,14 @@ import { useWindowedList } from "@/lib/useWindowedList";
 import { PRIORITY, TASK_STATUS, isOpenTask, sortTasks, type TaskSort, type TaskSortKey } from "@/lib/work";
 import { GuideLink } from "@/features/onboarding/GuideEntry";
 import { TaskDialog } from "./TaskDialog";
+import { TaskViewSwitch, useCreateKey } from "./TaskViews";
 import { DueMark } from "./DueMark";
 import { matchesAssignee, matchesText } from "./due";
 import { t as tt, localizeFields } from "@/lib/i18n";
 
 export function TasksPage() {
   const [creating, setCreating] = useState(false);
+  useCreateKey(useCallback(() => setCreating(true), []));
   return (
     <Page
       wide
@@ -28,10 +30,8 @@ export function TasksPage() {
       actions={
         <>
           <CompanyPicker />
-          <Link to="/board" className="btn btn-secondary">
-            <span>{tt("tasks.boardView")}</span>
-          </Link>
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
+          <TaskViewSwitch current="list" />
+          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)} aria-keyshortcuts="C" title={tt("tasks.newTaskKey")}>
             {tt("tasks.newTask")}
           </Button>
         </>

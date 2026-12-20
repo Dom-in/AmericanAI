@@ -1,7 +1,6 @@
 export default {
   title: "Zadania",
   description: "Wszystko, o co poproszono firmę. Otwórz zadanie, aby rozpocząć pracę lub zobaczyć, co się wydarzyło.",
-  boardView: "Widok tablicy",
   newTask: "Nowe zadanie",
   "col.title.label": "Zadanie",
   "col.status.label": "Status",
@@ -35,7 +34,6 @@ export default {
   assignAndStart: "Przydziel i rozpocznij",
   boardTitle: "Tablica zadań",
   boardDesc: "Przeciągnij kartę, aby zmienić jej status, lub użyj menu Przenieś na karcie. Ruchy niedozwolone przez reguły zadań są odrzucane z podaniem przyczyny.",
-  listView: "Widok listy",
   waitingOn: "Czeka na: {list}",
   withoutEvidence: "Bez pozytywnego dowodu: {list}",
   openSubtasks: "Otwarte podzadania: {list}",
@@ -160,4 +158,8 @@ export default {
   openInbox: "Otwórz w Przeglądach",
   approvalsLoadFailed: "Nie udało się wczytać wstrzymanych próśb",
   reloadApprovals: "Odśwież",
+  viewLabel: "Widok",
+  viewList: "Lista",
+  viewBoard: "Tablica",
+  newTaskKey: "Nowe zadanie (C)",
 };
