@@ -1,12 +1,13 @@
 /** The message box: one rounded field, Enter to send, and Stop while the employee works. */
 import { ArrowUp, Square } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 import { Spinner, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
 const MAX_HEIGHT = 220;
 
 interface Props {
+  boxRef: RefObject<HTMLTextAreaElement | null>;
   name: string;
   draft: string;
   onDraft: (text: string) => void;
@@ -20,9 +21,8 @@ interface Props {
   stopping: boolean;
 }
 
-export function ChatComposer({ name, draft, onDraft, onSend, closed, note, onStop, stopping }: Props) {
+export function ChatComposer({ boxRef: ref, name, draft, onDraft, onSend, closed, note, onStop, stopping }: Props) {
   const t = useT();
-  const ref = useRef<HTMLTextAreaElement>(null);
   const text = draft.trim();
 
   useLayoutEffect(() => {
@@ -30,7 +30,7 @@ export function ChatComposer({ name, draft, onDraft, onSend, closed, note, onSto
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
-  }, [draft]);
+  }, [draft, ref]);
 
   // Opening a conversation puts the cursor in its message box, at the end of any draft.
   useEffect(() => {
@@ -38,7 +38,7 @@ export function ChatComposer({ name, draft, onDraft, onSend, closed, note, onSto
     if (!el || document.querySelector("dialog[open]")) return;
     el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
-  }, []);
+  }, [ref]);
 
   if (closed) return <p className="chat-closed">{closed}</p>;
 

@@ -1,6 +1,6 @@
 /** One conversation: messages, the way back to the end, and the message box. */
 import { ArrowDown, MessageCircle } from "lucide-react";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { Button, EmptyState, Skeleton, Spinner, cx } from "@/components/ui";
 import { LoadProblem, failText } from "@/components/LoadProblem";
@@ -9,18 +9,21 @@ import { api } from "@/lib/api";
 import { chatApi, type ChatPage } from "@/lib/api-chat";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
-import { useEmergencyStop } from "@/lib/queries";
+import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
+import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
 import { MessageBubble, OutgoingBubble } from "./MessageBubble";
 import { plainPreview, type Person } from "./people";
-import { PersonAvatar, WorkingDots } from "./PersonAvatar";
+import { PersonAvatar } from "./PersonAvatar";
 import { useDraft } from "./stored";
 import { lastIncoming, messagesOf, threadItems, timeLabel } from "./thread";
 import { useThreadScroll } from "./useThreadScroll";
+import { questionState, withRuns } from "./work";
+import { FinishedRun, LiveWork, WaitingForReplies } from "./WorkLines";
 
-export function Conversation({ person: p }: { person: Person }) {
+export function Conversation({ person: p, people }: { person: Person; people: readonly Person[] }) {
   const t = useT();
   const client = useQueryClient();
   const announce = useAnnounce();
@@ -35,7 +38,13 @@ export function Conversation({ person: p }: { person: Person }) {
   const newest = pages.data?.pages[0];
   // A cached page may be older than what is unread, so wait for the one being fetched.
   if (opened.current === undefined && newest && !pages.isFetching) opened.current = newest.unread > 0 ? newest.last_read_message_id : null;
-  const items = useMemo(() => threadItems(messages, opened.current ?? null), [messages]);
+  const profile = useEmployeeProfile(p.employee_id);
+  const live = useRun(p.activity.presence === "idle" ? null : p.activity.run_id);
+  const older = pages.hasNextPage;
+  const items = useMemo(() => {
+    const ended = (profile.data?.recent_runs ?? []).filter((r) => runFinished(r.status) && r.id !== p.activity.run_id);
+    return withRuns(threadItems(messages, opened.current ?? null), pages.isSuccess ? ended : [], older);
+  }, [messages, profile.data, p.activity.run_id, pages.isSuccess, older]);
 
   const last = messages[messages.length - 1];
   const scroll = useThreadScroll(messages[0]?.id, `${last?.id}:${outgoing.length}:${p.activity.presence}`);
@@ -81,15 +90,15 @@ export function Conversation({ person: p }: { person: Person }) {
     if (latest) announce(fresh.length > 1 ? t("chat.saidMany", { name: p.name, count: fresh.length }) : t("chat.said", { name: p.name, text: plainPreview(latest.body).slice(0, 300) }));
   }, [messages, last, pages.data, announce, p.name, t]);
 
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
-  const older = useRef<HTMLDivElement>(null);
+  const { isFetchingNextPage, fetchNextPage } = pages;
+  const olderMark = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = older.current;
-    if (!el || !hasNextPage || isFetchingNextPage || pages.isFetchNextPageError) return;
+    const el = olderMark.current;
+    if (!el || !older || isFetchingNextPage || pages.isFetchNextPageError) return;
     const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && void fetchNextPage(), { root: scroll.scroller.current, rootMargin: "400px 0px 0px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, pages.isFetchNextPageError, fetchNextPage, scroll.scroller, messages.length]);
+  }, [older, isFetchingNextPage, pages.isFetchNextPageError, fetchNextPage, scroll.scroller, messages.length]);
 
   const halt = useMutation({
     mutationFn: (runId: string) => api.workStop(runId),
@@ -99,6 +108,8 @@ export function Conversation({ person: p }: { person: Person }) {
   const working = p.activity.presence === "working";
   const runId = p.activity.run_id;
 
+  const box = useRef<HTMLTextAreaElement>(null);
+  const answer = useCallback(() => box.current?.focus(), []);
   const submit = (text: string) => {
     scroll.toEnd();
     void send(text);
@@ -111,8 +122,8 @@ export function Conversation({ person: p }: { person: Person }) {
         <div className="conversation-column" ref={scroll.content} role="log" aria-label={t("chat.messages")} aria-live="off">
           {pages.isPending && <Skeleton lines={4} />}
           {pages.error && messages.length === 0 && <LoadProblem error={pages.error} title={t("chat.loadFailed")} onRetry={() => void pages.refetch()} />}
-          {hasNextPage && (
-            <div className="conversation-older" ref={older}>
+          {older && (
+            <div className="conversation-older" ref={olderMark}>
               {isFetchingNextPage ? (
                 <Spinner label={t("chat.loadingOlder")} />
               ) : (
@@ -122,7 +133,7 @@ export function Conversation({ person: p }: { person: Person }) {
               )}
             </div>
           )}
-          {pages.isSuccess && messages.length === 0 && outgoing.length === 0 && <Opening person={p} />}
+          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && <Opening person={p} />}
 
           {items.map((item) => (
             <div key={item.key} className={cx("thread-item", `thread-${item.type}`)} data-key={item.type === "message" ? item.key : undefined}>
@@ -130,10 +141,12 @@ export function Conversation({ person: p }: { person: Person }) {
                 <p className="thread-stamp">
                   <time dateTime={item.at}>{timeLabel(item.at)}</time>
                 </p>
+              ) : item.type === "run" ? (
+                <FinishedRun run={item.run} />
               ) : item.type === "new" ? (
                 <p className="thread-mark">{t("chat.newMessages")}</p>
               ) : (
-                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} />
+                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} />
               )}
             </div>
           ))}
@@ -153,13 +166,7 @@ export function Conversation({ person: p }: { person: Person }) {
             />
           ))}
 
-          {working && (
-            <p className="thread-working">
-              <PersonAvatar name={p.name} size="sm" />
-              <span>{t("chat.isWorking", { name: p.name })}</span>
-              <WorkingDots />
-            </p>
-          )}
+          <LiveWork person={p} detail={live.data} />
         </div>
       </div>
 
@@ -169,7 +176,9 @@ export function Conversation({ person: p }: { person: Person }) {
             <ArrowDown size={18} aria-hidden />
           </button>
         )}
+        <WaitingForReplies person={p} people={people} />
         <ChatComposer
+          boxRef={box}
           name={p.name}
           draft={draft}
           onDraft={setDraft}
