@@ -147,7 +147,7 @@
   --text: #f3f3f1;
   /* Three text tiers a visible step apart; faint still holds 4.5:1 on --bg-hover. */
   --text-muted: #bbbbb7;
-  --text-faint: #969692;
+  --text-faint: #9c9c98;
   /* Employee bubbles and grey chips. */
   --bubble-peer: #212120;
   --ok: #4fcb8d;
