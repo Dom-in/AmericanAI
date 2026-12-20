@@ -4,13 +4,15 @@ use aai_core::RiskLevel;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-/// Which owner channel. Telegram today; the AmericanAI phone app later
-/// plugs in as another kind with the same security rules.
+/// Which owner channel. Telegram for approvals; the AmericanAI phone app
+/// later plugs in as another kind with the same security rules. Discord is a
+/// chat with the employees ([`crate::discord`]) and decides no approval.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelKind {
     Telegram,
     PhoneApp,
+    Discord,
 }
 
 impl ChannelKind {
@@ -18,12 +20,14 @@ impl ChannelKind {
         match self {
             ChannelKind::Telegram => "telegram",
             ChannelKind::PhoneApp => "phone_app",
+            ChannelKind::Discord => "discord",
         }
     }
     pub fn display_name(self) -> &'static str {
         match self {
             ChannelKind::Telegram => "Telegram",
             ChannelKind::PhoneApp => "AmericanAI phone app",
+            ChannelKind::Discord => "Discord",
         }
     }
     /// Keyring entry name for the channel credential. The DB stores only this name.
@@ -31,6 +35,7 @@ impl ChannelKind {
         match self {
             ChannelKind::Telegram => "ownerlink.telegram.bot_token",
             ChannelKind::PhoneApp => "ownerlink.phone_app.device_key",
+            ChannelKind::Discord => "ownerlink.discord.bot_token",
         }
     }
 }

@@ -20,6 +20,7 @@ pub mod chat_tools;
 pub mod chatgpt;
 pub mod companies;
 pub mod context_meter;
+pub mod discord_bot;
 pub mod draft_cards;
 pub mod extensions;
 pub mod file_library;

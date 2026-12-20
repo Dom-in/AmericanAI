@@ -759,6 +759,19 @@ pub fn run() {
             commands::ownerlink::ownerlink_test,
             commands::ownerlink::ownerlink_disable,
             commands::ownerlink::ownerlink_events,
+            commands::discord_bot::discord_bot_status,
+            commands::discord_bot::discord_bot_setup,
+            commands::discord_bot::discord_bot_add_person,
+            commands::discord_bot::discord_bot_remove_person,
+            commands::discord_bot::discord_bot_pair,
+            commands::discord_bot::discord_bot_cancel_pairing,
+            commands::discord_bot::discord_bot_add_channel,
+            commands::discord_bot::discord_bot_set_details,
+            commands::discord_bot::discord_bot_remove_channel,
+            commands::discord_bot::discord_bot_pause,
+            commands::discord_bot::discord_bot_resume,
+            commands::discord_bot::discord_bot_disable,
+            commands::discord_bot::discord_bot_events,
         ]);
     let result = tauri::Builder::default()
         // Signed self-update; off until tauri.conf.json carries a key and endpoint (updater.rs).

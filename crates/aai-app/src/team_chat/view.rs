@@ -180,7 +180,7 @@ fn plan_of(requests: &[ApprovalRequest]) -> Option<PlanView> {
 
 impl AppCore {
     /// Deliveries and replies for the messages of one page.
-    pub(super) async fn chat_outcomes(
+    pub(crate) async fn chat_outcomes(
         &self,
         employee: EmployeeId,
         me: Participant,

@@ -77,6 +77,9 @@ tempfile.workspace = true
 # MemoryKeyProvider for the grant check tests (src/grant_check.rs).
 aai-security = { workspace = true, features = ["test-support"] }
 futures.workspace = true
+# aai-ownerlink's stand-in for Discord (tests/discord_bot.rs).
+axum = "0.8"
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tokio = { workspace = true, features = ["net", "io-util"] }
 
 # Test fixture only: aai-extagent's stand-in for a vendor CLI, built here so

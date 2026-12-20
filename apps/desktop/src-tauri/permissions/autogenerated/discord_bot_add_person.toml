@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-discord-bot-add-person"
+description = "Enables the discord_bot_add_person command without any pre-configured scope."
+commands.allow = ["discord_bot_add_person"]
+
+[[permission]]
+identifier = "deny-discord-bot-add-person"
+description = "Denies the discord_bot_add_person command without any pre-configured scope."
+commands.deny = ["discord_bot_add_person"]
