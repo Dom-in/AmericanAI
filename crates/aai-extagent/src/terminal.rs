@@ -12,7 +12,7 @@ use crate::auth::AuthMode;
 use crate::connect::{path_var, probe_cwd};
 use crate::env::{build_env, process_env};
 use crate::error::{ExtAgentError, ExtResult};
-use crate::paths::{Worktree, ensure_outside_worktree, resolve_executable};
+use crate::paths::{Worktree, ensure_outside_worktree, locate_cli};
 use crate::spec::{
     ExternalAgentSpec, PLACEHOLDER_MODEL, PLACEHOLDER_PROMPT_FILE, PLACEHOLDER_WORKTREE,
 };
@@ -20,9 +20,12 @@ use aai_security::HumanActor;
 use std::ffi::OsString;
 use std::path::Path;
 
-/// A visible terminal the app keeps until it closes.
+/// A vendor program the app keeps until it closes: in a visible terminal, or
+/// without a window while the owner signs in with the browser.
 pub struct TerminalHandle {
     child: std::process::Child,
+    /// Started through a .cmd or .bat file.
+    shim: bool,
     #[cfg(windows)]
     guard: Option<crate::job::TreeGuard>,
 }
@@ -47,6 +50,26 @@ impl TerminalHandle {
         Ok(done)
     }
 
+    /// End only the vendor's program and leave what it opened alone: the
+    /// browser the owner is signing in with must not close.
+    pub(crate) fn close_program(&mut self) {
+        // A .cmd shim is cmd.exe; killing only that would leave the CLI running.
+        if self.shim {
+            self.terminate();
+            return;
+        }
+        if let Err(e) = self.child.kill() {
+            tracing::debug!(error = %e, "the program was already gone");
+        }
+        if let Err(e) = self.child.wait() {
+            tracing::warn!(error = %e, "the closed program could not be reaped");
+        }
+        #[cfg(windows)]
+        if let Some(guard) = self.guard.take() {
+            guard.release();
+        }
+    }
+
     /// Emergency stop: kill the window and everything it started.
     pub fn terminate(&mut self) {
         #[cfg(windows)]
@@ -59,7 +82,7 @@ impl TerminalHandle {
     }
 }
 
-fn ensure_may_open(emergency_stopped: bool) -> ExtResult<()> {
+pub(crate) fn ensure_may_open(emergency_stopped: bool) -> ExtResult<()> {
     if emergency_stopped {
         return Err(ExtAgentError::PolicyDenied(
             "the emergency stop is engaged".into(),
@@ -85,7 +108,7 @@ pub fn open_login_window(
             spec.display_name
         ))
     })?;
-    let exe = resolve_executable(&spec.executable, path_var().as_deref())?;
+    let exe = locate_cli(&spec.executable, path_var().as_deref(), &process_env)?;
     spawn_visible(
         &exe,
         &login.args,
@@ -116,7 +139,7 @@ pub fn open_in_terminal(
             "an interactive terminal gets no {prompt_file} or {model}".into(),
         ));
     }
-    let exe = resolve_executable(&spec.executable, path_var().as_deref())?;
+    let exe = locate_cli(&spec.executable, path_var().as_deref(), &process_env)?;
     ensure_outside_worktree(&exe, worktree)?;
     let wt = worktree
         .path()
@@ -135,8 +158,52 @@ pub fn open_in_terminal(
     )
 }
 
+fn is_shim(exe: &Path) -> bool {
+    exe.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"))
+}
+
+fn command(
+    exe: &Path,
+    args: &[String],
+    env: &[(OsString, OsString)],
+    cwd: &Path,
+) -> std::process::Command {
+    let mut c = std::process::Command::new(exe);
+    c.args(args)
+        .current_dir(cwd)
+        .env_clear()
+        .envs(env.iter().map(|(k, v)| (k, v)));
+    c
+}
+
+/// Start the vendor's program without a window. Its output goes to the null
+/// device: during a sign-in it can hold a one-time link or the account's
+/// address. Its input stays open and is never written to, because some CLIs
+/// wait there for a code and would give up at its end.
+pub(crate) fn spawn_hidden(
+    exe: &Path,
+    args: &[String],
+    env: &[(OsString, OsString)],
+    cwd: &Path,
+) -> ExtResult<TerminalHandle> {
+    use std::process::Stdio;
+    let mut c = command(exe, args, env, cwd);
+    c.stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(crate::job::CREATION_FLAGS);
+    }
+    start(exe, c)
+}
+
+/// Start in a new, visible console window.
 #[cfg(windows)]
-fn spawn_visible(
+pub(crate) fn spawn_visible(
     exe: &Path,
     args: &[String],
     env: &[(OsString, OsString)],
@@ -144,33 +211,13 @@ fn spawn_visible(
 ) -> ExtResult<TerminalHandle> {
     use std::os::windows::process::CommandExt;
     use windows_sys::Win32::System::Threading::{CREATE_NEW_CONSOLE, CREATE_SUSPENDED};
-    let mut child = std::process::Command::new(exe)
-        .args(args)
-        .current_dir(cwd)
-        .env_clear()
-        .envs(env.iter().map(|(k, v)| (k, v)))
-        .creation_flags(CREATE_NEW_CONSOLE | CREATE_SUSPENDED)
-        .spawn()
-        .map_err(|e| ExtAgentError::Spawn {
-            program: exe.display().to_string(),
-            message: e.to_string(),
-        })?;
-    match crate::job::TreeGuard::attach_std(&child) {
-        Ok(guard) => Ok(TerminalHandle {
-            child,
-            guard: Some(guard),
-        }),
-        Err(e) => {
-            if let Err(kill) = child.kill() {
-                tracing::error!(error = %kill, "failed to kill an unconfined terminal");
-            }
-            Err(e)
-        }
-    }
+    let mut c = command(exe, args, env, cwd);
+    c.creation_flags(CREATE_NEW_CONSOLE | CREATE_SUSPENDED);
+    start(exe, c)
 }
 
 #[cfg(not(windows))]
-fn spawn_visible(
+pub(crate) fn spawn_visible(
     exe: &Path,
     _args: &[String],
     _env: &[(OsString, OsString)],
@@ -180,4 +227,30 @@ fn spawn_visible(
         "opening a terminal window for {} is only implemented on Windows; run it yourself",
         exe.display()
     )))
+}
+
+/// Spawn, and on Windows put the (suspended) program in its Job Object first.
+fn start(exe: &Path, mut command: std::process::Command) -> ExtResult<TerminalHandle> {
+    let child = command.spawn().map_err(|e| ExtAgentError::Spawn {
+        program: exe.display().to_string(),
+        message: e.to_string(),
+    })?;
+    let shim = is_shim(exe);
+    #[cfg(not(windows))]
+    return Ok(TerminalHandle { child, shim });
+    #[cfg(windows)]
+    match crate::job::TreeGuard::attach_std(&child) {
+        Ok(guard) => Ok(TerminalHandle {
+            child,
+            shim,
+            guard: Some(guard),
+        }),
+        Err(e) => {
+            let mut child = child;
+            if let Err(kill) = child.kill() {
+                tracing::error!(error = %kill, "failed to kill an unconfined terminal");
+            }
+            Err(e)
+        }
+    }
 }

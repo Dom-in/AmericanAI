@@ -25,6 +25,7 @@ pub struct ExtAgents {
     terminals: Arc<Mutex<Vec<TerminalHandle>>>,
     /// Cancellation of external runs in flight, by launch ref.
     runs: Arc<Mutex<HashMap<String, CancellationToken>>>,
+    pub(super) sign_ins: super::sign_in::SignIns,
 }
 
 impl ExtAgents {
@@ -50,11 +51,13 @@ impl ExtAgents {
             db: db.clone(),
             terminals: Arc::default(),
             runs: Arc::default(),
+            sign_ins: Default::default(),
         }
     }
 
     /// Emergency stop: cancel every external run and close every window opened here.
     pub fn stop_all(&self) {
+        self.sign_ins.halt_all();
         match self.runs.lock() {
             Ok(runs) => runs.values().for_each(CancellationToken::cancel),
             Err(_) => tracing::error!("external run list poisoned; runs not cancelled"),

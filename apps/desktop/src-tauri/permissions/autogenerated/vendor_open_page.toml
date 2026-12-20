@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vendor-open-page"
+description = "Enables the vendor_open_page command without any pre-configured scope."
+commands.allow = ["vendor_open_page"]
+
+[[permission]]
+identifier = "deny-vendor-open-page"
+description = "Denies the vendor_open_page command without any pre-configured scope."
+commands.deny = ["vendor_open_page"]

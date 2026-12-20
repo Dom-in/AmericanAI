@@ -1,0 +1,78 @@
+/* "Use your own account" card. Tokens only (pnpm lint:tokens). */
+
+.vendor-signin {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  padding: var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  font-size: var(--t-14);
+  line-height: var(--lh-20);
+}
+.vendor-signin p {
+  margin: 0;
+}
+
+.vendor-signin-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.vendor-signin-main {
+  width: 100%;
+  min-height: var(--s10);
+  justify-content: center;
+  border-radius: var(--r-lg);
+}
+
+.vendor-signin-note {
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  line-height: var(--lh-18);
+}
+
+.vendor-signin-ready {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.vendor-signin-result {
+  color: var(--text-muted);
+}
+.vendor-signin-result.is-warn {
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--text);
+}
+
+.vendor-signin-wait {
+  display: grid;
+  gap: var(--s2);
+}
+
+.vendor-signin-help,
+.vendor-signin-key {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  width: 100%;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+
+.vendor-signin-default {
+  display: grid;
+  gap: var(--s1);
+}
+
+.vendor-signin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
