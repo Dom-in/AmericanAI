@@ -45,10 +45,13 @@ impl AutomationService {
     /// it was not started by a person ("Run now" is the owner asking), the
     /// automation has a cost limit, no step of the run has an approved
     /// cost check yet, and the estimate is above the limit or unknown.
+    /// Every automatic retry of a model step (`retrying`: the one about to
+    /// start) is taken to cost as much as one more run.
     pub(crate) async fn cost_hold(
         &self,
         wf: &Workflow,
         run: &WorkflowRun,
+        retrying: bool,
     ) -> AutomationResult<Option<String>> {
         if run.trigger.kind == TriggerKind::Manual {
             return Ok(None);
@@ -59,7 +62,11 @@ impl AutomationService {
         if cost_already_approved(&self.store().steps_of(run.id).await?) {
             return Ok(None);
         }
-        let estimate = self.per_run_cost_estimate(wf.id).await;
+        let tries = 1 + self.inner.gates.model_retries_of_run(run.id).await? + u32::from(retrying);
+        let estimate = self
+            .per_run_cost_estimate(wf.id)
+            .await
+            .map(|high| high.map(|usd| usd * f64::from(tries)));
         if let Err(e) = &estimate {
             tracing::warn!(workflow = %wf.id, error = %e, "automation: run cost could not be estimated");
         }

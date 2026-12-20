@@ -139,6 +139,27 @@ export interface AutomationTemplate {
   availability: Availability;
 }
 
+/** `MissedRunPolicy`. */
+export type MissedRunPolicy = "run_once" | "skip";
+
+/** `aai_automation::RunOptions`: the owner's choices about when an automation runs. */
+export interface RunOptions {
+  /** `null` for an automation without a schedule. */
+  missed: MissedRunPolicy | null;
+  /** How often a failed step is tried again (0: never). */
+  retries: number;
+  first_wait_secs: number;
+  /** Runs after this automation succeeds, instead of on its own trigger. */
+  run_after: WorkflowId | null;
+}
+
+export interface RunAfter {
+  workflow_id: WorkflowId;
+  /** `null` when it was deleted. */
+  name: string | null;
+  state: "on" | "off" | "deleted";
+}
+
 export interface AutomationView {
   workflow: Workflow;
   company_name: string | null;
@@ -146,6 +167,8 @@ export interface AutomationView {
   availability: Availability;
   stats: WorkflowStats;
   next_run_at: IsoDateTime | null;
+  run_options: RunOptions;
+  run_after: RunAfter | null;
 }
 
 export interface AutomationRunView {
@@ -214,6 +237,7 @@ export const automationsApi = {
   resolve: (id: WorkflowRunId, retry: boolean) => call<WorkflowRun>("automation_resolve", { id, retry }),
   /** Fire times in `(from, to]` (at most 62 days) of every schedule and wake timer. */
   calendar: (from: IsoDateTime, to: IsoDateTime) => call<ScheduleCalendar>("schedule_calendar", { from, to }),
+  setRunOptions: (id: WorkflowId, options: RunOptions) => call<RunOptions>("automation_run_options_set", { id, options }),
   /** "Ask me when one run would exceed $X"; `null` removes it. */
   setCostLimit: (id: WorkflowId, limitUsd: number | null) => call<number | null>("automation_cost_limit_set", { id, limitUsd }),
 } as const;
