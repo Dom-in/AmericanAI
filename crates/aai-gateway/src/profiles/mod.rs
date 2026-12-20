@@ -88,6 +88,7 @@ pub mod azure_ai_foundry;
 pub mod baidu_qianfan;
 pub mod baseten;
 pub mod cerebras;
+pub mod chatgpt_plan;
 pub mod cloudflare_workers_ai;
 pub mod cohere;
 pub mod deepinfra;

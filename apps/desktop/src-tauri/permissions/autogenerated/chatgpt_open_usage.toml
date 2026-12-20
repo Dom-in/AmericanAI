@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chatgpt-open-usage"
+description = "Enables the chatgpt_open_usage command without any pre-configured scope."
+commands.allow = ["chatgpt_open_usage"]
+
+[[permission]]
+identifier = "deny-chatgpt-open-usage"
+description = "Denies the chatgpt_open_usage command without any pre-configured scope."
+commands.deny = ["chatgpt_open_usage"]

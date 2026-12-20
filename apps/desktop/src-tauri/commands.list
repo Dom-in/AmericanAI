@@ -4,6 +4,13 @@ account_add
 account_update
 account_remove
 account_reset_health
+chatgpt_accounts
+chatgpt_sign_in
+chatgpt_sign_in_cancel
+chatgpt_sign_out
+chatgpt_set_background_use
+chatgpt_welcome_seen
+chatgpt_open_usage
 connection_test_plan
 test_connection
 models_discover

@@ -16,6 +16,7 @@ pub mod automations;
 pub mod backups;
 pub mod chat;
 pub mod chat_tools;
+pub mod chatgpt;
 pub mod companies;
 pub mod context_meter;
 pub mod draft_cards;

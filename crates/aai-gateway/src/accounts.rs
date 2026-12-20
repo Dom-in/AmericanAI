@@ -11,6 +11,8 @@ pub enum AuthMethod {
     ApiKey,
     /// Local or open endpoint.
     None,
+    /// The provider's official browser sign-in, with tokens issued to this app.
+    Oauth,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

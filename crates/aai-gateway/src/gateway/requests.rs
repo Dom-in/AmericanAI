@@ -14,6 +14,7 @@ impl Gateway {
         ctx: &CallContext,
     ) -> Result<ChatResponse, GatewayError> {
         let a = self.account(id).await?;
+        self.check_plan_use(&a, ctx).await?;
         let provider = self.provider(&a)?;
         self.recheck_local(&a).await?;
         let started = Instant::now();
@@ -37,6 +38,7 @@ impl Gateway {
         ctx: &CallContext,
     ) -> Result<EventStream, GatewayError> {
         let a = self.account(id).await?;
+        self.check_plan_use(&a, ctx).await?;
         let provider = self.provider(&a)?;
         self.recheck_local(&a).await?;
         let started = Instant::now();

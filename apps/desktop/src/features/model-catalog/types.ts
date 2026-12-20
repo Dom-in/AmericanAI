@@ -63,6 +63,7 @@ export const PROVIDER_KINDS: readonly ProviderKind[] = [
   "baseten",
   "jan",
   "gpt4all",
+  "chat_gpt_plan",
 ];
 
 /** `aai_gateway::Support`: three-valued, never guessed as yes. */

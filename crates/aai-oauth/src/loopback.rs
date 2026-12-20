@@ -158,6 +158,7 @@ impl LoopbackReturn {
 /// service that was asked.
 pub struct Callback {
     code: Option<String>,
+    client_id: Option<String>,
     iss: Option<String>,
     error: Option<String>,
     error_description: Option<String>,
@@ -176,6 +177,7 @@ impl Callback {
     fn parse(query: &str, state: &State) -> Option<Self> {
         let mut found = Self {
             code: None,
+            client_id: None,
             iss: None,
             error: None,
             error_description: None,
@@ -185,6 +187,7 @@ impl Callback {
             let slot = match &*name {
                 "state" => &mut answered_state,
                 "code" => &mut found.code,
+                "client_id" => &mut found.client_id,
                 "iss" => &mut found.iss,
                 "error" => &mut found.error,
                 "error_description" => &mut found.error_description,
@@ -199,6 +202,13 @@ impl Callback {
         let ours = answered_state.is_some_and(|s| state.matches(&s));
         // Exactly one of the two, or it is not an answer.
         (ours && found.code.is_some() != found.error.is_some()).then_some(found)
+    }
+
+    /// The client id a service issued during this sign-in, for services that
+    /// register the application on the way (OpenAI). Untrusted until
+    /// [`Callback::into_code`] has checked who answered.
+    pub fn client_id(&self) -> Option<&str> {
+        self.client_id.as_deref()
     }
 
     /// The authorisation code, after checking who answered (RFC 9207).
