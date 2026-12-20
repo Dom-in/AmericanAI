@@ -657,6 +657,31 @@ impl AppCore {
     }
 }
 
+fn chat_resource(company: CompanyId, employee: Option<EmployeeId>) -> Resource {
+    Resource::Employee { company, employee }
+}
+
+fn run_activity(run: &Run, executing: bool) -> ChatActivity {
+    let presence = if executing {
+        ChatPresence::Working
+    } else {
+        match run.status {
+            AgentStatus::WaitingForApproval | AgentStatus::Blocked => ChatPresence::WaitingForYou,
+            _ => ChatPresence::OnHold,
+        }
+    };
+    ChatActivity {
+        presence,
+        reason: run
+            .state
+            .status_reason
+            .clone()
+            .filter(|_| presence != ChatPresence::Working),
+        run_id: Some(run.id),
+        task_id: run.task_id,
+    }
+}
+
 #[cfg(test)]
 mod record_tests {
     use super::retried;
@@ -693,30 +718,5 @@ mod record_tests {
             2,
             "no more tries once it worked"
         );
-    }
-}
-
-fn chat_resource(company: CompanyId, employee: Option<EmployeeId>) -> Resource {
-    Resource::Employee { company, employee }
-}
-
-fn run_activity(run: &Run, executing: bool) -> ChatActivity {
-    let presence = if executing {
-        ChatPresence::Working
-    } else {
-        match run.status {
-            AgentStatus::WaitingForApproval | AgentStatus::Blocked => ChatPresence::WaitingForYou,
-            _ => ChatPresence::OnHold,
-        }
-    };
-    ChatActivity {
-        presence,
-        reason: run
-            .state
-            .status_reason
-            .clone()
-            .filter(|_| presence != ChatPresence::Working),
-        run_id: Some(run.id),
-        task_id: run.task_id,
     }
 }
