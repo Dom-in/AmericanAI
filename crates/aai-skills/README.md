@@ -382,7 +382,7 @@ review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: 
 ## Built-in starter skills
 
 `install_builtin_skills()` installs package `americanai.starter-skills` ("AmericanAI Essentials",
-version 1.1.0) from data embedded in the binary (`builtin/`). Its 32 skills cover productivity,
+version 1.1.1) from data embedded in the binary (`builtin/`). Its 32 skills cover productivity,
 documents, design, research, data and analytics, automation and coding, including "Working in
 AmericanAI". Each says what it never does. They are written for AmericanAI, contain instructions
 only, request no permissions and are granted none. They go through the same copy,
