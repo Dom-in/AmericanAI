@@ -93,7 +93,7 @@ fn kinds_coalesce_independently() {
 
 #[test]
 fn rate_limit_holds_and_releases_after_the_window() {
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::Review,
         KindPrefs {
@@ -134,7 +134,7 @@ fn rate_limit_holds_and_releases_after_the_window() {
 
 #[test]
 fn flush_defers_a_rate_limited_bucket() {
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::TaskFailed,
         KindPrefs {
@@ -275,7 +275,7 @@ fn turning_a_kind_off_drops_what_is_held() {
     let mut p = policy();
     p.offer(c(NotifyKind::RunStalled, "1"), at_secs(0), &BG);
     p.offer(c(NotifyKind::RunStalled, "2"), at_secs(1), &BG);
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::RunStalled,
         KindPrefs {
@@ -290,7 +290,7 @@ fn turning_a_kind_off_drops_what_is_held() {
 
 #[test]
 fn held_items_are_bounded_but_still_counted() {
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::InboxMessage,
         KindPrefs {
@@ -313,7 +313,7 @@ fn held_items_are_bounded_but_still_counted() {
 
 #[test]
 fn invalid_prefs_are_rejected() {
-    let mut prefs = NotifyPrefs::default();
+    let mut prefs = every_kind_at_once();
     prefs.kinds.insert(
         NotifyKind::Progress,
         KindPrefs {
