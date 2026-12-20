@@ -35,4 +35,5 @@ export default {
   failed: "{count} fallidos",
   onlyThisTask: "Solo esta tarea",
   openTask: "Abrir tarea",
+  viewRun: "Ver ejecución",
 };

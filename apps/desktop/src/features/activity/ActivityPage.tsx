@@ -7,6 +7,7 @@ import { EVENT_KINDS, type AppEvent, type EventKind } from "@/lib/api";
 import { TIME_RANGES, dayLabel, describeRefs, eventRefs, formatSpan, groupByTask, mergeNames, sinceFor, type ActivityNames, type FeedItem, type TimeRange } from "@/lib/activity";
 import { formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useActivity, useCompanies, useOrgView } from "@/lib/queries";
+import { Avatar } from "@/components/work";
 import "@/styles/activity.css";
 import { t } from "@/lib/i18n";
 
@@ -142,7 +143,7 @@ export function ActivityPage() {
               return (
                 <Fragment key={key}>
                   {showDay && (
-                    <li className="event-day" aria-hidden>
+                    <li className="event-day">
                       {day}
                     </li>
                   )}
@@ -187,7 +188,7 @@ function RefLine({ event, names, filters, onTask, hideTask }: { event: AppEvent;
   const showTask = !hideTask && !filters.task && refs.taskId !== null;
   if (people.length === 0 && !showTask) return null;
   return (
-    <span className="event-refs">
+    <>
       {refs.employeeId && !filters.employee && names.employees[refs.employeeId] ? (
         <Link to={`/employees/${refs.employeeId}`} onClick={(e) => e.stopPropagation()}>
           {names.employees[refs.employeeId]!.name}
@@ -211,8 +212,16 @@ function RefLine({ event, names, filters, onTask, hideTask }: { event: AppEvent;
           {names.tasks[refs.taskId!]?.title ?? t("activity.removedTask")}
         </button>
       )}
-    </span>
+    </>
   );
+}
+
+/** The run an event belongs to, when its payload names one. */
+function runIdOf(event: AppEvent): string | null {
+  const p = event.payload;
+  if (!p || typeof p !== "object") return null;
+  const id = (p as Record<string, unknown>).run_id;
+  return typeof id === "string" && id !== "" ? id : null;
 }
 
 function EventRow({ event, names, filters, open, onToggle, onTask, hideTask }: { event: AppEvent; names: ActivityNames; filters: Filters; open: boolean; onToggle: () => void; onTask: (id: string) => void; hideTask?: boolean }) {
@@ -220,6 +229,9 @@ function EventRow({ event, names, filters, open, onToggle, onTask, hideTask }: {
   const Icon = group?.icon ?? Activity;
   const tone = eventTone(event);
   const hasPayload = event.payload !== null && event.payload !== undefined;
+  const actorId = hideTask ? null : eventRefs(event, names).employeeId;
+  const actor = actorId ? names.employees[actorId]?.name : undefined;
+  const runId = runIdOf(event);
   return (
     <li className="event-row">
       <div className="event-main" role="button" tabIndex={hasPayload ? 0 : -1} aria-expanded={hasPayload ? open : undefined} onClick={hasPayload ? onToggle : undefined} onKeyDown={(e) => hasPayload && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onToggle())}>
@@ -227,8 +239,18 @@ function EventRow({ event, names, filters, open, onToggle, onTask, hideTask }: {
         <Icon size={14} aria-hidden className={cx(tone !== "neutral" && `tone-${tone}`)} />
         <span className="event-kind">{humanize(event.kind)}</span>
         <span className="event-text">
-          <span className="event-summary truncate">{event.summary}</span>
-          <RefLine event={event} names={names} filters={filters} onTask={onTask} hideTask={hideTask} />
+          <span className="event-summary">
+            {actor && <Avatar name={actor} size="sm" />}
+            <span className="truncate">{event.summary}</span>
+          </span>
+          <span className="event-refs">
+            <RefLine event={event} names={names} filters={filters} onTask={onTask} hideTask={hideTask} />
+            {runId && (
+              <Link to={`/agents/${runId}`} onClick={(e) => e.stopPropagation()}>
+                {t("activity.viewRun")}
+              </Link>
+            )}
+          </span>
         </span>
         <time className="faint num" dateTime={event.at} title={formatDateTime(event.at)}>
           {formatRelative(event.at)}

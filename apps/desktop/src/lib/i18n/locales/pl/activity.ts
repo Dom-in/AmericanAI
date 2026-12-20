@@ -35,4 +35,5 @@ export default {
   failed: "nieudane: {count}",
   onlyThisTask: "Tylko to zadanie",
   openTask: "Otwórz zadanie",
+  viewRun: "Zobacz przebieg",
 };

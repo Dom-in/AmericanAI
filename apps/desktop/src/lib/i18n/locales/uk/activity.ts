@@ -35,4 +35,5 @@ export default {
   failed: "невдалих: {count}",
   onlyThisTask: "Лише це завдання",
   openTask: "Відкрити завдання",
+  viewRun: "Переглянути запуск",
 };
