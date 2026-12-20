@@ -27,5 +27,5 @@ export default {
   turnedOff: "Aufgaben halten nicht mehr an, um nachzufragen",
   saveFailed: "Der Betrag konnte nicht gespeichert werden",
   settingLoadFailed: "Diese Einstellung konnte nicht geladen werden",
-  limits: "Nur bekannte Kosten zählen, Modelle ohne bekannten Preis also nicht. Arbeit über die App eines anderen Anbieters, etwa Claude Code, wird hierdurch nicht angehalten.",
+  limits: "Nur bekannte Kosten zählen, Modelle ohne bekannten Preis also nicht. Arbeit über die App eines anderen Unternehmens, etwa Claude Code, wird dadurch nicht gestoppt.",
 };

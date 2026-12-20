@@ -67,7 +67,10 @@ pub fn open(
     app.manage(state);
     app.manage(log_guard);
     // Ordinary window borders: it can be moved and closed even if its page fails to load.
-    WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("recovery.html".into()))
+    let config = app.config().clone();
+    let window =
+        WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("recovery.html".into()));
+    crate::external_links::guard(window, &config)
         .title("AmericanAI")
         .inner_size(760.0, 780.0)
         .min_inner_size(480.0, 480.0)
@@ -99,9 +102,8 @@ pub fn open_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Erro
         .iter()
         .find(|w| w.label == MAIN_LABEL)
         .ok_or("tauri.conf.json does not describe the main window")?;
-    WebviewWindowBuilder::from_config(app.handle(), config)?
-        .on_new_window(|url, _| crate::external_links::open(&url))
-        .build()?;
+    let window = WebviewWindowBuilder::from_config(app.handle(), config)?;
+    crate::external_links::guard(window, app.config()).build()?;
     Ok(())
 }
 

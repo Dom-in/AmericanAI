@@ -9,6 +9,7 @@ mod adapters;
 pub mod admin;
 pub mod analytics;
 pub mod assistant;
+pub mod attachments;
 pub mod audit;
 pub mod automations;
 pub mod backups;
@@ -38,6 +39,7 @@ mod planner_adapters;
 pub mod planning;
 pub mod preferences;
 pub mod projects;
+pub mod questions;
 pub mod quit;
 pub mod reports;
 pub mod resources;
@@ -49,6 +51,7 @@ mod run_access;
 pub mod search;
 pub mod spend_check_in;
 pub mod steer;
+pub mod suggested_work;
 pub mod team;
 pub mod team_chat;
 mod undo_snapshots;
@@ -247,6 +250,8 @@ pub struct AppCore {
     /// The data folder (the parent of the workspaces folder; the temp folder
     /// for in-memory instances). Holds `undo/`.
     pub data_dir: PathBuf,
+    /// Files attached to messages (see `attachments`).
+    pub attachments: attachments::AttachmentStore,
     /// The owner's UTC offset at start, shared by budgets and the digest.
     pub owner_offset: chrono::FixedOffset,
     /// The model catalogue (aai-models).
@@ -306,6 +311,7 @@ impl AppCore {
             &marker_key,
         )
         .await?;
+        let restored = startup.restore_applied;
         let db = Db::open(&layout.db_path).await?;
         let mut core =
             Self::assemble(db, secrets, data_dir.join(backups::WORKSPACES_DIR_NAME)).await?;
@@ -313,6 +319,8 @@ impl AppCore {
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
         core.spawn_storage_sampler();
+        core.sweep_attachments(restored || aai_backup::holds_replaced_data(data_dir))
+            .await;
         Ok(core)
     }
 
@@ -377,6 +385,15 @@ impl AppCore {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(std::env::temp_dir);
+        // Beside the workspaces in a real data folder. An in-memory instance's
+        // parent is a shared temp folder, so there it stays inside its own.
+        let attachments_dir =
+            if workspaces.file_name() == Some(std::ffi::OsStr::new(backups::WORKSPACES_DIR_NAME)) {
+                data_dir.join(attachments::ATTACHMENTS_DIR_NAME)
+            } else {
+                workspaces.join(".attachments")
+            };
+        let attachments = attachments::AttachmentStore::new(db.pool().clone(), attachments_dir);
         let undo = aai_undo::Undo::new(
             &db,
             aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
@@ -446,7 +463,8 @@ impl AppCore {
             bus.clone(),
             Arc::new(extensions::McpSecrets(secrets.clone())),
             extensions::mcp_config(&db).await?,
-        );
+        )
+        .with_token_store(secrets.clone());
         let mcp_tools = McpToolset::new(mcp.clone());
         let mcp_registration = mcp_tools.register(&mut registry).await?;
         extensions::log_registration(&mcp_registration);
@@ -465,6 +483,13 @@ impl AppCore {
         // their tools (below).
         let plan_first = aai_workforce::PlanFirst::new(db.pool().clone());
         plan_first.register(&mut registry)?;
+        // `owner.ask`: employees' questions to the owner (see `questions`).
+        let questions = aai_workforce::QuestionStore::new(db.pool().clone());
+        registry.register(aai_workforce::AskOwnerTool::new(questions.clone()))?;
+        // Permission requests of Agent Client Protocol agents are held calls
+        // of this tool (see `ext_agents::permission`).
+        let ext_waiting = ext_agents::Waiting::default();
+        registry.register(ext_agents::PermissionTool::new(ext_waiting.clone()))?;
         let tools = Arc::new(registry);
         let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
@@ -520,6 +545,7 @@ impl AppCore {
             )
             .with_cancellation(cancellation.clone())
             .with_offer_filter(Arc::new(mcp_tools.clone()))
+            .with_offer_filter(Arc::new(ext_agents::HidePermissionTool))
             .with_grant_check(grant_check.clone())
             // Network calls stay inside what the run's third-party skills were granted.
             .with_network_scopes(network_scopes.clone())
@@ -557,27 +583,31 @@ impl AppCore {
             // reads the owner's decision through `approval_resolution`.
             // Outside it, file leases: a write to a file another task is
             // working on is held or warned, never silently made (`overlap`).
-            Arc::new(overlap_tools::LeaseTools::new(
-                Arc::new(undo_hooks::UndoTools::new(
-                    run_tools.clone(),
-                    undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
-                    workspaces.clone(),
-                )),
-                undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
-                workspaces.clone(),
-                tools.clone(),
-                overlap_tools::LeaseContext {
-                    db: db.clone(),
-                    org: org.clone(),
-                    tasks: tasks.clone(),
-                    bus: bus.clone(),
-                    // Lookups only: which worktrees a task has, and their changes.
-                    worktrees: Some(aai_git::WorktreeManager::new(
-                        db.pool().clone(),
-                        git_cli.clone(),
+            // Outermost, a question to the owner makes its run wait for the answer.
+            Arc::new(aai_workforce::QuestionTools::new(
+                Arc::new(overlap_tools::LeaseTools::new(
+                    Arc::new(undo_hooks::UndoTools::new(
+                        run_tools.clone(),
+                        undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
                         workspaces.clone(),
                     )),
-                },
+                    undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
+                    workspaces.clone(),
+                    tools.clone(),
+                    overlap_tools::LeaseContext {
+                        db: db.clone(),
+                        org: org.clone(),
+                        tasks: tasks.clone(),
+                        bus: bus.clone(),
+                        // Lookups only: which worktrees a task has, and their changes.
+                        worktrees: Some(aai_git::WorktreeManager::new(
+                            db.pool().clone(),
+                            git_cli.clone(),
+                            workspaces.clone(),
+                        )),
+                    },
+                )),
+                questions,
             )),
             // Owner pauses park a run after its current step (see `safety::pauses`).
             pauses.control_after(work.control(emergency_stop.clone())),
@@ -724,8 +754,13 @@ impl AppCore {
             .with_skills(skills.clone())
             .with_automation(automation.clone())
             .with_mcp(mcp.clone());
-        let ext_agents =
-            ext_agents::ExtAgents::new(&db, org.clone(), emergency_stop.clone(), secrets.clone());
+        let ext_agents = ext_agents::ExtAgents::new(
+            &db,
+            org.clone(),
+            emergency_stop.clone(),
+            secrets.clone(),
+            ext_waiting,
+        );
 
         let repos = repos::RepoServices::new(repos::RepoParts {
             db: &db,
@@ -777,6 +812,7 @@ impl AppCore {
             git,
             git_tokens,
             data_dir,
+            attachments,
             owner_offset,
             catalog,
             staffing,
@@ -961,9 +997,11 @@ impl AppCore {
     }
 
     pub async fn delete_conversation(&self, id: ConversationId) -> CoreResult<()> {
+        let files = self.files_of(id).await?;
         if !self.conversations().delete(id).await? {
             return Err(CoreError::not_found("conversation", id));
         }
+        self.delete_attachment_files(files).await;
         Ok(())
     }
 

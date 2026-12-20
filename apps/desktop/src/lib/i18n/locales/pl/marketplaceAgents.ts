@@ -104,7 +104,7 @@ export default {
   showInstructions: "Pokaż pełne instrukcje",
   instructionsUntrusted: "Napisane przez wydawcę pakietu. Zostały przeskanowane podczas przeglądu; czysty skan nie dowodzi, że są bezpieczne.",
   modelFit: "Twoje połączone modele dla tej klasy",
-  modelFitIntro: "Modele z Twoich własnych połączeń, które spełniają {tier} według zasad obsady firmy.",
+  modelFitIntro: "Modele z Twoich własnych połączeń, które spełniają {tier} według zasad wyboru modeli w firmie.",
   modelFitNoCompany: "Utwórz firmę, aby zobaczyć, które z Twoich modeli pasują.",
   modelFitFailed: "Nie udało się sprawdzić Twoich modeli",
   modelFitNoneConnected: "Nie masz jeszcze połączonych modeli. Połącz jakiś w sekcji Modele.",

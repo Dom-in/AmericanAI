@@ -104,7 +104,7 @@ export default {
   showInstructions: "Show the full instructions",
   instructionsUntrusted: "Written by the package's publisher. They were scanned in review; a clean scan is not proof that they are safe.",
   modelFit: "Your connected models for this class",
-  modelFitIntro: "Models from your own connections that meet {tier} under the company's staffing rules.",
+  modelFitIntro: "Models from your own connections that meet {tier} under the company's rules for choosing models.",
   modelFitNoCompany: "Create a company to see which of your models fit.",
   modelFitFailed: "Your models could not be checked",
   modelFitNoneConnected: "You have no models connected yet. Connect one in Models.",

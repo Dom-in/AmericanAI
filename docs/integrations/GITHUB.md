@@ -43,7 +43,8 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   GitHub App installation and OAuth device flow are not implemented.
 - Connecting in the app: "Connect GitHub" under Accounts or on the empty
   Repositories screen ([github_account.rs](../../crates/aai-app/src/repos/github_account.rs),
-  commands `github_connect`, `github_access`, `github_disconnect`,
+  commands `github_connect`, `github_access`, `github_saved_access`,
+  `github_repositories`, `github_disconnect`,
   `github_open_page`). It opens GitHub's page for a fine-grained token with
   these rights filled in, and tries each of them after connecting
   ([access.rs](../../crates/aai-git/src/service/access.rs)):
@@ -54,13 +55,21 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   | Pull requests | read and write | open, label, retarget and follow pull requests |
   | Actions | read | CI watch: workflow runs, jobs and their logs |
   | Issues | read | automations started by a new issue or label |
+  | Commit statuses | read | CI watch and automatic merging: services that report commit statuses |
   | Metadata | read | list repositories (GitHub always adds it) |
 
   Not requested: Administration
   (branch protection details are reported as unknown), Workflows (a push that
   changes `.github/workflows` is refused by GitHub). GitHub has no Checks
-  right for fine-grained tokens, so in private repositories the CI watch sees
-  GitHub Actions only.
+  right for fine-grained tokens, so in private repositories the check runs of
+  other services cannot be read. GitHub Actions is read through its workflow
+  runs and jobs instead, and commit statuses through the combined status. The
+  CI watch then says "some checks not read", never "passing". Automatic merging
+  needs every result to be readable: if any is not, it merges nothing, names
+  what it could not read and leaves the merge to a person on GitHub. GitHub's
+  own merge state (`clean`) does not stand in for unread results.
+- The rights are tried once after connecting or replacing a token, and on
+  "Check again". The result is kept with its date (`git_accounts.access_json`).
 - Browser sign-in (device flow) is not built. The owner would have to register
   an OAuth app on GitHub, switch on "Enable Device Flow" in its settings and
   give its client id (public; no client secret is needed).

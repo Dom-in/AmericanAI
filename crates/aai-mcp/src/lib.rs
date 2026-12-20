@@ -28,6 +28,7 @@ pub mod import;
 pub mod manager;
 pub mod model_view;
 pub mod namespace;
+pub mod oauth;
 pub mod policy;
 pub mod protocol;
 pub mod result;
@@ -49,6 +50,9 @@ pub use manager::{
     WorkforceState, WorkforceTool,
 };
 pub use model_view::{ModelToolView, TokenCaps, TokenCapsOverride, TokenSettings};
+pub use oauth::{
+    OwnClient, SignInPlan, SignInRequest, SignInState, SignInStatus, SignOutReport, TokenRevocation,
+};
 pub use policy::{
     ApprovalState, ServerHints, SideEffectClass, ToolPolicy, ToolPolicyDefaults, ToolPolicyPatch,
 };

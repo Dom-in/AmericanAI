@@ -1,0 +1,20 @@
+/* The sign-in line of one server: what is true on the left, the next step on the right. */
+.mcp-sign-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-block: var(--s3);
+}
+.mcp-sign-in > p {
+  min-width: 0;
+  margin: 0;
+}
+.mcp-sign-in > .row-actions {
+  flex: none;
+}
+
+/* A long service name must be seen to its end: the end is the part that tells who it really is. */
+#mcp-sign-in p {
+  overflow-wrap: anywhere;
+}

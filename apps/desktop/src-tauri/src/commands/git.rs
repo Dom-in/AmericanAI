@@ -25,6 +25,26 @@ pub async fn github_connect(
     Ok(state.core.connect_github(&actor, &token, replace).await?)
 }
 
+/// What the last check of the stored token found; GitHub is not asked.
+#[tauri::command]
+pub async fn github_saved_access(
+    state: State<'_, AppState>,
+    account_id: GitAccountId,
+) -> ApiResult<Option<AccountAccess>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.github_saved_access(&actor, account_id).await?)
+}
+
+/// Names of the repositories the account reaches, to pick one from.
+#[tauri::command]
+pub async fn github_repositories(
+    state: State<'_, AppState>,
+    account_id: GitAccountId,
+) -> ApiResult<Vec<String>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.github_repositories(&actor, account_id).await?)
+}
+
 /// What the stored token reaches and may do, asked from GitHub now.
 #[tauri::command]
 pub async fn github_access(

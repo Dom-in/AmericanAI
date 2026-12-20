@@ -123,7 +123,7 @@ export function isReverseEngineer(profile: Pick<JobProfile, "id" | "cloned_from"
 export const REVERSE_ENGINEER_RULES: readonly { title: string; detail: string }[] = [
   { title: "Only files you have the right to analyse", detail: "It works only on files you place in the company workspace and are entitled to analyse. It never downloads or obtains other binaries." },
   { title: "Static analysis only", detail: "It never runs, loads, installs or emulates a file under analysis: identification, hashes, headers, strings, hex views and disassembly only." },
-  { title: "No DRM or licence-check bypass", detail: "No cracking, key generators, activation or copy-protection bypass, and no extraction of passwords, keys or credentials." },
+  { title: "No DRM or licence-check bypass", detail: "No cracking, key generators, activation or copy-protection bypass, and no extraction of passwords, keys or sign-in details." },
 ];
 REVERSE_ENGINEER_RULES.forEach((r, i) => localizeFields(r as unknown as Record<string, unknown>, `hireFromProfile.rule${i}`, ["title", "detail"]));
 

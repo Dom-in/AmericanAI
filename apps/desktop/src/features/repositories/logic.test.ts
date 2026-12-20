@@ -204,6 +204,8 @@ describe("CI badges", () => {
     expect(ciBadge("infrastructure").kind).toBe("infrastructure");
     expect(ciBadge("action_required").kind).toBe("action_required");
     expect(ciBadge("none").kind).toBe("no_ci");
+    // Green as far as it could be read is not "passing".
+    expect(ciBadge("partly_read")).toMatchObject({ kind: "partly_read", tone: "warn", label: "Some checks not read" });
     expect(ciBadge("unknown").kind).toBe("not_checked");
     expect(ciBadge(null).kind).toBe("not_checked");
     expect(ciBadge("failed").tone).toBe("danger");
@@ -231,7 +233,7 @@ describe("CI badges", () => {
 describe("stale branches", () => {
   it("refuses branches still in use", () => {
     expect(cleanupEligibility(stale("a")).allowed).toBe(true);
-    expect(cleanupEligibility(stale("b", { has_active_worktree: true })).reason).toMatch(/worktree/);
+    expect(cleanupEligibility(stale("b", { has_active_worktree: true })).reason).toMatch(/working copy/);
     expect(cleanupEligibility(stale("c", { on_remote: false, local: false })).allowed).toBe(false);
     expect(cleanupCandidates([stale("a"), stale("b", { has_active_worktree: true })])).toEqual(["a"]);
   });

@@ -16,6 +16,7 @@ mod market;
 mod proposal_approval;
 mod proposals;
 mod sources;
+mod trials;
 
 pub use builtin::{BUILTIN_DEFAULT_ON, BUILTIN_FEATURED, BUILTIN_PACKAGE_ID, BUILTIN_VERSION};
 pub use install::{KEPT_VERSIONS, RestoreRequest};

@@ -1,15 +1,43 @@
-//! Polling one PR: head commit, workflow runs and check runs, each with a
-//! conditional request, then the verdict.
+//! Polling one PR: head commit, workflow runs, check runs and commit
+//! statuses, each with a conditional request, then the verdict.
 
 use crate::api::{Fetched, GitHubApi, enc, repo_path};
-use crate::classify::{Verdict, evaluate, parse_external_checks, parse_pull, parse_runs};
+use crate::classify::{
+    Verdict, evaluate, parse_external_checks, parse_pull, parse_runs, parse_statuses,
+};
 use crate::error::{CiError, CiResult};
 use crate::failure::FailedCi;
-use crate::model::CiState;
+use crate::model::{CheckInfo, CiState};
 use crate::store::{EnabledRepo, PrRow};
 use crate::watcher::{CiWatcher, PrOutcome, after};
 use aai_git::RepoRef;
 use chrono::{DateTime, Utc};
+use serde_json::Value;
+
+/// Read one list of results into `list`. `false` when GitHub says the token
+/// has no right to it; nothing is then known, so nothing old is kept either.
+async fn read_results(
+    api: &dyn GitHubApi,
+    path: &str,
+    parse: fn(&Value) -> CiResult<Vec<CheckInfo>>,
+    list: &mut Vec<CheckInfo>,
+    etag: &mut Option<String>,
+) -> CiResult<bool> {
+    match api.get_json(path, etag.as_deref()).await {
+        Ok(Fetched::Fresh { json, etag: new }) => {
+            *list = parse(&json)?;
+            *etag = new;
+            Ok(true)
+        }
+        Ok(Fetched::NotModified) => Ok(true),
+        Err(e) if e.lacks_right() => {
+            list.clear();
+            *etag = None;
+            Ok(false)
+        }
+        Err(e) => Err(e),
+    }
+}
 
 impl CiWatcher {
     pub(crate) async fn poll_pr(
@@ -38,8 +66,10 @@ impl CiWatcher {
                 row.head_sha = Some(sha);
                 row.runs_etag = None;
                 row.checks_etag = None;
+                row.statuses_etag = None;
                 row.runs.clear();
                 row.checks.clear();
+                row.statuses.clear();
                 row.failing.clear();
             }
         }
@@ -59,26 +89,33 @@ impl CiWatcher {
             "{base}/commits/{}/check-runs?filter=latest&per_page=100",
             enc(&sha)
         );
-        match api.get_json(&checks_path, row.checks_etag.as_deref()).await {
-            Ok(Fetched::Fresh { json, etag }) => {
-                row.checks = parse_external_checks(&json)?;
-                row.checks_etag = etag;
-            }
-            Ok(Fetched::NotModified) => {}
-            // GitHub has no Checks right for fine-grained tokens. Results of
-            // other CI services cannot be read with one; GitHub Actions can
-            // (above), so the watch goes on with those. The account screen
-            // says so when the token is connected.
-            Err(CiError::Forbidden(reason)) => {
-                tracing::debug!(pr = row.pr_number, %reason, "check runs are not readable with this token; watching GitHub Actions only");
-                row.checks.clear();
-                row.checks_etag = None;
-            }
-            Err(e) => return Err(e),
-        }
+        // GitHub has no Checks right for fine-grained tokens, and an older
+        // token may lack the one for commit statuses. GitHub Actions results
+        // (above) are still watched then, but the state says that some
+        // results could not be read.
+        let checks_read = read_results(
+            api,
+            &checks_path,
+            parse_external_checks,
+            &mut row.checks,
+            &mut row.checks_etag,
+        )
+        .await?;
+        let statuses_path = format!("{base}/commits/{}/status?per_page=100", enc(&sha));
+        let statuses_read = read_results(
+            api,
+            &statuses_path,
+            parse_statuses,
+            &mut row.statuses,
+            &mut row.statuses_etag,
+        )
+        .await?;
+        let all_read = checks_read && statuses_read;
 
         let cfg = &self.config;
-        let (state, wait, outcome) = match evaluate(&sha, &row.runs, &row.checks) {
+        let external = [row.checks.as_slice(), row.statuses.as_slice()].concat();
+        let (state, wait, outcome) = match evaluate(&sha, &row.runs, &external) {
+            Verdict::NoCi if !all_read => (CiState::PartlyRead, cfg.pending_interval, None),
             Verdict::NoCi => (CiState::None, cfg.pending_interval, None),
             Verdict::Pending => (CiState::Pending, cfg.pending_interval, None),
             Verdict::ActionRequired => (CiState::ActionRequired, cfg.pending_interval, None),
@@ -88,8 +125,13 @@ impl CiWatcher {
                 (CiState::Infrastructure, cfg.retry_interval, None)
             }
             Verdict::Passed => {
-                self.on_passed(&row, &sha, now).await?;
-                (CiState::Passed, cfg.settled_interval, None)
+                self.on_passed(&row, &sha, all_read, now).await?;
+                let state = if all_read {
+                    CiState::Passed
+                } else {
+                    CiState::PartlyRead
+                };
+                (state, cfg.settled_interval, None)
             }
             Verdict::Failed { runs, checks } => {
                 let (state, failing, outcome) = self
@@ -135,8 +177,14 @@ impl CiWatcher {
 
     /// Green. If this very commit failed before, a re-run passed: the failed
     /// steps are possibly flaky. Otherwise a fix worked and the attempt
-    /// counter starts over.
-    async fn on_passed(&self, row: &PrRow, sha: &str, now: DateTime<Utc>) -> CiResult<()> {
+    /// counter starts over, unless some results could not be read.
+    async fn on_passed(
+        &self,
+        row: &PrRow,
+        sha: &str,
+        all_read: bool,
+        now: DateTime<Utc>,
+    ) -> CiResult<()> {
         match self
             .store
             .failure(row.repository_id, row.pr_number, sha)
@@ -158,7 +206,7 @@ impl CiWatcher {
             }
             Some(_) => {}
             None => {
-                if row.fix_attempts > 0 || row.owner_notified_at.is_some() {
+                if all_read && (row.fix_attempts > 0 || row.owner_notified_at.is_some()) {
                     self.store
                         .reset_attempts(row.repository_id, row.pr_number)
                         .await?;

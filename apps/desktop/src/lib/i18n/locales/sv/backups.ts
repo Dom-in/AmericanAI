@@ -108,7 +108,7 @@ export default {
   backingUp: "Säkerhetskopierar",
   backUp: "Säkerhetskopiera",
   included: "Ingår: företag, medarbetare, uppgifter, projekt, konversationer, godkännanden, användningsposter, inställningar och granskningsloggen; filer i företagens arbetsytor.",
-  notIncluded: "Ingår inte: byggutdata och beroendemappar i arbetsytor (target, node_modules), loggar och API-nycklar. Nycklarna stannar i Windows Autentiseringshanteraren och måste anges igen på en annan dator.",
+  notIncluded: "Ingår inte: byggresultat och beroendemappar (target, node_modules), loggar och API-nycklar. Nycklarna stannar i Windows skyddade lösenordslager och måste anges igen på en annan dator.",
   keepsWorking: "Appen fortsätter att fungera medan kopian görs.",
   encryptWithPassphrase: "Kryptera säkerhetskopian med en lösenfras",
   passphrase: "Lösenfras",

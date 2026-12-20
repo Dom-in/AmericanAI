@@ -66,6 +66,7 @@ export interface RunStatusLine {
   reason: RunReason;
   since: IsoDateTime;
   steps: number;
+  /** The held call, or `question:<id>` when an employee waits for the owner's answer. */
   approval_id: string | null;
   tool: string | null;
   /** When work may be possible again; never a promise that it starts by itself. */

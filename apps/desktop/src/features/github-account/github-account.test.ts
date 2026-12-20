@@ -38,7 +38,9 @@ const access = (states: [RightState, RightState, RightState], repos = 1): Accoun
     { right: "pull_requests", state: states[1] },
     { right: "actions", state: states[2] },
     { right: "issues", state: "granted" },
+    { right: "statuses", state: "granted" },
   ],
+  checked_at: "2026-12-20T10:00:00Z",
 });
 
 describe("token form", () => {
@@ -53,7 +55,7 @@ describe("token form", () => {
 
   it("explains every right it asks for", () => {
     const html = render(createElement(TokenForm, { busy: false, onBusy: noop, onConnected: noop }));
-    for (const right of ["Contents, read and write", "Pull requests, read and write", "Actions, read only", "Issues, read only", "Metadata, read only"]) expect(html).toContain(right);
+    for (const right of ["Contents, read and write", "Pull requests, read and write", "Actions, read only", "Issues, read only", "Commit statuses, read only", "Metadata, read only"]) expect(html).toContain(right);
   });
 });
 
@@ -64,6 +66,10 @@ describe("access report", () => {
     const html = render(createElement(AccessReport, { access: a }));
     expect(html).toContain("Missing: set Pull requests to “Read and write”");
     expect(html).not.toContain("Missing: set Contents");
+  });
+
+  it("says when the rights were checked", () => {
+    expect(render(createElement(AccessReport, { access: access(["granted", "granted", "granted"]) }))).toMatch(/Last checked: .*2026/);
   });
 
   it("does not call an unknown right granted or missing", () => {

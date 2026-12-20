@@ -108,7 +108,7 @@ export default {
   backingUp: "Tworzenie kopii",
   backUp: "Utwórz kopię",
   included: "Zawiera: firmy, pracowników, zadania, projekty, rozmowy, zatwierdzenia, zapisy użycia, ustawienia i dziennik audytu; pliki w obszarach roboczych firm.",
-  notIncluded: "Nie zawiera: wyników kompilacji i folderów zależności w obszarach roboczych (target, node_modules), logów ani kluczy API. Klucze zostają w Menedżerze poświadczeń Windows i na innym komputerze trzeba je podać ponownie.",
+  notIncluded: "Nie zawiera: wyników kompilacji i folderów zależności (target, node_modules), logów ani kluczy API. Klucze zostają w chronionym magazynie haseł Windows i na innym komputerze trzeba je podać ponownie.",
   keepsWorking: "Aplikacja działa dalej podczas tworzenia kopii.",
   encryptWithPassphrase: "Zaszyfruj tę kopię hasłem",
   passphrase: "Hasło",

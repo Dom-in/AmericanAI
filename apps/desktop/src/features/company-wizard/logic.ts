@@ -44,8 +44,8 @@ export interface StepInfo {
 export const STEPS: readonly StepInfo[] = [
   { id: "basics", title: "Basics", intro: "Name the company, say what it is for, and start from a template or from scratch." },
   { id: "boss", title: "Choose the boss", intro: "The boss (CEO) runs the company. Pick one of the agents you connected in AI accounts." },
-  { id: "chain", title: "Boss's fallback agents", intro: "If the boss's own agent cannot answer, these are tried next, from top to bottom." },
-  { id: "team", title: "How the boss runs the team", intro: "Decide who picks the models and fallbacks of the people the boss hires." },
+  { id: "chain", title: "Who steps in for the boss", intro: "If the boss's own agent cannot answer, these are tried next, from top to bottom." },
+  { id: "team", title: "How the boss runs the team", intro: "Decide who picks the models and backups of the people the boss hires." },
   { id: "review", title: "Review and create", intro: "Check everything once more. Nothing is created until you press Create company." },
 ];
 for (const s of STEPS) localizeFields(s, `companyWizard.step.${s.id}`, ["title", "intro"]);
@@ -126,8 +126,8 @@ export const CONNECTION_LABEL: Record<ConnectionKind, string> = {
 localizeFields(CONNECTION_LABEL, "companyWizard.connection", ["api_key", "subscription", "local"]);
 
 export const CONNECTION_HINT: Record<ConnectionKind, string> = {
-  api_key: "Uses an API key; the provider bills the key's account.",
-  subscription: "Uses your own subscription, signed in through the vendor's app.",
+  api_key: "Uses an API key; the AI service charges for each use.",
+  subscription: "Uses your own subscription, signed in through the AI service's own app.",
   local: "Runs on this computer; no per-token charge.",
 };
 localizeFields(CONNECTION_HINT, "companyWizard.connectionHint", ["api_key", "subscription", "local"]);
@@ -326,17 +326,17 @@ export const MODE_OPTIONS: readonly ModeOption[] = [
   {
     value: "ask_me",
     title: "Ask me",
-    explanation: "The boss suggests who to hire, which agent each person gets and their fallback agents. Nothing changes until you approve it.",
+    explanation: "The boss suggests who to hire, which agent each person gets and their backup agents. Nothing changes until you approve it.",
   },
   {
     value: "auto_within_rules",
     title: "Automatically, within the rules",
-    explanation: "The boss hires and sets each person's agent and fallback agents by itself. Every change shows up in Activity, and you can change it afterwards.",
+    explanation: "The boss hires and sets each person's agent and backup agents by itself. Every change shows up in Activity, and you can change it afterwards.",
   },
   {
     value: "off",
     title: "I'll do it myself",
-    explanation: "The boss leaves models and fallbacks alone. You choose the agent and fallback agents for every person yourself.",
+    explanation: "The boss leaves models and backups alone. You choose the agent and backup agents for every person yourself.",
   },
 ];
 for (const m of MODE_OPTIONS) localizeFields(m, `companyWizard.mode.${m.value}`, ["title", "explanation"]);

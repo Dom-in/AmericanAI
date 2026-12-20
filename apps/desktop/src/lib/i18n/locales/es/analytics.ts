@@ -12,7 +12,7 @@ export default {
   noFailures: "sin fallos",
   inputTokens: "Tokens de entrada",
   outputTokens: "Tokens de salida",
-  asReported: "según los proveedores",
+  asReported: "según los servicios de IA",
   knownCost: "Coste conocido",
   acrossPriced: {"one": "en {count} solicitud con precio", "other": "en {count} solicitudes con precio"},
   unknownCostRequests: "Solicitudes con coste desconocido",
@@ -43,5 +43,5 @@ export default {
   usagePerPeriod: "Uso por periodo",
   tokensIn: "Tokens entrada",
   tokensOut: "Tokens salida",
-  unknownCostNote: {"one": "{count} solicitud correcta usó un modelo sin precios registrados, o el proveedor no informó del número de tokens. Su coste es desconocido, así que el total real es mayor que el coste conocido. Define precios para el modelo en Modelos de IA para valorar las solicitudes futuras.", "other": "{count} solicitudes correctas usaron un modelo sin precios registrados, o el proveedor no informó del número de tokens. Su coste es desconocido, así que el total real es mayor que el coste conocido. Define precios para el modelo en Modelos de IA para valorar las solicitudes futuras."},
+  unknownCostNote: {"one": "{count} solicitud correcta tiene un coste desconocido: el modelo no tiene precio registrado o el servicio de IA no informó de los tokens. El total real es mayor que el coste conocido. Define precios en Modelos de IA para contar las próximas.", "other": "{count} solicitudes correctas tienen un coste desconocido: el modelo no tiene precio registrado o el servicio de IA no informó de los tokens. El total real es mayor que el coste conocido. Define precios en Modelos de IA para contar las próximas."},
 };

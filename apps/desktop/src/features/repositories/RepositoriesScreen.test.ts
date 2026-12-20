@@ -143,7 +143,7 @@ describe("Branches & PRs", () => {
     // The reason is visible text tied to the button, not a tooltip.
     expect(buttons[1]).not.toContain("title=");
     const reasonId = buttons[1]!.match(/aria-describedby="([^"]+)"/)![1]!;
-    expect(html).toMatch(new RegExp(`<span class="rp-reason" id="${reasonId}">[^<]*worktree still uses this branch`));
+    expect(html).toMatch(new RegExp(`<span class="rp-reason" id="${reasonId}">[^<]*working copy still uses this branch`));
   });
 });
 

@@ -460,3 +460,33 @@ async fn a_held_automation_waits_on_the_owner_until_it_is_decided() {
         .unwrap();
     assert_eq!(waiting.count, 2);
 }
+
+#[tokio::test]
+async fn an_open_question_is_a_decision_and_counts_once() {
+    let db = db().await;
+    question(&db, "q1", "c1", "e1", &at("01:00"), "open").await;
+    question(&db, "q2", "c1", "e1", &at("02:00"), "answered").await;
+    // Nobody would read an answer to this one: its run has ended.
+    question(&db, "q3", "c1", "e1", &at("03:00"), "open").await;
+    aai_storage::sqlx::query("UPDATE agent_runs SET status = 'failed', updated_at = '2026-01-01T00:00:00Z' WHERE id = 'run-q3'")
+        .execute(db.pool())
+        .await
+        .unwrap();
+    let items = attention(&db).await;
+    assert_eq!(kinds(&items), vec![AttentionKind::Question]);
+    let q = &items[0];
+    assert_eq!(
+        (q.urgency, q.title.as_str()),
+        (Urgency::Decide, "Question q1?")
+    );
+    assert_eq!(q.employee.as_ref().unwrap().id, "e1");
+    assert_eq!(q.link.screen, Screen::Questions);
+    assert_eq!(q.link.route.as_deref(), Some("/questions"));
+
+    let badges = DigestReader::new(&db)
+        .badges(OWNER, &aai_digest::BadgeOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(badges.waiting_on_you.count, 1);
+    assert_eq!(badges.by_employee[0].waiting_on_you, 1);
+}

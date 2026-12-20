@@ -41,7 +41,7 @@ export default {
   switched: {"one": "switched {count} time", "other": "switched {count} times"},
   steps: "Steps",
   tokens: "Tokens",
-  tokensValue: "{input} in · {output} out, as reported by the provider",
+  tokensValue: "{input} in · {output} out, as reported by the AI service",
   finished: "Finished",
   notFinished: "Not finished",
   objective: "Objective",
