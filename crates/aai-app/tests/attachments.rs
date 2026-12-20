@@ -47,8 +47,9 @@ async fn world() -> World {
         .login(boot.owner.id, &Secret::new(password("Olga")))
         .await
         .unwrap();
-    let chat = core.conversations().create(NewConversation::default());
-    let chat = chat.await.unwrap().id;
+    let conversations = core.conversations();
+    let chat = conversations.create(NewConversation::default()).await;
+    let chat = chat.unwrap().id;
     World {
         owner: login.0.actor(),
         core,
