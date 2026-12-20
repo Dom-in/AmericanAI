@@ -4,6 +4,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::extensions::grants::ExtensionGrant;
 use aai_app::extensions::mcp::{
     McpServerId, McpServerView, McpTool, McpTrust, NewServerInput, ToolSyncReport,
@@ -18,7 +19,7 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn mcp_servers(state: State<'_, AppState>) -> ApiResult<Vec<McpServerView>> {
-    Ok(state.core.mcp_servers().await?)
+    Ok(state.signed_in().await?.mcp_servers().await?)
 }
 
 #[tauri::command]
@@ -128,7 +129,7 @@ pub async fn mcp_revoke_for_employees(
 
 #[tauri::command]
 pub async fn skill_packages(state: State<'_, AppState>) -> ApiResult<Vec<SkillPackageView>> {
-    Ok(state.core.skill_packages().await?)
+    Ok(state.signed_in().await?.skill_packages().await?)
 }
 
 #[tauri::command]
@@ -150,7 +151,11 @@ pub async fn skill_review(
     package_id: String,
     version: String,
 ) -> ApiResult<SkillReview> {
-    Ok(state.core.skill_review(&package_id, &version).await?)
+    Ok(state
+        .signed_in()
+        .await?
+        .skill_review(&package_id, &version)
+        .await?)
 }
 
 /// Copy a folder or `.zip` on this computer into review; nothing in it runs.
@@ -239,7 +244,11 @@ pub async fn extension_grants(
     company_id: CompanyId,
     employee_id: Option<EmployeeId>,
 ) -> ApiResult<Vec<ExtensionGrant>> {
-    Ok(state.core.extension_grants(company_id, employee_id).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .extension_grants(company_id, employee_id)
+        .await?)
 }
 
 #[tauri::command]

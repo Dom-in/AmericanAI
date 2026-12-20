@@ -5,6 +5,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::project_setup::{
     ProjectBuildSettings, ProjectCheckPlan, ProjectPlanRecord, ProjectPrereqReport,
     ProjectRulesPack, ProjectSetupView,
@@ -17,7 +18,11 @@ pub async fn project_setup_get(
     state: State<'_, AppState>,
     repository_id: RepositoryId,
 ) -> ApiResult<ProjectSetupView> {
-    Ok(state.core.project_setup_get(repository_id).await?)
+    Ok(state
+        .reading(Readable::Repository(repository_id))
+        .await?
+        .project_setup_get(repository_id)
+        .await?)
 }
 
 /// Re-detect now. The owner's plan edit stays in force.
@@ -72,7 +77,11 @@ pub async fn project_prereqs_check(
     state: State<'_, AppState>,
     repository_id: RepositoryId,
 ) -> ApiResult<ProjectPrereqReport> {
-    Ok(state.core.project_prereqs_check(repository_id).await?)
+    Ok(state
+        .reading(Readable::Repository(repository_id))
+        .await?
+        .project_prereqs_check(repository_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -80,7 +89,11 @@ pub async fn project_preview_rules(
     state: State<'_, AppState>,
     repository_id: RepositoryId,
 ) -> ApiResult<ProjectRulesPack> {
-    Ok(state.core.project_preview_rules(repository_id).await?)
+    Ok(state
+        .reading(Readable::Repository(repository_id))
+        .await?
+        .project_preview_rules(repository_id)
+        .await?)
 }
 
 #[cfg(test)]

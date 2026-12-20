@@ -11,7 +11,7 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn prereqs_list_missing(state: State<'_, AppState>) -> ApiResult<Vec<MissingPrereqView>> {
-    Ok(state.core.prereqs_list_missing().await?)
+    Ok(state.signed_in().await?.prereqs_list_missing().await?)
 }
 
 #[tauri::command]
@@ -33,7 +33,11 @@ pub async fn prereqs_install_status(
     state: State<'_, AppState>,
     request_id: String,
 ) -> ApiResult<InstallStatus> {
-    Ok(state.core.prereqs_install_status(&request_id).await?)
+    Ok(state
+        .signed_in()
+        .await?
+        .prereqs_install_status(&request_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -54,7 +58,10 @@ pub async fn prereqs_dismiss(
     prereq_id: String,
     until: DateTime<Utc>,
 ) -> ApiResult<()> {
-    Ok(state.core.prereqs_dismiss(&prereq_id, until)?)
+    Ok(state
+        .signed_in()
+        .await?
+        .prereqs_dismiss(&prereq_id, until)?)
 }
 
 #[tauri::command]
@@ -62,7 +69,11 @@ pub async fn prereqs_list_assignees(
     state: State<'_, AppState>,
     prereq_id: String,
 ) -> ApiResult<Vec<AssigneeOption>> {
-    Ok(state.core.prereqs_list_assignees(&prereq_id).await?)
+    Ok(state
+        .signed_in()
+        .await?
+        .prereqs_list_assignees(&prereq_id)
+        .await?)
 }
 
 /// Opens the publisher's official download page. Takes an id, never a URL.

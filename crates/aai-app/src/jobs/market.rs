@@ -119,16 +119,18 @@ fn package_source(profile: &JobProfile) -> CoreResult<Option<PackageSource>> {
 }
 
 /// Anyone signed in to the app with `company` in scope may read its options.
-fn viewing_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
-    let human = actor
-        .human()
-        .ok_or_else(|| CoreError::PermissionDenied("sign in to see hiring options".into()))?;
-    if !human.scope().contains(company) {
-        return Err(CoreError::PermissionDenied(
-            "this company is outside your access".into(),
-        ));
+impl AppCore {
+    /// A signed-in person who may view `company`. A refusal by role or
+    /// company scope is audited and names neither.
+    async fn viewing_human(&self, actor: &Actor, company: CompanyId) -> CoreResult<()> {
+        actor
+            .human()
+            .ok_or_else(|| CoreError::PermissionDenied("sign in to see hiring options".into()))?;
+        self.security
+            .require(actor, Action::CompanyView, &Resource::Company(company))
+            .await?;
+        Ok(())
     }
-    Ok(())
 }
 
 fn package_key(package_id: &str, path: &str) -> String {
@@ -698,7 +700,7 @@ impl AppCore {
         actor: &Actor,
         company: CompanyId,
     ) -> CoreResult<Vec<HiringOption>> {
-        viewing_human(actor, company)?;
+        self.viewing_human(actor, company).await?;
         let mut out = Vec::new();
         for row in self
             .hiring_options()
@@ -745,7 +747,7 @@ impl AppCore {
         key: &str,
         company: CompanyId,
     ) -> CoreResult<Vec<HireModelOption>> {
-        viewing_human(actor, company)?;
+        self.viewing_human(actor, company).await?;
         let spec = if let Some(p) = builtin_profile(key) {
             p.spec
         } else if let Some((package_id, path)) = parse_package_key(key) {

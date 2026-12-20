@@ -18,19 +18,19 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn catalog_search(state: State<'_, AppState>, query: ModelQuery) -> ApiResult<ModelPage> {
-    Ok(state.core.catalog.search(&query).await?)
+    Ok(state.signed_in().await?.catalog.search(&query).await?)
 }
 
 #[tauri::command]
 pub async fn catalog_get(state: State<'_, AppState>, key: ModelKey) -> ApiResult<CatalogEntry> {
-    Ok(state.core.catalog.require(&key).await?)
+    Ok(state.signed_in().await?.catalog.require(&key).await?)
 }
 
 #[tauri::command]
 pub async fn catalog_listing_status(
     state: State<'_, AppState>,
 ) -> ApiResult<Vec<ScopeListingStatus>> {
-    Ok(state.core.catalog.listing_statuses().await?)
+    Ok(state.signed_in().await?.catalog.listing_statuses().await?)
 }
 
 /// List every enabled account again and sync the catalogue. Sends one

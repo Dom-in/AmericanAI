@@ -4,6 +4,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::assistant::AssistantThread;
 use aai_assistant::{
     AssistantMessage, ConversationId, DelegationView, Proposal, ProposalId, Today, TurnOutcome,
@@ -16,7 +17,11 @@ pub async fn assistant_conversation(
     state: State<'_, AppState>,
     limit: Option<u32>,
 ) -> ApiResult<AssistantThread> {
-    Ok(state.core.assistant_thread(limit).await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .assistant_thread(limit)
+        .await?)
 }
 
 #[tauri::command]
@@ -25,7 +30,8 @@ pub async fn assistant_delegations(
     open_only: Option<bool>,
 ) -> ApiResult<Vec<DelegationView>> {
     Ok(state
-        .core
+        .reading(Readable::EveryCompany)
+        .await?
         .assistant_delegations(open_only.unwrap_or(false))
         .await?)
 }
@@ -37,7 +43,8 @@ pub async fn assistant_proposals(
     open_only: Option<bool>,
 ) -> ApiResult<Vec<Proposal>> {
     Ok(state
-        .core
+        .reading(Readable::EveryCompany)
+        .await?
         .assistant_proposals(open_only.unwrap_or(true))
         .await?)
 }
@@ -85,7 +92,11 @@ pub async fn assistant_dismiss_proposal(
 /// The Today panel: what needs the owner, what runs, what got done today.
 #[tauri::command]
 pub async fn assistant_today(state: State<'_, AppState>) -> ApiResult<Today> {
-    Ok(state.core.assistant_today().await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .assistant_today()
+        .await?)
 }
 
 // ---- delegation history, clarifications and staff proposals ----------------
@@ -100,7 +111,8 @@ pub async fn assistant_delegation_history(
     limit: u32,
 ) -> ApiResult<Vec<aai_assistant::DelegationRecord>> {
     Ok(state
-        .core
+        .reading(Readable::work_of(company_id))
+        .await?
         .assistant
         .delegation_history(company_id, limit)
         .await?)
@@ -111,7 +123,12 @@ pub async fn assistant_clarifications(
     state: State<'_, AppState>,
     awaiting_only: bool,
 ) -> ApiResult<Vec<aai_assistant::Clarification>> {
-    Ok(state.core.assistant.clarifications(awaiting_only).await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .assistant
+        .clarifications(awaiting_only)
+        .await?)
 }
 
 /// Answer "which company?" for a waiting request, as the signed-in person.

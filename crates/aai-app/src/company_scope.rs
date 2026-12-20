@@ -19,8 +19,9 @@ use crate::safety::HeldWork;
 use crate::search::{GlobalSearchQuery, GlobalSearchResults};
 use crate::views::{Briefing, TaskBrief, WorkCounts};
 use crate::work::ActiveWork;
-use aai_core::CoreResult;
+use aai_automation::{WorkflowId, WorkflowRunId};
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
+use aai_core::{CoreError, CoreResult};
 use aai_git::RepositoryId;
 use aai_org::Company;
 use aai_planner::PlanSessionId;
@@ -46,11 +47,24 @@ pub enum Readable {
     /// A connected repository: its project's company, or every company when
     /// it belongs to no project.
     Repository(RepositoryId),
-    /// Figures over every company at once.
+    /// An automation: its company's, or every company's when it has none.
+    Automation(WorkflowId),
+    /// One run of an automation, the same way.
+    AutomationRun(WorkflowRunId),
+    /// Figures over every company at once, and what is the owner's alone
+    /// (the assistant, model chats, the digest, usage). Owner and admin.
     EveryCompany,
 }
 
 impl Readable {
+    /// A connected repository named by its id in text, as the repository
+    /// commands take it.
+    pub fn repository(id: &str) -> CoreResult<Self> {
+        id.parse()
+            .map(Self::Repository)
+            .map_err(|_| CoreError::Invalid(format!("'{id}' is not a repository id")))
+    }
+
     /// The work of `company`, or of every company when none is named.
     pub fn work_of(company: Option<CompanyId>) -> Self {
         company.map_or(Self::EveryCompany, Self::CompanyWork)
@@ -120,11 +134,25 @@ impl AppCore {
                 (Action::TaskView, work(company))
             }
             Readable::Repository(r) => {
-                let resource = match self.git.get_repository(r).await?.project_id {
-                    Some(p) => Resource::Company(self.tasks.get_project(p).await?.company),
-                    None => Resource::App,
-                };
-                (Action::CompanyView, resource)
+                let company = self.repository_company(r).await?;
+                (
+                    Action::CompanyView,
+                    company.map_or(Resource::App, Resource::Company),
+                )
+            }
+            Readable::Automation(id) => {
+                let company = self.automation_company(id).await?;
+                (
+                    Action::CompanyView,
+                    company.map_or(Resource::App, Resource::Company),
+                )
+            }
+            Readable::AutomationRun(id) => {
+                let company = self.automation.get_run(id).await?.run.company;
+                (
+                    Action::CompanyView,
+                    company.map_or(Resource::App, Resource::Company),
+                )
             }
             Readable::EveryCompany => (Action::CompanyView, Resource::App),
         };

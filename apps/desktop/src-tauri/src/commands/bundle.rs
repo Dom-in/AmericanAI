@@ -25,7 +25,12 @@ pub async fn bundle_export(
     company_id: CompanyId,
 ) -> ApiResult<ExportedSetup> {
     let actor = state.owner.current().await?.actor();
-    let outcome = state.core.bundle.export_company(company_id).await?;
+    let outcome = state
+        .reading(aai_app::Readable::Company(company_id))
+        .await?
+        .bundle
+        .export_company(company_id)
+        .await?;
     let json = aai_bundle::to_json(&outcome.bundle)?;
     state
         .core

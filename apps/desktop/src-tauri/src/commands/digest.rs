@@ -3,6 +3,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_core::CoreError;
 use aai_digest::{
     AttentionItem, AttentionOptions, BadgeOptions, Badges, TodayDigest, TodayOptions,
@@ -12,7 +13,8 @@ use tauri::State;
 #[tauri::command]
 pub async fn digest_needs_attention(state: State<'_, AppState>) -> ApiResult<Vec<AttentionItem>> {
     Ok(state
-        .core
+        .reading(Readable::EveryCompany)
+        .await?
         .digest
         .needs_attention(
             aai_digest::OWNER,
@@ -25,7 +27,8 @@ pub async fn digest_needs_attention(state: State<'_, AppState>) -> ApiResult<Vec
 #[tauri::command]
 pub async fn digest_badges(state: State<'_, AppState>) -> ApiResult<Badges> {
     Ok(state
-        .core
+        .reading(Readable::EveryCompany)
+        .await?
         .digest
         .badges(aai_digest::OWNER, &BadgeOptions::default())
         .await?)
@@ -42,7 +45,8 @@ pub async fn digest_today(
     let date = chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d")
         .map_err(|_| CoreError::Invalid(format!("{date:?} is not a date (YYYY-MM-DD)")))?;
     Ok(state
-        .core
+        .reading(Readable::EveryCompany)
+        .await?
         .digest
         .today(
             aai_digest::OWNER,

@@ -9,6 +9,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::automations::skill_schedule::{SkillSchedule, SkillScheduleRequest};
 use aai_app::change_audit::ChangeRecord;
 use aai_skills::{
@@ -23,7 +24,12 @@ pub async fn skill_proposals_list(
     state: State<'_, AppState>,
     filter: Option<ProposalState>,
 ) -> ApiResult<Vec<SkillProposal>> {
-    Ok(state.core.skills.skill_proposals(filter).await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .skills
+        .skill_proposals(filter)
+        .await?)
 }
 
 #[tauri::command]
@@ -31,7 +37,12 @@ pub async fn skill_proposal_get(
     state: State<'_, AppState>,
     id: String,
 ) -> ApiResult<SkillProposal> {
-    Ok(state.core.skills.skill_proposal(&id).await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .skills
+        .skill_proposal(&id)
+        .await?)
 }
 
 #[tauri::command]
@@ -148,7 +159,8 @@ pub async fn skill_curator_plan(
     config: Option<CuratorConfig>,
 ) -> ApiResult<CuratorPlan> {
     Ok(state
-        .core
+        .reading(Readable::EveryCompany)
+        .await?
         .skills
         .curator_plan(config.unwrap_or_default(), aai_core::now())
         .await?)
@@ -174,7 +186,12 @@ pub async fn skill_curator_apply(
 
 #[tauri::command]
 pub async fn skill_upkeep(state: State<'_, AppState>) -> ApiResult<Vec<SkillUpkeep>> {
-    Ok(state.core.skills.skill_upkeep().await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .skills
+        .skill_upkeep()
+        .await?)
 }
 
 /// Whether this computer has what the skills in `scope` need.
@@ -184,7 +201,8 @@ pub async fn skill_requirements(
     scope: ScopeSet,
 ) -> ApiResult<Vec<(SkillRef, RequirementReport)>> {
     Ok(state
-        .core
+        .reading(Readable::EveryCompany)
+        .await?
         .skills
         .check_requirements_for(&scope, &SystemHost)
         .await?)

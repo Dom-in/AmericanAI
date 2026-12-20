@@ -12,13 +12,13 @@ use tauri::State;
 /// Every vendor whose terms let the owner use their own account here.
 #[tauri::command]
 pub async fn vendor_sign_ins(state: State<'_, AppState>) -> ApiResult<Vec<VendorSignInView>> {
-    Ok(state.core.vendor_sign_ins().await?)
+    Ok(state.signed_in().await?.vendor_sign_ins().await?)
 }
 
 /// One vendor: installed, signed in, a sign-in in progress, how it ended.
 #[tauri::command]
 pub async fn vendor_sign_in(state: State<'_, AppState>, id: String) -> ApiResult<VendorSignInView> {
-    Ok(state.core.vendor_sign_in(&id).await?)
+    Ok(state.signed_in().await?.vendor_sign_in(&id).await?)
 }
 
 /// Starts the vendor's own sign-in and resolves at once; poll
@@ -68,5 +68,5 @@ pub async fn vendor_open_page(
     id: String,
     page: VendorPage,
 ) -> ApiResult<()> {
-    Ok(state.core.vendor_open_page(&id, page)?)
+    Ok(state.signed_in().await?.vendor_open_page(&id, page)?)
 }
