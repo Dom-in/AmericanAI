@@ -21,6 +21,7 @@ pub mod companies;
 pub mod context_meter;
 pub mod draft_cards;
 pub mod extensions;
+pub mod file_library;
 pub mod goals;
 pub mod handbook;
 pub mod learning;
