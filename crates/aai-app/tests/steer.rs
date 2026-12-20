@@ -153,7 +153,7 @@ async fn a_note_waits_for_the_next_run_is_read_as_an_owner_message_and_is_audite
     assert_eq!(notes[0].note.delivered_step, Some(0));
 
     let run = notes[0].note.delivered_run_id.unwrap();
-    let detail = w.core.run_detail(run).await.unwrap();
+    let detail = w.core.run_detail(&w.owner, run).await.unwrap();
     let on_run = w.core.run_notes(&w.owner, run).await.unwrap();
     let i = on_run[0].transcript_index.expect("in the transcript");
     let m = &detail.transcript[i];
@@ -200,7 +200,7 @@ async fn a_note_cannot_widen_an_employees_grants() {
         .note
         .delivered_run_id
         .unwrap();
-    let detail = w.core.run_detail(run).await.unwrap();
+    let detail = w.core.run_detail(&w.owner, run).await.unwrap();
     assert!(
         detail
             .transcript
