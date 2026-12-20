@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { AutomationRunView, CalendarSchedule } from "@/lib/api-automations";
+import type { AutomationRunView, AutomationView, CalendarSchedule } from "@/lib/api-automations";
+import { AutomationRow } from "./AutomationsPage";
 import { RunRow } from "./RunHistory";
 import { ScheduleRow } from "./ScheduleCalendar";
+import { StartWays } from "./StartDialog";
 
 const render = (node: ReactNode) => renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, node));
 
@@ -39,5 +41,32 @@ describe("automation rows", () => {
     expect(html).toContain("No estimate yet");
     expect(html).not.toContain("<input");
     expect(render(createElement(ScheduleRow, { schedule: { ...schedule, cost_limit_usd: null }, hue: 0 }))).toContain("Ask me above a cost");
+  });
+
+  it("keeps the switch and Run now in view, and the rest behind one named button", () => {
+    const view = {
+      workflow: { id: "w1", name: "Weekly review", enabled: false, steps: [] },
+      company_name: null,
+      trigger: "Every Monday at 09:00",
+      availability: { unavailable: [{ step: "Send", action: "email", reason: "Not available in this version: no email." }], trigger_note: null, needs_company: false },
+      stats: { workflow_id: "w1", total: 0, by_status: {}, average_duration_ms: null, last_run_at: null, last_status: null },
+      next_run_at: null,
+    } as unknown as AutomationView;
+    const html = render(createElement(AutomationRow, { view, onHistory: () => {} }));
+    expect(html).toContain("Run now");
+    expect(html).toContain("More for Weekly review");
+    expect(html).toContain("Not available in this version: no email.");
+    expect(html).not.toContain("Delete automation");
+  });
+
+  it("lists every way to start a new automation as its own button", () => {
+    const way = { icon: () => null, open: () => {} } as unknown as { icon: never; open: () => void };
+    const ways = [
+      { ...way, key: "a", title: "From a starter", hint: "Pick one." },
+      { ...way, key: "b", title: "When something happens", hint: "For example." },
+    ];
+    const html = render(createElement(StartWays, { ways, onPick: () => {} }));
+    expect(html.match(/<button/g)).toHaveLength(2);
+    expect(html).toContain("When something happens");
   });
 });

@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, ErrorState, Panel } from "@/components/ui";
+import { Button, ErrorState, Section } from "@/components/ui";
 import { automationsApi, type PendingApproval, type WorkflowRun } from "@/lib/api-automations";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { useAutomationApprovals, useAutomationRuns } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import "../records/records.css";
 
 /**
  * Runs that cannot go on without a person: a held step to approve or reject,
@@ -21,8 +22,8 @@ export function HeldRuns() {
   if (approvals.error) return <ErrorState compact error={approvals.error} title={t("automations.heldLoadFailed")} onRetry={() => void approvals.refetch()} />;
   if (held.length === 0 && checks.length === 0) return null;
   return (
-    <Panel title={t("automations.waitingForYou")} flush>
-      <ul className="fact-list">
+    <Section title={t("automations.waitingForYou")} count={held.length + checks.length}>
+      <ul className="rec-card">
         {held.map((p) => (
           <HeldStep key={p.run.id} pending={p} />
         ))}
@@ -30,7 +31,7 @@ export function HeldRuns() {
           <Interrupted key={r.run.id} run={r.run} name={r.workflow_name} />
         ))}
       </ul>
-    </Panel>
+    </Section>
   );
 }
 
@@ -42,6 +43,7 @@ function useRefresh() {
 function HeldStep({ pending }: { pending: PendingApproval }) {
   const refresh = useRefresh();
   const [note, setNote] = useState("");
+  const [noting, setNoting] = useState(false);
   const decide = useMutation({
     mutationFn: (approve: boolean) => automationsApi.decide(pending.run.id, approve, note.trim() || null),
     onSuccess: (_run, approve) => {
@@ -51,19 +53,26 @@ function HeldStep({ pending }: { pending: PendingApproval }) {
     onError: (err) => toast("error", t("automations.decisionFailed"), err.message),
   });
   return (
-    <li>
-      <span>
-        <strong>{pending.workflow_name}</strong>: <span className="selectable">{pending.approval.prompt}</span>
-        <br />
-        <span className="faint">{t("automations.asked", { time: formatRelative(pending.approval.requested_at) })}</span>
-        <br />
-        <input className="input" placeholder={t("automations.note")} aria-label={t("automations.noteLabel")} value={note} onChange={(e) => setNote(e.target.value)} />
-      </span>
+    <li className="rec-row rec-row-plain">
+      <div className="rec-text">
+        <span className="rec-title">
+          <strong>{pending.workflow_name}</strong>: <span className="selectable">{pending.approval.prompt}</span>
+        </span>
+        <span className="rec-meta">
+          <span>{t("automations.asked", { time: formatRelative(pending.approval.requested_at) })}</span>
+          {!noting && (
+            <button type="button" className="rec-link" onClick={() => setNoting(true)}>
+              {t("records.auto.addNote")}
+            </button>
+          )}
+        </span>
+        {noting && <input className="input" autoFocus placeholder={t("automations.note")} aria-label={t("automations.noteLabel")} value={note} onChange={(e) => setNote(e.target.value)} />}
+      </div>
       <span className="row-actions">
-        <Button size="sm" variant="primary" busy={decide.isPending && decide.variables === true} disabled={decide.isPending} onClick={() => decide.mutate(true)}>
+        <Button variant="primary" busy={decide.isPending && decide.variables === true} disabled={decide.isPending} onClick={() => decide.mutate(true)}>
           {t("automations.approve")}
         </Button>
-        <Button size="sm" variant="danger-quiet" busy={decide.isPending && decide.variables === false} disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+        <Button variant="danger-quiet" busy={decide.isPending && decide.variables === false} disabled={decide.isPending} onClick={() => decide.mutate(false)}>
           {t("automations.reject")}
         </Button>
       </span>
@@ -82,17 +91,18 @@ function Interrupted({ run, name }: { run: WorkflowRun; name: string }) {
     onError: (err) => toast("error", t("automations.notSettled"), err.message),
   });
   return (
-    <li>
-      <span>
-        <strong>{name}</strong>: {t("automations.interrupted", { step: run.failed_step ?? run.current_step ?? "?" })}
-        <br />
-        <span className="muted">{t("automations.checkResult")}</span>
-      </span>
+    <li className="rec-row rec-row-plain">
+      <div className="rec-text">
+        <span className="rec-title">
+          <strong>{name}</strong>: {t("automations.interrupted", { step: run.failed_step ?? run.current_step ?? "?" })}
+        </span>
+        <span className="rec-meta">{t("automations.checkResult")}</span>
+      </div>
       <span className="row-actions">
-        <Button size="sm" disabled={resolve.isPending} onClick={() => resolve.mutate(true)}>
+        <Button disabled={resolve.isPending} onClick={() => resolve.mutate(true)}>
           {t("automations.runStepAgain")}
         </Button>
-        <Button size="sm" variant="danger-quiet" disabled={resolve.isPending} onClick={() => resolve.mutate(false)}>
+        <Button variant="danger-quiet" disabled={resolve.isPending} onClick={() => resolve.mutate(false)}>
           {t("automations.endRun")}
         </Button>
       </span>
