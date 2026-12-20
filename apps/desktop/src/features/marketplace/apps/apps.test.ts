@@ -120,6 +120,26 @@ describe("the apps list", () => {
     expect(list({ query: "zzz" })).toContain("No app matches");
   });
 
+  it("puts an app whose name was typed before apps that only mention it", () => {
+    const aide = app({ id: "aide", name: "Aide", summary: "Works with Trello boards." });
+    const found = filterApps([{ app: aide, support: "supported", connection: null }, ...cards], "trello", null);
+    expect(found.map((c) => c.app.id)).toEqual(["trello", "aide"]);
+    const calls = app({ id: "calls", name: "Calls", summary: "Not like Slack." });
+    const searched = list({ query: "slack", data: { checked: "x", apps: [{ app: calls, support: "supported", connection: null }, cards[2]!] } });
+    expect(searched.indexOf("by Slack")).toBeLessThan(searched.indexOf("Not like Slack."));
+    expect(searched).not.toContain("Not ready yet");
+  });
+
+  it("keeps apps that cannot be connected yet in their own section at the end", () => {
+    const out = list({});
+    expect(out.indexOf("Trello")).toBeLessThan(out.indexOf("Not ready yet"));
+    expect(out.indexOf("Not ready yet")).toBeLessThan(out.indexOf("Slack"));
+    const slackOnly = list({ category: "communication" });
+    expect(slackOnly).toContain("Not ready yet");
+    expect(slackOnly).not.toContain("All apps");
+    expect(list({ category: "coding" })).not.toContain("Not ready yet");
+  });
+
   it("has an empty state, a loading state and an error state", () => {
     expect(list({ data: { checked: "x", apps: [] } })).toContain("No apps in this build");
     expect(list({ data: undefined, loading: true })).not.toContain("All apps");
@@ -211,8 +231,8 @@ describe("helpers and the tab", () => {
     expect(needsSummary(app({ needs: [] }))).toBe("none");
   });
 
-  it("registers the Apps tab with the nine categories", () => {
+  it("registers the Apps tab with its categories", () => {
     expect(tab.id).toBe("apps");
-    expect(tab.categories().map((c) => c.label)).toEqual(["Productivity", "Documents", "Design", "Research", "Data & Analytics", "Automation", "Coding", "Communication", "Other"]);
+    expect(tab.categories().map((c) => c.label)).toEqual(["Productivity", "Documents", "Design", "Research", "Data & Analytics", "Automation", "Coding", "Hosting & Databases", "Communication", "Customers & Sales", "Marketing & E-mail", "Finance", "Other"]);
   });
 });

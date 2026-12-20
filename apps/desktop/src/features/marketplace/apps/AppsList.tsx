@@ -5,7 +5,7 @@ import type { AppCard, AppsOverview } from "@/lib/api-apps";
 import { t, useT } from "@/lib/i18n";
 import { CardGrid, MarketCard, MarketSection } from "../components";
 import { marketplacePath, type MarketplaceListProps } from "../registry";
-import { featuredApps, filterApps, needsSummary } from "./logic";
+import { featuredApps, filterApps, needsSummary, notReady } from "./logic";
 import { useApps } from "./links";
 import "./apps.css";
 
@@ -26,6 +26,9 @@ export function AppsListView({ data, error, loading, onRetry, query, category }:
   if (error) return <ErrorState error={error} title={t("marketplaceApps.loadFailed")} onRetry={onRetry} />;
   if (loading || !data) return <Skeleton lines={4} />;
   const all = filterApps(data.apps, query, category);
+  // A search keeps one list, so the app that was named stays on top.
+  const later = query.trim() ? [] : all.filter(notReady);
+  const ready = all.filter((c) => !later.includes(c));
   const featured = featuredApps(data.apps, query, category);
   return (
     <>
@@ -42,9 +45,19 @@ export function AppsListView({ data, error, loading, onRetry, query, category }:
           <p>{data.apps.length === 0 ? t("marketplaceApps.emptyBody") : t("marketplaceApps.noMatchBody")}</p>
         </EmptyState>
       ) : (
-        <MarketSection title={t("marketplaceApps.allApps")}>
-          <CardGrid label={t("marketplaceApps.allApps")}>{all.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
-        </MarketSection>
+        <>
+          {ready.length > 0 && (
+            <MarketSection title={t("marketplaceApps.allApps")}>
+              <CardGrid label={t("marketplaceApps.allApps")}>{ready.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
+            </MarketSection>
+          )}
+          {later.length > 0 && (
+            <MarketSection title={t("marketplaceApps.notReady")}>
+              <p className="muted market-note">{t("marketplaceApps.notReadyBody")}</p>
+              <CardGrid label={t("marketplaceApps.notReady")}>{later.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
+            </MarketSection>
+          )}
+        </>
       )}
       <p className="muted market-note">{t("marketplaceApps.checked", { date: data.checked })}</p>
     </>
