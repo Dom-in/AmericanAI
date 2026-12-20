@@ -104,7 +104,7 @@ export default {
   showInstructions: "Mostrar as instruções completas",
   instructionsUntrusted: "Escritas pelo editor do pacote. Foram analisadas na revisão; uma análise limpa não prova que são seguras.",
   modelFit: "Seus modelos conectados para esta classe",
-  modelFitIntro: "Modelos das suas próprias conexões que atingem {tier} pelas regras de alocação da empresa.",
+  modelFitIntro: "Modelos das suas próprias conexões que atingem {tier} pelas regras da empresa para escolher modelos.",
   modelFitNoCompany: "Crie uma empresa para ver quais dos seus modelos servem.",
   modelFitFailed: "Não foi possível verificar seus modelos",
   modelFitNoneConnected: "Você ainda não conectou nenhum modelo. Conecte um em Modelos.",

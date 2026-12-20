@@ -103,7 +103,7 @@ export function formatContext(tokens: number | null | undefined): string {
 }
 
 export const PRICING_SOURCE_LABEL: Record<InfoSource, string> = {
-  provider: "provider-reported",
+  provider: "from the AI service",
   user: "set by you",
   local: "local, no per-token charge",
   unknown: "unknown",

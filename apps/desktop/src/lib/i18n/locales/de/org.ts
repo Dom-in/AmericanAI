@@ -35,7 +35,7 @@ export default {
   shownOf: {"one": "{shown} von {count} Mitarbeiter", "other": "{shown} von {count} Mitarbeitern"},
   hired: "{name} eingestellt",
   hireTitle: "Mitarbeiter einstellen",
-  hireDesc: "Ein dauerhafter KI-Mitarbeiter mit Rolle und Platz in der Berichtslinie.",
+  hireDesc: "Ein KI-Mitarbeiter, der in der Firma bleibt, mit einer Rolle und einem Vorgesetzten.",
   name: "Name",
   nameRequired: "Geben Sie dem Mitarbeiter einen Namen.",
   jobTitle: "Berufsbezeichnung",

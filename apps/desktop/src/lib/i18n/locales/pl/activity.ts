@@ -1,6 +1,6 @@
 export default {
   title: "Aktywność",
-  description: "Co robią twoi pracownicy i system, na bieżąco: przebiegi, zadania, zatwierdzenia, zapytania do modeli, stan kont i ustawienia. Lista aktualizuje się na żywo.",
+  description: "Co robią twoi pracownicy i system, na bieżąco: prace, zadania, zatwierdzenia, zapytania do modeli, stan kont i ustawienia. Lista aktualizuje się na żywo.",
   filters: "Filtruj według firmy, pracownika i zadania",
   company: "Firma",
   allCompanies: "Wszystkie firmy",
@@ -35,5 +35,5 @@ export default {
   failed: "nieudane: {count}",
   onlyThisTask: "Tylko to zadanie",
   openTask: "Otwórz zadanie",
-  viewRun: "Zobacz przebieg",
+  viewRun: "Zobacz pracę",
 };

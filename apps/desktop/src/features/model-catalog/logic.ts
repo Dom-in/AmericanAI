@@ -57,8 +57,8 @@ export const PROVIDER_LABEL: Readonly<Record<ProviderKind, string>> = {
   llama_cpp: "llama.cpp",
   local_ai: "LocalAI",
   vllm: "vLLM",
-  custom: "Custom endpoint",
-  mock: "Mock (testing)",
+  custom: "Your own address",
+  mock: "Practice mode (no AI)",
   azure_foundry: "Azure AI Foundry / Azure OpenAI",
   ai21: "AI21 Labs",
   bedrock: "Amazon Bedrock",
@@ -133,7 +133,7 @@ export const TIER_FILTER_LABEL: Record<AccessTier, string> = {
 localizeFields(TIER_FILTER_LABEL, "modelCatalog.tierFilter", ["local", "free_unlimited_claimed", "free_daily_limit", "free_monthly_limit", "free_trial", "promo_credits", "paid", "unknown"]);
 
 export const SOURCE_LABEL: Record<Source, string> = {
-  provider_api: "from the provider",
+  provider_api: "from the AI service",
   manual: "set by you",
   inferred_from_name: "inferred from name",
   local: "runs on this computer",
@@ -339,7 +339,7 @@ export interface PriceView {
   cached: string | null;
   /** Set when the price is not in US dollars. */
   currencyNote: string | null;
-  /** "from the provider", "set by you" ... */
+  /** "from the AI service", "set by you" ... */
   source: string | null;
   sourceUrl: string | null;
   /** "checked 2026-12-01". */

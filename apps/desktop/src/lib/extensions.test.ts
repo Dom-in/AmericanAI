@@ -13,6 +13,8 @@ function view(over: Partial<McpServerView> = {}): McpServerView {
     registered_at_start: [],
     restart_needed: false,
     permission: "mcp.issues",
+    sign_in: null,
+    can_sign_in: true,
     ...over,
   };
 }

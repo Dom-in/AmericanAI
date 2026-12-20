@@ -1,7 +1,7 @@
 export default {
   title: "Schutz vor zerstörerischen Befehlen",
   alwaysOn: "Immer aktiv",
-  body: "Diese Befehle warten immer auf Ihre einmalige Freigabe, unter jeder Freigaberichtlinie. Dauerhafte und laufbezogene Berechtigungen gelten für sie nie, und der Schutz lässt sich nicht abschalten.",
+  body: "Diese Befehle warten immer auf Ihre einmalige Freigabe, egal was Sie sonst erlaubt haben. „Immer erlauben“ gilt nie für sie, und dieser Schutz lässt sich nicht abschalten.",
   loadFailed: "Der Schutz konnte nicht geladen werden",
   coversTitle: "Wonach er immer fragt",
   "kind.recursive_delete": "Löscht einen Ordner mit allem Inhalt",

@@ -108,7 +108,7 @@ export default {
   backingUp: "Sauvegarde en cours",
   backUp: "Sauvegarder",
   included: "Inclus : entreprises, employés, tâches, projets, conversations, approbations, relevés d'utilisation, paramètres et journal d'audit ; fichiers des espaces de travail des entreprises.",
-  notIncluded: "Non inclus : sorties de compilation et dossiers de dépendances des espaces de travail (target, node_modules), journaux et clés d'API. Les clés restent dans le Gestionnaire d'identification Windows et doivent être ressaisies sur un autre ordinateur.",
+  notIncluded: "Non inclus : résultats de compilation et dossiers de dépendances (target, node_modules), journaux et clés API. Les clés restent dans le coffre à mots de passe protégé de Windows et doivent être ressaisies sur un autre ordinateur.",
   keepsWorking: "L'application continue de fonctionner pendant la copie.",
   encryptWithPassphrase: "Chiffrer cette sauvegarde avec une phrase secrète",
   passphrase: "Phrase secrète",
