@@ -203,8 +203,8 @@ impl AppCore {
         }
         let ctx = CallContext {
             employee_id: boss,
-            task_id: None,
             purpose: Some("job_draft".into()),
+            ..Default::default()
         };
         tokio::select! {
             biased;
