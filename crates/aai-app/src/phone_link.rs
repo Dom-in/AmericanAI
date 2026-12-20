@@ -44,6 +44,16 @@ pub type ActorFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output =
 pub trait ChannelActors: Send + Sync {
     fn actor(&self, channel: String, sender_hash: String)
     -> ActorFuture<'_, Result<Actor, String>>;
+    /// The owner's actor for one command from a chat service (the Discord
+    /// bot). The desktop implements it over
+    /// `SessionAuthority::owner_chat_actor`; by default there is none.
+    fn chat_actor(
+        &self,
+        _chat: String,
+        _sender_hash: String,
+    ) -> ActorFuture<'_, Result<Actor, String>> {
+        Box::pin(async { Err("commands from a chat service are not available".into()) })
+    }
     /// End the session behind `actor` once the decision is applied.
     fn end(&self, actor: Actor) -> ActorFuture<'_, ()>;
     /// Whether the desktop app is locked now. While it is, no approval or
@@ -271,7 +281,9 @@ impl CoreAudit {
 impl AuditSink for CoreAudit {
     async fn record(&self, e: &LinkEvent) {
         let outcome = match e.kind {
-            "ownerlink.rejected_sender" | "ownerlink.decision_refused" => AuditOutcome::Denied,
+            "ownerlink.rejected_sender"
+            | "ownerlink.decision_refused"
+            | "ownerlink.command_refused" => AuditOutcome::Denied,
             _ => AuditOutcome::Allowed,
         };
         let entry = AuditEntry::custom(ActorRef::system(), e.kind, "owner_link", outcome)

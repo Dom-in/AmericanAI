@@ -37,7 +37,7 @@ use tokio::sync::Notify;
 
 /// Owner-only actions need a person with a verified session. A model that
 /// sees a pairing code could otherwise pair its own phone and approve work.
-fn require_person(actor: &Actor) -> LinkResult<()> {
+pub(crate) fn require_person(actor: &Actor) -> LinkResult<()> {
     if actor.is_human() {
         Ok(())
     } else {
@@ -91,6 +91,18 @@ impl OwnerLink {
         self.kind
     }
 
+    pub(crate) fn store(&self) -> &Store {
+        &self.store
+    }
+
+    pub(crate) fn hooks(&self) -> &Hooks {
+        &self.hooks
+    }
+
+    pub(crate) fn clock(&self) -> &Arc<dyn Clock> {
+        &self.clock
+    }
+
     pub(crate) fn config(&self) -> &LinkConfig {
         &self.cfg
     }
@@ -113,11 +125,11 @@ impl OwnerLink {
         self.wake.notified().await;
     }
 
-    fn sender_hash(&self, salt: &str, chat_id: &str, user_id: &str) -> String {
+    pub(crate) fn sender_hash(&self, salt: &str, chat_id: &str, user_id: &str) -> String {
         crypto::digest(&[salt, self.kind.as_str(), chat_id, user_id])
     }
 
-    async fn row(&self) -> LinkResult<Option<ChannelRow>> {
+    pub(crate) async fn row(&self) -> LinkResult<Option<ChannelRow>> {
         self.store.channel(self.kind).await
     }
 

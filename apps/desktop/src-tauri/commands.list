@@ -541,3 +541,17 @@ ownerlink_resume
 ownerlink_test
 ownerlink_disable
 ownerlink_events
+# discord_bot
+discord_bot_status
+discord_bot_setup
+discord_bot_add_person
+discord_bot_remove_person
+discord_bot_pair
+discord_bot_cancel_pairing
+discord_bot_add_channel
+discord_bot_set_details
+discord_bot_remove_channel
+discord_bot_pause
+discord_bot_resume
+discord_bot_disable
+discord_bot_events

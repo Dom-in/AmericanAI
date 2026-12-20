@@ -170,3 +170,22 @@ in `src/channels/phone_app/`, and add `ChannelKind::PhoneApp` handling to the
 factory. Pairing, tokens, the off-desk limits, /stop, rate limits and audit come
 from `OwnerLink` unchanged. `ChannelKind::PhoneApp` and the `phone_app` value of
 the `channel` CHECK constraint already exist.
+
+## The Discord bot
+
+`aai_ownerlink::discord` lets the owner write to the AI employees from Discord
+through a bot that the owner made. It uses the pairing codes, credential store,
+limits for strangers, events, pause and emergency stop above, with its own
+connection. `aai_app::discord_bot` runs the commands; the desk commands are in
+`src-tauri/src/commands/discord_bot.rs`; migration 0110 holds its tables.
+Official bot API only (<https://docs.discord.com/developers>, read 2026-12-20),
+never a user account.
+
+- **Connection.** The Gateway: one outgoing WebSocket, no open port. The host must be `discord.gg` or below it, over TLS. Intents: direct messages, and server messages only once a channel is chosen. No privileged intent, so Discord only hands over the text of direct messages and of messages that mention the bot. It is not connected before somebody is paired or a code is live.
+- **Who is heard.** At most 10 numeric user ids, entered at the desk, each of which must send a one-time code by direct message. Names are never compared. Everybody else, every bot, every webhook and every system message gets no answer.
+- **Where.** Direct messages, and at most 20 chosen channels when the message starts with a mention of the bot. Threads are separate channels and are not heard. Answers go to the direct message unless the owner switched on answers for that channel.
+- **What.** A closed list (`ChatCommand`): help, status, tasks, ask, new task, pause, stop. No text is run as a program. Each command but the stop runs as the owner in a `PairedChat` session that the permission check limits to viewing and creating tasks, writing to an employee and pausing; it ends after the command. Nothing on Discord approves, resumes, releases the stop or changes a setting.
+- **Once.** Ids only grow, so the newest id acted on is kept per conversation. A repeat, an edit, or a message older than ten minutes does nothing; a late stop still stops.
+- **Lock and stop.** With the app locked, or with the emergency stop on, every command is refused, except the stop.
+- **What leaves.** Answers to questions that came from Discord, with secrets redacted, mentions off and previews off. What is written in the app stays there.
+- **Tested against a stand-in only** (`tests/discord_fake`), written from Discord's documentation. It has not been tried with the real Discord.

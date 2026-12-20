@@ -76,6 +76,31 @@ const ON_PHONE: &str = "SELECT EXISTS (SELECT 1 FROM owner_link_outbox WHERE cha
 /// or a logged re-send or reminder whose message was dropped since.
 const LAST_TOLD: &str = "SELECT MAX(at) FROM (SELECT COALESCE(sent_at, created_at) AS at FROM owner_link_outbox WHERE channel = ?1 AND approval_id = ?2 UNION ALL SELECT at FROM owner_link_events WHERE channel = ?1 AND approval_id = ?2 AND kind IN ('ownerlink.resent', 'ownerlink.reminded'))";
 
+/// Use up the pairing code, inside the caller's transaction: it must still
+/// exist, match and be unexpired. The one place a code is redeemed.
+pub(crate) async fn redeem_code(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ch: ChannelKind,
+    candidate_hash: &str,
+    now: DateTime<Utc>,
+) -> LinkResult<bool> {
+    let row = sqlx::query(GET_PAIRING)
+        .bind(ch.as_str())
+        .fetch_optional(&mut **tx)
+        .await?;
+    let Some(r) = row else { return Ok(false) };
+    let stored: String = r.try_get("code_hash")?;
+    let expires = parse_ts(&r.try_get::<String, _>("expires_at")?)?;
+    if !ct_eq(&stored, candidate_hash) || expires <= now {
+        return Ok(false);
+    }
+    sqlx::query(DELETE_PAIRING)
+        .bind(ch.as_str())
+        .execute(&mut **tx)
+        .await?;
+    Ok(true)
+}
+
 impl Store {
     pub async fn start_pairing(
         &self,
@@ -150,17 +175,10 @@ impl Store {
         now: DateTime<Utc>,
     ) -> LinkResult<bool> {
         let mut tx = self.pool().begin_with("BEGIN IMMEDIATE").await?;
-        let row = sqlx::query(GET_PAIRING)
-            .bind(ch.as_str())
-            .fetch_optional(&mut *tx)
-            .await?;
-        let Some(r) = row else { return Ok(false) };
-        let stored: String = r.try_get("code_hash")?;
-        let expires = parse_ts(&r.try_get::<String, _>("expires_at")?)?;
-        if !ct_eq(&stored, candidate_hash) || expires <= now {
+        if !redeem_code(&mut tx, ch, candidate_hash, now).await? {
             return Ok(false);
         }
-        for q in [DELETE_PAIRING, DELETE_TOKENS, DELETE_OUTBOX] {
+        for q in [DELETE_TOKENS, DELETE_OUTBOX] {
             sqlx::query(q).bind(ch.as_str()).execute(&mut *tx).await?;
         }
         let done = sqlx::query(PAIR_SENDER)

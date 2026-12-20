@@ -20,6 +20,7 @@ mod company_writes;
 pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
+pub mod discord_bot;
 pub mod draft_cards;
 pub mod employee_memory;
 pub mod extensions;
