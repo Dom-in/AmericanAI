@@ -3,8 +3,10 @@
 //! cut-off part as an archived branch (aai-runtime), then optionally let the
 //! run continue, with a new instruction if the owner gives one.
 //!
-//! Rewinding is destructive, so it follows the restore rules: only a verified
-//! person may do it, files changed after the run are left alone unless the
+//! Rewinding is destructive, so it follows the restore rules: it is
+//! authorised as `run.rewind` by the security service (role, company scope
+//! against the run's company, session and policy; refusals are audited
+//! there), aai-undo checks once more that a person asked, files changed after the run are left alone unless the
 //! person confirms overwriting them, and everything is audited (`run.rewind`
 //! plus one `files.restore` entry per file). Side effects outside the
 //! workspace (commands, network calls, git pushes, messages) cannot be taken
@@ -15,7 +17,7 @@ use crate::change_audit::ChangeRecord;
 use aai_core::id::RunId;
 use aai_core::{CoreError, CoreResult, Event, EventKind};
 use aai_runtime::{ArchivedMessage, ExecutionStatus, RewindTo, ToolEffect, ToolExecution};
-use aai_security::Actor;
+use aai_security::{Action, Actor, Resource};
 use aai_undo::{RestoreOptions, RestoreRecord, RewindAction, RewindFile, UndoError};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -115,7 +117,7 @@ pub fn side_effect_kind(tool: &str) -> SideEffectKind {
     }
 }
 
-fn undo_err(e: UndoError) -> CoreError {
+pub(crate) fn undo_err(e: UndoError) -> CoreError {
     match e {
         UndoError::NotHuman(_) => CoreError::PermissionDenied(e.to_string()),
         UndoError::NotFound(m) => CoreError::not_found("snapshot", m),
@@ -181,16 +183,24 @@ impl AppCore {
         })
     }
 
-    /// Rewind a run as `actor`, a verified person. Refused (nothing changes)
-    /// while the run works or holds a call for a decision, and while files
-    /// changed after the run would be overwritten without `force`.
+    /// Rewind a run as `actor`, a person allowed `run.rewind` in the run's
+    /// company. Refused (nothing changes) while the run works or holds a call
+    /// for a decision, and while files changed after the run would be
+    /// overwritten without `force`.
     pub async fn rewind_run(&self, actor: &Actor, req: RewindRequest) -> CoreResult<RewindOutcome> {
+        let run = self.engine.store().get(req.run_id).await?;
+        let resource = Resource::Run {
+            company: self.run_company(run.id, run.employee_id).await?,
+            run: Some(run.id),
+        };
+        self.security
+            .require(actor, Action::RunRewind, &resource)
+            .await?;
         let Some(person) = actor.human() else {
             return Err(CoreError::PermissionDenied(
                 "only a signed-in person can rewind a run".into(),
             ));
         };
-        let run = self.engine.store().get(req.run_id).await?;
         if let Some(task) = run.task_id
             && self.is_task_running(task)
         {

@@ -85,6 +85,8 @@ pub const MATRIX: &[Row] = &[
     row(Action::TaskUpdate,               "task.update",                L, false, [Yes, Yes,       Sc,        Sc,      No ]),
     row(Action::TaskCancel,               "task.cancel",                M, false, [Yes, Yes,       Sc,        Sc,      No ]),
     row(Action::TaskDelete,               "task.delete",                H, false, [Yes, Yes,       Sc,        No,      No ]),
+    row(Action::RunRewind,                "run.rewind",                 H, false, [Yes, Yes,       Sc,        No,      No ]),
+    row(Action::FilesRestore,             "files.restore",              H, false, [Yes, Yes,       Sc,        No,      No ]),
     row(Action::ApprovalView,             "approval.view",              L, false, [Yes, Yes,       Sc,        Sc,      Sc ]),
     row(Action::ApprovalReject,           "approval.reject",            L, false, [Yes, Yes,       Sc,        Sc,      No ]),
     row(Action::ApproveLow,               "approval.approve_low",       L, false, [Yes, Yes,       Sc,        Sc,      No ]),

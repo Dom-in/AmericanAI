@@ -147,8 +147,7 @@ async fn file_writes_are_snapshotted_and_can_be_undone() {
     assert_eq!(kind("new.txt"), Some(ChangeKind::Created));
     let records = w
         .core
-        .undo
-        .restore_run(run_id, &w.owner, RestoreOptions::default())
+        .restore_run_files(&w.owner, run_id, RestoreOptions::default())
         .await
         .unwrap();
     assert!(
@@ -195,8 +194,7 @@ async fn a_held_delete_approved_later_is_snapshotted_before_it_runs() {
         "{changes:?}"
     );
     w.core
-        .undo
-        .restore_run(run_id, &w.owner, RestoreOptions::default())
+        .restore_run_files(&w.owner, run_id, RestoreOptions::default())
         .await
         .unwrap();
     assert_eq!(
