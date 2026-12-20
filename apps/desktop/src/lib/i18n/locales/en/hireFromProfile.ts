@@ -53,7 +53,7 @@ export default {
   needsTierUnrated: "This job needs a {tier} model or better; {model} is not rated yet.",
   notRatedYet: "Not rated yet, so we can't say how good it is for this job.",
   changeAiLater: "You can change the AI later on the employee's page.",
-  toolsUnknown: "Its provider doesn't say whether it can use tools, and an employee needs that.",
+  toolsUnknown: "The AI service doesn't say whether it can use tools, and an employee needs that.",
   toolsCheckNow: "Check it now",
   toolsCheckAgain: "Check again",
   toolsCheckCost: "This uses the AI once and may cost a very small amount.",

@@ -105,7 +105,7 @@ describe("models", () => {
   it("offers the tool check only where the backend allows it, and never makes such a model choosable", () => {
     const tiny = { ...MODELS[2]!, eligible: false, can_check_tools: true, reason: "backend wording" };
     const unknown = modelChoice(tiny, QA.spec);
-    expect(unknown).toMatchObject({ selectable: false, check: "unknown", reason: "Its provider doesn't say whether it can use tools, and an employee needs that." });
+    expect(unknown).toMatchObject({ selectable: false, check: "unknown", reason: "The AI service doesn't say whether it can use tools, and an employee needs that." });
     const failed = modelChoice({ ...tiny, tools_tested: { passed: false, at: "2026-12-20T12:00:00Z" } }, QA.spec);
     expect(failed).toMatchObject({ selectable: false, check: "failed" });
     expect(failed.reason).toContain("This AI can't do this work: tested on ");

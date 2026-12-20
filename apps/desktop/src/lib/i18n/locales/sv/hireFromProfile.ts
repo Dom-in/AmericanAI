@@ -53,7 +53,7 @@ export default {
   needsTierUnrated: "Det här jobbet kräver en {tier}-modell eller bättre; {model} är inte klassad än.",
   notRatedYet: "Inte klassad än, så vi kan inte säga hur bra den är för det här jobbet.",
   changeAiLater: "Du kan byta AI senare på den anställdas sida.",
-  toolsUnknown: "Leverantören anger inte om den kan använda verktyg, och det behöver en anställd.",
+  toolsUnknown: "AI-tjänsten anger inte om den kan använda verktyg, och det behöver en anställd.",
   toolsCheckNow: "Testa nu",
   toolsCheckAgain: "Testa igen",
   toolsCheckCost: "Det använder AI:n en gång och kan kosta ett mycket litet belopp.",

@@ -53,7 +53,7 @@ export default {
   needsTierUnrated: "Diese Stelle braucht ein {tier}-Modell oder besser; {model} ist noch nicht bewertet.",
   notRatedYet: "Noch nicht bewertet. Wir können daher nicht sagen, wie gut sie für diese Stelle ist.",
   changeAiLater: "Sie können die KI später auf der Seite des Mitarbeiters ändern.",
-  toolsUnknown: "Der Anbieter sagt nicht, ob diese KI Werkzeuge nutzen kann, und das braucht ein Mitarbeiter.",
+  toolsUnknown: "Der KI-Dienst sagt nicht, ob diese KI Werkzeuge nutzen kann, und das braucht ein Mitarbeiter.",
   toolsCheckNow: "Jetzt prüfen",
   toolsCheckAgain: "Erneut prüfen",
   toolsCheckCost: "Das nutzt die KI einmal und kann einen sehr kleinen Betrag kosten.",
