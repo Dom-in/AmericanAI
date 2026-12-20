@@ -78,6 +78,8 @@ export interface HiringOption {
   recommended_skills: string[];
   tools_withheld: WithheldTool[];
   added_at: IsoDateTime;
+  /** Why nobody can be hired from it now (package removed, switched off, quarantined or changed). English, from the backend. */
+  problem: string | null;
 }
 
 /** A connected model and whether an agent of this class may run on it (aai_app::jobs::HireModelOption). */
