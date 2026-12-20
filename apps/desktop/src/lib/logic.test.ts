@@ -168,10 +168,10 @@ describe("shell logic", () => {
     expect(resolveTheme("system", true)).toBe("dark");
     expect(resolveTheme("system", false)).toBe("light");
     expect(resolveTheme("light", true)).toBe("light");
-    expect(parseAppearance(null)).toEqual({ theme: "dark", accent: "clay" });
+    expect(parseAppearance(null)).toEqual({ theme: "dark", accent: "orange" });
     expect(parseAppearance('{"theme":"light","accent":"teal"}')).toEqual({ theme: "light", accent: "teal" });
-    expect(parseAppearance('{"theme":"neon","accent":"plaid"}')).toEqual({ theme: "dark", accent: "clay" });
-    expect(parseAppearance("not json")).toEqual({ theme: "dark", accent: "clay" });
+    expect(parseAppearance('{"theme":"neon","accent":"plaid"}')).toEqual({ theme: "dark", accent: "orange" });
+    expect(parseAppearance("not json")).toEqual({ theme: "dark", accent: "orange" });
   });
   it("explains every failure kind and only retries transient ones blindly", () => {
     expect(failureCopy("rate_limited").title).toBe("Rate limited");

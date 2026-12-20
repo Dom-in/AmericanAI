@@ -3,6 +3,7 @@
  * checked the moment it changes. WCAG 2.2: text 4.5:1 (1.4.3), graphics 3:1 (1.4.11).
  */
 import { describe, expect, it } from "vitest";
+import { ACCENTS } from "@/lib/api";
 import css from "@/styles/tokens.css?raw";
 
 /** The hex custom properties declared in the first block whose selector list contains `selector`. */
@@ -43,6 +44,43 @@ describe.each(Object.entries(themes))("%s theme", (_name, t) => {
 
   it("gives input edges 3:1 against the surface", () => {
     expect(contrast(t["--border-input"]!, t["--bg-surface"]!)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/** `pct`% of `over` laid on `base`, as color-mix(in srgb, over pct%, base) does. */
+function mix(over: string, pct: number, base: string): string {
+  const at = (hex: string, i: number) => Number.parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round((at(over, i) * pct + at(base, i) * (100 - pct)) / 100).toString(16).padStart(2, "0")).join("")}`;
+}
+
+describe("accents", () => {
+  const accents = [...new Set([...css.matchAll(/^\[data-accent="(\w+)"\]/gm)].map((m) => m[1]!))];
+  const pct = Number(/--bg-selected:\s*color-mix\(in srgb, var\(--accent\) (\d+)%, var\(--bg-hover\)\)/.exec(css)?.[1]);
+
+  it("lists every accent", () => expect(accents).toEqual([...ACCENTS]));
+
+  describe.each(accents)("%s", (accent) => {
+    const base = block(`[data-accent="${accent}"]`);
+    const light = { ...base, ...block(`[data-theme="light"][data-accent="${accent}"]`) };
+    it.each([
+      ["dark", themes.dark, base],
+      ["light", themes.light, light],
+    ] as const)("%s: text on fills and bubbles, accent text and selected rows hold 4.5:1", (_name, t, a) => {
+      expect(contrast(a["--accent"]!, a["--on-accent"]!), "on accent").toBeGreaterThanOrEqual(4.5);
+      expect(contrast(a["--accent-hover"]!, a["--on-accent"]!), "on accent hover").toBeGreaterThanOrEqual(4.5);
+      expect(contrast(a["--bubble-own"] ?? a["--accent"]!, a["--on-bubble-own"] ?? a["--on-accent"]!), "own bubble").toBeGreaterThanOrEqual(4.5);
+      // The fill is also a graphic: switch tracks, selected marks (1.4.11).
+      expect(contrast(a["--accent"]!, t["--bg-surface"]!), "fill").toBeGreaterThanOrEqual(3);
+      for (const bg of surfaces) expect(contrast(a["--accent-text"]!, t[bg]!), `accent text on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      const selected = mix(a["--accent"]!, pct, t["--bg-hover"]!);
+      for (const text of ["--text", "--text-muted", "--text-faint"]) expect(contrast(t[text]!, selected), `${text} on a selected row`).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+});
+
+describe("chat tokens", () => {
+  it.each(Object.entries(themes))("%s: every text tier reads on an employee's bubble", (_name, t) => {
+    for (const text of ["--text", "--text-muted", "--text-faint"]) expect(contrast(t[text]!, t["--bubble-peer"]!), text).toBeGreaterThanOrEqual(4.5);
   });
 });
 
