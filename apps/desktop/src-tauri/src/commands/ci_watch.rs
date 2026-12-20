@@ -1,42 +1,51 @@
-//! Watching CI on agents' pull requests (aai-ciwatch). Not connected yet:
-//! its client, task-sink and gate adapters are Batch C's (§2.18, §3.6).
+//! Watching CI on agents' pull requests (aai-ciwatch). Read-only on GitHub:
+//! no command here re-runs a workflow.
 
-use crate::error::{ApiError, ApiResult};
+use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::repos::ci::{PrCiStatus, WatchSettings};
 use tauri::State;
 
-const FEATURE: &str = "CI watching";
-
+/// CI state of every watched PR of the repository.
 #[tauri::command]
 pub async fn ci_watch_status(
-    _state: State<'_, AppState>,
-    _repository_id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    repository_id: String,
+) -> ApiResult<Vec<PrCiStatus>> {
+    Ok(state.core.ci_watch_status(&repository_id).await?)
 }
 
+/// One PR; `None` when it is not watched.
 #[tauri::command]
 pub async fn ci_watch_pr_status(
-    _state: State<'_, AppState>,
-    _repository_id: String,
-    _pr_number: u64,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    repository_id: String,
+    pr_number: u64,
+) -> ApiResult<Option<PrCiStatus>> {
+    Ok(state
+        .core
+        .ci_watch_pr_status(&repository_id, pr_number)
+        .await?)
 }
 
 #[tauri::command]
 pub async fn ci_watch_settings_get(
-    _state: State<'_, AppState>,
-    _repository_id: String,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    repository_id: String,
+) -> ApiResult<WatchSettings> {
+    Ok(state.core.ci_watch_settings(&repository_id).await?)
 }
 
+/// Owner only; audited. Returns the settings as saved.
 #[tauri::command]
 pub async fn ci_watch_settings_set(
-    _state: State<'_, AppState>,
-    _repository_id: String,
-    _settings: serde_json::Value,
-) -> ApiResult<serde_json::Value> {
-    Err(ApiError::not_connected(FEATURE))
+    state: State<'_, AppState>,
+    repository_id: String,
+    settings: WatchSettings,
+) -> ApiResult<WatchSettings> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .ci_watch_settings_set(&actor, &repository_id, settings)
+        .await?)
 }

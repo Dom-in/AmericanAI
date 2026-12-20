@@ -1,4 +1,4 @@
-//! Repository sync through the application: connecting a repository (cloned
+//! Repository sync and CI watch through the application: connecting a repository (cloned
 //! from a local bare repository, no network), working on `dev` with a branch
 //! per change and PRs into `dev`, owner-only settings with audit entries, the
 //! emergency stop, and the approval queue for stale-branch cleanup. Nothing
@@ -6,6 +6,7 @@
 
 use aai_app::AppCore;
 use aai_app::repos::ConnectRepositoryInput;
+use aai_app::repos::ci::WatchSettings;
 use aai_app::repos::sync::SettingsPatch;
 use aai_git::local::{GitCli, Identity, PushOptions};
 use aai_git::pr::{BranchLink, TracePrState};
@@ -325,6 +326,92 @@ async fn an_opened_pull_request_reaches_a_pr_opened_hook() {
     assert_eq!(signal.topic, "pr.opened");
     assert_eq!(signal.payload["pr_number"], 12);
     core.announce_pull_request_opened(&notice).await;
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        let runs = core.automation_runs(Some(wf.id), 5).await.unwrap();
+        if runs
+            .first()
+            .is_some_and(|r| r.run.status == aai_automation::RunStatus::Succeeded)
+        {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the hook did not run"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    handle.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn ci_watch_settings_are_owner_only_and_a_tick_makes_no_request() {
+    let (core, owner, tmp) = world().await;
+    let Some(url) = origin(tmp.path()).await else {
+        return;
+    };
+    let repo = core
+        .connect_repository(&owner, input(tmp.path(), &url, "acme", "widgets"))
+        .await
+        .unwrap()
+        .repository;
+    let rid = repo.id.to_string();
+    assert!(!core.ci_watch_settings(&rid).await.unwrap().enabled);
+    let on = WatchSettings {
+        enabled: true,
+        max_fix_attempts: 2,
+    };
+    let saved = core.ci_watch_settings_set(&owner, &rid, on).await.unwrap();
+    assert_eq!(saved, on);
+    assert_eq!(audited(&core, &owner, "ci_watch.settings.set").await, 1);
+    let too_many = WatchSettings {
+        enabled: true,
+        max_fix_attempts: 11,
+    };
+    assert!(
+        core.ci_watch_settings_set(&owner, &rid, too_many)
+            .await
+            .is_err()
+    );
+    assert!(
+        core.ci_watch_settings_set(&Actor::System, &rid, on)
+            .await
+            .is_err()
+    );
+    // No agent PRs and no account: the tick has nothing to ask GitHub.
+    core.repo_tick().await;
+    assert!(core.ci_watch_status(&rid).await.unwrap().is_empty());
+    assert!(core.ci_watch_pr_status(&rid, 1).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_new_ci_failure_reaches_a_ci_failed_hook() {
+    use aai_app::automations::{HookAction, HookSpec, OwnerEvent};
+    let (core, owner, _tmp) = world().await;
+    let handle = core.start_automation().await.unwrap();
+    let wf = core
+        .automation_create_hook(
+            &owner,
+            &HookSpec {
+                name: "CI ping".into(),
+                company: None,
+                event: OwnerEvent::CiFailed,
+                action: HookAction::Notify {
+                    title: "CI failed".into(),
+                    body: None,
+                },
+                max_runs_per_hour: None,
+            },
+        )
+        .await
+        .unwrap();
+    core.automation_set_enabled(&owner, wf.id, true)
+        .await
+        .unwrap();
+    core.bus.publish(aai_app::repos::ci_failed_event(
+        aai_git::RepositoryId::new(),
+        7,
+    ));
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
     loop {
         let runs = core.automation_runs(Some(wf.id), 5).await.unwrap();

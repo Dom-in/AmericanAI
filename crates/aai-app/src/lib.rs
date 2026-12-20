@@ -629,6 +629,7 @@ impl AppCore {
         let repos = repos::RepoServices::new(repos::RepoParts {
             db: &db,
             git: git.clone(),
+            tokens: git_tokens.clone(),
             tasks: tasks.clone(),
             org: org.clone(),
             runs: engine.store().clone(),

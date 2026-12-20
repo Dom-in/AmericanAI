@@ -1,13 +1,14 @@
-//! Repository sync (aai-reposync), wired into the application, plus
-//! connecting repositories.
+//! Repository sync (aai-reposync) and CI watch (aai-ciwatch), wired into the
+//! application, plus connecting repositories.
 //!
 //! [`RepoServices`] is built once in `AppCore::assemble`. The guards
 //! (`repos/guard.rs`) read the same emergency-stop flag, scoped pauses, run
 //! registry and notifications as the rest of the app; pushes the company's
 //! approval policy holds and stale-branch cleanups go to an owner-approval
-//! queue (`repos/approvals.rs`, migration 0053). The sync is ticked by
-//! [`AppCore::spawn_repo_ticks`] from `background`, which also forwards
-//! opened pull requests to owner hooks (`repos/events.rs`).
+//! queue (`repos/approvals.rs`, migration 0053). Both services are ticked
+//! by [`AppCore::spawn_repo_ticks`] from `background`, which also forwards
+//! opened pull requests and new CI failures to owner hooks
+//! (`repos/events.rs`).
 //!
 //! Owner actions take the session's [`Actor`]: the role check and the audit
 //! entry are here, the "only a person" check is in aai-reposync as well.
@@ -19,13 +20,18 @@ mod events;
 mod guard;
 
 /// The crates' types, for the command layer (which does not depend on them directly).
+pub use aai_ciwatch as ci;
 pub use aai_reposync as sync;
 pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
-pub use events::pr_opened_signal;
+pub use events::{ci_failed_event, pr_opened_signal};
 
 use crate::AppCore;
+use aai_ciwatch::{
+    CiError, CiWatcher, PrCiStatus, RepoSyncSelection, StoredAccountClients, TaskServiceSink,
+    WatchSettings,
+};
 use aai_core::{CoreError, CoreResult};
 use aai_git::RepositoryId;
 use aai_reposync::{
@@ -36,13 +42,14 @@ use aai_security::{Action, Actor, Resource};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How often the background checks which repositories are due.
+/// How often the background checks which repositories and PRs are due.
 pub const REPO_TICK_INTERVAL: Duration = Duration::from_secs(60);
 
-/// Repository sync and its approval queue. Cheap to clone.
+/// Repository sync and CI watch. Cheap to clone.
 #[derive(Clone)]
 pub struct RepoServices {
     pub sync: Arc<RepoSync>,
+    pub ci: Arc<CiWatcher>,
     approvals: approvals::ApprovalStore,
 }
 
@@ -50,6 +57,7 @@ pub struct RepoServices {
 pub(crate) struct RepoParts<'a> {
     pub db: &'a aai_storage::Db,
     pub git: aai_git::GitService,
+    pub tokens: Arc<dyn aai_git::TokenStore>,
     pub tasks: aai_tasks::TaskService,
     pub org: aai_org::OrgService,
     pub runs: aai_runtime::RunStore,
@@ -69,9 +77,26 @@ impl RepoServices {
             approvals: approvals.clone(),
             git: p.git.clone(),
         });
-        let rebase_tasks = Arc::new(TaskServiceRebaseTasks::new(p.tasks, pool));
-        let sync = Arc::new(RepoSync::new(p.db, p.git, guards, rebase_tasks));
-        Self { sync, approvals }
+        let rebase_tasks = Arc::new(TaskServiceRebaseTasks::new(p.tasks.clone(), pool.clone()));
+        let sync = Arc::new(RepoSync::new(
+            p.db,
+            p.git.clone(),
+            guards.clone(),
+            rebase_tasks,
+        ));
+        let ci = Arc::new(CiWatcher::new(
+            pool.clone(),
+            Arc::new(StoredAccountClients::new(pool.clone(), p.tokens)),
+            Arc::new(TaskServiceSink::new(p.tasks, pool.clone())),
+            guards.clone(),
+            guards,
+            Arc::new(RepoSyncSelection::new(pool)),
+        ));
+        Self {
+            sync,
+            ci,
+            approvals,
+        }
     }
 }
 
@@ -86,6 +111,23 @@ pub fn sync_err(e: SyncError) -> CoreError {
         SyncError::EmergencyStop => CoreError::PermissionDenied("emergency stop is engaged".into()),
         SyncError::Busy(m) => CoreError::Conflict(m),
         SyncError::App(m) => CoreError::Internal(m),
+    }
+}
+
+/// Map a CI watch error onto the app's error codes.
+pub fn ci_err(e: CiError) -> CoreError {
+    let m = e.to_string();
+    match e {
+        CiError::NotFound(_) => CoreError::not_found("pull request", m),
+        CiError::Invalid(_) => CoreError::Invalid(m),
+        CiError::Forbidden(_) | CiError::Auth(_) => CoreError::PermissionDenied(m),
+        CiError::Storage(_) => CoreError::Storage(m),
+        CiError::RateLimited { .. }
+        | CiError::Http { .. }
+        | CiError::Network(_)
+        | CiError::Decode(_)
+        | CiError::MissingCredential(_) => CoreError::Provider(m),
+        CiError::App(_) => CoreError::Internal(m),
     }
 }
 
@@ -158,18 +200,52 @@ impl AppCore {
         self.repos.approvals.list(id, limit).await
     }
 
+    pub async fn ci_watch_status(&self, repo: &str) -> CoreResult<Vec<PrCiStatus>> {
+        let id = parse_repo(repo)?;
+        self.repos
+            .ci
+            .status_for_repository(id)
+            .await
+            .map_err(ci_err)
+    }
+
+    pub async fn ci_watch_pr_status(&self, repo: &str, pr: u64) -> CoreResult<Option<PrCiStatus>> {
+        let id = parse_repo(repo)?;
+        self.repos.ci.status(id, pr).await.map_err(ci_err)
+    }
+
+    pub async fn ci_watch_settings(&self, repo: &str) -> CoreResult<WatchSettings> {
+        let id = parse_repo(repo)?;
+        self.repos.ci.store().settings(id).await.map_err(ci_err)
+    }
+
     // ---- background -------------------------------------------------------------
 
-    /// One sync pass. Bounded; errors are logged.
+    /// One pass of both ticks. Each is bounded and returns; errors are logged.
     pub async fn repo_tick(&self) {
         let now = aai_core::now();
         match self.repos.sync.tick(now).await {
             Ok(report) => tracing::debug!(?report, "repository sync tick"),
             Err(e) => tracing::warn!(error = %e, "repository sync tick failed"),
         }
+        match self.repos.ci.tick(now).await {
+            Ok(report) => {
+                for (repo, error) in &report.errors {
+                    tracing::warn!(%repo, %error, "CI watch could not check a repository");
+                }
+                for (repo, pr, outcome) in &report.prs {
+                    if let Err(error) = outcome {
+                        tracing::warn!(%repo, pr, %error, "CI watch could not check a pull request");
+                    }
+                }
+                self.announce_ci_failures(&report);
+                tracing::debug!(?report, "CI watch tick");
+            }
+            Err(e) => tracing::warn!(error = %e, "CI watch tick failed"),
+        }
     }
 
-    /// Tick repository sync every `every`. Called from
+    /// Tick repository sync and CI watch every `every`. Called from
     /// `spawn_background`. A tick during the emergency stop does nothing.
     pub(crate) fn spawn_repo_ticks(&self, every: Duration) {
         self.spawn_pr_opened_forwarder();
