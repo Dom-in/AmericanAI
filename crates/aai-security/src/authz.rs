@@ -41,6 +41,10 @@ pub enum Action {
     CompanyCreate,
     CompanyUpdate,
     CompanyDelete,
+    /// Change a company's handbook: the standing instructions every
+    /// employee of the company is given. Owners only; it never grants a
+    /// permission.
+    CompanyHandbookEdit,
     // AI employees.
     EmployeeView,
     EmployeeHire,
@@ -109,6 +113,7 @@ impl Action {
         Action::CompanyCreate,
         Action::CompanyUpdate,
         Action::CompanyDelete,
+        Action::CompanyHandbookEdit,
         Action::EmployeeView,
         Action::EmployeeHire,
         Action::EmployeeUpdate,

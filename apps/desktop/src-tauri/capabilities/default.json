@@ -107,6 +107,8 @@
     "allow-employee-lessons",
     "allow-employee-review-stats",
     "allow-lesson-delete",
+    "allow-company-handbook",
+    "allow-company-handbook-save",
     "allow-learning-set-enabled",
     "allow-automation-templates",
     "allow-automations-list",

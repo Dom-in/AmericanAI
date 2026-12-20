@@ -27,6 +27,7 @@ company.view                 Y Y S S S
 company.create               Y Y N N N
 company.update               Y Y S N N
 company.delete               Y O N N N
+company.handbook_edit        Y O N N N
 employee.view                Y Y S S S
 employee.hire                Y Y S M N
 employee.update              Y Y S N N
@@ -108,7 +109,9 @@ fn resource_for(action: Action, company: CompanyId) -> Resource {
     use Action::*;
     match action {
         AccountView | AccountManage => Resource::Account(None),
-        CompanyView | CompanyUpdate | CompanyDelete => Resource::Company(company),
+        CompanyView | CompanyUpdate | CompanyDelete | CompanyHandbookEdit => {
+            Resource::Company(company)
+        }
         CompanyCreate | EmergencyStop | EmergencyResume | AppLockChange | SettingsChange
         | UserView => Resource::App,
         EmployeeView

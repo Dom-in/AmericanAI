@@ -91,6 +91,8 @@ review_inbox_complete
 employee_lessons
 employee_review_stats
 lesson_delete
+company_handbook
+company_handbook_save
 learning_set_enabled
 automation_templates
 automations_list

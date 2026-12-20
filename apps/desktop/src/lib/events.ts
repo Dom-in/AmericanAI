@@ -31,6 +31,7 @@ export const queryKeys = {
   companies: ["companies"] as const,
   companyList: ["companies", "list"] as const,
   companyOverview: (id: string) => ["companies", "overview", id] as const,
+  companyHandbook: (id: string) => ["companies", "handbook", id] as const,
   companyTemplates: ["company-templates"] as const,
   companyTemplate: (id: string) => ["company-templates", id] as const,
   org: ["org"] as const,

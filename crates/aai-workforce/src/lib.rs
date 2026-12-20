@@ -16,6 +16,7 @@ mod cancel;
 mod company_git;
 mod dispatch;
 mod external;
+mod handbook;
 mod learning;
 mod mcp_tools;
 mod models;
@@ -51,6 +52,11 @@ pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
 };
 pub use external::{ExternalOutcome, ExternalWork};
+pub use handbook::{
+    HANDBOOK_BEGIN, HANDBOOK_END, HANDBOOK_MAX_CHARS, HANDBOOK_NOTE_MAX_CHARS, HandbookEdit,
+    HandbookPreparer, HandbookStore, HandbookVersion, render_handbook, strip_handbook,
+    with_handbook,
+};
 pub use learning::{
     LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,
     LessonRecorder, ReviewOutcome, ReviewPeriodStats, ReviewStats, SkipReason, StatsPeriod,

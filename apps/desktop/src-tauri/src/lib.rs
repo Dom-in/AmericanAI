@@ -249,6 +249,8 @@ pub fn run() {
             commands::review_inbox::review_inbox_mark_seen,
             commands::review_inbox::review_inbox_approve,
             commands::review_inbox::review_inbox_complete,
+            commands::handbook::company_handbook,
+            commands::handbook::company_handbook_save,
             commands::learning::employee_lessons,
             commands::learning::employee_review_stats,
             commands::learning::lesson_delete,
