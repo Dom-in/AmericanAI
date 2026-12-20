@@ -375,8 +375,8 @@ needs, permissions and network hosts, version, source, trust state and whether i
 review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: `category`, `never`,
 `requires-apps`, `network-hosts` and `display-name`.
 
-- Only built-in skills are `official` and shown with the publisher "AmericanAI". A third-party
-  package whose publisher, name or skill author claims to be AmericanAI is flagged as impersonation.
+- Only built-in skills and official downloads (below) are `official` and shown with the publisher
+  "AmericanAI". A third-party package whose publisher, name or skill author claims to be AmericanAI is flagged as impersonation.
   The scan reports it as a high-severity provenance finding.
 - Featured items are a fixed list of built-ins (`BUILTIN_FEATURED`). There are no popularity counts
   or ratings.
@@ -392,7 +392,7 @@ review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: 
 ## Built-in starter skills
 
 `install_builtin_skills()` installs package `americanai.starter-skills` ("AmericanAI Essentials",
-version 1.1.1) from data embedded in the binary (`builtin/`). Its 32 skills cover productivity,
+version 1.2.0) from data embedded in the binary (`builtin/`). Its 31 skills cover productivity,
 documents, design, research, data and analytics, automation and coding, including "Working in
 AmericanAI". Each says what it never does. They are written for AmericanAI, contain instructions
 only, request no permissions and are granted none. They go through the same copy,
@@ -401,6 +401,26 @@ inventory, scan and hash steps as any package and are then approved as first-par
 Safe to call at every start. Each skill in `BUILTIN_DEFAULT_ON` gets a global "enabled"
 assignment the first time it is seen. The others are added from the Marketplace; a skill or package the user disabled stays disabled. If the installed files do not match the
 embedded content they are reinstalled from the binary (`builtin_repaired`).
+
+## Official downloads
+
+Skills this project offers for download live in `marketplace/skills/` and are not in the binary. The
+binary holds only `marketplace/skills-index.json` (`OfficialIndex`): per skill the version, category,
+requested tools and hosts, the commit, the size and SHA-256 of every file and the package's content
+hash. `marketplace/README.md` has the format and the folder rules.
+
+- `stage_official(id, fetcher)` gets the files from this repository at that commit through
+  `Fetcher::fetch_document`, refuses any file or package that differs from the index, and then uses
+  the same staging, scan, review and approval as every other package.
+- The package id is `americanai.market.<id>`. The `americanai.` prefix is reserved, so no other source
+  can use it. Like built-ins, these packages are not limited to a list of network hosts when an
+  employee uses them; the hosts they name are shown for information.
+- They are never switched on for everybody. `aai-app` gives one to a company or an employee.
+- `MOVED_BUILTINS` lists skills that used to be built in. For somebody who uses one,
+  `keep_moved_builtin` takes the copy left by the older built-in pack, checks its hash and keeps it
+  installed under the new id, without a download.
+- `tests/official_index.rs` proves that the index and the folders match and that every skill passes
+  the rules. With `AAI_WRITE_INDEX=1` it writes the index.
 
 ## Storage
 

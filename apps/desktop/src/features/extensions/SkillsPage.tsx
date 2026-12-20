@@ -14,6 +14,7 @@ import { toast } from "@/lib/toast";
 import { SkillAssignments } from "./SkillAssignments";
 import { SkillInstallDialog } from "./SkillInstallDialog";
 import { SkillProposalsPanel } from "./SkillProposalsPanel";
+import { isOfficialPackage } from "@/features/marketplace/skills/logic";
 import { SkillReviewDialog } from "./SkillReviewDialog";
 import "./extensions.css";
 import { useT } from "@/lib/i18n";
@@ -110,7 +111,7 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
     <Panel
       title={
         <>
-          {p.name} {p.first_party ? <Badge>{t("extensions.builtIn")}</Badge> : <Badge tone="warn">{t("extensions.fromPublisher", { publisher: p.publisher || t("extensions.unknownPublisher") })}</Badge>} <Status tone={status.tone}>{status.label}</Status>
+          {p.name} {p.first_party ? <Badge>{t("extensions.builtIn")}</Badge> : isOfficialPackage(p.id) ? <Badge tone="ok">{t("marketplace.provenance.official")}</Badge> : <Badge tone="warn">{t("extensions.fromPublisher", { publisher: p.publisher || t("extensions.unknownPublisher") })}</Badge>} <Status tone={status.tone}>{status.label}</Status>
         </>
       }
       flush

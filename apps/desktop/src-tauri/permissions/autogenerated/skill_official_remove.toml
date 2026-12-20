@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-official-remove"
+description = "Enables the skill_official_remove command without any pre-configured scope."
+commands.allow = ["skill_official_remove"]
+
+[[permission]]
+identifier = "deny-skill-official-remove"
+description = "Denies the skill_official_remove command without any pre-configured scope."
+commands.deny = ["skill_official_remove"]

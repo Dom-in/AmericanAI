@@ -111,13 +111,16 @@ impl SkillService {
         fetched: Fetched,
         opts: &StageOptions,
     ) -> SkillResult<PackageVersion> {
-        let prepared = self
+        let mut prepared = self
             .ingest_and_prepare(scratch, fetched, opts.archive_sha256.clone())
             .await?;
+        if let Some(official) = &opts.official {
+            official.apply(&mut prepared)?;
+        }
         let id = prepared.manifest.id.clone();
         let version = prepared.manifest.version.clone();
 
-        if !opts.first_party && id.starts_with(FIRST_PARTY_PREFIX) {
+        if !opts.first_party && opts.official.is_none() && id.starts_with(FIRST_PARTY_PREFIX) {
             return Err(SkillError::InvalidManifest(format!(
                 "package ids starting with {FIRST_PARTY_PREFIX:?} are reserved for content built into AmericanAI"
             )));

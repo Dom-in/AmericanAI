@@ -36,86 +36,15 @@ fn embedded_manifest_matches_the_constants_and_requests_nothing() {
     );
 }
 
-/// Hosts of every `http(s)://` URL in `text`.
-fn url_hosts(text: &str) -> Vec<String> {
-    let mut hosts = Vec::new();
-    for scheme in ["https://", "http://"] {
-        for (at, _) in text.match_indices(scheme) {
-            let rest = &text[at + scheme.len()..];
-            let end = rest
-                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-'))
-                .unwrap_or(rest.len());
-            hosts.push(rest[..end].to_ascii_lowercase());
-        }
-    }
-    hosts
-}
-
 #[test]
-fn americasm_expert_is_registered_and_reaches_only_its_hosts() {
-    const SKILL: &str = "americasm-expert";
-    const HOSTS: [&str; 2] = ["americasm.tech", "github.com"];
-    let files = builtin_files();
-    let manifest = PackageManifest::parse(
-        &files
-            .iter()
-            .find(|(p, _)| *p == "aai-package.toml")
-            .unwrap()
-            .1,
-    )
-    .unwrap();
-    assert!(
-        manifest.contents.skills.iter().any(|s| s == SKILL),
-        "{SKILL} is in the built-in list"
-    );
-
-    let skill_md = &files
-        .iter()
-        .find(|(p, _)| *p == "americasm-expert/SKILL.md")
-        .expect("SKILL.md is embedded")
-        .1;
-    let parsed = parse_skill_md(skill_md, ParseMode::Strict, Some(SKILL)).unwrap();
-    assert_eq!(parsed.meta.name, SKILL);
-    assert_eq!(
-        parsed.meta.metadata.get("display-name").map(String::as_str),
-        Some("AmericasM Expert")
-    );
-    // Instructions only at the package level: tools come from the employee's role.
-    assert!(parsed.meta.allowed_tools.is_empty());
-
-    // The declared network scope is exactly the two hosts.
-    let mut declared: Vec<&str> = parsed
-        .meta
-        .metadata
-        .get("network-hosts")
-        .expect("network-hosts is declared")
-        .split_whitespace()
-        .collect();
-    declared.sort_unstable();
-    assert_eq!(declared, HOSTS);
-    assert_eq!(
-        parsed.meta.metadata.get("docs-url").map(String::as_str),
-        Some("https://americasm.tech/llms-full.txt")
-    );
-
-    // Every URL in every file of the skill stays inside that scope, and the
-    // documentation itself is not bundled (it is fetched at run time).
-    let own: Vec<_> = files
-        .iter()
-        .filter(|(p, _)| p.starts_with("americasm-expert/"))
-        .collect();
-    assert!(own.len() >= 2, "SKILL.md plus the section index");
-    for (path, text) in own {
-        for host in url_hosts(text) {
-            assert!(HOSTS.contains(&host.as_str()), "{path}: {host}");
-        }
-        assert!(
-            text.len() < 32 * 1024,
-            "{path}: the documentation must not be copied in"
-        );
+fn moved_skills_are_not_built_in_and_are_listed_for_download() {
+    let index = crate::official::OfficialIndex::embedded();
+    for skill in MOVED_BUILTINS {
+        let dir = format!("{skill}/");
+        assert!(!builtin_files().iter().any(|(p, _)| p.starts_with(&dir)));
+        assert!(!BUILTIN_DEFAULT_ON.contains(skill));
+        assert!(index.get(skill).is_some(), "{skill} can be downloaded");
     }
-    assert!(skill_md.contains("untrusted"));
-    assert!(skill_md.contains("24 hours"));
 }
 
 #[test]

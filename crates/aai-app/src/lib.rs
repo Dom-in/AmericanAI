@@ -840,6 +840,17 @@ impl AppCore {
         // appear in the assistant's conversation as the work moves.
         core.assistant.spawn_follower();
         tokio::spawn(core.notifications.clone().forward_bus_events());
+        // Skills that left the app stay with who uses them. A failure leaves
+        // everything as it was and is tried again at the next start.
+        match core.keep_moved_skills().await {
+            Ok(moved) if !moved.is_empty() => {
+                tracing::info!(?moved, "built-in skills that moved to the marketplace");
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::error!(error = %e, "could not carry over skills that moved to the marketplace");
+            }
+        }
         Ok(core)
     }
 

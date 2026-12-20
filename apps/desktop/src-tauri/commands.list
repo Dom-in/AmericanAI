@@ -195,6 +195,10 @@ skill_source_refresh
 skill_market_add
 skill_market_remove_builtin
 skill_essentials_add
+skill_add_to
+skill_remove_from
+skill_placements
+skill_official_remove
 skill_approve
 skill_reject
 skill_uninstall
