@@ -7,7 +7,7 @@ import { changedTexts, hasBlank } from "./logic";
 export interface DraftState {
   /** The text that may change; empty for most calls. */
   fields: readonly DraftField[];
-  error: unknown;
+  error: Error | null;
   /** Digest of the request the text belongs to. */
   digest: string;
   editing: boolean;
@@ -49,7 +49,7 @@ export function useDraftCard(approvalId: string): DraftState {
 }
 
 /** Text before and after for the decided requests that were edited, by request. */
-export function useDraftEdits(ids: string[]): { byId: ReadonlyMap<string, DraftEdit>; error: unknown } {
+export function useDraftEdits(ids: string[]): { byId: ReadonlyMap<string, DraftEdit>; error: Error | null } {
   const edits = useQuery({ queryKey: [...queryKeys.approvals, "draft-edits", ids], queryFn: () => draftCardsApi.edits(ids), enabled: ids.length > 0 });
   return { byId: new Map((edits.data ?? []).map((e) => [e.approval_id, e])), error: edits.error };
 }
