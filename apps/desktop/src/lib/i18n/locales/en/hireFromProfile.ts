@@ -33,6 +33,7 @@ export default {
   "tool.deploy": "Deploy",
   "tool.task.manage": "Manage tasks",
   "tool.message.send": "Send messages",
+  "tool.research.notebook": "Keep a research notebook",
   "tool.re.analyze": "Static reverse engineering (every re.* tool)",
   "tool.re.identify": "File type, size and hashes",
   "tool.re.headers": "Structure, sections, imports and exports",

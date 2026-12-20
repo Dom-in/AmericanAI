@@ -33,6 +33,7 @@ export default {
   "tool.deploy": "Bereitstellen",
   "tool.task.manage": "Aufgaben verwalten",
   "tool.message.send": "Nachrichten senden",
+  "tool.research.notebook": "Ein Recherche-Notizbuch führen",
   "tool.re.analyze": "Statisches Reverse Engineering (alle re.*-Werkzeuge)",
   "tool.re.identify": "Dateityp, Größe und Hashes",
   "tool.re.headers": "Struktur, Sektionen, Importe und Exporte",
