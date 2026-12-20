@@ -32,6 +32,7 @@ use payload::{HandoverReason, Payload};
 /// | `ProjectUpdated` to completed | `MilestoneReached` |
 /// | `EmergencyStop` / `EmergencyResume` | `CriticalIssue` / `SystemNotice` |
 /// | `ManagerReassigned` | `SystemNotice` |
+/// | `WorkflowNeedsApproval` | `ApprovalNeeded` |
 ///
 /// Everything else (creation, routine updates, per-request telemetry) is
 /// activity-feed material and yields `None`.
@@ -338,6 +339,17 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
             Severity::Info,
             titled("Manager reassigned", p.employee_name()),
             summary.to_string(),
+        ),
+        EventKind::WorkflowNeedsApproval => keyed(
+            make(
+                NotificationKind::ApprovalNeeded,
+                Severity::Warning,
+                titled("Automation needs your answer", p.text(&["workflow_name"])),
+                p.text(&["prompt"]).unwrap_or_else(detail),
+            ),
+            "automation_approval",
+            p.text(&["workflow_run_id"])
+                .map(|run| format!("{run}:{}", p.text(&["step_id"]).unwrap_or_default())),
         ),
         EventKind::CompanyCreated
         | EventKind::CompanyUpdated
