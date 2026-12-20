@@ -219,5 +219,11 @@ async fn what_cannot_be_kept_is_refused_and_nothing_is_saved() {
             .await
             .is_err()
     );
+    // Refused for who is asking, before anything is said about the draft.
+    let probe = w
+        .core
+        .automation_create_scheduled_task(&system, &bad[0], true)
+        .await;
+    assert!(!matches!(probe, Err(CoreError::Invalid(_))), "{probe:?}");
     assert_eq!(w.saved().await, 0);
 }

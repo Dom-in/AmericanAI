@@ -157,6 +157,15 @@ impl AppCore {
         enable: bool,
     ) -> CoreResult<Workflow> {
         let company = Some(draft.company_id);
+        // Before the draft is looked up, so a refusal says nothing about
+        // whether the company or the employee exists.
+        self.security
+            .require(
+                actor,
+                automation_action(company),
+                &automation_resource(company),
+            )
+            .await?;
         let (schedule, _) = self.check_scheduled_task(draft).await?;
         let (title, details) = title_and_details(&draft.task);
         let mut spec = task_workflow(
