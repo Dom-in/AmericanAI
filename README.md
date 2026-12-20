@@ -8,473 +8,296 @@
 
 # AmericanAI
 
-AmericanAI is a Windows desktop app where you run companies staffed by AI
-employees. A CEO plans the work, employees do the tasks, and you approve what
-matters and review what is done. It uses the AI accounts and local models you
-connect, and nothing risky happens without your say.
+AmericanAI is a Windows app where you run a small company of AI employees: you
+write to them like in a messenger, they do the work, and they ask you before
+anything risky. They think with an AI that you connect, such as your own Claude
+account, a key from an AI service, or a program on your computer.
 
-> **This page describes v0.1.1**, released 2026-12-20. Download it from
-> [the latest release](https://github.com/Dom-in/AmericanAI/releases/latest).
-> See [CHANGELOG.md](CHANGELOG.md) for what changed. AmericanAI is in early
-> development.
+![The chat screen: your employees on the left, the conversation with Nora on the right, with a question from her, her plan and a Stop button](https://raw.githubusercontent.com/Dom-in/AmericanAI/screenshots/chat-avatars/after.png)
 
-**Contents:** [Download](#download-and-install) ·
-[First run](#first-run) ·
-[Features](#main-features) ·
-[Safety](#safety-in-plain-words) ·
-[API access vs. sign-in](#api-access-vs-sign-in) ·
-[Limitations](#known-limitations) ·
-[Build from source](#building-from-source) ·
-[Contributing](#contributing)
+*All pictures on this page show sample data, not real people or real work.*
 
-## Download and install
+<!-- TODO(R1 release): set the release date here and in CHANGELOG.md. -->
+This page describes **v0.1.2**. AmericanAI is in early development, so expect
+rough edges. What changed: [CHANGELOG.md](CHANGELOG.md).
 
-1. Open [Releases](https://github.com/Dom-in/AmericanAI/releases) and download
-   `AmericanAI_<version>_x64-setup.exe`. The `SHA256SUMS.txt` file next to it
-   lets you check the download.
-2. Run the installer. It installs for your Windows user only, so it needs no
-   administrator rights.
-3. The installer is **not code-signed** yet. Windows SmartScreen may show
-   "Windows protected your PC". If you trust the download, choose
-   **More info**, then **Run anyway**.
+**On this page:** [Install](#install) ·
+[First five minutes](#your-first-five-minutes) ·
+[What it can do](#what-it-can-do) ·
+[What it cannot do yet](#what-it-cannot-do-yet) ·
+[Privacy and safety](#privacy-and-safety) ·
+[What it costs](#what-it-costs) ·
+[Licence](#licence) ·
+[Build from source](#build-from-source)
 
-**Requirements**
+## Install
 
-- Windows 10 or 11, 64-bit (x64). It is developed and tested on Windows 11.
-- Microsoft Edge WebView2. Windows 11 and current Windows 10 already have it.
-  If yours does not, the installer adds it from a copy it carries, so that step
-  needs no internet connection.
-- At least one way to reach a model: an API key from a provider, a model
-  server on your computer (such as Ollama or LM Studio), or a vendor app you
-  are signed in to. See [API access vs. sign-in](#api-access-vs-sign-in).
+You need Windows 10 or 11 (64-bit).
 
-**Updates.** The app can check GitHub Releases for a new version. It checks
-the update's signature, and it installs only after you click. Turn the check
-on or off in **Settings > Updates**.
+1. Open the [latest release](https://github.com/Dom-in/AmericanAI/releases/latest)
+   and download the file that ends in `_x64-setup.exe`.
+2. Run it. It installs for your Windows user only and needs no administrator
+   rights.
+3. Windows may show "Windows protected your PC", because the installer is
+   **not code-signed**. If you trust the download, choose **More info**, then
+   **Run anyway**. `SHA256SUMS.txt` on the release page lets you check the file
+   first.
 
-## First run
+**Updates.** If you turn on update checks, the app tells you when there is a new
+version. It checks the update's signature and installs it only after you click.
 
-The first time it opens, AmericanAI walks you through five short steps:
+## Your first five minutes
 
-1. **Language.** English, Polish, Swedish, German, Spanish, French, Ukrainian
-   or Portuguese (Brazil). The translations are machine-made and not yet
-   reviewed by native speakers.
-2. **Connect your AI.** Add an API key, sign in through a vendor's own app
-   (where the vendor allows it), or use a local model. You can also go on
-   without one and add it later.
-3. **Your first company.** Start the company wizard, or skip it.
-4. **Optional extras.** Discord presence, Telegram (set up later in Settings)
-   and automatic update checks.
-5. **Done.** A summary of what you chose.
+The first time you open the app, it takes you through three short steps. You can
+skip them and come back.
 
-To look around without spending anything, add the built-in **Mock** account.
-It runs inside the app and never uses the network.
+**1. Connect an AI.** Pick one way. You can add more later.
 
-Step by step: [Getting started](docs/user-guide/getting-started.md).
+<!-- TODO(R2 connect-features): when v0.1.2/connect-features is in, add this row
+     to the table, and check the Claude row against the new card:
+| **Continue with ChatGPT** | You sign in on OpenAI's website. The app uses your own plan, if OpenAI says it is eligible. | Your plan and its limits. |
+     OpenAI's page names eligible Plus and Pro users. Promise nothing for other accounts. -->
 
-## Main features
-
-The rail on the left groups the screens into hubs: Home, Company, Work, Chat,
-AI Resources, Build, Knowledge, Marketplace, Insight and Settings. Press
-**Ctrl+K** to jump to any screen by name.
-
-### Company and AI employees
-
-- **Companies** from a template (Solo Founder, Software Studio, Game Studio,
-  Research Lab, AmericasM dev team) or blank. Org chart, departments, hiring,
-  suspending and retiring.
-- **New company wizard.** Pick the boss's model and fallbacks. Each choice is
-  checked before anything is created.
-- **The right model per position (staffing).** A boss can propose the model
-  and fallbacks for a new hire. Per company, you choose whether the boss must
-  ask you, may act within the rules, or may not do it at all.
-- **Hire from a job profile**, such as Researcher or Reverse Engineer.
-- **Main assistant** with an inbox: staff proposals to accept or decline, and
-  questions that need your answer.
-- **Save as skill.** Turn a finished run into a skill proposal. You still
-  approve the skill.
-- **Import a company** from an export file. The review lists each value you
-  must fill in, and you accept looser permissions one at a time.
-
-### Work and tasks
-
-- **Tasks and a task board** with acceptance criteria. A task cannot be
-  completed without evidence for each criterion.
-- **CEO planning.** Give an objective, and approve the plan before any task is
-  created.
-- **Plan, then run.** For a company, an employee or one task, you can ask for
-  a plan first: for every task, or only for large and critical ones. Until you
-  approve the plan, the employee can only read. You can approve the plan, ask
-  for changes or edit it.
-- **Review inbox.** Everything waiting on you, in one ranked list: held
-  actions and handed-in work, with file diffs and the run report. The ranking
-  uses fixed rules, not an AI, and each item says why it got its place. If an
-  item changes after you looked at it, approving the old version is refused.
-- **Run reports** are attached to the task when a run ends.
-- **Cost preview** before a task starts: the model it would use and a cost
-  range, with what the estimate is based on. While the task runs, a
-  **spend meter** shows the money spent so far next to the tightest budget cap.
-- **Undo.** Before an employee changes a file, the app saves a copy. On the
-  **Undo changes** screen you can put back one file or a whole run.
-- **Rewind** a run to an earlier step. Its files and its chat go back to that
-  step, and it can continue from there with a new instruction. The cut-off
-  part is kept, and anything that could not be undone is listed.
-- **Scoped pause** of an employee, a department or a company. New work is held,
-  and running work stops after its current step. Resume starts it again.
-- **Wake rules and quiet runs.** Optional timers start an employee's next task
-  (off by default). The company page marks running work that has gone quiet.
-- **Overlap detection for parallel tasks.** Before a task starts, the app
-  predicts which files it will touch. If running work already holds one of
-  those files, the new task waits and starts when that work ends. You can
-  set a company to warn instead. Board cards show an "Overlap" or
-  "Waits: overlap" badge. Deleting or moving a file another task holds is
-  always refused.
-- **Automations** on a schedule, and **owner event hooks**. When a task is
-  done, a pull request opens, CI fails, a budget warning fires or a run needs
-  attention, a hook can send you a notification, start an automation or post
-  a webhook.
-
-### Models and providers
-
-- **45 provider kinds**: cloud APIs (Anthropic, OpenAI, Google Gemini, Mistral,
-  DeepSeek, Amazon Bedrock, Azure AI Foundry and more), gateways (OpenRouter,
-  LiteLLM and others), local servers (Ollama, LM Studio, llama.cpp, LocalAI,
-  vLLM, Jan, GPT4All) and any OpenAI-compatible endpoint. You can add several
-  accounts per provider.
-- **Connection test.** It says first whether the test costs money. A billed
-  test runs only after you confirm.
-- **Model catalogue** and **provider dashboard**: models, prices and limits as
-  the provider reports them. Unknown prices are shown as unknown, never as
-  zero.
-- **Local AI detection** runs only when you press **Detect**.
-- **Local model probe.** It checks a local model for tool calls, JSON output,
-  speed and usable context. The results decide which positions the model can
-  fill. It never runs against cloud models, because every probe request would
-  cost money.
-- **Router fallback.** If a model fails, an employee's run moves to the next
-  one in their fallback order and keeps the whole conversation. It switches
-  back when the first choice recovers. It never drops to a weaker model by
-  itself. It waits for you instead.
-- **Budgets.** Spending and token caps per company and employee are checked
-  before every model call. At 80% you get a warning. Over the cap, the call is
-  not made and the run waits.
-- **Token saving.** Long tool output is shortened. `cargo` and `git` output is
-  filtered, and errors and warnings are always kept. Prompts are kept stable,
-  so providers that support prompt caching can reuse them.
-
-### Marketplace
-
-The Marketplace has its own icon in the left rail, with two tabs.
-
-**Skills**
-
-- **AmericanAI Essentials**: 17 original skills for reports, plans, release
-  notes, reviews, runbooks and more. Add them one by one, or all at once.
-- **Official** built-in skills. Only built-ins can carry the Official badge. A
-  third-party package that uses the AmericanAI name is marked unverified.
-- **Sources.** Add a public GitHub repository or a skill index. A suggested
-  third-party source is listed, but it is never added unless you add it.
-- **Scan and review.** Nothing runs when a skill is downloaded. Every package
-  is scanned, and you review its permissions and network hosts before you
-  approve it. An update that asks for more needs your approval again.
-- "Featured" is a fixed list. There are no ratings, download counts or
-  popularity numbers.
-
-**Apps**
-
-| App | Connects through | You need |
+| Way | What happens | What it costs |
 |---|---|---|
-| GitHub | GitHub's hosted MCP server | a personal access token |
-| Linear | Linear's hosted MCP server | an API key |
-| Notion | Notion's MCP server, run on your computer | an integration token |
-| Trello | a community MCP server, run on your computer | an API key and a token |
-| Jira and Confluence (Atlassian) | Atlassian's hosted MCP server | a service-account API key |
-| Stripe | Stripe's hosted MCP server | an API key |
-| Grafana | Grafana Labs' MCP server, run on your computer | a URL and a service-account token |
-| Playwright | Microsoft's MCP server, run on your computer | nothing |
-| Slack | listed only | OAuth sign-in, which is not supported yet |
-| Telegram | the built-in phone link | see [Phone and notifications](#phone-and-notifications) |
+| **Use your Claude account** | You sign in on Anthropic's website, through Anthropic's own Claude Code app. If that app is missing, you get a link to its download page. | Your own plan and its limits. AmericanAI adds no charge. |
+| **An AI on your computer** | The app finds programs such as Ollama or LM Studio that are already running. | No charge per message. It uses your computer. |
+| **An API key** | You paste a key from an AI service such as OpenAI, Anthropic or Google. | Most services charge for each use. |
+| **Just look around** | Practice mode. The replies are made up, not written by an AI. | Nothing. |
 
-- Keys go straight into Windows Credential Manager.
-- Connecting an app gives no employee access. You choose the company or the
-  one employee, approve the exact command of a local server, and review each
-  tool.
-- **Test** connects and lists the app's tools as read, write, destructive or
-  unknown, and says who said so. New write tools wait for your review.
-- **Disconnect** removes the app and deletes its stored keys.
+No key yet? **Get a free key** shows services that let you make a key and
+try it within their own free limits. Those limits can change. Some services, Google
+among them, say they use what you send on a free key to improve their products,
+so do not send private things with one.
 
-The Marketplace **Agents** tab is still planned.
+**2. Say what you need.** One sentence is enough, for example "Answer emails from
+my customers".
 
-### Safety and control
+**3. Meet your first employee.** You see a name, a job, the AI they use and what
+they need your permission for. Press **Start**.
 
-- **Approvals** on the review card: **Allow once**, **Allow for this run** or
-  **Always allow**. "Always allow" covers that exact call, folder and
-  employee, and it expires (30 days by default, 90 at most).
-- **Permissions** screen: the standing grants your employees hold, how to
-  revoke them, and the actions no grant can ever allow.
-- **Destructive-command guard.** Recursive deletes, `git reset --hard`,
-  force-pushes, dropping a database, formatting a disk and uninstalling
-  software always ask you, whatever the approval policy or grants say.
-  Commands the guard cannot read are asked about too. The files at risk are
-  saved first.
-- **Loop breaker.** An employee who repeats the same action gets a note on the
-  third time and is stopped on the fifth. A task passed between employees more
-  than three times is stopped for you. You can change that number per company.
-- **Network allowlists per skill package.** A third-party skill reaches only
-  the hosts you granted it. Other hosts are held for you or refused.
-- **Install gatekeeper.** A missing tool is installed only after you approve
-  that one install, and the install still passes every safety check.
-- **Project rule files.** A repository's `AGENTS.md`, `CLAUDE.md` and similar
-  files reach the employee as untrusted notes. They never grant permissions.
-- **Undo and rewind need permission.** Only people with the right role in that
-  company can restore files or rewind a run. The paired phone cannot.
-- **Health check.** It finds risky settings, old backups and stuck work. It
-  applies a fix only when the fix makes a setting stricter.
-- **Backups**, **app lock**, **audit log** and the **emergency stop** (see
-  [Safety in plain words](#safety-in-plain-words)).
+**4. Write a message.** The chat opens with your request already in the message
+box. Nothing is sent to an AI until you press **Send**.
 
-### Phone and notifications
+To hire the next person, press **+** above the list of people and give them a
+name and a job.
 
-- **Telegram phone link**, off until you pair your phone. You get pending
-  approvals, finished or failed tasks and budget blocks on your phone, and you
-  can approve or deny from there. Destructive actions can only be denied from
-  the phone. `/stop` is the emergency stop.
-- **While the app is locked**, the phone cannot approve or deny anything.
-  `/stop` still works.
-- **Desktop notifications** follow your preferences and quiet hours. The
-  taskbar badge shows how many items are waiting on you.
-- **Discord presence** (optional) shows on your Discord profile that you are
-  using AmericanAI. It sends counts, the company name and a task category,
-  never task text or file paths. You can turn it off at any time.
+## What it can do
 
-### Developer workflows
+The app opens in the chat. The bar on the left has five buttons: Chat, Tasks,
+Marketplace, Activity and Settings. Everything else is under **More**. Press
+**Ctrl+K** to find any screen.
 
-- **Repositories** screen. Connect a repository (it is cloned into an empty
-  folder) and choose how employees work in it: which branch to work from, the
-  pull request base, and a new branch per change. Pushes that need your
-  approval, and the deletion of old branches, wait in an approval queue. The
-  clean-up is held while the emergency stop is on.
-- **CI watch.** The app follows CI on the pull requests of repositories you
-  selected for agents. When a commit's CI newly fails, it can file a fix task,
-  up to a number of attempts you set (1 to 10), and tell you when that limit
-  is reached. The Repositories screen shows CI badges.
-- **AmericasM defaults.** When you connect `Vonsek/AmericasM`, its settings
-  are set up for you: work branch and pull request base `dev`, a new branch
-  per change, and branches named `ai/{employee}/{task-slug}`. A company made
-  from the AmericasM dev team template gets the AmericasM Expert skill for its
-  Researcher and Lua & Resource Scripter.
-- **Project setup** checks for the tools a project needs, and offers to
-  install a missing one with your approval.
-- **External CLI agents.** An employee can be staffed on a vendor's own coding
-  CLI that you are signed in to, such as Claude Code. The **Agent apps** screen
-  shows what is installed and signed in. A CLI that reads settings from the
-  repository runs only on repositories you marked trusted. Its changes wait,
-  uncommitted, in the task's worktree for your review.
-- **Subscription usage windows** for those CLIs are shown only as the CLI
-  reported them in a run. Otherwise the app says "Not available".
-- **Employee toolkit**: files, shell, git worktrees, web research with
-  citations, a research notebook, code navigation and read-only file analysis.
+### Talk to your employees
 
-## Safety in plain words
+- Write to anyone and watch the answer appear. **Stop** ends it.
+- Write while they are busy. Your message waits, and you can still change or
+  remove it.
+- See their plan, their steps, their questions and what needs your yes or no,
+  all inside the conversation.
+- Answers can contain tables, code, checklists and diagrams.
+- See what an answer used: time, tokens and an estimated price.
 
-- **You approve.** The rules sit in ordinary code, outside the AI. An action
-  above an employee's authority waits for you. Only a signed-in person can
-  approve. Employees, automations and the system cannot.
-- **Grants are narrow.** A standing grant covers one exact action, for one
-  employee and one folder, and it expires. You can revoke it on the
-  **Permissions** screen.
-- **Some things are always refused.** A fixed hard-refused list is refused
-  under every policy and can never be granted. Destructive actions always ask.
-- **Emergency stop.** **Stop** in the title bar (Ctrl+Shift+E), or `/stop` from
-  the paired phone, halts chat, runs, tools and external agents at once. It
-  stays on after a restart until you release it.
-- **Audit trail.** Approvals, reviews, grants, restores, rewinds, and stop and
-  release are written to a hash-chained audit log. You can check that it is
-  intact on the **Audit Log** screen.
-- **Outside content is not trusted.** Files, web pages, repository text and
-  tool results reach the AI inside a fence that the content cannot close. That
-  does not stop an AI from reading a planted instruction, which is why the
-  approval rules above are the real protection.
-- **Credentials are stored encrypted.** API keys and app tokens are kept in
-  Windows Credential Manager. They never go to the database, the logs or the
-  AI, and the app's screens cannot read them back.
-- **Your data stays on your computer**, in one local database in your data
-  folder. Requests go only to the providers and apps you connect.
+<!-- TODO(R3 connect-features): the "done / waiting for / stopped because" line with Keep going (#156)
+     is built but on no screen in train 4. Add it here if connect-features mounts it. -->
+<!-- TODO(R4 chat tools): quote, pin and mark unread (#139) are built but on no screen in train 4. -->
+<!-- TODO(R5 #191): attach pictures and text files to a message. -->
+<!-- TODO(R6 #141): question cards with choices, one of them recommended. -->
 
-Nothing here has had an outside security review. The full rules and their
-known gaps are in [SECURITY.md](SECURITY.md) and
-[docs/architecture/SECURITY_MODEL.md](docs/architecture/SECURITY_MODEL.md).
-For the owner's view, read [Approvals and safety](docs/user-guide/approvals-and-safety.md).
+### Run a company
 
-## API access vs. sign-in
+- Start with one person, or with a whole team from a template.
+- Write a **handbook**: rules every employee in the company gets.
+- Set **goals** and link projects and tasks to them. Employees are told what
+  their work is for.
+- Read, correct or delete what an employee remembers.
+- Every employee has their own bird, so you recognise them everywhere.
 
-- **A consumer chat subscription is not API access.** A plan such as Claude Pro
-  or ChatGPT Plus does not give you an API key. To use a provider's API, you
-  need a key from that provider, and the provider bills you under your own
-  agreement with them. A few plans include an API allowance, for example
-  Mistral's Pro and Team plans. The app follows what each provider says.
-- **Sign-in uses the vendor's own app, and only where the vendor's terms allow
-  it.** AmericanAI starts the vendor's own CLI, and you sign in there.
-  AmericanAI never shows its own login form, never sees your password, never
-  reads the vendor's token files or cookies, and never pretends to be the
-  vendor's app.
-- **Paid services are never called free.** A model priced at $0 shows "$0.00".
-  An unknown price shows "price unknown". A local model shows "local, no
-  per-token charge". No Marketplace app is called free unless it is local
-  open-source software.
-- **Usage numbers are shown only when the provider reports them.** For a
-  subscription CLI, usage is shown only as the CLI reported it in a run.
-  Otherwise the app says "Not available". It never guesses, and it never
-  switches to another login of the same vendor to get around a limit.
+<!-- TODO(R7 #120, #123): hire by describing the job in a sentence. -->
+<!-- TODO(R8 #136): "Own this result": give an employee a result, a deadline and a spending limit. -->
+<!-- TODO(R9 #128): suggested work, off by default. -->
+<!-- TODO(R10 #187): share an employee as a template. -->
 
-Per-vendor details: [Accounts and models](docs/user-guide/accounts-and-models.md),
-[docs/integrations/PROVIDERS.md](docs/integrations/PROVIDERS.md) and
-[docs/integrations/MUST_SUPPORT.md](docs/integrations/MUST_SUPPORT.md).
+### Give work and check it
 
-## Known limitations
+- Create a task, choose who does it, and say what must be true when it is done.
+- Ask for a plan first. Select a passage of the plan, comment on it, and send all
+  comments together.
+- Send a note to someone who is working, without stopping them.
+- See everyone at work side by side: the current step, the files and the cost so
+  far.
+- Read what changed, then accept the work or send it back.
+- Undo file changes, or take a run back to an earlier step.
+- Turn a finished piece of work into a skill, and run it on a schedule.
+- **Automations** repeat work for you. You choose what happens when a time was
+  missed or a step fails, and a calendar shows what comes next.
 
-- **Windows only.** There is no macOS or Linux build.
-- **The installer is not code-signed**, so SmartScreen warns on first run.
-- **No OAuth sign-in for apps yet.** Apps that offer only OAuth, such as Slack,
-  are listed but cannot be connected. Provider OAuth is not built either.
-- **No Agents tab in the Marketplace yet.** Employee templates published by
-  others are planned.
-- **Windows does not limit the network access of outside programs.** Skill
-  allowlists are checked in AmericanAI's own tools. Shell commands, MCP
-  servers and external CLIs run as normal programs. While an allowlist
-  applies, network tools that cannot say where they connect need your
-  approval.
-- **Undo does not cover everything.** Files changed only by shell, cargo or
-  git commands are not saved first, so they cannot be put back. A rewind lists
-  them as not undone. Effects outside the workspace are never undone.
-- **Estimates are estimates.** The cost preview gives a range. Cached prompt
-  tokens are priced at the full input price. Runs through a subscription CLI
-  are not metered per task yet.
-- **Planned screens do nothing yet:** Communication, Bridge Network,
-  Development, Testing and Knowledge Base.
-- **Repositories:** "Install prerequisites" on the Repositories screen only
-  shows a hint. Some git operations are not built yet: listing a remote's
-  refs (`ls_remote`), opening a pull request for a branch that already
-  exists, and resetting a branch.
-- **Overlap detection has gaps.** Files changed by shell, build or git
-  commands are not checked against other tasks' leases, and neither are calls
-  you approve later. Overlap notices are kept in memory only: after a
-  restart, a held task is decided again the next time it starts.
-- **Partly connected:**
-  - The router does not use the staffing eligibility rules at run time yet.
-  - Approvals that were already pending when the app starts are not re-sent to
-    the phone.
-  - The destructive-command guard does not open script files or read git
-    aliases from `.gitconfig`.
-  - Local model probes run only when you ask.
-  - The "pull request opened" hook fires only for pull requests that
-    AmericanAI opens. The "CI failed" hook fires only for repositories that
-    CI watch follows.
-- **No settings screen yet** for the loop-breaker thresholds or the
-  destructive-command guard. They use their defaults.
-- **Translations** are machine-made.
+<!-- TODO(R11 automations-all: #172, #173, #190): schedules in plain words, "Ask me first" steps, the new automations page. -->
+<!-- TODO(R12 #115): Files, everything employees made, with search and preview. -->
 
-## Building from source
+### Add people, skills and apps
 
-This section is for developers. You need:
+![The Marketplace with ready-made agents such as Researcher, QA Tester and Technical Writer, each with an Add to company button](https://raw.githubusercontent.com/Dom-in/AmericanAI/screenshots/market-calm/calm-agents-dark.png)
 
-- Windows (developed on Windows 11).
-- Rust **1.100.1**, MSVC target, pinned in
-  [rust-toolchain.toml](rust-toolchain.toml) with rustfmt and clippy. rustup
-  installs it on first use.
-- Visual Studio Build Tools (for the linker).
-- Node.js and **pnpm**. CI uses Node LTS and pnpm 12.16.1.
-- WebView2 and git.
+The Marketplace has one search and three tabs.
 
-Run the desktop app with hot reload:
+- **Agents**: 18 ready-made job profiles you can add to a company.
+- **Skills**: written know-how for your employees. A skill from someone else is
+  scanned, and you review what it may use before you approve it. You can go back
+  to an earlier approved version.
+- **Apps**: 111 services, 72 of which you can connect today, such as GitHub,
+  Linear, Notion and Stripe. The other 39 need a browser sign-in that the app
+  does not have yet, and say so.
+
+No employee can use an app until you allow it. The list comes from each service's
+own pages. The 101 new entries were not tried with real accounts, so use **Test**
+after you connect one. No ratings or download counts are shown, because there are
+none.
+
+<!-- TODO(R13 mcp-sign-in): browser sign-in for apps. If it is in, correct the 72 and 39 above. -->
+<!-- TODO(R14 market-skills-download, market-skills-content): downloadable skills; AmericasM Expert moves out of the built-in skills. -->
+
+### Stay in control
+
+- **Approvals** show exactly what an employee wants to do, and how long it has
+  waited. You can correct the text of a message or comment before it goes out.
+- **Spending limits** per company and employee. A task can also stop and ask
+  when it passes an amount you set.
+- **Notifications** come at once for decisions. The rest can arrive as one
+  summary.
+- Your phone can approve or deny through **Telegram**, if you set it up.
+- If you close the window while work is running, the app asks what to do: keep
+  working next to the clock, or stop and quit.
+- **Backups**, a **health check** with storage clean-up, and a **recovery window**
+  that opens when the app fails to start three times in a row.
+
+<!-- TODO(R15 discord-bot): Discord bot, locked to your user ID. -->
+<!-- TODO(R16 #211 + update-posts-ui): post GitHub news to a Discord channel. -->
+
+### For developers
+
+- Employees can read code, work on their own branch and open pull requests.
+  First read the note on GitHub accounts [below](#what-it-cannot-do-yet).
+- Failed checks and comments from reviewers you trust can become tasks.
+- Automations can start from a GitHub issue, label or review comment.
+- A task with a pull request is done only when the pull request is merged.
+- 45 kinds of AI connection, including any OpenAI-compatible address, with backup
+  models if the first one fails.
+- Outside tools through MCP.
+
+<!-- TODO(R17 acp-agents): agents that speak the Agent Client Protocol (ACP). -->
+
+## What it cannot do yet
+
+- **It runs on Windows only.** There is no Mac or Linux version.
+- **Account sign-in is new.** Signing in with Claude was tested with a stand-in
+  program, not with a real account yet. Claude answers in the chat without tools.
+  <!-- TODO(R2 connect-features): say the same for ChatGPT when its button is on a screen. -->
+- **Only the employee from the first steps can use your Claude account.** There
+  is no switch yet to give it to others.
+- **A chat plan is not an API key.** A Claude or ChatGPT plan does not give you
+  one. The AI service decides what your plan allows.
+- **You cannot add a GitHub account for repositories yet.** The screen for it is
+  missing. Without one, you cannot connect a repository, and the GitHub features
+  above do not work.
+  <!-- TODO(R18 github-account): remove this point if the GitHub account screen is in. -->
+- **An agent from the Marketplace cannot be hired from its profile yet.** You can
+  add it to a company, but **Hire** still asks for a name and a job by hand.
+  <!-- TODO(R7 #123): remove this point if hiring from a profile is in. -->
+- **Chat takes text only.** You cannot attach files.
+  <!-- TODO(R5 #191): remove if attachments are in. -->
+- **The phone link does not chat.** It handles approvals and the emergency stop.
+- **Undo has gaps.** Files changed by a command, and anything outside the work
+  folder, cannot be put back.
+- **Outside programs are not fenced in.** The app cannot limit which websites a
+  command, a tool server or Claude Code reaches.
+- **Scheduled work runs only while the app is open** or next to the clock.
+- **Estimates are estimates.** Use through your Claude account is not counted
+  towards spending limits.
+- **Translations are made by a machine.** The app speaks English, Polish, Swedish,
+  German, Spanish, French, Ukrainian and Portuguese (Brazil). Some messages are
+  still in English.
+- Communication, Bridge Network, Development, Testing and Knowledge Base are
+  listed under **Coming later** and do nothing yet.
+
+## Privacy and safety
+
+- **Your data stays on your computer**, in one folder that Settings shows you.
+  There is no AmericanAI account and no AmericanAI server.
+- **What leaves your computer:** what you and your employees send to the AI and
+  apps you connected, web pages employees open, and update checks on GitHub if
+  you turn them on. Telegram and Discord are used only if you set them up.
+  With an AI on your own computer, the conversation stays there.
+- **Keys are kept in Windows' own password store.** The app cannot show them
+  again, and the AI never gets them. When you sign in with Claude, the app never
+  sees your password.
+- **Risky actions wait for you.** The rule is ordinary program code, not a request
+  to the AI. Deleting folders, force-pushing code or uninstalling software
+  always asks, whatever you allowed before.
+- **The emergency stop** (the red **Stop** button, or Ctrl+Shift+E) halts all AI
+  work. It stays on until you release it, also after a restart.
+- **A security log** records who allowed what, and shows if someone changed it.
+- **An AI can be wrong, and a web page or file can try to trick it.** Read before
+  you approve.
+
+Nobody outside the project has reviewed its security. Details for developers:
+[security model](docs/architecture/SECURITY_MODEL.md). To report a problem, see
+[SECURITY.md](SECURITY.md).
+
+## What it costs
+
+You can use AmericanAI at no charge under its open-source licence. The AI you
+connect is separate: you pay that service under your own agreement with it, or use
+your plan within its limits. The app shows a price only when it knows one, and says
+"unknown" when it does not.
+
+## Licence
+
+AmericanAI is open source under the [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`).
+Everyone may use, change and share it, companies included. If you give out a
+changed version, or let others use one over a network, you must share its source
+code under the same licence.
+
+A company that does not want those terms can buy a commercial licence. See
+[LICENSING.md](LICENSING.md). Versions up to v0.1.1 were published with all rights
+reserved.
+
+AmericanAI is not affiliated with the AI services and apps named here. Their names
+and logos belong to them.
+
+<!-- TODO(R19 about-licences): mention the licence, source link and third-party notices in the app, if that is in. -->
+
+## Build from source
+
+You need Windows, [Rust](https://rustup.rs) (the version in
+[rust-toolchain.toml](rust-toolchain.toml) is installed for you), Visual Studio
+Build Tools, Node.js, pnpm, WebView2 and git. You need no API key.
 
 ```powershell
-cd apps\desktop
+git clone https://github.com/Dom-in/AmericanAI.git
+cd AmericanAI\apps\desktop
 pnpm install
-pnpm tauri dev
+pnpm tauri dev      # run the app
+pnpm tauri build    # make the installer
 ```
 
-Run the main checks in one go (format, clippy, Rust tests and the desktop
-checks):
+Set `AMERICANAI_DATA_DIR=<folder>` to keep experiments away from your real data.
+Before you push, run this from the top folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\check.ps1
-powershell -ExecutionPolicy Bypass -File scripts\check.ps1 -Quick   # without clippy
 ```
 
-CI runs these commands, as in [.github/workflows/ci.yml](.github/workflows/ci.yml).
-`check.ps1` does not run the dependency check or the Tauri command layer, so
-run those by hand:
+The app is a Rust workspace with a [Tauri](https://tauri.app) shell and a React
+front end. Start with [ARCHITECTURE.md](ARCHITECTURE.md),
+[SETUP.md](docs/development/SETUP.md) and [TESTING.md](docs/development/TESTING.md).
 
-```powershell
-# Rust workspace
-python tools/check-deps.py
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
+**Contributing.** Keep pull requests small and open them into `dev`. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-# Tauri command layer (outside the Cargo workspace)
-cd apps\desktop\src-tauri
-cargo fmt --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked
+## More
 
-# Desktop front end
-cd ..
-pnpm install --frozen-lockfile
-pnpm exec tsc --noEmit
-pnpm exec vitest run
-pnpm run lint:tokens
-```
-
-- You need no API keys to build or to run the tests.
-- `AMERICANAI_DATA_DIR=<folder>` keeps experiments away from your real data.
-  The default is `%APPDATA%\com.americanai.desktop`.
-- A debug build uses several GB of disk space.
-- `pnpm tauri build` makes the release executable and the NSIS installer.
-
-More: [docs/development/SETUP.md](docs/development/SETUP.md),
-[docs/development/TESTING.md](docs/development/TESTING.md),
-[docs/development/RELEASE.md](docs/development/RELEASE.md),
-[ARCHITECTURE.md](ARCHITECTURE.md) and
-[apps/desktop/README.md](apps/desktop/README.md).
-
-## Contributing
-
-- Work on your own branch, ideally in its own git worktree.
-- Keep each pull request small: one feature or one fix.
-- Open pull requests into **`dev`**, not `main`. For a release, `dev` is merged
-  into `main`.
-- CI must pass. Run the checks in [Building from source](#building-from-source)
-  before you push.
-
-Details: [CONTRIBUTING.md](CONTRIBUTING.md) and
-[docs/development/CONVENTIONS.md](docs/development/CONVENTIONS.md).
-Report security problems as described in [SECURITY.md](SECURITY.md).
-
-## Documentation
-
-| For | Read |
-|---|---|
-| Using the app | [User guide](docs/user-guide/index.md), [plain-language guide](docs/user/GETTING_STARTED.md) |
-| How it is built | [ARCHITECTURE.md](ARCHITECTURE.md), [documentation index](docs/architecture/INDEX.md) |
-| Security | [SECURITY.md](SECURITY.md), [docs/architecture/SECURITY_MODEL.md](docs/architecture/SECURITY_MODEL.md) |
-| Plans and history | [ROADMAP.md](ROADMAP.md), [TASKLIST.md](TASKLIST.md), [CHANGELOG.md](CHANGELOG.md), [feature gap research](docs/research/FEATURE_GAPS.md) |
-
-## License
-
-AmericanAI is open source under the [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`).
-It is free for everyone. If you give out a changed version, or let others use
-one over a network, you must share its source code under the same licence.
-Companies that do not want those terms can buy a commercial licence: see
-[LICENSING.md](LICENSING.md). Versions up to v0.1.1 were published with all
-rights reserved.
-
-AmericanAI is not affiliated with any AI provider or app named here.
-
-## Links
-
-- [Releases](https://github.com/Dom-in/AmericanAI/releases)
-- [Issues](https://github.com/Dom-in/AmericanAI/issues)
-- [CI runs](https://github.com/Dom-in/AmericanAI/actions/workflows/ci.yml)
-- [Changelog](CHANGELOG.md)
+- [User guide](docs/user-guide/index.md). Parts of it still use the screen names
+  of v0.1.1; the [changelog](CHANGELOG.md) lists the new ones.
+- [Report a problem or ask for something](https://github.com/Dom-in/AmericanAI/issues)
+- [Roadmap](ROADMAP.md)
