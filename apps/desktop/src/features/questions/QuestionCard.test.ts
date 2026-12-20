@@ -1,4 +1,5 @@
 /** Rendering and logic tests for question cards (static markup, no DOM). */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
@@ -7,7 +8,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => true, Channel: class {} }));
 
-import { questionsApi, type QuestionView } from "@/lib/api-questions";
+import { QUESTIONS_KEY, questionsApi, type QuestionView } from "@/lib/api-questions";
+import { queryKeys } from "@/lib/events";
+import type { Person } from "@/features/chat/people";
+import { LiveWork } from "@/features/chat/WorkLines";
 import { QuestionCard } from "./QuestionCard";
 import { answerFrom, filterQuestions } from "./logic";
 
@@ -96,5 +100,27 @@ describe("question commands", () => {
     const answer = { kind: "leave_to_employee" } as const;
     await questionsApi.answer("q1", answer);
     expect(invoke).toHaveBeenLastCalledWith("question_answer", { id: "q1", answer });
+  });
+});
+
+describe("in the chat with the employee", () => {
+  const chat = (presence: "waiting_for_you" | "working", questions: QuestionView[]) => {
+    const client = new QueryClient();
+    client.setQueryData(QUESTIONS_KEY, questions);
+    client.setQueryData(queryKeys.reviewInbox("c"), { items: [] });
+    const person = { employee_id: "e1", name: "Ada", companyId: "c", activity: { presence, reason: "waiting for your answer: Which name?", run_id: "r1", task_id: "t1" } } as unknown as Person;
+    return text(renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, createElement(LiveWork, { person, detail: undefined })))));
+  };
+
+  it("shows the card where they wait, instead of a second line saying so", () => {
+    const out = chat("waiting_for_you", [QUESTION]);
+    expect(out).toContain("Which name should the product have?");
+    expect(out).toContain("Send answer");
+    expect(out).not.toContain("waiting for your answer:");
+  });
+
+  it("shows nobody else's question, and none while they work", () => {
+    expect(chat("waiting_for_you", [{ ...QUESTION, employee_id: "e2" }])).not.toContain("Send answer");
+    expect(chat("working", [QUESTION])).not.toContain("Send answer");
   });
 });

@@ -451,13 +451,19 @@ impl AppCore {
             return Err(CoreError::Internal("a reply has no task".into()));
         };
         // A held action is decided with its own buttons, never by a message.
-        let undecided = match self.dispatcher.open_run(task).await? {
-            Some(run) if run.status == AgentStatus::WaitingForApproval => {
-                !self.dispatcher.approval_decided(&run).await?
-            }
-            _ => false,
+        // Nor is a question answered by one: its card sends the answer.
+        let (undecided, asks) = match self.dispatcher.open_run(task).await? {
+            Some(run) if run.status == AgentStatus::WaitingForApproval => (
+                !self.dispatcher.approval_decided(&run).await?,
+                crate::questions::waits_for_answer(&run),
+            ),
+            _ => (false, false),
         };
-        let why = undecided.then_some("an action waits for your decision first");
+        let why = undecided.then_some(if asks {
+            "answer the question first"
+        } else {
+            "an action waits for your decision first"
+        });
         self.chat_hand_over(&waiting, task, Some(&reply.id), why)
             .await?;
         if undecided {

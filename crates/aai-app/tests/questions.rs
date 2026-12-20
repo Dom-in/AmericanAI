@@ -429,3 +429,37 @@ async fn a_malformed_question_goes_back_to_the_employee() {
     assert!(w.open().await.is_empty());
     assert_eq!(w.status(task).await, TaskStatus::Completed);
 }
+
+/// The whole way to the owner: one toast that opens the questions, a place
+/// in the badge, "waits for you" in the chat, and all gone once answered.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_notifies_once_and_shows_in_the_chat_until_answered() {
+    use aai_app::desktop_notify::DesktopNotifier;
+    let w = world().await;
+    let sink = Arc::new(aai_notify::MemorySink::new());
+    let notifier = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    w.mock.push(ask("q1"));
+    let (_, ada) = w.work(&["fs.read"]).await;
+
+    notifier.refresh(&w.core).await;
+    notifier.refresh(&w.core).await;
+    let shown = sink.snapshot().unwrap();
+    assert_eq!(shown.toasts.len(), 1, "{:?}", shown.toasts);
+    assert_eq!(shown.toasts[0].kind, Some(aai_notify::NotifyKind::Question));
+    assert_eq!(shown.toasts[0].link.route().as_deref(), Some("/questions"));
+    assert_eq!(shown.badges.last().unwrap().count, 1);
+
+    let chats = w.core.team_chat_list(&w.owner).await.unwrap();
+    let chats = serde_json::to_value(&chats).unwrap().to_string();
+    assert!(chats.contains("\"waiting_for_you\""), "{chats}");
+    assert!(chats.contains(&ada.to_string()));
+
+    w.mock.push(MockStep::Text("Done.".into()));
+    let id = w.open().await.remove(0).question.id;
+    w.core
+        .answer_question(&w.owner, &id, pick(0))
+        .await
+        .unwrap();
+    w.settle().await;
+    assert!(w.open().await.is_empty());
+}

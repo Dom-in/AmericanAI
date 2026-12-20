@@ -19,4 +19,5 @@ export default {
   empty: "Aucune question pour vous",
   emptyBody: "Quand un employé aura besoin de votre choix, la question apparaîtra ici.",
   needTitle: "{name} a une question pour vous",
+  answer: "Répondre",
 };

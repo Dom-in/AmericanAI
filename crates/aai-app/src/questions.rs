@@ -16,7 +16,7 @@ use crate::change_audit::ChangeRecord;
 use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult, Event, EventKind};
 use aai_security::{Action, Actor, Confidence, Resource, find_secrets};
-use aai_workforce::{AnswerOutcome, QuestionStore};
+use aai_workforce::{AnswerOutcome, QUESTION_PREFIX, QuestionStore};
 pub use aai_workforce::{EmployeeQuestion, QuestionAnswer, QuestionChoice, QuestionStatus};
 use serde::Serialize;
 use serde_json::json;
@@ -65,6 +65,14 @@ fn refuse_secrets(answer: &QuestionAnswer) -> CoreResult<()> {
         ));
     }
     Ok(())
+}
+
+/// Whether `run` is held by a question to the owner, not by a tool approval.
+pub(crate) fn waits_for_answer(run: &aai_runtime::Run) -> bool {
+    run.state
+        .awaiting_approval
+        .as_ref()
+        .is_some_and(|a| a.approval_id.starts_with(QUESTION_PREFIX))
 }
 
 impl AppCore {

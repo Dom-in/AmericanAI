@@ -19,4 +19,5 @@ export default {
   empty: "Inga frågor till dig",
   emptyBody: "När en medarbetare behöver ditt val visas frågan här.",
   needTitle: "{name} har en fråga till dig",
+  answer: "Svara",
 };

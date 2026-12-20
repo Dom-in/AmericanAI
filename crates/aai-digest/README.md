@@ -28,7 +28,7 @@ selects the owner's comms inbox; every other source is already the owner's.
 | Kind | Source | Listed while |
 |------|--------|--------------|
 | `tool_approval` | `tool_approvals` | status `pending` |
-| `question` | `employee_questions` | status `open` |
+| `question` | `employee_questions` | status `open`, and its run and task have not ended |
 | `plan_decision` | `planner_sessions` | status `awaiting_approval` or `needs_answers` |
 | `assistant_proposal` | `assistant_proposals` | status `open` |
 | `inbox_message` | `comms_inbox` for `owner` | `handled_at` is NULL |

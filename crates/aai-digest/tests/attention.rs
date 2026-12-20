@@ -466,6 +466,12 @@ async fn an_open_question_is_a_decision_and_counts_once() {
     let db = db().await;
     question(&db, "q1", "c1", "e1", &at("01:00"), "open").await;
     question(&db, "q2", "c1", "e1", &at("02:00"), "answered").await;
+    // Nobody would read an answer to this one: its run has ended.
+    question(&db, "q3", "c1", "e1", &at("03:00"), "open").await;
+    aai_storage::sqlx::query("UPDATE agent_runs SET status = 'failed', updated_at = '2026-01-01T00:00:00Z' WHERE id = 'run-q3'")
+        .execute(db.pool())
+        .await
+        .unwrap();
     let items = attention(&db).await;
     assert_eq!(kinds(&items), vec![AttentionKind::Question]);
     let q = &items[0];
