@@ -1,7 +1,8 @@
 //! Restoring a run's files and rewinding a run go through the security
 //! service (`files.restore`, `run.rewind`): the role matrix and the user's
 //! company scope decide, not just "is a person". Refusals change nothing and
-//! are audited.
+//! are audited. Reading a run (its diffs, transcript, rewind preview and
+//! report) is `run.view`, scoped to the run's company the same way.
 
 use aai_app::AppCore;
 use aai_app::rewind::RewindRequest;
@@ -127,6 +128,8 @@ impl World {
             .push(write("c2", "notes.txt", "two\n"))
             .push(MockStep::Text("Done.".into()));
         let mut new = NewTask::new(self.company, "Write the notes");
+        // With a criterion the work is handed in for review, not closed.
+        new.spec.acceptance_criteria = vec!["Two notes".into()];
         new.status = Some(TaskStatus::Ready);
         let t = self.core.owner_tasks().create_task(new).await.unwrap();
         self.core.owner_tasks().assign(t.id, who).await.unwrap();
@@ -187,7 +190,13 @@ impl World {
             .unwrap_err();
         assert!(matches!(err, CoreError::PermissionDenied(_)), "{err}");
         assert_eq!(self.notes().as_deref(), Some("two\n"), "nothing changed");
-        assert!(self.core.run_rewinds(run).await.unwrap().is_empty());
+        assert!(
+            self.core
+                .run_rewinds(&self.owner, run)
+                .await
+                .unwrap()
+                .is_empty()
+        );
     }
 }
 
@@ -291,4 +300,304 @@ async fn the_owner_can_restore_a_single_file() {
     assert_eq!(record.run_id, run);
     assert_eq!(w.notes(), None);
     assert_eq!(w.audited("files.restore", AuditOutcome::Allowed).await, 1);
+}
+
+/// Every run read the desktop offers (transcript, file diffs, rewind preview,
+/// archived branches, report) is refused for `actor`, as `run.view`.
+async fn reads_refused(w: &World, actor: &Actor, run: RunId) {
+    let denied = |r: Result<(), CoreError>, what: &str| {
+        let err = r.expect_err(what);
+        assert!(
+            matches!(err, CoreError::PermissionDenied(_)),
+            "{what}: {err}"
+        );
+    };
+    denied(w.core.run_changes(actor, run).await.map(drop), "changes");
+    denied(
+        w.core.rewind_preview(actor, run, 1).await.map(drop),
+        "preview",
+    );
+    denied(w.core.run_rewinds(actor, run).await.map(drop), "branches");
+    denied(w.core.run_detail(actor, run).await.map(drop), "detail");
+    denied(w.core.run_report(actor, run).await.map(drop), "report");
+    denied(w.core.run_notes(actor, run).await.map(drop), "notes");
+}
+
+/// The same reads succeed for `actor` and show the run's diff.
+async fn reads_allowed(w: &World, actor: &Actor, run: RunId) {
+    let changes = w.core.run_changes(actor, run).await.unwrap();
+    assert_eq!(changes.files.len(), 1, "notes.txt changed");
+    let preview = w.core.rewind_preview(actor, run, 1).await.unwrap();
+    assert!(!preview.files.is_empty());
+    assert!(w.core.run_rewinds(actor, run).await.unwrap().is_empty());
+    let detail = w.core.run_detail(actor, run).await.unwrap();
+    assert!(!detail.transcript.is_empty());
+    assert_eq!(w.core.run_report(actor, run).await.unwrap().run_id, run);
+    assert!(w.core.run_notes(actor, run).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_runs_diffs_and_transcript_are_only_readable_inside_its_company() {
+    let w = world().await;
+    let ada = w.employee().await;
+    let run = w.run(ada).await;
+
+    // Users limited to another company see none of it, whatever their role.
+    for (name, role) in [
+        ("Otto", UserRole::Manager),
+        ("Olga", UserRole::Member),
+        ("Ola", UserRole::Viewer),
+    ] {
+        let outsider = w.user(name, role, CompanyScope::only([w.other])).await;
+        reads_refused(&w, &outsider, run).await;
+    }
+    // Nor do AI employees, the system or paired devices.
+    reads_refused(&w, &Actor::Employee(ada), run).await;
+    reads_refused(&w, &Actor::System, run).await;
+    reads_refused(&w, &Actor::Device(DeviceId::new()), run).await;
+    // 6 actors x 6 reads, every refusal on record against the run.
+    let q = AuditQuery {
+        action: Some("run.view".into()),
+        outcome: Some(AuditOutcome::Denied),
+        run_id: Some(run),
+        ..Default::default()
+    };
+    let denied = w.core.security.audit().query(&q).await.unwrap().entries;
+    assert_eq!(denied.len(), 36);
+
+    // Users scoped to the run's company, and the owner, can read it.
+    for (name, role) in [
+        ("Mona", UserRole::Manager),
+        ("Mel", UserRole::Member),
+        ("Val", UserRole::Viewer),
+    ] {
+        let insider = w.user(name, role, CompanyScope::only([w.company])).await;
+        reads_allowed(&w, &insider, run).await;
+    }
+    reads_allowed(&w, &w.owner, run).await;
+    // Allowed reads write nothing to the trail.
+    assert_eq!(w.audited("run.view", AuditOutcome::Allowed).await, 0);
+    // Reading changed nothing.
+    assert_eq!(w.notes().as_deref(), Some("two\n"));
+}
+
+#[tokio::test]
+async fn the_review_inbox_leaves_out_other_companies_work_and_its_diffs() {
+    let w = world().await;
+    let ada = w.employee().await;
+    let run = w.run(ada).await;
+
+    // The handed-in work, with the run's diff, is in the owner's inbox.
+    let inbox = w.core.review_inbox(&w.owner, None).await.unwrap();
+    let ours = |items: &[aai_app::review_inbox::InboxItem]| {
+        items
+            .iter()
+            .filter(|i| i.diff.files.iter().any(|f| f.run_id == run))
+            .count()
+    };
+    assert_eq!(ours(&inbox.items), 1, "{inbox:?}");
+
+    // A manager of the same company sees it too.
+    let insider = w
+        .user("Mona", UserRole::Manager, CompanyScope::only([w.company]))
+        .await;
+    let inbox = w.core.review_inbox(&insider, None).await.unwrap();
+    assert_eq!(ours(&inbox.items), 1);
+
+    // A manager of another company sees nothing, asked for all companies or
+    // for this one by name.
+    let outsider = w
+        .user("Otto", UserRole::Manager, CompanyScope::only([w.other]))
+        .await;
+    assert!(
+        w.core
+            .review_inbox(&outsider, None)
+            .await
+            .unwrap()
+            .items
+            .is_empty()
+    );
+    assert!(
+        w.core
+            .review_inbox(&outsider, Some(w.company))
+            .await
+            .unwrap()
+            .items
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn reports_are_limited_to_the_users_companies() {
+    let w = world().await;
+    let request = |company: Option<CompanyId>| aai_app::ReportRequest {
+        kind: aai_app::reports::ReportKind::Cost,
+        company,
+        preset: aai_analytics::RangePreset::Last7Days,
+        utc_offset_minutes: 0,
+    };
+    let manager = w
+        .user("Mona", UserRole::Manager, CompanyScope::only([w.company]))
+        .await;
+    // Their own company: allowed.
+    w.core
+        .report_build(&manager, &request(Some(w.company)))
+        .await
+        .unwrap();
+    // Another company, or every company at once: refused and audited.
+    for company in [Some(w.other), None] {
+        let err = w
+            .core
+            .report_build(&manager, &request(company))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CoreError::PermissionDenied(_)), "{err}");
+    }
+    assert_eq!(w.audited("company.view", AuditOutcome::Denied).await, 2);
+    // The owner covers every company.
+    w.core.report_build(&w.owner, &request(None)).await.unwrap();
+}
+
+#[tokio::test]
+async fn task_handbook_and_list_reads_are_limited_to_the_users_companies() {
+    let w = world().await;
+    let ada = w.employee().await;
+    let run = w.run(ada).await;
+    let task = w.core.agent_runs(None, 1).await.unwrap()[0]
+        .task_id
+        .unwrap();
+    // A second run in the same company, left unfinished, for the run wall.
+    let mut open = w.core.engine.store().get(run).await.unwrap();
+    open.id = RunId::new();
+    open.status = aai_runtime::AgentStatus::Paused;
+    w.core.engine.store().create(&open).await.unwrap();
+
+    let insider = w
+        .user("Mona", UserRole::Manager, CompanyScope::only([w.company]))
+        .await;
+    let outsider = w
+        .user("Otto", UserRole::Manager, CompanyScope::only([w.other]))
+        .await;
+
+    for actor in [&w.owner, &insider] {
+        w.core.task_view_for(actor, task).await.unwrap();
+        w.core.task_notes(actor, task).await.unwrap();
+        w.core.company_handbook(actor, w.company).await.unwrap();
+        let wall = w.core.run_wall(actor).await.unwrap();
+        assert_eq!(wall.len(), 1);
+        assert_eq!(wall[0].run.id, open.id);
+        assert_eq!(
+            w.core.agent_runs_for(actor, None, 5).await.unwrap().len(),
+            2
+        );
+        assert_eq!(
+            w.core.agent_runs_for(actor, None, 0).await.unwrap().len(),
+            1
+        );
+        assert_eq!(w.core.undo_recent_runs(actor, 5).await.unwrap().len(), 1);
+        assert_eq!(
+            w.core.reviews_pending_for(actor, None).await.unwrap().len(),
+            1
+        );
+    }
+
+    // By id: refused.
+    for refused in [
+        w.core.task_view_for(&outsider, task).await.map(drop),
+        w.core.task_notes(&outsider, task).await.map(drop),
+        w.core
+            .company_handbook(&outsider, w.company)
+            .await
+            .map(drop),
+    ] {
+        assert!(matches!(refused, Err(CoreError::PermissionDenied(_))));
+    }
+    assert_eq!(w.audited("task.view", AuditOutcome::Denied).await, 2);
+    // Lists: left out, also when the company is named.
+    assert!(w.core.run_wall(&outsider).await.unwrap().is_empty());
+    assert!(
+        w.core
+            .undo_recent_runs(&outsider, 5)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    for company in [None, Some(w.company)] {
+        let runs = w.core.agent_runs_for(&outsider, company, 5).await.unwrap();
+        assert!(runs.is_empty());
+        let reviews = w
+            .core
+            .reviews_pending_for(&outsider, company)
+            .await
+            .unwrap();
+        assert!(reviews.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn approvals_and_guard_holds_are_limited_to_the_users_companies() {
+    let w = world().await;
+    let ada = w.employee().await;
+    let folder = w.dir.path().join(w.company.to_string());
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("old.txt"), "stale").unwrap();
+    w.mock
+        .push(MockStep::Respond(ChatResponse {
+            model: "m".into(),
+            message: Message {
+                role: Role::Assistant,
+                content: vec![ContentPart::ToolCall {
+                    id: "d1".into(),
+                    name: "fs_delete".into(),
+                    arguments: json!({"path": "old.txt"}),
+                }],
+            },
+            stop_reason: StopReason::ToolUse,
+            usage: Usage::default(),
+        }))
+        .push(MockStep::Text("Left it.".into()));
+    let mut new = NewTask::new(w.company, "Tidy");
+    new.status = Some(TaskStatus::Ready);
+    let t = w.core.owner_tasks().create_task(new).await.unwrap();
+    w.core.owner_tasks().assign(t.id, ada).await.unwrap();
+    w.core.start_task_work(t.id).await.unwrap();
+    assert!(w.core.wait_for_idle(WAIT).await, "work did not settle");
+
+    let insider = w
+        .user("Mona", UserRole::Manager, CompanyScope::only([w.company]))
+        .await;
+    let outsider = w
+        .user("Otto", UserRole::Manager, CompanyScope::only([w.other]))
+        .await;
+    let pending = w.core.approvals_pending_for(&insider, None).await.unwrap();
+    assert_eq!(pending.len(), 1);
+    let none = w.core.approvals_pending_for(&outsider, None).await.unwrap();
+    assert!(none.is_empty());
+
+    let holds = |o: aai_app::guard_settings::GuardOverview| o.recent_holds.len();
+    let held = holds(w.core.guard_overview(&w.owner, 10).await.unwrap());
+    assert_eq!(held, 1, "the delete was held by the guard");
+    assert_eq!(holds(w.core.guard_overview(&insider, 10).await.unwrap()), 1);
+    assert_eq!(
+        holds(w.core.guard_overview(&outsider, 10).await.unwrap()),
+        0
+    );
+
+    w.core
+        .reject_tool_call(&w.owner, pending[0].request.id, None)
+        .await
+        .unwrap();
+    assert!(w.core.wait_for_idle(WAIT).await, "work did not settle");
+    let decided = w
+        .core
+        .approvals_decided_for(&insider, None, 5)
+        .await
+        .unwrap();
+    assert_eq!(decided.len(), 1);
+    let none = w
+        .core
+        .approvals_decided_for(&outsider, None, 5)
+        .await
+        .unwrap();
+    assert!(none.is_empty());
 }

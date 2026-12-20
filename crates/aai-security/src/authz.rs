@@ -59,6 +59,8 @@ pub enum Action {
     TaskCancel,
     TaskDelete,
     // Runs and the files they changed (aai-undo).
+    /// Read a run: its transcript, file changes, rewind preview and report.
+    RunView,
     /// Rewind a run to an earlier step: transcript and files go back.
     RunRewind,
     /// Put files a run changed back as they were before it.
@@ -106,7 +108,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 46] = [
+    pub const ALL: [Action; 47] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
@@ -124,6 +126,7 @@ impl Action {
         Action::TaskUpdate,
         Action::TaskCancel,
         Action::TaskDelete,
+        Action::RunView,
         Action::RunRewind,
         Action::FilesRestore,
         Action::RunNote,

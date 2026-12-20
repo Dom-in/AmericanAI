@@ -16,7 +16,7 @@ use aai_core::id::{CompanyId, EmployeeId, RunId};
 use aai_core::{CoreResult, Event, EventKind};
 use aai_org::OrgError;
 use aai_runtime::RuntimeError;
-use aai_security::{Action, Actor, Resource};
+use aai_security::{Action, Actor};
 use aai_undo::{RestoreOptions, RestoreRecord};
 use serde_json::json;
 use std::path::Path;
@@ -51,15 +51,8 @@ impl AppCore {
         run_id: RunId,
     ) -> CoreResult<Option<CompanyId>> {
         let info = self.undo.run(run_id).await.map_err(undo_err)?;
-        let company = self.run_company(run_id, info.employee_id).await?;
-        let resource = Resource::Run {
-            company,
-            run: Some(run_id),
-        };
-        self.security
-            .require(actor, Action::FilesRestore, &resource)
-            .await?;
-        Ok(company)
+        self.require_run(actor, Action::FilesRestore, run_id, info.employee_id)
+            .await
     }
 
     /// Restore every file of the run as `actor`. Files changed after the run

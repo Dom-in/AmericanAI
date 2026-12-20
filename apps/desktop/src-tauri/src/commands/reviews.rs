@@ -16,7 +16,8 @@ pub async fn approvals_pending(
     state: State<'_, AppState>,
     company_id: Option<CompanyId>,
 ) -> ApiResult<Vec<ApprovalView>> {
-    Ok(state.core.approvals_pending(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.approvals_pending_for(&actor, company_id).await?)
 }
 
 #[tauri::command]
@@ -25,7 +26,8 @@ pub async fn approvals_decided(
     company_id: Option<CompanyId>,
     limit: usize,
 ) -> ApiResult<Vec<ApprovalView>> {
-    Ok(state.core.approvals_decided(company_id, limit).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.approvals_decided_for(&actor, company_id, limit).await?)
 }
 
 /// Approve a held tool call as the signed-in human. The actor comes from the
@@ -58,7 +60,8 @@ pub async fn reviews_pending(
     state: State<'_, AppState>,
     company_id: Option<CompanyId>,
 ) -> ApiResult<Vec<TaskView>> {
-    Ok(state.core.reviews_pending(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.reviews_pending_for(&actor, company_id).await?)
 }
 
 /// Record the owner's verification of the listed criteria and complete the

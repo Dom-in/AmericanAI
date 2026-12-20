@@ -138,7 +138,8 @@ pub async fn grants_hard_refused(_state: State<'_, AppState>) -> ApiResult<Vec<H
 /// "always ask" patterns and recent holds (aai-app `guard_settings`).
 #[tauri::command]
 pub async fn guard_overview(state: State<'_, AppState>) -> ApiResult<GuardOverview> {
-    Ok(state.core.guard_overview(20).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.guard_overview(&actor, 20).await?)
 }
 
 /// Replace the extra "always ask" patterns. Only adds asks; the built-in

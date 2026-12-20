@@ -7,6 +7,7 @@ use crate::AppCore;
 use crate::views::RunSummary;
 use aai_core::CoreResult;
 use aai_runtime::{ExecutionStatus, ToolExecution};
+use aai_security::Actor;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
@@ -73,11 +74,12 @@ pub fn files_touched(executions: &[ToolExecution], notes: &[String]) -> Vec<Stri
 }
 
 impl AppCore {
-    /// A tile for every unfinished run, in the order of the Runs page.
-    pub async fn run_wall(&self) -> CoreResult<Vec<WallTile>> {
+    /// A tile for every unfinished run `actor` may view, in the order of the
+    /// Runs page.
+    pub async fn run_wall(&self, actor: &Actor) -> CoreResult<Vec<WallTile>> {
         let store = self.engine.store();
         let mut tiles = Vec::new();
-        for summary in self.agent_runs(None, 0).await? {
+        for summary in self.agent_runs_for(actor, None, 0).await? {
             let run = store.get(summary.id).await?;
             let executions = store.executions(run.id).await?;
             let last_call = executions.last().map(|e| WallCall {

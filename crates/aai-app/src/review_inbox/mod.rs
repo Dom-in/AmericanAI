@@ -132,7 +132,8 @@ impl AppCore {
     }
 
     /// Everything waiting on the owner, ranked. `actor` is the signed-in
-    /// person whose "seen" marks are shown.
+    /// person whose "seen" marks are shown; items they may not view
+    /// (`approval.view`, `task.view` in the item's company) are left out.
     pub async fn review_inbox(
         &self,
         actor: &Actor,
@@ -141,7 +142,7 @@ impl AppCore {
         let user = seen_user(actor)?;
         let seen = self.review_seen().for_user(&user).await?;
         let mut items = Vec::new();
-        for view in self.approvals_pending(company).await? {
+        for view in self.approvals_pending_for(actor, company).await? {
             let built = self.build_approval(&view).await?;
             let key = approval_key(view.request.id);
             let (title, since) = (view.request.summary.clone(), view.request.created_at);
@@ -149,7 +150,7 @@ impl AppCore {
                 item(key, InboxKind::ToolApproval, title, since, built, &seen).with_approval(view),
             );
         }
-        for view in self.reviews_pending(company).await? {
+        for view in self.reviews_pending_for(actor, company).await? {
             let built = self.build_review(&view).await?;
             let task = &view.detail.task;
             let key = task_key(task.id);
@@ -262,7 +263,7 @@ impl AppCore {
     async fn build_approval(&self, view: &ApprovalView) -> CoreResult<Built> {
         let r = &view.request;
         let mut problems = Vec::new();
-        let changes = self.run_changes(&[r.run_id], &mut problems).await?;
+        let changes = self.changes_of_runs(&[r.run_id], &mut problems).await?;
         let diff = facts::diff_summary(&changes);
         // The same classification the grant check uses; a tool that is not in
         // this registry (an MCP or extension tool) is judged by its risk class.
@@ -309,7 +310,7 @@ impl AppCore {
             ));
             runs.drain(..runs.len() - MAX_RUNS_PER_TASK);
         }
-        let changes = self.run_changes(&runs, &mut problems).await?;
+        let changes = self.changes_of_runs(&runs, &mut problems).await?;
         let diff = facts::diff_summary(&changes);
         let report = match runs.last() {
             Some(run) => match aai_runreport::build(&self.db, *run).await {
@@ -354,7 +355,7 @@ impl AppCore {
 
     /// The undo record of each run. A run without snapshots changed no file
     /// through the file tools; any other failure is listed as a problem.
-    async fn run_changes(
+    async fn changes_of_runs(
         &self,
         runs: &[RunId],
         problems: &mut Vec<String>,
