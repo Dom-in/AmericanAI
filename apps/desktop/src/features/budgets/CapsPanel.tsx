@@ -57,7 +57,15 @@ export function CapsPanel({ companyId }: { companyId: string }) {
       ) : caps.isPending ? (
         <Skeleton lines={3} />
       ) : caps.data.length === 0 ? (
-        <EmptyState icon={Wallet} title={t("budgets.noCaps")}>
+        <EmptyState
+          icon={Wallet}
+          title={t("budgets.noCaps")}
+          actions={
+            <Button variant="primary" icon={Plus} onClick={() => setEditing("new")}>
+              {t("budgets.addCap")}
+            </Button>
+          }
+        >
           <p>{t("budgets.noCapsBody")}</p>
         </EmptyState>
       ) : (
