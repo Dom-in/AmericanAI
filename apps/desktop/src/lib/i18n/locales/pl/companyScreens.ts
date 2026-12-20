@@ -17,4 +17,13 @@ export default {
   pausesHint: "Wstrzymaj nową pracę w dziale lub u jednej osoby i zobacz wcześniejsze pauzy.",
   pausesActive: "Teraz wstrzymane: {count}",
   guardHint: "Usuwanie całych folderów lub baz danych i podobne polecenia zawsze wymagają Twojej zgody. Nie da się tego wyłączyć.",
+  placeInCompany: "Miejsce w firmie",
+  lessonsHint: "Czego nauczyły Twoje uwagi.",
+  modelsHint: "Z jakiej AI korzysta i co ją zastąpi, gdy będzie niedostępna.",
+  extensionsHintPerson: "Z jakich dodanych aplikacji i umiejętności może korzystać {name}.",
+  wakeHint: "Rozpoczynanie przydzielonych zadań według zegara. Wyłączone, dopóki tego nie włączysz.",
+  historyTitle: "Ostatnie kroki",
+  historyHint: "Użyte narzędzia i zmiany modelu AI.",
+  leaveTitle: "Zawieś lub zwolnij",
+  leaveHint: "{name} nie będzie przyjmować pracy. Historia zostaje i możesz to cofnąć.",
 };

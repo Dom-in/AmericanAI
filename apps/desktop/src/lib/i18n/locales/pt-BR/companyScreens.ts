@@ -17,4 +17,13 @@ export default {
   pausesHint: "Pare o trabalho novo de um departamento ou de uma pessoa e veja as pausas anteriores.",
   pausesActive: "Em pausa agora: {count}",
   guardHint: "Apagar pastas ou bancos de dados inteiros e comandos parecidos sempre perguntam a você antes. Isso não pode ser desligado.",
+  placeInCompany: "Lugar na empresa",
+  lessonsHint: "O que aprendeu com o seu feedback.",
+  modelsHint: "Qual IA usa e qual assume quando ela não está disponível.",
+  extensionsHintPerson: "Quais aplicativos e habilidades adicionados {name} pode usar.",
+  wakeHint: "Iniciar tarefas atribuídas por temporizador. Desligado até você ligar.",
+  historyTitle: "Etapas recentes",
+  historyHint: "Ferramentas usadas e trocas de modelo de IA.",
+  leaveTitle: "Suspender ou desligar",
+  leaveHint: "{name} para de receber trabalho. O histórico fica e você pode desfazer.",
 };

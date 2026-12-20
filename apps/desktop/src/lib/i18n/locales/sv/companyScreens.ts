@@ -17,4 +17,13 @@ export default {
   pausesHint: "Stoppa nytt arbete för en avdelning eller person och se tidigare pauser.",
   pausesActive: "Pausat just nu: {count}",
   guardHint: "Att ta bort hela mappar eller databaser och liknande kommandon frågar dig alltid först. Det går inte att stänga av.",
+  placeInCompany: "Plats i företaget",
+  lessonsHint: "Vad din återkoppling har lärt dem.",
+  modelsHint: "Vilken AI som används och vad som tar över när den inte är tillgänglig.",
+  extensionsHintPerson: "Vilka tillagda appar och färdigheter {name} får använda.",
+  wakeHint: "Starta tilldelade uppgifter med en timer. Av tills du slår på det.",
+  historyTitle: "Senaste stegen",
+  historyHint: "Använda verktyg och byten av AI-modell.",
+  leaveTitle: "Stäng av eller avsluta",
+  leaveHint: "{name} tar inte emot mer arbete. Historiken sparas och du kan ångra det.",
 };
