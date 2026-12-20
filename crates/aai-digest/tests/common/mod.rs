@@ -123,6 +123,39 @@ pub async fn approval(
     .unwrap();
 }
 
+/// A question from `employee` to the owner, with the run it needs.
+pub async fn question(db: &Db, id: &str, company: &str, employee: &str, asked: &str, status: &str) {
+    let run_id = format!("run-{id}");
+    run(
+        db,
+        &run_id,
+        employee,
+        company,
+        None,
+        "waiting_for_approval",
+        asked,
+        asked,
+    )
+    .await;
+    let answered = (status != "open").then_some(asked);
+    sqlx::query(
+        "INSERT INTO employee_questions (id, company_id, employee_id, task_id, run_id, question, choices, \
+         recommended, recommended_reason, asked_at, status, answer_choice, answered_by, answered_at) \
+         VALUES (?, ?, ?, 't', ?, ?, '[]', 0, 'why', ?, ?, 0, 'user:u', ?)",
+    )
+    .bind(id)
+    .bind(company)
+    .bind(employee)
+    .bind(run_id)
+    .bind(format!("Question {id}?"))
+    .bind(asked)
+    .bind(status)
+    .bind(answered)
+    .execute(db.pool())
+    .await
+    .unwrap();
+}
+
 pub async fn plan(db: &Db, id: &str, company: &str, status: &str, updated: &str) {
     sqlx::query(
         "INSERT INTO planner_sessions (id, company_id, objective, status, request, created_at, updated_at) \
