@@ -124,6 +124,9 @@ struct Time {
 /// `None`: nothing of the kind starts here.
 type Read<T> = Option<Result<T, PhraseProblem>>;
 
+/// A part of the day and the token after it.
+type FoundPart = Option<(usize, Part)>;
+
 /// What each language supplies.
 struct Language {
     id: PhraseLanguage,
@@ -132,7 +135,7 @@ struct Language {
     /// A time of day that starts at a token.
     time: fn(&[Token<'_>], usize) -> Read<Time>,
     /// A part of the day that starts at a token, and where it ends.
-    part: fn(&[Token<'_>], usize) -> Option<(usize, Part)>,
+    part: fn(&[Token<'_>], usize) -> FoundPart,
     /// Any form of a weekday.
     weekday: fn(&str) -> Option<Weekday>,
     joiner: fn(&str) -> bool,
