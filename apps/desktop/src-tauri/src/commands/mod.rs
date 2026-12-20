@@ -75,6 +75,7 @@ pub mod runs;
 pub mod simple_start;
 pub mod skill_market;
 pub mod skill_proposals;
+pub mod skill_tests;
 pub mod skill_versions;
 pub mod spend_check_in;
 pub mod staffing;
