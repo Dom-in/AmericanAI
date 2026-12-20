@@ -14,7 +14,10 @@ use tauri::State;
 #[tauri::command]
 pub async fn undo_recent_runs(state: State<'_, AppState>, limit: u32) -> ApiResult<Vec<RunInfo>> {
     let actor = state.owner.current().await?.actor();
-    Ok(state.core.undo_recent_runs(&actor, limit.clamp(1, 500) as usize).await?)
+    Ok(state
+        .core
+        .undo_recent_runs(&actor, limit.clamp(1, 500) as usize)
+        .await?)
 }
 
 #[tauri::command]

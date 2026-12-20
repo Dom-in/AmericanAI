@@ -27,7 +27,10 @@ pub async fn approvals_decided(
     limit: usize,
 ) -> ApiResult<Vec<ApprovalView>> {
     let actor = state.owner.current().await?.actor();
-    Ok(state.core.approvals_decided_for(&actor, company_id, limit).await?)
+    Ok(state
+        .core
+        .approvals_decided_for(&actor, company_id, limit)
+        .await?)
 }
 
 /// Approve a held tool call as the signed-in human. The actor comes from the

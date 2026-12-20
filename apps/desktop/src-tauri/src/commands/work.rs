@@ -68,7 +68,10 @@ pub async fn agent_runs(
     recent_finished: usize,
 ) -> ApiResult<Vec<RunSummary>> {
     let actor = state.owner.current().await?.actor();
-    Ok(state.core.agent_runs_for(&actor, company_id, recent_finished).await?)
+    Ok(state
+        .core
+        .agent_runs_for(&actor, company_id, recent_finished)
+        .await?)
 }
 
 /// One run with its transcript, tool executions and handovers.

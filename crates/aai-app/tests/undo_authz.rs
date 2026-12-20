@@ -470,7 +470,7 @@ async fn task_handbook_and_list_reads_are_limited_to_the_users_companies() {
     let mut open = w.core.engine.store().get(run).await.unwrap();
     open.id = RunId::new();
     open.status = aai_runtime::AgentStatus::Paused;
-    w.core.engine.store().create(&open).await.unwrap();
+    w.core.engine.store().insert(&open).await.unwrap();
 
     let insider = w
         .user("Mona", UserRole::Manager, CompanyScope::only([w.company]))
