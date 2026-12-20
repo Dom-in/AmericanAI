@@ -305,6 +305,13 @@ applicable assignment means not effective: installing a package gives nobody its
 Scope ids are opaque strings. `usage(&SkillRef)` returns times loaded and last used, in total and
 per caller, recorded when `load` or `load_for` is given a caller id.
 
+## Saved tests
+
+`add_test`, `update_test`, `delete_test` and `tests` keep typical requests for a skill, each with
+texts a good answer contains. A test belongs to the package, so it is tried again after an update or
+a restore. This crate never starts work: the application creates an ordinary task per try and
+records it with `record_test_run`; `check_expects` looks for the expected texts in its answer.
+
 ## Sources
 
 `add_source(name, kind, location)` persists a `LocalFolder`, `Archive`, `Git` or `HttpIndex` source.
@@ -399,7 +406,8 @@ embedded content they are reinstalled from the binary (`builtin_repaired`).
 
 Migration `crates/aai-storage/migrations/0017_skills.sql`: `skill_packages`,
 `skill_package_versions`, `skills`, `skill_assignments`, `skill_usage`, `skill_sources`,
-`skill_source_packages`, `skill_trusted_publishers`, `skill_audit`.
+`skill_source_packages`, `skill_trusted_publishers`, `skill_audit`. Migration
+`0102_skill_tests.sql`: `skill_tests`, `skill_test_runs`.
 
 Files live under the data directory given to `SkillService::new`:
 

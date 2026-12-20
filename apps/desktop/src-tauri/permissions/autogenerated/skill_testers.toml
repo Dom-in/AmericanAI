@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skill-testers"
+description = "Enables the skill_testers command without any pre-configured scope."
+commands.allow = ["skill_testers"]
+
+[[permission]]
+identifier = "deny-skill-testers"
+description = "Denies the skill_testers command without any pre-configured scope."
+commands.deny = ["skill_testers"]

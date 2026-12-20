@@ -15,6 +15,7 @@ pub mod grants;
 pub mod mcp;
 pub mod skill_fetch;
 pub mod skill_market;
+pub mod skill_tests;
 pub mod skill_versions;
 pub mod skills;
 

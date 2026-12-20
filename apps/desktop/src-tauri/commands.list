@@ -170,6 +170,12 @@ mcp_set_tool_approval
 skill_review
 skill_versions
 skill_version_restore
+skill_tests
+skill_testers
+skill_test_save
+skill_test_delete
+skill_test_start
+skill_test_judge
 skill_stage
 skill_marketplace
 skill_suggested_sources
