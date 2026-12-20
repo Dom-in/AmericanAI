@@ -23,6 +23,8 @@ pub use shell_policy::{CommandClass, ProgramRule, ProjectFacts, Routine, ShellPo
 pub struct BuiltinConfig {
     /// Which commands `shell.run` treats as routine, elevated or forbidden.
     pub shell_policy: ShellPolicy,
+    /// The owner's extra patterns for the destructive-command guard.
+    pub guard_extras: shell_policy::destructive::GuardExtras,
 }
 
 /// Register every built-in tool. See each module for ids, permissions and risk.
@@ -38,7 +40,10 @@ pub fn register_builtins(
     registry.register(fs::DeleteFile::new())?;
     registry.register(fs::MoveFile::new())?;
     let trust_project_builds = config.shell_policy.trust_project_builds;
-    registry.register(shell::ShellRun::new(config.shell_policy))?;
+    registry.register(shell::ShellRun::with_guard(
+        config.shell_policy,
+        config.guard_extras,
+    ))?;
     for kind in cargo::CargoKind::ALL {
         registry.register(cargo::CargoTool::with_trust(kind, trust_project_builds))?;
     }

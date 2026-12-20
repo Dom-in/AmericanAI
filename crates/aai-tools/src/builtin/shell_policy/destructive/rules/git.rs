@@ -64,7 +64,15 @@ pub(super) fn rules(
         out.push(finding(DestructiveKind::Unreadable, all, vec![]));
         return;
     }
-    if let Some(value) = git_aliases.get(&sub_name) {
+    // `-c alias.x=` first, as git does, then the repository config. A
+    // config alias is used once per scan, so one that names itself ends.
+    // git ignores an alias that shadows one of its own commands, so the
+    // literal subcommand is still checked below: an alias only adds findings.
+    let value = git_aliases
+        .get(&sub_name)
+        .cloned()
+        .or_else(|| aliases.1.remove(&sub_name));
+    if let Some(value) = value {
         let rest_words = joined(&args[i + 1..]);
         match value.strip_prefix('!') {
             // A shell alias runs its text in a shell.
@@ -76,7 +84,6 @@ pub(super) fn rules(
                 out,
             ),
         }
-        return;
     }
     let sub_args: Vec<String> = args[i + 1..].iter().map(|a| a.text.clone()).collect();
     let lower: Vec<String> = sub_args.iter().map(|a| a.to_lowercase()).collect();

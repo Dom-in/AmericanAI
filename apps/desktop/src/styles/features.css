@@ -1180,3 +1180,34 @@
     background: var(--bg-hover);
   }
 }
+
+/* Destructive-command guard (Permissions). */
+.guard {
+  display: grid;
+  gap: var(--s3);
+}
+.guard-heading {
+  margin: var(--s2) 0 0;
+  font-size: var(--t-13);
+  font-weight: var(--w-strong);
+}
+.guard-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.guard-rules {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  column-gap: var(--s4);
+}
+.guard-hold {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.guard-add .input {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+}

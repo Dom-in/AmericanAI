@@ -10,6 +10,7 @@ import { GRANTS_KEY } from "@/lib/grants";
 import { t, tr } from "@/lib/i18n";
 import { ForbidStandingDialog } from "./ForbidStandingDialog";
 import { GrantsPanel } from "./GrantsPanel";
+import { GuardPanel } from "./GuardPanel";
 
 
 /** What AI employees may do without asking each time, and what nobody can ever allow. */
@@ -24,6 +25,7 @@ export function PermissionsPage() {
           </>
         )}
       </CompanyGate>
+      <GuardPanel />
       <HardRefusedPanel />
     </Page>
   );
