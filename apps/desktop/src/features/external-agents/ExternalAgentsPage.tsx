@@ -7,6 +7,7 @@ import { usageLines, usageSeen } from "@/lib/ext-usage";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { AddAcpAgent } from "./AddAcpAgent";
 import { CompanyPanels } from "./CompanyPanels";
 import { canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
@@ -145,6 +146,7 @@ export function ExternalAgentsPage() {
           </ul>
         )}
       </Panel>
+      {agents.data && <AddAcpAgent agents={agents.data} />}
       {agents.data && <CompanyPanels agents={agents.data} />}
     </Page>
   );
