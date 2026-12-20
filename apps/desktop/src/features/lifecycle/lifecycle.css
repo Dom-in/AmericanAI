@@ -1,0 +1,57 @@
+.close-who ul {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.close-who li {
+  display: flex;
+  gap: var(--s2);
+  min-width: 0;
+}
+.close-who strong {
+  flex: none;
+}
+.close-task {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close-choices {
+  display: grid;
+  gap: var(--s2);
+}
+.close-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.close-choice:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.close-choice > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.close-choice strong,
+.close-choice .field-hint {
+  display: block;
+}
+
+.close-remember {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}

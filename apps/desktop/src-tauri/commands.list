@@ -37,6 +37,10 @@ company_safety_settings_get
 emergency_stop_get
 emergency_stop_set
 system_info
+lifecycle_status
+lifecycle_prefs_set
+lifecycle_close
+lifecycle_texts_set
 company_templates
 company_template
 companies_list
@@ -81,6 +85,9 @@ approvals_pending
 approvals_decided
 approval_approve
 approval_reject
+draft_card
+draft_card_approve
+draft_edits
 reviews_pending
 review_complete
 review_send_back
@@ -309,6 +316,9 @@ ci_watch_status
 ci_watch_pr_status
 ci_watch_settings_get
 ci_watch_settings_set
+pr_comments_status
+pr_comments_settings_get
+pr_comments_settings_set
 # project setup
 project_setup_get
 project_setup_detect
