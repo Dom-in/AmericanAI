@@ -54,6 +54,7 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/agents", element: lazyPage(agents, (m) => m.AgentsPage) },
   { path: "/agents/:runId", element: lazyPage(agents, (m) => m.RunPage) },
   { path: "/reviews", element: lazyPage(() => import("@/features/reviews/ReviewsPage"), (m) => m.ReviewsPage) },
+  { path: "/questions", element: lazyPage(() => import("@/features/questions/QuestionsPage"), (m) => m.QuestionsPage) },
   { path: "/projects", element: lazyPage(() => import("@/features/projects/ProjectsPage"), (m) => m.ProjectsPage) },
   { path: "/projects/:projectId", element: lazyPage(() => import("@/features/projects/ProjectPage"), (m) => m.ProjectPage) },
   { path: "/planning", element: lazyPage(() => import("@/features/planning/PlanningPage"), (m) => m.PlanningPage) },

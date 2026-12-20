@@ -10,7 +10,7 @@ use super::PrMode;
 use crate::policy::{PolicyReport, RepoPolicy};
 use crate::provider::{
     BranchProtection, CheckState, ChecksSummary, MergeStrategy, PullRequest, PullState, Review,
-    ReviewState,
+    ReviewState, UnreadChecks,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -141,6 +141,24 @@ pub fn merge_readiness(i: &MergeInputs<'_>) -> MergeReadiness {
     for c in i.checks.pending() {
         b.push(format!("check '{}' is still running", c.name));
     }
+    // Unknown is not passed. GitHub's own merge state ("clean") is checked
+    // above too, but never stands in for a result that was not read.
+    for unread in &i.checks.unread {
+        let what = match unread {
+            UnreadChecks::Statuses => {
+                "commit statuses (the GitHub token lacks the right 'Commit statuses: read')"
+            }
+            UnreadChecks::OtherApps => {
+                "check runs of other services than GitHub Actions (fine-grained GitHub tokens cannot read them)"
+            }
+            UnreadChecks::CheckRuns => {
+                "check runs, including GitHub Actions (the GitHub token lacks the right 'Actions: read')"
+            }
+        };
+        b.push(format!(
+            "some check results could not be read: {what}; a person has to merge this pull request on GitHub"
+        ));
+    }
     let mut required: Vec<&str> = policy.required_checks.iter().map(String::as_str).collect();
     for c in &protection.required_checks {
         if !required.contains(&c.as_str()) {
@@ -265,6 +283,7 @@ mod tests {
         report: PolicyReport,
         pr: PullRequest,
         checks: Vec<Check>,
+        unread: Vec<UnreadChecks>,
         reviews: Vec<Review>,
         protection: BranchProtection,
         strategy: MergeStrategy,
@@ -286,6 +305,7 @@ mod tests {
                     check("ci/test", CheckState::Success),
                     check("lint", CheckState::Success),
                 ],
+                unread: vec![],
                 reviews: vec![review("grace", ReviewState::Approved, HEAD)],
                 protection: BranchProtection {
                     protected: true,
@@ -301,6 +321,7 @@ mod tests {
             let checks = ChecksSummary {
                 head_sha: HEAD.into(),
                 checks: self.checks.clone(),
+                unread: self.unread.clone(),
             };
             merge_readiness(&MergeInputs {
                 mode: self.mode,
@@ -394,6 +415,24 @@ mod tests {
         assert!(c.eval().ready);
         c.checks.clear();
         blocked(&c, "tests are required");
+    }
+
+    /// Everything else is fine, GitHub's own state included; still no merge.
+    #[test]
+    fn unread_checks_always_leave_the_merge_to_a_person() {
+        for (unread, named) in [
+            (UnreadChecks::Statuses, "commit statuses"),
+            (UnreadChecks::OtherApps, "other services"),
+            (UnreadChecks::CheckRuns, "Actions: read"),
+        ] {
+            let mut c = Case::good();
+            assert_eq!(c.pr.mergeable_state.as_deref(), Some("clean"));
+            c.unread = vec![unread];
+            blocked(&c, named);
+            let r = c.eval();
+            assert_eq!(r.blockers.len(), 1, "{r:?}");
+            assert!(r.blockers[0].contains("a person has to merge"));
+        }
     }
 
     #[test]
@@ -536,6 +575,7 @@ mod tests {
         let checks = ChecksSummary {
             head_sha: "cccc".into(),
             checks: c.checks.clone(),
+            unread: vec![],
         };
         let r = merge_readiness(&MergeInputs {
             mode: c.mode,

@@ -122,8 +122,8 @@ async fn the_same_failure_is_handled_once_and_unchanged_polls_are_conditional() 
         jobs_before,
         "no job or log requests for a handled commit"
     );
-    // PR, runs and checks each answered 304 on every later poll.
-    assert_eq!(fx.fake.not_modified() - not_modified_before, 9);
+    // PR, runs, checks and statuses each answered 304 on every later poll.
+    assert_eq!(fx.fake.not_modified() - not_modified_before, 12);
     let last = fx
         .fake
         .requests()
@@ -338,4 +338,76 @@ async fn unreadable_check_runs_do_not_stop_the_watch() {
         matches!(outcome, PrOutcome::TaskCreated { .. }),
         "{outcome:?}"
     );
+}
+
+/// What could be read is green, but that is not "passed": the state says so
+/// and the count of fix attempts does not start over.
+#[tokio::test]
+async fn green_with_unreadable_results_is_not_passed() {
+    for (checks, statuses) in [(true, false), (false, true)] {
+        let mut fx = Fx::new().await;
+        fail_on(&fx, SHA_A, 100, 1000);
+        assert!(matches!(fx.outcome().await, PrOutcome::TaskCreated { .. }));
+        let green = "f".repeat(40);
+        fx.fake.change(|s| {
+            s.checks_forbidden = checks;
+            s.statuses_forbidden = statuses;
+            s.head_sha = green.clone();
+            s.runs = vec![run(99, &green, "completed", Some("success"), 1)];
+        });
+        assert_eq!(fx.outcome().await, PrOutcome::State(CiState::PartlyRead));
+        let status = fx.watcher.status(fx.repo, PR).await.unwrap().unwrap();
+        assert_eq!((status.state, status.attempts), (CiState::PartlyRead, 1));
+
+        // No result at all is not "no CI" either.
+        fx.fake.change(|s| s.runs.clear());
+        assert_eq!(fx.outcome().await, PrOutcome::State(CiState::PartlyRead));
+
+        // Everything readable again, and green.
+        fx.fake.change(|s| {
+            s.checks_forbidden = false;
+            s.statuses_forbidden = false;
+            s.runs = vec![run(99, &green, "completed", Some("success"), 1)];
+        });
+        assert_eq!(fx.outcome().await, PrOutcome::State(CiState::Passed));
+        let status = fx.watcher.status(fx.repo, PR).await.unwrap().unwrap();
+        assert_eq!((status.state, status.attempts), (CiState::Passed, 0));
+    }
+}
+
+/// Only GitHub's wording for a missing right means "could not be read". Any
+/// other refusal, here of the check runs, is an error.
+#[tokio::test]
+async fn another_refusal_is_an_error() {
+    let mut fx = Fx::new().await;
+    fx.fake.change(|s| {
+        s.head_sha = SHA_A.into();
+        s.runs = vec![run(99, SHA_A, "completed", Some("success"), 1)];
+        s.checks_forbidden = true;
+        s.refusal = Some("Resource protected by organization SAML enforcement.");
+    });
+    let report = fx.tick().await;
+    assert!(report.prs[0].2.is_err(), "{:?}", report.prs);
+    let status = fx.watcher.status(fx.repo, PR).await.unwrap().unwrap();
+    assert_eq!(status.state, CiState::Unknown);
+    assert!(status.last_error.is_some());
+}
+
+/// Services that report commit statuses instead of check runs count too.
+#[tokio::test]
+async fn commit_statuses_are_read() {
+    let mut fx = Fx::new().await;
+    let status = |state: &str| vec![serde_json::json!({"context": "ci/other", "state": state})];
+    fx.fake.change(|s| {
+        s.head_sha = SHA_A.into();
+        s.runs = vec![run(99, SHA_A, "completed", Some("success"), 1)];
+        s.statuses = status("pending");
+    });
+    assert_eq!(fx.outcome().await, PrOutcome::State(CiState::Pending));
+    fx.fake.change(|s| s.statuses = status("success"));
+    assert_eq!(fx.outcome().await, PrOutcome::State(CiState::Passed));
+    fx.fake.change(|s| s.statuses = status("error"));
+    assert!(matches!(fx.outcome().await, PrOutcome::TaskCreated { .. }));
+    let seen = fx.watcher.status(fx.repo, PR).await.unwrap().unwrap();
+    assert_eq!(seen.failing, vec!["ci/other"]);
 }

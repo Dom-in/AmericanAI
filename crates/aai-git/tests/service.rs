@@ -940,6 +940,37 @@ async fn auto_merge_never_merges_failing_unreviewed_or_unconfigured_work() {
     ));
 }
 
+/// A fine-grained token in a private repository: everything that can be read
+/// passed and GitHub says "clean", but some results could not be read.
+#[tokio::test]
+async fn auto_merge_never_merges_with_unread_check_results() {
+    let (f, repo, sha) = pr_fixture(PrMode::AutoMerge, merge_policy()).await;
+    let path = |end: &str| {
+        format!(
+            "GET /repos/{}/{}/commits/{sha}/{end}",
+            repo.owner, repo.name
+        )
+    };
+    {
+        let mut s = f.fake.lock();
+        s.lacks = vec![path("check-runs")];
+        s.runs = Some(vec![
+            json!({"id": 1, "name": "CI", "head_sha": sha, "status": "completed", "conclusion": "success"}),
+        ]);
+        s.jobs = vec![json!({"name": "build", "status": "completed", "conclusion": "success"})];
+        s.pulls[0]["mergeable_state"] = json!("clean");
+    }
+    assert_not_merged(&f, &repo, None, "check runs of other services").await;
+    f.fake.lock().lacks = vec![path("status")];
+    assert_not_merged(&f, &repo, None, "Commit statuses: read").await;
+    // With every result readable the same pull request merges.
+    f.fake.lock().lacks.clear();
+    assert!(matches!(
+        f.service.try_auto_merge(&repo, 5, None).await.unwrap(),
+        AutoMergeOutcome::Merged { .. }
+    ));
+}
+
 #[tokio::test]
 async fn auto_merge_evaluates_the_real_pr_content_against_policy() {
     let (f, repo, _) = pr_fixture(PrMode::AutoMerge, merge_policy()).await;

@@ -26,6 +26,7 @@ mod org;
 mod pause;
 mod plan_gate;
 mod project_notes;
+mod questions;
 mod run_context;
 mod skill_tools;
 mod tools;
@@ -89,6 +90,11 @@ pub use plan_gate::{
 pub use project_notes::{
     ProjectNotesPreparer, ProjectNotesStore, RunCheckout, RunCheckouts, RunProjectNotes,
     TaskWorktrees, strip_project_notes, with_project_notes,
+};
+pub use questions::{
+    AnswerOutcome, AskOwnerTool, EmployeeQuestion, MAX_ANSWER_CHARS, NewQuestion, OWNER_ASK,
+    QUESTION_PREFIX, QuestionAnswer, QuestionChoice, QuestionStatus, QuestionStore, QuestionTools,
+    answer_text, hold_id,
 };
 pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{

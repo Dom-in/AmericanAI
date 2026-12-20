@@ -12,10 +12,11 @@ use sqlx::{Row, SqlitePool};
 /// `?1` now, `?2` company (NULL for all).
 const EXPIRE: &str = "UPDATE assistant_staff_proposals SET status = 'expired', decided_at = ?1 \
      WHERE status = 'pending' AND expires_at <= ?1 AND (?2 IS NULL OR company_id = ?2)";
-const COUNT_PENDING: &str =
-    "SELECT COUNT(*) FROM assistant_staff_proposals WHERE company_id = ? AND status = 'pending'";
-const COUNT_SINCE: &str =
-    "SELECT COUNT(*) FROM assistant_staff_proposals WHERE company_id = ? AND created_at >= ?";
+/// Suggested tasks (`add_task`) and the other proposals are counted apart.
+const COUNT_PENDING: &str = "SELECT COUNT(*) FROM assistant_staff_proposals \
+     WHERE company_id = ? AND status = 'pending' AND (kind = 'add_task') = ?";
+const COUNT_SINCE: &str = "SELECT COUNT(*) FROM assistant_staff_proposals \
+     WHERE company_id = ? AND created_at >= ? AND (kind = 'add_task') = ?";
 const COUNT_DUPLICATE: &str = "SELECT COUNT(*) FROM assistant_staff_proposals \
      WHERE company_id = ? AND dedupe_key = ? AND status = 'pending'";
 const INSERT: &str = "INSERT INTO assistant_staff_proposals (id, company_id, kind, summary, action, \
@@ -23,9 +24,11 @@ const INSERT: &str = "INSERT INTO assistant_staff_proposals (id, company_id, kin
      decided_by_user, decision_note, applied_at, apply_result, apply_note) \
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 const BY_ID: &str = "SELECT * FROM assistant_staff_proposals WHERE id = ?";
-/// `?1` status (NULL for any), `?2` company (NULL for all), `?3` limit.
+/// `?1` status (NULL for any), `?2` company (NULL for all), `?3` limit,
+/// `?4` a JSON list of the only companies to show (NULL for all).
 const LIST: &str = "SELECT * FROM assistant_staff_proposals \
      WHERE (?1 IS NULL OR status = ?1) AND (?2 IS NULL OR company_id = ?2) \
+     AND (?4 IS NULL OR company_id IN (SELECT value FROM json_each(?4))) \
      ORDER BY created_at DESC, id DESC LIMIT ?3";
 const DECIDE: &str = "UPDATE assistant_staff_proposals \
      SET status = ?, decided_at = ?, decided_by_user = ?, decision_note = ? \
@@ -77,6 +80,8 @@ pub(crate) enum Decided {
 }
 
 pub(crate) struct DraftLimits {
+    /// Count suggested tasks (true) or the other proposals (false).
+    pub suggestion: bool,
     pub max_pending: i64,
     pub max_today: i64,
     pub day_ago: DateTime<Utc>,
@@ -129,6 +134,7 @@ impl StaffStore {
             .map_err(db_err)?;
         let pending: i64 = sqlx::query_scalar(COUNT_PENDING)
             .bind(&company)
+            .bind(limits.suggestion)
             .fetch_one(&mut *tx)
             .await
             .map_err(db_err)?;
@@ -138,6 +144,7 @@ impl StaffStore {
             let today: i64 = sqlx::query_scalar(COUNT_SINCE)
                 .bind(&company)
                 .bind(ts(limits.day_ago))
+                .bind(limits.suggestion)
                 .fetch_one(&mut *tx)
                 .await
                 .map_err(db_err)?;
@@ -197,12 +204,22 @@ impl StaffStore {
             .transpose()
     }
 
-    pub async fn list(&self, f: &StaffFilter) -> CoreResult<Vec<StaffProposal>> {
+    /// `only`: leave out every other company, before the limit is applied.
+    pub async fn list(
+        &self,
+        f: &StaffFilter,
+        only: Option<&[CompanyId]>,
+    ) -> CoreResult<Vec<StaffProposal>> {
+        let only = only
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|e| CoreError::Internal(e.to_string()))?;
         let limit = if f.limit == 0 { 100 } else { f.limit.min(500) };
         sqlx::query(LIST)
             .bind(f.status.map(StaffProposalStatus::as_str))
             .bind(f.company.map(|c| c.to_string()))
             .bind(i64::from(limit))
+            .bind(only)
             .fetch_all(&self.pool)
             .await
             .map_err(db_err)?

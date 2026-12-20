@@ -106,6 +106,7 @@ impl AppCore {
                     .state
                     .awaiting_approval
                     .as_ref()
+                    .filter(|a| !a.approval_id.starts_with(aai_workforce::QUESTION_PREFIX))
                     .map(|a| a.approval_id.clone()),
                 company_name: summary
                     .company_id

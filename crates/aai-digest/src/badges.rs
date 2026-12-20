@@ -41,6 +41,7 @@ impl DigestReader {
         for statement in [
             sql::BADGE_APPROVALS,
             sql::BADGE_AUTOMATIONS,
+            sql::BADGE_QUESTIONS,
             sql::BADGE_REVIEWS,
             sql::BADGE_PLANS,
             sql::BADGE_PROPOSALS,

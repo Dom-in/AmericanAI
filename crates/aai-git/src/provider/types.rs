@@ -302,6 +302,22 @@ pub struct Check {
 pub struct ChecksSummary {
     pub head_sha: String,
     pub checks: Vec<Check>,
+    /// Results the token may not read. They are not in `checks`.
+    #[serde(default)]
+    pub unread: Vec<UnreadChecks>,
+}
+
+/// A kind of result that the provider refused to show to this token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnreadChecks {
+    /// Commit statuses: the token lacks "Commit statuses: read".
+    Statuses,
+    /// Check runs of other apps than GitHub Actions: no fine-grained token
+    /// can read them. The Actions jobs in `checks` were read another way.
+    OtherApps,
+    /// No check run at all: the token lacks "Actions: read" too.
+    CheckRuns,
 }
 
 impl ChecksSummary {

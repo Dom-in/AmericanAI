@@ -45,6 +45,8 @@ export default {
   "ci.action_required.title": "En underhållare måste godkänna arbetsflödeskörningen på GitHub.",
   "ci.no_ci.label": "Ingen CI",
   "ci.no_ci.title": "Det finns ingen arbetsflödeskörning eller kontroll för den senaste committen.",
+  "ci.partly_read.label": "Allt kunde inte läsas",
+  "ci.partly_read.title": "Vissa testresultat kunde inte läsas med denna GitHub-token, så detta räknas inte som godkänt. Öppna pull requesten på GitHub för att se alla.",
   "ci.not_checked.label": "Inte kontrollerad",
   "ci.not_checked.title": "CI har inte kontrollerats än.",
   "ci.attemptsUsed": "{n} av {max} åtgärdsförsök använda",

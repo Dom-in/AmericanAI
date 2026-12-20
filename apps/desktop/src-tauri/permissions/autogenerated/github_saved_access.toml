@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-github-saved-access"
+description = "Enables the github_saved_access command without any pre-configured scope."
+commands.allow = ["github_saved_access"]
+
+[[permission]]
+identifier = "deny-github-saved-access"
+description = "Denies the github_saved_access command without any pre-configured scope."
+commands.deny = ["github_saved_access"]

@@ -38,7 +38,9 @@ pub use store::{
     ArchivedMessage, ExecutionStatus, MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote,
     Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution,
 };
-pub use tools::{ApprovalResolution, NoTools, ToolEffect, ToolExecutor, ToolOutput};
+pub use tools::{
+    ApprovalResolution, NoTools, QUESTION_HOLD_PREFIX, ToolEffect, ToolExecutor, ToolOutput,
+};
 
 use aai_core::CoreError;
 

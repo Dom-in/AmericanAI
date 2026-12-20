@@ -22,6 +22,7 @@ use sqlx::{Row, SqlitePool};
 mod rows;
 mod skills;
 mod sources;
+mod trials;
 use rows::*;
 
 type Result<T> = std::result::Result<T, StorageError>;

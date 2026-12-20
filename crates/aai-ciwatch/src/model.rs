@@ -23,6 +23,9 @@ pub enum CiState {
     Infrastructure,
     /// A maintainer must approve the workflow run.
     ActionRequired,
+    /// Nothing that could be read failed or is running, but GitHub does not
+    /// let this token read all results. Never to be taken for `Passed`.
+    PartlyRead,
 }
 
 impl CiState {
@@ -36,6 +39,7 @@ impl CiState {
             Self::Cancelled => "cancelled",
             Self::Infrastructure => "infrastructure",
             Self::ActionRequired => "action_required",
+            Self::PartlyRead => "partly_read",
         }
     }
 
@@ -49,6 +53,7 @@ impl CiState {
             "cancelled" => Self::Cancelled,
             "infrastructure" => Self::Infrastructure,
             "action_required" => Self::ActionRequired,
+            "partly_read" => Self::PartlyRead,
             _ => return None,
         })
     }
@@ -66,8 +71,8 @@ pub struct RunInfo {
     pub attempt: u32,
 }
 
-/// A check run from an app other than GitHub Actions (Actions jobs are
-/// covered through their workflow runs).
+/// A result from outside GitHub Actions: another app's check run, or a commit
+/// status (Actions jobs are covered through their workflow runs).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckInfo {
     pub name: String,

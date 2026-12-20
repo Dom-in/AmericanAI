@@ -20,6 +20,7 @@ export default {
   "group.info": "Bonnes nouvelles",
   "kind.tool_approval": "Approbation requise",
   "kind.automation_approval": "Une automatisation attend votre réponse",
+  "kind.question": "Un employé a une question",
   "kind.plan_decision": "Le plan attend une décision",
   "kind.review": "Travail prêt à être revu",
   "kind.assistant_proposal": "Proposition de l'assistant",
