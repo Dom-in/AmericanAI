@@ -26,6 +26,7 @@ pub mod audit;
 pub mod builtin;
 pub mod context;
 pub mod descriptor;
+pub mod destructive;
 pub mod error;
 pub mod fence;
 pub mod grants;
@@ -46,6 +47,7 @@ pub use context::ToolContext;
 pub use descriptor::{
     Effect, ExecEnvironment, PermissionSet, ResourceLimits, ToolDescriptor, perm,
 };
+pub use destructive::{Destructive, MAX_SNAPSHOT_FILES, UndoSnapshot};
 pub use error::ToolError;
 pub use fence::{UNTRUSTED_TAG, defuse_tags, fence_untrusted};
 pub use grants::{Attendance, GrantAction, GrantAnswer, GrantCall, GrantCheck, GrantRefusal};

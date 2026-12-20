@@ -631,7 +631,7 @@ impl BridgeHub {
 
     /// Offer a pending task to a specific node.
     pub async fn assign_task(&self, task: TaskId, device: DeviceId) -> BridgeResult<Lease> {
-        self.inner.offer(task, device).await
+        self.inner.offer(task, device, false).await
     }
 
     /// Cancel an unfinished task and tell its node to stop.
@@ -1249,12 +1249,19 @@ impl HubInner {
         Ok(())
     }
 
-    async fn offer(&self, task: TaskId, device: DeviceId) -> BridgeResult<Lease> {
+    /// Grant and send a lease. `automatic`: placed by the hub, which never
+    /// asks a node again that declined the task (the owner still may).
+    async fn offer(&self, task: TaskId, device: DeviceId, automatic: bool) -> BridgeResult<Lease> {
         if self.is_halted() {
             return Err(BridgeError::Halted);
         }
         let link = self.usable(device, Capability::RunTasks).await?;
-        let (lease, spec) = self.leases.grant(task, device, self.clock.now()).await?;
+        let now = self.clock.now();
+        let (lease, spec) = if automatic {
+            self.leases.grant_unless_declined(task, device, now).await?
+        } else {
+            self.leases.grant(task, device, now).await?
+        };
         if self.is_halted() {
             // The stop was engaged while this grant was being written, after its
             // sweep had read the live leases: take this one back too.
@@ -1365,9 +1372,10 @@ impl HubInner {
                 })
                 .min_by_key(|(peer, load)| (lost.contains(&peer.device_id), *load, peer.device_id));
             let Some((peer, load)) = choice else { continue };
-            match self.offer(task.task_id, peer.device_id).await {
+            match self.offer(task.task_id, peer.device_id, true).await {
                 Ok(_) => *load += 1,
-                // Raced with another assignment or the node just dropped: next round.
+                // Raced with another assignment or a decline, or the node just
+                // dropped: next round.
                 Err(BridgeError::Conflict(_) | BridgeError::Offline(_)) => {}
                 Err(BridgeError::Halted) => return Ok(()),
                 Err(e) => return Err(e),

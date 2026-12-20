@@ -24,10 +24,12 @@ use serde::{Deserialize, Serialize};
 mod args;
 mod classify;
 mod defaults;
+pub mod destructive;
 mod facts;
 
 pub use args::{normalise_program, points_outside};
 pub use classify::simple_command;
+pub use destructive::{DestructiveFinding, DestructiveKind};
 pub use facts::ProjectFacts;
 
 /// Which uses of an allowlisted program are routine (Medium risk). Every

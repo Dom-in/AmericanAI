@@ -24,6 +24,21 @@ async fn call(f: &Fixture, tool: &str, args: Value) -> ToolResult {
     f.registry.invoke(&f.open_ctx(ALL_FS), tool, args).await
 }
 
+/// A destructive call (deleting a folder tree) always waits for a person,
+/// even under the open policy: approve it, then run it.
+async fn call_approved(f: &Fixture, tool: &str, args: Value) -> ToolResult {
+    let ctx = f.open_ctx(ALL_FS);
+    let held = f.registry.invoke(&ctx, tool, args).await;
+    assert_eq!(held.status, ToolStatus::ApprovalPending, "{held:?}");
+    let id = held.approval_id.expect("an approval request");
+    f.registry
+        .approvals()
+        .approve(id, "owner", None)
+        .await
+        .unwrap();
+    f.registry.invoke_approved(&ctx, id).await
+}
+
 fn error_of(r: &ToolResult) -> (&str, &str) {
     let e = r
         .error

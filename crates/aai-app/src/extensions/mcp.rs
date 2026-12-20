@@ -364,13 +364,13 @@ impl AppCore {
         self.mcp_tools.is_open(id)
     }
 
-    async fn refresh_mcp_gates(&self) {
+    pub(crate) async fn refresh_mcp_gates(&self) {
         if let Err(e) = self.mcp_tools.refresh().await {
             tracing::error!(error = %e, "MCP gates could not be refreshed");
         }
     }
 
-    async fn authorise_mcp(
+    pub(crate) async fn authorise_mcp(
         &self,
         actor: &Actor,
         change: &str,
@@ -383,7 +383,12 @@ impl AppCore {
         Ok(())
     }
 
-    async fn audit_mcp_failure<T>(&self, actor: &Actor, change: &str, outcome: &CoreResult<T>) {
+    pub(crate) async fn audit_mcp_failure<T>(
+        &self,
+        actor: &Actor,
+        change: &str,
+        outcome: &CoreResult<T>,
+    ) {
         let Err(e) = outcome else { return };
         let entry = AuditEntry::new(
             actor,

@@ -193,17 +193,23 @@ async fn a_blocked_run_is_rewound_and_continues_from_the_step() {
         branches[0].messages.len()
     );
 
-    // Audited: the rewind and each file.
-    let audit = |action: &str| {
+    // Audited: the refused attempt, the rewind and each file.
+    let audit = |action: &str, outcome: aai_security::AuditOutcome| {
         let q = aai_security::AuditQuery {
             action: Some(action.into()),
+            outcome: Some(outcome),
             ..Default::default()
         };
         let core = w.core.clone();
         async move { core.security.audit().query(&q).await.unwrap().entries }
     };
-    assert_eq!(audit("run.rewind").await.len(), 1);
-    assert_eq!(audit("files.restore").await.len(), outcome.files.len());
+    use aai_security::AuditOutcome::{Allowed, Denied};
+    assert_eq!(audit("run.rewind", Denied).await.len(), 1);
+    assert_eq!(audit("run.rewind", Allowed).await.len(), 1);
+    assert_eq!(
+        audit("files.restore", Allowed).await.len(),
+        outcome.files.len()
+    );
 }
 
 #[tokio::test]

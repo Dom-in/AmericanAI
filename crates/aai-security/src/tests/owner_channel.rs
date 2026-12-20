@@ -7,7 +7,7 @@ use crate::audit::{AuditOutcome, AuditQuery};
 use crate::authz::{Action, Resource};
 use crate::error::SecurityError;
 use aai_core::RiskLevel;
-use aai_core::id::{CompanyId, EmployeeId};
+use aai_core::id::{CompanyId, EmployeeId, RunId};
 
 const SENDER: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -114,6 +114,42 @@ async fn the_phone_cannot_approve_critical_or_touch_anything_else() {
         .require(&phone, Action::EmergencyStop, &Resource::Policy)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn the_phone_cannot_rewind_runs_or_restore_files_and_the_refusal_is_audited() {
+    let e = env().await;
+    e.locked_owner().await;
+    let phone = e
+        .authority
+        .owner_channel_actor("telegram", SENDER)
+        .await
+        .unwrap();
+    let run = RunId::new();
+    let resource = Resource::Run {
+        company: Some(CompanyId::new()),
+        run: Some(run),
+    };
+    for action in [Action::RunRewind, Action::FilesRestore] {
+        assert!(
+            matches!(
+                e.svc.require(&phone, action, &resource).await,
+                Err(SecurityError::Denied(_))
+            ),
+            "{action:?} must stay at the desk"
+        );
+        let q = AuditQuery {
+            action: Some(action.as_str().into()),
+            outcome: Some(AuditOutcome::Denied),
+            run_id: Some(run),
+            ..Default::default()
+        };
+        assert_eq!(
+            e.svc.audit().query(&q).await.unwrap().entries.len(),
+            1,
+            "{action:?}"
+        );
+    }
 }
 
 #[tokio::test]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-disconnect"
+description = "Enables the app_disconnect command without any pre-configured scope."
+commands.allow = ["app_disconnect"]
+
+[[permission]]
+identifier = "deny-app-disconnect"
+description = "Denies the app_disconnect command without any pre-configured scope."
+commands.deny = ["app_disconnect"]

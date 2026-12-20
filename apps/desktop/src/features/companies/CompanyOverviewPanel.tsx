@@ -1,5 +1,6 @@
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
 import { CompanyPausePanel, CompanyPausedMark } from "@/features/pauses/CompanyPausePanel";
+import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ListChecks, Pencil, ShieldCheck, Users } from "lucide-react";
 import { Link } from "react-router";
@@ -129,6 +130,10 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
 
       <BossProposalsPanel companyId={company.id} />
       <CompanyPausePanel company={company} />
+
+      <Panel title={tt("planFirst.title")}>
+        <PlanFirstSetting scope={{ scope: "company", id: company.id }} />
+      </Panel>
     </div>
   );
 }

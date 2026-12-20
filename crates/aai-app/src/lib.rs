@@ -30,11 +30,13 @@ pub mod preferences;
 pub mod projects;
 pub mod reports;
 pub mod resources;
+mod restore;
 pub mod review_inbox;
 pub mod reviews;
 pub mod rewind;
 pub mod search;
 pub mod team;
+mod undo_snapshots;
 pub mod views;
 pub mod work;
 // Integration modules (docs/development/INTEGRATION_PLAN.md §8). `background`
@@ -46,6 +48,7 @@ pub mod change_audit;
 pub mod company_settings;
 pub mod ext_agents;
 pub mod jobs;
+pub mod plan_first;
 pub mod project_setup;
 pub mod repos;
 pub mod run_hooks;
@@ -219,6 +222,8 @@ pub struct AppCore {
     pub budget: aai_budget::BudgetGate,
     /// Scoped approval grants (aai-security).
     pub grants: aai_security::GrantPolicy,
+    /// Plan, then approve, then execute (aai-workforce `plan_gate`).
+    pub plan_first: aai_workforce::PlanFirst,
     /// File snapshots and restores (aai-undo).
     pub undo: aai_undo::Undo,
     /// What needs the owner's attention (aai-digest).
@@ -314,7 +319,28 @@ impl AppCore {
         let tasks = TaskService::new(db.clone(), bus.clone());
         let router = Router::new(&db, gateway.clone(), bus.clone());
 
-        let mut registry = ToolRegistry::new(db.pool().clone()).with_events(bus.clone());
+        // The data folder and the undo store come first: run tools snapshot
+        // every file before they write it (see `undo_hooks`), and the
+        // gatekeeper snapshots what an approved destructive call will touch.
+        // The undo store resolves the workspaces folder, so it must exist.
+        std::fs::create_dir_all(&workspaces).map_err(|e| {
+            CoreError::Internal(format!("could not create the workspaces folder: {e}"))
+        })?;
+        let data_dir = workspaces
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(std::env::temp_dir);
+        let undo = aai_undo::Undo::new(
+            &db,
+            aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
+        )
+        .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
+        let mut registry = ToolRegistry::new(db.pool().clone())
+            .with_events(bus.clone())
+            .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(
+                undo.clone(),
+                aai_runtime::RunStore::new(&db),
+            )));
         // Employees get the file and shell builtins plus web, memory, task,
         // messaging and git tools. Each call is still gated by the employee's
         // permissions and the company's approval policy.
@@ -379,13 +405,14 @@ impl AppCore {
         // confined to the company workspaces and to the files the owner
         // authorised for the run's task; the research notebook and the code
         // index (see `jobs::register_job_tools`).
-        std::fs::create_dir_all(&workspaces).map_err(|e| {
-            CoreError::Internal(format!("could not create the workspaces folder: {e}"))
-        })?;
         jobs::register_job_tools(&mut registry, &db, &workspaces)?;
         // Bosses set up their hires' models through the staffing rules.
         let staffing = aai_staffing::StaffingService::new(&db);
         staffing::register_boss_tools(&mut registry, &db, &gateway, &staffing)?;
+        // Plan-first: `plan.submit` for employees, and the gate in front of
+        // their tools (below).
+        let plan_first = aai_workforce::PlanFirst::new(db.pool().clone());
+        plan_first.register(&mut registry)?;
         let tools = Arc::new(registry);
         let pauses = aai_workforce::PauseBoard::new();
         // The tool layer and the run loop share the emergency-stop flag with chat.
@@ -432,17 +459,9 @@ impl AppCore {
             // Attendance and delegation chain of each run (see `grant_choices`).
             .with_run_context(Arc::new(grant_choices::TaskRunContext::new(tasks.clone()))),
         );
-        // The undo store is built before the engine: run tools snapshot
-        // every file before they write it (see `undo_hooks`).
-        let data_dir = workspaces
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(std::env::temp_dir);
-        let undo = aai_undo::Undo::new(
-            &db,
-            aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
-        )
-        .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
+        // Tasks that need a plan first: only reading until a person approves it.
+        let run_tools =
+            Arc::new(plan_first.gate(run_tools, tasks.clone(), aai_runtime::RunStore::new(&db)));
         let work = work::WorkState::default();
         let owner_offset = background::owner_utc_offset();
         let budget = aai_budget::BudgetGate::new(db.pool().clone(), owner_offset);
@@ -647,6 +666,7 @@ impl AppCore {
             jobs,
             budget,
             grants,
+            plan_first,
             undo,
             digest,
             bundle,

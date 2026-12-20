@@ -1,22 +1,10 @@
 /**
- * Links from a skill to the apps it needs. The Apps tab owns the real
- * answers (`features/marketplace/apps/links.ts`); until it lands these stubs
- * keep the same names and shapes, so switching is a one-line import change.
- *
- * The stub does not know which apps are connected, so it says "not
- * connected": the card then shows what the skill needs, which is true either way.
+ * Links from a skill to the apps it needs. The Apps tab owns the answers
+ * (`features/marketplace/apps/links.ts`); this file re-exports them so the
+ * Skills tab has one import, and adds a readable name for app ids that the
+ * Apps catalogue does not list.
  */
-import { marketplacePath } from "../registry";
-
-/** Whether the app with this id is connected. Stub: unknown, treated as not connected. */
-export function isAppConnected(_appId: string): boolean {
-  return false;
-}
-
-/** Where the app's card in the Apps tab is. */
-export function appCardLink(appId: string): string {
-  return marketplacePath("apps", appId);
-}
+export { appCardLink, isAppConnected, useAppConnected } from "../apps/links";
 
 /** A readable name for an app id ("github" → "GitHub"). */
 export function appName(appId: string): string {

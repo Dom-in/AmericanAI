@@ -17,6 +17,7 @@ use super::ignore::{EntryKind, IgnoreRules, walk};
 use super::{blocking, describe, opt_bool, opt_str, opt_u64, str_arg};
 use crate::context::ToolContext;
 use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
+use crate::destructive::Destructive;
 use crate::error::ToolError;
 use crate::output::ToolOutput;
 use crate::tool::{CallAssessment, Tool};
