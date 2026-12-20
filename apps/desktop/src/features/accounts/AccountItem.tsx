@@ -94,12 +94,10 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
       <div id={`${id}-details`} className="account-details" hidden={!open}>
         {open && (
           <>
-            {hasTrouble && (
-              <p className="account-problem selectable">
-                <HealthDetail health={a.health} />
-                {a.health.last_error && <span className="muted"> {a.health.last_error}</span>}
-              </p>
-            )}
+            <p className="account-problem selectable">
+              <HealthDetail health={a.health} />
+              {hasTrouble && a.health.last_error && <span className="muted"> {a.health.last_error}</span>}
+            </p>
             <dl className="dl">
               <dt>{t("connectAi.key")}</dt>
               <dd>{keyStatus(a, descriptor)}</dd>
