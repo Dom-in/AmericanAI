@@ -11,8 +11,8 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
 use aai_security::Actor;
 use aai_skills::{
-    BUILTIN_PACKAGE_ID, Fetched, Fetcher, FileEntry, Locator, Permissions, Scope, SkillError,
-    SkillRef, SkillResult,
+    BUILTIN_PACKAGE_ID, Fetched, Fetcher, FileEntry, Locator, Permissions, SkillError, SkillRef,
+    SkillResult,
 };
 use aai_workforce::SkillPreparer;
 use async_trait::async_trait;
@@ -58,7 +58,7 @@ async fn hire(core: &AppCore, company: CompanyId, name: &str) -> EmployeeId {
             company,
             name,
             "Engineer",
-            RoleKind::Worker,
+            RoleKind::Specialist,
         ))
         .await
         .unwrap()
@@ -183,8 +183,8 @@ impl World {
         sqlx::query("INSERT INTO skill_assignments (package_id, skill_name, scope_kind, scope_id, enabled, updated_at) VALUES (?, ?, ?, ?, 1, ?)")
             .bind(BUILTIN_PACKAGE_ID)
             .bind(SKILL)
-            .bind(Scope::Global.kind())
-            .bind(Scope::Global.id())
+            .bind("global")
+            .bind("")
             .bind("2026-12-20T00:00:00Z")
             .execute(pool)
             .await
@@ -366,8 +366,8 @@ async fn the_default_on_alone_is_not_use() {
     sqlx::query("INSERT INTO skill_assignments (package_id, skill_name, scope_kind, scope_id, enabled, updated_at) VALUES (?, ?, ?, ?, 1, ?)")
         .bind(BUILTIN_PACKAGE_ID)
         .bind(SKILL)
-        .bind(Scope::Global.kind())
-        .bind(Scope::Global.id())
+        .bind("global")
+        .bind("")
         .bind("2026-12-20T00:00:00Z")
         .execute(w.core.db.pool())
         .await
