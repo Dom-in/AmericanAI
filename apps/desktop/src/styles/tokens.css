@@ -75,7 +75,7 @@
   --on-caption-close: #ffffff;
   --statusbar-h: 26px;
   --rail-w: 48px;
-  --context-w: 240px;
+  --sidebar-w: 236px;
   --content-max: 1280px;
   /* Conversations: a centred column that reads like a page, and a roomy composer. */
   --chat-column: 760px;

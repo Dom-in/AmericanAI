@@ -7,6 +7,7 @@
  * planned-state page all read from this list.
  */
 import type { LucideIcon } from "lucide-react";
+import type { WorkCounts } from "@/lib/api";
 import { localizeFields } from "@/lib/i18n";
 import {
   Activity,
@@ -27,6 +28,7 @@ import {
   History,
   HardDrive,
   Home,
+  Hourglass,
   KeyRound,
   ListChecks,
   MessagesSquare,
@@ -85,7 +87,7 @@ export interface NavArea {
   keywords?: string;
 }
 
-export type HubId = "home" | "company" | "work" | "chat" | "resources" | "build" | "knowledge" | "marketplace" | "insight" | "system";
+export type HubId = "home" | "company" | "work" | "chat" | "resources" | "marketplace" | "insight" | "later" | "system";
 
 export interface Hub {
   id: HubId;
@@ -93,17 +95,19 @@ export interface Hub {
   icon: LucideIcon;
 }
 
-/** The rail, top to bottom. "system" sits apart at the foot of the rail. */
+/**
+ * The sidebar, top to bottom. "later" (areas with no screen yet) and "system" sit
+ * apart at the foot of the sidebar.
+ */
 export const HUBS: readonly Hub[] = [
   { id: "home", label: "Home", icon: Home },
   { id: "company", label: "Company", icon: Building2 },
   { id: "work", label: "Work", icon: ListChecks },
   { id: "chat", label: "Chat", icon: MessagesSquare },
   { id: "resources", label: "AI Resources", icon: Cpu },
-  { id: "build", label: "Build", icon: Code2 },
-  { id: "knowledge", label: "Knowledge", icon: BookOpen },
   { id: "marketplace", label: "Marketplace", icon: Store },
   { id: "insight", label: "Insight", icon: BarChart3 },
+  { id: "later", label: "Coming later", icon: Hourglass },
   { id: "system", label: "Settings", icon: Settings },
 ];
 
@@ -138,7 +142,7 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Scheduled and event-driven automations from starters: switch on or off, run now, decide on held steps, and see every run.", keywords: "automation workflows schedule triggers runs" },
   { id: "undo", path: "/undo", label: "Undo changes", icon: History, hub: "work", status: "live", phase: 3,
     description: "Files each run changed, and putting one file or a whole run back as it was before, with confirmation.", keywords: "undo restore revert snapshot files rollback" },
-  { id: "communication", path: "/communication", label: "Communication", icon: MessagesSquare, hub: "chat", status: "planned", phase: 3,
+  { id: "communication", path: "/communication", label: "Communication", icon: MessagesSquare, hub: "later", status: "planned", phase: 3,
     description: "Channels and direct messages between you and your employees, and between employees, with a durable record.", keywords: "messages channels" },
 
   { id: "resources", path: "/resources", label: "Resources overview", icon: Gauge, hub: "resources", status: "live", phase: 3,
@@ -160,19 +164,19 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Vendor coding-agent CLIs (Claude Code, Gemini CLI, Copilot CLI): installed, signed in, and launch approvals.", keywords: "claude code gemini cli copilot codex subscription sign in external agent cli" },
   { id: "mcp", path: "/mcp", label: "MCP Servers", icon: Plug, hub: "resources", status: "live", phase: 5,
     description: "Third-party tool servers: add, approve each step, and decide whether AI employees may use them.", keywords: "mcp model context protocol tools servers plugins" },
-  { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "resources", status: "planned", phase: 6,
+  { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "later", status: "planned", phase: 6,
     description: "Link your own devices so a company can use models and tools running on another machine you control.", keywords: "devices remote" },
 
-  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "build", status: "live", phase: 4,
+  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4,
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },
-  { id: "development", path: "/development", label: "Development", icon: Code2, hub: "build", status: "planned", phase: 4,
+  { id: "development", path: "/development", label: "Development", icon: Code2, hub: "later", status: "planned", phase: 4,
     description: "Sandboxed development workspaces where employees edit, build and run code under your approval policy." },
-  { id: "testing", path: "/testing", label: "Testing", icon: FlaskConical, hub: "build", status: "planned", phase: 4,
+  { id: "testing", path: "/testing", label: "Testing", icon: FlaskConical, hub: "later", status: "planned", phase: 4,
     description: "Test runs started by employees, with results attached to the task as completion evidence.", keywords: "qa" },
 
-  { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "knowledge", status: "planned", phase: 5,
+  { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "later", status: "planned", phase: 5,
     description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory" },
-  { id: "skills", path: "/skills", label: "Skills", icon: HardDrive, hub: "knowledge", status: "live", phase: 5,
+  { id: "skills", path: "/skills", label: "Skills", icon: HardDrive, hub: "resources", status: "live", phase: 5,
     description: "Installed skill packages: instructions employees can be given, with their approval, on/off state and assignments.", keywords: "skills packages instructions grants" },
 
   // The Marketplace: one page with a tab per kind (features/marketplace). Each area flips to
@@ -255,3 +259,36 @@ export function hubLanding(id: HubId, lastVisited?: string): NavArea {
 for (const phase of Object.values(ROADMAP)) localizeFields(phase, `nav.phase.${phase.number}`, ["name", "summary"]);
 for (const hub of HUBS) localizeFields(hub, `nav.hub.${hub.id}`, ["label"]);
 for (const area of NAV_AREAS) localizeFields(area, `nav.area.${area.id}`, ["label", "description"]);
+
+/** A live count beside an area in the sidebar, from the work counts the backend reports. */
+export interface NavBadge {
+  count: number;
+  /** "waiting" needs the user; "working" is information only. */
+  kind: "waiting" | "working";
+}
+
+/**
+ * Sidebar counts by area id. Only areas with a real, non-zero count get one, and
+ * nothing is shown while the counts have not loaded.
+ */
+export function navBadges(counts: Pick<WorkCounts, "working" | "pending_approvals" | "reviewing_tasks"> | undefined): Map<string, NavBadge> {
+  const badges = new Map<string, NavBadge>();
+  if (!counts) return badges;
+  const waiting = counts.pending_approvals + counts.reviewing_tasks;
+  if (waiting > 0) badges.set("reviews", { count: waiting, kind: "waiting" });
+  if (counts.working > 0) badges.set("agents", { count: counts.working, kind: "working" });
+  return badges;
+}
+
+/** What needs the user inside a hub: the sum of its "waiting" counts (0 when nothing does). */
+export function hubWaiting(id: HubId, badges: ReadonlyMap<string, NavBadge>): number {
+  return areasOfHub(id).reduce((sum, a) => {
+    const b = badges.get(a.id);
+    return b?.kind === "waiting" ? sum + b.count : sum;
+  }, 0);
+}
+
+/** Which hubs' area lists are open. The current hub is open unless the user closed it. */
+export function hubIsOpen(id: HubId, currentHub: HubId, open: Readonly<Record<string, boolean>>): boolean {
+  return open[id] ?? id === currentHub;
+}

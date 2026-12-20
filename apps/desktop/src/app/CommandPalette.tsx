@@ -40,7 +40,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
       { id: "act-discover", section: t("app.sectionActions"), title: t("app.discoverAll"), keywords: "refresh test connection sync", run: () => void actions.discoverAll() },
       { id: "act-theme", section: t("app.sectionActions"), title: darkNow ? t("app.lightTheme") : t("app.darkTheme"), keywords: "toggle theme appearance dark light", run: () => update({ theme: darkNow ? "light" : "dark" }) },
       ...(onShowShortcuts ? [{ id: "act-shortcuts", section: t("app.sectionActions"), title: t("app.shortcutsTitle"), shortcut: "Ctrl+/", keywords: "keys keyboard help hotkeys", run: onShowShortcuts }] : []),
-      { id: "act-sidebar", section: t("app.sectionActions"), title: preferences.nav_collapsed ? t("app.showSectionList") : t("app.hideSectionList"), shortcut: "Ctrl+B", keywords: "sidebar navigation collapse expand", run: onToggleSidebar },
+      { id: "act-sidebar", section: t("app.sectionActions"), title: preferences.nav_collapsed ? t("app.expandSidebar") : t("app.collapseSidebar"), shortcut: "Ctrl+B", keywords: "sidebar navigation collapse expand", run: onToggleSidebar },
       stopEngaged
         ? { id: "act-resume", section: t("app.sectionActions"), title: t("app.releaseEmergencyStop"), keywords: "resume allow", run: onRequestResume }
         : { id: "act-stop", section: t("app.sectionActions"), title: t("app.engageEmergencyStop"), hint: t("app.haltsNow"), shortcut: "Ctrl+Shift+E", keywords: "halt kill panic", run: onEngageStop },
