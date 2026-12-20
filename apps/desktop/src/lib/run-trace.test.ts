@@ -93,7 +93,7 @@ describe("runTotals", () => {
 });
 
 describe("cliTotals", () => {
-  const launch = (price: number | null, input: number | null) => ({
+  const launch = (price: number | null, input: number | null, own: number | null = null) => ({
     at: "2026-12-20T10:00:00Z",
     agent_id: "claude-code",
     model_id: "m",
@@ -103,10 +103,16 @@ describe("cliTotals", () => {
     cache_write_tokens: null,
     duration_ms: 1000,
     api_list_price_usd: price,
+    cli_estimate_usd: own,
+    models: [],
   });
   it("sums reported tokens and drops the estimate when one launch has none", () => {
-    expect(cliTotals([launch(0.5, 10), launch(0.25, null)])).toEqual({ input: 10, output: 10, apiListPrice: 0.75 });
+    expect(cliTotals([launch(0.5, 10), launch(0.25, null)])).toEqual({ input: 10, output: 10, apiListPrice: 0.75, ownEstimate: null });
     expect(cliTotals([launch(0.5, 10), launch(null, 1)]).apiListPrice).toBeNull();
-    expect(cliTotals([])).toEqual({ input: null, output: null, apiListPrice: null });
+    expect(cliTotals([])).toEqual({ input: null, output: null, apiListPrice: null, ownEstimate: null });
+  });
+  it("keeps Claude Code's own estimate apart, and only when every launch has one", () => {
+    expect(cliTotals([launch(null, 1, 0.5), launch(null, 1, 0.25)])).toMatchObject({ apiListPrice: null, ownEstimate: 0.75 });
+    expect(cliTotals([launch(null, 1, 0.5), launch(null, 1)]).ownEstimate).toBeNull();
   });
 });

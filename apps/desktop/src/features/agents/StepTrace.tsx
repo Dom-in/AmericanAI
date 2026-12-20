@@ -1,4 +1,4 @@
-import type { CliLaunchUsage, RunDetail } from "@/lib/api";
+import type { CliLaunchUsage, CliModelTokens, RunDetail } from "@/lib/api";
 import { Panel } from "@/components/ui";
 import { formatInt, formatLatency, formatRelative, formatUsd } from "@/lib/format";
 import { plural, t } from "@/lib/i18n";
@@ -106,6 +106,21 @@ export function RunTraceSummary({ detail, steps }: { detail: Pick<RunDetail, "tr
   );
 }
 
+/** What each model of a launch used, when there was more than one. */
+function ModelTokens({ models }: { models: CliModelTokens[] }) {
+  return (
+    <ul className="plain-list step-trace-requests" aria-label={t("runTrace.perModel")}>
+      {models.map((m) => (
+        <li key={m.model} className="faint">
+          <span className="mono">{m.model}</span> · <span className="num">{t("runTrace.inOut", { input: tokens(m.input_tokens), output: tokens(m.output_tokens) })}</span>
+          {m.cache_read_tokens != null && <> · {t("runTrace.cacheRead")}: <span className="num">{formatInt(m.cache_read_tokens)}</span></>}
+          {m.cache_write_tokens != null && <> · {t("runTrace.cacheWrite")}: <span className="num">{formatInt(m.cache_write_tokens)}</span></>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function CliLaunches({ launches }: { launches: CliLaunchUsage[] }) {
   return (
     <div className="stack">
@@ -117,7 +132,7 @@ function CliLaunches({ launches }: { launches: CliLaunchUsage[] }) {
             <strong>{t("runTrace.cliLaunch", { agent: l.agent_id, when: formatRelative(l.at) })}</strong>
             <dl className="step-trace-grid">
               <dt>{t("runTrace.model")}</dt>
-              <dd className="mono">{l.model_id ?? na()}</dd>
+              <dd className="mono">{l.model_id ?? (l.models.map((m) => m.model).join(", ") || na())}</dd>
               <dt>{t("runTrace.input")}</dt>
               <dd className="num">{tokens(l.input_tokens)}</dd>
               <dt>{t("runTrace.output")}</dt>
@@ -130,7 +145,17 @@ function CliLaunches({ launches }: { launches: CliLaunchUsage[] }) {
               <dd className="num">{formatLatency(l.duration_ms)}</dd>
               <dt>{t("runTrace.apiPrice")}</dt>
               <dd>{l.api_list_price_usd == null ? na() : t("runTrace.apiEstimate", { amount: formatUsd(l.api_list_price_usd) })}</dd>
+              {l.cli_estimate_usd != null && (
+                <>
+                  <dt>{t("runTrace.ownEstimate")}</dt>
+                  <dd>
+                    {t("runTrace.ownEstimateValue", { amount: formatUsd(l.cli_estimate_usd) })}
+                    <div className="faint">{t("runTrace.ownEstimateNote")}</div>
+                  </dd>
+                </>
+              )}
             </dl>
+            {l.models.length > 1 && <ModelTokens models={l.models} />}
           </li>
         ))}
       </ul>

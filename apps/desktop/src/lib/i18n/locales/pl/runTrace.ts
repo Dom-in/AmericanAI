@@ -24,4 +24,9 @@ export default {
   wallTime: "Czas całkowity",
   apiPrice: "Według cennika API",
   apiEstimate: "około {amount} według cennika API, nie tyle, ile Ci naliczono",
+  ownEstimate: "Własny szacunek Claude Code",
+  ownEstimateValue: "około {amount}; to szacunek, a nie rachunek",
+  ownEstimateNote: "Claude Code sam to obliczył. W subskrypcji nie płaci się za każde uruchomienie.",
+  ownEstimateShort: "około {amount}; własny szacunek Claude Code, a nie rachunek",
+  perModel: "Tokeny według modelu",
 };

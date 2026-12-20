@@ -1506,6 +1506,19 @@ export interface CliLaunchUsage {
   duration_ms: number;
   /** About this at the vendor's API list price; never what was billed. `null` without a model, tokens or price. */
   api_list_price_usd: number | null;
+  /** Claude Code's own estimate (`total_cost_usd`); never what was billed. `null` when it gave none, and for other CLIs. */
+  cli_estimate_usd: number | null;
+  /** Tokens per model; empty when the CLI did not report them so. */
+  models: CliModelTokens[];
+}
+
+/** `aai_extagent::ModelTokens`. */
+export interface CliModelTokens {
+  model: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
 }
 
 export interface RunTrace {
