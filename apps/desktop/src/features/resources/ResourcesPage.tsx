@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Cpu, Info } from "lucide-react";
+import { Cpu } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { HealthDetail, HealthStatusMark } from "@/components/domain";
+import { Disclosure } from "@/components/Disclosure";
 import { Badge, EmptyState, ErrorState, Metric, Page, Skeleton } from "@/components/ui";
 import { api, type AccountPatch, type UsageSummary } from "@/lib/api";
 import type { AccountResource, LimitBar } from "@/lib/api-resources";
@@ -12,7 +13,7 @@ import { formatClock, formatDateTime, formatInt, formatRelative, formatTokens, f
 import { useResourcesOverview } from "@/lib/queries";
 import { ACCESS_COPY, LIMIT_SOURCE_LABEL, aheadOfPace, limitTone, remainingShare } from "@/lib/resources";
 import { rich } from "@/components/RichText";
-import { t } from "@/lib/i18n";
+import { plural, t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { FallbackEditor } from "./FallbackEditor";
 import "@/styles/resources.css";
@@ -41,7 +42,7 @@ export function ResourcesPage() {
     <Page
       title={t("resources.title")}
       wide
-      description={t("resources.description")}
+      description={t("aiResources.description")}
     >
       {overview.error && <ErrorState error={overview.error} title={t("resources.loadFailed")} onRetry={() => void overview.refetch()} />}
       {overview.isPending ? (
@@ -52,14 +53,14 @@ export function ResourcesPage() {
         <section className="panel">
           <EmptyState
             icon={Cpu}
-            title={t("resources.noAccount")}
+            title={t("aiResources.emptyTitle")}
             actions={
               <Link to="/accounts?add=1" className="btn btn-primary">
-                <span>{t("resources.addAccount")}</span>
+                <span>{t("aiResources.connect")}</span>
               </Link>
             }
           >
-            <p>{t("resources.noAccountBody")}</p>
+            <p>{t("aiResources.emptyBody")}</p>
           </EmptyState>
         </section>
       ) : data ? (
@@ -71,11 +72,6 @@ export function ResourcesPage() {
             <Metric label={t("resources.knownCostToday")} value={formatUsd(totals.cost)} note={totals.unknown > 0 ? t("resources.plusUnknown", { count: totals.unknown }) : t("resources.noUnknown")} />
           </div>
 
-          <p className="resources-notice" role="note">
-            <Info size={14} aria-hidden />
-            <span>{t("resources.notice", { headers: data.rate_limit_headers_recorded ? "" : ` ${t("resources.noticeHeaders")}` })}</span>
-          </p>
-
           <div className="resources-list">
             {data.accounts.map((a) => (
               <AccountCard key={a.account.id} resource={a} />
@@ -84,9 +80,12 @@ export function ResourcesPage() {
 
           <FallbackEditor accounts={data.accounts} saved={data.fallback_order} />
 
-          <p className="faint resources-foot">
-            {t("resources.foot", { dayStart: formatDateTime(data.day_start), monthStart: formatDateTime(data.month_start) })}
-          </p>
+          <Disclosure label={t("aiResources.howCounted")}>
+            <div className="resources-foot">
+              <p>{t("aiResources.limitNote")}</p>
+              <p>{t("resources.foot", { dayStart: formatDateTime(data.day_start), monthStart: formatDateTime(data.month_start) })}</p>
+            </div>
+          </Disclosure>
         </>
       ) : null}
     </Page>
@@ -131,48 +130,24 @@ function AccountCard({ resource: r }: { resource: AccountResource }) {
         ) : (
           <HealthDetail health={r.account.health} />
         )}
-        <p className="faint">{access.note}</p>
+        <p className="muted">
+          {r.today.requests === 0 ? t("aiResources.notUsedToday") : [plural("aiResources.requestsToday", r.today.requests) + (r.today.failures > 0 ? ` ${t("resources.failedCount", { count: formatInt(r.today.failures) })}` : ""), t("resources.known", { amount: formatUsd(r.today.known_cost_usd) })].join(" · ")}
+          {r.today.requests_with_unknown_cost > 0 && ` ${t("resources.plusUnknownShort", { count: r.today.requests_with_unknown_cost })}`}
+        </p>
       </div>
 
-      <section className="resource-section" aria-label={t("resources.recentFailures")}>
-        <h3>{t("resources.failures24h")}</h3>
-        {r.failures.length === 0 ? (
-          <p className="muted">{t("resources.noneRecorded")}</p>
-        ) : (
-          <ul className="resource-failures">
-            {r.failures.map((f) => (
-              <li key={f.kind} title={f.last_message ?? undefined}>
-                <span>{failureCopy(f.kind).title}</span>
-                <span className="num">× {formatInt(f.count)}</span>
-                <span className="faint">{t("resources.last", { time: formatRelative(f.last_at) })}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {r.limits.length > 0 && (
+        <section className="resource-section" aria-label={t("resources.limits")}>
+          <h3>{t("resources.limits")}</h3>
+          {r.limits.map((l) => (
+            <LimitRow key={l.source} bar={l} />
+          ))}
+        </section>
+      )}
 
-      <section className="resource-section resource-usage" aria-label={t("resources.usage")}>
-        <UsageBlock label={t("resources.today")} usage={r.today} />
-        <UsageBlock label={t("resources.thisMonth")} usage={r.month} />
-      </section>
-
-      <section className="resource-section" aria-label={t("resources.limits")}>
-        <h3>{t("resources.limits")}</h3>
-        {r.limits.length === 0 ? (
-          <p className="muted">
-            {t("resources.noLimit")}{" "}
-            {r.access === "api_key" ? rich(t("resources.apiKeyLimits"), { link: <Link to="/accounts">{t("resources.aiAccounts")}</Link> }) : t("resources.localLimits")}
-          </p>
-        ) : (
-          r.limits.map((l) => <LimitRow key={l.source} bar={l} />)
-        )}
-      </section>
-
-      <section className="resource-section" aria-label={t("resources.inUseNow")}>
-        <h3>{t("resources.inUseNow")}</h3>
-        {r.in_use.length === 0 ? (
-          <p className="muted">{t("resources.noRunOnAccount")}</p>
-        ) : (
+      {r.in_use.length > 0 && (
+        <section className="resource-section" aria-label={t("resources.inUseNow")}>
+          <h3>{t("resources.inUseNow")}</h3>
           <ul className="resource-uses">
             {r.in_use.map((u) => (
               <li key={u.run_id}>
@@ -183,8 +158,8 @@ function AccountCard({ resource: r }: { resource: AccountResource }) {
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className="resource-section resource-default" aria-label={t("resources.defaultModel")}>
         <label className="field-label" htmlFor={`default-${r.account.id}`}>
@@ -210,6 +185,36 @@ function AccountCard({ resource: r }: { resource: AccountResource }) {
         </select>
         {usable.length === 0 && <p className="faint">{t("resources.noModel")}</p>}
       </section>
+
+      <Disclosure label={t("aiResources.details")}>
+        <p className="faint">{access.note}</p>
+        {r.limits.length === 0 && (
+          <p className="muted">
+            {t("resources.noLimit")}{" "}
+            {r.access === "api_key" ? rich(t("resources.apiKeyLimits"), { link: <Link to="/accounts">{t("resources.aiAccounts")}</Link> }) : t("resources.localLimits")}
+          </p>
+        )}
+        <section className="resource-section" aria-label={t("resources.recentFailures")}>
+          <h3>{t("resources.failures24h")}</h3>
+          {r.failures.length === 0 ? (
+            <p className="muted">{t("resources.noneRecorded")}</p>
+          ) : (
+            <ul className="resource-failures">
+              {r.failures.map((f) => (
+                <li key={f.kind} title={f.last_message ?? undefined}>
+                  <span>{failureCopy(f.kind).title}</span>
+                  <span className="num">× {formatInt(f.count)}</span>
+                  <span className="faint">{t("resources.last", { time: formatRelative(f.last_at) })}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="resource-section resource-usage" aria-label={t("resources.usage")}>
+          <UsageBlock label={t("resources.today")} usage={r.today} />
+          <UsageBlock label={t("resources.thisMonth")} usage={r.month} />
+        </section>
+      </Disclosure>
     </article>
   );
 }

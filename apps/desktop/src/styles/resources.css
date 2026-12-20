@@ -1,23 +1,5 @@
 /* ---- AI Resources ----------------------------------------------------------- */
 
-.resources-notice {
-  display: flex;
-  gap: var(--s2);
-  align-items: flex-start;
-  margin: 0;
-  padding: var(--s3) var(--s4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--bg-surface);
-  color: var(--text-muted);
-  font-size: var(--t-12);
-  line-height: 18px;
-}
-.resources-notice > svg {
-  flex: none;
-  margin-top: var(--s0);
-}
-
 .resources-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
@@ -118,7 +100,11 @@
   max-width: 100%;
 }
 .resources-foot {
-  margin: 0;
+  display: grid;
+  gap: var(--s2);
+  max-width: 76ch;
+  padding-left: var(--s6);
+  color: var(--text-muted);
   font-size: var(--t-12);
 }
 
@@ -166,14 +152,11 @@
 
 /* ---- Fallback order ------------------------------------------------------- */
 
-.fallback-grid {
+.fallback-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--s6);
-  align-items: start;
+  gap: var(--s3);
 }
 @media (max-width: 1000px) {
-  .fallback-grid,
   .resource-usage {
     grid-template-columns: 1fr;
   }
