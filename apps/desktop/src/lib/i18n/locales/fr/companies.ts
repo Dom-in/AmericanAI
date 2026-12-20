@@ -78,4 +78,7 @@ export default {
   "overlap.serialize": "Avertir et les exécuter l'une après l'autre",
   "overlap.warn": "Avertir et les exécuter en même temps",
   overlapHint: "Avant que des tâches s'exécutent en parallèle, les fichiers que chacune modifiera sont prédits. Pendant l'exécution, un second rédacteur d'un fichier est mis en attente ou averti, et ne supprime jamais les fichiers d'une autre tâche.",
+  reviewLimitLabel: "Retenir le nouveau travail quand autant d'éléments attendent ma revue",
+  reviewLimitHint: "Laisse vide pour aucune limite (par défaut). De 1 à {max}. Tant que ta file de revue (actions retenues et travail rendu) compte autant d'éléments, les nouveaux démarrages de tâches attendent ; le travail en cours continue. Les tâches retenues redémarrent quand la file diminue.",
+  reviewLimitInvalid: "Saisis un nombre entier de 1 à {max}, ou laisse vide.",
 };

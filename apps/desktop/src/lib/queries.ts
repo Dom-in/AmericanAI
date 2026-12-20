@@ -216,6 +216,8 @@ export const useBoard = (companyId: string | null) =>
 export const useTask = (id: string | null) => useQuery({ queryKey: queryKeys.taskDetail(id ?? ""), queryFn: () => api.taskGet(id as string), enabled: !!id });
 export const useWorkOverlaps = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskOverlaps(companyId ?? ""), queryFn: () => api.workOverlaps(companyId as string), enabled: !!companyId });
+export const useWorkReviewWaits = (companyId: string | null) =>
+  useQuery({ queryKey: queryKeys.taskReviewWaits(companyId ?? ""), queryFn: () => api.workReviewWaits(companyId as string), enabled: !!companyId });
 export const useAssignmentProposals = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskProposals(companyId ?? ""), queryFn: () => api.assignmentProposals(companyId as string, 10), enabled: !!companyId });
 

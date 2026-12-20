@@ -90,6 +90,8 @@
     "allow-work-stop",
     "allow-work-running",
     "allow-work-overlaps",
+    "allow-work-review-waits",
+    "allow-work-start-held",
     "allow-work-counts",
     "allow-work-resume-waiting",
     "allow-work-dismiss-error",

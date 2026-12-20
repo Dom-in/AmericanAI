@@ -123,6 +123,8 @@ pub(crate) struct WorkState {
     mock: Arc<Mutex<Option<MockProvider>>>,
     /// Overlaps between parallel tasks (see `overlap`).
     pub(crate) overlap: crate::overlap::OverlapState,
+    /// Tasks waiting for the review queue (see `review_throttle`).
+    pub(crate) review: crate::review_throttle::ReviewWaits,
 }
 
 impl WorkState {
@@ -287,6 +289,7 @@ impl AppCore {
             .max_concurrent_working as usize;
         let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
         self.hold_if_paused(&task, assignee).await?;
+        self.hold_if_review_backlog(&task).await?;
         self.apply_scripted_mock().await;
         // Predicted before the gate (it may index the workspace); decided
         // and leased under it, so two starts cannot both miss each other.
@@ -342,6 +345,7 @@ impl AppCore {
             inner.errors.remove(&task_id);
             inner.running.insert(task_id, work.clone());
         }
+        self.work.review.remove(task_id);
         self.lease_started(&task, &footprint).await;
         let core = self.clone();
         tokio::spawn(async move { core.drive(task_id).await });

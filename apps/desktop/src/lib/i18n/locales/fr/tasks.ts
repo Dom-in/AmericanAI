@@ -162,4 +162,13 @@ export default {
   viewList: "Liste",
   viewBoard: "Tableau",
   newTaskKey: "Nouvelle tâche (C)",
+  reviewBacklogHeld: "En attente : revues en retard",
+  reviewBacklogReason: "Ta file de revue contient {count} élément(s) et cette entreprise retient le nouveau travail à partir de {limit}. Il démarre quand la file passe sous {limit}.",
+  heldForYou: "Vous attend",
+  heldForYouReason: "Retenue lors de l'arrêt d'urgence. Elle démarre quand vous appuyez sur Démarrer les tâches retenues.",
+  heldNotStarted: "Pas encore démarrée",
+  heldAfterStop: "Tâches retenues depuis l'arrêt d'urgence : {count}. Elles ne démarrent que si vous le demandez.",
+  startHeld: "Démarrer les tâches retenues ({count})",
+  startHeldDone: "Démarrées : {started}. Encore en attente : {waiting}.",
+  startHeldFailed: "Les tâches retenues n'ont pas pu être démarrées",
 };

@@ -162,4 +162,13 @@ export default {
   viewList: "List",
   viewBoard: "Board",
   newTaskKey: "New task (C)",
+  reviewBacklogHeld: "Waits: review backlog",
+  reviewBacklogReason: "Your review queue has {count} item(s) and this company holds new work at {limit}. It starts when the queue is below {limit}.",
+  heldForYou: "Waits for you",
+  heldForYouReason: "It was held when the emergency stop was pressed. It starts when you press Start held tasks.",
+  heldNotStarted: "Not started yet",
+  heldAfterStop: "Tasks held since the emergency stop: {count}. They start only when you say so.",
+  startHeld: "Start held tasks ({count})",
+  startHeldDone: "Started: {started}. Still waiting: {waiting}.",
+  startHeldFailed: "The held tasks could not be started",
 };

@@ -162,4 +162,13 @@ export default {
   viewList: "Liste",
   viewBoard: "Board",
   newTaskKey: "Neue Aufgabe (C)",
+  reviewBacklogHeld: "Wartet: Prüfstau",
+  reviewBacklogReason: "Deine Prüfliste hat {count} Einträge, und diese Firma hält neue Arbeit ab {limit} an. Sie startet, sobald die Liste unter {limit} liegt.",
+  heldForYou: "Wartet auf dich",
+  heldForYouReason: "Beim Notstopp angehalten. Startet, wenn du auf „Angehaltene Aufgaben starten“ drückst.",
+  heldNotStarted: "Noch nicht gestartet",
+  heldAfterStop: "Seit dem Notstopp angehaltene Aufgaben: {count}. Sie starten nur, wenn du es sagst.",
+  startHeld: "Angehaltene Aufgaben starten ({count})",
+  startHeldDone: "Gestartet: {started}. Warten noch: {waiting}.",
+  startHeldFailed: "Die angehaltenen Aufgaben konnten nicht gestartet werden",
 };

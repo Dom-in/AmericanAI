@@ -162,4 +162,13 @@ export default {
   viewList: "Lista",
   viewBoard: "Tablero",
   newTaskKey: "Nueva tarea (C)",
+  reviewBacklogHeld: "En espera: revisiones pendientes",
+  reviewBacklogReason: "Tu cola de revisión tiene {count} elemento(s) y esta empresa detiene el trabajo nuevo a partir de {limit}. Empieza cuando la cola baje de {limit}.",
+  heldForYou: "Te espera a ti",
+  heldForYouReason: "Quedó retenida al pulsar la parada de emergencia. Empieza cuando pulses Iniciar tareas retenidas.",
+  heldNotStarted: "Aún sin iniciar",
+  heldAfterStop: "Tareas retenidas desde la parada de emergencia: {count}. Solo empiezan cuando tú lo digas.",
+  startHeld: "Iniciar tareas retenidas ({count})",
+  startHeldDone: "Iniciadas: {started}. Siguen en espera: {waiting}.",
+  startHeldFailed: "No se pudieron iniciar las tareas retenidas",
 };
