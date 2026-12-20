@@ -62,6 +62,7 @@ From [crates/aai-skills/src/lib.rs](../../crates/aai-skills/src/lib.rs):
 | Assignment | `assign`, `unassign`, `assignments`, `effective_skills`, `granted_permissions`, `allowed_tools_for` |
 | Use by an agent (progressive disclosure) | `catalog_for` (names and descriptions), `load_for` (full instructions on demand), `read_file` (one bundled file, path-checked and size-capped), `usage` |
 | Sources | `add_source`, `sources`, `set_source_enabled`, `remove_source`, `available`, `refresh`, `stage_available` |
+| Official downloads | `official_index`, `stage_official`, `keep_moved_builtin` (see `marketplace/README.md`) |
 | Other | `install_builtin_skills`, `audit_log` |
 
 Tables (migration `0017`): `skill_packages`, `skill_package_versions`,

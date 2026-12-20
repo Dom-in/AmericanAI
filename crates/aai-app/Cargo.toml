@@ -69,6 +69,7 @@ async-trait.workspace = true
 getrandom = "0.4"
 
 [dev-dependencies]
+sqlx.workspace = true
 tempfile.workspace = true
 # MemoryKeyProvider for the grant check tests (src/grant_check.rs).
 aai-security = { workspace = true, features = ["test-support"] }

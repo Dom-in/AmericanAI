@@ -70,8 +70,26 @@ review checklist, handover note and research with citations.
   and who it is assigned to.
 
 A skill reaches an employee only when its package is installed and on, and both
-the company and the employee hold its grant. Installing and reviewing packages from
-other publishers is not available in this version.
+the company and the employee hold its grant.
+
+### Download a skill made by AmericanAI
+
+Some skills are not part of the app. You download the ones you want:
+
+1. Open **Marketplace > Skills** and choose **Download** on a skill. The app gets it
+   from this project's page on GitHub and checks that it is exactly the version in its
+   list. This needs an internet connection.
+2. Read the review and approve it. Nobody can use the skill yet.
+3. Choose who gets it: one employee, or everybody who works in a company now. This
+   also switches on both grants described below.
+
+A skill you have shows **Downloaded**. Its page lists who has it. There you can give it
+to more people (also to people hired later), take it away, or choose **Remove** to take
+it away from everybody and delete the download.
+
+**AmericasM Expert** used to be built in. If a company or employee of yours used it, they
+keep it, and you get a notification about the change. If the app cannot find its copy, the
+notification asks you to download the skill again.
 
 ## Grant to a company and an employee
 

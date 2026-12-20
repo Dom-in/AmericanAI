@@ -14,7 +14,7 @@ use crate::fetch::{
 };
 use crate::ingest::{copy_folder, extract_zip};
 use crate::limits::Limits;
-use crate::manifest::{PackageManifest, validate_package_id};
+use crate::manifest::{FIRST_PARTY_PREFIX, PackageManifest, validate_package_id};
 use crate::model::{PackageVersion, SourceId};
 use crate::paths::link_kind;
 use crate::prepare::{looks_like_package, offers_update, prepare};
@@ -150,6 +150,10 @@ impl SkillService {
                 self.store.set_source_result(source_id, None).await?;
                 let mut updates = Vec::new();
                 for listing in &available {
+                    // A source cannot update what comes from AmericanAI itself.
+                    if listing.package_id.starts_with(FIRST_PARTY_PREFIX) {
+                        continue;
+                    }
                     let Some(pkg) = self.store.package(&listing.package_id).await? else {
                         continue;
                     };
@@ -300,7 +304,7 @@ impl SkillService {
             first_party: false,
             source: Some(source_id),
             expect: Some((listing.package_id.clone(), listing.version.clone())),
-            archive_sha256: None,
+            ..StageOptions::default()
         };
         self.stage_located(&listing.locator, fetcher, opts).await
     }

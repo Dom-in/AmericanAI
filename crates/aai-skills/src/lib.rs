@@ -41,7 +41,8 @@ mod limits;
 pub mod manifest;
 pub mod market;
 mod model;
-pub mod paths;
+pub mod official;
+mod paths;
 mod prepare;
 pub mod proposal;
 pub mod requirements;
@@ -74,6 +75,10 @@ pub use model::{
     LoadedSkill, Package, PackageDiff, PackageStatus, PackageVersion, Review, Scope, ScopeSet,
     SkillInfo, SkillRef, SkillUsage, SourceId, VersionState,
 };
+pub use official::{
+    MAX_OFFICIAL_FILE_BYTES, MAX_OFFICIAL_FILES, OFFICIAL_DOWNLOAD_HOST, OFFICIAL_INDEX_FORMAT,
+    OFFICIAL_SKILL_PREFIX, OfficialIndex, OfficialSkill, official_package_id,
+};
 pub use paths::PathRejection;
 pub use proposal::{
     LEARNED_PACKAGE_PREFIX, ProposalApproval, ProposalInstalled, ProposalOrigin, ProposalSource,
@@ -85,8 +90,9 @@ pub use requirements::{
 pub use scan::{Finding, FindingKind, HEURISTIC_NOTICE, ScanReport, Severity};
 pub use service::{
     BUILTIN_DEFAULT_ON, BUILTIN_FEATURED, BUILTIN_PACKAGE_ID, BUILTIN_VERSION, EssentialsPack,
-    INTERRUPTED_APPROVAL, KEPT_VERSIONS, MarketItem, MarketOrigin, MarketState, MarketUpdate,
-    Marketplace, OFFICIAL_PUBLISHER, RestoreRequest, SKILLS_EVENT_KIND, SkillService, TrustState,
+    INTERRUPTED_APPROVAL, KEPT_VERSIONS, MOVED_BUILTINS, MarketItem, MarketOrigin, MarketState,
+    MarketUpdate, Marketplace, OFFICIAL_PUBLISHER, RestoreRequest, SKILLS_EVENT_KIND, SkillService,
+    TrustState,
 };
 pub use signature::{
     Ed25519Verifier, PublisherVerification, SIGNATURE_FILE, SignatureRecord, SignatureState,
