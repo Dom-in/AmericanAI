@@ -99,7 +99,7 @@ export function ActivityPage() {
               filtered ? (
                 <Button onClick={clear}>{t("activity.clearFilters")}</Button>
               ) : (
-                <Link to="/workspace" className="btn btn-primary">
+                <Link to="/chat" className="btn btn-primary">
                   <span>{t("records.activity.startChat")}</span>
                 </Link>
               )

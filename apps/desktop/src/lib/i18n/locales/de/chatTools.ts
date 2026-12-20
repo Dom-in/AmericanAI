@@ -12,4 +12,8 @@ export default {
   unreadFromHere: "Ab hier als ungelesen markieren",
   markedUnread: "Als ungelesen markiert",
   markUnreadFailed: "Konnte nicht als ungelesen markiert werden",
+  pinned: "Angepinnt",
+  rowMenu: "Mehr zu {name}",
+  you: "dich",
+  quotedNotLoaded: "Diese Nachricht steht weiter oben. Lade ältere Nachrichten, um sie zu sehen.",
 };

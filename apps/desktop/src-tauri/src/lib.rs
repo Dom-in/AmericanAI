@@ -671,6 +671,8 @@ pub fn run() {
             commands::undo::undo_restore_run,
             commands::undo::undo_restore_file,
             commands::undo::undo_set_kept,
+            commands::file_library::file_library_list,
+            commands::file_library::file_library_preview,
             commands::rewind::run_rewind_preview,
             commands::rewind::run_rewind,
             commands::rewind::run_rewinds,

@@ -12,4 +12,8 @@ export default {
   unreadFromHere: "Markera som oläst härifrån",
   markedUnread: "Markerat som oläst",
   markUnreadFailed: "Det gick inte att markera som oläst",
+  pinned: "Fästa",
+  rowMenu: "Mer om {name}",
+  you: "dig",
+  quotedNotLoaded: "Meddelandet finns längre upp. Läs in äldre meddelanden för att se det.",
 };

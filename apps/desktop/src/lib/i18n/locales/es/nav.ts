@@ -90,6 +90,8 @@ export default {
   "area.settings.description": "Apariencia, ubicación de los datos e información sobre esta instalación.",
   "area.backups.label": "Copias de seguridad",
   "area.backups.description": "Haz una copia de tus datos ahora, copia las copias a otro lugar y restaura una, con una copia de seguridad previa.",
+  "area.files.label": "Archivos",
+  "area.files.description": "Todo lo que tus empleados han creado o cambiado, lo más reciente primero.",
   "area.undo.label": "Deshacer cambios",
   "area.undo.description": "Archivos que cambió cada ejecución, y cómo devolver un archivo o una ejecución entera a como estaba antes, con confirmación.",
   "area.budgets.label": "Límites de gasto",

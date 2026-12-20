@@ -19,6 +19,7 @@ import { useAccounts, useActivity, useBriefing, useModels, useTasksDoneSince } f
 import { NEED_LABEL, needsYou, startOfToday, type NeedKind } from "@/lib/today";
 import { toast } from "@/lib/toast";
 import { GuideLink, HomeGuideCard } from "@/features/onboarding/GuideEntry";
+import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { formatDate, t } from "@/lib/i18n";
 
 const NEED_TONE: Record<NeedKind, Exclude<Tone, "neutral">> = {
@@ -62,13 +63,14 @@ export function HomePage() {
   const noAccounts = accounts.data !== undefined && list.length === 0;
   const b = briefing.data;
   const needs = b ? needsYou(b) : [];
+  const checkIns = useSpendCheckIns(b?.companies.map((c) => c.id) ?? []);
 
   return (
     <Page
       title={t("home.title")}
       description={today}
       actions={
-        <Button icon={MessageSquarePlus} onClick={() => void actions.newConversation()}>
+        <Button icon={MessageSquarePlus} onClick={actions.writeToSomeone}>
           {t("app.newConversation")}
         </Button>
       }
@@ -118,8 +120,9 @@ export function HomePage() {
         </Panel>
       ) : (
         <>
-          <Section title={t("home.needsYou")} count={needs.length}>
-            {needs.length === 0 ? (
+          <Section title={t("home.needsYou")} count={needs.length + checkIns.length}>
+            {checkIns.length > 0 && b.companies.map((c) => <SpendCheckIns key={c.id} companyId={c.id} />)}
+            {needs.length === 0 ? checkIns.length > 0 ? null : (
               <p className="home-clear">
                 <CheckCircle2 size={16} aria-hidden /> {t("home.nothingWaiting")}
               </p>

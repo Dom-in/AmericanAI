@@ -36,6 +36,8 @@ export default {
   cancelFailed: "No se pudo cancelar el inicio de sesión en {app}",
   defaultNew: "Los nuevos empleados lo usan",
   defaultHint: "Los empleados que ya tienes siguen igual.",
+  employeesNote: "Tus empleados aún no usan esta cuenta.",
+  employeesChoose: "Elegir quién puede usarla",
   defaultFailed: "No se pudo cambiar lo que usan los nuevos empleados",
   apiTitle: "Usar una clave de API de {vendor} en su lugar",
   apiNote: "{vendor} cobra por uso, aparte de cualquier plan.",

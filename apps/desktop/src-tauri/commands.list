@@ -477,6 +477,8 @@ undo_changes
 undo_restore_run
 undo_restore_file
 undo_set_kept
+file_library_list
+file_library_preview
 # rewind a run to step N
 run_rewind_preview
 run_rewind
