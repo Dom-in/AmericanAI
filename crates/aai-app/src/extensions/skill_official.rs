@@ -8,7 +8,7 @@
 
 use super::skill_fetch::SkillSourceFetcher;
 use super::skills::{AssignScope, skill_permission};
-use crate::AppCore;
+use crate::{AppCore, Readable};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_org::Employee;
@@ -106,12 +106,6 @@ impl AppCore {
             SkillTarget::Company(c) => (c, self.staff_of(c).await?, AssignScope::Company(c)),
             SkillTarget::Employee(e) => {
                 let employee = self.org.get_employee(e).await?;
-                if !employee.is_employed() {
-                    return Err(CoreError::Invalid(format!(
-                        "{} no longer works here",
-                        employee.name
-                    )));
-                }
                 (
                     employee.company_id,
                     vec![employee],
@@ -119,6 +113,14 @@ impl AppCore {
                 )
             }
         };
+        // Before the first step, so a refusal changes nothing.
+        self.reading(actor, Readable::Company(company)).await?;
+        if let Some(gone) = employees.iter().find(|e| !e.is_employed()) {
+            return Err(CoreError::Invalid(format!(
+                "{} no longer works here",
+                gone.name
+            )));
+        }
         let grant = skill_permission(package_id, name);
         self.skill_assign(actor, package_id, name, scope, true)
             .await?;
@@ -133,7 +135,7 @@ impl AppCore {
                     .await?;
             }
         }
-        self.skill_placements(package_id, name).await
+        self.skill_placements(actor, package_id, name).await
     }
 
     /// Take a skill away from a whole company or from one employee.
@@ -151,6 +153,7 @@ impl AppCore {
                 (employee.company_id, vec![employee])
             }
         };
+        self.reading(actor, Readable::Company(company)).await?;
         let scopes: Vec<Scope> = self
             .skills
             .assignments(Some(package_id))
@@ -184,20 +187,22 @@ impl AppCore {
                     .await?;
             }
         }
-        self.skill_placements(package_id, name).await
+        self.skill_placements(actor, package_id, name).await
     }
 
-    /// Who has a skill: every company with somebody who gets it in their work,
-    /// or that it was added to. Empty when it is not installed.
+    /// Who has a skill, among the companies `actor` may view: every one with
+    /// somebody who gets it in their work, or that it was added to. Empty when
+    /// it is not installed.
     pub async fn skill_placements(
         &self,
+        actor: &Actor,
         package_id: &str,
         name: &str,
     ) -> CoreResult<Vec<SkillPlacement>> {
         let assignments = self.skills.assignments(Some(package_id)).await?;
         let grants = grant_names(package_id, name);
         let mut out = Vec::new();
-        for company in self.org.list_companies().await? {
+        for company in self.companies_for(actor).await? {
             let staff = self.staff_of(company.id).await?;
             let mut employees = Vec::new();
             for e in &staff {
@@ -239,7 +244,9 @@ impl AppCore {
     /// delete its files. It can be downloaded again.
     pub async fn skill_official_remove(&self, actor: &Actor, skill: &str) -> CoreResult<()> {
         let package_id = aai_skills::official_package_id(skill);
-        // Nothing is taken away before the caller may remove the package.
+        // Nothing is taken away before the caller may remove the package and
+        // reach every company that could have it.
+        self.reading(actor, Readable::EveryCompany).await?;
         self.authorise_skills(
             actor,
             &Resource::Package {

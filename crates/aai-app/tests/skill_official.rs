@@ -9,7 +9,7 @@ use aai_comms::NotificationFilter;
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
-use aai_security::Actor;
+use aai_security::{Actor, CompanyScope, NewCredential, NewUser, Role, Secret, SessionAuthority};
 use aai_skills::{
     BUILTIN_PACKAGE_ID, Fetched, Fetcher, FileEntry, Locator, Permissions, SkillError, SkillRef,
     SkillResult,
@@ -45,6 +45,7 @@ impl Fetcher for Checkout {
 
 struct World {
     core: AppCore,
+    authority: SessionAuthority,
     owner: Actor,
     company: CompanyId,
     ada: EmployeeId,
@@ -81,6 +82,7 @@ async fn world() -> World {
     let bob = hire(&core, company, "Bob").await;
     World {
         owner: session.actor(),
+        authority,
         core,
         company,
         ada,
@@ -234,7 +236,7 @@ async fn nobody_has_it_by_default_and_it_is_added_to_one_employee_or_a_company()
     assert!(!w.gets_it(w.ada).await, "downloading gives it to nobody");
     assert!(
         w.core
-            .skill_placements(PACKAGE, SKILL)
+            .skill_placements(&w.owner, PACKAGE, SKILL)
             .await
             .unwrap()
             .is_empty()
@@ -269,7 +271,11 @@ async fn nobody_has_it_by_default_and_it_is_added_to_one_employee_or_a_company()
 
     // Somebody hired later is counted, and gets it when it is added again.
     let cleo = hire(&w.core, w.company, "Cleo").await;
-    let placed = w.core.skill_placements(PACKAGE, SKILL).await.unwrap();
+    let placed = w
+        .core
+        .skill_placements(&w.owner, PACKAGE, SKILL)
+        .await
+        .unwrap();
     assert_eq!(
         (placed[0].employees.len(), placed[0].total_employees),
         (2, 3)
@@ -301,6 +307,76 @@ async fn nobody_has_it_by_default_and_it_is_added_to_one_employee_or_a_company()
         .await
         .unwrap();
     assert!(!grants.iter().any(|g| g.tool == NEW_GRANT), "{grants:?}");
+}
+
+#[tokio::test]
+async fn an_admin_of_one_company_sees_and_changes_only_that_company() {
+    let w = world().await;
+    w.download().await;
+    let other = w
+        .core
+        .org
+        .create_company(NewCompany::named("Other"))
+        .await
+        .unwrap()
+        .id;
+    let zoe = hire(&w.core, other, "Zoe").await;
+    let password = "Max-long-Passw0rd";
+    let max = w
+        .core
+        .security
+        .create_user(
+            &w.owner,
+            NewUser {
+                display_name: "Max".into(),
+                role: Role::Admin,
+                scope: CompanyScope::only([w.company]),
+                credential: NewCredential::password(password),
+            },
+        )
+        .await
+        .unwrap();
+    let (session, _) = w
+        .authority
+        .login(max.id, &Secret::new(password))
+        .await
+        .unwrap();
+    let max = session.actor();
+    let elsewhere = SkillTarget::Employee(zoe);
+    w.core
+        .skill_add_to(&w.owner, PACKAGE, SKILL, elsewhere)
+        .await
+        .unwrap();
+
+    let seen = w.core.skill_placements(&max, PACKAGE, SKILL).await.unwrap();
+    assert!(seen.is_empty(), "{seen:?}");
+    for target in [elsewhere, SkillTarget::Company(other)] {
+        for refused in [
+            w.core.skill_add_to(&max, PACKAGE, SKILL, target).await,
+            w.core.skill_remove_from(&max, PACKAGE, SKILL, target).await,
+        ] {
+            assert!(matches!(refused, Err(CoreError::PermissionDenied(_))));
+        }
+    }
+    // Removing the download would take it from Zoe too.
+    assert!(w.core.skill_official_remove(&max, SKILL).await.is_err());
+    assert!(w.gets_it(zoe).await);
+    let all = w
+        .core
+        .skill_placements(&w.owner, PACKAGE, SKILL)
+        .await
+        .unwrap();
+    assert_eq!(all.len(), 1);
+    assert!(!all[0].whole_company, "a refused change leaves nothing");
+
+    // The owner adds it to Max's company: Max sees that one only.
+    w.core
+        .skill_add_to(&w.owner, PACKAGE, SKILL, SkillTarget::Employee(w.ada))
+        .await
+        .unwrap();
+    let seen = w.core.skill_placements(&max, PACKAGE, SKILL).await.unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].company_id, w.company);
 }
 
 #[tokio::test]

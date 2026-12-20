@@ -128,7 +128,11 @@ pub async fn skill_placements(
     package_id: String,
     name: String,
 ) -> ApiResult<Vec<SkillPlacement>> {
-    Ok(state.core.skill_placements(&package_id, &name).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .skill_placements(&actor, &package_id, &name)
+        .await?)
 }
 
 /// Take an official skill away from everybody and delete the download.
