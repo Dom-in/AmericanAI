@@ -13,6 +13,7 @@ import { filterItems } from "../skills/logic";
 import type { AgentMarketplace, AgentPackage, BuiltinAgent, PackageAgent } from "./api";
 import { AgentDetailView, ModelFitList } from "./AgentDetail";
 import { AgentsListView } from "./AgentsList";
+import { TemplatePreview } from "./ShareEmployeeDialog";
 import { byCategory, entries, featuredEntries, filterEntries, modelFitSummary, packageCategory, provenanceOfEntry, skillCardKey, toolsGiven, withheldKey } from "./logic";
 import { tab } from "./tab";
 
@@ -232,5 +233,15 @@ describe("Agents tab", () => {
 
   it("an unknown key shows a not-found page", () => {
     expect(text(createElement(AgentDetailView, { market: market([]), itemId: "builtin:nope" }))).toContain("This agent is not listed");
+  });
+});
+
+describe("sharing an employee as a template", () => {
+  it("shows what was taken out, the exact files and that the owner must read it", () => {
+    const out = text(createElement(TemplatePreview, { preview: { title: "Baker", summary: "Bakes.", folder_name: "baker-template", files: [{ path: "agents/baker.json", text: "{ the file }" }], notes: ["instructions: secret removed"] } }));
+    expect(out).toContain("Read it before you share it");
+    expect(out).toContain("instructions: secret removed");
+    expect(out).toContain("agents/baker.json");
+    expect(out).toContain("{ the file }");
   });
 });

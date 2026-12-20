@@ -94,6 +94,28 @@ export const agentMarketApi = {
   modelFit: (key: string, companyId: string) => call<ModelFit[]>("agent_model_fit", { key, companyId }),
 };
 
+/** One file of an exported template: path inside its folder, and text. */
+export interface TemplateFile {
+  path: string;
+  text: string;
+}
+
+/** What "Share as a template" would save (aai_app::jobs::template). */
+export interface EmployeeTemplatePreview {
+  title: string;
+  summary: string;
+  folder_name: string;
+  files: TemplateFile[];
+  /** What was removed and where. English, from the backend. */
+  notes: string[];
+}
+
+export const employeeTemplateApi = {
+  preview: (employeeId: string) => call<EmployeeTemplatePreview>("employee_template_preview", { employeeId }),
+  /** `files` are the previewed ones: the backend refuses when the employee changed since. Returns the new folder's path. */
+  save: (employeeId: string, folder: string, files: TemplateFile[]) => call<string>("employee_template_save", { employeeId, folder, files }),
+};
+
 /** Under `extensions`, so approving a package in review refreshes the Agents tab too. */
 export const agentKeys = {
   marketplace: ["extensions", "agents", "marketplace"] as const,
