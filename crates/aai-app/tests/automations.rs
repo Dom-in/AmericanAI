@@ -247,6 +247,23 @@ async fn a_held_step_waits_for_a_person_and_a_rejection_stops_the_run() {
     let pending = w.core.automation_approvals().await.unwrap();
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].approval.prompt, "Send the notice?");
+    let waiting = w
+        .core
+        .digest
+        .needs_attention(
+            aai_digest::OWNER,
+            aai_core::now(),
+            &aai_digest::AttentionOptions::default(),
+        )
+        .await
+        .unwrap();
+    let item = waiting
+        .iter()
+        .find(|i| i.kind == aai_digest::AttentionKind::AutomationApproval)
+        .expect("a held automation is listed under needs you");
+    assert_eq!(item.detail.as_deref(), Some("Send the notice?"));
+    let toast = aai_app::desktop_notify::candidate_from_attention(item).unwrap();
+    assert_eq!(toast.kind, aai_notify::NotifyKind::AutomationApproval);
 
     assert!(matches!(
         w.core

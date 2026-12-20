@@ -19,6 +19,8 @@ pub enum Screen {
     Planning,
     Project,
     Assistant,
+    /// The automations screen, which lists held runs at the top.
+    Automations,
     /// The notification centre (title-bar bell). No route of its own.
     Notifications,
     Accounts,
@@ -95,6 +97,7 @@ impl DeepLink {
             Screen::Planning => Some(with_id("/planning")),
             Screen::Project => Some(with_id("/projects")),
             Screen::Assistant => Some("/assistant".into()),
+            Screen::Automations => Some("/automations".into()),
             Screen::Accounts => Some("/connections".into()),
             Screen::Settings => Some("/settings".into()),
             Screen::Budget => Some("/budgets".into()),
@@ -107,6 +110,7 @@ fn screen_for(kind: NotifyKind) -> Screen {
     use NotifyKind::*;
     match kind {
         ToolApproval | Review => Screen::Reviews,
+        AutomationApproval => Screen::Automations,
         PlanDecision => Screen::Planning,
         AssistantProposal => Screen::Assistant,
         InboxMessage | SystemNotice | Progress => Screen::Notifications,
@@ -188,6 +192,12 @@ mod tests {
             Screen::Reviews
         );
         assert_eq!(DeepLink::for_item(NotifyKind::UsageLimit, "acc1").id, None);
+        assert_eq!(
+            DeepLink::for_item(NotifyKind::AutomationApproval, "g1")
+                .route()
+                .as_deref(),
+            Some("/automations")
+        );
         assert_eq!(
             DeepLink::for_item(NotifyKind::RunFailed, "r1")
                 .route()
