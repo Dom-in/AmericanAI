@@ -266,6 +266,35 @@
 .person.is-unread .person-preview {
   color: var(--text);
 }
+.person-row {
+  position: relative;
+}
+/* The menu must be able to reach outside its row. */
+.people-group li:has([aria-expanded="true"]) {
+  content-visibility: visible;
+}
+.person-row > .chat-pop-root {
+  position: absolute;
+  right: var(--s1);
+  bottom: var(--s1);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  opacity: 0;
+}
+.person-row > .chat-pop-root:focus-within,
+.person-row > .chat-pop-root:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .person-row:hover > .chat-pop-root {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .person-row > .chat-pop-root {
+    opacity: 1;
+  }
+}
 .people-none {
   display: grid;
   justify-items: center;
@@ -390,7 +419,8 @@
   color: var(--text-faint);
   font-size: var(--t-12);
 }
-.chat-menu label {
+.chat-menu label,
+.chat-menu button {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -398,11 +428,21 @@
   padding: 0 var(--s2);
   border-radius: var(--r-md);
 }
+.chat-menu button {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
 .chat-menu input {
   accent-color: var(--accent);
 }
 @media (hover: hover) and (pointer: fine) {
-  .chat-menu label:hover {
+  .chat-menu label:hover,
+  .chat-menu button:hover {
     background: var(--bg-hover);
   }
 }
@@ -1178,4 +1218,16 @@
 .answer-facts svg {
   flex: none;
   margin-top: 2px;
+}
+.follow-up-quote {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.conversation-foot .quote-draft {
+  margin-bottom: var(--s2);
+}
+
+.conversation-column > .run-status,
+.conversation-column > .panel {
+  margin-top: var(--s4);
 }

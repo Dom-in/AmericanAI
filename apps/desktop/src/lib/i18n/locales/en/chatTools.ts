@@ -12,4 +12,8 @@ export default {
   unreadFromHere: "Mark unread from here",
   markedUnread: "Marked as unread",
   markUnreadFailed: "Could not mark it as unread",
+  pinned: "Pinned",
+  rowMenu: "More for {name}",
+  you: "you",
+  quotedNotLoaded: "That message is further up. Load older messages to see it.",
 };

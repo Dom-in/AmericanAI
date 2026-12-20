@@ -18,6 +18,8 @@ import { FirstJobs } from "@/features/first-run/FirstJobs";
 import { clearStarter, starterFor } from "@/lib/starter";
 import { RunStatus } from "@/features/run-status/RunStatus";
 import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
+import { QuoteDraft, QuoteSelection, heldUnread, useQuote } from "@/features/chat-tools";
+import type { ChatQuote } from "@/lib/api-chat-tools";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
 import { FollowUps } from "./FollowUps";
@@ -27,7 +29,7 @@ import { PersonAvatar } from "./PersonAvatar";
 import { addFollowUp, newFollowUp } from "./queue";
 import { deliveriesOf, endedSilently, heldOf, onItsWay, repliesOf, withoutPlainAnswers } from "./replies";
 import { useDraft } from "./stored";
-import { lastIncoming, messagesOf, threadItems, timeLabel } from "./thread";
+import { lastIncoming, messagesOf, threadItems, timeLabel, READ_NOTHING } from "./thread";
 import { useThreadScroll } from "./useThreadScroll";
 import { awaitsAnswer, questionState, withRuns } from "./work";
 import { FinishedRun, LiveWork, WaitingForReplies } from "./WorkLines";
@@ -46,7 +48,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const opened = useRef<string | null | undefined>(undefined);
   const newest = pages.data?.pages[0];
   // A cached page may be older than what is unread, so wait for the one being fetched.
-  if (opened.current === undefined && newest && !pages.isFetching) opened.current = newest.unread > 0 ? newest.last_read_message_id : null;
+  if (opened.current === undefined && newest && !pages.isFetching) opened.current = newest.unread > 0 ? (newest.last_read_message_id ?? (newest.has_more ? null : READ_NOTHING)) : null;
   const profile = useEmployeeProfile(p.employee_id);
   const live = useRun(p.activity.presence === "idle" ? null : p.activity.run_id);
   const older = pages.hasNextPage;
@@ -75,6 +77,11 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const marked = useRef<string | null>(null);
   const unread = p.unread > 0 || (newest?.unread ?? 0) > 0;
   const { atEnd } = scroll;
+  // Marked unread while open, it stays unread until the owner leaves. Opening it ends a hold from the list.
+  useEffect(() => {
+    heldUnread.set(p.employee_id, null);
+    return () => heldUnread.set(p.employee_id, null);
+  }, [p.employee_id]);
   const { mutate: markRead } = useMutation({
     mutationFn: (upto: string) => chatApi.markRead(p.employee_id, upto),
     onSuccess: (left, upto) => {
@@ -86,7 +93,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   });
   useEffect(() => {
     const mark = () => {
-      if (!incoming || !unread || !atEnd || marked.current === incoming.id || document.visibilityState !== "visible" || !document.hasFocus()) return;
+      if (!incoming || !unread || !atEnd || heldUnread.get(p.employee_id) || marked.current === incoming.id || document.visibilityState !== "visible" || !document.hasFocus()) return;
       marked.current = incoming.id;
       markRead(incoming.id);
     };
@@ -97,7 +104,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
       window.removeEventListener("focus", mark);
       document.removeEventListener("visibilitychange", mark);
     };
-  }, [incoming, unread, atEnd, markRead]);
+  }, [incoming, unread, atEnd, markRead, p.employee_id]);
 
   // ---- new messages are spoken once, as plain text
   const spoken = useRef<number | null>(null);
@@ -137,9 +144,28 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const answer = useCallback(() => box.current?.focus(), []);
   // An answer to their question goes at once; anything else waits until they are free.
   const waits = useMemo(() => working && !awaitsAnswer(messages), [working, messages]);
+  const [quote, setQuote] = useQuote(p.employee_id);
+  const quoteThis = useCallback(
+    (q: ChatQuote) => {
+      setQuote(q);
+      box.current?.focus();
+    },
+    [setQuote],
+  );
+  const { scroller } = scroll;
+  const openQuoted = useCallback(
+    (id: string) => {
+      const source = scroller.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+      if (source) source.scrollIntoView({ block: "center" });
+      else toast("info", t("chatTools.quotedNotLoaded"));
+    },
+    [scroller, t],
+  );
+  const quoted = quote ? messages.find((m) => m.id === quote.message_id) : undefined;
   /** They are busy: the message waits above the box, where it can still be changed. */
   const queue = (text: string) => {
-    addFollowUp(newFollowUp(p.employee_id, text));
+    addFollowUp(newFollowUp(p.employee_id, text, quote));
+    setQuote(null);
     announce(t("chat.queued", { name: p.name }));
   };
   // Set by the guided start: a welcome from the app and three first jobs.
@@ -149,10 +175,10 @@ export function Conversation({ person: p, people }: { person: Person; people: re
     box.current?.focus();
   };
 
-  const submit = (text: string) => {
+  const submit = (text: string, withQuote: ChatQuote | null) => {
     clearStarter(p.employee_id);
     scroll.toEnd();
-    void send(text);
+    void send(text, withQuote);
   };
 
   return (
@@ -186,7 +212,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               ) : item.type === "new" ? (
                 <p className="thread-mark">{t("chat.newMessages")}</p>
               ) : (
-                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} reply={answers.get(item.message.id) ?? null} />
+                <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} />
               )}
             </div>
           ))}
@@ -197,11 +223,12 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               message={m}
               onRetry={() => {
                 drop(m.key);
-                submit(m.text);
+                submit(m.text, m.quote);
               }}
               onPutBack={() => {
                 drop(m.key);
                 setDraft([m.text, draft].filter(Boolean).join("\n\n"));
+                if (m.quote) setQuote(m.quote);
               }}
             />
           ))}
@@ -216,6 +243,8 @@ export function Conversation({ person: p, people }: { person: Person; people: re
         </div>
       </div>
 
+      {!p.retired && <QuoteSelection container={scroller} onQuote={quoteThis} />}
+
       <div className="conversation-foot">
         {scroll.away && (
           <button type="button" className={cx("jump-latest", unread && "has-new")} onClick={() => scroll.toEnd(true)} aria-label={t("chat.jumpLatest")} title={t("chat.jumpLatest")}>
@@ -226,17 +255,26 @@ export function Conversation({ person: p, people }: { person: Person; people: re
         <FollowUps
           employeeId={p.employee_id}
           name={p.name}
-          onEdit={(text) => {
+          onEdit={(text, was) => {
+            if (was) setQuote(was);
             setDraft([text, draft].filter(Boolean).join("\n\n"));
             box.current?.focus();
           }}
         />
+        {quote && !p.retired && <QuoteDraft quote={quote} author={quoted?.author.type === "owner" ? t("chatTools.you") : p.name} onRemove={() => setQuote(null)} />}
         <ChatComposer
           boxRef={box}
           name={p.name}
           draft={draft}
           onDraft={setDraft}
-          onSend={waits ? queue : submit}
+          onSend={
+            waits
+              ? queue
+              : (text) => {
+                  submit(text, quote);
+                  setQuote(null);
+                }
+          }
           sendLabel={waits ? t("chat.queueSend", { name: p.name }) : t("chat.send")}
           closed={p.retired ? t("chat.hasLeft", { name: p.name }) : null}
           note={stop.data?.engaged ? t("chat.stopEngaged", { name: p.name }) : null}

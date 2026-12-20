@@ -442,11 +442,7 @@ async fn agent_apps_are_allowed_like_any_other_grant() {
             .await
     };
     assert!(set(&owner, Some(ada), true).await.is_err());
-    assert!(
-        set(&aai_security::Actor::System, None, true)
-            .await
-            .is_err()
-    );
+    assert!(set(&aai_security::Actor::System, None, true).await.is_err());
     set(&owner, None, true).await.unwrap();
     set(&owner, Some(ada), true).await.unwrap();
     let held = core.org.effective_tools(ada).await.unwrap();

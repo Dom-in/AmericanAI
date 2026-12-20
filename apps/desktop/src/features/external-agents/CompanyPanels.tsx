@@ -61,7 +61,7 @@ function StaffRow({ row, agents, companyAllows }: { row: EmployeeRow; agents: Ex
         <strong>{row.employee.name}</strong>
         <span className="muted">{row.employee.title}</span>
       </div>
-      <ApplySelect value={value} onApply={(v) => set.mutate(v)} label={t("externalAgents.worksThrough", { name: row.employee.name })} busy={set.isPending} disabled={current.isPending}>
+      <ApplySelect className="select" value={value} onApply={(v) => set.mutate(v)} label={t("externalAgents.worksThrough", { name: row.employee.name })} busy={set.isPending} disabled={current.isPending}>
         <option value={ENGINE}>{t("externalAgents.engine")}</option>
         {staffingOptions(agents, value).map((o) => (
           <option key={o.id} value={o.id}>
