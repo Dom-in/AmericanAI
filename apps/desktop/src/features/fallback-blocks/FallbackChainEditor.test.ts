@@ -75,7 +75,7 @@ describe("ChainEditorBody", () => {
 
   it("starts empty when the employee has no chain, with the palette grouped by provider", () => {
     const html = body([], null);
-    expect(html).toContain("No fallback chain yet.");
+    expect(html).toContain("No backup models yet.");
     const order = ["Anthropic", "OpenAI", "Ollama"].map((p) => html.indexOf(`>${p}`));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);

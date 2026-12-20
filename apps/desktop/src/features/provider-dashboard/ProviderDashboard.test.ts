@@ -134,7 +134,7 @@ describe("AccountDetails", () => {
     // The cap and token inputs point at their hints; the switch name does not flip with its state.
     const cap = html.match(/<input[^>]*aria-label="Monthly spending cap in US dollars"[^>]*>/)![0];
     const capHint = cap.match(/aria-describedby="([^"]+)"/)![1]!;
-    expect(html).toContain(`id="${capHint}">The router stops`);
+    expect(html).toContain(`id="${capHint}">The app stops`);
     expect(html).toMatch(/<input[^>]*aria-label="Max tokens per request for Big One"[^>]*aria-describedby="[^"]+"/);
     expect(html).not.toMatch(/aria-label="(Enable|Disable) /);
     expect(html).not.toContain('role="alert"');

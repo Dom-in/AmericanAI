@@ -135,7 +135,7 @@ describe("ModelCatalog in Polish", () => {
     const plRow = row(E1);
     expect(plBody).not.toBe(enBody);
     expect(plRow).not.toBe(enRow);
-    expect(plBody).toContain("Odśwież od dostawców");
+    expect(plBody).toContain("Odśwież listę");
     for (const html of [plBody, plRow]) expect(html).not.toMatch(/modelCatalog\.\w/);
   });
 });
