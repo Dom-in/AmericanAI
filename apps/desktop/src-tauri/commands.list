@@ -103,6 +103,11 @@ automation_approvals
 automation_decide
 automation_cancel_run
 automation_resolve
+apps_list
+app_connect
+app_test
+app_accept_tools
+app_disconnect
 mcp_servers
 mcp_server_add
 mcp_approve_launch

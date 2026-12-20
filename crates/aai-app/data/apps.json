@@ -1,0 +1,414 @@
+{
+  "format": 1,
+  "checked": "2026-12-19",
+  "apps": [
+    {
+      "id": "github",
+      "name": "GitHub",
+      "publisher": "GitHub",
+      "provenance": "official",
+      "category": "coding",
+      "featured": true,
+      "version": "hosted",
+      "summary": "Repositories, issues, pull requests and Actions through GitHub's own MCP server.",
+      "description": "GitHub's official MCP server, hosted by GitHub. An employee can read code and history, search, and work with issues, pull requests and workflow runs in the repositories your token can reach.",
+      "website": "https://github.com",
+      "privacy_url": "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement",
+      "source_url": "https://github.com/github/github-mcp-server",
+      "docs_url": "https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "auth": { "kind": "bearer", "need": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "GitHub personal access token",
+          "help_url": "https://github.com/settings/personal-access-tokens/new",
+          "hint": "A fine-grained token limited to the repositories and permissions you want employees to have."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read repositories, files, commits and search code", "access": "read" },
+        { "group": "Read issues, pull requests and workflow runs", "access": "read" },
+        { "group": "Create and update issues, comments and pull requests", "access": "write" },
+        { "group": "Create branches and push file changes", "access": "write" }
+      ],
+      "example_prompts": [
+        "List the open issues labelled bug in our main repository.",
+        "Summarise the review comments on the newest pull request."
+      ],
+      "price_note": "AmericanAI does not charge for it. Use is governed by your GitHub account and its terms; organisation policies can turn the hosted server off.",
+      "subscription_note": null
+    },
+    {
+      "id": "linear",
+      "name": "Linear",
+      "publisher": "Linear",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": true,
+      "version": "hosted",
+      "summary": "Issues, projects and comments in Linear through Linear's hosted MCP server.",
+      "description": "Linear's official remote MCP server. With an API key an employee can find and read issues, projects and comments, and create or update them if the key allows writing.",
+      "website": "https://linear.app",
+      "privacy_url": "https://linear.app/privacy",
+      "source_url": "https://linear.app/docs/mcp",
+      "docs_url": "https://linear.app/docs/mcp",
+      "license": "Proprietary hosted service (Linear terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.linear.app/mcp",
+        "auth": { "kind": "bearer", "need": "api_key" }
+      },
+      "needs": [
+        {
+          "id": "api_key",
+          "kind": "api_token",
+          "label": "Linear API key",
+          "help_url": "https://linear.app/settings/account/security",
+          "hint": "A key with only the Read permission keeps employees to reading."
+        }
+      ],
+      "capabilities": [
+        { "group": "Find and read issues, projects and comments", "access": "read" },
+        { "group": "Create and update issues and comments", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which issues assigned to me are due this week?",
+        "Create an issue in the Platform team for the failing nightly build."
+      ],
+      "price_note": "AmericanAI does not charge for it. What your Linear workspace costs is set by your Linear plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "notion",
+      "name": "Notion",
+      "publisher": "Notion",
+      "provenance": "official",
+      "category": "documents",
+      "featured": true,
+      "version": "2.7.0",
+      "summary": "Search, read and edit the Notion pages and databases you share with an integration.",
+      "description": "Notion's open-source local MCP server for the Notion API, run on this computer with npx. It sees only the pages and databases you connect to your Notion integration. Notion says it now focuses on its hosted server, which needs OAuth sign-in (not supported here yet).",
+      "website": "https://www.notion.com",
+      "privacy_url": "https://www.notion.so/privacy",
+      "source_url": "https://github.com/makenotion/notion-mcp-server",
+      "docs_url": "https://github.com/makenotion/notion-mcp-server#installation",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@notionhq/notion-mcp-server@2.7.0"],
+        "env": { "NOTION_TOKEN": "token" }
+      },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Notion internal integration token",
+          "help_url": "https://www.notion.so/profile/integrations",
+          "hint": "Create an internal integration, then share only the pages it should see with it."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search and read pages, databases and comments", "access": "read" },
+        { "group": "Create and update pages, database entries and comments", "access": "write" }
+      ],
+      "example_prompts": [
+        "Find our onboarding checklist page and list its open items.",
+        "Add a page titled Release notes under Engineering."
+      ],
+      "price_note": "AmericanAI does not charge for it. Notion API use is governed by your Notion workspace plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "trello",
+      "name": "Trello",
+      "publisher": "Jarad DeLorenzo (delorenj)",
+      "provenance": "community",
+      "category": "productivity",
+      "featured": false,
+      "version": "1.8.1",
+      "summary": "Boards, lists, cards and checklists in Trello, through a community MCP server.",
+      "description": "A community-maintained MCP server for the Trello API, run on this computer with npx. It is not made by Atlassian or Trello.",
+      "website": "https://trello.com",
+      "privacy_url": "https://www.atlassian.com/legal/privacy-policy",
+      "source_url": "https://github.com/delorenj/mcp-server-trello",
+      "docs_url": "https://github.com/delorenj/mcp-server-trello#readme",
+      "license": "MIT",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@delorenj/mcp-server-trello@1.8.1"],
+        "env": { "TRELLO_API_KEY": "api_key", "TRELLO_TOKEN": "token" }
+      },
+      "needs": [
+        {
+          "id": "api_key",
+          "kind": "api_token",
+          "label": "Trello API key",
+          "help_url": "https://trello.com/app-key",
+          "hint": null
+        },
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Trello token",
+          "help_url": "https://trello.com/app-key",
+          "hint": "Generated on the same page as the API key."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read boards, lists, cards and checklists", "access": "read" },
+        { "group": "Create, move and update cards, lists and comments", "access": "write" },
+        { "group": "Archive cards and lists", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "What is in the Doing list on the Roadmap board?",
+        "Move the card Ship v2 to Done."
+      ],
+      "price_note": "AmericanAI does not charge for it. Trello API use follows your Trello plan and Atlassian's terms.",
+      "subscription_note": null
+    },
+    {
+      "id": "atlassian",
+      "name": "Jira and Confluence",
+      "publisher": "Atlassian",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Jira issues and Confluence pages through Atlassian's hosted MCP server.",
+      "description": "Atlassian's official remote MCP server for Atlassian Cloud. Without OAuth, it accepts a service account API key; personal API tokens need a different header that this screen does not build.",
+      "website": "https://www.atlassian.com",
+      "privacy_url": "https://www.atlassian.com/legal/privacy-policy",
+      "source_url": "https://github.com/atlassian/atlassian-mcp-server",
+      "docs_url": "https://support.atlassian.com/atlassian-rovo-mcp-server/docs/configuring-authentication-via-api-token/",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.atlassian.com/v2/mcp",
+        "auth": { "kind": "bearer", "need": "api_key" }
+      },
+      "needs": [
+        {
+          "id": "api_key",
+          "kind": "api_token",
+          "label": "Atlassian service account API key",
+          "help_url": "https://support.atlassian.com/atlassian-rovo-mcp-server/docs/configuring-authentication-via-api-token/",
+          "hint": "Service accounts are created by an organisation admin. Your admin can also turn API token access off."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search and read Jira issues and Confluence pages", "access": "read" },
+        { "group": "Create and update issues, comments and pages", "access": "write" }
+      ],
+      "example_prompts": [
+        "Summarise the open bugs in the PAY project.",
+        "Draft a Confluence page from these meeting notes."
+      ],
+      "price_note": "AmericanAI does not charge for it. Access depends on your Atlassian Cloud plan and admin settings.",
+      "subscription_note": null
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe",
+      "publisher": "Stripe",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Read and change Stripe data, and search Stripe's documentation.",
+      "description": "Stripe's official hosted MCP server, used with an agent API key. Some of its tools move money or issue refunds; keep those behind your approval.",
+      "website": "https://stripe.com",
+      "privacy_url": "https://stripe.com/privacy",
+      "source_url": "https://docs.stripe.com/mcp",
+      "docs_url": "https://docs.stripe.com/mcp",
+      "license": "Proprietary hosted service (Stripe terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.stripe.com",
+        "auth": { "kind": "bearer", "need": "api_key" }
+      },
+      "needs": [
+        {
+          "id": "api_key",
+          "kind": "api_token",
+          "label": "Stripe agent API key",
+          "help_url": "https://docs.stripe.com/keys#agent-keys",
+          "hint": "Give the key only the permissions employees need. Try it in a sandbox first."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search Stripe documentation and read account data", "access": "read" },
+        { "group": "Create customers, products, prices, invoices and payment links", "access": "write" },
+        { "group": "Refunds, cancellations and money movement", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "How many subscriptions were cancelled last month?",
+        "Create a payment link for the Pro plan."
+      ],
+      "price_note": "AmericanAI does not charge for it. Stripe charges its usual fees for payments made through your account.",
+      "subscription_note": null
+    },
+    {
+      "id": "grafana",
+      "name": "Grafana",
+      "publisher": "Grafana Labs",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "2.10.0",
+      "summary": "Dashboards, data sources, alerts and incidents in your Grafana instance.",
+      "description": "Grafana Labs' official MCP server, run on this computer with uvx (from the Python tool uv). It works with Grafana Cloud or your own Grafana.",
+      "website": "https://grafana.com",
+      "privacy_url": "https://grafana.com/legal/privacy-policy/",
+      "source_url": "https://github.com/grafana/mcp-grafana",
+      "docs_url": "https://github.com/grafana/mcp-grafana#readme",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "local",
+        "runtime": "uv",
+        "command": "uvx",
+        "args": ["mcp-grafana==2.10.0"],
+        "env": { "GRAFANA_URL": "url", "GRAFANA_SERVICE_ACCOUNT_TOKEN": "token" }
+      },
+      "needs": [
+        {
+          "id": "url",
+          "kind": "setting",
+          "label": "Grafana address",
+          "help_url": null,
+          "hint": "For example https://yourname.grafana.net"
+        },
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Grafana service account token",
+          "help_url": "https://grafana.com/docs/grafana/latest/administration/service-accounts/",
+          "hint": "A Viewer service account keeps employees to reading."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search dashboards and query data sources", "access": "read" },
+        { "group": "Read alerts, incidents and on-call schedules", "access": "read" },
+        { "group": "Create or update dashboards and incidents", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which alerts fired overnight?",
+        "Show the error rate panel from the API dashboard for the last hour."
+      ],
+      "price_note": "AmericanAI does not charge for it. Grafana Cloud plans are priced by Grafana Labs; a self-hosted Grafana is yours.",
+      "subscription_note": null
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright browser",
+      "publisher": "Microsoft",
+      "provenance": "official",
+      "category": "automation",
+      "featured": false,
+      "version": "0.0.88",
+      "summary": "A real browser on this computer that an employee can open pages in and click through.",
+      "description": "Microsoft's Playwright MCP server, run on this computer with npx. It drives a local browser through page snapshots. Websites it opens are untrusted content.",
+      "website": "https://playwright.dev",
+      "privacy_url": null,
+      "source_url": "https://github.com/microsoft/playwright-mcp",
+      "docs_url": "https://github.com/microsoft/playwright-mcp#readme",
+      "license": "Apache-2.0",
+      "connect": {
+        "kind": "local",
+        "runtime": "node",
+        "command": "npx",
+        "args": ["-y", "@playwright/mcp@0.0.88"],
+        "env": {}
+      },
+      "needs": [],
+      "capabilities": [
+        { "group": "Open pages and read what they show", "access": "read" },
+        { "group": "Click, type and submit forms on websites", "access": "write" }
+      ],
+      "example_prompts": [
+        "Open our status page and tell me whether anything is degraded.",
+        "Fill in the contact form on our test site and submit it."
+      ],
+      "price_note": "Free and open source. It runs on this computer; the websites it visits have their own terms.",
+      "subscription_note": null
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "publisher": "Slack",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Slack's hosted MCP server: search and post in your workspace.",
+      "description": "Slack's official MCP server. It only accepts OAuth sign-in from a registered Slack app, which AmericanAI does not support yet, so it cannot be connected from here.",
+      "website": "https://slack.com",
+      "privacy_url": "https://slack.com/trust/privacy/privacy-policy",
+      "source_url": "https://docs.slack.dev/ai/mcp-server/",
+      "docs_url": "https://docs.slack.dev/ai/mcp-server/",
+      "license": "Proprietary hosted service (Slack terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.slack.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Slack",
+          "help_url": "https://docs.slack.dev/ai/mcp-server/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search and read messages and channels", "access": "read" },
+        { "group": "Send messages", "access": "write" }
+      ],
+      "example_prompts": [],
+      "price_note": "AmericanAI does not charge for it. Availability depends on your Slack plan and workspace admin.",
+      "subscription_note": null
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram (phone link)",
+      "publisher": "AmericanAI",
+      "provenance": "builtin",
+      "category": "communication",
+      "featured": true,
+      "version": "built in",
+      "summary": "Get questions and approvals from AmericanAI on your phone through your own Telegram bot.",
+      "description": "Built into AmericanAI. It links your phone to this computer through a Telegram bot you create, so you can answer questions and approve or refuse requests. Employees do not get Telegram tools from it.",
+      "website": "https://telegram.org",
+      "privacy_url": "https://telegram.org/privacy",
+      "source_url": "https://github.com/Dom-in/AmericanAI/tree/main/crates/aai-ownerlink",
+      "docs_url": null,
+      "license": "Part of AmericanAI (proprietary)",
+      "connect": { "kind": "builtin", "settings_path": "/settings" },
+      "needs": [
+        {
+          "id": "bot_token",
+          "kind": "bot_token",
+          "label": "Telegram bot token",
+          "help_url": "https://core.telegram.org/bots/features#botfather",
+          "hint": "Entered in Settings, where the phone link is set up."
+        }
+      ],
+      "capabilities": [
+        { "group": "Messages and approval requests to you, the owner", "access": "write" }
+      ],
+      "example_prompts": [],
+      "price_note": "Telegram does not charge for bots. AmericanAI does not charge for it.",
+      "subscription_note": null
+    }
+  ]
+}

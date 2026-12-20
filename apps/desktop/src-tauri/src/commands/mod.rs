@@ -8,6 +8,7 @@
 
 pub mod accounts;
 pub mod activity;
+pub mod apps;
 pub mod assistant;
 pub mod audit;
 pub mod automations;

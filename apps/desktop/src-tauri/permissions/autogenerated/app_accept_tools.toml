@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-accept-tools"
+description = "Enables the app_accept_tools command without any pre-configured scope."
+commands.allow = ["app_accept_tools"]
+
+[[permission]]
+identifier = "deny-app-accept-tools"
+description = "Denies the app_accept_tools command without any pre-configured scope."
+commands.deny = ["app_accept_tools"]
