@@ -171,6 +171,8 @@ impl AttachmentStore {
 
     /// Delete the files no row refers to, and rows picked long ago and never
     /// sent. Returns how many files went. Only touches files this store named.
+    /// Creates the folder: a backup leaves out folders that do not exist, and
+    /// restoring such a backup would leave newer files behind without rows.
     pub async fn sweep(&self) -> CoreResult<usize> {
         let _guard = self.files.lock().await;
         let stale = aai_core::now() - chrono::Duration::hours(STAGED_KEPT_HOURS);
@@ -179,11 +181,12 @@ impl AttachmentStore {
             .execute(&self.pool)
             .await
             .map_err(StorageError::from)?;
-        let mut entries = match tokio::fs::read_dir(&self.dir).await {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(0),
-            Err(e) => return Err(file_error("list", &self.dir, &e)),
-        };
+        tokio::fs::create_dir_all(&self.dir)
+            .await
+            .map_err(|e| file_error("create", &self.dir, &e))?;
+        let mut entries = tokio::fs::read_dir(&self.dir)
+            .await
+            .map_err(|e| file_error("list", &self.dir, &e))?;
         let known: HashSet<String> = sqlx::query_as::<_, (String,)>("SELECT id FROM attachments")
             .fetch_all(&self.pool)
             .await

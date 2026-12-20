@@ -122,7 +122,7 @@ impl World {
     async fn other_person(&self) -> Actor {
         let new = NewUser {
             display_name: "Max".into(),
-            role: UserRole::Manager,
+            role: UserRole::Admin,
             scope: CompanyScope::All,
             credential: NewCredential::password(password("Max")),
         };
