@@ -44,4 +44,13 @@ export default {
   "reports.copy": "Kopiuj raport",
   "reports.showAll": "Pokaż wszystko, co zapisano",
   "usage.nUnpriced": {"one":"{count} bez ceny","few":"{count} bez ceny","many":"{count} bez ceny","other":"{count} bez ceny"},
+  show: "Pokaż",
+  hide: "Ukryj",
+  "budgets.title": "Limity wydatków",
+  "budgets.description": "Zdecyduj, ile mogą wydać twoi pracownicy AI. Praca wykonywana samodzielnie zatrzymuje się na limicie.",
+  "budgets.needYou": "Wymaga twojej decyzji",
+  "budgets.history": "Wcześniejsze ostrzeżenia i zatrzymania",
+  "budgets.per.daily": "{limit} dziennie",
+  "budgets.per.monthly": "{limit} miesięcznie",
+  "budgets.usedOf": "Wykorzystano {used} z {limit}",
 };

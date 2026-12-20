@@ -44,4 +44,13 @@ export default {
   "reports.copy": "Copy report",
   "reports.showAll": "Show everything recorded",
   "usage.nUnpriced": {"one":"{count} without a price","other":"{count} without a price"},
+  show: "Show",
+  hide: "Hide",
+  "budgets.title": "Spending limits",
+  "budgets.description": "Decide how much your AI employees may spend. Work they do on their own stops at the limit.",
+  "budgets.needYou": "Needs your decision",
+  "budgets.history": "Earlier warnings and stops",
+  "budgets.per.daily": "{limit} a day",
+  "budgets.per.monthly": "{limit} a month",
+  "budgets.usedOf": "{used} of {limit} used",
 };

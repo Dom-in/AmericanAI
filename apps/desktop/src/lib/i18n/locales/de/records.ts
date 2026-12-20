@@ -44,4 +44,13 @@ export default {
   "reports.copy": "Bericht kopieren",
   "reports.showAll": "Alles Erfasste zeigen",
   "usage.nUnpriced": {"one":"{count} ohne Preis","other":"{count} ohne Preis"},
+  show: "Anzeigen",
+  hide: "Ausblenden",
+  "budgets.title": "Ausgabenlimits",
+  "budgets.description": "Lege fest, wie viel deine KI-Mitarbeiter ausgeben dürfen. Arbeit, die sie selbstständig erledigen, stoppt am Limit.",
+  "budgets.needYou": "Braucht deine Entscheidung",
+  "budgets.history": "Frühere Warnungen und Stopps",
+  "budgets.per.daily": "{limit} pro Tag",
+  "budgets.per.monthly": "{limit} pro Monat",
+  "budgets.usedOf": "{used} von {limit} verbraucht",
 };

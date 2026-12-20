@@ -44,4 +44,13 @@ export default {
   "reports.copy": "Копіювати звіт",
   "reports.showAll": "Показати все записане",
   "usage.nUnpriced": {"one":"{count} без ціни","few":"{count} без ціни","many":"{count} без ціни","other":"{count} без ціни"},
+  show: "Показати",
+  hide: "Сховати",
+  "budgets.title": "Ліміти витрат",
+  "budgets.description": "Вирішіть, скільки можуть витрачати ваші ШІ-працівники. Робота, яку вони виконують самостійно, зупиняється на ліміті.",
+  "budgets.needYou": "Потрібне ваше рішення",
+  "budgets.history": "Попередні попередження й зупинки",
+  "budgets.per.daily": "{limit} на день",
+  "budgets.per.monthly": "{limit} на місяць",
+  "budgets.usedOf": "Використано {used} з {limit}",
 };

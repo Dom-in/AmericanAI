@@ -44,4 +44,13 @@ export default {
   "reports.copy": "Copier le rapport",
   "reports.showAll": "Afficher tout ce qui est enregistré",
   "usage.nUnpriced": {"one":"{count} sans prix","other":"{count} sans prix"},
+  show: "Afficher",
+  hide: "Masquer",
+  "budgets.title": "Limites de dépenses",
+  "budgets.description": "Décidez combien vos employés IA peuvent dépenser. Le travail qu'ils font seuls s'arrête à la limite.",
+  "budgets.needYou": "Attend votre décision",
+  "budgets.history": "Avertissements et arrêts précédents",
+  "budgets.per.daily": "{limit} par jour",
+  "budgets.per.monthly": "{limit} par mois",
+  "budgets.usedOf": "{used} sur {limit} utilisés",
 };
