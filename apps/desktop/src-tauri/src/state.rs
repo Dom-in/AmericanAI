@@ -28,6 +28,31 @@ pub struct AppState {
     pub bundle_plans: tokio::sync::Mutex<BundlePlans>,
     /// Discord Rich Presence (`commands::presence`). Cleared and closed on exit.
     pub presence: aai_presence::PresenceHandle,
+    /// The audit trail check begun at this start.
+    pub startup_audit: StartupAudit,
+}
+
+/// The check of the whole audit trail made at every start. It reads every
+/// entry, so it runs beside the start; whoever asks for the result waits.
+pub struct StartupAudit(tokio::sync::watch::Receiver<bool>);
+
+impl StartupAudit {
+    pub fn spawn(core: AppCore) -> Self {
+        let (done, finished) = tokio::sync::watch::channel(false);
+        tauri::async_runtime::spawn(async move {
+            core.verify_audit_trail().await;
+            let _ = done.send(true);
+        });
+        Self(finished)
+    }
+
+    /// Returns once the check has ended. If it died, returns too: the trail
+    /// then counts as not verified.
+    pub async fn finished(&self) {
+        if self.0.clone().wait_for(|done| *done).await.is_err() {
+            tracing::error!("the audit trail check at startup did not finish");
+        }
+    }
 }
 
 /// Import previews of this session, by id. At most [`BundlePlans::MAX`] are
@@ -586,6 +611,25 @@ mod tests {
     use super::*;
 
     const PASS: &str = "correct horse battery";
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_audit_result_waits_for_the_check_started_with_the_app() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        let check = StartupAudit::spawn(core.clone());
+        check.finished().await;
+        assert!(core.audit_integrity().is_some());
+        check.finished().await; // asking again returns at once
+    }
+
+    #[tokio::test]
+    async fn a_check_that_died_does_not_hold_up_the_window() {
+        let (done, finished) = tokio::sync::watch::channel(false);
+        let check = StartupAudit(finished);
+        let waits = tokio::time::timeout(std::time::Duration::from_millis(50), check.finished());
+        assert!(waits.await.is_err(), "still checking");
+        drop(done);
+        check.finished().await;
+    }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_app_lock_locks_unlocks_and_recovers() {

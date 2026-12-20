@@ -225,7 +225,7 @@ impl AppCore {
     }
 
     /// The restore applied at this start, if any.
-    pub(crate) fn applied_restore(&self) -> Option<AppliedRestore> {
+    pub fn applied_restore(&self) -> Option<AppliedRestore> {
         self.backups
             .as_deref()
             .and_then(|b| b.applied.lock().unwrap_or_else(|p| p.into_inner()).clone())
