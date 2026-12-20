@@ -183,8 +183,8 @@ async fn a_quoted_reply_keeps_the_passage_in_the_quote_and_is_audited() {
     assert_eq!(audit.len(), 1);
     assert_eq!(audit[0].details["message_id"], json!(sent.id));
     assert_eq!(
-        audit[0].details["text"]["sha256"],
-        json!(aai_mcp::hash::sha256_hex(sent.body.as_bytes()))
+        audit[0].details["text"],
+        json!({ "chars": sent.body.chars().count() })
     );
     assert!(
         audit[0].details.get("body").is_none(),

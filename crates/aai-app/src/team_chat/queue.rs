@@ -8,7 +8,7 @@
 use super::replies::note_body;
 use super::speaker;
 use super::store::{Delivery, HoldCause, QueueRow};
-use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource, text_facts};
+use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource, retried, text_facts};
 use crate::AppCore;
 use aai_comms::{Message, Participant};
 use aai_core::id::{EmployeeId, MessageId};
@@ -27,6 +27,13 @@ pub struct QueuedMessage {
     pub reason: Option<String>,
     pub cause: Option<HoldCause>,
 }
+
+/// How long to wait between tries to take back a note that could not be changed.
+const TAKE_BACK: [std::time::Duration; 3] = [
+    std::time::Duration::from_millis(100),
+    std::time::Duration::from_millis(500),
+    std::time::Duration::from_secs(2),
+];
 
 fn already_read() -> CoreError {
     CoreError::Conflict("the employee has already read it".into())
@@ -98,6 +105,7 @@ impl AppCore {
     ) -> CoreResult<()> {
         let to = self.chat_employee(actor, employee).await?;
         let me = speaker(actor)?;
+        let mut requeued = false;
         {
             let turn = self.chat.turn(employee);
             let _turn = turn.lock().await;
@@ -113,7 +121,7 @@ impl AppCore {
                 .require(actor, Action::EmployeeMessage, &resource)
                 .await?;
             match body {
-                Some(body) => self.chat_rewrite(&q, me, body).await?,
+                Some(body) => requeued = self.chat_rewrite(&q, me, body).await?,
                 None => {
                     if let Some(note) = &q.message.note_id
                         && !self.engine.store().withdraw_note(note).await?
@@ -126,6 +134,7 @@ impl AppCore {
                             store
                                 .put_back(&[q.message], Delivery::Waiting, None)
                                 .await?;
+                            self.chat_pump_later(employee);
                         }
                         return Err(e.into());
                     }
@@ -142,33 +151,70 @@ impl AppCore {
             self.chat_record(actor, &resource, details).await;
         }
         self.chat_changed(employee);
+        if requeued {
+            self.chat_pump_later(employee);
+        }
         Ok(())
     }
 
+    /// Send on what waits, once the turn is free.
+    fn chat_pump_later(&self, employee: EmployeeId) {
+        let core = self.clone();
+        tokio::spawn(async move { core.chat_pump(employee).await });
+    }
+
     /// The note a run will read and the message stay the same text.
+    /// Returns whether the message went back to waiting, to be sent again.
     ///
     /// The conversation changes first: if that is refused, the run still has
     /// the text the conversation shows. If the run read the note meanwhile,
-    /// the conversation goes back to what it read.
-    async fn chat_rewrite(&self, q: &QueueRow, me: Participant, body: &str) -> CoreResult<()> {
+    /// the conversation goes back to what it read. If the note cannot be
+    /// changed (a locked or full database), it is taken back and the message
+    /// waits again, so the run gets the new text or nothing.
+    async fn chat_rewrite(&self, q: &QueueRow, me: Participant, body: &str) -> CoreResult<bool> {
         let id = q.message.message_id;
         self.comms.edit_message(id, me, body).await?;
         let Some(note) = &q.message.note_id else {
-            return Ok(());
+            return Ok(false);
         };
-        let rewritten = self
-            .engine
-            .store()
+        let notes = self.engine.store();
+        let failed = match notes
             .rewrite_note(note, &note_body(body, q.reply_id.is_some()))
-            .await;
-        if matches!(rewritten, Ok(true)) {
-            return Ok(());
+            .await
+        {
+            Ok(true) => return Ok(false),
+            Ok(false) => return self.chat_unedit(q, me).await,
+            Err(e) => e,
+        };
+        tracing::warn!(error = %failed, "a queued note could not be changed; taking it back");
+        let mut last: CoreError = failed.into();
+        let waits = std::iter::once(None).chain(TAKE_BACK.iter().map(Some));
+        for wait in waits {
+            if let Some(wait) = wait {
+                tokio::time::sleep(*wait).await;
+            }
+            match notes.withdraw_note(note).await {
+                Ok(true) => {
+                    let store = self.chat_store();
+                    retried(&TAKE_BACK, || {
+                        store.put_back(std::slice::from_ref(&q.message), Delivery::Waiting, None)
+                    })
+                    .await?;
+                    return Ok(true);
+                }
+                Ok(false) => return self.chat_unedit(q, me).await,
+                Err(e) => last = e.into(),
+            }
         }
-        // Read already, or not rewritten: the conversation shows what the run has.
-        self.comms.edit_message(id, me, &q.message.body).await?;
-        Err(match rewritten {
-            Err(e) => e.into(),
-            Ok(_) => already_read(),
-        })
+        tracing::error!(error = %last, "a queued note could neither be changed nor taken back");
+        Err(last)
+    }
+
+    /// The run read the old text: the conversation shows it again.
+    async fn chat_unedit(&self, q: &QueueRow, me: Participant) -> CoreResult<bool> {
+        self.comms
+            .edit_message(q.message.message_id, me, &q.message.body)
+            .await?;
+        Err(already_read())
     }
 }

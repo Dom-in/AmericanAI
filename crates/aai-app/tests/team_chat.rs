@@ -202,13 +202,8 @@ async fn a_post_is_the_owners_is_audited_and_is_not_unread_for_them() {
 
     let audit = w.audited(AuditOutcome::Allowed).await;
     assert_eq!(audit.len(), 1, "reading the list is not a change");
-    // The audit keeps the length and a hash of the words, never the words.
-    let text = &audit[0].details["text"];
-    assert_eq!(text["chars"], json!(15));
-    assert_eq!(
-        text["sha256"],
-        json!(aai_mcp::hash::sha256_hex(b"Use dev, please"))
-    );
+    // The audit keeps the length of the words: no words and no hash.
+    assert_eq!(audit[0].details["text"], json!({ "chars": 15 }));
     assert_eq!(audit[0].details["message_id"], json!(sent.id));
     assert!(audit[0].details.get("body").is_none());
     assert_eq!(audit[0].details["from"], json!("owner"));
