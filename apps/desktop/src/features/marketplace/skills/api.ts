@@ -57,6 +57,8 @@ export interface MarketItem {
   permissions: SkillPermissions | null;
   network_hosts: string[];
   skills: string[];
+  /** Agent profile files in the package (contents.role_templates); shown on the Agents tab. */
+  agents: string[];
   version: string;
   updated: string | null;
   origin: MarketOrigin;
