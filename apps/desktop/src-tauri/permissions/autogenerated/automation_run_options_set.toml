@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-run-options-set"
+description = "Enables the automation_run_options_set command without any pre-configured scope."
+commands.allow = ["automation_run_options_set"]
+
+[[permission]]
+identifier = "deny-automation-run-options-set"
+description = "Denies the automation_run_options_set command without any pre-configured scope."
+commands.deny = ["automation_run_options_set"]
