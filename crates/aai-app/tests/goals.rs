@@ -44,7 +44,7 @@ async fn world() -> World {
         .await
         .unwrap();
     let login = authority
-        .login(boot.owner.id, &Secret::new(PASSWORD))
+        .login(boot.owner.id, &Secret::new(PASSWORD.to_string()))
         .await
         .unwrap();
     let mock = MockProvider::new(&["m"]);
@@ -99,7 +99,10 @@ impl World {
             )
             .await
             .unwrap();
-        let login = self.authority.login(user.id, &Secret::new(PASSWORD)).await;
+        let login = self
+            .authority
+            .login(user.id, &Secret::new(PASSWORD.to_string()))
+            .await;
         login.unwrap().0.actor()
     }
 

@@ -157,6 +157,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let owner = state::OwnerSession::start(&core).await;
         // Kept for the webview: a failed or incomplete trail is shown as a banner.
         core.verify_audit_trail().await;
+        // After the check: its first entry would change what the check finds.
+        recovery::audit_restore(&starts, &core).await;
         owner
     });
 

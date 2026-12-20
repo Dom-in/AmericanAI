@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-team-chat-reply"
+description = "Enables the team_chat_reply command without any pre-configured scope."
+commands.allow = ["team_chat_reply"]
+
+[[permission]]
+identifier = "deny-team-chat-reply"
+description = "Denies the team_chat_reply command without any pre-configured scope."
+commands.deny = ["team_chat_reply"]

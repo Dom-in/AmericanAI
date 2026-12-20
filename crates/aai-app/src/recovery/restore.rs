@@ -4,15 +4,19 @@
 //! When the database is what is broken there is none, so the recovery window
 //! runs the same three steps of `aai-backup` directly: verify and describe,
 //! stage with the one-time token, and let the next start swap it in. The
-//! replaced files are moved aside by that swap, never deleted.
+//! replaced files are moved aside by that swap, never deleted. The audit
+//! entry follows at that start ([`crate::AppCore::audit_offline_restore`]).
 
 use super::backup_files;
+use crate::AppCore;
 use crate::backups::{data_layout, marker};
 use aai_backup::{
-    BackupConfig, Control, Passphrase, RestoreManager, RestorePlan, StageOptions, StagedRestore,
+    AppliedRestore, BackupConfig, BackupEventKind, Control, Passphrase, RestoreManager,
+    RestorePlan, StageOptions, StagedRestore,
 };
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::SecretStore;
+use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
 use std::path::{Path, PathBuf};
 
 pub struct OfflineRestore {
@@ -73,6 +77,52 @@ impl OfflineRestore {
                 &Control::new(),
             )
             .await?)
+    }
+}
+
+/// How far back the backup log is searched for an applied restore.
+const LOG_SEARCHED: i64 = 200;
+
+impl AppCore {
+    /// Write the audit entry of a restore that was prepared in the recovery
+    /// window. Returns false, and writes nothing, when the backup log does not
+    /// show that restore as applied. Call it after
+    /// [`AppCore::verify_audit_trail`]: the first entry written after a
+    /// restore changes what that check finds and can explain.
+    pub async fn audit_offline_restore(&self, restore_id: &str) -> CoreResult<bool> {
+        let Some(applied) = self.applied_in_log(restore_id).await? else {
+            return Ok(false);
+        };
+        let entry = AuditEntry::new(
+            &Actor::System,
+            Action::BackupRestore,
+            &Resource::App,
+            AuditOutcome::Allowed,
+        )
+        .with_reason(
+            "A backup was restored from the recovery window. The database could not be opened, so nobody was signed in.",
+        )
+        .with_details(serde_json::json!({
+            "from_recovery_window": true,
+            "restore_id": applied.restore_id,
+            "applied_at": applied.applied_at,
+            "backup_id": applied.backup_id,
+            "backup_created_at": applied.backup_created_at,
+            "archive_sha256": applied.archive_sha256,
+            "replaced": applied.replaced,
+            "safety_backup_made": applied.safety_backup.is_some(),
+        }));
+        self.security.audit().record(entry).await?;
+        Ok(true)
+    }
+
+    async fn applied_in_log(&self, restore_id: &str) -> CoreResult<Option<AppliedRestore>> {
+        let log = self.backup_log(LOG_SEARCHED).await?;
+        Ok(log
+            .into_iter()
+            .filter(|e| e.kind == BackupEventKind::RestoreApplied.as_str())
+            .filter_map(|e| serde_json::from_value::<AppliedRestore>(e.payload).ok())
+            .find(|a| a.restore_id == restore_id))
     }
 }
 
