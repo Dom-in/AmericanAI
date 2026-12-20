@@ -216,7 +216,7 @@ function Opening({ person: p }: { person: Person }) {
   const t = useT();
   return (
     <div className="conversation-opening">
-      <PersonAvatar name={p.name} size="lg" />
+      <PersonAvatar id={p.employee_id} name={p.name} size="xl" />
       <EmptyState title={t("chat.openingTitle", { name: p.name })}>
         <p>{t("chat.openingBody", { title: p.title, company: p.companyName })}</p>
       </EmptyState>

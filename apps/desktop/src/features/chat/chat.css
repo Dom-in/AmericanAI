@@ -173,18 +173,13 @@
   transform: rotate(-90deg);
 }
 .people-stack {
+  --ava-gap: var(--bg-app);
   display: flex;
   margin-left: auto;
 }
 .people-stack + .people-chevron,
 .people-stack ~ .people-chevron {
   margin-left: 0;
-}
-.people-stack > * + * {
-  margin-left: -6px;
-}
-.people-stack .avatar {
-  box-shadow: 0 0 0 2px var(--bg-app);
 }
 .people-group > ul {
   display: grid;
