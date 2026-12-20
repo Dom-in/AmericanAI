@@ -15,7 +15,11 @@ pub async fn employee_lessons(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<Vec<Lesson>> {
-    Ok(state.reading(Readable::Employee(employee_id)).await?.employee_lessons(employee_id).await?)
+    Ok(state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .employee_lessons(employee_id)
+        .await?)
 }
 
 /// First-pass acceptance and send-backs per week, from recorded task history.
@@ -24,7 +28,11 @@ pub async fn employee_review_stats(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<ReviewStats> {
-    Ok(state.reading(Readable::Employee(employee_id)).await?.employee_review_stats(employee_id).await?)
+    Ok(state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .employee_review_stats(employee_id)
+        .await?)
 }
 
 #[tauri::command]

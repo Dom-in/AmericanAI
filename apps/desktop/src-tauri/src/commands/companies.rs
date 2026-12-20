@@ -85,7 +85,11 @@ pub async fn company_overview(
     state: State<'_, AppState>,
     id: CompanyId,
 ) -> ApiResult<CompanyOverview> {
-    Ok(state.reading(Readable::Company(id)).await?.company_overview(id).await?)
+    Ok(state
+        .reading(Readable::Company(id))
+        .await?
+        .company_overview(id)
+        .await?)
 }
 
 /// Org chart, departments and every employee with their current activity.
@@ -95,7 +99,11 @@ pub async fn org_view(
     company_id: CompanyId,
     include_retired: bool,
 ) -> ApiResult<OrgView> {
-    Ok(state.reading(Readable::Company(company_id)).await?.org_view(company_id, include_retired).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .org_view(company_id, include_retired)
+        .await?)
 }
 
 #[tauri::command]
@@ -115,7 +123,11 @@ pub async fn employee_profile(
     state: State<'_, AppState>,
     id: EmployeeId,
 ) -> ApiResult<EmployeeProfileView> {
-    Ok(state.reading(Readable::Employee(id)).await?.employee_profile(id).await?)
+    Ok(state
+        .reading(Readable::Employee(id))
+        .await?
+        .employee_profile(id)
+        .await?)
 }
 
 #[tauri::command]

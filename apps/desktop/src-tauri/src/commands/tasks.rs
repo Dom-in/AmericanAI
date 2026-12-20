@@ -15,7 +15,12 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn tasks_list(state: State<'_, AppState>, filter: TaskFilter) -> ApiResult<Vec<Task>> {
-    Ok(state.reading(Readable::work_of(filter.company)).await?.tasks.list_tasks(&filter).await?)
+    Ok(state
+        .reading(Readable::work_of(filter.company))
+        .await?
+        .tasks
+        .list_tasks(&filter)
+        .await?)
 }
 
 /// The Kanban board: every column with its tasks in manual order.
@@ -25,7 +30,12 @@ pub async fn task_board(
     company_id: CompanyId,
     project_id: Option<ProjectId>,
 ) -> ApiResult<Board> {
-    Ok(state.reading(Readable::CompanyWork(company_id)).await?.tasks.board(company_id, project_id).await?)
+    Ok(state
+        .reading(Readable::CompanyWork(company_id))
+        .await?
+        .tasks
+        .board(company_id, project_id)
+        .await?)
 }
 
 /// A task with its neighbourhood, timeline, runs, tool calls and approvals.
@@ -162,7 +172,11 @@ pub async fn assignment_proposals(
     company_id: CompanyId,
     limit: usize,
 ) -> ApiResult<Vec<ProposedAssignment>> {
-    Ok(state.reading(Readable::CompanyWork(company_id)).await?.assignment_proposals(company_id, limit).await?)
+    Ok(state
+        .reading(Readable::CompanyWork(company_id))
+        .await?
+        .assignment_proposals(company_id, limit)
+        .await?)
 }
 
 #[cfg(test)]

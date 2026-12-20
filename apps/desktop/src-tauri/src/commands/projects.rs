@@ -13,13 +13,21 @@ pub async fn projects_list(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<ProjectRow>> {
-    Ok(state.reading(Readable::CompanyWork(company_id)).await?.projects_overview(company_id).await?)
+    Ok(state
+        .reading(Readable::CompanyWork(company_id))
+        .await?
+        .projects_overview(company_id)
+        .await?)
 }
 
 /// One project: progress, risks, milestones, recent changes and its tasks.
 #[tauri::command]
 pub async fn project_get(state: State<'_, AppState>, id: ProjectId) -> ApiResult<ProjectView> {
-    Ok(state.reading(Readable::Project(id)).await?.project_view(id).await?)
+    Ok(state
+        .reading(Readable::Project(id))
+        .await?
+        .project_view(id)
+        .await?)
 }
 
 #[tauri::command]

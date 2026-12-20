@@ -14,7 +14,11 @@ pub async fn company_work_state(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<CompanyWorkState> {
-    Ok(state.reading(Readable::Company(company_id)).await?.company_work_state(company_id).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .company_work_state(company_id)
+        .await?)
 }
 
 /// Let the company work and start its assigned work. Audited.
