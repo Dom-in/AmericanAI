@@ -157,14 +157,20 @@ const ANY_KIND: [GrantAction; 6] = [
 ];
 
 /// Whether the owner's "ask me first" list holds a call of this kind.
-fn asks_first(must_ask: &[GrantAction], tool: &str, action: GrantAction) -> bool {
+fn asks_first(
+    must_ask: &[GrantAction],
+    tool: &str,
+    action: GrantAction,
+    goes_online: bool,
+) -> bool {
     if action == GrantAction::Read || OWN_RECORDS.contains(&tool) {
         return false;
     }
     let ticked = |kind| must_ask.contains(&kind);
     ticked(action)
-        // Whatever is sent or published goes online too.
-        || (action == GrantAction::Publish && ticked(GrantAction::Network))
+        // Whatever goes online, also as a delete or an install of a connected
+        // app, and whatever is sent or published.
+        || ((goes_online || action == GrantAction::Publish) && ticked(GrantAction::Network))
         // Opening a pull request shows the work to others. Its kind stays
         // "network" for grants, which owners have already given.
         || (tool == "git.open_pull_request" && ticked(GrantAction::Publish))
@@ -179,7 +185,7 @@ pub(crate) struct JobGrants {
 impl GrantCheck for JobGrants {
     async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
         // Spares the job lookup when no list could hold the call.
-        if !asks_first(&ANY_KIND, &call.tool, call.action) {
+        if !asks_first(&ANY_KIND, &call.tool, call.action, call.goes_online) {
             return self.inner.check(call).await;
         }
         let job = self
@@ -187,7 +193,9 @@ impl GrantCheck for JobGrants {
             .of_run(call.run)
             .await
             .map_err(|e| e.to_string())?;
-        let Some(job) = job.filter(|j| asks_first(&j.must_ask, &call.tool, call.action)) else {
+        let Some(job) =
+            job.filter(|j| asks_first(&j.must_ask, &call.tool, call.action, call.goes_online))
+        else {
             return self.inner.check(call).await;
         };
         if let Some(reason) = self.inner.hard_refusal(call) {
@@ -283,26 +291,57 @@ mod tests {
             .tools
             .descriptors()
             .into_iter()
+            .filter(|d| d.environment == ExecEnvironment::Network)
             .map(|d| (d.id.clone(), GrantAction::for_tool(d)))
-            .filter(|(_, action)| *action == GrantAction::Network)
             .collect();
         for wanted in ["research.search", "research.fetch", "web.fetch"] {
             assert!(online.iter().any(|(id, _)| id == wanted), "{wanted}");
         }
         for (id, action) in online {
-            assert!(asks_first(&[GrantAction::Network], &id, action), "{id}");
+            assert!(
+                asks_first(&[GrantAction::Network], &id, action, true),
+                "{id}"
+            );
+        }
+    }
+
+    /// A connected app's tool counts as a delete or an install by its name,
+    /// and goes online all the same.
+    #[test]
+    fn an_online_tool_is_held_whatever_else_it_counts_as() {
+        for (tool, action) in [
+            ("mcp.github.remove_label", GrantAction::Delete),
+            ("mcp.github.add_issue_comment", GrantAction::Install),
+        ] {
+            assert!(
+                asks_first(&[GrantAction::Network], tool, action, true),
+                "{tool}"
+            );
+            assert!(asks_first(&[action], tool, action, true), "{tool}");
+            let local = asks_first(&[GrantAction::Network], tool, action, false);
+            assert!(!local, "{tool} on this computer does not go online");
         }
     }
 
     #[test]
     fn opening_a_pull_request_goes_online_and_publishes() {
-        let held = |kind| asks_first(&[kind], "git.open_pull_request", GrantAction::Network);
+        let held = |kind| asks_first(&[kind], "git.open_pull_request", GrantAction::Network, true);
         assert!(held(GrantAction::Network));
         assert!(held(GrantAction::Publish));
         assert!(!held(GrantAction::Delete));
-        let push = asks_first(&[GrantAction::Network], "git.push", GrantAction::Publish);
+        let push = asks_first(
+            &[GrantAction::Network],
+            "git.push",
+            GrantAction::Publish,
+            true,
+        );
         assert!(push, "pushing goes online");
-        let fetch = asks_first(&[GrantAction::Publish], "web.fetch", GrantAction::Network);
+        let fetch = asks_first(
+            &[GrantAction::Publish],
+            "web.fetch",
+            GrantAction::Network,
+            true,
+        );
         assert!(!fetch, "reading a page publishes nothing");
     }
 }

@@ -7,7 +7,7 @@
 
 use super::{ToolRegistry, Vetted};
 use crate::context::ToolContext;
-use crate::descriptor::ToolDescriptor;
+use crate::descriptor::{ExecEnvironment, ToolDescriptor};
 use crate::error::ToolError;
 use crate::grants::{GrantAction, GrantAnswer, GrantCall, GrantRefusal};
 use aai_core::{ApprovalDecision, RiskLevel};
@@ -41,6 +41,7 @@ pub(super) fn grant_call(
         run: ctx.run_id,
         tool: descriptor.id.clone(),
         action: GrantAction::for_tool(descriptor),
+        goes_online: descriptor.environment == ExecEnvironment::Network,
         risk,
         arguments: args.clone(),
         working_folder: ctx.workspace.root().to_string_lossy().into_owned(),

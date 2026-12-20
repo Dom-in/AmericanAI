@@ -80,6 +80,10 @@ pub struct GrantCall {
     /// Tool id, e.g. `shell.run`.
     pub tool: String,
     pub action: GrantAction,
+    /// The tool reaches outside this computer (`ExecEnvironment::Network`),
+    /// whatever its `action`: a connected app's `remove_label` is a delete
+    /// that also goes online.
+    pub goes_online: bool,
     /// The higher of the tool's and the call's assessed risk.
     pub risk: RiskLevel,
     /// The exact, schema-validated arguments that will run (untrusted data).
