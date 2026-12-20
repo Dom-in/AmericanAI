@@ -669,7 +669,10 @@ impl AppCore {
             AgentStatus::Paused => {
                 self.chat_reclaim(task, Delivery::Held, reason.as_deref())
                     .await?;
-                let waiting = store.pending(run.employee_id, Delivery::Waiting).await?;
+                let mut waiting = store.pending(run.employee_id, Delivery::Waiting).await?;
+                if let Some(r) = &reply {
+                    waiting.retain(|m| m.author == r.with);
+                }
                 store
                     .put_back(&waiting, Delivery::Held, reason.as_deref())
                     .await
