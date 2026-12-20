@@ -4,6 +4,7 @@
  */
 import type { ChatActivity, ChatCompany, ChatList, ChatLastMessage, ChatRow } from "@/lib/api-chat";
 import { formatClock } from "@/lib/format";
+import { splitPinned } from "@/features/chat-tools/pins";
 import { formatDate, formatRelativeDay, t } from "@/lib/i18n";
 
 /** A row with the company and team it belongs to. */
@@ -73,16 +74,22 @@ function byRecency(a: Person, b: Person): number {
 }
 
 /**
- * Teams in company order, people without a team first (usually the head of the company),
+ * Pinned people, then teams in company order, people without a team first (usually the head of the company),
  * former employees last. Empty groups are left out.
  */
-export function groupPeople(list: ChatList, filter: PeopleFilter): PeopleGroup[] {
-  const people = peopleOf(list).filter((p) => matches(p, filter));
+export function groupPeople(list: ChatList, filter: PeopleFilter, pins: readonly string[] = []): PeopleGroup[] {
+  const { pinned, rest: people } = splitPinned(
+    peopleOf(list).filter((p) => matches(p, filter)),
+    pins,
+  );
   const many = list.companies.length > 1;
   const groups: PeopleGroup[] = [];
+  const groupOf = (key: string, title: string, companyName: string | null, members: Person[]) => ({ key, title, companyName, people: members, unread: members.reduce((n, p) => n + p.unread, 0) });
+  // Their own choice of who comes first, so in the order they pinned them.
+  if (pinned.length > 0) groups.push(groupOf("pinned", t("chatTools.pinned"), null, pinned));
   const add = (key: string, title: string, companyName: string | null, members: Person[]) => {
     if (members.length === 0) return;
-    groups.push({ key, title, companyName, people: [...members].sort(byRecency), unread: members.reduce((n, p) => n + p.unread, 0) });
+    groups.push(groupOf(key, title, companyName, [...members].sort(byRecency)));
   };
   const inCompany = (c: ChatCompany) => people.filter((p) => p.companyId === c.id && !p.retired);
   for (const c of list.companies) {

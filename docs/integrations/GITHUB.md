@@ -41,6 +41,29 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   GitHub Enterprise Server (`/api/v3`).
 - **Authentication: personal access token only** (`AuthKind::PersonalAccessToken`).
   GitHub App installation and OAuth device flow are not implemented.
+- Connecting in the app: "Connect GitHub" under Accounts or on the empty
+  Repositories screen ([github_account.rs](../../crates/aai-app/src/repos/github_account.rs),
+  commands `github_connect`, `github_access`, `github_disconnect`,
+  `github_open_page`). It opens GitHub's page for a fine-grained token with
+  these rights filled in, and tries each of them after connecting
+  ([access.rs](../../crates/aai-git/src/service/access.rs)):
+
+  | Right | Level | Used for |
+  |-------|-------|----------|
+  | Contents | read and write | clone, fetch, push branches, merge, releases |
+  | Pull requests | read and write | open, label, retarget and follow pull requests |
+  | Actions | read | CI watch: workflow runs, jobs and their logs |
+  | Issues | read | automations started by a new issue or label |
+  | Metadata | read | list repositories (GitHub always adds it) |
+
+  Not requested: Administration
+  (branch protection details are reported as unknown), Workflows (a push that
+  changes `.github/workflows` is refused by GitHub). GitHub has no Checks
+  right for fine-grained tokens, so in private repositories the CI watch sees
+  GitHub Actions only.
+- Browser sign-in (device flow) is not built. The owner would have to register
+  an OAuth app on GitHub, switch on "Enable Device Flow" in its settings and
+  give its client id (public; no client secret is needed).
 - Tokens are held in a `TokenStore`, never in the database; `git_accounts`
   holds a reference. Test `credentials_stay_out_of_urls_config_and_errors`
   checks that the local git wrapper does not leak them into remote URLs, git

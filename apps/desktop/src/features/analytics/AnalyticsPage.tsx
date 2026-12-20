@@ -52,7 +52,7 @@ export function AnalyticsPage() {
             icon={BarChart3}
             title={tt("analytics.noRequestsRange", { range: range.label.toLowerCase() })}
             actions={
-              <Link to="/workspace" className="btn btn-primary">
+              <Link to="/chat" className="btn btn-primary">
                 <span>{tt("records.activity.startChat")}</span>
               </Link>
             }

@@ -52,7 +52,7 @@ const AGENT_ICON: Record<string, LucideIcon> = {
 
 /**
  * The picture beside a person's or company's written name: a bird, or with `square` a birdhouse.
- * Pass `id` where the screen has it, so the picture survives a rename; until then the name decides.
+ * Pass `id`: the same person then has the same picture on every screen, also after a rename. Without it the name decides.
  */
 export function Avatar({ name, id, size = "md", square }: { name: string; id?: string; size?: "sm" | "md" | "lg"; square?: boolean }) {
   const seed = id ?? name.trim();
@@ -154,7 +154,7 @@ export function CompanyGate({ children }: { children: (companyId: string, compan
 export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (run: RunSummary) => void; stopping?: boolean }) {
   return (
     <li className="run-row">
-      <Avatar name={run.employee_name} />
+      <Avatar id={run.employee_id} name={run.employee_name} />
       <div className="run-row-main">
         <div className="run-row-title">
           <Link to={`/employees/${run.employee_id}`} className="strong-link truncate">

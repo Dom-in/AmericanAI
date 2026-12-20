@@ -6,6 +6,7 @@ import { toolLabel } from "@/features/hire-from-profile/logic";
 import { queryKeys } from "@/lib/events";
 import { t, useT } from "@/lib/i18n";
 import { useCompanies } from "@/lib/queries";
+import { HireAdded } from "./HireAdded";
 import { toast } from "@/lib/toast";
 import { agentMarketApi, type WithheldTool } from "./api";
 import { withheldKey } from "./logic";
@@ -19,20 +20,26 @@ export interface AddTarget {
 }
 
 /**
- * Add an agent to a company's hiring options. This hires nobody: hiring stays
- * the owner's click in Employees, with a model chosen from their own connections.
+ * Add an agent to a company's hiring options, and go on to hire it. Adding alone
+ * hires nobody: the hire dialog asks for a name and a model from the owner's own
+ * connections, and its last button hires.
  */
 export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onClose: () => void }) {
   useT();
   const client = useQueryClient();
   const companies = useCompanies();
   const [picked, setPicked] = useState("");
+  const [hiring, setHiring] = useState<{ companyId: string; profileId: string } | null>(null);
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extensions });
   const add = useMutation({
-    mutationFn: () => agentMarketApi.addToCompany(target.key, companyId),
-    onSuccess: () => {
+    mutationFn: (_then: "hire" | "later") => agentMarketApi.addToCompany(target.key, companyId),
+    onSuccess: (option, then) => {
       refresh();
-      toast("success", t("marketplaceAgents.addedToast", { name: target.name }), t("marketplaceAgents.addedToastBody"));
+      if (then === "hire" && !option.problem) {
+        setHiring({ companyId: option.company_id, profileId: option.profile.id });
+        return;
+      }
+      toast("success", t("marketplaceAgents.addedToast", { name: target.name }), option.problem ?? t("marketplaceAgents.addedToastBody"));
       onClose();
     },
   });
@@ -52,8 +59,9 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
   const companyId = picked || (open.length === 1 ? open[0]!.id : "");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (companyId) add.mutate();
+    if (companyId) add.mutate("hire");
   };
+  if (hiring) return <HireAdded {...hiring} onClose={onClose} />;
   return (
     <Dialog
       open
@@ -65,8 +73,11 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="add-agent" busy={add.isPending} disabled={!companyId}>
-            {t("marketplaceAgents.addToCompany")}
+          <Button onClick={() => add.mutate("later")} busy={add.isPending && add.variables === "later"} disabled={!companyId || add.isPending}>
+            {t("marketplaceAgents.onlyAdd")}
+          </Button>
+          <Button variant="primary" type="submit" form="add-agent" busy={add.isPending && add.variables === "hire"} disabled={!companyId || add.isPending}>
+            {t("marketplaceAgents.addAndHire")}
           </Button>
         </>
       }

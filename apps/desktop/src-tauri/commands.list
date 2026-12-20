@@ -157,6 +157,10 @@ mcp_servers
 mcp_server_add
 mcp_approve_launch
 mcp_refresh_tools
+mcp_sign_in_plan
+mcp_sign_in
+mcp_sign_in_cancel
+mcp_sign_out
 mcp_set_tool
 mcp_update_server
 mcp_server_remove
@@ -338,6 +342,10 @@ analysis_authorisation_revoke
 analysis_authorisation_get
 # git
 git_accounts_list
+github_connect
+github_access
+github_disconnect
+github_open_page
 git_connect_repository
 # repo sync
 repo_sync_list
@@ -475,6 +483,8 @@ undo_changes
 undo_restore_run
 undo_restore_file
 undo_set_kept
+file_library_list
+file_library_preview
 # rewind a run to step N
 run_rewind_preview
 run_rewind

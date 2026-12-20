@@ -13,7 +13,7 @@ export default {
   noneTitle: "No accounts connected",
   useMock: "Use the offline mock provider",
   noneBody: "Connect a provider with an API key, or a model server on this machine. API keys are stored in the operating system's credential store and are never shown again after you save them.",
-  subscriptionNote: "A consumer chat subscription (Claude.ai, ChatGPT) is not API access. Providers issue API keys separately; each provider's note in the add dialog says where.",
+  subscriptionNote: "Signing in with Claude or ChatGPT uses your own plan and its limits. An API key is something else: the service bills it by use.",
   nAccounts: {"one": "{count} account", "other": "{count} accounts"},
   tableLabel: "{name} accounts",
   "col.account": "Account",

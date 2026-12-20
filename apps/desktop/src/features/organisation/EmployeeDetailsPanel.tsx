@@ -28,7 +28,7 @@ export function EmployeeHero({ view, org, busy, onAct, onEdit }: HeadProps & { o
   const retired = e.status === "retired";
   return (
     <section className="employee-hero">
-      <Avatar name={e.name} size="lg" />
+      <Avatar id={e.id} name={e.name} size="lg" />
       <div className="employee-hero-text">
         <h2>{e.title}</h2>
         {e.description && <p className="selectable">{e.description}</p>}

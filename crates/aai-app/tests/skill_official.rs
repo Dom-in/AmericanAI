@@ -70,8 +70,15 @@ async fn world() -> World {
     let dir = tempfile::tempdir().unwrap();
     let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Owner", None).await.unwrap();
-    let (session, _) = authority.start_unlocked_session().await.unwrap();
+    let password = "Owner-long-Passw0rd";
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(password)))
+        .await
+        .unwrap();
+    let (session, _) = authority
+        .login(boot.owner.id, &Secret::new(password))
+        .await
+        .unwrap();
     let company = core
         .org
         .create_company(NewCompany::named("Acme"))

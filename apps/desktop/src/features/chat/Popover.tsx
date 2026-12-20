@@ -2,11 +2,16 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "@/components/ui";
 
-/** An icon button with a small panel under it. Esc or a click elsewhere closes it and focus returns to the button. */
-export function Popover({ label, icon, active, children }: { label: string; icon: LucideIcon; active?: boolean; children: ReactNode }) {
+/** An icon button with a small panel under it. Esc or a click elsewhere closes it and focus returns to the button.
+ *  As a function, `children` gets `close` for a choice that ends the menu. */
+export function Popover({ label, icon, active, children }: { label: string; icon: LucideIcon; active?: boolean; children: ReactNode | ((close: () => void) => ReactNode) }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = () => root.current?.querySelector<HTMLElement>("button");
+  const close = () => {
+    setOpen(false);
+    button()?.focus();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -26,8 +31,7 @@ export function Popover({ label, icon, active, children }: { label: string; icon
         if (e.key !== "Escape" || !open) return;
         e.preventDefault();
         e.stopPropagation();
-        setOpen(false);
-        button()?.focus();
+        close();
       }}
       onBlur={(e) => {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
@@ -36,7 +40,7 @@ export function Popover({ label, icon, active, children }: { label: string; icon
       <IconButton icon={icon} label={label} active={active || open} aria-expanded={open} onClick={() => setOpen((o) => !o)} />
       {open && (
         <div className="chat-pop" role="group" aria-label={label}>
-          {children}
+          {typeof children === "function" ? children(close) : children}
         </div>
       )}
     </div>

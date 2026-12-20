@@ -45,6 +45,8 @@ export default {
   allowCompanyFirst: "tillåt det för företaget först",
   grantsLoadFailed: "Behörigheterna kunde inte läsas in",
   noGrants: "Inga MCP-servrar eller färdigheter att ge",
+  agentApps: "AI-appar på den här datorn",
+  agentAppsHint: "Arbeta via en app som Claude Code, med ditt eget konto",
   skillBadge: "Färdighet",
   switchFor: "{label} för {name}",
   mcpTitle: "MCP-servrar",
