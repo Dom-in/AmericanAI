@@ -1,0 +1,23 @@
+/*
+ * Storage section of the health check. Tokens only (pnpm lint:tokens).
+ * Builds on the shared .table, .select and .metric-strip classes.
+ */
+
+.storage-table td,
+.storage-table th {
+  vertical-align: top;
+}
+
+.storage-table .num {
+  text-align: right;
+}
+
+.storage-keep.select {
+  width: auto;
+  min-width: 160px;
+}
+
+.storage-action {
+  text-align: right;
+  white-space: nowrap;
+}

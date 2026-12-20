@@ -7,6 +7,7 @@ import { allClear, countBySeverity, sortFindings } from "@/lib/checkup";
 import { formatDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { FindingItem } from "./FindingItem";
+import { StoragePanel } from "./StoragePanel";
 
 /** "Check my setup": read-only checks run on request, with what each found. */
 export function CheckupPage() {
@@ -67,6 +68,7 @@ export function CheckupPage() {
           </Panel>
         </>
       )}
+      <StoragePanel />
     </Page>
   );
 }
