@@ -9,8 +9,11 @@
 
 pub mod commands;
 
+use aai_app::recovery::restore::OfflineRestore;
 use aai_app::recovery::starts::{RECOVERY_ARG, Starts};
+use aai_core::CoreResult;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tracing_appender::non_blocking::WorkerGuard;
 
@@ -19,8 +22,30 @@ const MAIN_LABEL: &str = "main";
 
 /// Where the recovery commands look. Managed only while recovering.
 pub struct RecoveryState {
-    pub data_dir: PathBuf,
-    pub log_dir: PathBuf,
+    data_dir: PathBuf,
+    log_dir: PathBuf,
+    /// Opened at the first restore, not before: it reads the credential store.
+    restore: OnceLock<OfflineRestore>,
+}
+
+impl RecoveryState {
+    pub fn new(data_dir: PathBuf, log_dir: PathBuf) -> Self {
+        Self {
+            data_dir,
+            log_dir,
+            restore: OnceLock::new(),
+        }
+    }
+
+    /// One instance for the whole session, because it holds the plans that
+    /// the one-time tokens belong to.
+    fn restore(&self) -> CoreResult<&OfflineRestore> {
+        if let Some(open) = self.restore.get() {
+            return Ok(open);
+        }
+        let opened = OfflineRestore::open(&self.data_dir, &aai_app::credential_store())?;
+        Ok(self.restore.get_or_init(|| opened))
+    }
 }
 
 /// Decide how this start goes and count it.

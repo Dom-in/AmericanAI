@@ -258,6 +258,11 @@ pub struct AppCore {
     pub repos: repos::RepoServices,
 }
 
+/// The operating system's credential store, under this application's name.
+pub fn credential_store() -> KeyringStore {
+    KeyringStore::new("AmericanAI")
+}
+
 impl AppCore {
     /// Open the application against a data directory, using the OS credential store.
     ///
@@ -266,7 +271,7 @@ impl AppCore {
     /// is kept (see [`backups::startup`]). An error here means the database
     /// was deliberately not opened; its message says why.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
-        Self::open_with_secrets(data_dir, Arc::new(KeyringStore::new("AmericanAI"))).await
+        Self::open_with_secrets(data_dir, Arc::new(credential_store())).await
     }
 
     /// [`AppCore::open`] with a given credential store (tests use an in-memory one).
