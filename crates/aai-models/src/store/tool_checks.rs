@@ -34,7 +34,8 @@ impl CatalogStore {
         let check = ToolCheck {
             account_id,
             model_id: clean_model_id(model_id)?,
-            checked_at: aai_core::now(),
+            // As stored, so what is returned equals what is read back later.
+            checked_at: parse_ts(&ts(aai_core::now()))?,
             passed,
             detail: detail.to_string(),
         };
