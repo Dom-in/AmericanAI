@@ -21,6 +21,8 @@
 use super::hire::{HireModelOption, hire_models, hiring_human};
 use super::jobs_err;
 use crate::AppCore;
+use crate::change_audit::ChangeRecord;
+use crate::extensions::skills::AssignScope;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_jobs::{
@@ -29,9 +31,7 @@ use aai_jobs::{
     parse_package_agent, withhold_for_package,
 };
 use aai_security::{Action, Actor, Resource};
-use aai_skills::{
-    BUILTIN_PACKAGE_ID, ContentKind, MarketItem, MarketState, Permissions, Scope, SkillRef,
-};
+use aai_skills::{BUILTIN_PACKAGE_ID, ContentKind, MarketItem, MarketState, Permissions};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::json;
@@ -101,6 +101,27 @@ fn package_origin(package_id: &str, version: &str, path: &str) -> String {
     format!("{PACKAGE_KEY_PREFIX}{package_id}@{version}:{path}")
 }
 
+/// `(package id, path)` of a `cloned_from` made by [`package_origin`].
+fn parse_package_origin(origin: &str) -> Option<(&str, &str)> {
+    let rest = origin.strip_prefix(PACKAGE_KEY_PREFIX)?;
+    let (id, rest) = rest.split_once('@')?;
+    let (_, path) = rest.split_once(':')?;
+    Some((id, path))
+}
+
+/// Anyone signed in to the app with `company` in scope may read its options.
+fn viewing_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
+    let human = actor
+        .human()
+        .ok_or_else(|| CoreError::PermissionDenied("sign in to see hiring options".into()))?;
+    if !human.scope().contains(company) {
+        return Err(CoreError::PermissionDenied(
+            "this company is outside your access".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn package_key(package_id: &str, path: &str) -> String {
     format!("{PACKAGE_KEY_PREFIX}{package_id}:{path}")
 }
@@ -118,7 +139,7 @@ struct LoadedAgent {
     package_id: String,
     package_name: String,
     version: String,
-    content_hash: String,
+    content_hash: Option<String>,
     path: String,
     agent: PackageAgent,
     kept: Vec<String>,
@@ -130,22 +151,27 @@ impl AppCore {
         HiringOptions::new(&self.db)
     }
 
-    /// Everything the Agents tab shows. Reads only.
-    pub async fn agent_marketplace(&self) -> CoreResult<AgentMarketplace> {
-        let rows = self.hiring_options().all().await.map_err(jobs_err)?;
-        let mut by_profile: BTreeMap<String, Vec<CompanyId>> = BTreeMap::new();
-        let mut by_file: BTreeMap<(String, String), String> = BTreeMap::new();
+    /// Everything the Agents tab shows. Reads only. `added_to` names only
+    /// companies the signed-in person has access to.
+    pub async fn agent_marketplace(&self, actor: &Actor) -> CoreResult<AgentMarketplace> {
+        let human = actor.human().ok_or_else(|| {
+            CoreError::PermissionDenied("sign in to see the agents marketplace".into())
+        })?;
+        let mut rows = self.hiring_options().all().await.map_err(jobs_err)?;
+        rows.retain(|r| human.scope().contains(r.company_id));
+        // By agent key, so companies that added different versions of the
+        // same package agent are all counted.
+        let mut added: BTreeMap<String, (Vec<CompanyId>, String)> = BTreeMap::new();
         for r in &rows {
-            by_profile
-                .entry(r.profile_id.clone())
-                .or_default()
-                .push(r.company_id);
-            if let HiringOrigin::Package {
-                package_id, path, ..
-            } = &r.origin
-            {
-                by_file.insert((package_id.clone(), path.clone()), r.profile_id.clone());
-            }
+            let key = match &r.origin {
+                HiringOrigin::BuiltIn => r.profile_id.clone(),
+                HiringOrigin::Package {
+                    package_id, path, ..
+                } => package_key(package_id, path),
+            };
+            let entry = added.entry(key).or_default();
+            entry.0.push(r.company_id);
+            entry.1.clone_from(&r.profile_id);
         }
         let builtins = builtin_profiles()
             .into_iter()
@@ -153,7 +179,7 @@ impl AppCore {
                 let meta = builtin_meta(&p.id)?;
                 Some(BuiltinAgent {
                     key: p.id.clone(),
-                    added_to: by_profile.get(&p.id).cloned().unwrap_or_default(),
+                    added_to: added.get(&p.id).map(|a| a.0.clone()).unwrap_or_default(),
                     profile: p,
                     meta,
                 })
@@ -178,14 +204,10 @@ impl AppCore {
                             .into_iter()
                             .map(|a| {
                                 let key = package_key(&pkg.market.package_id, &a.0);
-                                let profile_id = by_file
-                                    .get(&(pkg.market.package_id.clone(), a.0.clone()))
-                                    .cloned();
-                                let added_to = profile_id
-                                    .as_ref()
-                                    .and_then(|p| by_profile.get(p))
-                                    .cloned()
-                                    .unwrap_or_default();
+                                let (added_to, profile_id) = match added.get(&key) {
+                                    Some((companies, p)) => (companies.clone(), Some(p.clone())),
+                                    None => (Vec::new(), None),
+                                };
                                 view(key, a.0, a.1, added_to, profile_id)
                             })
                             .collect();
@@ -257,8 +279,7 @@ impl AppCore {
             .skills
             .version(package_id, &version)
             .await?
-            .approved_hash
-            .unwrap_or_default();
+            .approved_hash;
         let agent =
             parse_package_agent(&bytes, &format!("{package_id} {version}")).map_err(jobs_err)?;
         let (kept, withheld) = withhold_for_package(&agent, &granted.tools);
@@ -283,178 +304,283 @@ impl AppCore {
         company: CompanyId,
     ) -> CoreResult<HiringOption> {
         hiring_human(actor, company)?;
-        let human = actor
-            .human()
-            .ok_or_else(|| CoreError::PermissionDenied("sign in to add an agent".into()))?;
         self.org.get_company(company).await?;
-        let (row, details) = if let Some(profile) = builtin_profile(key) {
-            let meta = builtin_meta(&profile.id).unwrap_or(AgentMeta {
-                category: aai_jobs::market::OTHER_CATEGORY.into(),
-                featured: false,
-                recommended_skills: Vec::new(),
-                never: None,
-            });
-            (
-                OptionRow {
-                    company_id: company,
-                    profile_id: profile.id.clone(),
-                    origin: HiringOrigin::BuiltIn,
-                    content_hash: None,
-                    recommended_skills: meta.recommended_skills,
-                    tools_withheld: Vec::new(),
-                    added_at: aai_core::now(),
-                },
+        if let Some(profile) = builtin_profile(key) {
+            let meta = builtin_meta(&profile.id).ok_or_else(|| {
+                CoreError::Internal(format!("no marketplace details for {}", profile.id))
+            })?;
+            let row = OptionRow {
+                company_id: company,
+                profile_id: profile.id.clone(),
+                origin: HiringOrigin::BuiltIn,
+                content_hash: None,
+                recommended_skills: meta.recommended_skills,
+                tools_withheld: Vec::new(),
+                added_at: aai_core::now(),
+            };
+            if let Some(o) = self.option_if_present(company, &profile.id).await? {
+                return Ok(o);
+            }
+            self.authorise_option(
+                actor,
+                company,
                 json!({ "hiring_option": "add", "key": key, "title": profile.title() }),
             )
-        } else if let Some((package_id, path)) = parse_package_key(key) {
-            let loaded = self.load_package_agent(package_id, path).await?;
-            let profile = self.library_profile_for(actor, &loaded).await?;
-            (
-                OptionRow {
-                    company_id: company,
-                    profile_id: profile.id.clone(),
-                    origin: HiringOrigin::Package {
-                        package_id: loaded.package_id.clone(),
-                        version: loaded.version.clone(),
-                        path: loaded.path.clone(),
-                    },
-                    content_hash: Some(loaded.content_hash.clone()),
-                    recommended_skills: loaded.agent.meta.recommended_skills.clone(),
-                    tools_withheld: loaded.withheld.clone(),
-                    added_at: aai_core::now(),
-                },
-                json!({
-                    "hiring_option": "add",
-                    "key": key,
-                    "title": profile.title(),
-                    "package_version": loaded.version,
-                    "content_hash": loaded.content_hash,
-                    "tools": profile.spec.tools,
-                    "tools_withheld": loaded.withheld,
-                }),
-            )
-        } else {
+            .await?;
+            return self.store_option(actor, row).await;
+        }
+        let Some((package_id, path)) = parse_package_key(key) else {
             return Err(CoreError::NotFound {
                 entity: "agent",
                 id: key.to_string(),
             });
         };
-        if self
-            .hiring_options()
-            .get(company, &row.profile_id)
-            .await
-            .map_err(jobs_err)?
-            .is_none()
+        let loaded = self.load_package_agent(package_id, path).await?;
+        let known = self.known_library_profile(&loaded).await?;
+        if let Some(p) = &known
+            && let Some(o) = self.option_if_present(company, &p.id).await?
         {
-            self.security
-                .require_and_record(
-                    actor,
-                    Action::CompanyUpdate,
-                    &Resource::Company(company),
-                    details,
-                )
-                .await?;
-            self.hiring_options()
-                .insert(
-                    &row,
-                    &human.user_id().to_string(),
-                    &human.session_id().to_string(),
-                )
-                .await
-                .map_err(jobs_err)?;
+            return Ok(o);
         }
-        let stored = self
-            .hiring_options()
-            .get(company, &row.profile_id)
-            .await
-            .map_err(jobs_err)?
-            .ok_or_else(|| CoreError::Internal("the hiring option was not stored".into()))?;
-        self.hiring_option(stored).await
+        // Decided and audited before anything is written.
+        self.authorise_option(
+            actor,
+            company,
+            json!({
+                "hiring_option": "add",
+                "key": key,
+                "title": loaded.agent.spec.title,
+                "package_version": loaded.version,
+                "content_hash": loaded.content_hash,
+                "tools": loaded.kept,
+                "tools_withheld": loaded.withheld,
+            }),
+        )
+        .await?;
+        let profile = match known {
+            Some(p) => p,
+            None => self.new_library_profile(actor, &loaded).await?,
+        };
+        let row = OptionRow {
+            company_id: company,
+            profile_id: profile.id,
+            origin: HiringOrigin::Package {
+                package_id: loaded.package_id,
+                version: loaded.version,
+                path: loaded.path,
+            },
+            content_hash: loaded.content_hash,
+            recommended_skills: loaded.agent.meta.recommended_skills,
+            tools_withheld: loaded.withheld,
+            added_at: aai_core::now(),
+        };
+        self.store_option(actor, row).await
     }
 
-    /// The library profile for a package agent: the one made earlier from
-    /// the same approved file, or a new custom profile.
-    async fn library_profile_for(
-        &self,
-        actor: &Actor,
-        loaded: &LoadedAgent,
-    ) -> CoreResult<JobProfile> {
-        let origin = package_origin(&loaded.package_id, &loaded.version, &loaded.path);
-        if let Some(p) = self
-            .jobs
-            .custom()
-            .await
-            .map_err(jobs_err)?
-            .into_iter()
-            .find(|p| p.cloned_from.as_deref() == Some(origin.as_str()))
-        {
-            return Ok(p);
-        }
-        let mut spec = loaded.agent.spec.clone();
-        spec.tools = loaded.kept.clone();
-        match self
-            .jobs
-            .create_with_origin(actor, spec.clone(), &origin)
-            .await
-        {
-            Err(JobsError::Conflict(_)) => {
-                // The title is taken (a built-in or another profile): name the package.
-                let suffix = format!(" ({})", loaded.package_name);
-                let room = aai_jobs::market::MAX_TITLE.saturating_sub(suffix.chars().count());
-                spec.title = format!(
-                    "{}{suffix}",
-                    spec.title.chars().take(room).collect::<String>()
-                );
-                self.jobs
-                    .create_with_origin(actor, spec, &origin)
-                    .await
-                    .map_err(jobs_err)
-            }
-            other => other.map_err(jobs_err),
-        }
-    }
-
-    /// Take an agent out of a company's hiring options. Owner or admin, audited.
-    /// Employees already hired from it are not changed.
-    pub async fn agent_remove_from_company(
+    async fn authorise_option(
         &self,
         actor: &Actor,
         company: CompanyId,
-        profile_id: &str,
+        details: serde_json::Value,
     ) -> CoreResult<()> {
-        hiring_human(actor, company)?;
-        if self
-            .hiring_options()
-            .get(company, profile_id)
-            .await
-            .map_err(jobs_err)?
-            .is_none()
-        {
-            return Err(CoreError::NotFound {
-                entity: "hiring option",
-                id: profile_id.to_string(),
-            });
-        }
         self.security
             .require_and_record(
                 actor,
                 Action::CompanyUpdate,
                 &Resource::Company(company),
-                json!({ "hiring_option": "remove", "profile_id": profile_id }),
+                details,
             )
             .await?;
+        Ok(())
+    }
+
+    async fn option_if_present(
+        &self,
+        company: CompanyId,
+        profile_id: &str,
+    ) -> CoreResult<Option<HiringOption>> {
+        match self
+            .hiring_options()
+            .get(company, profile_id)
+            .await
+            .map_err(jobs_err)?
+        {
+            Some(row) => Ok(Some(self.hiring_option(row).await?)),
+            None => Ok(None),
+        }
+    }
+
+    async fn store_option(&self, actor: &Actor, row: OptionRow) -> CoreResult<HiringOption> {
+        let human = actor
+            .human()
+            .ok_or_else(|| CoreError::PermissionDenied("sign in to add an agent".into()))?;
         self.hiring_options()
-            .delete(company, profile_id)
+            .insert(
+                &row,
+                &human.user_id().to_string(),
+                &human.session_id().to_string(),
+            )
             .await
             .map_err(jobs_err)?;
+        self.option_if_present(row.company_id, &row.profile_id)
+            .await?
+            .ok_or_else(|| CoreError::Internal("the hiring option was not stored".into()))
+    }
+
+    /// The library profile made earlier from the same approved file, if it
+    /// still fits what the package is granted now. One the owner edited
+    /// since is theirs and is reused as it is; an unedited one made under a
+    /// different grant is not reused.
+    async fn known_library_profile(&self, loaded: &LoadedAgent) -> CoreResult<Option<JobProfile>> {
+        let origin = package_origin(&loaded.package_id, &loaded.version, &loaded.path);
+        let mut kept = loaded.kept.clone();
+        kept.sort();
+        Ok(self
+            .jobs
+            .custom()
+            .await
+            .map_err(jobs_err)?
+            .into_iter()
+            .filter(|p| p.cloned_from.as_deref() == Some(origin.as_str()))
+            .find(|p| {
+                let mut tools = p.spec.tools.clone();
+                tools.sort();
+                p.version > 1 || tools == kept
+            }))
+    }
+
+    /// Make the custom library profile for a package agent. When its title
+    /// is taken (a built-in, another profile, an earlier version of this
+    /// package) the package's name, then its version, then a number is added.
+    async fn new_library_profile(
+        &self,
+        actor: &Actor,
+        loaded: &LoadedAgent,
+    ) -> CoreResult<JobProfile> {
+        let origin = package_origin(&loaded.package_id, &loaded.version, &loaded.path);
+        let mut spec = loaded.agent.spec.clone();
+        spec.tools = loaded.kept.clone();
+        let title = spec.title.clone();
+        let (name, version) = (&loaded.package_name, &loaded.version);
+        let suffixes = [
+            String::new(),
+            format!(" ({name})"),
+            format!(" ({name} {version})"),
+        ]
+        .into_iter()
+        .chain((2..=20).map(|n| format!(" ({name} {version}, {n})")));
+        for suffix in suffixes {
+            let room = aai_jobs::market::MAX_TITLE.saturating_sub(suffix.chars().count());
+            spec.title = format!("{}{suffix}", title.chars().take(room).collect::<String>());
+            match self
+                .jobs
+                .create_with_origin(actor, spec.clone(), &origin)
+                .await
+            {
+                Err(JobsError::Conflict(_)) => {}
+                Ok(profile) => {
+                    self.record_change(
+                        actor,
+                        ChangeRecord::new("job_profile.create", "job_profile")
+                            .id(&profile.id)
+                            .details(json!({ "title": profile.title(), "from": origin })),
+                    )
+                    .await;
+                    return Ok(profile);
+                }
+                Err(e) => return Err(jobs_err(e)),
+            }
+        }
+        Err(CoreError::Conflict(format!(
+            "too many job profiles are already called \"{title}\"; rename or delete one first"
+        )))
+    }
+
+    /// A hire from a package agent's profile needs the package to still be
+    /// installed, enabled and unchanged, and (unless the owner edited the
+    /// profile since) still granted every tool the profile has. So a package
+    /// that was removed, disabled, quarantined or narrowed cannot be hired
+    /// from through an option added earlier.
+    pub(super) async fn check_package_profile(&self, profile: &JobProfile) -> CoreResult<()> {
+        let Some((package_id, _)) = profile
+            .cloned_from
+            .as_deref()
+            .and_then(parse_package_origin)
+        else {
+            return Ok(());
+        };
+        let (granted, _) = self.installed_grant(package_id).await?;
+        // Verifies the installed files against the approved hash.
+        self.skills.list_contents(package_id).await?;
+        if profile.version == 1 {
+            let lost: Vec<&str> = profile
+                .spec
+                .tools
+                .iter()
+                .filter(|t| !granted.tools.contains(*t))
+                .map(String::as_str)
+                .collect();
+            if !lost.is_empty() {
+                return Err(CoreError::Invalid(format!(
+                    "the package {package_id} is no longer allowed to use {}; add the agent to the company again",
+                    lost.join(", ")
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Take an agent out of a company's hiring options. Owner or admin, audited.
+    /// Employees already hired from it are not changed. `key` is the agent's
+    /// marketplace key (whatever version was added), or the option's profile id.
+    pub async fn agent_remove_from_company(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+        key: &str,
+    ) -> CoreResult<()> {
+        hiring_human(actor, company)?;
+        let profiles: Vec<String> = self
+            .hiring_options()
+            .for_company(company)
+            .await
+            .map_err(jobs_err)?
+            .into_iter()
+            .filter(|r| {
+                r.profile_id == key
+                    || matches!(&r.origin, HiringOrigin::Package { package_id, path, .. }
+                        if package_key(package_id, path) == key)
+            })
+            .map(|r| r.profile_id)
+            .collect();
+        if profiles.is_empty() {
+            return Err(CoreError::NotFound {
+                entity: "hiring option",
+                id: key.to_string(),
+            });
+        }
+        self.authorise_option(
+            actor,
+            company,
+            json!({ "hiring_option": "remove", "key": key, "profiles": profiles }),
+        )
+        .await?;
+        for id in &profiles {
+            self.hiring_options()
+                .delete(company, id)
+                .await
+                .map_err(jobs_err)?;
+        }
         Ok(())
     }
 
     /// A company's hiring options, oldest first.
     pub async fn company_hiring_options(
         &self,
+        actor: &Actor,
         company: CompanyId,
     ) -> CoreResult<Vec<HiringOption>> {
+        viewing_human(actor, company)?;
         let mut out = Vec::new();
         for row in self
             .hiring_options()
@@ -492,9 +618,11 @@ impl AppCore {
     /// list the Hire dialog offers). Empty when nothing is connected.
     pub async fn agent_model_fit(
         &self,
+        actor: &Actor,
         key: &str,
         company: CompanyId,
     ) -> CoreResult<Vec<HireModelOption>> {
+        viewing_human(actor, company)?;
         let spec = if let Some(p) = builtin_profile(key) {
             p.spec
         } else if let Some((package_id, path)) = parse_package_key(key) {
@@ -532,7 +660,6 @@ impl AppCore {
         else {
             return Ok((Vec::new(), Vec::new()));
         };
-        let scope = Scope::Employee(employee.to_string());
         let mut assigned = Vec::new();
         let mut skipped = Vec::new();
         for name in &row.recommended_skills {
@@ -544,12 +671,13 @@ impl AppCore {
             let mut last_err = None;
             let mut done = false;
             for package_id in packages {
-                let skill = SkillRef {
-                    package_id: package_id.clone(),
-                    name: name.clone(),
-                };
-                match self.skills.assign(&skill, &scope, true).await {
-                    Ok(()) => {
+                // The same authorised, audited step as assigning it by hand.
+                let scope = AssignScope::Employee(employee);
+                match self
+                    .skill_assign(actor, &package_id, name, scope, true)
+                    .await
+                {
+                    Ok(_) => {
                         assigned.push(format!("{package_id}/{name}"));
                         done = true;
                         break;
@@ -562,16 +690,6 @@ impl AppCore {
                 tracing::warn!(skill = %name, reason = %why, "a recommended skill was not switched on for a new hire");
                 skipped.push(format!("{name}: {why}"));
             }
-        }
-        if !assigned.is_empty() {
-            self.record_change(
-                actor,
-                crate::change_audit::ChangeRecord::new("hiring_option.skills_assigned", "employee")
-                    .id(employee)
-                    .company(company)
-                    .details(json!({ "profile_id": profile_id, "skills": assigned })),
-            )
-            .await;
         }
         Ok((assigned, skipped))
     }
@@ -630,5 +748,12 @@ mod tests {
         );
         assert_eq!(parse_package_key("builtin:qa_tester"), None);
         assert_eq!(parse_package_key("package::x"), None);
+        let o = package_origin("acme.agents", "1.0.0", "agents/reviewer.json");
+        assert_eq!(
+            parse_package_origin(&o),
+            Some(("acme.agents", "agents/reviewer.json"))
+        );
+        assert_eq!(parse_package_origin("builtin:qa_tester"), None);
+        assert_eq!(parse_package_origin("custom:1"), None);
     }
 }

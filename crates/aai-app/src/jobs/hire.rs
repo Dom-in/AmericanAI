@@ -169,6 +169,7 @@ impl AppCore {
         department: Option<DepartmentId>,
     ) -> CoreResult<HirePreview> {
         let profile = self.jobs.get(profile_id).await.map_err(jobs_err)?;
+        self.check_package_profile(&profile).await?;
         let proposal = self
             .hire_proposal_for(&profile, company, department)
             .await?;
@@ -208,6 +209,7 @@ impl AppCore {
                 profile.title()
             )));
         }
+        self.check_package_profile(&profile).await?;
         check_purpose(&profile, hire.stated_purpose.as_ref())?;
         let pool = self.connected_pool().await?;
         let models = hire_models(self, &profile.spec, hire.company_id, &pool).await?;

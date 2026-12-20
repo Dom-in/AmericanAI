@@ -65,6 +65,10 @@ const INSERT: &str = "INSERT INTO company_hiring_options \
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
      ON CONFLICT (company_id, profile_id) DO NOTHING";
 
+/// Other versions of the same package file in the same company.
+const DROP_OTHER_VERSIONS: &str = "DELETE FROM company_hiring_options \
+     WHERE company_id = ? AND package_id = ? AND content_path = ? AND profile_id <> ?";
+
 fn corrupt(what: &str, e: impl std::fmt::Display) -> JobsError {
     JobsError::Corrupt(format!("hiring option {what}: {e}"))
 }
@@ -139,8 +143,9 @@ impl HiringOptions {
         row.map(decode).transpose()
     }
 
-    /// Insert unless the company already has this profile. Returns whether a
-    /// row was written.
+    /// Insert unless the company already has this profile. A company has one
+    /// option per package file: adding another version replaces the earlier
+    /// one. Returns whether a row was written.
     pub async fn insert(
         &self,
         row: &HiringOptionRow,
@@ -164,6 +169,16 @@ impl HiringOptions {
             .map_err(|e| JobsError::Invalid(e.to_string()))?;
         let withheld = serde_json::to_string(&row.tools_withheld)
             .map_err(|e| JobsError::Invalid(e.to_string()))?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        if let (Some(pkg), Some(path)) = (pkg, path) {
+            sqlx::query(DROP_OTHER_VERSIONS)
+                .bind(row.company_id.to_string())
+                .bind(pkg)
+                .bind(path)
+                .bind(&row.profile_id)
+                .execute(&mut *tx)
+                .await?;
+        }
         let done = sqlx::query(INSERT)
             .bind(row.company_id.to_string())
             .bind(&row.profile_id)
@@ -177,8 +192,9 @@ impl HiringOptions {
             .bind(ts(row.added_at))
             .bind(added_by)
             .bind(added_session)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await?;
+        tx.commit().await?;
         Ok(done.rows_affected() == 1)
     }
 
