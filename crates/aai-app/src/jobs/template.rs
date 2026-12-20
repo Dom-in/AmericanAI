@@ -116,10 +116,11 @@ impl AppCore {
                 )
                 .with_resource_id(employee.id.to_string())
                 .with_company(employee.company_id)
+                // What kinds and where, never the text itself: not the title,
+                // and not the folder name made from it, which can hold a piece
+                // that was only pointed out.
                 .with_details(json!({
-                    "folder": target.display().to_string(),
-                    "title": template.title,
-                    // What kinds and where, never the private text itself.
+                    "parent_folder": parent.display().to_string(),
                     "removed": places(&template.removed),
                     "kept": places(&template.kept),
                     "notes": template.notes,
@@ -146,9 +147,15 @@ impl AppCore {
             .await
             .map_err(jobs_err)?
         {
-            return Err(CoreError::Invalid(format!(
-                "this employee was hired from the package {package}, whose text belongs to its publisher; share that package instead"
-            )));
+            return Err(CoreError::Invalid(
+                if package == aai_jobs::UNKNOWN_PACKAGE {
+                    "this employee was imported without saying which package they came from, so their text may belong to someone else; it can't be shared as your own".to_string()
+                } else {
+                    format!(
+                        "this employee was hired from the package {package}, whose text belongs to its publisher; share that package instead"
+                    )
+                },
+            ));
         }
         let mut known = KnownNames {
             people: self

@@ -117,6 +117,8 @@ async fn a_company_is_exported_and_imported_as_a_new_company_with_fresh_ids() {
         ("comms_channels", 1),
         ("comms_members", 3),
         ("comms_messages", 3),
+        // One "no package" row for each employee.
+        ("employee_package_origins", 3),
     ] {
         assert_eq!(exported.rows.get(table).copied(), Some(rows), "{table}");
     }
@@ -871,6 +873,57 @@ async fn the_package_an_employee_came_from_is_kept_or_the_network_is_closed() {
         .unwrap();
     assert_eq!(origins(kept.company_id).await, vec!["acme.agents"]);
     assert!(kept.warnings.iter().all(|w| !w.contains("website")));
+
+    // The file says it for every employee, "no package" included.
+    let bundle = read_json(&path);
+    let rows = bundle["tables"]["employee_package_origins"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(rows.len(), acme.employees.len());
+    for e in &acme.employees[1..] {
+        let row = rows
+            .iter()
+            .find(|r| r["employee_id"] == e.as_str())
+            .unwrap();
+        assert_eq!(row["package_id"], aai_backup::export::NO_PACKAGE);
+    }
+
+    // One employee's row cut out: that one gets the stricter limit, by name.
+    let cut_one = &acme.employees[1];
+    let name = bundle["tables"]["employees"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == cut_one.as_str())
+        .unwrap()["name"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let mut one_less = bundle.clone();
+    one_less["tables"]["employee_package_origins"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|r| r["employee_id"] != cut_one.as_str());
+    let one_less = write_bundle(env.dir.path(), "one-less.json", &one_less);
+    let partly = service
+        .import_company(&one_less, &ImportOptions::default(), &Control::new())
+        .await
+        .unwrap();
+    let mut got = origins(partly.company_id).await;
+    got.sort();
+    assert_eq!(
+        got,
+        vec!["acme.agents", aai_backup::export::UNKNOWN_PACKAGE]
+    );
+    assert!(
+        partly
+            .warnings
+            .iter()
+            .any(|w| w.contains("any website") && w.ends_with(&name)),
+        "{:?}",
+        partly.warnings
+    );
 
     // From before the table was carried, or with it cut out.
     let mut bundle = read_json(&path);
