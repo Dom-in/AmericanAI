@@ -75,6 +75,7 @@ work_resume_waiting
 work_dismiss_error
 agent_runs
 run_get
+run_wall
 briefing
 approvals_pending
 approvals_decided

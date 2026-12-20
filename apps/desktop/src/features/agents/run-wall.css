@@ -1,0 +1,88 @@
+/* Live run wall (features/agents/RunWall.tsx): a tile per unfinished run. */
+.run-wall-hint {
+  margin: 0;
+  font-size: var(--t-13);
+}
+.run-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-tile {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: var(--s2);
+  align-content: start;
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.run-tile.is-selected {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 1px var(--accent-line);
+}
+.run-tile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.run-tile-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.run-tile-needs {
+  flex: none;
+  text-decoration: none;
+}
+.run-tile-status {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.run-tile-facts {
+  display: grid;
+  align-content: start;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  font-size: var(--t-12);
+}
+.run-tile-facts dt {
+  color: var(--text-muted);
+}
+.run-tile-facts dd {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+}
+.run-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: var(--s3);
+  align-items: start;
+}
+.run-compare-pane {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.run-compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+}
+.run-compare-title {
+  margin: 0;
+  font-size: var(--t-14);
+  font-weight: 600;
+}

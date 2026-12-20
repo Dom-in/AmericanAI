@@ -53,6 +53,7 @@ pub mod project_setup;
 pub mod repos;
 pub mod run_hooks;
 pub mod run_report_hooks;
+pub mod run_wall;
 pub mod safety;
 pub mod staffing;
 pub mod task_cost;
