@@ -35,7 +35,7 @@ export default {
   shownOf: {"one": "{shown} з {count} працівника", "few": "{shown} з {count} працівників", "many": "{shown} з {count} працівників", "other": "{shown} з {count} працівника"},
   hired: "{name} найнято",
   hireTitle: "Найняти працівника",
-  hireDesc: "Постійний ШІ-працівник із роллю та місцем у підпорядкуванні.",
+  hireDesc: "Працівник ШІ, який залишається в компанії, з роллю та керівником.",
   name: "Ім'я",
   nameRequired: "Дайте працівникові ім'я.",
   jobTitle: "Посада",

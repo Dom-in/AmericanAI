@@ -116,7 +116,7 @@ export default {
   concerns: "À considérer avant d'approuver",
   risks: "Risques",
   mitigation: "Atténuation : {text}",
-  staffingGaps: "Manques d'effectif",
+  staffingGaps: "Personnes manquantes",
   nobodyHas: "Personne n'a {skill}.",
   nobodyHasNeeded: {"one": "Personne n'a {skill} (requis par {count} tâche).", "other": "Personne n'a {skill} (requis par {count} tâches)."},
   ceoReview: "Validation de ce brouillon par le PDG lui-même",

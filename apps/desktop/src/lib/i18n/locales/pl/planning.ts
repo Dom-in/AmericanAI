@@ -116,7 +116,7 @@ export default {
   concerns: "Co rozważyć przed zatwierdzeniem",
   risks: "Ryzyka",
   mitigation: "Ograniczenie ryzyka: {text}",
-  staffingGaps: "Braki kadrowe",
+  staffingGaps: "Brakujące osoby",
   nobodyHas: "Nikt nie ma umiejętności: {skill}.",
   nobodyHasNeeded: {"one": "Nikt nie ma umiejętności: {skill} (potrzebna w {count} zadaniu).", "few": "Nikt nie ma umiejętności: {skill} (potrzebna w {count} zadaniach).", "many": "Nikt nie ma umiejętności: {skill} (potrzebna w {count} zadaniach).", "other": "Nikt nie ma umiejętności: {skill} (potrzebna w {count} zadania)."},
   ceoReview: "Własny przegląd tego szkicu przez prezesa",

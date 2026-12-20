@@ -108,7 +108,7 @@ export default {
   backingUp: "Haciendo copia",
   backUp: "Hacer copia",
   included: "Incluye: empresas, empleados, tareas, proyectos, conversaciones, aprobaciones, registros de uso, ajustes y el registro de auditoría; archivos de los espacios de trabajo de las empresas.",
-  notIncluded: "No incluye: resultados de compilación y carpetas de dependencias en los espacios de trabajo (target, node_modules), registros ni claves de API. Las claves se quedan en el Administrador de credenciales de Windows y hay que introducirlas de nuevo en otro equipo.",
+  notIncluded: "No se incluyen: resultados de compilación y carpetas de dependencias (target, node_modules), registros ni claves de API. Las claves se quedan en el almacén de contraseñas protegido de Windows y hay que volver a escribirlas en otro equipo.",
   keepsWorking: "La aplicación sigue funcionando mientras se hace la copia.",
   encryptWithPassphrase: "Cifrar esta copia con una frase de contraseña",
   passphrase: "Frase de contraseña",

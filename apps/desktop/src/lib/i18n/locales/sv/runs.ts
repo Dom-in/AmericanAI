@@ -41,7 +41,7 @@ export default {
   switched: {"one": "bytt {count} gång", "other": "bytt {count} gånger"},
   steps: "Steg",
   tokens: "Tokens",
-  tokensValue: "{input} in · {output} ut, enligt leverantören",
+  tokensValue: "{input} in · {output} ut, enligt AI-tjänsten",
   finished: "Avslutad",
   notFinished: "Inte avslutad",
   objective: "Mål",

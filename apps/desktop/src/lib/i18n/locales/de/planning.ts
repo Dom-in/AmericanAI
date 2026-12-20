@@ -116,7 +116,7 @@ export default {
   concerns: "Vor der Freigabe abzuwägen",
   risks: "Risiken",
   mitigation: "Gegenmaßnahme: {text}",
-  staffingGaps: "Personallücken",
+  staffingGaps: "Fehlende Leute",
   nobodyHas: "Niemand hat {skill}.",
   nobodyHasNeeded: {"one": "Niemand hat {skill} (nötig für {count} Aufgabe).", "other": "Niemand hat {skill} (nötig für {count} Aufgaben)."},
   ceoReview: "Eigene Prüfung dieses Entwurfs durch den Geschäftsführer",

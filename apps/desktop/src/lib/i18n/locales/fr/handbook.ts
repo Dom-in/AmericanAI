@@ -1,7 +1,7 @@
 export default {
   title: "Manuel",
   lede: "Des consignes permanentes pour tous les employés actuels et futurs de {company}. Elles entrent dans chaque exécution comme vos instructions.",
-  noPermissions: "Le manuel oriente la façon de travailler des employés. Il ne peut accorder aucune permission : les outils, les approbations et les plafonds de dépenses se règlent sur leurs propres écrans, et rien de ce qui est écrit ici ne les modifie.",
+  noPermissions: "Le manuel guide la façon de travailler des employés. Il ne peut pas donner d'autorisations : outils, approbations et limites de dépenses se règlent sur leurs propres écrans, et rien de ce qui est écrit ici ne les change.",
   loadFailed: "Impossible de charger le manuel",
   emptyTitle: "Pas encore de manuel",
   emptyBody: "Écrivez ce que vous répéteriez sinon dans chaque profil de poste : style maison, façon de rendre compte, ce qu'il faut vérifier avant de rendre un travail.",

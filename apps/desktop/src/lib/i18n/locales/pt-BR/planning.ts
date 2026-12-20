@@ -116,7 +116,7 @@ export default {
   concerns: "O que considerar antes de aprovar",
   risks: "Riscos",
   mitigation: "Mitigação: {text}",
-  staffingGaps: "Lacunas de equipe",
+  staffingGaps: "Pessoas que faltam",
   nobodyHas: "Ninguém tem {skill}.",
   nobodyHasNeeded: {"one": "Ninguém tem {skill} (necessária para {count} tarefa).", "other": "Ninguém tem {skill} (necessária para {count} tarefas)."},
   ceoReview: "Revisão do próprio diretor executivo deste rascunho",

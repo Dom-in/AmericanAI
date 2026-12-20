@@ -35,7 +35,7 @@ export default {
   shownOf: {"one": "{shown} z {count} pracownika", "few": "{shown} z {count} pracowników", "many": "{shown} z {count} pracowników", "other": "{shown} z {count} pracownika"},
   hired: "Zatrudniono: {name}",
   hireTitle: "Zatrudnij pracownika",
-  hireDesc: "Stały pracownik AI z rolą i miejscem w strukturze podległości.",
+  hireDesc: "Pracownik AI, który zostaje w firmie na stałe, z rolą i przełożonym.",
   name: "Imię",
   nameRequired: "Nadaj pracownikowi imię.",
   jobTitle: "Stanowisko",

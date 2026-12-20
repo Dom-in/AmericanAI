@@ -41,7 +41,7 @@ export default {
   switched: {"one": "zmieniony {count} raz", "few": "zmieniony {count} razy", "many": "zmieniony {count} razy", "other": "zmieniony {count} razy"},
   steps: "Kroki",
   tokens: "Tokeny",
-  tokensValue: "{input} wej. · {output} wyj., według danych dostawcy",
+  tokensValue: "{input} wej. · {output} wyj., według danych usługi AI",
   finished: "Zakończono",
   notFinished: "Nie zakończono",
   objective: "Cel",

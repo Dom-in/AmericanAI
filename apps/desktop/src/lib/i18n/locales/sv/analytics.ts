@@ -12,7 +12,7 @@ export default {
   noFailures: "inga fel",
   inputTokens: "Indatatokens",
   outputTokens: "Utdatatokens",
-  asReported: "enligt leverantörerna",
+  asReported: "enligt AI-tjänsterna",
   knownCost: "Känd kostnad",
   acrossPriced: {"one": "över {count} prissatt förfrågan", "other": "över {count} prissatta förfrågningar"},
   unknownCostRequests: "Förfrågningar med okänd kostnad",
@@ -43,5 +43,5 @@ export default {
   usagePerPeriod: "Användning per period",
   tokensIn: "Tokens in",
   tokensOut: "Tokens ut",
-  unknownCostNote: {"one": "{count} lyckad förfrågan använde en modell utan registrerat pris, eller så rapporterade leverantören inga tokenantal. Kostnaden är okänd, så den verkliga summan är högre än den kända kostnaden. Ange priser på modellen under AI-modeller för att prissätta framtida förfrågningar.", "other": "{count} lyckade förfrågningar använde en modell utan registrerat pris, eller så rapporterade leverantören inga tokenantal. Kostnaden är okänd, så den verkliga summan är högre än den kända kostnaden. Ange priser på modellen under AI-modeller för att prissätta framtida förfrågningar."},
+  unknownCostNote: {"one": "{count} lyckad förfrågan har okänd kostnad: modellen saknar sparat pris, eller så uppgav AI-tjänsten inte antalet token. Den verkliga summan är högre än den kända kostnaden. Ange priser i AI-modeller för att räkna framtida förfrågningar.", "other": "{count} lyckade förfrågningar har okänd kostnad: modellen saknar sparat pris, eller så uppgav AI-tjänsten inte antalet token. Den verkliga summan är högre än den kända kostnaden. Ange priser i AI-modeller för att räkna framtida förfrågningar."},
 };

@@ -41,7 +41,7 @@ export default {
   switched: {"one": "changé {count} fois", "many": "changé {count} fois", "other": "changé {count} fois"},
   steps: "Étapes",
   tokens: "Tokens",
-  tokensValue: "{input} en entrée · {output} en sortie, selon le fournisseur",
+  tokensValue: "{input} en entrée · {output} en sortie, selon le service d'IA",
   finished: "Terminée",
   notFinished: "Pas terminée",
   objective: "Objectif",

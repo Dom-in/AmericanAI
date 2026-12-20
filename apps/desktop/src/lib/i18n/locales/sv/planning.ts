@@ -116,7 +116,7 @@ export default {
   concerns: "Att väga in innan du godkänner",
   risks: "Risker",
   mitigation: "Åtgärd: {text}",
-  staffingGaps: "Bemanningsluckor",
+  staffingGaps: "Personer som saknas",
   nobodyHas: "Ingen har {skill}.",
   nobodyHasNeeded: {"one": "Ingen har {skill} (behövs för {count} uppgift).", "other": "Ingen har {skill} (behövs för {count} uppgifter)."},
   ceoReview: "Vd:ns egen granskning av utkastet",

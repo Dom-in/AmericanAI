@@ -116,7 +116,7 @@ export default {
   concerns: "Things to weigh before approving",
   risks: "Risks",
   mitigation: "Mitigation: {text}",
-  staffingGaps: "Staffing gaps",
+  staffingGaps: "Missing people",
   nobodyHas: "Nobody has {skill}.",
   nobodyHasNeeded: {"one": "Nobody has {skill} (needed by {count} task).", "other": "Nobody has {skill} (needed by {count} tasks)."},
   ceoReview: "The CEO's own review of this draft",

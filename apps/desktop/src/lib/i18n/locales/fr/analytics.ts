@@ -12,7 +12,7 @@ export default {
   noFailures: "aucun échec",
   inputTokens: "Jetons d'entrée",
   outputTokens: "Jetons de sortie",
-  asReported: "selon les fournisseurs",
+  asReported: "selon les services d'IA",
   knownCost: "Coût connu",
   acrossPriced: {"one": "sur {count} requête tarifée", "other": "sur {count} requêtes tarifées"},
   unknownCostRequests: "Requêtes au coût inconnu",
@@ -43,5 +43,5 @@ export default {
   usagePerPeriod: "Utilisation par période",
   tokensIn: "Jetons entrée",
   tokensOut: "Jetons sortie",
-  unknownCostNote: {"one": "{count} requête réussie a utilisé un modèle sans tarif enregistré, ou le fournisseur n'a pas indiqué le nombre de jetons. Son coût est inconnu, le total réel est donc supérieur au coût connu. Définissez les prix du modèle dans Modèles IA pour tarifer les requêtes futures.", "other": "{count} requêtes réussies ont utilisé un modèle sans tarif enregistré, ou le fournisseur n'a pas indiqué le nombre de jetons. Leur coût est inconnu, le total réel est donc supérieur au coût connu. Définissez les prix du modèle dans Modèles IA pour tarifer les requêtes futures."},
+  unknownCostNote: {"one": "{count} requête réussie a un coût inconnu : le modèle n'a pas de prix enregistré, ou le service d'IA n'a pas indiqué les jetons. Le total réel est supérieur au coût connu. Définissez les prix dans Modèles IA pour compter les prochaines requêtes.", "other": "{count} requêtes réussies ont un coût inconnu : le modèle n'a pas de prix enregistré, ou le service d'IA n'a pas indiqué les jetons. Le total réel est supérieur au coût connu. Définissez les prix dans Modèles IA pour compter les prochaines requêtes."},
 };
