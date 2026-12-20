@@ -144,7 +144,7 @@ describe("shell logic", () => {
     expect(NAV_AREAS).toHaveLength(42);
     expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(42);
     expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(42);
-    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "chat", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "workflows", "undo", "connections", "resources", "budgets", "models", "modelCatalog", "providers", "local", "externalAgents", "mcp", "repositories", "skills", "marketplaceSkills", "marketplaceApps", "marketplaceAgents", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
+    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "chat", "workspace", "assistant", "companies", "departments", "employees", "tasks", "board", "agents", "reviews", "projects", "planning", "workflows", "undo", "connections", "resources", "budgets", "models", "modelCatalog", "providers", "local", "externalAgents", "mcp", "repositories", "skills", "marketplaceAgents", "marketplaceSkills", "marketplaceApps", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
   });
   it("maps locations to areas", () => {
     expect(areaForPath("/home")?.id).toBe("home");

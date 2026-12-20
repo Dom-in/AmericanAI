@@ -1,6 +1,6 @@
 /**
  * Building blocks shared by every Marketplace tab: cards, the featured row,
- * category chips, and the parts of an item's page. Tabs pass real data only;
+ * and the parts of an item's page. Tabs pass real data only;
  * nothing here invents counts, ratings or popularity.
  */
 import { ArrowLeft, ExternalLink, type LucideIcon } from "lucide-react";
@@ -8,7 +8,6 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Badge, cx, type Tone } from "@/components/ui";
 import { t } from "@/lib/i18n";
-import type { MarketplaceCategory } from "./registry";
 
 /** Where an item comes from, as far as AmericanAI can tell. */
 export type Provenance = "official" | "community" | "unverified" | "builtin";
@@ -28,6 +27,18 @@ export function ProvenanceBadge({ provenance }: { provenance: Provenance }) {
   );
 }
 
+/** Who made it and whether that is known, as plain text. Only "unverified" stands out. */
+function SourceLine({ publisher, provenance }: { publisher: string; provenance: Provenance }) {
+  return (
+    <span className="market-source muted">
+      {t("marketplace.by", { publisher })} <span aria-hidden>·</span>{" "}
+      <span className={cx(provenance === "unverified" && "market-unverified")} title={t(`marketplace.provenanceHint.${provenance}`)}>
+        {t(`marketplace.provenance.${provenance}`)}
+      </span>
+    </span>
+  );
+}
+
 /** A square with the item's icon, or its initial when it has none. */
 export function ItemIcon({ name, icon: Icon }: { name: string; icon?: LucideIcon }) {
   return (
@@ -42,35 +53,31 @@ export interface MarketCardProps {
   name: string;
   publisher: string;
   provenance: Provenance;
-  /** Shown as given ("2.7.0", "hosted"); omitted when unknown. */
-  version?: string | null;
   summary: string;
   icon?: LucideIcon;
-  /** The card's action (Connect, Connected, Install...). Clicks on it do not open the item. */
+  /** Drawn instead of the icon (an agent's avatar). */
+  picture?: ReactNode;
+  /** The card's one button (Add, Connect...). Clicks on it do not open the item. */
   action?: ReactNode;
-  /** Small notes under the summary (what it needs, how it connects). */
+  /** Only what the owner should know before pressing the button (a warning, what it needs). */
   meta?: ReactNode;
 }
 
-export function MarketCard({ to, name, publisher, provenance, version, summary, icon, action, meta }: MarketCardProps) {
+export function MarketCard({ to, name, publisher, provenance, summary, icon, picture, action, meta }: MarketCardProps) {
   return (
     <article className="market-card" role="listitem">
       <Link to={to} className="market-card-link">
         <div className="market-card-head">
-          <ItemIcon name={name} icon={icon} />
+          {picture ?? <ItemIcon name={name} icon={icon} />}
           <div className="market-card-title">
             <h3>{name}</h3>
-            <span className="muted">{t("marketplace.by", { publisher })}</span>
+            <SourceLine publisher={publisher} provenance={provenance} />
           </div>
         </div>
-        <p className="market-card-summary">{summary}</p>
+        <p className="market-card-summary" title={summary}>{summary}</p>
       </Link>
       <div className="market-card-foot">
-        <div className="market-card-badges">
-          <ProvenanceBadge provenance={provenance} />
-          {version && <span className="muted mono">{version}</span>}
-          {meta}
-        </div>
+        <div className="market-card-badges">{meta}</div>
         {action && <div className="market-card-action">{action}</div>}
       </div>
     </article>
@@ -85,26 +92,13 @@ export function CardGrid({ children, label }: { children: ReactNode; label?: str
   );
 }
 
-/** A heading and a grid. Featured rows are chosen in the tab's data, never by popularity. */
-export function MarketSection({ title, children }: { title: string; children: ReactNode }) {
+/** A grid, with a heading when there is more than one. Featured rows are chosen in the tab's data, never by popularity. */
+export function MarketSection({ title, children }: { title?: string | null; children: ReactNode }) {
   return (
     <section className="market-section">
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       {children}
     </section>
-  );
-}
-
-export function CategoryChips({ categories, value, onChange }: { categories: MarketplaceCategory[]; value: string | null; onChange: (id: string | null) => void }) {
-  const chips: { id: string | null; label: string }[] = [{ id: null, label: t("marketplace.allCategories") }, ...categories];
-  return (
-    <div className="market-chips" role="group" aria-label={t("marketplace.categories")}>
-      {chips.map((c) => (
-        <button key={c.id ?? "all"} type="button" className={cx("market-chip", value === c.id && "market-chip-on")} aria-pressed={value === c.id} onClick={() => onChange(c.id)}>
-          {c.label}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -125,10 +119,10 @@ export function DetailLayout({ backTo, header, children, aside }: { backTo: stri
   );
 }
 
-export function DetailHeader({ name, publisher, provenance, version, summary, icon, actions }: Omit<MarketCardProps, "to" | "action" | "meta"> & { actions?: ReactNode }) {
+export function DetailHeader({ name, publisher, provenance, version, summary, icon, picture, actions }: Omit<MarketCardProps, "to" | "action" | "meta"> & { /** Shown as given ("2.7.0", "hosted"); omitted when unknown. */ version?: string | null; actions?: ReactNode }) {
   return (
     <>
-      <ItemIcon name={name} icon={icon} />
+      {picture ?? <ItemIcon name={name} icon={icon} />}
       <div className="market-detail-title">
         <h1 tabIndex={-1}>{name}</h1>
         <div className="market-card-badges">

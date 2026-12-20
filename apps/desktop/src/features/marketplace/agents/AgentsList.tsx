@@ -1,15 +1,14 @@
 /**
  * The Agents tab's list: a Featured row (official agents chosen by
- * AmericanAI, never by popularity), then a section per category. Official
+ * AmericanAI, never by popularity), then the others by category. Official
  * agents are the job profiles built into the app; agent packages come from
  * the owner's skill sources and go through the same review as skills.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Bot } from "lucide-react";
 import { useState } from "react";
+import { EmployeeAvatar } from "@/components/avatar";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@/components/ui";
-import { TIER_LABEL } from "@/features/hire-from-profile/logic";
-import type { MinTier } from "@/features/hire-from-profile/types";
 import { useT } from "@/lib/i18n";
 import { CardGrid, MarketCard, MarketSection } from "../components";
 import { marketplacePath, type MarketplaceListProps } from "../registry";
@@ -32,6 +31,12 @@ export function AgentsList({ query, category }: MarketplaceListProps) {
   return <AgentsListView market={market.data} query={query} category={category} />;
 }
 
+/** For the shell's search: how many agents match, or `null` until they are loaded. */
+export function useAgentMatches(query: string): number | null {
+  const market = useAgentMarketplace();
+  return market.data ? filterEntries(entries(market.data), query, null).length : null;
+}
+
 /** The list without loading: what the tests render. */
 export function AgentsListView({ market, query, category }: { market: AgentMarketplace } & MarketplaceListProps) {
   const t = useT();
@@ -40,14 +45,14 @@ export function AgentsListView({ market, query, category }: { market: AgentMarke
   const all = entries(market);
   const shown = filterEntries(all, query, category);
   const filtering = query.trim() !== "" || category !== null;
-  const featured = featuredEntries(all);
-  const card = (e: AgentEntry, prefix = "") => <AgentCard key={`${prefix}${e.key}`} entry={e} onReview={review.open} onAdd={setAdding} />;
+  const featured = filtering ? [] : featuredEntries(all);
+  const rest = byCategory(shown.filter((e) => !featured.includes(e))).flatMap((g) => g.entries);
+  const card = (e: AgentEntry) => <AgentCard key={e.key} entry={e} onReview={review.open} onAdd={setAdding} />;
   return (
     <>
-      <p className="muted agent-intro">{t("marketplaceAgents.intro")}</p>
-      {!filtering && featured.length > 0 && (
+      {featured.length > 0 && (
         <MarketSection title={t("marketplaceAgents.featured")}>
-          <CardGrid label={t("marketplaceAgents.featured")}>{featured.map((e) => card(e, "featured-"))}</CardGrid>
+          <CardGrid label={t("marketplaceAgents.featured")}>{featured.map(card)}</CardGrid>
         </MarketSection>
       )}
       {all.length === 0 ? (
@@ -59,13 +64,13 @@ export function AgentsListView({ market, query, category }: { market: AgentMarke
           <p>{t("marketplaceAgents.noMatchBody")}</p>
         </EmptyState>
       ) : (
-        byCategory(shown).map((g) => (
-          <MarketSection key={g.category} title={t(`marketplaceAgents.category.${g.category}`)}>
-            <CardGrid label={t(`marketplaceAgents.category.${g.category}`)}>{g.entries.map((e) => card(e))}</CardGrid>
+        rest.length > 0 && (
+          <MarketSection title={featured.length > 0 ? t("marketplaceAgents.more") : null}>
+            <CardGrid label={t("marketplaceAgents.tab")}>{rest.map(card)}</CardGrid>
           </MarketSection>
-        ))
+        )
       )}
-      {all.every((e) => e.kind === "builtin") && <p className="muted agent-intro">{t("marketplaceAgents.packagesHint")}</p>}
+      {!filtering && all.every((e) => e.kind === "builtin") && <p className="muted agent-intro">{t("marketplaceAgents.packagesHint")}</p>}
       {adding && <AddToCompanyDialog target={adding} onClose={() => setAdding(null)} />}
       {review.dialog}
     </>
@@ -84,10 +89,9 @@ export function AgentCard({ entry, onReview, onAdd }: { entry: AgentEntry; onRev
         publisher="AmericanAI"
         provenance="official"
         summary={entry.summary}
-        icon={icon}
-        meta={<ClassBadge tier={a.profile.spec.min_tier} />}
+        picture={<EmployeeAvatar id={entry.key} name={entry.name} size="row" decorative />}
         action={
-          <Button size="sm" variant={a.added_to.length > 0 ? "secondary" : "primary"} onClick={() => onAdd({ key: a.key, name: entry.name, addedTo: a.added_to, withheld: [] })} aria-label={t("marketplaceAgents.addToCompanyLabel", { name: entry.name })}>
+          <Button size="sm" onClick={() => onAdd({ key: a.key, name: entry.name, addedTo: a.added_to, withheld: [] })} aria-label={t("marketplaceAgents.addToCompanyLabel", { name: entry.name })}>
             {a.added_to.length > 0 ? t("marketplaceAgents.inCompanies", { count: a.added_to.length }) : t("marketplaceAgents.addToCompany")}
           </Button>
         }
@@ -101,7 +105,6 @@ export function AgentCard({ entry, onReview, onAdd }: { entry: AgentEntry; onRev
       name={entry.name}
       publisher={m.publisher || t("marketplaceAgents.unknownPublisher")}
       provenance={provenanceOfEntry(entry)}
-      version={m.version}
       summary={entry.summary}
       icon={icon}
       meta={
@@ -114,13 +117,7 @@ export function AgentCard({ entry, onReview, onAdd }: { entry: AgentEntry; onRev
           {m.update && <Badge tone="warn">{t("marketplaceAgents.updateBadge", { version: m.update.version })}</Badge>}
         </>
       }
-      action={<AddButton item={m} onReview={onReview} />}
+      action={<AddButton quiet item={m} onReview={onReview} />}
     />
   );
-}
-
-/** The recommended model class: a tier, never a model. */
-export function ClassBadge({ tier }: { tier: MinTier }) {
-  const t = useT();
-  return <Badge tone="neutral">{t("marketplaceAgents.classBadge", { tier: TIER_LABEL[tier] })}</Badge>;
 }

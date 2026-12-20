@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bot } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { EmployeeAvatar } from "@/components/avatar";
 import { Badge, Button, EmptyState, ErrorState, Field, Skeleton } from "@/components/ui";
 import { APPROVAL_LABEL, TIER_LABEL, toolLabel } from "@/features/hire-from-profile/logic";
 import type { JobSpec } from "@/features/hire-from-profile/types";
@@ -66,7 +67,7 @@ function BuiltinDetail({ agent, onAdd, dialog }: { agent: BuiltinAgent; onAdd: (
           publisher="AmericanAI"
           provenance="official"
           summary={spec.summary}
-          icon={AGENT_ICON[agent.meta.category] ?? Bot}
+          picture={<EmployeeAvatar id={agent.key} name={spec.title} size="lg" decorative />}
           actions={<AddToCompanyButton target={target} onAdd={onAdd} />}
         />
       }
