@@ -325,7 +325,8 @@ export function railFor(opts: { showAll: boolean; current: NavArea | undefined; 
 /** The groups in the More panel: everything that is not already one of the simple rail's buttons. */
 export function moreGroups(): { hub: Hub; areas: NavArea[] }[] {
   const onRail = new Set<string>([...SIMPLE_AREAS, "settings"]);
-  return HUBS.filter((h) => h.id !== "marketplace")
+  // What is not built yet goes last, under everything that works.
+  return [...HUBS.filter((h) => h.id !== "marketplace" && h.id !== "later"), hubById("later")]
     .map((hub) => ({ hub, areas: areasOfHub(hub.id).filter((a) => !onRail.has(a.id)) }))
     .filter((g) => g.areas.length > 0);
 }

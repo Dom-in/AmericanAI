@@ -422,7 +422,7 @@
   background: transparent;
   color: var(--text);
   font-size: var(--t-13);
-  font-weight: var(--w-medium);
+  font-weight: var(--w-regular);
   white-space: nowrap;
   text-decoration: none;
 }
