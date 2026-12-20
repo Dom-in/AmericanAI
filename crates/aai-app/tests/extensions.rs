@@ -19,6 +19,11 @@ async fn world() -> (AppCore, aai_security::Actor, tempfile::TempDir) {
     (core, session.actor(), dir)
 }
 
+async fn company(core: &AppCore) -> aai_core::id::CompanyId {
+    let new = NewCompany::named("Studio");
+    core.org.create_company(new).await.unwrap().id
+}
+
 #[tokio::test]
 async fn a_server_is_untrusted_until_the_owner_says_otherwise_and_every_step_is_audited() {
     let (core, owner, _dir) = world().await;
@@ -417,7 +422,7 @@ async fn agent_apps_are_allowed_like_any_other_grant() {
     let company = company(&core).await;
     let ada = core
         .org
-        .hire(NewEmployee::new(
+        .hire_employee(NewEmployee::new(
             company,
             "Ada",
             "Writer",
@@ -452,4 +457,85 @@ async fn agent_apps_are_allowed_like_any_other_grant() {
     assert_eq!(row().await.employee_has, Some(false));
     let held = core.org.effective_tools(ada).await.unwrap();
     assert!(!held.iter().any(|t| t == apps));
+}
+
+/// Letting a company work through the owner's own account is the owner's
+/// decision. An admin or a manager of that company is refused.
+#[tokio::test]
+async fn only_the_owner_lets_a_company_use_the_agent_apps() {
+    use aai_security::{CompanyScope, NewCredential, NewUser, Role, Secret};
+    let password = |name: &str| format!("{name}-long-Passw0rd");
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let company = company(&core).await;
+    let authority = core.security.take_session_authority().unwrap();
+    let boot = authority
+        .bootstrap_owner("Olga", Some(NewCredential::password(password("Olga"))))
+        .await
+        .unwrap();
+    let sign_in = async |user, name: &str| {
+        let secret = Secret::new(password(name));
+        let (session, _) = authority.login(user, &secret).await.unwrap();
+        session.actor()
+    };
+    let owner = sign_in(boot.owner.id, "Olga").await;
+    let apps = aai_extagent::PERM_EXTERNAL_AGENT;
+    let with_agent_apps = || {
+        let mut policy = aai_org::CompanyPolicy::default();
+        policy.allowed_tools.push(apps.to_string());
+        aai_org::TemplateOptions {
+            policy: Some(policy),
+            ..Default::default()
+        }
+    };
+    for (name, role, scope) in [
+        ("Ann", Role::Admin, CompanyScope::All),
+        ("Mona", Role::Manager, CompanyScope::only([company])),
+    ] {
+        let new = NewUser {
+            display_name: name.into(),
+            role,
+            scope,
+            credential: NewCredential::password(password(name)),
+        };
+        let user = core.security.create_user(&owner, new).await.unwrap();
+        let actor = sign_in(user.id, name).await;
+        let refused = core
+            .extension_grant_set(&actor, company, None, apps, true)
+            .await;
+        assert!(refused.is_err(), "{name} must not allow it");
+        let policy = core.org.get_company(company).await.unwrap().policy;
+        assert!(!policy.allowed_tools.iter().any(|t| t == apps), "{name}");
+
+        // Nor by making a new company that already allows it.
+        let options = with_agent_apps();
+        let before = core.org.list_companies().await.unwrap().len();
+        let refused = core
+            .admin_create_company_from_template(
+                &actor,
+                aai_org::templates::SOFTWARE_STUDIO,
+                options,
+            )
+            .await;
+        assert!(
+            refused.is_err(),
+            "{name} must not create one that allows it"
+        );
+        assert_eq!(core.org.list_companies().await.unwrap().len(), before);
+    }
+
+    core.extension_grant_set(&owner, company, None, apps, true)
+        .await
+        .unwrap();
+    let policy = core.org.get_company(company).await.unwrap().policy;
+    assert!(policy.allowed_tools.iter().any(|t| t == apps));
+
+    // The same template and options are fine when the owner asks.
+    core.admin_create_company_from_template(
+        &owner,
+        aai_org::templates::SOFTWARE_STUDIO,
+        with_agent_apps(),
+    )
+    .await
+    .unwrap();
 }

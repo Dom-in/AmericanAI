@@ -126,6 +126,11 @@ impl AppCore {
             }
         }
         let (action, resource) = match employee {
+            // Employees would work through the owner's own signed-in account,
+            // so this is the owner's decision, as in the company's settings.
+            None if granted && kind_of(tool) == Some(ExtensionKind::AgentApps) => {
+                (Action::PolicyChange, Resource::Policy)
+            }
             None => (Action::CompanyUpdate, Resource::Company(company)),
             Some(e) => (
                 if granted {
@@ -144,14 +149,14 @@ impl AppCore {
                 actor,
                 action,
                 &resource,
-                json!({ "grant": tool, "granted": granted }),
+                json!({ "grant": tool, "granted": granted, "company_id": company }),
             )
             .await?;
         let r = self.apply_grant(company, employee, tool, granted).await;
         if let Err(e) = &r {
             let entry = AuditEntry::new(actor, action, &resource, AuditOutcome::Failed)
                 .with_reason(e.to_string())
-                .with_details(json!({ "grant": tool }));
+                .with_details(json!({ "grant": tool, "company_id": company }));
             if let Err(audit) = self.security.audit().record(entry).await {
                 tracing::error!(error = %audit, "could not record that a grant change was not applied");
             }
