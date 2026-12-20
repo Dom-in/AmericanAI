@@ -31,6 +31,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+/// Reasons recorded on a run the engine paused (`RunState::status_reason`);
+/// `run_status` recognises them.
+pub(crate) const EMERGENCY_STOPPED: &str = "emergency stop is engaged";
+pub(crate) const STOPPED_BY_OWNER: &str = "stopped by the owner";
+pub(crate) const CALL_CANCELLED: &str = aai_runtime::CALL_CANCELLED;
+
 /// A task that has a background worker right now.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ActiveWork {
@@ -175,13 +181,13 @@ impl WorkState {
         let state = self.clone();
         Arc::new(move |run: &Run| -> Option<String> {
             if emergency_stop.load(Ordering::SeqCst) {
-                return Some("emergency stop is engaged".to_string());
+                return Some(EMERGENCY_STOPPED.to_string());
             }
             state
                 .lock()
                 .stops
                 .contains(&run.id)
-                .then(|| "stopped by the owner".to_string())
+                .then(|| STOPPED_BY_OWNER.to_string())
         })
     }
 }

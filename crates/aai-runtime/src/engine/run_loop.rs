@@ -7,6 +7,10 @@ use aai_gateway::StopReason;
 pub(crate) const CUT_OFF_CALL: &str = "Not run: your reply reached its output limit (max_tokens) before this call was complete, \
      so its arguments may be cut off. Make the call again; if it carries a lot of content, split it into smaller calls.";
 
+/// Why a run pauses when its running tool call was cancelled and the control
+/// names no reason of its own.
+pub const CALL_CANCELLED: &str = "a running tool call was cancelled";
+
 impl Engine {
     /// Drive a run until it completes, fails, blocks, pauses or has to wait.
     /// Safe to call again later: it continues from the last checkpoint.
@@ -86,7 +90,7 @@ impl Engine {
                         let reason = self
                             .control
                             .should_pause(&run)
-                            .unwrap_or_else(|| "a running tool call was cancelled".to_string());
+                            .unwrap_or_else(|| CALL_CANCELLED.to_string());
                         self.pause(&mut run, reason, &mut act).await?;
                         break;
                     }
@@ -111,7 +115,7 @@ impl Engine {
                     "step limit of {} reached without completing",
                     self.cfg.max_steps
                 );
-                self.fail(&mut run, &reason).await?;
+                self.fail(&mut run, &reason, StopCause::StepLimit).await?;
                 break;
             }
 
@@ -213,8 +217,12 @@ impl Engine {
                     break;
                 }
                 Err(f) if f.kind == FailureKind::Fatal => {
-                    self.fail(&mut run, &format!("model request rejected: {}", f.message))
-                        .await?;
+                    self.fail(
+                        &mut run,
+                        &format!("model request rejected: {}", f.message),
+                        StopCause::RequestRejected { code: f.code },
+                    )
+                    .await?;
                     break;
                 }
                 Err(f) => {
@@ -224,7 +232,7 @@ impl Engine {
                             &mut run,
                             &ModelFailure::new(
                                 FailureKind::NoRoute,
-                                "switch_limit",
+                                f.code.as_str(),
                                 format!("every candidate model failed; last error: {}", f.message),
                             ),
                             &act,

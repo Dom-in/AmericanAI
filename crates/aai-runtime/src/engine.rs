@@ -21,7 +21,7 @@ use crate::context::{self, BLOCKER_TOOL, ContextBudget, PROGRESS_TOOL, build_req
 use crate::handover::{HandoverReason, HandoverReport};
 use crate::model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 use crate::shaper::{NoShaping, RequestShaper};
-use crate::state::{AgentIdentity, AwaitedApproval, Run, RunState};
+use crate::state::{AgentIdentity, AwaitedApproval, Run, RunState, StopCause};
 use crate::status::AgentStatus;
 use crate::store::{ExecutionStatus, RunStore, ToolExecution};
 use crate::tools::{ApprovalResolution, ToolEffect, ToolExecutor, ToolOutput};
@@ -45,6 +45,7 @@ mod transitions;
 pub use loops::{LoopGuardConfig, LoopGuardState};
 pub use notes::{DeliveredNote, owner_note_text};
 pub use rewind::{REWOUND_STATUS, RewindTo, rewind_notice};
+pub use run_loop::CALL_CANCELLED;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EngineConfig {
@@ -134,6 +135,8 @@ struct Activation {
     exclude: Vec<ModelRef>,
     switches: Vec<(Option<ModelRef>, ModelRef)>,
     handovers: usize,
+    /// Code of the last failure that took a model out of this activation.
+    last_failure: Option<String>,
     /// Shortest provider-requested wait among the failures of this activation.
     retry_after: Option<Duration>,
 }

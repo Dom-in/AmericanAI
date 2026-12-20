@@ -1,0 +1,35 @@
+/* The closing line of a conversation or run (features/run-status/RunStatus.tsx). */
+.run-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--border);
+}
+.run-status-text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.run-status .status {
+  color: var(--text);
+  font-size: var(--t-14);
+  line-height: var(--lh-20);
+  white-space: normal;
+}
+.run-status-note {
+  margin: var(--s1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  line-height: var(--lh-18);
+  overflow-wrap: anywhere;
+}
+.run-status-error {
+  color: var(--danger);
+}
+.run-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}

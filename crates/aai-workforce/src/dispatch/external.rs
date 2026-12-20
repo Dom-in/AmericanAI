@@ -6,7 +6,7 @@
 use super::{Dispatcher, WorkOutcome};
 use crate::external::ExternalOutcome;
 use aai_core::{CoreError, CoreResult};
-use aai_runtime::{AgentStatus, Run};
+use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_tasks::{FailureCategory, FailureInfo, Task, TaskResult, TaskStatus, Transition};
 
 impl Dispatcher {
@@ -69,6 +69,7 @@ impl Dispatcher {
         }
         run.status = AgentStatus::Working;
         run.state.status_reason = None;
+        run.state.stop_cause = None;
         run.state.retry_at = None;
         if let Err(e) = self.engine.store().save(&mut run).await {
             let e = CoreError::from(e);
@@ -183,6 +184,7 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
         ExternalOutcome::Denied { reason } => {
             run.status = AgentStatus::Blocked;
             run.state.status_reason = Some(reason);
+            run.state.stop_cause = Some(StopCause::LaunchRefused);
         }
     }
 }

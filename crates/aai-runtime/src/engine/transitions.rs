@@ -57,6 +57,7 @@ impl Engine {
     ) -> Result<bool, RuntimeError> {
         // Persist the handover first: if anything below fails, the work is still safe.
         let h = self.write_handover(run, reason, act).await?;
+        act.last_failure = Some(cause.code.clone());
         let from = run.state.current_model.take();
         if let Some(m) = &from {
             act.exclude.push(m.clone());
@@ -107,16 +108,27 @@ impl Engine {
         run.state.retry_at = shortest(f.retry_after, act.retry_after)
             .and_then(|d| chrono::Duration::from_std(d).ok())
             .and_then(|d| aai_core::now().checked_add_signed(d));
-        self.set_status(
+        // "No model left" says less than why the last one was lost.
+        let code = match &act.last_failure {
+            Some(lost) if f.code == "no_route" => lost.clone(),
+            _ => f.code.clone(),
+        };
+        self.stop(
             run,
             AgentStatus::WaitingForResources,
-            Some(f.message.clone()),
+            f.message.clone(),
+            StopCause::Model { code },
         )
         .await
     }
 
-    pub(super) async fn fail(&self, run: &mut Run, reason: &str) -> Result<(), RuntimeError> {
-        self.set_status(run, AgentStatus::Failed, Some(reason.to_string()))
+    pub(super) async fn fail(
+        &self,
+        run: &mut Run,
+        reason: &str,
+        cause: StopCause,
+    ) -> Result<(), RuntimeError> {
+        self.stop(run, AgentStatus::Failed, reason.to_string(), cause)
             .await?;
         self.publish(
             EventKind::AgentFailed,
@@ -127,15 +139,39 @@ impl Engine {
         Ok(())
     }
 
+    /// Move to a status the run stops in, recording what stopped it.
+    pub(super) async fn stop(
+        &self,
+        run: &mut Run,
+        status: AgentStatus,
+        reason: String,
+        cause: StopCause,
+    ) -> Result<(), RuntimeError> {
+        self.change_status(run, status, Some(reason), Some(cause))
+            .await
+    }
+
+    /// Move to a status that needs no recorded cause; an earlier one is cleared.
     pub(super) async fn set_status(
         &self,
         run: &mut Run,
         status: AgentStatus,
         reason: Option<String>,
     ) -> Result<(), RuntimeError> {
+        self.change_status(run, status, reason, None).await
+    }
+
+    async fn change_status(
+        &self,
+        run: &mut Run,
+        status: AgentStatus,
+        reason: Option<String>,
+        cause: Option<StopCause>,
+    ) -> Result<(), RuntimeError> {
         let changed = run.status != status;
         run.status = status;
         run.state.status_reason = reason;
+        run.state.stop_cause = cause;
         self.store.save(run).await?;
         if changed {
             self.publish(
