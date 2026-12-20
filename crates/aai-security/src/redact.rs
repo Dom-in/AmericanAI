@@ -151,6 +151,48 @@ fn overlaps(findings: &[Finding], start: usize, end: usize) -> bool {
     findings.iter().any(|f| start < f.end && f.start < end)
 }
 
+/// The parts of `start..end` that no finding covers yet, without surrounding
+/// white space.
+fn uncovered(text: &str, findings: &[Finding], start: usize, end: usize) -> Vec<(usize, usize)> {
+    let mut covered: Vec<(usize, usize)> = findings
+        .iter()
+        .filter(|f| start < f.end && f.start < end)
+        .map(|f| (f.start, f.end))
+        .collect();
+    covered.sort_unstable();
+    covered.push((end, end));
+    let mut gaps = Vec::new();
+    let mut pos = start;
+    for (from, to) in covered {
+        if pos < from {
+            let gap = &text[pos..from];
+            let lead = gap.len() - gap.trim_start().len();
+            let len = gap.trim().len();
+            if len > 0 {
+                gaps.push((pos + lead, pos + lead + len));
+            }
+        }
+        pos = pos.max(to);
+    }
+    gaps
+}
+
+/// Where the plain name in front of a value begins, if `part` ends in one:
+/// the `api_key=` of `<something>/api_key=`. Otherwise the end of `part`.
+fn name_start(part: &str) -> usize {
+    let Some(before) = part.strip_suffix('=') else {
+        return part.len();
+    };
+    let start = before
+        .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+        .map_or(0, |i| i + 1);
+    if start == before.len() || looks_random(&before[start..]) {
+        part.len()
+    } else {
+        start
+    }
+}
+
 /// Scan a text for secret-looking values. Findings do not overlap and are
 /// sorted by position. The text of a finding is never copied into it.
 pub fn find_secrets(text: &str) -> Vec<Finding> {
@@ -177,8 +219,10 @@ pub fn find_secrets(text: &str) -> Vec<Finding> {
             let (Some(whole), Some(name)) = (caps.get(0), caps.name("n")) else {
                 continue;
             };
-            // Inside a value that was already judged by its own name.
-            if whole.start() < value_end {
+            // Inside a value that was already hidden because of its own name.
+            // One that reaches past it still counts: in `token:\n password: x`
+            // the empty token takes `password:` as its value.
+            if whole.end() < value_end {
                 continue;
             }
             let sensitivity = sensitivity_of_name(name.as_str());
@@ -207,25 +251,34 @@ pub fn find_secrets(text: &str) -> Vec<Finding> {
                 continue;
             }
             value_end = value.end;
-            if !overlaps(&out, value.start, value.end) {
+            for (start, end) in uncovered(text, &out, value.start, value.end) {
                 out.push(Finding {
                     kind: "named_value",
                     confidence: Confidence::Medium,
-                    start: value.start,
-                    end: value.end,
+                    start,
+                    end,
                 });
             }
         }
     }
     if let Some(re) = TOKEN.as_ref() {
         for m in re.find_iter(text) {
-            if looks_random(m.as_str()) && !overlaps(&out, m.start(), m.end()) {
-                out.push(Finding {
-                    kind: "high_entropy",
-                    confidence: Confidence::Low,
-                    start: m.start(),
-                    end: m.end(),
-                });
+            if !looks_random(m.as_str()) {
+                continue;
+            }
+            for (start, mut end) in uncovered(text, &out, m.start(), m.end()) {
+                // Keep the name of a value that is hidden: `api_key=[redacted]`.
+                if end < m.end() {
+                    end = start + name_start(&text[start..end]);
+                }
+                if start < end {
+                    out.push(Finding {
+                        kind: "high_entropy",
+                        confidence: Confidence::Low,
+                        start,
+                        end,
+                    });
+                }
             }
         }
     }
@@ -251,7 +304,10 @@ pub fn redact_findings(text: &str, findings: &[Finding]) -> String {
             continue;
         }
         out.push_str(&text[pos..f.start]);
-        out.push_str(REDACTED);
+        // Findings that touch are one hidden stretch.
+        if f.start > pos || pos == 0 {
+            out.push_str(REDACTED);
+        }
         pos = f.end;
     }
     out.push_str(&text[pos..]);
