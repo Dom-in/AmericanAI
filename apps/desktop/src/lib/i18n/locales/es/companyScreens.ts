@@ -26,4 +26,5 @@ export default {
   historyHint: "Herramientas usadas y cambios de modelo de IA.",
   leaveTitle: "Suspender o retirar",
   leaveHint: "{name} deja de aceptar trabajo. El historial se conserva y puedes deshacerlo.",
+  goToTasks: "Ir a las tareas",
 };

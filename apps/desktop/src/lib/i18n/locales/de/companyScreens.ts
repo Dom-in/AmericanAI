@@ -26,4 +26,5 @@ export default {
   historyHint: "Genutzte Werkzeuge und Wechsel des KI-Modells.",
   leaveTitle: "Suspendieren oder ausscheiden lassen",
   leaveHint: "{name} nimmt keine Arbeit mehr an. Der Verlauf bleibt, und du kannst es rückgängig machen.",
+  goToTasks: "Zu den Aufgaben",
 };

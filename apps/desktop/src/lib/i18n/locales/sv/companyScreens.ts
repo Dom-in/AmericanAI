@@ -26,4 +26,5 @@ export default {
   historyHint: "Använda verktyg och byten av AI-modell.",
   leaveTitle: "Stäng av eller avsluta",
   leaveHint: "{name} tar inte emot mer arbete. Historiken sparas och du kan ångra det.",
+  goToTasks: "Gå till uppgifter",
 };
