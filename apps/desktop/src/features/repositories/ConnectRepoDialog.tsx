@@ -1,5 +1,5 @@
 /** "Connect a repository": account, owner/name (or a URL), and where to clone it. */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, EmptyState, Field } from "@/components/ui";
 import { toast } from "@/lib/toast";
@@ -15,29 +15,33 @@ export interface ConnectRepoDialogProps {
   onConnected: (repo: ConnectedRepo) => void;
   /** Folder new clones go under by default, for example C:\Code. */
   cloneBase?: string | undefined;
+  /** The button that adds a git account, shown when there is none to use; `then` runs once one was added. */
+  addAccount?: ((then: () => void) => ReactNode) | undefined;
 }
 
-export function ConnectRepoDialog({ api, open, onClose, onConnected, cloneBase }: ConnectRepoDialogProps) {
+export function ConnectRepoDialog({ api, open, onClose, onConnected, cloneBase, addAccount }: ConnectRepoDialogProps) {
   if (!open) return null;
-  return <ConnectRepoDialogOpen api={api} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} />;
+  return <ConnectRepoDialogOpen api={api} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount} />;
 }
 
-function ConnectRepoDialogOpen({ api, onClose, onConnected, cloneBase }: Omit<ConnectRepoDialogProps, "open">) {
+function ConnectRepoDialogOpen({ api, onClose, onConnected, cloneBase, addAccount }: Omit<ConnectRepoDialogProps, "open">) {
   const t = useT();
   const { load, reload } = useAdapterLoad(() => api.listAccounts(), "accounts");
   return (
     <Dialog open onClose={onClose} title={t("repositories.connect.title")} description={t("repositories.connect.description")}>
       <Loaded load={load} title={t("repositories.connect.accountsFailed")} onRetry={reload}>
-        {(accounts) => <ConnectForm api={api} accounts={accounts} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} />}
+        {(accounts) => <ConnectForm api={api} accounts={accounts} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount?.(reload)} />}
       </Loaded>
     </Dialog>
   );
 }
 
-export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase }: { api: RepositoriesApi; accounts: GitAccount[]; onClose: () => void; onConnected: (repo: ConnectedRepo) => void; cloneBase?: string | undefined }) {
+export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, addAccount }: { api: RepositoriesApi; accounts: GitAccount[]; onClose: () => void; onConnected: (repo: ConnectedRepo) => void; cloneBase?: string | undefined; addAccount?: ReactNode }) {
   const t = useT();
   const usable = accounts.filter((a) => a.enabled && a.has_token);
-  const [accountId, setAccountId] = useState(usable[0]?.id ?? "");
+  const [chosenId, setAccountId] = useState("");
+  // Not fixed at first render: the first account may be added while this form is open.
+  const accountId = chosenId || (usable[0]?.id ?? "");
   const [repoText, setRepoText] = useState("");
   const [path, setPath] = useState("");
   const [pathTouched, setPathTouched] = useState(false);
@@ -46,8 +50,8 @@ export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase }: 
 
   if (usable.length === 0) {
     return (
-      <EmptyState compact title={t("repositories.connect.noAccountTitle")}>
-        {t("repositories.connect.noAccountBody")}
+      <EmptyState compact title={t("repositories.connect.noAccountTitle")} actions={addAccount}>
+        {addAccount ? t("githubAccount.needBody") : t("repositories.connect.noAccountBody")}
       </EmptyState>
     );
   }

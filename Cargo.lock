@@ -43,6 +43,7 @@ dependencies = [
  "aai-memory",
  "aai-models",
  "aai-notify",
+ "aai-oauth",
  "aai-org",
  "aai-ownerlink",
  "aai-planner",

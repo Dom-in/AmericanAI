@@ -31,7 +31,7 @@ fn normalized(policy: &CompanyPolicy) -> CompanyPolicy {
 impl AppCore {
     /// Run `apply` after every one of `checks` was authorised and recorded;
     /// record a failure of `apply` against the first check.
-    async fn audited<T, F>(
+    pub(crate) async fn audited<T, F>(
         &self,
         actor: &Actor,
         checks: &[(Action, Resource, Value)],

@@ -13,6 +13,7 @@ import { failureCopy } from "@/lib/failures";
 import { formatUsd } from "@/lib/format";
 import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { GitHubAccounts } from "@/features/github-account/GitHubAccounts";
 import { AccountDialog } from "./AccountDialog";
 import { t as tt } from "@/lib/i18n";
 
@@ -197,6 +198,8 @@ export function AccountsPage() {
           </div>
         </section>
       ))}
+
+      <GitHubAccounts />
 
       {(adding || editing) && catalog.data && (
         <AccountDialog

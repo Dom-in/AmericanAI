@@ -294,6 +294,10 @@ analysis_authorisation_revoke
 analysis_authorisation_get
 # git
 git_accounts_list
+github_connect
+github_access
+github_disconnect
+github_open_page
 git_connect_repository
 # repo sync
 repo_sync_list

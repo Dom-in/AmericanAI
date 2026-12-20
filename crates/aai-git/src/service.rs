@@ -26,9 +26,14 @@ use aai_storage::Db;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod access;
 mod events;
 mod sync_ops;
 
+pub use access::{
+    AccountAccess, CLASSIC_TOKENS_PAGE, NEEDED_RIGHTS, NEW_TOKEN_PAGE, ReachableRepository,
+    RightCheck, RightState, TOKENS_PAGE, TokenKind, TokenRight,
+};
 pub use events::PullRequestOpened;
 
 /// A new provider connection. The token is moved into the token store and never persisted elsewhere.
@@ -206,10 +211,25 @@ impl GitService {
                 .provider_for(&account)?
                 .authenticated_user()
                 .await?;
-            account.login = Some(user.login);
             if account.display_name.is_empty() {
-                account.display_name = account.login.clone().unwrap_or_default();
+                // One GitHub login can need several tokens (a fine-grained
+                // one covers a single owner), so later ones are numbered.
+                let same = self
+                    .accounts
+                    .list()
+                    .await?
+                    .iter()
+                    .filter(|a| {
+                        a.base_url == account.base_url
+                            && a.login.as_deref() == Some(user.login.as_str())
+                    })
+                    .count();
+                account.display_name = match same {
+                    0 => user.login.clone(),
+                    n => format!("{} {}", user.login, n + 1),
+                };
             }
+            account.login = Some(user.login);
             self.accounts.insert(&account).await?;
             Ok::<_, GitError>(())
         };
@@ -225,24 +245,35 @@ impl GitService {
         Ok(account)
     }
 
-    /// Replace an account's token after verifying the new one.
+    /// Replace an account's token after verifying the new one. A token of a
+    /// different login is refused: the connected repositories belong to this one.
     pub async fn rotate_token(&self, id: GitAccountId, token: &str) -> GitResult<GitAccount> {
         let mut account = self.require_account(id).await?;
         let reference = account.token_ref();
         let previous = self.tokens.get(&reference)?;
         self.tokens.set(&reference, token.trim())?;
         account.has_token = true;
-        match self
-            .providers
-            .provider_for(&account)?
-            .authenticated_user()
-            .await
-        {
-            Ok(user) => {
-                account.login = Some(user.login);
-                self.accounts.update(&account).await?;
-                Ok(account)
+        let verified = async {
+            let user = self
+                .providers
+                .provider_for(&account)?
+                .authenticated_user()
+                .await?;
+            if let Some(login) = &account.login
+                && !login.eq_ignore_ascii_case(&user.login)
+            {
+                return Err(GitError::Conflict(format!(
+                    "this token belongs to {}, not {login}",
+                    user.login
+                )));
             }
+            let mut updated = account.clone();
+            updated.login = Some(user.login);
+            self.accounts.update(&updated).await?;
+            Ok::<_, GitError>(updated)
+        };
+        match verified.await {
+            Ok(updated) => Ok(updated),
             Err(e) => {
                 match previous {
                     Some(old) => self.tokens.set(&reference, &old)?,

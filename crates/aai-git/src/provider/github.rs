@@ -12,6 +12,7 @@ use super::GitProvider;
 use super::http::{ApiClient, ApiResponse, enc, query};
 use super::types::*;
 use crate::error::{GitError, GitResult};
+use crate::service::{RightState, TokenRight};
 use crate::untrusted::Untrusted;
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -328,6 +329,17 @@ fn parse_run(v: &Value) -> GitResult<WorkflowRun> {
     })
 }
 
+/// `Missing` only for GitHub's documented wording. Other refusals (an
+/// archived repository, an organisation's sign-in rule) are passed on.
+fn refused(e: GitError) -> GitResult<RightState> {
+    match e {
+        GitError::Forbidden(m) if m.contains("not accessible by personal access token") => {
+            Ok(RightState::Missing)
+        }
+        e => Err(e),
+    }
+}
+
 fn per_page(n: Option<u32>) -> Option<String> {
     Some(n.unwrap_or(50).clamp(1, 100).to_string())
 }
@@ -372,6 +384,34 @@ impl GitProvider for GitHubProvider {
 
     async fn get_repository(&self, repo: &RepoRef) -> GitResult<Repository> {
         parse_repo(&self.api.get(&Self::repo_path(repo)).await?.json)
+    }
+
+    /// Reading rights are tried with a read. Writing rights are tried with an
+    /// empty create request: it lacks every required field, so GitHub has
+    /// nothing to act on. Without the right GitHub answers 403 "Resource not
+    /// accessible by personal access token"; with it, 422 for the fields.
+    async fn probe_right(&self, repo: &RepoRef, right: TokenRight) -> GitResult<RightState> {
+        let base = Self::repo_path(repo);
+        let path = match right {
+            TokenRight::Contents => format!("{base}/git/refs"),
+            TokenRight::PullRequests => format!("{base}/pulls"),
+            TokenRight::Actions => {
+                return match self
+                    .api
+                    .get(&format!("{base}/actions/runs?per_page=1"))
+                    .await
+                {
+                    Ok(_) => Ok(RightState::Granted),
+                    Err(e) => refused(e),
+                };
+            }
+        };
+        match self.api.send(Method::POST, &path, &json!({})).await {
+            Err(GitError::Validation(_)) => Ok(RightState::Granted),
+            Err(e) => refused(e),
+            // Not the answer to an empty request: conclude nothing.
+            Ok(_) => Ok(RightState::Unknown),
+        }
     }
 
     async fn list_issues(&self, repo: &RepoRef, q: &IssueQuery) -> GitResult<IssueList> {

@@ -59,12 +59,22 @@ impl CiWatcher {
             "{base}/commits/{}/check-runs?filter=latest&per_page=100",
             enc(&sha)
         );
-        if let Fetched::Fresh { json, etag } = api
-            .get_json(&checks_path, row.checks_etag.as_deref())
-            .await?
-        {
-            row.checks = parse_external_checks(&json)?;
-            row.checks_etag = etag;
+        match api.get_json(&checks_path, row.checks_etag.as_deref()).await {
+            Ok(Fetched::Fresh { json, etag }) => {
+                row.checks = parse_external_checks(&json)?;
+                row.checks_etag = etag;
+            }
+            Ok(Fetched::NotModified) => {}
+            // GitHub has no Checks right for fine-grained tokens. Results of
+            // other CI services cannot be read with one; GitHub Actions can
+            // (above), so the watch goes on with those. The account screen
+            // says so when the token is connected.
+            Err(CiError::Forbidden(reason)) => {
+                tracing::debug!(pr = row.pr_number, %reason, "check runs are not readable with this token; watching GitHub Actions only");
+                row.checks.clear();
+                row.checks_etag = None;
+            }
+            Err(e) => return Err(e),
         }
 
         let cfg = &self.config;

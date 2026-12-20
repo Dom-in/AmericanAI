@@ -20,6 +20,8 @@ aai-comms.workspace = true
 aai-security.workspace = true
 aai-toolkit.workspace = true
 aai-git.workspace = true
+# Opening GitHub's token pages in the system browser.
+aai-oauth.workspace = true
 aai-browser.workspace = true
 aai-memory.workspace = true
 aai-planner.workspace = true
