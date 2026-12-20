@@ -17,6 +17,7 @@ import "@/styles/work.css";
 import "@/styles/operations.css";
 import "@/styles/teammap.css";
 import "@/styles/today.css";
+import "@/styles/home.css";
 
 // Paint with the last known theme immediately; the stored preferences follow once the backend answers.
 applyAppearance(readCachedAppearance());
