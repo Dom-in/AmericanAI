@@ -19,7 +19,7 @@ export function ConnectWays({ connected, onEnterKey, onFreeKey, onPractice }: Wa
   return (
     <Section title={connected ? t("connectAi.waysMore") : t("connectAi.ways")}>
       <ul className="connect-ways">
-        <SignInCards connected={connected} />
+        <SignInCards />
         <Way icon={Monitor} title={t("connectAi.localTitle")} action={<Button onClick={() => navigate("/local")}>{t("connectAi.localAction")}</Button>}>
           {t("connectAi.localBody")}
         </Way>

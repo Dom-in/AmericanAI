@@ -14,6 +14,7 @@ import { toast } from "@/lib/toast";
 import { TASK_STATUS, columnKeyId } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
 import { TaskViewSwitch, useCreateKey } from "./TaskViews";
+import { GoalReason } from "@/features/goals/GoalReason";
 import { SpendChip } from "./TaskCost";
 import { DueMark } from "./DueMark";
 import { matchesAssignee, matchesText } from "./due";
@@ -333,6 +334,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           <Link to={`/tasks/${task.id}`} className="board-card-title" draggable={false}>
                             {task.title}
                           </Link>
+                          <GoalReason companyId={companyId} taskId={task.id} />
                           <div className="board-card-meta">
                             <PriorityMark priority={task.priority} />
                             <DueMark deadline={task.deadline} status={task.status} compact />
@@ -355,7 +357,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           <div className="board-card-foot">
                             {task.assignee ? (
                               <span className="board-card-person">
-                                <Avatar name={names.get(task.assignee) ?? "?"} size="sm" />
+                                <Avatar id={task.assignee} name={names.get(task.assignee) ?? "?"} size="sm" />
                                 <span className="truncate">{names.get(task.assignee) ?? tt("tasks.unknown")}</span>
                               </span>
                             ) : (

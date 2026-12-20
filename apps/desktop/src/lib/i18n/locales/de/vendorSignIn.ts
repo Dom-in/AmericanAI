@@ -36,6 +36,8 @@ export default {
   cancelFailed: "Anmeldung bei {app} konnte nicht abgebrochen werden",
   defaultNew: "Neue Mitarbeiter nutzen es",
   defaultHint: "Für deine jetzigen Mitarbeiter ändert sich nichts.",
+  employeesNote: "Deine Mitarbeiter nutzen dieses Konto noch nicht.",
+  employeesChoose: "Auswählen, wer es nutzen darf",
   defaultFailed: "Einstellung für neue Mitarbeiter konnte nicht geändert werden",
   apiTitle: "Stattdessen einen API-Schlüssel von {vendor} verwenden",
   apiNote: "Abrechnung nach Nutzung durch {vendor}, getrennt von jedem Tarif.",

@@ -11,7 +11,6 @@ export default {
   mock: "Prueba",
   local: "Local",
   cloudApi: "API en la nube",
-  capLegend: "Leyenda de capacidades",
   yes: "Sí",
   no: "No",
   unknownCap: "Desconocido",

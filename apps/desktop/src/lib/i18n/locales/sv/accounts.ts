@@ -13,7 +13,7 @@ export default {
   noneTitle: "Inga konton anslutna",
   useMock: "Använd testleverantören offline",
   noneBody: "Anslut en leverantör med en API-nyckel, eller en modellserver på den här datorn. API-nycklar lagras i operativsystemets lagring för inloggningsuppgifter och visas aldrig igen när du har sparat dem.",
-  subscriptionNote: "En chattprenumeration för konsumenter (Claude.ai, ChatGPT) är inte API-åtkomst. Leverantörer utfärdar API-nycklar separat; varje leverantörs anteckning i dialogrutan anger var.",
+  subscriptionNote: "Att logga in med Claude eller ChatGPT använder ditt eget abonnemang och dess gränser. En API-nyckel är något annat: tjänsten tar betalt per användning.",
   nAccounts: {"one": "{count} konto", "other": "{count} konton"},
   tableLabel: "{name}-konton",
   "col.account": "Konto",

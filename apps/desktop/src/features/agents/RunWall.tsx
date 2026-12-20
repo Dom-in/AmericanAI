@@ -102,7 +102,7 @@ function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean
   return (
     <div className={selected ? "run-tile is-selected" : "run-tile"}>
       <div className="run-tile-head">
-        <Avatar name={r.employee_name} size="sm" />
+        <Avatar id={r.employee_id} name={r.employee_name} size="sm" />
         <div className="run-tile-who">
           <span className="run-tile-name">
             <Link to={`/employees/${r.employee_id}`} className="strong-link truncate">
