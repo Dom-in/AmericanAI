@@ -69,4 +69,5 @@ export default {
   keepOn: "Låt vara på",
   turnOff: "Stäng av",
   currentPassphrase: "Nuvarande lösenfras",
+  sectionsLabel: "Avsnitt i inställningarna",
 };

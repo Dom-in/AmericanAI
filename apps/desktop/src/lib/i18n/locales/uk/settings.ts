@@ -69,4 +69,5 @@ export default {
   keepOn: "Залишити",
   turnOff: "Вимкнути",
   currentPassphrase: "Поточна парольна фраза",
+  sectionsLabel: "Розділи налаштувань",
 };
