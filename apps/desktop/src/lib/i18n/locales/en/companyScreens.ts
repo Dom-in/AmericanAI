@@ -26,4 +26,5 @@ export default {
   historyHint: "Tools used and changes of AI model.",
   leaveTitle: "Suspend or retire",
   leaveHint: "{name} stops taking work. History is kept, and you can bring them back.",
+  goToTasks: "Go to tasks",
 };

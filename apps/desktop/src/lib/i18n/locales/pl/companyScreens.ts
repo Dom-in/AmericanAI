@@ -26,4 +26,5 @@ export default {
   historyHint: "Użyte narzędzia i zmiany modelu AI.",
   leaveTitle: "Zawieś lub zwolnij",
   leaveHint: "{name} nie będzie przyjmować pracy. Historia zostaje i możesz to cofnąć.",
+  goToTasks: "Przejdź do zadań",
 };
