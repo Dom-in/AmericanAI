@@ -32,10 +32,14 @@ const agents = () => import("@/features/agents/AgentsPage");
 const org = () => import("@/features/organisation/OrgPage");
 const workspace = () => import("@/features/workspace/WorkspacePage");
 const marketplace = () => import("@/features/marketplace/MarketplacePage");
+const chat = () => import("@/features/chat/ChatPage");
 
 export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/", element: <HomePage /> },
   { path: "/welcome", element: lazyPage(() => import("@/features/onboarding/OnboardingPage"), (m) => m.OnboardingPage) },
+  // The messenger. `/chat/<employee id>` opens that conversation with the message box focused.
+  { path: "/chat", element: lazyPage(chat, (m) => m.ChatPage) },
+  { path: "/chat/:employeeId", element: lazyPage(chat, (m) => m.ChatPage) },
   { path: "/workspace", element: lazyPage(workspace, (m) => m.WorkspacePage) },
   { path: "/workspace/:conversationId", element: lazyPage(workspace, (m) => m.WorkspacePage) },
   { path: "/assistant", element: lazyPage(() => import("@/features/assistant/AssistantPage"), (m) => m.AssistantPage) },
