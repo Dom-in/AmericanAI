@@ -63,9 +63,64 @@ export interface ReviewStats {
   computed_at: IsoDateTime;
 }
 
+/** aai-memory `Kind`. */
+export type MemoryKind =
+  | "decision"
+  | "research"
+  | "discovery"
+  | "convention"
+  | "instruction"
+  | "known_bug"
+  | "solution"
+  | "failed_approach"
+  | "skill"
+  | "task_outcome"
+  | "architecture"
+  | "documentation"
+  | "fact"
+  | "lesson";
+
+/** aai-memory `SourceKind`. */
+export type MemorySourceKind = "task" | "run" | "message" | "document" | "url" | "user";
+
+/** `EmployeeMemoryItem` (aai-app employee_memory.rs). */
+export interface EmployeeMemoryItem {
+  id: MemoryId;
+  kind: MemoryKind;
+  title: string;
+  content: string;
+  tags: string[];
+  source: { kind: MemorySourceKind; reference: string };
+  more_sources: number;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+  version: number;
+  superseded: boolean;
+  expired: boolean;
+  access_count: number;
+  last_accessed_at: IsoDateTime | null;
+}
+
+/** `EmployeeMemory`: newest first; `total` can be more than `items`. */
+export interface EmployeeMemory {
+  employee: EmployeeId;
+  items: EmployeeMemoryItem[];
+  total: number;
+}
+
+/** `MemoryEdit`: `null` leaves a field as it is. */
+export interface MemoryEdit {
+  title: string | null;
+  content: string | null;
+}
+
 export const learningApi = {
   lessons: (employeeId: EmployeeId) => call<Lesson[]>("employee_lessons", { employeeId }),
   reviewStats: (employeeId: EmployeeId) => call<ReviewStats>("employee_review_stats", { employeeId }),
   deleteLesson: (employeeId: EmployeeId, lessonId: MemoryId) => call<null>("lesson_delete", { employeeId, lessonId }),
   setEnabled: (employeeId: EmployeeId, enabled: boolean) => call<null>("learning_set_enabled", { employeeId, enabled }),
+  memory: (employeeId: EmployeeId) => call<EmployeeMemory>("employee_memory", { employeeId }),
+  updateMemory: (employeeId: EmployeeId, memoryId: MemoryId, edit: MemoryEdit) => call<EmployeeMemoryItem>("employee_memory_update", { employeeId, memoryId, edit }),
+  deleteMemory: (employeeId: EmployeeId, memoryId: MemoryId) => call<null>("employee_memory_delete", { employeeId, memoryId }),
+  forgetAll: (employeeId: EmployeeId) => call<number>("employee_memory_forget_all", { employeeId }),
 } as const;
