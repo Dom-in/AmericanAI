@@ -14,6 +14,7 @@ pub mod audit;
 pub mod automations;
 pub mod backups;
 pub mod chat;
+pub mod chatgpt;
 pub mod companies;
 pub mod extensions;
 pub mod handbook;

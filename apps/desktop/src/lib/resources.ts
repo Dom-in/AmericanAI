@@ -7,6 +7,10 @@ export const ACCESS_COPY: Record<AccessKind, { label: string; note: string }> = 
     label: "API key",
     note: "Pay-per-use API access: the provider bills every request to the plan behind this key. Not a subscription sign-in.",
   },
+  subscription: {
+    label: "ChatGPT plan",
+    note: "Your own ChatGPT plan, connected with OpenAI's sign-in. Usage counts against that plan, not against an API key.",
+  },
   open_endpoint: {
     label: "Open endpoint",
     note: "An endpoint used without a key. Whether it charges is up to whoever runs it.",
