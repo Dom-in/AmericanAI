@@ -325,3 +325,17 @@ async fn errors_never_carry_the_token() {
     );
     assert!(!format!("{err} {err:?}").contains(bad));
 }
+
+/// Fine-grained tokens have no right to read check runs. GitHub Actions
+/// results are still readable, so a failure there is still handled.
+#[tokio::test]
+async fn unreadable_check_runs_do_not_stop_the_watch() {
+    let mut fx = Fx::new().await;
+    fail_on(&fx, SHA_A, 100, 1000);
+    fx.fake.change(|s| s.checks_forbidden = true);
+    let outcome = fx.outcome().await;
+    assert!(
+        matches!(outcome, PrOutcome::TaskCreated { .. }),
+        "{outcome:?}"
+    );
+}

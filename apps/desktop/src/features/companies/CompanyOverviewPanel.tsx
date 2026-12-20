@@ -40,7 +40,7 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
   return (
     <div className="company-overview">
       <section className="company-hero">
-        <Avatar name={company.name} size="lg" square />
+        <Avatar id={company.id} name={company.name} size="lg" square />
         <div className="company-hero-text">
           <h2 className="truncate">{company.name}</h2>
           {company.mission ? <p className="selectable">{company.mission}</p> : <p>{tt("companyScreens.noMission")}</p>}

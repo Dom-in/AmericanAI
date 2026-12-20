@@ -40,6 +40,8 @@ pub struct Inner {
     pub checks: Vec<Value>,
     pub reviews: Vec<Value>,
     pub comments: Vec<Value>,
+    /// Answer check runs like GitHub does for a fine-grained token.
+    pub checks_forbidden: bool,
     /// `GET /users/{login}`: lower-case login to id.
     pub users: HashMap<String, i64>,
     /// Serve whole logs even when a Range is asked for.
@@ -188,6 +190,13 @@ async fn runs(State(s): State<Fake>, req: Request) -> Response {
 }
 
 async fn checks(State(s): State<Fake>, req: Request) -> Response {
+    if s.lock().checks_forbidden {
+        return (
+            StatusCode::FORBIDDEN,
+            r#"{"message":"Resource not accessible by personal access token"}"#,
+        )
+            .into_response();
+    }
     let tag = match gate(&s, &req, true) {
         Ok(t) => t,
         Err(r) => return r,

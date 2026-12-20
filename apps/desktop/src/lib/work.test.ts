@@ -147,9 +147,14 @@ describe("small helpers", () => {
   });
 
   it("send a notification to the screen where it can be acted on", () => {
-    expect(notificationTarget({ kind: "approval_needed", entities: { task: "t" } })).toBe("/reviews");
-    expect(notificationTarget({ kind: "task_completed", entities: { task: "t" } })).toBe("/tasks/t");
-    expect(notificationTarget({ kind: "agent_failed", entities: { employee: "e" } })).toBe("/employees/e");
-    expect(notificationTarget({ kind: "system_notice", entities: {} })).toBeNull();
+    expect(notificationTarget({ kind: "approval_needed", title: "Approval needed: Ada", entities: { task: "t" } })).toBe("/reviews");
+    expect(notificationTarget({ kind: "task_completed", title: "", entities: { task: "t" } })).toBe("/tasks/t");
+    expect(notificationTarget({ kind: "agent_failed", title: "", entities: { employee: "e" } })).toBe("/employees/e");
+    expect(notificationTarget({ kind: "system_notice", title: "", entities: {} })).toBeNull();
+  });
+
+  it("send an automation's question to Automations, where it is answered", () => {
+    expect(notificationTarget({ kind: "approval_needed", title: "Automation needs your answer: Weekly post", entities: { company: "c" } })).toBe("/workflows");
+    expect(notificationTarget({ kind: "approval_needed", title: "Automation needs your answer", entities: {} })).toBe("/workflows");
   });
 });

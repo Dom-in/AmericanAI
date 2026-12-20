@@ -36,6 +36,8 @@ export default {
   cancelFailed: "Impossible d'annuler la connexion à {app}",
   defaultNew: "Les nouveaux employés l'utilisent",
   defaultHint: "Rien ne change pour vos employés actuels.",
+  employeesNote: "Vos employés n'utilisent pas encore ce compte.",
+  employeesChoose: "Choisir qui peut l'utiliser",
   defaultFailed: "Impossible de changer ce qu'utilisent les nouveaux employés",
   apiTitle: "Utiliser plutôt une clé API {vendor}",
   apiNote: "Facturé à l'usage par {vendor}, séparément de tout forfait.",

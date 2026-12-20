@@ -112,6 +112,7 @@ impl AutomationService {
                 reference: None,
                 prompt,
                 requested_at: now,
+                reminders: 0,
                 decision: None,
             });
             return self.hold(wf, run, &record).await;
@@ -273,6 +274,7 @@ impl AutomationService {
                         wf.spec.name, spec.kind
                     ),
                     requested_at: now,
+                    reminders: 0,
                     decision: None,
                 });
                 self.hold(wf, run, &record).await

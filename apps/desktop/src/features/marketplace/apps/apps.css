@@ -4,6 +4,9 @@
   margin: 0 0 var(--s4);
   font-size: var(--t-13);
 }
+.app-trademarks {
+  margin: var(--s3) 0 0;
+}
 .market-cap-group {
   display: flex;
   align-items: flex-start;

@@ -53,3 +53,12 @@
 .skill-suggested {
   margin-top: var(--s4);
 }
+.skill-sources-box > summary {
+  cursor: pointer;
+  width: fit-content;
+  margin-bottom: var(--s3);
+  color: var(--text-muted);
+}
+.skill-sources-box > summary:hover {
+  color: var(--text);
+}

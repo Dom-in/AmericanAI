@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mcp-sign-in-plan"
+description = "Enables the mcp_sign_in_plan command without any pre-configured scope."
+commands.allow = ["mcp_sign_in_plan"]
+
+[[permission]]
+identifier = "deny-mcp-sign-in-plan"
+description = "Denies the mcp_sign_in_plan command without any pre-configured scope."
+commands.deny = ["mcp_sign_in_plan"]

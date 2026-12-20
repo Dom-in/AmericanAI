@@ -33,6 +33,7 @@ export default {
   "tool.deploy": "Driftsätta",
   "tool.task.manage": "Hantera uppgifter",
   "tool.message.send": "Skicka meddelanden",
+  "tool.research.notebook": "Föra en forskningsanteckningsbok",
   "tool.re.analyze": "Statisk reverse engineering (alla re.*-verktyg)",
   "tool.re.identify": "Filtyp, storlek och hashvärden",
   "tool.re.headers": "Struktur, sektioner, importer och exporter",

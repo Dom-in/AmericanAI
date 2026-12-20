@@ -6,8 +6,9 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::automations::calendar::ScheduleCalendar;
 use aai_app::automations::github::{GitHubWatchSpec, GitHubWatchView};
+use aai_app::automations::plain::{PhraseReading, ScheduledTaskDraft, ScheduledTaskPreview};
 use aai_app::automations::{
-    AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
+    AskStep, AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
     AutomationView, HookSpec, RunNowOutcome, RunOptions, Workflow, WorkflowId, WorkflowRun,
     WorkflowRunId,
 };
@@ -54,6 +55,41 @@ pub async fn automation_create_hook(
 ) -> ApiResult<Workflow> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.automation_create_hook(&actor, &hook).await?)
+}
+
+/// Read "Every Monday at 9, summarise open PRs" in code, without a model.
+/// Changes nothing.
+#[tauri::command]
+pub async fn schedule_phrase_read(
+    state: State<'_, AppState>,
+    text: String,
+) -> ApiResult<PhraseReading> {
+    Ok(state.core.schedule_phrase_read(&text))
+}
+
+/// The next runs, the estimated cost and what the employee may use, for a
+/// schedule the owner has not confirmed yet. Changes nothing.
+#[tauri::command]
+pub async fn scheduled_task_preview(
+    state: State<'_, AppState>,
+    draft: ScheduledTaskDraft,
+) -> ApiResult<ScheduledTaskPreview> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.scheduled_task_preview(&actor, &draft).await?)
+}
+
+/// Save the schedule the owner confirmed; `enable` switches it on at once.
+#[tauri::command]
+pub async fn automation_create_scheduled_task(
+    state: State<'_, AppState>,
+    draft: ScheduledTaskDraft,
+    enable: bool,
+) -> ApiResult<Workflow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_create_scheduled_task(&actor, &draft, enable)
+        .await?)
 }
 
 #[tauri::command]
@@ -106,6 +142,22 @@ pub async fn automation_approvals(
     state: State<'_, AppState>,
 ) -> ApiResult<Vec<AutomationApproval>> {
     Ok(state.core.automation_approvals().await?)
+}
+
+/// Ask the owner before `step` runs, or (`null`) stop asking. Applies to runs
+/// that start from now on.
+#[tauri::command]
+pub async fn automation_ask_set(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+    step: String,
+    ask: Option<AskStep>,
+) -> ApiResult<Workflow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_ask_set(&actor, id, &step, ask.as_ref())
+        .await?)
 }
 
 /// Approve or reject the step a run is held at.

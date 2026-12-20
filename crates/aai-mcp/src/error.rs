@@ -106,6 +106,14 @@ pub enum McpError {
     #[error("the MCP server rejected the credentials (HTTP {status})")]
     Auth { status: u16 },
 
+    /// The owner has to sign in to the server with the browser (again).
+    #[error("sign in to this MCP server again")]
+    SignInNeeded,
+
+    /// A browser sign-in or its renewal did not work.
+    #[error("sign-in: {0}")]
+    SignIn(String),
+
     #[error("HTTP {status}: {detail}")]
     Http { status: u16, detail: String },
 
@@ -160,6 +168,8 @@ impl McpError {
             Self::MessageTooLarge { .. } => "message_too_large",
             Self::UnsupportedVersion { .. } => "unsupported_version",
             Self::Auth { .. } => "auth",
+            Self::SignInNeeded => "sign_in_needed",
+            Self::SignIn(_) => "sign_in",
             Self::Http { .. } => "http",
             Self::SessionExpired => "session_expired",
             Self::InputRequired => "input_required",
@@ -213,6 +223,8 @@ impl McpError {
             | Self::Transport(_)
             | Self::ConnectionClosed(_)
             | Self::Auth { .. }
+            | Self::SignInNeeded
+            | Self::SignIn(_)
             | Self::SessionExpired
             | Self::Backoff { .. }
             | Self::UnsupportedVersion { .. }
@@ -246,6 +258,7 @@ impl From<McpError> for CoreError {
             | McpError::ToolNotApproved(_)
             | McpError::ToolDefinitionChanged(_)
             | McpError::WorkforceNotApproved(_)
+            | McpError::SignInNeeded
             | McpError::Auth { .. } => CoreError::PermissionDenied(text),
             McpError::LaunchApprovalRequired { .. } | McpError::ApprovalRequired { .. } => {
                 CoreError::ApprovalRequired(text)
@@ -255,6 +268,7 @@ impl From<McpError> for CoreError {
             McpError::ToolUnavailable(_)
             | McpError::Spawn(_)
             | McpError::Transport(_)
+            | McpError::SignIn(_)
             | McpError::ConnectionClosed(_)
             | McpError::Timeout { .. }
             | McpError::Cancelled

@@ -80,7 +80,7 @@ fn all_problems_are_returned_at_once() {
             Step::new("bad id!", StepKind::Branch { condition: "payload.x ==".into(), then: None, otherwise: None }).then("create"),
             Step::new("wait", StepKind::WaitForEvent { kinds: vec![], topics: vec![], filter: "nope.x == 1".into(), timeout_secs: 0, on_timeout: None }),
             Step::new("when", StepKind::WaitUntil { at: "tomorrow".into() }),
-            Step::new("ok", StepKind::Approval { prompt: "".into(), timeout_secs: Some(0), on_reject: None }),
+            Step::new("ok", StepKind::Approval { prompt: "".into(), timeout_secs: Some(0), if_unanswered: Default::default(), on_reject: None }),
         ];
     let problems = validate(&spec, &catalog());
     let got: BTreeSet<&str> = problems.iter().map(|p| p.code.as_str()).collect();
