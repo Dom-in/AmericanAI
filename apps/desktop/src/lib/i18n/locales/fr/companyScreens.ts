@@ -17,4 +17,13 @@ export default {
   pausesHint: "Suspendez le nouveau travail d'un service ou d'une personne, et voyez les pauses passées.",
   pausesActive: "En pause actuellement : {count}",
   guardHint: "Supprimer des dossiers ou des bases de données entières et autres commandes du même genre demandent toujours votre accord. Impossible de le désactiver.",
+  placeInCompany: "Place dans l'entreprise",
+  lessonsHint: "Ce que vos retours lui ont appris.",
+  modelsHint: "Quelle IA est utilisée et laquelle prend le relais si elle n'est pas disponible.",
+  extensionsHintPerson: "Les applications et compétences ajoutées que {name} peut utiliser.",
+  wakeHint: "Démarrer les tâches attribuées à intervalles réguliers. Désactivé tant que vous ne l'activez pas.",
+  historyTitle: "Étapes récentes",
+  historyHint: "Outils utilisés et changements de modèle d'IA.",
+  leaveTitle: "Suspendre ou retirer",
+  leaveHint: "{name} n'accepte plus de travail. L'historique est conservé et vous pouvez revenir en arrière.",
 };

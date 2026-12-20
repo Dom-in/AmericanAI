@@ -17,4 +17,13 @@ export default {
   pausesHint: "Neue Arbeit für eine Abteilung oder Person anhalten und frühere Pausen ansehen.",
   pausesActive: "Zurzeit pausiert: {count}",
   guardHint: "Ganze Ordner oder Datenbanken löschen und ähnliche Befehle fragen dich immer zuerst. Das lässt sich nicht abschalten.",
+  placeInCompany: "Platz in der Firma",
+  lessonsHint: "Was aus deinem Feedback gelernt wurde.",
+  modelsHint: "Welche KI genutzt wird und was einspringt, wenn sie nicht verfügbar ist.",
+  extensionsHintPerson: "Welche hinzugefügten Apps und Skills {name} nutzen darf.",
+  wakeHint: "Zugewiesene Aufgaben nach Zeitplan starten. Aus, bis du es einschaltest.",
+  historyTitle: "Letzte Schritte",
+  historyHint: "Genutzte Werkzeuge und Wechsel des KI-Modells.",
+  leaveTitle: "Suspendieren oder ausscheiden lassen",
+  leaveHint: "{name} nimmt keine Arbeit mehr an. Der Verlauf bleibt, und du kannst es rückgängig machen.",
 };

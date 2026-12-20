@@ -17,4 +17,13 @@ export default {
   pausesHint: "Detén el trabajo nuevo de un departamento o una persona y mira las pausas anteriores.",
   pausesActive: "En pausa ahora: {count}",
   guardHint: "Borrar carpetas o bases de datos enteras y órdenes parecidas siempre te preguntan antes. No se puede desactivar.",
+  placeInCompany: "Lugar en la empresa",
+  lessonsHint: "Lo que ha aprendido de tus comentarios.",
+  modelsHint: "Qué IA usa y cuál la sustituye cuando no está disponible.",
+  extensionsHintPerson: "Qué aplicaciones y habilidades añadidas puede usar {name}.",
+  wakeHint: "Empezar las tareas asignadas con un temporizador. Desactivado hasta que lo actives.",
+  historyTitle: "Pasos recientes",
+  historyHint: "Herramientas usadas y cambios de modelo de IA.",
+  leaveTitle: "Suspender o retirar",
+  leaveHint: "{name} deja de aceptar trabajo. El historial se conserva y puedes deshacerlo.",
 };

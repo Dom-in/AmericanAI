@@ -17,4 +17,13 @@ export default {
   pausesHint: "Stop new work for one department or one person, and see what was paused before.",
   pausesActive: "Paused right now: {count}",
   guardHint: "Deleting whole folders or databases and similar commands always ask you first. This cannot be turned off.",
+  placeInCompany: "Place in the company",
+  lessonsHint: "What they learned from your feedback.",
+  modelsHint: "Which AI they use, and what takes over when it is not available.",
+  extensionsHintPerson: "Which added apps and skills {name} may use.",
+  wakeHint: "Start assigned tasks on a timer. Off unless you turn it on.",
+  historyTitle: "Recent steps",
+  historyHint: "Tools used and changes of AI model.",
+  leaveTitle: "Suspend or retire",
+  leaveHint: "{name} stops taking work. History is kept, and you can bring them back.",
 };
