@@ -471,7 +471,7 @@
   margin-top: 84px;
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   background: var(--bg-surface);
   color: var(--text);
   box-shadow: var(--shadow-pop);

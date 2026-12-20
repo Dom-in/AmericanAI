@@ -24,7 +24,7 @@ import { searchApi } from "./api-search";
 import { toast } from "./toast";
 import { t } from "@/lib/i18n";
 
-export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "cobalt", pinned: [], nav_collapsed: false, auto_check_updates: null };
+export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "clay", pinned: [], nav_collapsed: false, auto_check_updates: null };
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
