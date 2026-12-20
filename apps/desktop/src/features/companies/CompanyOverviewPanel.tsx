@@ -1,4 +1,5 @@
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
+import { GoalsPanel } from "@/features/goals/GoalsPanel";
 import { CompanyPausedMark } from "@/features/pauses/CompanyPausePanel";
 import { CompanyPauseButton, CompanyPauseSection } from "@/features/pauses/CompanyPauseSection";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
@@ -140,6 +141,8 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
           </Panel>
         </>
       )}
+
+      <GoalsPanel company={company} />
 
       <Disclosure title={tt("handbook.title")} summary={tt("companyScreens.handbookHint")}>
         <HandbookPanel company={company} />

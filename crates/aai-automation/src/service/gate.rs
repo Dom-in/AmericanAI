@@ -17,7 +17,7 @@
 
 use super::{AutomationService, RunClaim};
 use crate::error::AutomationResult;
-use crate::gate_store::{CapScope, ClaimLimits, ModelClaim};
+use crate::gate_store::{CapScope, ClaimFor, ClaimLimits, ModelClaim};
 use crate::health::CheckOutcome;
 use crate::model::{RunStatus, StepKind, StepRun, StepStatus, TriggerKind, Workflow, WorkflowRun};
 use crate::precheck::{self, CheckOutput, PRE_CHECK_STEP, PreCheck, ProbeContext};
@@ -193,6 +193,25 @@ impl AutomationService {
         if !self.uses_model(wf) {
             return Ok(Gate::Proceed);
         }
+        match self.claim_model_use(wf, run, ClaimFor::Run).await? {
+            None => Ok(Gate::Proceed),
+            Some(reason) => {
+                self.finish(wf, run, None, RunStatus::Cancelled, Some(reason))
+                    .await?;
+                Ok(Gate::Stopped)
+            }
+        }
+    }
+
+    /// Count a run, or an automatic retry of a model step, against the daily
+    /// caps. `Some`: a cap refuses it, with the reason (also recorded as the
+    /// automation's last skip). Runs a person started are counted, never refused.
+    pub(super) async fn claim_model_use(
+        &self,
+        wf: &Workflow,
+        run: &WorkflowRun,
+        what: ClaimFor<'_>,
+    ) -> AutomationResult<Option<String>> {
         let now = self.now();
         let (since, resets_at) = self.day_window(now);
         let company = match wf.spec.company {
@@ -203,22 +222,20 @@ impl AutomationService {
             automation: self.automation_cap(wf),
             company,
             since,
-            enforce: unprompted,
+            enforce: run.trigger.kind != TriggerKind::Manual,
         };
         match self
             .inner
             .gates
-            .claim_model_run(run.id, wf.id, &limits, now)
+            .claim_model_run(run.id, what, wf.id, &limits, now)
             .await?
         {
-            ModelClaim::Granted | ModelClaim::AlreadyGranted => Ok(Gate::Proceed),
+            ModelClaim::Granted | ModelClaim::AlreadyGranted => Ok(None),
             ModelClaim::Denied { scope, used, limit } => {
                 let reason = cap_reason(scope, used, limit, resets_at);
-                tracing::info!(workflow = %wf.id, run = %run.id, %reason, "automation: run refused by a daily cap");
+                tracing::info!(workflow = %wf.id, run = %run.id, ?what, %reason, "automation: refused by a daily cap");
                 self.inner.health.record_skip(wf.id, &reason, now).await?;
-                self.finish(wf, run, None, RunStatus::Cancelled, Some(reason))
-                    .await?;
-                Ok(Gate::Stopped)
+                Ok(Some(reason))
             }
         }
     }

@@ -1,0 +1,15 @@
+/* Spend check-in questions. Design tokens only. */
+.spend-check-ins {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spend-check-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}

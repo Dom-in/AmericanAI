@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-team-chat-list"
+description = "Enables the team_chat_list command without any pre-configured scope."
+commands.allow = ["team_chat_list"]
+
+[[permission]]
+identifier = "deny-team-chat-list"
+description = "Denies the team_chat_list command without any pre-configured scope."
+commands.deny = ["team_chat_list"]

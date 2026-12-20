@@ -6,6 +6,7 @@
 //! they are public so extraction pipelines can pre-filter candidates cheaply.
 
 use crate::text;
+use aai_security::redact::{Confidence, Finding, find_secrets, redact_findings};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -226,7 +227,9 @@ fn is_chatty(tokens: &[String]) -> bool {
 /// GitHub, GitLab, Slack, AWS access key ids, Google API keys, Stripe, Hugging
 /// Face, npm); `Bearer`/`Basic` authorization values; JSON Web Tokens;
 /// credentials embedded in URLs; and `password = value`-style assignments.
-/// Bare hex digests (commit SHAs, checksums) are deliberately not flagged.
+/// Every further format the application's shared scanner knows
+/// ([`aai_security::redact`]) counts too. Bare hex digests (commit SHAs,
+/// checksums) are deliberately not flagged.
 pub fn find_secret(text: &str) -> Option<&'static str> {
     if text.contains("-----BEGIN") && text.contains("PRIVATE KEY") {
         return Some("private key");
@@ -246,7 +249,39 @@ pub fn find_secret(text: &str) -> Option<&'static str> {
     if has_secret_assignment(text) {
         return Some("secret assignment");
     }
-    None
+    shared_findings(text)
+        .iter()
+        .find(|f| f.confidence == Confidence::High)
+        .map(|f| f.kind)
+}
+
+/// What the shared scanner finds, without two things that are knowledge, not
+/// secrets: documentation placeholders, and prose such as "basic
+/// authentication" that only looks like an `Authorization` value.
+fn shared_findings(text: &str) -> Vec<Finding> {
+    let mut found = find_secrets(text);
+    found.retain(|f| {
+        let value = &text[f.start..f.end];
+        match f.kind {
+            "authorization_value" => value.len() >= 20 && looks_random(value),
+            _ => !is_placeholder(value),
+        }
+    });
+    found
+}
+
+/// Hide values that are probably secret but not certain enough to refuse the
+/// whole text: a value named as one (`password: correcthorse`) or a long
+/// random-looking token. Each becomes `[redacted]`; the rest is kept.
+pub(crate) fn redact_probable(text: &str) -> String {
+    redact_findings(text, &shared_findings(text))
+}
+
+/// Tags are short labels, so one that holds anything secret-looking is
+/// refused. Check them as given: lower-casing hides token formats.
+pub(crate) fn find_secret_in_tags(tags: &[String]) -> Option<&'static str> {
+    tags.iter()
+        .find_map(|t| find_secret(t).or_else(|| shared_findings(t).first().map(|f| f.kind)))
 }
 
 fn is_token_char(c: char) -> bool {

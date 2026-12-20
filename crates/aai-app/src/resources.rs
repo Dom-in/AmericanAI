@@ -44,6 +44,8 @@ use std::collections::HashMap;
 pub enum AccessKind {
     /// A cloud provider through an API key; the provider bills the key's plan.
     ApiKey,
+    /// The owner's own plan through the provider's official sign-in (ChatGPT).
+    Subscription,
     /// A cloud or custom endpoint used without a key.
     OpenEndpoint,
     /// A model server on this machine.
@@ -58,6 +60,8 @@ pub fn access_kind(account: &ProviderAccount) -> AccessKind {
         AccessKind::Demo
     } else if d.local {
         AccessKind::LocalServer
+    } else if account.auth_method == AuthMethod::Oauth {
+        AccessKind::Subscription
     } else if account.auth_method == AuthMethod::ApiKey {
         AccessKind::ApiKey
     } else {

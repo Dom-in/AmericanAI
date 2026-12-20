@@ -71,3 +71,37 @@
 .disclosure-body > .panel > .panel-body {
   padding: 0;
 }
+
+/* The small version, inside a row, a card or a filter bar: words and an arrow, no box. */
+.disclosure-inline {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.disclosure-inline > .disclosure-toggle {
+  width: fit-content;
+  min-height: var(--h-sm);
+  margin-left: calc(-1 * var(--s2));
+  padding: 0 var(--s3) 0 var(--s2);
+  border-radius: var(--r-md);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+}
+.disclosure-inline > .disclosure-toggle::after {
+  content: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .disclosure-inline > .disclosure-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+.disclosure-inline > .disclosure-summary {
+  margin: 0;
+  padding: 0 0 0 var(--s6);
+}
+.disclosure-inline > .disclosure-body {
+  gap: var(--s3);
+  padding: var(--s2) 0 0;
+}

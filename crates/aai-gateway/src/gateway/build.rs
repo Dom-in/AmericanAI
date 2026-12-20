@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::catalog::{Discovery, Endpoint};
-use crate::providers::{BedrockCredentials, BedrockProvider};
+use crate::providers::{BedrockCredentials, BedrockProvider, ChatGptPlanProvider};
 
 impl Gateway {
     // ---- providers ------------------------------------------------------
@@ -18,6 +18,15 @@ impl Gateway {
     ) -> Result<Arc<dyn ModelProvider>, GatewayError> {
         if let Some(p) = self.inner.providers.read().get(&a.id) {
             return Ok(p.clone());
+        }
+        if a.provider == ProviderKind::ChatGptPlan {
+            let p: Arc<dyn ModelProvider> = Arc::new(ChatGptPlanProvider::new(
+                self.inner.direct_client.clone(),
+                self.plans().source,
+                a.id,
+            ));
+            self.inner.providers.write().insert(a.id, p.clone());
+            return Ok(p);
         }
         let d = a.provider.descriptor();
         let key = if a.has_secret {
@@ -79,7 +88,7 @@ impl Gateway {
                     BedrockCredentials::ApiKey(key.unwrap_or_default()),
                 )?)
             }
-            Protocol::Watsonx => {
+            Protocol::Watsonx | Protocol::ChatGptPlan => {
                 return Err(
                     ProviderError::Unsupported(format!("{} has no adapter yet", d.name)).into(),
                 );

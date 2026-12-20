@@ -3,9 +3,9 @@ import { ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button, Field } from "@/components/ui";
-import type { StartModel } from "@/lib/api-simple-start";
 import { t } from "@/lib/i18n";
 import { costNote } from "./ConnectStep";
+import type { StartOption } from "./flow";
 
 export interface HireValues {
   name: string;
@@ -14,18 +14,18 @@ export interface HireValues {
 }
 
 export interface HireStepProps extends HireValues {
-  model: StartModel;
-  models: readonly StartModel[];
+  model: StartOption;
+  models: readonly StartOption[];
   busy: boolean;
   /** Rendering tests: start with the details open. */
   initialDetails?: boolean;
   onChange: (patch: Partial<HireValues>) => void;
-  onModel: (m: StartModel) => void;
+  onModel: (m: StartOption) => void;
   onStart: () => void;
   onBack: () => void;
 }
 
-const keyOf = (m: StartModel) => `${m.account_id}\n${m.model_id}`;
+const keyOf = (m: StartOption) => `${m.account_id}\n${m.model_id}`;
 
 export function HireStep({ name, title, company, model, models, busy, initialDetails = false, onChange, onModel, onStart, onBack }: HireStepProps) {
   const [details, setDetails] = useState(initialDetails);
@@ -110,6 +110,7 @@ export function HireStep({ name, title, company, model, models, busy, initialDet
           {t("firstRun.back")}
         </Button>
       </div>
+      {model.cost === "plan" && <p className="start-note">{t("firstRun.hire.allow", { app: model.provider_name, name })}</p>}
       <p className="start-note">{t("firstRun.hire.next")}</p>
     </form>
   );

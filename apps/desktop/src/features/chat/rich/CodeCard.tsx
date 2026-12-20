@@ -10,9 +10,6 @@ export const LINES_SHOWN = 18;
 /** Code as written by the model: language, copy, and "show all" when it is long. Shown as text only. */
 export function CodeCard({ code, language }: { code: string; language: string | null }) {
   const t = useT();
-  const [all, setAll] = useState(false);
-  const lines = code.split("\n");
-  const long = lines.length > LINES_SHOWN;
   return (
     <div className="rr-card rr-code">
       <div className="rr-card-head">
@@ -23,6 +20,19 @@ export function CodeCard({ code, language }: { code: string; language: string | 
           </CardButton>
         </span>
       </div>
+      <CodeText code={code} />
+    </div>
+  );
+}
+
+/** The body of a code card. */
+export function CodeText({ code }: { code: string }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const lines = code.split("\n");
+  const long = lines.length > LINES_SHOWN;
+  return (
+    <>
       <pre tabIndex={0} className="selectable">
         <code>{long && !all ? lines.slice(0, LINES_SHOWN).join("\n") : code}</code>
       </pre>
@@ -36,6 +46,6 @@ export function CodeCard({ code, language }: { code: string; language: string | 
           </span>
         </div>
       )}
-    </div>
+    </>
   );
 }

@@ -31,6 +31,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+/// Reasons recorded on a run the engine paused (`RunState::status_reason`);
+/// `run_status` recognises them.
+pub(crate) const EMERGENCY_STOPPED: &str = "emergency stop is engaged";
+pub(crate) const STOPPED_BY_OWNER: &str = "stopped by the owner";
+pub(crate) const CALL_CANCELLED: &str = aai_runtime::CALL_CANCELLED;
+
 /// A task that has a background worker right now.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ActiveWork {
@@ -180,13 +186,13 @@ impl WorkState {
         let state = self.clone();
         Arc::new(move |run: &Run| -> Option<String> {
             if emergency_stop.load(Ordering::SeqCst) {
-                return Some("emergency stop is engaged".to_string());
+                return Some(EMERGENCY_STOPPED.to_string());
             }
             state
                 .lock()
                 .stops
                 .contains(&run.id)
-                .then(|| "stopped by the owner".to_string())
+                .then(|| STOPPED_BY_OWNER.to_string())
         })
     }
 }
@@ -366,6 +372,7 @@ impl AppCore {
             Ok(o) => o.run.status.is_terminal(),
             Err(_) => true,
         };
+        let mut assignee = ended.as_ref().ok().map(|o| o.run.employee_id);
         let stop_requested = match &ended {
             Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
             Err(_) => false,
@@ -418,7 +425,9 @@ impl AppCore {
                 // The worker stays registered until its error is recorded, so
                 // nobody sees the task idle without the failure that ended it.
                 drop(guard);
-                let company = self.tasks.get_task(task_id).await.ok().map(|t| t.company);
+                let task = self.tasks.get_task(task_id).await.ok();
+                assignee = task.as_ref().and_then(|t| t.assignee);
+                let company = task.map(|t| t.company);
                 self.bus.publish(Event::new(
                     EventKind::AgentFailed,
                     format!("Work could not continue: {e}"),
@@ -427,6 +436,7 @@ impl AppCore {
             }
         }
         self.overlap_work_ended(task_id, release_leases).await;
+        self.chat_work_ended(task_id, assignee).await;
     }
 
     /// Continue a run held for approval once its held call has been decided.
@@ -740,6 +750,7 @@ impl AppCore {
                 not_resumed_reason: why,
             });
         }
+        self.chat_recover().await?;
         self.work.lock().recovery = Some(report.clone());
         Ok(report)
     }

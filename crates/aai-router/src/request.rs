@@ -138,6 +138,9 @@ pub struct ModelPreferences {
     pub excluded_providers: Vec<ProviderKind>,
     pub excluded_accounts: Vec<AccountId>,
     pub excluded_models: Vec<String>,
+    /// Accounts the owner's fallback chain names. Only these may stand in for
+    /// one another across an OpenAI API key and a ChatGPT plan.
+    pub named_accounts: Vec<AccountId>,
     /// Only models running on the user's own hardware.
     pub local_only: bool,
     /// Only accounts in this group (e.g. "work").
@@ -189,6 +192,7 @@ impl ModelPreferences {
             excluded_providers: union(&self.excluded_providers, &over.excluded_providers),
             excluded_accounts: union(&self.excluded_accounts, &over.excluded_accounts),
             excluded_models: union(&self.excluded_models, &over.excluded_models),
+            named_accounts: union(&self.named_accounts, &over.named_accounts),
             local_only: self.local_only || over.local_only,
             account_group: over
                 .account_group

@@ -61,7 +61,7 @@ function Calls({ executions, runId }: { executions: readonly ToolExecution[]; ru
 }
 
 /** A run that ended: what it was, how it ended, and its steps on request. */
-export function FinishedRun({ run: r }: { run: RunSummary }) {
+export function FinishedRun({ run: r, answer }: { run: RunSummary; /** It was started by a message in this chat. */ answer: boolean }) {
   const t = useT();
   const ok = r.status === "completed";
   const took = (Date.parse(endedAt(r)) - Date.parse(r.created_at)) / 1000;
@@ -76,7 +76,7 @@ export function FinishedRun({ run: r }: { run: RunSummary }) {
       }
       body={<WhenOpened>{() => <RunCalls runId={r.id} />}</WhenOpened>}
     >
-      {t(ok ? "chat.runDone" : "chat.runFailed", { title: r.task_title ?? t("chat.someWork") })}
+      {t(ok ? "chat.runDone" : "chat.runFailed", { title: answer ? t("chat.answerWork") : (r.task_title ?? t("chat.someWork")) })}
       {!ok && r.status_reason && <span className="muted">: {r.status_reason}</span>}
     </WorkLine>
   );

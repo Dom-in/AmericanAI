@@ -43,6 +43,7 @@ dependencies = [
  "aai-memory",
  "aai-models",
  "aai-notify",
+ "aai-oauth",
  "aai-org",
  "aai-ownerlink",
  "aai-planner",
@@ -404,9 +405,12 @@ name = "aai-gateway"
 version = "0.1.1"
 dependencies = [
  "aai-core",
+ "aai-oauth",
  "aai-storage",
  "async-trait",
+ "aws-lc-rs",
  "axum",
+ "base64 0.22.1",
  "bytes",
  "chrono",
  "futures",
@@ -495,6 +499,7 @@ name = "aai-memory"
 version = "0.1.1"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",

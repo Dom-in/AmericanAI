@@ -4,8 +4,8 @@
  */
 import { call, type AccountId, type AgentStatus, type CompanyId, type EmployeeId, type IsoDateTime, type ProviderAccount, type RunId, type TaskId, type UsageSummary } from "./api";
 
-/** How the workforce reaches an account's models. There is no subscription (sign-in) access in this build. */
-export type AccessKind = "api_key" | "open_endpoint" | "local_server" | "demo";
+/** How the workforce reaches an account's models. `subscription`: the provider's official sign-in (ChatGPT plan). */
+export type AccessKind = "api_key" | "subscription" | "open_endpoint" | "local_server" | "demo";
 
 export interface Cooldown {
   until: IsoDateTime;

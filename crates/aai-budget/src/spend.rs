@@ -10,8 +10,10 @@ use crate::error::{BudgetError, BudgetResult};
 use crate::model::{ReservationId, Scope};
 use crate::money::usd_to_micros;
 use crate::period::Span;
+use aai_core::id::TaskId;
 use aai_storage::ts;
 use chrono::{DateTime, Utc};
+use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqliteConnection};
 
 macro_rules! usage_sums {
@@ -56,7 +58,9 @@ macro_rules! open_reservations {
 const COMPANY_HELD: &str = concat!(open_reservations!(), " AND r.company_id = ?2");
 const EMPLOYEE_HELD: &str = concat!(open_reservations!(), " AND r.employee_id = ?2");
 
-/// Usage recorded in one period for one scope.
+const TASK_USAGE: &str = concat!(usage_sums!(), " FROM model_usage u WHERE u.task_id = ?1");
+
+/// Usage recorded in one period for one scope, or by one task.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Recorded {
     pub cost_micros: i64,
@@ -82,6 +86,22 @@ pub(crate) async fn recorded(
         .bind(key)
         .fetch_one(&mut *conn)
         .await?;
+    recorded_from_row(&row)
+}
+
+/// Everything recorded for one task, whoever worked on it and whenever.
+pub(crate) async fn recorded_for_task(
+    conn: &mut SqliteConnection,
+    task: TaskId,
+) -> BudgetResult<Recorded> {
+    let row = sqlx::query(TASK_USAGE)
+        .bind(task.to_string())
+        .fetch_one(&mut *conn)
+        .await?;
+    recorded_from_row(&row)
+}
+
+fn recorded_from_row(row: &SqliteRow) -> BudgetResult<Recorded> {
     let cost: f64 = row.try_get("cost")?;
     Ok(Recorded {
         cost_micros: recorded_micros(cost)?,

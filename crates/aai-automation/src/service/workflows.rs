@@ -91,6 +91,9 @@ impl AutomationService {
         }
         wf.spec.enabled = enabled;
         wf.updated_at = now;
+        if enabled {
+            self.inner.after.restart(id, now).await?;
+        }
         self.reschedule(&wf).await?;
         self.inner.wake.notify_one();
         Ok(wf)

@@ -4,7 +4,7 @@
 //! first. Non-human actors are refused by the permission rules, so an AI
 //! employee can neither create users nor change roles, whatever it sends.
 
-use crate::actor::Actor;
+use crate::actor::{Actor, HumanActor};
 use crate::audit::{AuditEntry, AuditOutcome};
 use crate::authz::{Action, Resource};
 use crate::error::{SecurityError, SecurityResult};
@@ -40,6 +40,12 @@ impl SecurityService {
         self.require(actor, Action::UserView, &Resource::App)
             .await?;
         self.inner.users.require(id).await
+    }
+
+    /// The name of the person acting. Their own, so it needs no right.
+    pub async fn own_name(&self, person: &HumanActor) -> SecurityResult<String> {
+        let user = self.inner.users.require(person.user_id()).await?;
+        Ok(user.display_name)
     }
 
     /// Create an additional local user. Needs `UserManage` for the new role

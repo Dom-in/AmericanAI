@@ -91,4 +91,7 @@ export default {
   "fix.other_key": "Wpisz klucz ponownie",
   "fix.other_ai": "Wybierz inną AI",
   "fix.more_ways": "Zobacz inne sposoby",
+  "cost.plan": "Korzysta z Twojego planu i jego limitów. AmericanAI nic nie dolicza.",
+  "hire.yourAccount": "Twoje konto",
+  "hire.allow": "Klikając Zacznij, pozwalasz aplikacji {app} pisać odpowiedzi w tym czacie (pracownik: {name}). Nie dostaje tam żadnych narzędzi.",
 };
