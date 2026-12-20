@@ -1,15 +1,15 @@
-import { useMutation, useQueries, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, ScrollText, ShieldAlert, ShieldCheck } from "lucide-react";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, ScrollText, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Badge, Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Field, IconButton, Page, Segmented, Skeleton, Status } from "@/components/ui";
 import { api, type OrgView } from "@/lib/api";
-import { auditApi, type AuditEntry, type AuditIntegrity } from "@/lib/api-audit";
-import { ACTOR_KIND_LABEL, NO_AUDIT_FILTERS, OUTCOME, actorLabel, describeAnchor, shortId, type AuditFilters } from "@/lib/audit";
-import { queryKeys } from "@/lib/events";
+import type { AuditEntry } from "@/lib/api-audit";
+import { ACTOR_KIND_LABEL, NO_AUDIT_FILTERS, OUTCOME, actionLabel, actorLabel, hiddenFilterCount, shortId, type AuditFilters } from "@/lib/audit";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { useAuditIntegrity, useAuditLog, useCompanies } from "@/lib/queries";
-import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { useAuditLog, useCompanies, useSessionState } from "@/lib/queries";
+import { IntegrityCard } from "./IntegrityCard";
+import "../records/records.css";
 
 // Employee names only label entries, so they are kept under their own key: "org" is refreshed by
 // every org, task and run event, which would refetch every company's org view while this page is open.
@@ -23,8 +23,10 @@ const combineNames = (results: UseQueryResult<(readonly [string, string])[]>[]) 
 export function AuditPage() {
   const [filters, setFilters] = useState<AuditFilters>(NO_AUDIT_FILTERS);
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [more, setMore] = useState(false);
   const companies = useCompanies();
   const log = useAuditLog(filters);
+  const me = useSessionState().data?.user?.id;
   const entries = log.data?.pages.flatMap((p) => p.entries) ?? [];
 
   // Employee names across companies, so entries say who acted.
@@ -34,109 +36,131 @@ export function AuditPage() {
   });
   const companyName = useMemo(() => new Map((companies.data ?? []).map((c) => [c.id, c.name])), [companies.data]);
   const set = (patch: Partial<AuditFilters>) => setFilters((f) => ({ ...f, ...patch }));
+  const clear = () => setFilters(NO_AUDIT_FILTERS);
   const filtered = JSON.stringify(filters) !== JSON.stringify(NO_AUDIT_FILTERS);
+  const hidden = hiddenFilterCount(filters);
 
   return (
-    <Page
-      wide
-      title={tt("audit.title")}
-      description={tt("audit.description")}
-    >
-      <IntegrityPanel />
+    <Page title={tt("audit.title")} description={tt("records.audit.description")}>
+      <IntegrityCard />
 
-      <section className="panel">
-        <header className="panel-head">
-          <div className="toolbar">
-            <select className="select" aria-label={tt("audit.whoActed")} value={filters.actorKind} onChange={(e) => set({ actorKind: e.target.value as AuditFilters["actorKind"], actorId: "" })}>
-              <option value="">{tt("audit.anyone")}</option>
-              {(Object.keys(ACTOR_KIND_LABEL) as (keyof typeof ACTOR_KIND_LABEL)[]).map((k) => (
-                <option key={k} value={k}>
-                  {ACTOR_KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-            {filters.actorKind === "employee" && (
-              <select className="select" aria-label={tt("audit.employee")} value={filters.actorId} onChange={(e) => set({ actorId: e.target.value })}>
-                <option value="">{tt("audit.anyEmployee")}</option>
-                {[...names].map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <input className="input" aria-label={tt("audit.action")} placeholder={tt("audit.actionPlaceholder")} value={filters.action} onChange={(e) => set({ action: e.target.value })} />
-            <select className="select" aria-label={tt("audit.company")} value={filters.companyId} onChange={(e) => set({ companyId: e.target.value })}>
-              <option value="">{tt("audit.anyCompany")}</option>
-              {(companies.data ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <select className="select" aria-label={tt("audit.outcome")} value={filters.outcome} onChange={(e) => set({ outcome: e.target.value as AuditFilters["outcome"] })}>
-              <option value="">{tt("audit.anyOutcome")}</option>
-              {(Object.keys(OUTCOME) as (keyof typeof OUTCOME)[]).map((o) => (
-                <option key={o} value={o}>
-                  {OUTCOME[o].label}
-                </option>
-              ))}
-            </select>
-            {filtered && (
-              <Button size="sm" variant="ghost" onClick={() => setFilters(NO_AUDIT_FILTERS)}>
-                {tt("audit.clearFilters")}
-              </Button>
-            )}
+      <div className="rec-filters">
+        <div className="toolbar">
+          <Segmented
+            label={tt("audit.outcome")}
+            value={filters.outcome}
+            onChange={(outcome) => set({ outcome })}
+            options={[{ value: "" as AuditFilters["outcome"], label: tt("records.all") }, ...(Object.keys(OUTCOME) as (keyof typeof OUTCOME)[]).map((o) => ({ value: o, label: OUTCOME[o].label }))]}
+          />
+          <span className="toolbar-spacer" />
+          {filtered && (
+            <Button variant="ghost" onClick={clear}>
+              {tt("audit.clearFilters")}
+            </Button>
+          )}
+          <Button icon={SlidersHorizontal} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+            {tt("records.filters")}
+            {hidden > 0 && <span className="rec-filter-count"> {hidden}</span>}
+          </Button>
+        </div>
+        {more && (
+          <div className="rec-filter-panel">
+            <div className="rec-filter-fields">
+              <Field label={tt("audit.whoActed")}>
+                {(p) => (
+                  <select className="select" value={filters.actorKind} onChange={(e) => set({ actorKind: e.target.value as AuditFilters["actorKind"], actorId: "" })} {...p}>
+                    <option value="">{tt("audit.anyone")}</option>
+                    {(Object.keys(ACTOR_KIND_LABEL) as (keyof typeof ACTOR_KIND_LABEL)[]).map((k) => (
+                      <option key={k} value={k}>
+                        {ACTOR_KIND_LABEL[k]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              {filters.actorKind === "employee" && (
+                <Field label={tt("audit.employee")}>
+                  {(p) => (
+                    <select className="select" value={filters.actorId} onChange={(e) => set({ actorId: e.target.value })} {...p}>
+                      <option value="">{tt("audit.anyEmployee")}</option>
+                      {[...names].map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              )}
+              <Field label={tt("audit.company")}>
+                {(p) => (
+                  <select className="select" value={filters.companyId} onChange={(e) => set({ companyId: e.target.value })} {...p}>
+                    <option value="">{tt("audit.anyCompany")}</option>
+                    {(companies.data ?? []).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <Field label={tt("records.audit.actionCode")} hint={tt("records.audit.actionHint")}>
+                {(p) => <input className="input mono" value={filters.action} onChange={(e) => set({ action: e.target.value })} {...p} />}
+              </Field>
+            </div>
           </div>
-        </header>
-        {log.error && <ErrorState error={log.error} title={tt("audit.readFailed")} onRetry={() => void log.refetch()} />}
-        {log.isPending ? (
-          <Skeleton lines={6} />
-        ) : entries.length === 0 ? (
-          <EmptyState icon={ScrollText} title={filtered ? tt("audit.noMatch") : tt("audit.empty")}>
-            <p>{filtered ? tt("audit.noMatchBody") : tt("audit.emptyBody")}</p>
+        )}
+      </div>
+
+      {log.error && <ErrorState error={log.error} title={tt("audit.readFailed")} onRetry={() => void log.refetch()} />}
+      {log.isPending ? (
+        <Skeleton lines={6} />
+      ) : entries.length > 0 ? (
+        <div className="rec-table">
+          <table aria-label={tt("audit.entries")} className="table">
+            <thead>
+              <tr>
+                <th scope="col">{tt("audit.when")}</th>
+                <th scope="col">{tt("audit.who")}</th>
+                <th scope="col">{tt("records.audit.what")}</th>
+                <th scope="col">{tt("audit.outcome")}</th>
+                <th scope="col">{tt("audit.reason")}</th>
+                <th scope="col">
+                  <span className="sr-only">{tt("audit.details")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((e) => (
+                <AuditRow
+                  key={e.seq}
+                  entry={e}
+                  who={e.actor.kind === "human" && me !== undefined && e.actor.id === me ? tt("records.audit.you") : actorLabel(e.actor, (id) => names.get(id))}
+                  company={e.company_id ? (companyName.get(e.company_id) ?? shortId(e.company_id)) : null}
+                  open={expanded === e.seq}
+                  onToggle={() => setExpanded((s) => (s === e.seq ? null : e.seq))}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : log.error ? null : (
+        <div className="rec-empty">
+          <EmptyState icon={ScrollText} title={filtered ? tt("audit.noMatch") : tt("audit.empty")} actions={filtered ? <Button onClick={clear}>{tt("audit.clearFilters")}</Button> : undefined}>
+            <p>{filtered ? tt("audit.noMatchBody") : tt("records.audit.emptyBody")}</p>
           </EmptyState>
-        ) : (
-          <div className="table-wrap">
-            <table aria-label={tt("audit.entries")} className="table">
-              <thead>
-                <tr>
-                  <th scope="col" aria-label={tt("audit.details")} />
-                  <th scope="col">#</th>
-                  <th scope="col">{tt("audit.when")}</th>
-                  <th scope="col">{tt("audit.who")}</th>
-                  <th scope="col">{tt("audit.action")}</th>
-                  <th scope="col">{tt("audit.outcome")}</th>
-                  <th scope="col">{tt("audit.company")}</th>
-                  <th scope="col">{tt("audit.reason")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((e) => (
-                  <AuditRow
-                    key={e.seq}
-                    entry={e}
-                    who={actorLabel(e.actor, (id) => names.get(id))}
-                    company={e.company_id ? (companyName.get(e.company_id) ?? shortId(e.company_id)) : null}
-                    open={expanded === e.seq}
-                    onToggle={() => setExpanded((s) => (s === e.seq ? null : e.seq))}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {entries.length > 0 && (
-          <footer className="table-foot">
-            {tt("audit.nShown", { count: entries.length })}
-            {log.hasNextPage && (
-              <Button size="sm" onClick={() => void log.fetchNextPage()} busy={log.isFetchingNextPage}>
-                {tt("audit.olderEntries")}
-              </Button>
-            )}
-          </footer>
-        )}
-      </section>
+        </div>
+      )}
+      {entries.length > 0 && (
+        <div className="rec-foot">
+          <span>{tt("audit.nShown", { count: entries.length })}</span>
+          {log.hasNextPage && (
+            <Button onClick={() => void log.fetchNextPage()} busy={log.isFetchingNextPage}>
+              {tt("audit.olderEntries")}
+            </Button>
+          )}
+        </div>
+      )}
     </Page>
   );
 }
@@ -146,28 +170,31 @@ function AuditRow({ entry, who, company, open, onToggle }: { entry: AuditEntry; 
   return (
     <>
       <tr>
-        <td>
-          <button type="button" className="icon-btn" aria-expanded={open} aria-label={open ? tt("audit.hideDetails") : tt("audit.showDetails")} onClick={onToggle}>
-            {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
-          </button>
-        </td>
-        <td className="num faint">{entry.seq}</td>
         <td title={formatDateTime(entry.at)}>{formatRelative(entry.at)}</td>
         <td>{who}</td>
-        <td className="mono selectable">{entry.action}</td>
+        <td title={entry.action}>{actionLabel(entry.action)}</td>
         <td>
           <Status tone={outcome.tone}>{outcome.label}</Status>
         </td>
-        <td>{company ?? <span className="muted">{tt("tasks.none")}</span>}</td>
-        <td className="selectable truncate">{entry.reason ?? <span className="muted">{tt("tasks.none")}</span>}</td>
+        <td className="selectable">{entry.reason ?? <span className="faint">{tt("records.audit.noReason")}</span>}</td>
+        <td>
+          <div className="row-actions">
+            <IconButton icon={open ? ChevronDown : ChevronRight} label={open ? tt("audit.hideDetails") : tt("audit.showDetails")} aria-expanded={open} onClick={onToggle} />
+          </div>
+        </td>
       </tr>
       {open && (
         <tr>
-          <td />
-          <td colSpan={7}>
+          <td colSpan={6}>
             <dl className="dl selectable">
               <dt>{tt("audit.at")}</dt>
               <dd>{formatDateTime(entry.at)}</dd>
+              <dt>{tt("records.audit.entry")}</dt>
+              <dd className="num">{entry.seq}</dd>
+              <dt>{tt("audit.company")}</dt>
+              <dd>{company ?? tt("tasks.none")}</dd>
+              <dt>{tt("records.audit.actionCode")}</dt>
+              <dd className="mono">{entry.action}</dd>
               <dt>{tt("audit.resource")}</dt>
               <dd className="mono">
                 {entry.resource_kind}
@@ -196,64 +223,5 @@ function AuditRow({ entry, who, company, open, onToggle }: { entry: AuditEntry; 
         </tr>
       )}
     </>
-  );
-}
-
-/** The result of verifying the chain, with a way to check again. */
-function IntegrityPanel() {
-  const client = useQueryClient();
-  const integrity = useAuditIntegrity();
-  const verify = useMutation({
-    mutationFn: auditApi.auditVerify,
-    onSuccess: (result) => {
-      client.setQueryData(queryKeys.auditIntegrity, result);
-      toast(result.problems.length === 0 ? "success" : "error", result.problems.length === 0 ? tt("audit.intactToast") : tt("audit.needsAttentionToast"));
-    },
-    onError: (e) => toast("error", tt("audit.verifyFailed"), e.message),
-  });
-  const data: AuditIntegrity | null | undefined = integrity.data;
-  const report = data?.report ?? null;
-  return (
-    <Panel
-      title={tt("audit.integrity")}
-      actions={
-        <Button size="sm" onClick={() => verify.mutate()} busy={verify.isPending}>
-          {tt("audit.verifyNow")}
-        </Button>
-      }
-    >
-      {integrity.error ? (
-        <ErrorState compact error={integrity.error} title={tt("audit.resultFailed")} />
-      ) : integrity.isPending ? (
-        <Skeleton lines={2} />
-      ) : !data ? (
-        <p className="muted">{tt("audit.notVerified")}</p>
-      ) : (
-        <div className="stack">
-          <p className="integrity-line">
-            {data.problems.length === 0 ? <ShieldCheck size={16} aria-hidden className="text-ok" /> : <ShieldAlert size={16} aria-hidden className="text-danger" />}
-            <strong>{data.problems.length === 0 ? tt("audit.intact") : tt("audit.needsAttention")}</strong>
-            <span className="muted">{tt("audit.checked", { when: formatRelative(data.checked_at) })}</span>
-          </p>
-          {data.problems.length > 0 && (
-            <ul className="plain-list selectable">
-              {data.problems.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          )}
-          {report && (
-            <div className="toolbar">
-              <Badge>{tt("audit.nChecked", { count: report.entries_checked })}</Badge>
-              {report.segments_checked > 0 && <Badge>{tt("audit.nSegments", { count: report.segments_checked })}</Badge>}
-              <Badge tone={report.anchor === "missing" ? "danger" : "neutral"}>{describeAnchor(report.anchor)}</Badge>
-              <Badge tone={report.tamper_alerts > 0 ? "danger" : "neutral"}>{tt("audit.nTamper", { count: report.tamper_alerts })}</Badge>
-              <Badge tone={report.recording_gaps > 0 ? "warn" : "neutral"}>{tt("audit.nGaps", { count: report.recording_gaps })}</Badge>
-              <Badge tone={report.lost_entries > 0 ? "warn" : "neutral"}>{tt("audit.nLost", { count: report.lost_entries })}</Badge>
-            </div>
-          )}
-        </div>
-      )}
-    </Panel>
   );
 }

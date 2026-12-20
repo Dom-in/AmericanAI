@@ -892,63 +892,6 @@
   white-space: nowrap;
 }
 
-/* ---- Activity ------------------------------------------------------------- */
-
-.event-row + .event-row {
-  border-top: 1px solid var(--border);
-}
-.event-main {
-  display: grid;
-  grid-template-columns: 13px 14px 160px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s3);
-  width: 100%;
-  min-height: 36px;
-  padding: 0 var(--s4);
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
-@media (hover: hover) and (pointer: fine) {
-  .event-main:hover:not(:disabled) {
-    background: var(--bg-raised);
-  }
-}
-.event-main:disabled {
-  color: inherit;
-}
-.event-main > svg:first-child {
-  color: var(--text-faint);
-}
-.event-kind {
-  color: var(--text-muted);
-  font-size: var(--t-12);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.event-detail {
-  display: grid;
-  gap: var(--s2);
-  padding: var(--s2) var(--s4) var(--s3) 58px;
-  font-size: var(--t-12);
-}
-.event-detail pre {
-  margin: 0;
-  padding: var(--s3);
-  border-radius: var(--r-md);
-  background: var(--bg-sunken);
-  border: 1px solid var(--border);
-  overflow-x: auto;
-  line-height: 18px;
-}
-.event-log-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s4);
-}
-
 /* ---- Analytics ------------------------------------------------------------ */
 
 .analytics-grid {
