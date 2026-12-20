@@ -35,4 +35,5 @@ export default {
   failed: "{count} misslyckades",
   onlyThisTask: "Bara den här uppgiften",
   openTask: "Öppna uppgiften",
+  viewRun: "Visa körning",
 };

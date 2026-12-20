@@ -29,6 +29,15 @@
   gap: var(--s0);
   padding: var(--s1) 0;
 }
+.event-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.event-refs:empty {
+  display: none;
+}
 .event-refs {
   display: flex;
   flex-wrap: wrap;

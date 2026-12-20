@@ -886,7 +886,7 @@
 }
 .event-main {
   display: grid;
-  grid-template-columns: 13px 14px 190px minmax(0, 1fr) auto;
+  grid-template-columns: 13px 14px 160px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--s3);
   width: 100%;
