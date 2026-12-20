@@ -16,4 +16,5 @@ export default {
   extensionsHint: "Which added apps and skills this company may use.",
   pausesHint: "Stop new work for one department or one person, and see what was paused before.",
   pausesActive: "Paused right now: {count}",
+  guardHint: "Deleting whole folders or databases and similar commands always ask you first. This cannot be turned off.",
 };

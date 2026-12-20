@@ -16,4 +16,5 @@ export default {
   extensionsHint: "Welche hinzugefügten Apps und Skills diese Firma nutzen darf.",
   pausesHint: "Neue Arbeit für eine Abteilung oder Person anhalten und frühere Pausen ansehen.",
   pausesActive: "Zurzeit pausiert: {count}",
+  guardHint: "Ganze Ordner oder Datenbanken löschen und ähnliche Befehle fragen dich immer zuerst. Das lässt sich nicht abschalten.",
 };

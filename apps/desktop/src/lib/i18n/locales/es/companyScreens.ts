@@ -16,4 +16,5 @@ export default {
   extensionsHint: "Qué aplicaciones y habilidades añadidas puede usar esta empresa.",
   pausesHint: "Detén el trabajo nuevo de un departamento o una persona y mira las pausas anteriores.",
   pausesActive: "En pausa ahora: {count}",
+  guardHint: "Borrar carpetas o bases de datos enteras y órdenes parecidas siempre te preguntan antes. No se puede desactivar.",
 };
