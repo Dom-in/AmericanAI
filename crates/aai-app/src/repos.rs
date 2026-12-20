@@ -58,6 +58,8 @@ pub struct RepoServices {
     pub ci: Arc<CiWatcher>,
     /// Automations started by GitHub (see `automations::github`).
     pub(crate) github: crate::automations::github::GitHubWatches,
+    /// Updates posted to Discord channels (see `update_posts`).
+    pub(crate) posts: crate::update_posts::UpdatePostState,
     approvals: approvals::ApprovalStore,
 }
 
@@ -94,6 +96,7 @@ impl RepoServices {
         ));
         let clients = Arc::new(StoredAccountClients::new(pool.clone(), p.tokens));
         let github = crate::automations::github::GitHubWatches::new(pool.clone(), clients.clone());
+        let posts = crate::update_posts::UpdatePostState::new(pool.clone(), clients.clone());
         let ci = Arc::new(CiWatcher::new(
             pool.clone(),
             clients,
@@ -106,6 +109,7 @@ impl RepoServices {
             sync,
             ci,
             github,
+            posts,
             approvals,
         }
     }

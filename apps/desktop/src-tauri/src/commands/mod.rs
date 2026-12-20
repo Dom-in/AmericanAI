@@ -84,4 +84,5 @@ pub mod suggested_work;
 pub mod task_cost;
 pub mod team_chat;
 pub mod undo;
+pub mod update_posts;
 pub mod vendor_sign_in;

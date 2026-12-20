@@ -462,6 +462,14 @@ github_watches_list
 github_watch_create
 automation_run_options_set
 automation_ask_set
+# updates to Discord channels
+update_posts_list
+update_post_create
+update_post_update
+update_post_set_enabled
+update_post_remove
+update_post_test
+update_post_repository_private
 # skill proposals
 skill_proposals_list
 skill_proposal_get
