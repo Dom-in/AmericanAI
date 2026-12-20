@@ -76,6 +76,12 @@ pub async fn run_get(state: State<'_, AppState>, id: RunId) -> ApiResult<RunDeta
     Ok(state.core.run_detail(id).await?)
 }
 
+/// The live run wall: a tile per unfinished run, from recorded rows only.
+#[tauri::command]
+pub async fn run_wall(state: State<'_, AppState>) -> ApiResult<Vec<aai_app::run_wall::WallTile>> {
+    Ok(state.core.run_wall().await?)
+}
+
 /// Home: what needs the owner, then what is in progress.
 #[tauri::command]
 pub async fn briefing(state: State<'_, AppState>) -> ApiResult<Briefing> {

@@ -236,6 +236,7 @@ pub fn run() {
             commands::work::work_dismiss_error,
             commands::work::agent_runs,
             commands::work::run_get,
+            commands::work::run_wall,
             commands::work::briefing,
             commands::reviews::approvals_pending,
             commands::reviews::approvals_decided,

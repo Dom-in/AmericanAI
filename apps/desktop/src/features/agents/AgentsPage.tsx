@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RunTranscript } from "./RunTranscript";
+import { RunWall } from "./RunWall";
 import { SaveAsSkillButton } from "./SaveAsSkillButton";
 import { ArrowLeft, RotateCw, Users } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { AgentStatusMark, RunRow } from "@/components/work";
-import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Page, Panel, Segmented, Skeleton } from "@/components/ui";
 import { AGENT_STATUSES, api, type RunDetail, type RunSummary } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatClock, formatDateTime, formatRelative, formatTokens, humanize } from "@/lib/format";
@@ -20,6 +21,9 @@ export function AgentsPage() {
   const runs = useAgentRuns(null);
   const stopState = useEmergencyStop();
   const [showKey, setShowKey] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view = params.get("view") === "wall" ? "wall" : "list";
+  const setView = (v: "list" | "wall") => setParams(v === "wall" ? { view: "wall" } : {}, { replace: true });
   const stop = useMutation({
     mutationFn: (runId: string) => api.workStop(runId),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.work }),
@@ -55,10 +59,22 @@ export function AgentsPage() {
     <Page
       title={t("runs.title")}
       description={t("runs.description")}
+      wide={view === "wall"}
       actions={
-        <Button onClick={() => setShowKey((s) => !s)} aria-expanded={showKey}>
-          {showKey ? t("runs.hideKey") : t("runs.statusKey")}
-        </Button>
+        <>
+          <Segmented
+            label={t("runWall.viewLabel")}
+            value={view}
+            options={[
+              { value: "list", label: t("runWall.viewList") },
+              { value: "wall", label: t("runWall.viewWall") },
+            ]}
+            onChange={setView}
+          />
+          <Button onClick={() => setShowKey((s) => !s)} aria-expanded={showKey}>
+            {showKey ? t("runs.hideKey") : t("runs.statusKey")}
+          </Button>
+        </>
       }
     >
       {runs.error && <ErrorState error={runs.error} title={t("runs.loadFailed")} onRetry={() => void runs.refetch()} />}
@@ -74,19 +90,20 @@ export function AgentsPage() {
           </ul>
         </Panel>
       )}
-      {runs.isPending && (
+      {view === "wall" && <RunWall />}
+      {view === "list" && runs.isPending && (
         <div className="panel">
           <Skeleton lines={4} />
         </div>
       )}
-      {runs.data && all.length === 0 && (
+      {view === "list" && runs.data && all.length === 0 && (
         <div className="panel">
           <EmptyState icon={Users} title={t("runs.noRuns")}>
             <p>{t("runs.noRunsBody")}</p>
           </EmptyState>
         </div>
       )}
-      {runs.data && all.length > 0 && (
+      {view === "list" && runs.data && all.length > 0 && (
         <>
           <Panel title={t("runs.workingNow", { count: working.length })} flush>
             {working.length === 0 ? <EmptyState compact title={t("runs.nobodyWorking")} /> : list(working)}

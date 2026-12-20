@@ -91,6 +91,7 @@
     "allow-work-dismiss-error",
     "allow-agent-runs",
     "allow-run-get",
+    "allow-run-wall",
     "allow-briefing",
     "allow-approvals-pending",
     "allow-approvals-decided",
