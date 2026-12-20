@@ -984,12 +984,12 @@
 
 /* ---- Settings ------------------------------------------------------------- */
 
-/* A section index beside the long settings page; it folds away on narrow windows. */
+/* Groups of settings beside the chosen group; above it on narrow windows. */
 .settings-layout {
   display: grid;
-  grid-template-columns: 184px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   align-items: start;
-  gap: var(--s8);
+  gap: var(--s6);
 }
 .settings-index {
   position: sticky;
@@ -997,45 +997,68 @@
 }
 .settings-index ul {
   display: grid;
-  gap: var(--s0);
+  gap: var(--s1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .settings-index-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
   width: 100%;
-  padding: var(--s1h) var(--s3);
+  padding: var(--s3);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: none;
   color: var(--text-muted);
   font: inherit;
   text-align: left;
 }
+.settings-index-item > svg {
+  flex: none;
+  margin-top: var(--s0);
+}
+.settings-index-text {
+  display: grid;
+  min-width: 0;
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+.settings-index-text small {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: var(--w-regular);
+}
 @media (hover: hover) and (pointer: fine) {
   .settings-index-item:hover {
     background: var(--bg-hover);
-    color: var(--text);
   }
 }
 .settings-index-item.is-current {
   background: var(--bg-selected);
-  color: var(--text);
-  font-weight: var(--w-medium);
+  color: var(--accent-text);
 }
 .settings-sections {
   display: grid;
   gap: var(--s5);
   min-width: 0;
 }
-.settings-section {
-  scroll-margin-top: var(--s4);
+.settings-sections .panel {
+  border-radius: var(--r-xl);
 }
 @media (max-width: 1000px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--s4);
   }
   .settings-index {
+    position: static;
+  }
+  .settings-index ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-index-text small {
     display: none;
   }
 }

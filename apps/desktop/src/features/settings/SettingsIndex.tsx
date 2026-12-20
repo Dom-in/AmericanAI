@@ -1,78 +1,61 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Bell, Info, Palette, ShieldCheck, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { useLocation, useSearchParams } from "react-router";
 import { cx } from "@/components/ui";
-import { focusProgrammatically } from "@/lib/focusReturn";
 import { t } from "@/lib/i18n";
+import { groupFrom, groupOf, groupsWith, type SettingsGroup } from "./groups";
 
 export interface SettingsSection {
   id: string;
   label: string;
 }
 
-/** One settings section, a target for the index. */
+const ICON: Record<SettingsGroup, LucideIcon> = { look: Palette, alerts: Bell, safety: ShieldCheck, app: Info };
+
+function useGroup(): [SettingsGroup, (group: SettingsGroup) => void] {
+  const [params, setParams] = useSearchParams();
+  const state = useLocation().state as { focus?: unknown } | null;
+  // The version in the status bar opens Settings at Updates (features/updates FOCUS_UPDATES).
+  const group = params.get("tab") === null && state?.focus === "updates" ? groupOf("settings-sec-updates") : groupFrom(params.get("tab"));
+  return [group, (tab) => setParams({ tab }, { replace: true })];
+}
+
+/** One settings section. Only the sections of the chosen group are on the page. */
 export function Section({ id, children }: { id: string; children: ReactNode }) {
+  const [group] = useGroup();
+  if (groupOf(id) !== group) return null;
   return (
-    <div id={id} className="settings-section" data-settings-section>
+    <div id={id} className="settings-section">
       {children}
     </div>
   );
 }
 
-/**
- * The list of sections beside a long settings page. Choosing one scrolls to it and moves focus
- * to its heading; the section in view is marked as current.
- */
+/** The groups of settings. Each says what it holds, so the owner finds a setting without opening every group. */
 export function SettingsIndex({ sections }: { sections: readonly SettingsSection[] }) {
-  const [current, setCurrent] = useState<string | null>(sections[0]?.id ?? null);
-
-  // The current section is the last one whose top has passed the top of the page's scroll area.
-  useEffect(() => {
-    const first = sections[0] ? document.getElementById(sections[0].id) : null;
-    const scroller = first?.closest<HTMLElement>(".page-scroll");
-    if (!scroller) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const top = scroller.getBoundingClientRect().top + 48;
-      let at = sections[0]?.id ?? null;
-      for (const s of sections) {
-        const el = document.getElementById(s.id);
-        if (el && el.getBoundingClientRect().top <= top) at = s.id;
-      }
-      // At the very bottom the last sections can never reach the top: the last one wins.
-      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) at = sections[sections.length - 1]?.id ?? at;
-      setCurrent(at);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    update();
-    return () => {
-      scroller.removeEventListener("scroll", onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [sections]);
-
-  const go = (id: string) => {
-    const section = document.getElementById(id);
-    if (!section) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    section.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
-    const heading = section.querySelector<HTMLElement>("h2, h3");
-    if (heading) focusProgrammatically(heading);
-    setCurrent(id);
-  };
-
+  const [current, choose] = useGroup();
   return (
     <nav className="settings-index" aria-label={t("settings.sectionsLabel")}>
       <ul>
-        {sections.map((s) => (
-          <li key={s.id}>
-            <button type="button" className={cx("settings-index-item", current === s.id && "is-current")} aria-current={current === s.id ? "location" : undefined} onClick={() => go(s.id)}>
-              {s.label}
-            </button>
-          </li>
-        ))}
+        {groupsWith(sections.map((s) => s.id)).map((g) => {
+          const Icon = ICON[g];
+          return (
+            <li key={g}>
+              <button type="button" className={cx("settings-index-item", current === g && "is-current")} aria-current={current === g ? "true" : undefined} onClick={() => choose(g)}>
+                <Icon size={16} aria-hidden />
+                <span className="settings-index-text">
+                  <span>{t(`settingsGroups.${g}`)}</span>
+                  <small>
+                    {sections
+                      .filter((s) => groupOf(s.id) === g)
+                      .map((s) => s.label)
+                      .join(", ")}
+                  </small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );
