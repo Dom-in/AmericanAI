@@ -7,21 +7,20 @@ import { Cpu, Eye, KeyRound, Search, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Spinner } from "@/components/ui";
 import type { LocalProbe, ProviderDescriptor } from "@/lib/api";
-import type { StartModel } from "@/lib/api-simple-start";
 import { t } from "@/lib/i18n";
-import { SHOWN_CHOICES, emptyServers, keyServices, localChoices, readyChoices } from "./flow";
+import { SHOWN_CHOICES, emptyServers, keyServices, localChoices, readyChoices, type StartOption } from "./flow";
 import { KeyForm } from "./KeyForm";
 import { Way } from "./parts";
 
 /** A way to sign in with the owner's own account. Only ones that can really answer belong here. */
 export interface AccountSlot {
   id: string;
-  node: ReactNode;
+  render: (use: (o: StartOption) => void) => ReactNode;
 }
 
 export interface ConnectStepProps {
   accounts: readonly AccountSlot[];
-  models: readonly StartModel[];
+  models: readonly StartOption[];
   probes: readonly LocalProbe[];
   /** Still looking on this computer. */
   looking: boolean;
@@ -31,7 +30,7 @@ export interface ConnectStepProps {
   keyOpen: boolean;
   moreOpen: boolean;
   keyService?: string;
-  onReady: (m: StartModel) => void;
+  onReady: (m: StartOption) => void;
   onLocal: (p: LocalProbe) => void;
   onKey: (service: ProviderDescriptor, key: string) => void;
   onDemo: () => void;
@@ -42,14 +41,14 @@ export interface ConnectStepProps {
   onOther: () => void;
 }
 
-export function costNote(m: Pick<StartModel, "cost">): string {
+export function costNote(m: Pick<StartOption, "cost">): string {
   return t(`firstRun.cost.${m.cost}`);
 }
 
 export function ConnectStep(p: ConnectStepProps) {
   const waiting = p.busy !== null;
   const ways: { id: string; node: ReactNode }[] = [
-    ...p.accounts,
+    ...p.accounts.map((a) => ({ id: a.id, node: a.render(p.onReady) })),
     ...readyChoices(p.models).map((m) => ({
       id: m.account_id,
       node: <Way icon={m.cost === "local" ? Cpu : Sparkles} title={t("firstRun.connect.use", { name: m.account_name })} note={`${m.display_name}. ${costNote(m)}`} disabled={waiting} onClick={() => p.onReady(m)} />,

@@ -283,7 +283,6 @@ pub fn run() {
             commands::handbook::company_handbook_save,
             commands::simple_start::simple_start_models,
             commands::simple_start::simple_start_begin,
-            commands::simple_start::simple_start_chat,
             commands::learning::employee_lessons,
             commands::learning::employee_review_stats,
             commands::learning::lesson_delete,

@@ -13,6 +13,8 @@ import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
 import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { DeliveryNote, DraftBubble, EndedSilently, HeldNotice } from "./Answers";
+import { FirstJobs } from "@/features/first-run/FirstJobs";
+import { clearStarter, starterFor } from "@/lib/starter";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
 import { FollowUps } from "./FollowUps";
@@ -132,7 +134,15 @@ export function Conversation({ person: p, people }: { person: Person; people: re
     addFollowUp(newFollowUp(p.employee_id, text));
     announce(t("chat.queued", { name: p.name }));
   };
+  // Set by the guided start: a welcome from the app and three first jobs.
+  const starter = useMemo(() => starterFor(p.employee_id), [p.employee_id]);
+  const choose = (text: string) => {
+    setDraft(text);
+    box.current?.focus();
+  };
+
   const submit = (text: string) => {
+    clearStarter(p.employee_id);
     scroll.toEnd();
     void send(text);
   };
@@ -155,7 +165,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               )}
             </div>
           )}
-          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && <Opening person={p} />}
+          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && (starter ? <FirstJobs starter={starter} onChoose={choose} /> : <Opening person={p} />)}
 
           {items.map((item) => (
             <div key={item.key} className={cx("thread-item", `thread-${item.type}`)} data-key={item.type === "message" ? item.key : undefined}>
