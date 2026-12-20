@@ -89,7 +89,7 @@ was looked up in the npm or PyPI registry; the programs were not started.
 | `qdrant` | Qdrant | Runs here with uvx; Qdrant address and Qdrant API key | https://github.com/qdrant/mcp-server-qdrant |
 | `datadog` | Datadog | Datadog personal access token | https://docs.datadoghq.com/mcp_server/setup/ |
 
-## Listed, but cannot be connected yet (1)
+## Listed, but cannot be connected yet (39)
 
 These only sign in with the browser. The Apps tab shows them without a
 Connect button (`auth: oauth`). "Own app needed" means the service does not
@@ -98,6 +98,44 @@ let AmericanAI register itself: the owner has to register an app there first.
 | Id | Name | What it needs | Read on |
 |---|---|---|---|
 | `slack` | Slack | Browser sign-in | https://docs.slack.dev/ai/mcp-server/ |
+| `ahrefs` | Ahrefs | Browser sign-in | https://docs.ahrefs.com/en/mcp/docs/introduction |
+| `airtable` | Airtable | Browser sign-in | https://support.airtable.com/docs/using-the-airtable-mcp-server |
+| `amplitude` | Amplitude | Browser sign-in | https://amplitude.com/docs/amplitude-ai/amplitude-mcp |
+| `asana` | Asana | Browser sign-in; own app needed | https://developers.asana.com/docs/using-asanas-mcp-server |
+| `attio` | Attio | Browser sign-in | https://docs.attio.com/mcp/overview |
+| `cal-com` | Cal.com | Browser sign-in | https://cal.com/docs/mcp-server |
+| `calendly` | Calendly | Browser sign-in | https://developer.calendly.com/docs/mcp/calendly-mcp-server |
+| `clickhouse` | ClickHouse Cloud | Browser sign-in | https://clickhouse.com/docs/products/cloud/features/ai-ml/mcp/remote-mcp |
+| `clickup` | ClickUp | Browser sign-in | https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server |
+| `close` | Close | Browser sign-in | https://help.close.com/integrations/close-mcp-server |
+| `customer-io` | Customer.io | Browser sign-in | https://docs.customer.io/ai/mcp/get-started/ |
+| `expo` | Expo | Browser sign-in | https://docs.expo.dev/mcp/ |
+| `gmail` | Gmail | Browser sign-in; own app needed | https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server |
+| `google-calendar` | Google Calendar | Browser sign-in; own app needed | https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server |
+| `google-drive` | Google Drive | Browser sign-in; own app needed | https://developers.google.com/workspace/drive/api/guides/configure-mcp-server |
+| `granola` | Granola | Browser sign-in | https://docs.granola.ai/help-center/sharing/integrations/mcp |
+| `hubspot` | HubSpot | Browser sign-in; own app needed | https://developers.hubspot.com/docs/apps/developer-platform/build-apps/integrate-with-the-remote-hubspot-mcp-server |
+| `jotform` | Jotform | Browser sign-in | https://www.jotform.com/developers/mcp/ |
+| `launchdarkly` | LaunchDarkly | Browser sign-in | https://launchdarkly.com/docs/home/getting-started/mcp-hosted |
+| `lucid` | Lucid | Browser sign-in | https://help.lucid.co/hc/en-us/articles/42578801807508-Integrate-Lucid-with-AI-tools-using-the-Lucid-MCP-server |
+| `mailerlite` | MailerLite | Browser sign-in | https://developers.mailerlite.com/mcp |
+| `make` | Make | Browser sign-in | https://developers.make.com/mcp-server |
+| `mapbox` | Mapbox | Browser sign-in | https://docs.mapbox.com/location-ai/mcp-servers/mcp-server/ |
+| `mercury` | Mercury | Browser sign-in | https://docs.mercury.com/docs/what-is-mercury-mcp |
+| `miro` | Miro | Browser sign-in | https://developers.miro.com/docs/miro-mcp |
+| `mixpanel` | Mixpanel | Browser sign-in | https://docs.mixpanel.com/docs/mcp |
+| `netlify` | Netlify | Browser sign-in | https://docs.netlify.com/build/build-with-ai/agent-setup-guides/agent-setup-overview/ |
+| `plain` | Plain | Browser sign-in | https://plain.com/docs/integrations/mcp-server |
+| `planetscale` | PlanetScale | Browser sign-in | https://planetscale.com/docs/mcp-server |
+| `prisma` | Prisma | Browser sign-in | https://www.prisma.io/docs/ai/tools/mcp-server |
+| `railway` | Railway | Browser sign-in | https://docs.railway.com/ai/mcp-server |
+| `readwise` | Readwise | Browser sign-in | https://docs.readwise.io/tools/mcp |
+| `square` | Square | Browser sign-in | https://developer.squareup.com/docs/mcp |
+| `todoist` | Todoist | Browser sign-in | https://github.com/Doist/todoist-mcp |
+| `typeform` | Typeform | Browser sign-in | https://www.typeform.com/developers/mcp/ |
+| `webflow` | Webflow | Browser sign-in | https://developers.webflow.com/mcp/reference/getting-started |
+| `wix` | Wix | Browser sign-in | https://dev.wix.com/docs/sdk/articles/use-the-wix-mcp/about-the-wix-mcp |
+| `wordpress-com` | WordPress.com | Browser sign-in | https://wordpress.com/support/mcp/mcp-server/ |
 
 ## Left out, and why
 

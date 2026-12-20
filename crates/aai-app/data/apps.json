@@ -2767,6 +2767,1499 @@
       ],
       "price_note": "AmericanAI does not charge for it. What Datadog costs is set by your Datadog plan.",
       "subscription_note": null
+    },
+    {
+      "id": "ahrefs",
+      "name": "Ahrefs",
+      "publisher": "Ahrefs",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search rankings, links and keywords from Ahrefs.",
+      "description": "Ahrefs' official server for search engine figures. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://ahrefs.com",
+      "privacy_url": "https://ahrefs.com/legal/privacy-policy",
+      "source_url": "https://docs.ahrefs.com/en/mcp/docs/introduction",
+      "docs_url": "https://docs.ahrefs.com/en/mcp/docs/introduction",
+      "license": "Proprietary hosted service (Ahrefs terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.ahrefs.com/mcp/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Ahrefs",
+          "help_url": "https://docs.ahrefs.com/en/mcp/docs/introduction",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Look up search rankings, links and keywords", "access": "read" }
+      ],
+      "example_prompts": [
+        "Which pages link to us since last month?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Ahrefs offers it on its paid plans from Lite up, with a monthly limit.",
+      "subscription_note": null
+    },
+    {
+      "id": "airtable",
+      "name": "Airtable",
+      "publisher": "Airtable",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Records and tables in your Airtable bases.",
+      "description": "Airtable's official server. It works with the rights you have in each base. Airtable also accepts a personal access token; its technical page could not be read when this entry was checked, so that way is not offered. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.airtable.com",
+      "privacy_url": "https://www.airtable.com/company/privacy",
+      "source_url": "https://support.airtable.com/docs/using-the-airtable-mcp-server",
+      "docs_url": "https://support.airtable.com/docs/using-the-airtable-mcp-server",
+      "license": "Proprietary hosted service (Airtable terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.airtable.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Airtable",
+          "help_url": "https://support.airtable.com/docs/using-the-airtable-mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read bases, tables and records", "access": "read" },
+        { "group": "Create and change records, pages and automation drafts", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which tasks in the Sprint table are late?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Airtable costs is set by your Airtable plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "amplitude",
+      "name": "Amplitude",
+      "publisher": "Amplitude",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Product analytics: charts, cohorts and experiments.",
+      "description": "Amplitude's official server for its US region. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://amplitude.com",
+      "privacy_url": "https://amplitude.com/privacy",
+      "source_url": "https://amplitude.com/docs/amplitude-ai/amplitude-mcp",
+      "docs_url": "https://amplitude.com/docs/amplitude-ai/amplitude-mcp",
+      "license": "Proprietary hosted service (Amplitude terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.amplitude.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Amplitude",
+          "help_url": "https://amplitude.com/docs/amplitude-ai/amplitude-mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Query analytics and read charts, dashboards and cohorts", "access": "read" },
+        { "group": "Create and change charts, dashboards and experiments", "access": "write" },
+        { "group": "Delete events and properties", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Where do people leave our sign-up?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Amplitude costs is set by your Amplitude plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "asana",
+      "name": "Asana",
+      "publisher": "Asana",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Tasks, projects and portfolios in Asana.",
+      "description": "Asana's official server. It signs you in with the browser and first needs an app you register with Asana. AmericanAI cannot do that for it yet.",
+      "website": "https://asana.com",
+      "privacy_url": "https://asana.com/terms/privacy-statement",
+      "source_url": "https://developers.asana.com/docs/using-asanas-mcp-server",
+      "docs_url": "https://developers.asana.com/docs/using-asanas-mcp-server",
+      "license": "Proprietary hosted service (Asana terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.asana.com/v2/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Asana",
+          "help_url": "https://developers.asana.com/docs/using-asanas-mcp-server",
+          "hint": "Needs an app registered with Asana."
+        }
+      ],
+      "capabilities": [
+        { "group": "Find tasks, projects and portfolios", "access": "read" },
+        { "group": "Create and assign tasks and projects", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which of my tasks are due this week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Asana costs is set by your Asana plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "attio",
+      "name": "Attio",
+      "publisher": "Attio",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Contacts, companies and deals in the Attio CRM.",
+      "description": "Attio's official server, with the rights of your Attio user. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://attio.com",
+      "privacy_url": "https://attio.com/legal/privacy",
+      "source_url": "https://docs.attio.com/mcp/overview",
+      "docs_url": "https://docs.attio.com/mcp/overview",
+      "license": "Proprietary hosted service (Attio terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.attio.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Attio",
+          "help_url": "https://docs.attio.com/mcp/overview",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search records, lists, notes, e-mails and tasks", "access": "read" },
+        { "group": "Create and change records, lists and tasks", "access": "write" }
+      ],
+      "example_prompts": [
+        "Show the deals nobody has touched for two weeks."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Attio costs is set by your Attio plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "cal-com",
+      "name": "Cal.com",
+      "publisher": "Cal.com",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Your Cal.com calendar, bookings and event types.",
+      "description": "Cal.com's official server. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://cal.com",
+      "privacy_url": "https://cal.com/privacy",
+      "source_url": "https://cal.com/docs/mcp-server",
+      "docs_url": "https://cal.com/docs/mcp-server",
+      "license": "Proprietary hosted service (Cal.com terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.cal.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Cal.com",
+          "help_url": "https://cal.com/docs/mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read bookings, event types and people you met", "access": "read" },
+        { "group": "Create and change bookings and invitations", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which calls are booked for tomorrow?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Cal.com costs is set by your Cal.com plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "calendly",
+      "name": "Calendly",
+      "publisher": "Calendly",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Event types, open times and bookings in Calendly.",
+      "description": "Calendly's official server. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://calendly.com",
+      "privacy_url": "https://calendly.com/legal/privacy-notice",
+      "source_url": "https://developer.calendly.com/docs/mcp/calendly-mcp-server",
+      "docs_url": "https://developer.calendly.com/docs/mcp/calendly-mcp-server",
+      "license": "Proprietary hosted service (Calendly terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.calendly.com",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Calendly",
+          "help_url": "https://developer.calendly.com/docs/mcp/calendly-mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "List event types and open times", "access": "read" },
+        { "group": "Change your availability", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which 30-minute slots are open next week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Calendly costs is set by your Calendly plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "clickhouse",
+      "name": "ClickHouse Cloud",
+      "publisher": "ClickHouse",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Read-only questions to your ClickHouse Cloud databases.",
+      "description": "ClickHouse's official server. Its query tool only allows SELECT, so it cannot change data. It must first be turned on for each service. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://clickhouse.com",
+      "privacy_url": "https://clickhouse.com/legal/privacy-policy",
+      "source_url": "https://clickhouse.com/docs/products/cloud/features/ai-ml/mcp/remote-mcp",
+      "docs_url": "https://clickhouse.com/docs/products/cloud/features/ai-ml/mcp/remote-mcp",
+      "license": "Proprietary hosted service (ClickHouse terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.clickhouse.cloud/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to ClickHouse Cloud",
+          "help_url": "https://clickhouse.com/docs/products/cloud/features/ai-ml/mcp/remote-mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "List databases and tables", "access": "read" },
+        { "group": "Run SELECT queries", "access": "read" }
+      ],
+      "example_prompts": [
+        "How many events came in per hour yesterday?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What ClickHouse Cloud costs is set by your ClickHouse Cloud plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "clickup",
+      "name": "ClickUp",
+      "publisher": "ClickUp",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Tasks, lists, comments and docs in ClickUp.",
+      "description": "ClickUp's official server. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://clickup.com",
+      "privacy_url": "https://clickup.com/terms/privacy",
+      "source_url": "https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server",
+      "docs_url": "https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server",
+      "license": "Proprietary hosted service (ClickUp terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.clickup.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to ClickUp",
+          "help_url": "https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search tasks, docs and comments", "access": "read" },
+        { "group": "Create and change tasks", "access": "write" }
+      ],
+      "example_prompts": [
+        "What did the team finish this week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. ClickUp says it is on all its plans; the daily number of calls depends on the plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "close",
+      "name": "Close",
+      "publisher": "Close",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Leads, deals and tasks in the Close sales CRM.",
+      "description": "Close's official server. You choose reading, safe changes or deleting when you sign in. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.close.com",
+      "privacy_url": "https://close.com/privacy",
+      "source_url": "https://help.close.com/integrations/close-mcp-server",
+      "docs_url": "https://help.close.com/integrations/close-mcp-server",
+      "license": "Proprietary hosted service (Close terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.close.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Close",
+          "help_url": "https://help.close.com/integrations/close-mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read sales data", "access": "read" },
+        { "group": "Create and change sales data", "access": "write" },
+        { "group": "Delete sales data", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which leads have had no call this month?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Close costs is set by your Close plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "customer-io",
+      "name": "Customer.io",
+      "publisher": "Customer.io",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Campaigns, messages and people in Customer.io.",
+      "description": "Customer.io's official server. Reading, changing and deleting are separate tools. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://customer.io",
+      "privacy_url": "https://customer.io/legal/privacy-policy",
+      "source_url": "https://docs.customer.io/ai/mcp/get-started/",
+      "docs_url": "https://docs.customer.io/ai/mcp/get-started/",
+      "license": "Proprietary hosted service (Customer.io terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.customer.io/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Customer.io",
+          "help_url": "https://docs.customer.io/ai/mcp/get-started/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read campaigns, people and figures", "access": "read" },
+        { "group": "Create and change them", "access": "write" },
+        { "group": "Delete them", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which campaign had the most unsubscribes?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Customer.io costs is set by your Customer.io plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "expo",
+      "name": "Expo",
+      "publisher": "Expo",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Builds, workflows and documentation for Expo mobile apps.",
+      "description": "Expo's official server for mobile app developers. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://expo.dev",
+      "privacy_url": "https://expo.dev/privacy",
+      "source_url": "https://docs.expo.dev/mcp/",
+      "docs_url": "https://docs.expo.dev/mcp/",
+      "license": "Proprietary hosted service (Expo terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.expo.dev/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Expo",
+          "help_url": "https://docs.expo.dev/mcp/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read Expo documentation, builds and crash reports", "access": "read" },
+        { "group": "Start and cancel builds and workflows", "access": "write" }
+      ],
+      "example_prompts": [
+        "Why did my last iOS build fail?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Expo costs is set by your Expo plan; some tools need a paid one.",
+      "subscription_note": null
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "publisher": "Google",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search, read and send mail in Gmail.",
+      "description": "Google's official server for Gmail. It can read all the mail you allow, and mail is untrusted content. It signs you in with the browser and first needs an app you register with Google. AmericanAI cannot do that for it yet.",
+      "website": "https://mail.google.com",
+      "privacy_url": "https://policies.google.com/privacy",
+      "source_url": "https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server",
+      "docs_url": "https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server",
+      "license": "Proprietary hosted service (Google terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://gmailmcp.googleapis.com/mcp/v1",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Gmail",
+          "help_url": "https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server",
+          "hint": "Needs an app registered with Google."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search and read mail, drafts and labels", "access": "read" },
+        { "group": "Send, answer and forward mail", "access": "write" },
+        { "group": "Delete mail data", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which customer mails are still unanswered?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Google sets the limits and prices of its services.",
+      "subscription_note": null
+    },
+    {
+      "id": "google-calendar",
+      "name": "Google Calendar",
+      "publisher": "Google",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Events and free times in Google Calendar.",
+      "description": "Google's official server for Calendar. It signs you in with the browser and first needs an app you register with Google. AmericanAI cannot do that for it yet.",
+      "website": "https://calendar.google.com",
+      "privacy_url": "https://policies.google.com/privacy",
+      "source_url": "https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server",
+      "docs_url": "https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server",
+      "license": "Proprietary hosted service (Google terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://calendarmcp.googleapis.com/mcp/v1",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Google Calendar",
+          "help_url": "https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server",
+          "hint": "Needs an app registered with Google."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read calendars, events and free times", "access": "read" },
+        { "group": "Create and change events", "access": "write" },
+        { "group": "Delete events", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "When are Ana and I both free on Thursday?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Google sets the limits and prices of its services.",
+      "subscription_note": null
+    },
+    {
+      "id": "google-drive",
+      "name": "Google Drive",
+      "publisher": "Google",
+      "provenance": "official",
+      "category": "documents",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Find, read and create files in Google Drive.",
+      "description": "Google's official server for Drive. It signs you in with the browser and first needs an app you register with Google. AmericanAI cannot do that for it yet.",
+      "website": "https://drive.google.com",
+      "privacy_url": "https://policies.google.com/privacy",
+      "source_url": "https://developers.google.com/workspace/drive/api/guides/configure-mcp-server",
+      "docs_url": "https://developers.google.com/workspace/drive/api/guides/configure-mcp-server",
+      "license": "Proprietary hosted service (Google terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://drivemcp.googleapis.com/mcp/v1",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Google Drive",
+          "help_url": "https://developers.google.com/workspace/drive/api/guides/configure-mcp-server",
+          "hint": "Needs an app registered with Google."
+        }
+      ],
+      "capabilities": [
+        { "group": "Search and read files", "access": "read" },
+        { "group": "Create, copy, change and share files", "access": "write" },
+        { "group": "Put files in the bin", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Find the latest version of our price list."
+      ],
+      "price_note": "AmericanAI does not charge for it. Google sets the limits and prices of its services.",
+      "subscription_note": null
+    },
+    {
+      "id": "granola",
+      "name": "Granola",
+      "publisher": "Granola",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Your meeting notes and transcripts in Granola.",
+      "description": "Granola's official server. Notes can hold private things about other people. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.granola.ai",
+      "privacy_url": "https://docs.granola.ai/help-center/policies/privacy-policy",
+      "source_url": "https://docs.granola.ai/help-center/sharing/integrations/mcp",
+      "docs_url": "https://docs.granola.ai/help-center/sharing/integrations/mcp",
+      "license": "Proprietary hosted service (Granola terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.granola.ai/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Granola",
+          "help_url": "https://docs.granola.ai/help-center/sharing/integrations/mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search meetings, notes and transcripts", "access": "read" },
+        { "group": "Edit notes and folders on paid plans", "access": "write" }
+      ],
+      "example_prompts": [
+        "What did we promise Acme last week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Granola costs is set by your Granola plan; transcripts and editing need a paid one.",
+      "subscription_note": null
+    },
+    {
+      "id": "hubspot",
+      "name": "HubSpot",
+      "publisher": "HubSpot",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Contacts, companies and deals in HubSpot.",
+      "description": "HubSpot's official server, with the rights of your HubSpot user. It signs you in with the browser and first needs an app you register with HubSpot. AmericanAI cannot do that for it yet.",
+      "website": "https://www.hubspot.com",
+      "privacy_url": "https://legal.hubspot.com/privacy-policy",
+      "source_url": "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/integrate-with-the-remote-hubspot-mcp-server",
+      "docs_url": "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/integrate-with-the-remote-hubspot-mcp-server",
+      "license": "Proprietary hosted service (HubSpot terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.hubspot.com",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to HubSpot",
+          "help_url": "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/integrate-with-the-remote-hubspot-mcp-server",
+          "hint": "Needs an app registered with HubSpot."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read CRM records and marketing figures", "access": "read" },
+        { "group": "Create and change CRM records", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which deals should close this month?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What HubSpot costs is set by your HubSpot plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "jotform",
+      "name": "Jotform",
+      "publisher": "Jotform",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Make Jotform forms and look into the answers.",
+      "description": "Jotform's official server. Answers can contain personal data. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.jotform.com",
+      "privacy_url": "https://www.jotform.com/privacy/",
+      "source_url": "https://www.jotform.com/developers/mcp/",
+      "docs_url": "https://www.jotform.com/developers/mcp/",
+      "license": "Proprietary hosted service (Jotform terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.jotform.com",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Jotform",
+          "help_url": "https://www.jotform.com/developers/mcp/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search forms and read answers", "access": "read" },
+        { "group": "Create forms and edit fields", "access": "write" }
+      ],
+      "example_prompts": [
+        "Sum up the answers to our event form."
+      ],
+      "price_note": "AmericanAI does not charge for it. Jotform says it comes with Jotform, within the limits of your plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "launchdarkly",
+      "name": "LaunchDarkly",
+      "publisher": "LaunchDarkly",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Feature flags and their targeting in LaunchDarkly.",
+      "description": "LaunchDarkly's official server. Switching a flag changes your live app at once. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://launchdarkly.com",
+      "privacy_url": "https://launchdarkly.com/policies/privacy/",
+      "source_url": "https://launchdarkly.com/docs/home/getting-started/mcp-hosted",
+      "docs_url": "https://launchdarkly.com/docs/home/getting-started/mcp-hosted",
+      "license": "Proprietary hosted service (LaunchDarkly terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.launchdarkly.com/mcp/launchdarkly",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to LaunchDarkly",
+          "help_url": "https://launchdarkly.com/docs/home/getting-started/mcp-hosted",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read flags, segments and contexts", "access": "read" },
+        { "group": "Create and change flags", "access": "write" },
+        { "group": "Delete flags", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which flags have been on for everyone for months?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What LaunchDarkly costs is set by your LaunchDarkly plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "lucid",
+      "name": "Lucid",
+      "publisher": "Lucid Software",
+      "provenance": "official",
+      "category": "design",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Search, read and edit Lucid diagrams.",
+      "description": "Lucid's official server for its documents, with your rights in your account. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://lucid.co",
+      "privacy_url": "https://lucid.co/privacy",
+      "source_url": "https://help.lucid.co/hc/en-us/articles/42578801807508-Integrate-Lucid-with-AI-tools-using-the-Lucid-MCP-server",
+      "docs_url": "https://help.lucid.co/hc/en-us/articles/42578801807508-Integrate-Lucid-with-AI-tools-using-the-Lucid-MCP-server",
+      "license": "Proprietary hosted service (Lucid Software terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.lucid.app/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Lucid",
+          "help_url": "https://help.lucid.co/hc/en-us/articles/42578801807508-Integrate-Lucid-with-AI-tools-using-the-Lucid-MCP-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search and read documents", "access": "read" },
+        { "group": "Create and edit diagrams", "access": "write" }
+      ],
+      "example_prompts": [
+        "Draw our order process as a flow chart."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Lucid costs is set by your Lucid plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "mailerlite",
+      "name": "MailerLite",
+      "publisher": "MailerLite",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Subscribers, campaigns and automations in MailerLite.",
+      "description": "MailerLite's official server. It can reach real subscribers, so keep sending behind your approval. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.mailerlite.com",
+      "privacy_url": "https://www.mailerlite.com/legal/privacy-policy",
+      "source_url": "https://developers.mailerlite.com/mcp",
+      "docs_url": "https://developers.mailerlite.com/mcp",
+      "license": "Proprietary hosted service (MailerLite terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.mailerlite.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to MailerLite",
+          "help_url": "https://developers.mailerlite.com/mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read subscribers, campaigns and automations", "access": "read" },
+        { "group": "Create and change them", "access": "write" },
+        { "group": "Delete segments and other items", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which newsletter was opened most this year?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What MailerLite costs is set by your MailerLite plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "make",
+      "name": "Make",
+      "publisher": "Make",
+      "provenance": "official",
+      "category": "automation",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Run and manage your Make scenarios.",
+      "description": "Make's official server. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.make.com",
+      "privacy_url": null,
+      "source_url": "https://developers.make.com/mcp-server",
+      "docs_url": "https://developers.make.com/mcp-server",
+      "license": "Proprietary hosted service (Make terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.make.com/v2",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Make",
+          "help_url": "https://developers.make.com/mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read scenarios and their results", "access": "read" },
+        { "group": "Run scenarios", "access": "write" },
+        { "group": "Manage the account, on paid plans", "access": "write" }
+      ],
+      "example_prompts": [
+        "Run the weekly report scenario."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Make costs is set by your Make plan; managing scenarios needs a paid one.",
+      "subscription_note": null
+    },
+    {
+      "id": "mapbox",
+      "name": "Mapbox",
+      "publisher": "Mapbox",
+      "provenance": "official",
+      "category": "other",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Directions, place search and maps from Mapbox.",
+      "description": "Mapbox's official server. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.mapbox.com",
+      "privacy_url": "https://www.mapbox.com/legal/privacy",
+      "source_url": "https://docs.mapbox.com/location-ai/mcp-servers/mcp-server/",
+      "docs_url": "https://docs.mapbox.com/location-ai/mcp-servers/mcp-server/",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.mapbox.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Mapbox",
+          "help_url": "https://docs.mapbox.com/location-ai/mcp-servers/mcp-server/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Find places and work out routes", "access": "read" }
+      ],
+      "example_prompts": [
+        "How long is the drive from our office to the airport at 8:00?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Mapbox counts use on your Mapbox account and sets the prices.",
+      "subscription_note": null
+    },
+    {
+      "id": "mercury",
+      "name": "Mercury",
+      "publisher": "Mercury",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Balances and transactions in a Mercury business account.",
+      "description": "Mercury's official server. It can ask for payments, but Mercury says payments, transfers and new recipients still need approval inside Mercury. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://mercury.com",
+      "privacy_url": "https://mercury.com/legal/privacy",
+      "source_url": "https://docs.mercury.com/docs/what-is-mercury-mcp",
+      "docs_url": "https://docs.mercury.com/docs/what-is-mercury-mcp",
+      "license": "Proprietary hosted service (Mercury terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.mercury.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Mercury",
+          "help_url": "https://docs.mercury.com/docs/what-is-mercury-mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read transactions and account data", "access": "read" },
+        { "group": "Change categories, notes and budgets", "access": "write" },
+        { "group": "Request payments and transfers", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "What did we spend on software last month?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Mercury costs is set by your Mercury plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "miro",
+      "name": "Miro",
+      "publisher": "Miro",
+      "provenance": "official",
+      "category": "design",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Read, sum up and build Miro boards.",
+      "description": "Miro's official server, with your rights on each board. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://miro.com",
+      "privacy_url": "https://miro.com/legal/privacy-policy/",
+      "source_url": "https://developers.miro.com/docs/miro-mcp",
+      "docs_url": "https://developers.miro.com/docs/miro-mcp",
+      "license": "Proprietary hosted service (Miro terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.miro.com/",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Miro",
+          "help_url": "https://developers.miro.com/docs/miro-mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search and sum up boards and comments", "access": "read" },
+        { "group": "Build boards and diagrams", "access": "write" }
+      ],
+      "example_prompts": [
+        "Sum up the open questions on the Q3 board."
+      ],
+      "price_note": "AmericanAI does not charge for it. Miro says it works on all its plans.",
+      "subscription_note": null
+    },
+    {
+      "id": "mixpanel",
+      "name": "Mixpanel",
+      "publisher": "Mixpanel",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Product analytics: reports, cohorts and experiments.",
+      "description": "Mixpanel's official server for its US region. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://mixpanel.com",
+      "privacy_url": "https://mixpanel.com/legal/privacy-policy/",
+      "source_url": "https://docs.mixpanel.com/docs/mcp",
+      "docs_url": "https://docs.mixpanel.com/docs/mcp",
+      "license": "Proprietary hosted service (Mixpanel terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.mixpanel.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Mixpanel",
+          "help_url": "https://docs.mixpanel.com/docs/mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Run reports and read events", "access": "read" },
+        { "group": "Create and change dashboards, cohorts and experiments", "access": "write" },
+        { "group": "Delete dashboards", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "How many people came back after a week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Mixpanel costs is set by your Mixpanel plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "netlify",
+      "name": "Netlify",
+      "publisher": "Netlify",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Build and publish websites on Netlify.",
+      "description": "Netlify's official server. A production deploy changes your live site. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.netlify.com",
+      "privacy_url": "https://www.netlify.com/privacy/",
+      "source_url": "https://docs.netlify.com/build/build-with-ai/agent-setup-guides/agent-setup-overview/",
+      "docs_url": "https://docs.netlify.com/build/build-with-ai/agent-setup-guides/agent-setup-overview/",
+      "license": "Proprietary hosted service (Netlify terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.netlify.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Netlify",
+          "help_url": "https://docs.netlify.com/build/build-with-ai/agent-setup-guides/agent-setup-overview/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read your projects", "access": "read" },
+        { "group": "Make draft and production deploys", "access": "write" }
+      ],
+      "example_prompts": [
+        "Make a draft deploy of the new landing page."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Netlify costs is set by your Netlify plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "plain",
+      "name": "Plain",
+      "publisher": "Plain",
+      "provenance": "official",
+      "category": "communication",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Customer support threads in Plain.",
+      "description": "Plain's official server, with the rights of your Plain user. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://plain.com",
+      "privacy_url": "https://plain.com/legal/privacy-policy",
+      "source_url": "https://plain.com/docs/integrations/mcp-server",
+      "docs_url": "https://plain.com/docs/integrations/mcp-server",
+      "license": "Proprietary hosted service (Plain terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.plain.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Plain",
+          "help_url": "https://plain.com/docs/integrations/mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read support threads", "access": "read" },
+        { "group": "Change workflows and invite colleagues", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which support threads have waited longest?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Plain costs is set by your Plain plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "planetscale",
+      "name": "PlanetScale",
+      "publisher": "PlanetScale",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Databases, branches and slow queries in PlanetScale.",
+      "description": "PlanetScale's official server. You choose no, read-only or full access for each database when you sign in. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://planetscale.com",
+      "privacy_url": "https://planetscale.com/legal/privacy",
+      "source_url": "https://planetscale.com/docs/mcp-server",
+      "docs_url": "https://planetscale.com/docs/mcp-server",
+      "license": "Proprietary hosted service (PlanetScale terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.pscale.dev/mcp/planetscale",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to PlanetScale",
+          "help_url": "https://planetscale.com/docs/mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read databases, branches, schemas and query figures", "access": "read" },
+        { "group": "Run SQL that changes data, with full access", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Which queries got slower this week?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What PlanetScale costs is set by your PlanetScale plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "prisma",
+      "name": "Prisma",
+      "publisher": "Prisma",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Prisma Postgres databases, apps and storage.",
+      "description": "Prisma's official server. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.prisma.io",
+      "privacy_url": "https://www.prisma.io/legal/privacy",
+      "source_url": "https://www.prisma.io/docs/ai/tools/mcp-server",
+      "docs_url": "https://www.prisma.io/docs/ai/tools/mcp-server",
+      "license": "Proprietary hosted service (Prisma terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.prisma.io/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Prisma",
+          "help_url": "https://www.prisma.io/docs/ai/tools/mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "List databases, apps and builds", "access": "read" },
+        { "group": "Search Prisma documentation", "access": "read" },
+        { "group": "Run SQL and restore backups", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "List my databases and their last backup."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Prisma costs is set by your Prisma plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "railway",
+      "name": "Railway",
+      "publisher": "Railway",
+      "provenance": "official",
+      "category": "coding",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Deploy and watch services on Railway.",
+      "description": "Railway's official server. Some of its actions deploy or delete. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://railway.com",
+      "privacy_url": "https://railway.com/legal/privacy",
+      "source_url": "https://docs.railway.com/ai/mcp-server",
+      "docs_url": "https://docs.railway.com/ai/mcp-server",
+      "license": "Proprietary hosted service (Railway terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.railway.com",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Railway",
+          "help_url": "https://docs.railway.com/ai/mcp-server",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read projects, services and figures", "access": "read" },
+        { "group": "Create and change services", "access": "write" },
+        { "group": "Deploy staged changes and delete items", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "Why did the worker service restart?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Railway costs is set by your Railway plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "readwise",
+      "name": "Readwise",
+      "publisher": "Readwise",
+      "provenance": "official",
+      "category": "research",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Your book highlights, notes and saved articles.",
+      "description": "Readwise's official server for Readwise and Reader. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://readwise.io",
+      "privacy_url": "https://readwise.io/privacy-policy",
+      "source_url": "https://docs.readwise.io/tools/mcp",
+      "docs_url": "https://docs.readwise.io/tools/mcp",
+      "license": "Proprietary hosted service (Readwise terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp2.readwise.io/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Readwise",
+          "help_url": "https://docs.readwise.io/tools/mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search highlights, notes and documents", "access": "read" },
+        { "group": "Tag and move saved documents", "access": "write" }
+      ],
+      "example_prompts": [
+        "What have I highlighted about habits?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Readwise costs is set by your Readwise plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "square",
+      "name": "Square",
+      "publisher": "Square",
+      "provenance": "official",
+      "category": "data",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Orders, items, customers and payments in Square.",
+      "description": "Square's official server, which Square still calls a beta. It reaches the whole Square API, money included, so choose narrow rights when you sign in. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://squareup.com",
+      "privacy_url": "https://squareup.com/us/en/legal/general/privacy",
+      "source_url": "https://developer.squareup.com/docs/mcp",
+      "docs_url": "https://developer.squareup.com/docs/mcp",
+      "license": "Proprietary hosted service (Square terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.squareup.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Square",
+          "help_url": "https://developer.squareup.com/docs/mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read orders, items and customers", "access": "read" },
+        { "group": "Change anything you allow, including payments", "access": "destructive" }
+      ],
+      "example_prompts": [
+        "What sold best on Saturday?"
+      ],
+      "price_note": "AmericanAI does not charge for it. Square charges its usual fees for payments.",
+      "subscription_note": null
+    },
+    {
+      "id": "todoist",
+      "name": "Todoist",
+      "publisher": "Doist",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Your tasks and projects in Todoist.",
+      "description": "Doist's official server for Todoist. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.todoist.com",
+      "privacy_url": "https://www.todoist.com/privacy",
+      "source_url": "https://github.com/Doist/todoist-mcp",
+      "docs_url": "https://github.com/Doist/todoist-mcp",
+      "license": "MIT",
+      "connect": {
+        "kind": "remote",
+        "url": "https://ai.todoist.net/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Todoist",
+          "help_url": "https://github.com/Doist/todoist-mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Find tasks by date and project", "access": "read" },
+        { "group": "Add and change tasks", "access": "write" }
+      ],
+      "example_prompts": [
+        "What is on my list for today?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Todoist costs is set by your Todoist plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "typeform",
+      "name": "Typeform",
+      "publisher": "Typeform",
+      "provenance": "official",
+      "category": "productivity",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Make Typeform forms and look into the answers.",
+      "description": "Typeform's official server. Answers can contain personal data. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.typeform.com",
+      "privacy_url": "https://www.typeform.com/legal/privacy-policy",
+      "source_url": "https://www.typeform.com/developers/mcp/",
+      "docs_url": "https://www.typeform.com/developers/mcp/",
+      "license": "Proprietary hosted service (Typeform terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://api.typeform.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Typeform",
+          "help_url": "https://www.typeform.com/developers/mcp/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read forms, answers and figures", "access": "read" },
+        { "group": "Create, edit and publish forms and themes", "access": "write" }
+      ],
+      "example_prompts": [
+        "What do people like least in our survey?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Typeform costs is set by your Typeform plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "webflow",
+      "name": "Webflow",
+      "publisher": "Webflow",
+      "provenance": "official",
+      "category": "design",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Work on your Webflow websites.",
+      "description": "Webflow's official server. You choose which sites it may reach when you sign in. Sites hosted in Webflow's EU region use another address. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://webflow.com",
+      "privacy_url": "https://webflow.com/legal/privacy",
+      "source_url": "https://developers.webflow.com/mcp/reference/getting-started",
+      "docs_url": "https://developers.webflow.com/mcp/reference/getting-started",
+      "license": "Proprietary hosted service (Webflow terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.webflow.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Webflow",
+          "help_url": "https://developers.webflow.com/mcp/reference/getting-started",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read your sites", "access": "read" },
+        { "group": "Change your sites", "access": "write" }
+      ],
+      "example_prompts": [
+        "Which pages have no description for search engines?"
+      ],
+      "price_note": "AmericanAI does not charge for it. What Webflow costs is set by your Webflow plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "wix",
+      "name": "Wix",
+      "publisher": "Wix",
+      "provenance": "official",
+      "category": "design",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Build and manage Wix websites.",
+      "description": "Wix's official server. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://www.wix.com",
+      "privacy_url": "https://www.wix.com/about/privacy",
+      "source_url": "https://dev.wix.com/docs/sdk/articles/use-the-wix-mcp/about-the-wix-mcp",
+      "docs_url": "https://dev.wix.com/docs/sdk/articles/use-the-wix-mcp/about-the-wix-mcp",
+      "license": "Proprietary hosted service (Wix terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://mcp.wix.com/mcp",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to Wix",
+          "help_url": "https://dev.wix.com/docs/sdk/articles/use-the-wix-mcp/about-the-wix-mcp",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Search Wix documentation", "access": "read" },
+        { "group": "Create, change and publish sites", "access": "write" }
+      ],
+      "example_prompts": [
+        "Make a first version of a site for our bakery."
+      ],
+      "price_note": "AmericanAI does not charge for it. What Wix costs is set by your Wix plan.",
+      "subscription_note": null
+    },
+    {
+      "id": "wordpress-com",
+      "name": "WordPress.com",
+      "publisher": "Automattic",
+      "provenance": "official",
+      "category": "documents",
+      "featured": false,
+      "version": "hosted",
+      "summary": "Posts, pages and settings on WordPress.com sites.",
+      "description": "WordPress.com's official server. It also reaches your own WordPress site if that is connected through Jetpack. Which tools work depends on the site's plan and your role. It signs you in with the browser, which AmericanAI cannot do for it yet.",
+      "website": "https://wordpress.com",
+      "privacy_url": "https://automattic.com/privacy/",
+      "source_url": "https://wordpress.com/support/mcp/mcp-server/",
+      "docs_url": "https://wordpress.com/support/mcp/mcp-server/",
+      "license": "Proprietary hosted service (Automattic terms)",
+      "connect": {
+        "kind": "remote",
+        "url": "https://public-api.wordpress.com/wpcom/v2/mcp/v1",
+        "auth": { "kind": "oauth" }
+      },
+      "needs": [
+        {
+          "id": "oauth",
+          "kind": "oauth",
+          "label": "Sign in to WordPress.com",
+          "help_url": "https://wordpress.com/support/mcp/mcp-server/",
+          "hint": null
+        }
+      ],
+      "capabilities": [
+        { "group": "Read sites and their content", "access": "read" },
+        { "group": "Change sites and their content, after your yes", "access": "write" }
+      ],
+      "example_prompts": [
+        "Draft a blog post from these notes."
+      ],
+      "price_note": "AmericanAI does not charge for it. What WordPress.com costs is set by your WordPress.com plan.",
+      "subscription_note": null
     }
   ]
 }
