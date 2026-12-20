@@ -13,11 +13,11 @@ use crate::AppCore;
 use aai_core::{CoreError, CoreResult, EventKind};
 use aai_security::{Action, Actor, Resource};
 use aai_storage::Db;
+use aai_storage::sqlx::{self, Row};
 use aai_tools::{ApprovalId, DestructiveKind, parse_patterns};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::Row;
 
 /// The settings key the extra patterns are stored under.
 const KEY: &str = "destructive_guard";
