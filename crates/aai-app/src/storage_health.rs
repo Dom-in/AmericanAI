@@ -230,7 +230,7 @@ impl AppCore {
         actor: &Actor,
         settings: RetentionSettings,
     ) -> CoreResult<RetentionSettings> {
-        require_person(actor, "change a retention rule")?;
+        self.require_storage_change(actor).await?;
         settings.validate()?;
         let before = self.storage_retention().await?;
         if before == settings {
@@ -256,7 +256,7 @@ impl AppCore {
         actor: &Actor,
         kind: RetentionKind,
     ) -> CoreResult<RetentionCount> {
-        require_person(actor, "delete old run records")?;
+        self.require_storage_change(actor).await?;
         let Some(days) = self.storage_retention().await?.days(kind) else {
             return Err(CoreError::Invalid(
                 "this rule keeps everything; choose an age first".into(),
@@ -280,9 +280,12 @@ impl AppCore {
     }
 
     /// Compact the database (`VACUUM`) after the owner approved it, only
-    /// while nothing is working; otherwise refused with the reason.
+    /// while nothing is working; otherwise refused with the reason. Work and
+    /// chat replies started meanwhile wait until it ends.
     pub async fn storage_compact(&self, actor: &Actor) -> CoreResult<CompactOutcome> {
-        require_person(actor, "compact the database")?;
+        self.require_storage_change(actor).await?;
+        // Taken before looking, so nothing starts between the look and the end.
+        let _no_starts = self.work.starts.write().await;
         let blockers = self.storage_compact_blockers();
         if !blockers.is_empty() {
             return Err(CoreError::Conflict(format!(
@@ -314,6 +317,15 @@ impl AppCore {
         })
     }
 
+    /// Asked before anything else is looked at: only a signed-in person who
+    /// may change settings. Refusals are on the audit trail.
+    async fn require_storage_change(&self, actor: &Actor) -> CoreResult<()> {
+        Ok(self
+            .security
+            .require(actor, Action::SettingsChange, &Resource::App)
+            .await?)
+    }
+
     /// Measure in the background now and then, so growth can be shown.
     /// Only for instances with a data folder on disk.
     pub(crate) fn spawn_storage_sampler(&self) {
@@ -333,19 +345,22 @@ impl AppCore {
     }
 }
 
-fn require_person(actor: &Actor, what: &str) -> CoreResult<()> {
-    if actor.is_human() {
-        Ok(())
-    } else {
-        Err(CoreError::PermissionDenied(format!(
-            "only a signed-in person can {what}"
-        )))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn work_started_during_a_compaction_waits_for_it() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        let compacting = core.work.starts.clone().write_owned().await;
+        let start = core.start_task_work(aai_core::id::TaskId::new());
+        tokio::pin!(start);
+        let early = tokio::time::timeout(std::time::Duration::from_millis(100), &mut start).await;
+        assert!(early.is_err(), "the start did not wait: {early:?}");
+        drop(compacting);
+        // It goes on afterwards (and finds that there is no such task).
+        assert!(matches!(start.await, Err(CoreError::NotFound { .. })));
+    }
 
     #[test]
     fn only_the_offered_ages_are_accepted() {
