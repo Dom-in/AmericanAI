@@ -127,7 +127,11 @@ async fn list_price_total(
 /// documents such a figure, so no other CLI's number is taken for one.
 fn own_estimate(report: &ExternalRunReport, provider: Option<ProviderKind>) -> Option<f64> {
     match provider {
-        Some(ProviderKind::Anthropic) => report.usage.as_ref()?.cost_usd,
+        Some(ProviderKind::Anthropic) => report
+            .usage
+            .as_ref()?
+            .cost_usd
+            .and_then(aai_extagent::sane_estimate),
         _ => None,
     }
 }
@@ -186,7 +190,9 @@ impl RunTraceStore {
         .execute(&mut *tx)
         .await
         .map_err(storage)?;
-        for m in &u.models {
+        // Names that are the same after cutting share one row, so a clash
+        // never costs the launch its whole usage row.
+        for m in &aai_extagent::merge_models(u.models) {
             sqlx::query(
                 "INSERT INTO ext_run_model_usage (usage_id, model_id, input_tokens, output_tokens,
                  cache_read_tokens, cache_write_tokens) VALUES (?,?,?,?,?,?)",
@@ -475,5 +481,53 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(spent, 0);
+    }
+
+    #[tokio::test]
+    async fn names_that_clash_after_cutting_share_one_row_and_absurd_figures_are_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::AppCore::open_in_memory_at(&dir.path().join("ws"))
+            .await
+            .unwrap();
+        let now = Utc::now();
+        let run = aai_runtime::Run {
+            id: RunId::new(),
+            employee_id: aai_core::id::EmployeeId::new(),
+            company_id: None,
+            task_id: None,
+            status: aai_runtime::AgentStatus::Completed,
+            objective: "x".into(),
+            state: aai_runtime::RunState::default(),
+            created_at: now,
+            updated_at: now,
+            finished_at: None,
+        };
+        aai_runtime::RunStore::new(&core.db)
+            .insert(&run)
+            .await
+            .unwrap();
+        let store = RunTraceStore::new(core.db.clone());
+        let long = "m".repeat(aai_extagent::MAX_MODEL_NAME);
+        // Not cut by the parser here: the store must still not lose the row.
+        let clash = vec![
+            tokens(&format!("{long}x"), None),
+            tokens(&format!("{long}y"), None),
+        ];
+        let claude = Some(ProviderKind::Anthropic);
+        store
+            .record_cli(run.id, &report(Some(1e308), clash), claude)
+            .await
+            .unwrap();
+        let trace = store
+            .trace(run.id, core.gateway.usage(), &[], &core.catalog)
+            .await
+            .unwrap();
+        let [launch] = trace.cli_launches.as_slice() else {
+            panic!("one launch: {:?}", trace.cli_launches.len());
+        };
+        assert_eq!(launch.cli_estimate_usd, None);
+        assert_eq!(launch.models.len(), 1);
+        assert_eq!(launch.models[0].model, long);
+        assert_eq!(launch.models[0].input_tokens, Some(2_000_000));
     }
 }

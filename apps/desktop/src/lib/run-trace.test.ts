@@ -115,4 +115,8 @@ describe("cliTotals", () => {
     expect(cliTotals([launch(null, 1, 0.5), launch(null, 1, 0.25)])).toMatchObject({ apiListPrice: null, ownEstimate: 0.75 });
     expect(cliTotals([launch(null, 1, 0.5), launch(null, 1)]).ownEstimate).toBeNull();
   });
+  it("shows nothing rather than Infinity when huge figures add up", () => {
+    const huge = Number.MAX_VALUE;
+    expect(cliTotals([launch(huge, 1, huge), launch(huge, 1, huge)])).toMatchObject({ apiListPrice: null, ownEstimate: null });
+  });
 });
