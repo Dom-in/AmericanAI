@@ -196,6 +196,18 @@ export interface HireOrg {
 }
 
 /** One model offered for a hire, with the backend's verdict (aai-staffing eligibility). */
+/** `aai_app::jobs::ToolsTested`. */
+export interface ToolsTested {
+  passed: boolean;
+  at: string;
+}
+
+/** `aai_app::jobs::ToolCheckRun`. */
+export type ToolCheckRun =
+  | { status: "checked"; tested: ToolsTested }
+  /** Nothing was learned about the model. `why` is an `AiSkip`. */
+  | { status: "not_checked"; why: string; detail: string | null; request_sent: boolean };
+
 export interface EligibleModel {
   provider: string;
   model_id: string;
@@ -210,6 +222,10 @@ export interface EligibleModel {
   eligible: boolean;
   /** Not eligible only because nobody has rated it yet: the person hiring may choose it, told so (`accept_unrated`). */
   unrated_choice: boolean;
+  /** Nobody knows whether it can use tools, or the last check failed, and only that (and perhaps a missing rating) is against it: the person may have it checked (`HireApi.checkTools`). */
+  can_check_tools: boolean;
+  /** The last such check, when that is what counts. Apart from what the provider reports. */
+  tools_tested: ToolsTested | null;
   /** Plain-language reason when not eligible. */
   reason: string | null;
 }
@@ -284,6 +300,8 @@ export interface HireApi {
   updateProfile(id: string, version: number, spec: JobSpec): Promise<JobProfile>;
   deleteProfile(id: string, version: number): Promise<void>;
   listEligibleModels(profileId: string, companyId: string, departmentId: string | null): Promise<EligibleModel[]>;
+  /** One small real request to this model, so only ever on the person's click; may cost a little. */
+  checkTools(companyId: string, model: ModelRef): Promise<ToolCheckRun>;
   hire(request: HireRequest): Promise<HireOutcome>;
   listHireProposals(companyId: string): Promise<SuggestedHire[]>;
   /** Accept runs the hire (with the owner's edits); reject records the decision. */

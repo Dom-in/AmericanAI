@@ -109,6 +109,8 @@ export default {
   modelFitFailed: "Ihre Modelle konnten nicht geprüft werden",
   modelFitNoneConnected: "Sie haben noch keine Modelle verbunden. Verbinden Sie eines unter Modelle.",
   modelFitNone: "Keines Ihrer verbundenen Modelle (insgesamt {total}) passt bisher zu dieser Klasse.",
+  modelFitMayChoose: "Bei keinem Ihrer verbundenen Modelle (insgesamt {total}) ist sicher, dass es zu dieser Klasse passt. Beim Einstellen können Sie trotzdem eines davon wählen:",
+  modelFitCheck: "Ob es Werkzeuge nutzen kann, lässt sich beim Einstellen prüfen.",
   modelFitSome: "{count} von {total} verbundenen Modellen passen:",
   "share.open": "Eigene Mitarbeitende teilen",
   "share.title": "Mitarbeitende als Vorlage teilen",

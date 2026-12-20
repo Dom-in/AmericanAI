@@ -109,6 +109,8 @@ export default {
   modelFitFailed: "Vos modèles n'ont pas pu être vérifiés",
   modelFitNoneConnected: "Vous n'avez encore connecté aucun modèle. Connectez-en un dans Modèles.",
   modelFitNone: "Aucun de vos modèles connectés (total : {total}) ne convient encore à cette classe.",
+  modelFitMayChoose: "Aucun de vos modèles connectés (total : {total}) ne convient à coup sûr à cette classe, mais vous pouvez quand même choisir l'un de ceux-ci à l'embauche :",
+  modelFitCheck: "Son utilisation d'outils peut être vérifiée à l'embauche.",
   modelFitSome: "{count} sur {total} de vos modèles connectés conviennent :",
   "share.open": "Partager un de vos employés",
   "share.title": "Partager un employé comme modèle",

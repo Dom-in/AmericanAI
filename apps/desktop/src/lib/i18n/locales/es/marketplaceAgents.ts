@@ -109,6 +109,8 @@ export default {
   modelFitFailed: "No se pudieron comprobar tus modelos",
   modelFitNoneConnected: "Aún no tienes modelos conectados. Conecta uno en Modelos.",
   modelFitNone: "Ninguno de tus modelos conectados (en total {total}) encaja aún con esta clase.",
+  modelFitMayChoose: "No es seguro que alguno de tus modelos conectados (en total {total}) encaje con esta clase, pero aun así puedes elegir uno de estos al contratar:",
+  modelFitCheck: "Su uso de herramientas se puede comprobar al contratar.",
   modelFitSome: "{count} de tus {total} modelos conectados encajan:",
   "share.open": "Compartir uno de tus empleados",
   "share.title": "Compartir un empleado como plantilla",

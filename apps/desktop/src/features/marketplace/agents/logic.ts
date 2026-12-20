@@ -97,12 +97,16 @@ export function withheldKey(w: WithheldTool): string {
 }
 
 /** What the "your connected models" section says. */
-export type ModelFitSummary = { state: "none_connected" } | { state: "none_fits"; total: number } | { state: "fits"; eligible: EligibleModel[]; total: number };
+export type ModelFitSummary = { state: "none_connected" } | { state: "none_fits"; total: number } | { state: "may_choose"; models: EligibleModel[]; total: number } | { state: "fits"; eligible: EligibleModel[]; total: number };
 
 export function modelFitSummary(models: readonly EligibleModel[]): ModelFitSummary {
   if (models.length === 0) return { state: "none_connected" };
   const eligible = models.filter((m) => m.eligible);
-  if (eligible.length === 0) return { state: "none_fits", total: models.length };
+  if (eligible.length === 0) {
+    // The hire step lets the person take these: not rated yet, or tool use to be checked there.
+    const may = models.filter((m) => m.unrated_choice || m.can_check_tools);
+    return may.length ? { state: "may_choose", models: may, total: models.length } : { state: "none_fits", total: models.length };
+  }
   return { state: "fits", eligible, total: models.length };
 }
 

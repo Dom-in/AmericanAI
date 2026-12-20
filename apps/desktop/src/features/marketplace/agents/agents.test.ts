@@ -136,7 +136,7 @@ describe("Agents tab helpers", () => {
   });
 
   it("says plainly when no model is connected or none fits", () => {
-    const m = (eligible: boolean): EligibleModel => ({ provider: "mock", model_id: "m", account_id: "a", display_name: "Mock", source_label: "Mock, demo", tier: "strong", vision: false, local: false, eligible, unrated_choice: false, reason: eligible ? null : "too weak" });
+    const m = (eligible: boolean): EligibleModel => ({ provider: "mock", model_id: "m", account_id: "a", display_name: "Mock", source_label: "Mock, demo", tier: "strong", vision: false, local: false, eligible, unrated_choice: false, can_check_tools: false, tools_tested: null, reason: eligible ? null : "too weak" });
     expect(modelFitSummary([]).state).toBe("none_connected");
     expect(modelFitSummary([m(false)])).toEqual({ state: "none_fits", total: 1 });
     const fits = modelFitSummary([m(true), m(false)]);
@@ -146,6 +146,13 @@ describe("Agents tab helpers", () => {
     const some = text(createElement(ModelFitList, { models: [m(true), m(false)] }));
     expect(some).toContain("1 of your 2 connected models fit");
     expect(some.toLowerCase()).not.toContain("free");
+    // Not sure to fit, but the hire step lets the person take it.
+    const unrated = { ...m(false), tier: "unrated" as const, unrated_choice: true };
+    const unknownTools = { ...m(false), tier: "unrated" as const, can_check_tools: true };
+    const may = text(createElement(ModelFitList, { models: [unrated, unknownTools, m(false)] }));
+    expect(may).toContain("None of your 3 connected models is sure to fit this class, but you can still choose one of these");
+    expect(may.match(/Its tool use can be checked when you hire/g)).toHaveLength(1);
+    expect(modelFitSummary([m(true), unrated]).state).toBe("fits");
   });
 
   it("links built-in recommended skills to their cards only", () => {
