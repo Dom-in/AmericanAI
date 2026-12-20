@@ -43,7 +43,10 @@ impl RecoveryState {
         if let Some(open) = self.restore.get() {
             return Ok(open);
         }
-        let opened = OfflineRestore::open(&self.data_dir, &aai_app::credential_store())?;
+        let opened = OfflineRestore::open(
+            &self.data_dir,
+            std::sync::Arc::new(aai_app::credential_store()),
+        )?;
         Ok(self.restore.get_or_init(|| opened))
     }
 }
