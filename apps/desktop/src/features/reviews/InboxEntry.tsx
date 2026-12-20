@@ -24,10 +24,11 @@ export function InboxEntry({ item, onStep }: { item: InboxItem; onStep: (from: H
   });
   return (
     <div className="inbox-entry stack">
+      {/* A held call is decided on its exact arguments, so its card leads; the rank explains it. */}
+      {item.approval && <ApprovalCard view={item.approval} fingerprint={item.fingerprint} onStep={onStep} />}
       <InboxRisk item={item} onMarkSeen={() => seen.mutate()} busy={seen.isPending} />
       {seen.error && <ErrorState compact error={seen.error} title={tt("reviewInbox.markSeenFailed")} />}
       <InboxFiles item={item} comments={item.kind === "work_review" ? comments : null} onComments={setComments} />
-      {item.approval && <ApprovalCard view={item.approval} fingerprint={item.fingerprint} onStep={onStep} />}
       {item.review && <ReviewCard view={item.review} fingerprint={item.fingerprint} comments={comments} onSentBack={() => setComments([])} />}
     </div>
   );

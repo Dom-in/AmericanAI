@@ -1,75 +1,183 @@
-import { Inbox } from "lucide-react";
-import { useRef } from "react";
-import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Skeleton } from "@/components/ui";
+import { ClipboardCheck, Inbox, ShieldQuestion } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Segmented, Skeleton, cx } from "@/components/ui";
+import { RiskMark } from "@/components/work";
+import type { InboxItem } from "@/lib/api-review-inbox";
 import { formatRelative, humanize } from "@/lib/format";
 import { useApprovalsDecided, useReviewInbox } from "@/lib/queries";
 import { formatNumber, t as tt, tr } from "@/lib/i18n";
 import { InboxEntry } from "./InboxEntry";
+import { filterInbox, keepSelection, type InboxTab } from "./inbox-logic";
 
 export function ReviewsPage() {
   const inbox = useReviewInbox();
   const decided = useApprovalsDecided();
-  const items = inbox.data?.items ?? [];
-  const cards = useRef<HTMLElement>(null);
+  const items = useMemo(() => inbox.data?.items ?? [], [inbox.data]);
+  const [tab, setTab] = useState<InboxTab>("all");
+  const shown = useMemo(() => (tab === "decided" ? [] : filterInbox(items, tab)), [items, tab]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const lastIndex = useRef(0);
+  const list = useRef<HTMLUListElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
 
-  // J and K step through the approval cards; the card itself handles A and D.
-  // The inbox ranks everything waiting on you by a fixed score computed from the record.
-  const step = (from: HTMLElement, delta: number) => {
-    const all = [...(cards.current?.querySelectorAll<HTMLElement>("[data-approval]") ?? [])];
-    all[all.indexOf(from) + delta]?.focus();
+  // A decision removes the item: keep the same position, so the next one is selected.
+  const current = keepSelection(shown, selected, lastIndex.current);
+  const currentIndex = current ? shown.indexOf(current) : -1;
+  useEffect(() => {
+    if (currentIndex >= 0) lastIndex.current = currentIndex;
+  }, [currentIndex]);
+
+  const select = (index: number, focus: "row" | "detail") => {
+    const item = shown[Math.max(0, Math.min(shown.length - 1, index))];
+    if (!item) return;
+    setSelected(item.key);
+    requestAnimationFrame(() => {
+      if (focus === "row") list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(item.key)}"]`)?.focus();
+      else detail.current?.querySelector<HTMLElement>("[data-approval]")?.focus();
+    });
   };
 
+  // J/K (and the arrow keys) step through the list; Enter moves into the selected item.
+  const onListKey = (e: KeyboardEvent<HTMLUListElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === "j" || key === "arrowdown") select(currentIndex + 1, "row");
+    else if (key === "k" || key === "arrowup") select(currentIndex - 1, "row");
+    else if (key === "home") select(0, "row");
+    else if (key === "end") select(shown.length - 1, "row");
+    else if (key === "enter") detail.current?.querySelector<HTMLElement>("[data-approval], a, button")?.focus();
+    else return;
+    e.preventDefault();
+  };
+  // J/K on an approval card move to the next item and keep focus on its card.
+  const step = (_from: HTMLElement, delta: number) => select(currentIndex + delta, "detail");
+
+  const approvals = items.filter((i) => i.kind === "tool_approval").length;
+  const tabs: { value: InboxTab; label: string }[] = [
+    { value: "all", label: tt("reviewInbox.tab.all", { count: formatNumber(items.length) }) },
+    { value: "approvals", label: tt("reviewInbox.tab.approvals", { count: formatNumber(approvals) }) },
+    { value: "work", label: tt("reviewInbox.tab.work", { count: formatNumber(items.length - approvals) }) },
+    { value: "decided", label: tt("reviewInbox.tab.decided") },
+  ];
+
   return (
-    <Page title={tt("reviews.title")} description={tt("reviews.description")}>
-      <section ref={cards} aria-labelledby="approvals-heading" className="stack">
-        <header className="section-head">
+    <Page wide title={tt("reviews.title")} description={tt("reviews.description")}>
+      <section aria-labelledby="approvals-heading" className="stack">
+        <header className="section-head inbox-head">
           <h2 id="approvals-heading">{tt("reviewInbox.heading")}</h2>
-          {items.some((i) => i.approval) && (
-            <span className="faint key-legend">
-              <Kbd>J</Kbd>
-              <Kbd>K</Kbd> {tt("reviews.keyMove")} · <Kbd>Alt+A</Kbd> {tt("reviews.keyAllow")} · <Kbd>D</Kbd> {tt("reviews.keyDeny")}
-            </span>
-          )}
+          <Segmented label={tt("reviewInbox.tabsLabel")} value={tab} options={tabs} onChange={setTab} />
         </header>
-        {inbox.data && items.length > 0 && <p className="muted">{tt("reviewInbox.summary", { total: formatNumber(items.length), unseen: formatNumber(inbox.data.unseen), changed: formatNumber(inbox.data.changed_since_seen) })}</p>}
+        {inbox.data && items.length > 0 && tab !== "decided" && (
+          <p className="muted">
+            {tt("reviewInbox.summary", { total: formatNumber(items.length), unseen: formatNumber(inbox.data.unseen), changed: formatNumber(inbox.data.changed_since_seen) })}
+          </p>
+        )}
         {inbox.error && <ErrorState error={inbox.error} title={tt("reviewInbox.loadFailed")} onRetry={() => void inbox.refetch()} />}
-        {inbox.isPending && (
+        {inbox.isPending && tab !== "decided" && (
           <div className="panel">
             <Skeleton />
           </div>
         )}
-        {inbox.data && items.length === 0 && (
+        {tab === "decided" ? (
+          <Decided decided={decided} />
+        ) : inbox.data && items.length === 0 ? (
           <div className="panel">
-            <EmptyState compact icon={Inbox} title={tt("reviewInbox.empty")}>
+            <EmptyState icon={Inbox} title={tt("reviewInbox.empty")}>
               <p>{tt("reviews.noApprovalsBody")}</p>
               <p>{tt("reviews.noReviewsBody")}</p>
             </EmptyState>
           </div>
+        ) : inbox.data && shown.length === 0 ? (
+          <div className="panel">
+            <EmptyState compact title={tab === "approvals" ? tt("reviewInbox.noApprovals") : tt("reviewInbox.noWork")} />
+          </div>
+        ) : (
+          shown.length > 0 && (
+            <div className="inbox-split">
+              <nav className="inbox-list-pane" aria-label={tt("reviewInbox.listLabel")}>
+                <ul ref={list} className="inbox-list" onKeyDown={onListKey} aria-keyshortcuts="J K ArrowDown ArrowUp Enter">
+                  {shown.map((item, i) => (
+                    <InboxRow key={item.key} item={item} selected={item === current} onSelect={() => select(i, "row")} />
+                  ))}
+                </ul>
+                <p className="faint key-legend">
+                  <Kbd>J</Kbd>
+                  <Kbd>K</Kbd> {tt("reviews.keyMove")} · <Kbd>Enter</Kbd> {tt("reviewInbox.keyOpen")}
+                  {approvals > 0 && (
+                    <>
+                      {" "}
+                      · <Kbd>Alt+A</Kbd> {tt("reviews.keyAllow")} · <Kbd>D</Kbd> {tt("reviews.keyDeny")}
+                    </>
+                  )}
+                </p>
+                {approvals > 0 && <p className="faint">{tt("reviewInbox.allowKeyWhy")}</p>}
+              </nav>
+              <div ref={detail} className="inbox-detail">
+                {current && <InboxEntry key={current.key} item={current} onStep={step} />}
+              </div>
+            </div>
+          )
         )}
-        {items.map((item) => (
-          <InboxEntry key={item.key} item={item} onStep={step} />
-        ))}
       </section>
-
-      {(decided.data ?? []).length > 0 && (
-        <Panel title={tt("reviews.recentlyDecided")} flush>
-          <ul className="fact-list">
-            {(decided.data ?? []).map((a) => (
-              <li key={a.request.id}>
-                <span className="truncate">
-                  <span className="mono">{a.request.tool}</span> <span className="muted selectable">{a.request.summary}</span>
-                </span>
-                <span className="row-actions">
-                  <span className="faint">
-                    {a.employee_name ?? tt("reviews.unknownEmployee")} · {a.request.decided_at ? formatRelative(a.request.decided_at) : ""}
-                  </span>
-                  <Badge tone={a.request.status === "rejected" ? "danger" : "ok"}>{a.request.status === "executed" ? tt("reviews.allowedAndRun") : tr(`reviews.reqStatus.${a.request.status}`, humanize(a.request.status))}</Badge>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
     </Page>
+  );
+}
+
+/** One row of the list: what kind of item, its title, its risk and how long it has waited. */
+function InboxRow({ item, selected, onSelect }: { item: InboxItem; selected: boolean; onSelect: () => void }) {
+  const Icon = item.kind === "tool_approval" ? ShieldQuestion : ClipboardCheck;
+  return (
+    <li>
+      <button type="button" className={cx("inbox-row", selected && "is-selected")} aria-current={selected || undefined} tabIndex={selected ? 0 : -1} data-key={item.key} onClick={onSelect}>
+        <Icon size={15} aria-hidden className="inbox-row-icon" />
+        <span className="inbox-row-text">
+          <span className="inbox-row-title truncate">{item.title}</span>
+          <span className="inbox-row-meta">
+            {tt(`reviewInbox.kind.${item.kind}`)} · {formatRelative(item.since)}
+          </span>
+        </span>
+        <span className="inbox-row-end">
+          <RiskMark risk={item.risk.level} />
+          {item.seen === "unseen" && <Badge tone="accent">{tt("reviewInbox.seen.unseen")}</Badge>}
+          {item.seen === "changed_since_seen" && <Badge tone="warn">{tt("reviewInbox.changedShort")}</Badge>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Decided({ decided }: { decided: ReturnType<typeof useApprovalsDecided> }) {
+  if (decided.error) return <ErrorState error={decided.error} title={tt("reviewInbox.decidedFailed")} onRetry={() => void decided.refetch()} />;
+  if (decided.isPending)
+    return (
+      <div className="panel">
+        <Skeleton />
+      </div>
+    );
+  const list = decided.data ?? [];
+  if (list.length === 0)
+    return (
+      <div className="panel">
+        <EmptyState compact title={tt("reviewInbox.noDecided")} />
+      </div>
+    );
+  return (
+    <Panel title={tt("reviews.recentlyDecided")} flush>
+      <ul className="fact-list">
+        {list.map((a) => (
+          <li key={a.request.id}>
+            <span className="truncate">
+              <span className="mono">{a.request.tool}</span> <span className="muted selectable">{a.request.summary}</span>
+            </span>
+            <span className="row-actions">
+              <span className="faint">
+                {a.employee_name ?? tt("reviews.unknownEmployee")} · {a.request.decided_at ? formatRelative(a.request.decided_at) : ""}
+              </span>
+              <Badge tone={a.request.status === "rejected" ? "danger" : "ok"}>{a.request.status === "executed" ? tt("reviews.allowedAndRun") : tr(`reviews.reqStatus.${a.request.status}`, humanize(a.request.status))}</Badge>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

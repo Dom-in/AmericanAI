@@ -34,7 +34,9 @@ function focusAfterDecision(card: HTMLElement | null): () => void {
   const next = i >= 0 ? (all[i + 1] ?? all[i - 1] ?? null) : null;
   return () => {
     if (card?.isConnected && card.contains(document.activeElement)) return;
-    if (next?.isConnected) next.focus();
+    // In the split inbox only the selected item's card exists: the next one replaces it.
+    const replacement = next?.isConnected ? next : document.querySelector<HTMLElement>("[data-approval], .inbox-row.is-selected");
+    if (replacement && replacement !== card) replacement.focus();
     else {
       const heading = document.getElementById("approvals-heading");
       if (heading) focusProgrammatically(heading);

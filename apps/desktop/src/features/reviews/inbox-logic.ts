@@ -46,3 +46,26 @@ export function composeFeedback(feedback: string, comments: readonly ReviewComme
   const heading = t("reviewInbox.feedbackHeading", { count: formatNumber(lines.length) });
   return [own, `${heading}\n${lines.join("\n")}`].filter(Boolean).join("\n\n");
 }
+
+/** The inbox's tabs: everything, held tool calls, handed-in work, and recently decided approvals. */
+export type InboxTab = "all" | "approvals" | "work" | "decided";
+
+/** The items a tab shows, in the inbox's rank order. "decided" is a separate list. */
+export function filterInbox<T extends { kind: "tool_approval" | "work_review" }>(items: readonly T[], tab: InboxTab): T[] {
+  if (tab === "approvals") return items.filter((i) => i.kind === "tool_approval");
+  if (tab === "work") return items.filter((i) => i.kind === "work_review");
+  if (tab === "decided") return [];
+  return [...items];
+}
+
+/**
+ * The selected item. When it is gone (decided, or filtered out), the item now at the
+ * position it had is selected, so deciding moves on to the next one; else the last item.
+ */
+export function keepSelection<T extends { key: string }>(items: readonly T[], selected: string | null, lastIndex: number): T | null {
+  if (items.length === 0) return null;
+  const found = selected === null ? undefined : items.find((i) => i.key === selected);
+  if (found) return found;
+  if (selected === null) return items[0] ?? null;
+  return items[Math.min(lastIndex, items.length - 1)] ?? null;
+}
