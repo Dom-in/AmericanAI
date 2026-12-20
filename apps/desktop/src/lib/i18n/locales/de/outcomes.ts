@@ -22,7 +22,7 @@ export default {
   "field.deadline": "Frist",
   "field.deadlineBad": "Wähle einen Zeitpunkt in der Zukunft.",
   "field.cap": "Ausgabenlimit (US-Dollar)",
-  "field.capHint": "Wird vor jedem Schritt geprüft. Alle, die gleichzeitig arbeiten, können es um je einen Schritt überschreiten. Nicht mitgezählt: Modelle ohne Preis, fehlgeschlagene Aufrufe, die ein Anbieter trotzdem berechnet, und bezahlte Websuche.",
+  "field.capHint": "Wird vor jedem Schritt geprüft. Alle, die gleichzeitig arbeiten, können es um je einen Schritt überschreiten. Nicht mitgezählt: Modelle ohne Preis, fehlgeschlagene Aufrufe, die ein KI-Dienst trotzdem berechnet, und bezahlte Websuche.",
   "field.capBad": "Gib einen Betrag ein, zum Beispiel 5 oder 2,50.",
   "more": "Weitere Optionen",
   "field.planFirst": "Zeig mir den Plan, bevor die Arbeit beginnt",

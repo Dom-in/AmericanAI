@@ -22,7 +22,7 @@ export default {
   "field.deadline": "Tidsgräns",
   "field.deadlineBad": "Välj en tid som ligger framåt.",
   "field.cap": "Utgiftsgräns (US-dollar)",
-  "field.capHint": "Kontrolleras före varje steg. Alla som arbetar samtidigt kan gå över den med ett steg var. Räknas inte: modeller utan pris, misslyckade anrop som leverantören ändå tar betalt för och betald webbsökning.",
+  "field.capHint": "Kontrolleras före varje steg. Alla som arbetar samtidigt kan gå över den med ett steg var. Räknas inte: modeller utan pris, misslyckade anrop som AI-tjänsten ändå tar betalt för och betald webbsökning.",
   "field.capBad": "Ange ett belopp, till exempel 5 eller 2,50.",
   "more": "Fler val",
   "field.planFirst": "Visa mig planen innan arbetet börjar",

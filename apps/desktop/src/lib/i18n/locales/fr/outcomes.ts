@@ -22,7 +22,7 @@ export default {
   "field.deadline": "Échéance",
   "field.deadlineBad": "Choisissez un moment à venir.",
   "field.cap": "Limite de dépense (dollars US)",
-  "field.capHint": "Vérifiée avant chaque étape. Chaque employé qui travaille au même moment peut la dépasser d’une étape. Non comptés : les modèles sans prix, les appels échoués que le fournisseur facture quand même et la recherche web payante.",
+  "field.capHint": "Vérifiée avant chaque étape. Chaque employé qui travaille au même moment peut la dépasser d’une étape. Non comptés : les modèles sans prix, les appels échoués que le service d'IA facture quand même et la recherche web payante.",
   "field.capBad": "Saisissez un montant, par exemple 5 ou 2,50.",
   "more": "Plus d’options",
   "field.planFirst": "Me montrer le plan avant de commencer",

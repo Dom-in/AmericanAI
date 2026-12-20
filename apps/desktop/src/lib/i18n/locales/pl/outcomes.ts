@@ -22,7 +22,7 @@ export default {
   "field.deadline": "Termin",
   "field.deadlineBad": "Wybierz czas w przyszłości.",
   "field.cap": "Limit wydatków (dolary USA)",
-  "field.capHint": "Sprawdzany przed każdym krokiem. Każdy, kto pracuje w tej samej chwili, może przekroczyć go o jeden krok. Nie wlicza się: modeli bez ceny, nieudanych wywołań, za które dostawca i tak pobiera opłatę, ani płatnego wyszukiwania w sieci.",
+  "field.capHint": "Sprawdzany przed każdym krokiem. Każdy, kto pracuje w tej samej chwili, może przekroczyć go o jeden krok. Nie wlicza się: modeli bez ceny, nieudanych wywołań, za które usługa AI i tak pobiera opłatę, ani płatnego wyszukiwania w sieci.",
   "field.capBad": "Wpisz kwotę, na przykład 5 albo 2,50.",
   "more": "Więcej opcji",
   "field.planFirst": "Pokaż mi plan przed rozpoczęciem pracy",

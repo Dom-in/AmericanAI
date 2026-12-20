@@ -22,7 +22,7 @@ export default {
   "field.deadline": "Prazo",
   "field.deadlineBad": "Escolha um momento no futuro.",
   "field.cap": "Limite de gasto (dólares)",
-  "field.capHint": "Verificado antes de cada etapa. Cada funcionário trabalhando no mesmo momento pode passar dele em uma etapa. Não entram na conta: modelos sem preço, chamadas com falha que o provedor cobra mesmo assim e busca paga na web.",
+  "field.capHint": "Verificado antes de cada etapa. Cada funcionário trabalhando no mesmo momento pode passar dele em uma etapa. Não entram na conta: modelos sem preço, chamadas com falha que o serviço de IA cobra mesmo assim e busca paga na web.",
   "field.capBad": "Digite um valor, por exemplo 5 ou 2,50.",
   "more": "Mais opções",
   "field.planFirst": "Mostrar o plano antes de começar",

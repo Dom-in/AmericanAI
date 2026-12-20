@@ -22,7 +22,7 @@ export default {
   "field.deadline": "Deadline",
   "field.deadlineBad": "Choose a time that is still ahead.",
   "field.cap": "Spending limit (US dollars)",
-  "field.capHint": "Checked before every step. Everyone working at the same moment can add one step over it. Not counted: models without a price, failed calls a provider still charges for, and paid web search.",
+  "field.capHint": "Checked before every step. Everyone working at the same moment can add one step over it. Not counted: models without a price, failed calls an AI service still charges for, and paid web search.",
   "field.capBad": "Enter an amount, for example 5 or 2.50.",
   "more": "More choices",
   "field.planFirst": "Show me the plan before work starts",

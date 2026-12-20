@@ -22,7 +22,7 @@ export default {
   "field.deadline": "Fecha límite",
   "field.deadlineBad": "Elige un momento futuro.",
   "field.cap": "Límite de gasto (dólares)",
-  "field.capHint": "Se comprueba antes de cada paso. Cada empleado que trabaje en ese momento puede superarlo en un paso. No se cuentan los modelos sin precio, las llamadas fallidas que el proveedor cobra igualmente ni la búsqueda web de pago.",
+  "field.capHint": "Se comprueba antes de cada paso. Cada empleado que trabaje en ese momento puede superarlo en un paso. No se cuentan los modelos sin precio, las llamadas fallidas que el servicio de IA cobra igualmente ni la búsqueda web de pago.",
   "field.capBad": "Escribe un importe, por ejemplo 5 o 2,50.",
   "more": "Más opciones",
   "field.planFirst": "Enséñame el plan antes de empezar",
