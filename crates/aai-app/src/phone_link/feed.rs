@@ -9,14 +9,21 @@
 //! message or live buttons on the phone. Decided calls leave the backlog.
 //! Tool-call approvals have no expiry of their own; buttons that ran out
 //! while the app was closed are replaced, once.
+//!
+//! An approval that goes on waiting is handed to
+//! [`OwnerLink::remind_approval`], which tells the phone again after the hours
+//! the owner chose. Waiting never decides anything.
 
 use super::{ChannelActors, destructive, queue};
 use crate::AppCore;
 use crate::views::ApprovalView;
-use aai_ownerlink::{ApprovalNotice, Notice, OwnerLink, Resend};
+use aai_ownerlink::{ApprovalNotice, Notice, OwnerLink, Reminder, Resend};
 use aai_security::Clock;
 use std::collections::BTreeSet;
 use std::sync::Arc;
+
+/// The shortest wait the owner can choose; younger calls need no look.
+const SHORTEST_REMINDER: chrono::Duration = chrono::Duration::hours(1);
 
 pub(crate) struct Feed {
     actors: Arc<dyn ChannelActors>,
@@ -67,6 +74,7 @@ impl Feed {
         self.primed = true;
         self.told = ids;
         self.offer_backlog(core, link, &pending).await;
+        self.remind(core, link, &pending).await;
     }
 
     /// Offer the calls held at start, once, when the owner could act on them.
@@ -95,6 +103,50 @@ impl Feed {
                 }
                 Err(e) => {
                     tracing::warn!(error = %e, "could not offer a held call to the phone again");
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Tell the phone again about calls that have waited long, when the owner
+    /// could act on them. Nothing would go on under the emergency stop, so
+    /// reminders wait for its release.
+    async fn remind(&self, core: &AppCore, link: &OwnerLink, pending: &[ApprovalView]) {
+        let now = self.clock.now();
+        let old: Vec<&ApprovalView> = pending
+            .iter()
+            .filter(|v| now - v.request.created_at >= SHORTEST_REMINDER)
+            .filter(|v| !self.backlog.contains(&v.request.id.to_string()))
+            .collect();
+        if old.is_empty() || self.actors.is_locked() || core.is_stopped() || self.quiet(core).await
+        {
+            return;
+        }
+        // The same setting as the desktop reminder, with its quiet hours.
+        let prefs = match aai_notify::load_prefs(&core.db).await {
+            Ok(p) => p,
+            Err(e) => {
+                tracing::warn!(error = %e, "could not read the reminder setting; the phone is not reminded");
+                return;
+            }
+        };
+        let Some(hours) = prefs.remind_after_hours else {
+            return;
+        };
+        if prefs.is_quiet(now.with_timezone(&chrono::Local).naive_local()) {
+            return;
+        }
+        let after = chrono::Duration::hours(i64::from(hours));
+        for v in old {
+            match link
+                .remind_approval(&notice(v), v.request.created_at, after)
+                .await
+            {
+                Ok(Reminder::Queued | Reminder::NotDue) => {}
+                Ok(Reminder::NotNow | Reminder::NoPhone) => return,
+                Err(e) => {
+                    tracing::warn!(error = %e, "could not remind the phone of a held call");
                     return;
                 }
             }
