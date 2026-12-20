@@ -5,7 +5,7 @@ export default {
   ways: "Wählen Sie, wie Sie verbinden möchten",
   waysMore: "Weitere verbinden",
   localTitle: "Eine KI auf diesem PC",
-  localBody: "Nutzen Sie Ollama, LM Studio oder ein anderes Programm, das KI auf diesem Computer ausführt. Kein Schlüssel und keine Rechnung eines Anbieters.",
+  localBody: "Nutzen Sie Ollama, LM Studio oder ein anderes Programm, das KI auf diesem Computer ausführt. Kein Schlüssel und keine Rechnung von einem KI-Dienst.",
   localAction: "Danach suchen",
   keyTitle: "Ein Schlüssel eines KI-Dienstes",
   keyBody: "Fügen Sie einen API-Schlüssel von OpenAI, Anthropic, Google oder einem anderen Dienst ein. Die meisten Dienste berechnen die Nutzung.",

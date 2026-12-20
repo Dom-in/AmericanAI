@@ -42,11 +42,11 @@ describe("fallback order editing", () => {
     expect(describeOrder([], [a])).toContain("No order is set");
     const text = describeOrder([{ account_id: "a", model_id: "opus" }, { account_id: "b", model_id: null }], [a, b]);
     expect(text).toContain("start on Claude: opus");
-    expect(text).toContain("next entry");
+    expect(text).toContain("the next one in the list");
     expect(describeOrder([{ account_id: "x", model_id: null }], [a])).toContain("A removed account: any model");
   });
   it("explains where a preview step came from", () => {
-    expect(stepNote({ listed_position: 0 })).toBe("entry 1 in the list");
-    expect(stepNote({ listed_position: null })).toContain("router");
+    expect(stepNote({ listed_position: 0 })).toBe("number 1 in the list");
+    expect(stepNote({ listed_position: null })).toContain("chosen by the app");
   });
 });

@@ -22,7 +22,7 @@ export default {
   "why.not": "Non demandé : les réglages, les secrets et la modification des fichiers de workflow de GitHub.",
   step2: "2. Collez-le ici",
   token: "Jeton",
-  tokenHint: "Vérifié auprès de GitHub, puis conservé dans le Gestionnaire d'identification Windows. Il n'est plus jamais affiché.",
+  tokenHint: "Vérifié auprès de GitHub, puis conservé dans le coffre de mots de passe protégé de votre ordinateur. Il n'est plus jamais affiché.",
   submit: "Connecter",
   failed: "Impossible de connecter GitHub",
   "refused.empty": "Collez d'abord le jeton de GitHub.",

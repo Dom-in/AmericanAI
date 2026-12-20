@@ -5,7 +5,7 @@ import { t, formatNumber, localizeTable, localizeFields } from "@/lib/i18n";
 
 export const REPORT_KIND: Record<ReportKind, { label: string; description: string }> = {
   cost: { label: "Cost", description: "AI requests, tokens and cost by account and model, and spend against the monthly limits you set." },
-  performance: { label: "Performance", description: "Failures, latency and fallbacks per provider account, recovery after outages, and incidents." },
+  performance: { label: "Performance", description: "Failures, waiting times and switches to a backup for each AI account, recovery after outages, and incidents." },
   workforce: { label: "Workforce", description: "What each employee and department finished, failed, reworked and spent." },
 };
 

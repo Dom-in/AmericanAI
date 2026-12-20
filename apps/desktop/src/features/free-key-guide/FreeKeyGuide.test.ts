@@ -19,7 +19,7 @@ describe("FreeKeyGuide", () => {
   it("lists every sourced vendor with its free tier on the first step", () => {
     const html = render();
     const text = textOf(html);
-    expect(text).toContain("Step 1 of 3: Choose a vendor");
+    expect(text).toContain("Step 1 of 3: Choose an AI service");
     for (const p of FREE_KEY_PROVIDERS) {
       expect(text).toContain(p.name);
       expect(html).toContain(`value="${p.kind}"`);
@@ -73,7 +73,7 @@ describe("FreeKeyGuide", () => {
   });
 
   it("says so when no vendor is listed", () => {
-    expect(textOf(render({ providers: [] }))).toContain("No vendor with a free key is listed yet.");
+    expect(textOf(render({ providers: [] }))).toContain("No AI service with a free key is listed yet.");
   });
 });
 
