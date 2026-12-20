@@ -47,4 +47,6 @@ export default {
   back: "Voltar",
   save: "Salvar e escolher a IA",
   saveFailed: "O cargo não foi salvo",
+  kept: "O cargo \"{title}\" foi guardado",
+  keptWhere: "Ninguém foi contratado. Para contratar depois, escolha \"{describe}\" e, em seguida, \"{pick}\".",
 };

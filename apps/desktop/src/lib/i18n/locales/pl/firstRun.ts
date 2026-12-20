@@ -94,4 +94,6 @@ export default {
   "cost.plan": "Korzysta z Twojego planu i jego limitów. AmericanAI nic nie dolicza.",
   "hire.yourAccount": "Twoje konto",
   "hire.allow": "Klikając Zacznij, pozwalasz aplikacji {app} pisać odpowiedzi w tym czacie (pracownik: {name}). Nie dostaje tam żadnych narzędzi.",
+  "hire.allowCompany": "Jeśli masz już firmę o nazwie {company}, Zacznij pozwala też używać w niej zewnętrznych aplikacji, takich jak {app}, gdy zezwolisz na to poszczególnym pracownikom.",
+  "hire.allowPlan": "Klikając Zacznij, pozwalasz pracownikom korzystać z Twojego planu ChatGPT, także pod Twoją nieobecność. Ich praca zużywa Twój plan. Możesz to wyłączyć w kontach AI.",
 };

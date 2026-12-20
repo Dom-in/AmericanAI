@@ -7,15 +7,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { AccountDialog } from "@/features/accounts/AccountDialog";
 import { drafts, withDraft } from "@/features/chat/stored";
+import { useChatGptAccounts } from "@/features/chatgpt-sign-in";
 import { FreeKeyGuide } from "@/features/free-key-guide/FreeKeyGuide";
 import { api } from "@/lib/api";
+import { chatgptApi } from "@/lib/api-chatgpt";
 import { simpleStartApi } from "@/lib/api-simple-start";
 import { vendorSignInApi } from "@/lib/api-vendor-sign-in";
 import { setCurrentCompanyId } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { setOnboardingDismissed } from "@/lib/onboarding";
-import { useCatalog, useLocalProbes } from "@/lib/queries";
+import { useCatalog, useCompanies, useLocalProbes } from "@/lib/queries";
 import { saveStarter } from "@/lib/starter";
 import { ErrorState, Skeleton } from "@/components/ui";
 import { connectKey, type StartBackend } from "./actions";
@@ -23,10 +25,11 @@ import type { AccountSlot } from "./ConnectStep";
 import { extrasBackend } from "./backend";
 import { presenceOffForNewInstall } from "./extras";
 import { FirstRun } from "./FirstRun";
-import { EMPTY_PROGRESS, accountOption, hasProgress, loadProgress, modelOption, saveProgress } from "./flow";
+import { EMPTY_PROGRESS, accountOption, hasProgress, loadProgress, planOption, saveProgress, withPlans } from "./flow";
 import { markFirstRunDone } from "./gate";
 import { appLocaleAdapter } from "./locale";
 import { OwnAccount } from "./OwnAccount";
+import { OwnChatGpt } from "./OwnChatGpt";
 
 /**
  * The vendor app whose account the owner can use. One belongs here only when an
@@ -41,6 +44,7 @@ const backend: StartBackend = {
   discover: api.modelsDiscover,
   models: simpleStartApi.models,
   begin: simpleStartApi.begin,
+  allowPlan: (id) => chatgptApi.setBackgroundUse(id, true),
 };
 
 export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (path: string) => void; firstLaunch?: boolean }) {
@@ -51,8 +55,11 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
   // The same entry as the sign-in card's, which asks again while a sign-in runs.
   const own = useQuery({ queryKey: [...queryKeys.extAgents, "vendor-sign-in", OWN_ACCOUNT], queryFn: () => vendorSignInApi.get(OWN_ACCOUNT) });
   const account = accountOption(own.data, t("firstRun.hire.yourAccount"));
-  const options = useMemo(() => (models.data ?? []).map(modelOption), [models.data]);
+  const plans = useChatGptAccounts();
+  const companies = useCompanies();
+  const options = useMemo(() => withPlans(models.data ?? [], plans.data ?? []), [models.data, plans.data]);
   const slots: AccountSlot[] = own.isPending ? [] : [{ id: OWN_ACCOUNT, render: (use) => <OwnAccount agentId={OWN_ACCOUNT} title={own.data && !own.data.installed ? t("vendorSignIn.use", { account: own.data.account_name }) : null} option={account} onUse={use} /> }];
+  if (!plans.isPending) slots.push({ id: "chatgpt", render: (use) => <OwnChatGpt option={planOption(options, plans.data ?? [])} onConnected={() => void refresh()} onUse={use} /> });
   const [overlay, setOverlay] = useState<"free-key" | "account" | null>(null);
 
   const checked = useRef(false);
@@ -104,8 +111,9 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
         accounts={slots}
         models={account ? [account, ...options] : options}
         probes={probes.data ?? []}
-        looking={probes.isFetching || own.isPending}
+        looking={probes.isFetching || own.isPending || plans.isPending}
         catalog={catalog.data ?? []}
+        companies={companies.data}
         onRefresh={refresh}
         onFreeKey={() => setOverlay("free-key")}
         onOther={() => setOverlay("account")}

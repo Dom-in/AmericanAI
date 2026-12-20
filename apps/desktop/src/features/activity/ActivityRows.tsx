@@ -84,7 +84,7 @@ export function EventRow({ event, context, inGroup }: { event: AppEvent; context
   const showTask = !inGroup && !filters.task && refs.taskId !== null;
   return (
     <Row
-      leading={person && !inGroup && tone === "neutral" ? <Avatar name={person} /> : <Mark icon={eventGroupOf(event.kind)?.icon ?? Activity} tone={tone} />}
+      leading={person && !inGroup && tone === "neutral" ? <Avatar id={refs.employeeId ?? undefined} name={person} /> : <Mark icon={eventGroupOf(event.kind)?.icon ?? Activity} tone={tone} />}
       title={event.summary}
       at={event.at}
       open={expanded.has(event.id)}
@@ -122,7 +122,7 @@ export function TaskGroup({ item, context }: { item: Extract<FeedItem, { type: "
   const company = filters.company ? undefined : names.companies[names.tasks[item.taskId]?.company_id ?? ""];
   return (
     <Row
-      leading={who.length === 1 && item.failed === 0 ? <Avatar name={who[0]!} /> : <Mark icon={ListChecks} tone={item.failed > 0 ? "danger" : "neutral"} />}
+      leading={who.length === 1 && item.failed === 0 ? <Avatar id={item.employeeIds[0]} name={who[0]!} /> : <Mark icon={ListChecks} tone={item.failed > 0 ? "danger" : "neutral"} />}
       title={<strong>{names.tasks[item.taskId]?.title ?? t("activity.removedTaskTitle")}</strong>}
       at={item.events[0]!.at}
       open={expanded.has(key)}

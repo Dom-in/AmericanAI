@@ -133,7 +133,7 @@ function OrgChartView({ org }: { org: OrgView }) {
             return (
               <div key={e.id} className="org-node" style={{ left: x, top: y, width: ORG_NODE_W, height: ORG_NODE_H }}>
                 <button type="button" className="org-node-main" onClick={() => navigate(`/employees/${e.id}`)} title={`${e.name}, ${e.title}`}>
-                  <Avatar name={e.name} />
+                  <Avatar id={e.id} name={e.name} />
                   <span className="org-node-text">
                     <strong className="truncate">{e.name}</strong>
                     <small className="truncate">{e.title}</small>

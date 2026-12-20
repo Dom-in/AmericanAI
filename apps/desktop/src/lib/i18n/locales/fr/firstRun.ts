@@ -94,4 +94,6 @@ export default {
   "cost.plan": "Utilise votre propre forfait, dans ses limites. AmericanAI n'ajoute aucun coût.",
   "hire.yourAccount": "votre compte",
   "hire.allow": "En démarrant, vous autorisez l'application {app} à écrire les réponses de {name} dans ce chat. Elle n'y reçoit aucun outil.",
+  "hire.allowCompany": "Si vous avez déjà une entreprise nommée {company}, démarrer y autorise aussi des applications externes comme {app}, une fois que vous l'accordez à chaque employé.",
+  "hire.allowPlan": "En démarrant, vous autorisez vos employés à utiliser votre forfait ChatGPT, même en votre absence. Leur travail compte sur votre forfait. Vous pouvez désactiver cela dans les comptes d'IA.",
 };

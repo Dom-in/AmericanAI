@@ -12,4 +12,8 @@ export default {
   unreadFromHere: "Oznacz jako nieprzeczytane od tego miejsca",
   markedUnread: "Oznaczono jako nieprzeczytane",
   markUnreadFailed: "Nie udało się oznaczyć jako nieprzeczytane",
+  pinned: "Przypięte",
+  rowMenu: "Więcej: {name}",
+  you: "siebie",
+  quotedNotLoaded: "Ta wiadomość jest wyżej. Wczytaj starsze wiadomości, aby ją zobaczyć.",
 };

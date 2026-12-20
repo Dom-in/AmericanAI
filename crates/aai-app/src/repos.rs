@@ -18,6 +18,7 @@ mod actions;
 mod approvals;
 mod connect;
 mod events;
+mod github_account;
 mod guard;
 mod pr_comments;
 mod template;
@@ -29,6 +30,7 @@ pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
+pub use github_account::{GithubConnection, GithubPage, GithubRefusal};
 pub use template::{TemplateExtrasReport, defaults_for_repository, settings_patch};
 
 use crate::AppCore;

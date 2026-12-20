@@ -90,6 +90,8 @@ export default {
   "area.settings.description": "Appearance, data location and information about this installation.",
   "area.backups.label": "Backups",
   "area.backups.description": "Back up your data now, copy backups elsewhere and restore one, with a safety copy first.",
+  "area.files.label": "Files",
+  "area.files.description": "Everything your employees made or changed, newest first.",
   "area.undo.label": "Undo changes",
   "area.undo.description": "Files each run changed, and putting one file or a whole run back as it was before, with confirmation.",
   "area.budgets.label": "Spending limits",

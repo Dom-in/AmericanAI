@@ -47,4 +47,6 @@ export default {
   back: "Tillbaka",
   save: "Spara och välj AI",
   saveFailed: "Jobbet sparades inte",
+  kept: "Jobbet \"{title}\" sparades",
+  keptWhere: "Ingen anställdes. För att anställa senare väljer du \"{describe}\" och sedan \"{pick}\".",
 };

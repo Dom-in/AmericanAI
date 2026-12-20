@@ -17,10 +17,11 @@ use crate::AppCore;
 use aai_analytics::AnalyticsService;
 use aai_analytics::task_cost::{TaskHistory, TaskSpend};
 use aai_budget::{CapReading, WARN_PCT};
-use aai_core::id::{AccountId, TaskId};
+use aai_core::id::{AccountId, CompanyId, EmployeeId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::{ChatRequest, Message, Pricing, Usage};
 use aai_runtime::{ModelClient, ModelNeeds};
+use aai_tasks::NewTask;
 use aai_workforce::{EmployeeDirectory, RoutedModels};
 use serde::Serialize;
 
@@ -162,8 +163,41 @@ impl AppCore {
         let objective = aai_workforce::objective(&task);
         let analytics = AnalyticsService::new(self.db.clone());
         let history = analytics.similar_task_usage(task_id, HISTORY_TASKS).await?;
-        let Some(assignee) = task.assignee else {
-            let basis = basis_for(history.as_ref(), prompt_estimate("", &objective));
+        self.cost_preview_for(
+            task.assignee,
+            &objective,
+            task.spec.kind.clone(),
+            history.as_ref(),
+        )
+        .await
+    }
+
+    /// The same estimate for a task that does not exist yet (a schedule the
+    /// owner is about to confirm), from the company's finished tasks of the
+    /// category such a task gets. Reads only.
+    pub async fn new_task_cost_preview(
+        &self,
+        company: CompanyId,
+        assignee: Option<EmployeeId>,
+        objective: &str,
+    ) -> CoreResult<CostPreview> {
+        let like = NewTask::new(company, "");
+        let history = AnalyticsService::new(self.db.clone())
+            .category_usage(company, like.category.as_str(), HISTORY_TASKS)
+            .await?;
+        self.cost_preview_for(assignee, objective, like.spec.kind, history.as_ref())
+            .await
+    }
+
+    async fn cost_preview_for(
+        &self,
+        assignee: Option<EmployeeId>,
+        objective: &str,
+        task_kind: Option<String>,
+        history: Option<&TaskHistory>,
+    ) -> CoreResult<CostPreview> {
+        let Some(assignee) = assignee else {
+            let basis = basis_for(history, prompt_estimate("", objective));
             return Ok(no_model(
                 basis,
                 "Assign the task to see its model and cost.",
@@ -174,14 +208,11 @@ impl AppCore {
             .profile(assignee)
             .await?
             .ok_or_else(|| CoreError::not_found("employee", assignee))?;
-        let basis = basis_for(
-            history.as_ref(),
-            prompt_estimate(&profile.instructions, &objective),
-        );
+        let basis = basis_for(history, prompt_estimate(&profile.instructions, objective));
         let needs = ModelNeeds {
             tools: profile.uses_tools,
             vision: profile.needs_vision,
-            task_kind: task.spec.kind.clone(),
+            task_kind,
             policy: profile.model_policy,
         };
         // The same choice the run's first step makes, without calling a model.

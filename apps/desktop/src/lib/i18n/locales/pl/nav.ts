@@ -90,6 +90,8 @@ export default {
   "area.settings.description": "Wygląd, lokalizacja danych i informacje o tej instalacji.",
   "area.backups.label": "Kopie zapasowe",
   "area.backups.description": "Utwórz kopię danych teraz, skopiuj kopie w inne miejsce i przywróć jedną, najpierw tworząc kopię bezpieczeństwa.",
+  "area.files.label": "Pliki",
+  "area.files.description": "Wszystko, co Twoi pracownicy utworzyli lub zmienili, od najnowszych.",
   "area.undo.label": "Cofnij zmiany",
   "area.undo.description": "Pliki zmienione przez każdy przebieg oraz przywracanie jednego pliku lub całego przebiegu do stanu sprzed niego, z potwierdzeniem.",
   "area.budgets.label": "Limity wydatków",

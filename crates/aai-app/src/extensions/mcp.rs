@@ -22,8 +22,9 @@ use crate::AppCore;
 // For the command layer.
 use aai_core::{CoreError, CoreResult, RiskLevel};
 use aai_mcp::{
-    AccessScope, HttpConfig, LaunchStatus, McpServer, McpServerPatch, McpToolInfo, McpTransport,
-    NewMcpServer, StdioConfig, ToolPolicyPatch, TrustLevel, WorkforceServer,
+    AccessScope, HttpAuth, HttpConfig, LaunchStatus, McpServer, McpServerPatch, McpToolInfo,
+    McpTransport, NewMcpServer, SignInStatus, StdioConfig, ToolPolicyPatch, TrustLevel,
+    WorkforceServer,
 };
 pub use aai_mcp::{McpServerId, McpToolInfo as McpTool, ToolSyncReport, TrustLevel as McpTrust};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
@@ -62,6 +63,11 @@ pub struct McpServerView {
     pub restart_needed: bool,
     /// `mcp.<slug>`: the grant companies and employees need.
     pub permission: String,
+    /// The browser sign-in, if the owner signed in.
+    pub sign_in: Option<SignInStatus>,
+    /// A remote server without a typed-in token: a browser sign-in is
+    /// possible if the server offers one.
+    pub can_sign_in: bool,
 }
 
 impl AppCore {
@@ -99,6 +105,11 @@ impl AppCore {
             restart_needed: workforce.exposable() && registered_at_start.len() < usable,
             registered_at_start,
             permission: aai_workforce::mcp_permission(&server.slug),
+            sign_in: self.mcp.sign_in_status(server.id).await?,
+            can_sign_in: matches!(
+                &server.transport,
+                McpTransport::Http(c) if matches!(c.auth, HttpAuth::None | HttpAuth::OAuth)
+            ),
             workforce,
             server,
         })
@@ -291,7 +302,7 @@ impl AppCore {
         self.mcp_view(r?).await
     }
 
-    /// Remove a server: it is stopped and its configuration deleted.
+    /// Remove a server: it is signed out of, stopped and its configuration deleted.
     pub async fn mcp_server_remove(&self, actor: &Actor, id: McpServerId) -> CoreResult<()> {
         self.authorise_mcp(actor, "remove", json!({ "server_id": id.to_string() }))
             .await?;

@@ -45,6 +45,8 @@ export default {
   allowCompanyFirst: "erlauben Sie es zuerst für das Unternehmen",
   grantsLoadFailed: "Die Berechtigungen konnten nicht geladen werden",
   noGrants: "Keine MCP-Server oder Skills zum Erteilen",
+  agentApps: "KI-Apps auf diesem PC",
+  agentAppsHint: "Arbeiten über eine App wie Claude Code, mit deinem eigenen Konto",
   skillBadge: "Skill",
   switchFor: "{label} für {name}",
   mcpTitle: "MCP-Server",
