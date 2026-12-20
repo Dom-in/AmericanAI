@@ -1,8 +1,9 @@
-//! Repository sync and CI watch through the application: connecting a repository (cloned
-//! from a local bare repository, no network), working on `dev` with a branch
-//! per change and PRs into `dev`, owner-only settings with audit entries, the
-//! emergency stop, and the approval queue for stale-branch cleanup. Nothing
-//! here contacts GitHub.
+//! Repository sync and CI watch through the application: connecting a
+//! repository (cloned from a local bare repository, no network), the
+//! AmericasM template defaults (work branch `dev`, a branch per change, PRs
+//! into `dev`, skills for the named roles), owner-only settings with audit
+//! entries, the emergency stop, and the approval queue for stale-branch
+//! cleanup. Nothing here contacts GitHub.
 
 use aai_app::AppCore;
 use aai_app::repos::ConnectRepositoryInput;
@@ -93,24 +94,9 @@ async fn americasm_connects_on_dev_with_a_branch_per_change() {
         .connect_repository(&owner, input(tmp.path(), &url, "Vonsek", "AmericasM"))
         .await
         .unwrap();
-    assert_eq!(done.checked_out, "main", "the clone has the default branch");
+    assert_eq!(done.checked_out, "dev", "the clone follows the work branch");
+    assert!(done.template_defaults_applied, "{done:?}");
     let id = done.repository.id;
-    let rid = id.to_string();
-    let plain = core.repos.sync.settings(id).await.unwrap();
-    assert!(!plain.selected_for_agents && plain.work_branch.is_none());
-    core.repo_sync_settings_set(
-        &owner,
-        &rid,
-        SettingsPatch {
-            selected_for_agents: Some(true),
-            work_branch: Some(Some("dev".into())),
-            allow_new_branches: Some(true),
-            branch_pattern: Some("ai/{employee}/{task-slug}".into()),
-            ..Default::default()
-        },
-    )
-    .await
-    .unwrap();
     let settings = core.repos.sync.settings(id).await.unwrap();
     assert!(settings.selected_for_agents);
     assert_eq!(settings.work_branch.as_deref(), Some("dev"));
@@ -122,6 +108,7 @@ async fn americasm_connects_on_dev_with_a_branch_per_change() {
     assert_eq!(audited(&core, &owner, "repo_sync.settings.set").await, 1);
     assert_eq!(audited(&core, &owner, "git.repository.connect").await, 1);
 
+    let rid = id.to_string();
     let list = core.repo_sync_list().await.unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(
@@ -142,7 +129,6 @@ async fn americasm_connects_on_dev_with_a_branch_per_change() {
     )
     .await
     .unwrap();
-    assert_eq!(audited(&core, &owner, "repo_sync.settings.set").await, 2);
     core.repo_sync_now(&owner, &rid).await.unwrap();
     assert_eq!(core.repo_sync_history(&rid, 10).await.unwrap().len(), 1);
 
@@ -161,7 +147,7 @@ async fn americasm_connects_on_dev_with_a_branch_per_change() {
 }
 
 #[tokio::test]
-async fn connecting_refuses_a_busy_folder_and_keeps_nothing_on_failure() {
+async fn other_repositories_keep_the_plain_defaults() {
     let (core, owner, tmp) = world().await;
     let Some(url) = origin(tmp.path()).await else {
         return;
@@ -170,6 +156,7 @@ async fn connecting_refuses_a_busy_folder_and_keeps_nothing_on_failure() {
         .connect_repository(&owner, input(tmp.path(), &url, "acme", "widgets"))
         .await
         .unwrap();
+    assert!(!done.template_defaults_applied);
     assert_eq!(done.checked_out, "main");
     let s = core.repos.sync.settings(done.repository.id).await.unwrap();
     assert!(!s.selected_for_agents && s.work_branch.is_none());
@@ -188,7 +175,7 @@ async fn connecting_refuses_a_busy_folder_and_keeps_nothing_on_failure() {
 }
 
 #[tokio::test]
-async fn stale_branch_cleanup_waits_for_approval() {
+async fn template_assigns_skills_and_cleanup_waits_for_approval() {
     let (core, owner, tmp) = world().await;
     let Some(url) = origin(tmp.path()).await else {
         return;
@@ -199,19 +186,36 @@ async fn stale_branch_cleanup_waits_for_approval() {
         .unwrap()
         .repository;
     let created = core
-        .admin_create_company_from_template(&owner, "software_studio", TemplateOptions::default())
+        .admin_create_company_from_template(&owner, "americasm_dev", TemplateOptions::default())
         .await
         .unwrap();
-    core.repo_sync_settings_set(
-        &owner,
-        &repo.id.to_string(),
-        SettingsPatch {
-            work_branch: Some(Some("dev".into())),
-            ..Default::default()
-        },
-    )
-    .await
-    .unwrap();
+    let report = core
+        .apply_template_extras(&owner, "americasm_dev", &created)
+        .await
+        .unwrap();
+    assert!(report.roles_missing.is_empty(), "{report:?}");
+    assert_eq!(report.skills_assigned.len(), 2, "{report:?}");
+    assert!(
+        report
+            .skills_assigned
+            .iter()
+            .all(|(_, s)| s == "americasm-expert")
+    );
+    assert_eq!(report.repositories_configured, vec![repo.full_name()]);
+    let assigned = core.skills.assignments(None).await.unwrap();
+    for e in created
+        .employees
+        .iter()
+        .filter(|e| e.title == "Researcher" || e.title == "Lua & Resource Scripter")
+    {
+        assert!(
+            assigned.iter().any(|a| a.skill.name == "americasm-expert"
+                && a.enabled
+                && a.scope == aai_skills::Scope::Employee(e.id.to_string())),
+            "{} has the skill",
+            e.title
+        );
+    }
 
     // A merged agent branch still on the remote is stale. Cleaning it up
     // files an approval item; nothing is deleted until a person approves.
