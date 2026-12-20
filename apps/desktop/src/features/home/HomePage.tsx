@@ -11,7 +11,7 @@ import { useAccounts, useActivity, useCatalog, useConversations, useModels, useU
 import { rangeStart } from "@/lib/ranges";
 import { GuideLink, HomeGuideCard } from "@/features/onboarding/GuideEntry";
 import { TodayPanel } from "./TodayPanel";
-import { t } from "@/lib/i18n";
+import { formatDate, t } from "@/lib/i18n";
 
 export function HomePage() {
   const client = useQueryClient();
@@ -34,7 +34,7 @@ export function HomePage() {
     }
   };
 
-  const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const today = formatDate(new Date(), { weekday: "long", month: "long", day: "numeric" });
   const list = accounts.data ?? [];
   const enabled = list.filter((a) => a.enabled);
   const healthy = enabled.filter((a) => a.health.status === "healthy").length;

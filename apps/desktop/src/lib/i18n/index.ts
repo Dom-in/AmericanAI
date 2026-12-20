@@ -245,6 +245,12 @@ export function formatMoney(amount: number, currency = "USD", options: Intl.Numb
   return numberFormat({ style: "currency", currency, ...options }).format(amount);
 }
 
+/** "Today", "Yesterday" or "2 days ago" in the current language, capitalised to stand as a label. */
+export function formatRelativeDay(daysAgo: number): string {
+  const text = new Intl.RelativeTimeFormat(intlTag(), { numeric: "auto" }).format(-daysAgo, "day");
+  return text.charAt(0).toLocaleUpperCase(intlTag()) + text.slice(1);
+}
+
 const listFormats = new Map<string, Intl.ListFormat>();
 /** "a, b and c" in the current language. */
 export function formatList(items: readonly string[], type: Intl.ListFormatType = "conjunction"): string {
