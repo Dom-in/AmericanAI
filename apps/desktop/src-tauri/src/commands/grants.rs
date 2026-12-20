@@ -7,6 +7,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::grant_choices::{GrantDecision, GrantOptions};
 use aai_app::guard_settings::GuardOverview;
 use aai_core::id::{CompanyId, EmployeeId};
@@ -39,9 +40,8 @@ pub async fn grant_options(
     state: State<'_, AppState>,
     approval_id: ApprovalId,
 ) -> ApiResult<GrantOptions> {
-    // Read through the session so a signed-out window sees nothing.
-    state.owner.current().await?;
-    Ok(state.core.grant_options(approval_id).await?)
+    let core = state.reading(Readable::Approval(approval_id)).await?;
+    Ok(core.grant_options(approval_id).await?)
 }
 
 /// "Allow for this run": approve and run the held call once, then allow
@@ -138,7 +138,8 @@ pub async fn grants_hard_refused(_state: State<'_, AppState>) -> ApiResult<Vec<H
 /// "always ask" patterns and recent holds (aai-app `guard_settings`).
 #[tauri::command]
 pub async fn guard_overview(state: State<'_, AppState>) -> ApiResult<GuardOverview> {
-    Ok(state.core.guard_overview(20).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.guard_overview(&actor, 20).await?)
 }
 
 /// Replace the extra "always ask" patterns. Only adds asks; the built-in

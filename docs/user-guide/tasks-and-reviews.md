@@ -85,6 +85,30 @@ When an employee hands in a task that has acceptance criteria, it stops on
    - **Send back**: write **What needs to change**. Keep **Start work again
      straight away** on to have the employee work on it again immediately.
 
+## Own this result
+
+**Work > Results** gives one employee a result to reach instead of a list of
+tasks. You write the result, how you will know it is done, the deadline and the
+spending limit. Saving starts nothing: work and spending begin when you choose
+**Start**.
+
+- **Done** means every line of proof has passing evidence. The card shows how
+  many are proven out of the total.
+- **Spending limit** covers the job's task and all its subtasks. Each step is
+  checked before the model is called, and work stops when the next step could
+  pass the limit. If two subtasks call a model at the same moment, both can be
+  let through, so the total can end slightly over the limit, by about the cost of
+  those calls. Leave a small margin when the amount matters. The company's own
+  budget applies as well.
+- **Ask me first** holds the kinds of action you tick until you answer on
+  **Reviews**, even when the company's policy would allow them. A job never gives
+  an employee a new permission.
+- **Check-ins** are read from the records and call no model. A passed deadline
+  is reported; it does not stop the work.
+- Only the owner can raise the limit or take something off "ask me first".
+- An employee who works through a vendor's own app cannot own a result, because
+  that app's cost cannot be held to a limit.
+
 ## Lessons
 
 Employees learn from your reviews. When you send work back with feedback, or

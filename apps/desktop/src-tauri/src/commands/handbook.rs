@@ -1,5 +1,5 @@
 //! A company's handbook: the owner's standing instructions for every
-//! employee. Reading is open to the webview; saving a version is the
+//! employee. Reading needs `company.view`; saving a version is the
 //! signed-in owner's decision, authorised and audited by `AppCore`.
 
 use crate::error::ApiResult;
@@ -14,7 +14,8 @@ pub async fn company_handbook(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<CompanyHandbook> {
-    Ok(state.core.company_handbook(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.company_handbook(&actor, company_id).await?)
 }
 
 /// Save a new version (restoring an old one is saving its text again).
