@@ -370,6 +370,7 @@ mod tests {
             events: vec![],
             final_text: None,
             final_is_error: false,
+            turn_ended: false,
             usage: Some(aai_extagent::Usage {
                 input_tokens: Some(2_000_000),
                 output_tokens: Some(0),
