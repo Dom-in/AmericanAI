@@ -9,6 +9,7 @@ mod desk_notify;
 mod desk_phone;
 mod error;
 mod events;
+mod external_links;
 mod gate;
 mod lifecycle;
 mod logging;
@@ -349,6 +350,9 @@ pub fn run() {
             commands::automations::automations_list,
             commands::automations::automation_create,
             commands::automations::automation_create_hook,
+            commands::automations::schedule_phrase_read,
+            commands::automations::scheduled_task_preview,
+            commands::automations::automation_create_scheduled_task,
             commands::automations::automation_set_enabled,
             commands::automations::automation_delete,
             commands::automations::automation_run_now,
@@ -634,6 +638,7 @@ pub fn run() {
             commands::automations::github_watches_list,
             commands::automations::github_watch_create,
             commands::automations::automation_run_options_set,
+            commands::automations::automation_ask_set,
             commands::skill_proposals::skill_proposals_list,
             commands::skill_proposals::skill_proposal_get,
             commands::skill_proposals::skill_proposal_edit,

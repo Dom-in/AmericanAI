@@ -32,8 +32,9 @@ use crate::action::{ActionCall, ActionOutcome, ApprovalGrant, RunContext};
 use crate::error::{AutomationError, AutomationResult};
 use crate::ids::WorkflowRunId;
 use crate::model::{
-    ApprovalDecisionRecord, ApprovalSource, ApprovalState, ConcurrencyPolicy, RunStatus, Step,
-    StepKind, StepRun, StepStatus, StopOutcome, TriggerKind, Workflow, WorkflowRun,
+    ApprovalDecisionRecord, ApprovalSource, ApprovalState, ConcurrencyPolicy, IfUnanswered,
+    RunStatus, Step, StepKind, StepRun, StepStatus, StopOutcome, TriggerKind, Workflow,
+    WorkflowRun, WorkflowSpec,
 };
 use crate::template;
 use aai_core::{ApprovalDecision, EventKind};
@@ -64,6 +65,31 @@ pub struct PendingApproval {
     pub workflow_name: String,
     pub step_id: String,
     pub approval: ApprovalState,
+    /// What happens at `run.wake_at` without an answer. `None`: it waits.
+    pub if_unanswered: Option<IfUnanswered>,
+    /// Name of the step an approval lets run; `None` when nothing follows.
+    pub then: Option<String>,
+}
+
+/// [`PendingApproval::if_unanswered`] and [`PendingApproval::then`] of the held step.
+fn consequences(spec: &WorkflowSpec, step_id: &str) -> (Option<IfUnanswered>, Option<String>) {
+    let Some(held) = spec.step(step_id) else {
+        return (None, None);
+    };
+    let StepKind::Approval {
+        timeout_secs,
+        if_unanswered,
+        ..
+    } = &held.kind
+    else {
+        // A held action runs itself once approved.
+        return (None, Some(held.label().to_string()));
+    };
+    let next = held.next.as_deref().and_then(|id| spec.step(id));
+    (
+        timeout_secs.map(|_| *if_unanswered),
+        next.map(|s| s.label().to_string()),
+    )
 }
 
 /// What [`AutomationService::recover`] found.
@@ -191,17 +217,22 @@ impl AutomationService {
             let Some(approval) = step.approval else {
                 continue;
             };
-            let workflow_name = self
+            let spec = self
                 .store()
                 .get_version(run.workflow_id, run.workflow_version)
                 .await?
-                .map(|w| w.spec.name)
+                .map(|w| w.spec);
+            let (if_unanswered, then) = spec
+                .as_ref()
+                .map(|s| consequences(s, &step_id))
                 .unwrap_or_default();
             out.push(PendingApproval {
                 run,
-                workflow_name,
+                workflow_name: spec.map(|s| s.name).unwrap_or_default(),
                 step_id,
                 approval,
+                if_unanswered,
+                then,
             });
         }
         Ok(out)

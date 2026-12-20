@@ -100,6 +100,17 @@ impl AnalyticsService {
         task_cost::similar_tasks(self.pool(), task, limit).await
     }
 
+    /// The same for a task that does not exist yet: the newest `limit`
+    /// finished tasks of `company` in `category`.
+    pub async fn category_usage(
+        &self,
+        company: CompanyId,
+        category: &str,
+        limit: u32,
+    ) -> AnalyticsResult<Option<TaskHistory>> {
+        task_cost::category_history(self.pool(), &company.to_string(), category, None, limit).await
+    }
+
     // ---- AI resources ---------------------------------------------------
 
     /// Requests, tokens and cost of everything the filter selects.
