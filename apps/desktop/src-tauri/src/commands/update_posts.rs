@@ -5,17 +5,16 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::update_posts::{UpdatePostInput, UpdatePostView};
+use aai_app::update_posts::{UpdatePostId, UpdatePostInput, UpdatePostView};
 use aai_git::RepositoryId;
 use tauri::State;
-use uuid::Uuid;
 
 #[tauri::command]
 pub async fn update_posts_list(state: State<'_, AppState>) -> ApiResult<Vec<UpdatePostView>> {
     Ok(state.core.update_posts()?.list().await?)
 }
 
-/// Connect a channel. Asks Discord and GitHub; posts nothing.
+/// Connect a channel, switched off. Asks Discord and GitHub; posts nothing.
 #[tauri::command]
 pub async fn update_post_create(
     state: State<'_, AppState>,
@@ -28,7 +27,7 @@ pub async fn update_post_create(
 #[tauri::command]
 pub async fn update_post_update(
     state: State<'_, AppState>,
-    id: Uuid,
+    id: UpdatePostId,
     input: UpdatePostInput,
 ) -> ApiResult<UpdatePostView> {
     let actor = state.owner.current().await?.actor();
@@ -38,7 +37,7 @@ pub async fn update_post_update(
 #[tauri::command]
 pub async fn update_post_set_enabled(
     state: State<'_, AppState>,
-    id: Uuid,
+    id: UpdatePostId,
     enabled: bool,
 ) -> ApiResult<UpdatePostView> {
     let actor = state.owner.current().await?.actor();
@@ -48,14 +47,17 @@ pub async fn update_post_set_enabled(
 
 /// Delete the connection and its address.
 #[tauri::command]
-pub async fn update_post_remove(state: State<'_, AppState>, id: Uuid) -> ApiResult<()> {
+pub async fn update_post_remove(state: State<'_, AppState>, id: UpdatePostId) -> ApiResult<()> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.update_posts()?.remove(&actor, id).await?)
 }
 
 /// Post one test message to the channel now.
 #[tauri::command]
-pub async fn update_post_test(state: State<'_, AppState>, id: Uuid) -> ApiResult<UpdatePostView> {
+pub async fn update_post_test(
+    state: State<'_, AppState>,
+    id: UpdatePostId,
+) -> ApiResult<UpdatePostView> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.update_posts()?.test(&actor, id).await?)
 }

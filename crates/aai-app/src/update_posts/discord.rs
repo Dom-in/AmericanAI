@@ -215,8 +215,7 @@ impl DiscordClient {
         });
         let resp = self
             .http
-            .post(self.url(a))
-            .query(&[("wait", "true")])
+            .post(format!("{}?wait=true", self.url(a)))
             .json(&body)
             .send()
             .await

@@ -56,6 +56,8 @@ use uuid::Uuid;
 pub const LOOK_BACK_HOURS: i64 = 24;
 pub const MAX_CONNECTIONS: usize = 10;
 pub const MAX_REPOSITORIES: usize = 20;
+/// Names one connected channel.
+pub type UpdatePostId = Uuid;
 const MAX_NAME: usize = 80;
 const TEST_TEXT: &str = "**AmericanAI**: this is a test. Updates will be posted in this channel.";
 
@@ -391,8 +393,8 @@ impl UpdatePosts<'_> {
     }
 
     /// Connect a channel. Asks Discord whether the address works; posts
-    /// nothing. Owner only, audited. It is on from the start, and its first
-    /// check only notes where to begin.
+    /// nothing. Owner only, audited. It stays off until the owner switches it
+    /// on; its first check then only notes where to begin.
     pub async fn create(
         &self,
         actor: &Actor,
@@ -426,7 +428,7 @@ impl UpdatePosts<'_> {
             id,
             name: input.name.trim().to_string(),
             webhook_id: a.id().to_string(),
-            enabled: true,
+            enabled: false,
             events: input.events.clone(),
             company: input.company(),
             work_since: now,
