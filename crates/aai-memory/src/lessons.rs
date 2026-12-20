@@ -273,7 +273,11 @@ impl MemoryService {
             task: new.task,
             decision_ref: new.decision_ref.clone(),
             reviewer: new.reviewer,
-            note: new.note.clone().filter(|n| !n.trim().is_empty()),
+            note: new
+                .note
+                .as_deref()
+                .filter(|n| !n.trim().is_empty())
+                .map(crate::policy::redact_probable),
             recorded_at: now(),
         };
         self.store

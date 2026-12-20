@@ -91,7 +91,7 @@ export default {
   blockedChoose: "Elige un modelo para enviar mensajes.",
   elapsedS: "{s} s",
   elapsedMin: "{m} min {s} s",
-  composerPlaceholder: "Mensaje. Intro para enviar, Mayús+Intro para una nueva línea.",
+  composerPlaceholder: "Mensaje",
   message: "Mensaje",
   stopTitle: "Detener la generación (Esc)",
   stop: "Detener",

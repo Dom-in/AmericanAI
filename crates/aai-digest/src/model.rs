@@ -10,6 +10,9 @@ use serde::Serialize;
 pub enum AttentionKind {
     /// A tool call held for a human decision (`tool_approvals`, pending).
     ToolApproval,
+    /// An automation run held at a step for the owner's decision
+    /// (`automation_runs`, waiting_approval).
+    AutomationApproval,
     /// A plan waiting for the owner's approval or answers (`planner_sessions`).
     PlanDecision,
     /// A delegation the main assistant only proposed (`assistant_proposals`, open).
@@ -35,7 +38,7 @@ pub enum AttentionKind {
 /// How urgent an item is. Lower sorts first. The rule, in full:
 ///
 /// 1. [`Urgency::Decide`]: work is stopped until the owner decides (held
-///    tool calls, plans awaiting approval or answers, inbox approval
+///    tool calls and automation steps, plans awaiting approval or answers, inbox approval
 ///    requests, escalations and review requests).
 /// 2. [`Urgency::Review`]: finished work waiting for review.
 /// 3. [`Urgency::Broken`]: failed, blocked, starved or stalled runs; failed
@@ -71,6 +74,8 @@ pub enum Screen {
     Assistant,
     /// A comms channel. The desktop has no channel route yet.
     Channel,
+    /// The automations screen, which lists held runs at the top.
+    Automations,
     /// The notification centre (title-bar bell). No route of its own.
     Notifications,
 }
@@ -93,6 +98,7 @@ impl LinkTarget {
             Screen::Run => Some(format!("/agents/{id}")),
             Screen::Planning => Some(format!("/planning/{id}")),
             Screen::Assistant => Some("/assistant".to_string()),
+            Screen::Automations => Some("/automations".to_string()),
             Screen::Channel | Screen::Notifications => None,
         };
         Self { screen, id, route }

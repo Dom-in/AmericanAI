@@ -2,6 +2,7 @@
 import { ChevronDown, ListFilter, PanelLeftClose, Plus, Search, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Link } from "react-router";
+import { AvatarStack } from "@/components/avatar";
 import { Button, EmptyState, IconButton, Skeleton, cx } from "@/components/ui";
 import { LoadProblem } from "@/components/LoadProblem";
 import type { ChatList } from "@/lib/api-chat";
@@ -168,10 +169,8 @@ function Group({ group, activeId, closed, onToggle }: { group: PeopleGroup; acti
           <span className="truncate">{group.title}</span>
           {group.companyName && <span className="people-group-company truncate">{group.companyName}</span>}
           {closed && (
-            <span className="people-stack" aria-hidden>
-              {group.people.slice(0, 4).map((p) => (
-                <PersonAvatar key={p.employee_id} name={p.name} size="sm" />
-              ))}
+            <span className="people-stack">
+              <AvatarStack people={group.people.map((p) => ({ id: p.employee_id, name: p.name }))} decorative />
             </span>
           )}
           {closed && group.unread > 0 && (
@@ -201,7 +200,7 @@ function PersonRow({ person: p, active }: { person: Person; active: boolean }) {
   return (
     <li>
       <Link to={`/chat/${p.employee_id}`} data-stop className={cx("person", active && "is-active", p.unread > 0 && "is-unread")} aria-current={active ? "page" : undefined}>
-        <PersonAvatar name={p.name} size="lg" activity={p.activity} unread={p.unread} />
+        <PersonAvatar id={p.employee_id} name={p.name} size="lg" activity={p.activity} unread={p.unread} />
         <span className="person-text">
           <span className="person-top">
             <span className="person-name truncate">{p.name}</span>

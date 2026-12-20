@@ -16,7 +16,8 @@ aai-gateway.workspace = true
 # `HumanActor`: only a verified human opens a visible login/terminal window.
 aai-security.workspace = true
 sqlx.workspace = true
-tokio = { workspace = true, features = ["process", "io-util", "rt"] }
+# `net`: whether a vendor's sign-in server can be reached at all.
+tokio = { workspace = true, features = ["process", "io-util", "rt", "net", "time", "macros"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

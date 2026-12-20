@@ -502,6 +502,7 @@ export const EVENT_KINDS = [
   "workflow_triggered",
   "workflow_completed",
   "workflow_failed",
+  "workflow_needs_approval",
   "notification_created",
   "budget_warning",
   "budget_blocked",

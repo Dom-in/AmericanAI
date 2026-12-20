@@ -49,8 +49,3 @@
 
 /* ---- Reports ---------------------------------------------------------------- */
 
-.report-table-title {
-  margin: 0;
-  font-size: var(--t-13);
-  font-weight: var(--w-medium);
-}

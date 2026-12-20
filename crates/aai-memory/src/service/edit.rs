@@ -10,6 +10,7 @@ impl MemoryService {
         let now = now();
         let mut m = self.require(id).await?;
         let before = m.clone();
+        let mut patched_text = false;
         if let Some(kind) = patch.kind {
             if kind != m.kind && (kind.is_reserved() || m.kind.is_reserved()) {
                 return Err(MemoryError::Invalid(format!(
@@ -21,11 +22,14 @@ impl MemoryService {
         }
         if let Some(content) = patch.content {
             m.content = content.trim().to_string();
+            patched_text = true;
         }
         if let Some(title) = patch.title {
             m.title = self.resolve_title(&title, &m.content);
+            patched_text = true;
         }
         if let Some(tags) = patch.tags {
+            check_tags(&tags)?;
             m.tags = normalise_tags(tags);
         }
         if let Some(importance) = patch.importance {
@@ -43,6 +47,10 @@ impl MemoryService {
             return Ok(m);
         }
         self.check_policy(&m.title, &m.content)?;
+        if patched_text {
+            m.title = redact_probable(&m.title);
+            m.content = redact_probable(&m.content);
+        }
         let versioned = m.kind != before.kind
             || m.title != before.title
             || m.content != before.content

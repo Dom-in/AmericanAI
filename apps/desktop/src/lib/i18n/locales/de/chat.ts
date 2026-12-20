@@ -161,4 +161,12 @@ export default {
   "tool.note.plain": "Fortschritt notiert",
   "tool.other.now": "Nutzt {what}",
   "tool.other.done": "Benutzt: {what}",
+  followUps: "Warten auf das Senden",
+  followUpsWhen: "Wird gesendet, sobald {name} fertig ist.",
+  followUpsHeld: "Noch nicht gesendet. Senden, ändern oder entfernen Sie sie.",
+  sendNow: "Jetzt senden",
+  editFollowUp: "Diese Nachricht ändern",
+  removeFollowUp: "Diese Nachricht entfernen",
+  queueSend: "Senden, sobald {name} fertig ist",
+  queued: "Wird gesendet, sobald {name} fertig ist",
 };

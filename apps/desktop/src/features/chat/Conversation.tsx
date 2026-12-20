@@ -14,13 +14,15 @@ import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
+import { FollowUps } from "./FollowUps";
 import { MessageBubble, OutgoingBubble } from "./MessageBubble";
 import { plainPreview, type Person } from "./people";
 import { PersonAvatar } from "./PersonAvatar";
+import { addFollowUp, newFollowUp } from "./queue";
 import { useDraft } from "./stored";
 import { lastIncoming, messagesOf, threadItems, timeLabel } from "./thread";
 import { useThreadScroll } from "./useThreadScroll";
-import { questionState, withRuns } from "./work";
+import { awaitsAnswer, questionState, withRuns } from "./work";
 import { FinishedRun, LiveWork, WaitingForReplies } from "./WorkLines";
 
 export function Conversation({ person: p, people }: { person: Person; people: readonly Person[] }) {
@@ -110,6 +112,13 @@ export function Conversation({ person: p, people }: { person: Person; people: re
 
   const box = useRef<HTMLTextAreaElement>(null);
   const answer = useCallback(() => box.current?.focus(), []);
+  // An answer to their question goes at once; anything else waits until they are free.
+  const waits = useMemo(() => working && !awaitsAnswer(messages), [working, messages]);
+  /** They are busy: the message waits above the box, where it can still be changed. */
+  const queue = (text: string) => {
+    addFollowUp(newFollowUp(p.employee_id, text));
+    announce(t("chat.queued", { name: p.name }));
+  };
   const submit = (text: string) => {
     scroll.toEnd();
     void send(text);
@@ -177,12 +186,21 @@ export function Conversation({ person: p, people }: { person: Person; people: re
           </button>
         )}
         <WaitingForReplies person={p} people={people} />
+        <FollowUps
+          employeeId={p.employee_id}
+          name={p.name}
+          onEdit={(text) => {
+            setDraft([text, draft].filter(Boolean).join("\n\n"));
+            box.current?.focus();
+          }}
+        />
         <ChatComposer
           boxRef={box}
           name={p.name}
           draft={draft}
           onDraft={setDraft}
-          onSend={submit}
+          onSend={waits ? queue : submit}
+          sendLabel={waits ? t("chat.queueSend", { name: p.name }) : t("chat.send")}
           closed={p.retired ? t("chat.hasLeft", { name: p.name }) : null}
           note={stop.data?.engaged ? t("chat.stopEngaged", { name: p.name }) : null}
           onStop={working && runId ? () => halt.mutate(runId) : null}
@@ -198,7 +216,7 @@ function Opening({ person: p }: { person: Person }) {
   const t = useT();
   return (
     <div className="conversation-opening">
-      <PersonAvatar name={p.name} size="lg" />
+      <PersonAvatar id={p.employee_id} name={p.name} size="xl" />
       <EmptyState title={t("chat.openingTitle", { name: p.name })}>
         <p>{t("chat.openingBody", { title: p.title, company: p.companyName })}</p>
       </EmptyState>

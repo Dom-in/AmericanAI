@@ -1,5 +1,5 @@
 /**
- * The first-run extras (Discord presence, automatic update checks), kept in the
+ * Discord presence and automatic update checks: chosen in Settings, kept in the
  * backend: Discord in its own presence settings (aai-presence, the single source
  * for whether anything is shared), the update check in the app preferences.
  *
@@ -28,6 +28,16 @@ export async function saveExtras(backend: ExtrasBackend, extras: Extras): Promis
   if (presence.enabled !== extras.discordPresence) {
     await backend.setPresence({ ...presence, enabled: extras.discordPresence });
   }
+}
+
+/**
+ * A new install shares nothing until the owner says so: the presence setting
+ * ships switched on, and the guided start no longer asks about it. Settings
+ * turns it on.
+ */
+export async function presenceOffForNewInstall(backend: Pick<ExtrasBackend, "getPresence" | "setPresence">): Promise<void> {
+  const presence = await backend.getPresence();
+  if (presence.enabled) await backend.setPresence({ ...presence, enabled: false });
 }
 
 /** The stored choice, or null when the update check was never chosen. */

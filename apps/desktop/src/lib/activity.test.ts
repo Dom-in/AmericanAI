@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppEvent } from "./api";
-import { dayLabel, describeRefs, eventRefs, formatSpan, groupByTask, mergeNames, sinceFor, type ActivityNames } from "./activity";
+import { dayLabel, describeRefs, eventRefs, formatSpan, groupByTask, mergeNames, sinceFor, splitByDay, type ActivityNames } from "./activity";
 
 const ev = (id: string, at: string, payload: unknown, kind = "task_updated"): AppEvent => ({ id, kind, at, summary: id, payload });
 const names: ActivityNames = {
@@ -22,6 +22,26 @@ describe("event references", () => {
   it("merges names across pages", () => {
     const merged = mergeNames([{ names }, { names: { companies: { c2: "Other" }, employees: {}, tasks: {} } }, {}]);
     expect(Object.keys(merged.companies)).toEqual(["c1", "c2"]);
+  });
+});
+
+describe("splitting by day", () => {
+  const now = new Date(2026, 0, 5, 12, 0);
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString();
+  it("puts each item under its local day, newest first", () => {
+    const items = groupByTask([ev("a", at(5, 9), null), ev("b", at(5, 8), null), ev("c", at(4, 23), null), ev("d", at(1, 1), null)], () => false);
+    const days = splitByDay(items, now);
+    expect(days.map((d) => [d.key, d.items.length])).toEqual([["a", 2], ["c", 1], ["d", 1]]);
+    expect(new Set(days.map((d) => d.day)).size).toBe(3);
+  });
+  it("keeps a task group that crosses midnight under its newest event", () => {
+    const items = groupByTask([ev("a", at(5, 0), { task_id: "t1" }), ev("b", at(4, 23), { task_id: "t1" }), ev("c", at(4, 22), null)], () => false);
+    const days = splitByDay(items, now);
+    expect(days.map((d) => d.items.map((i) => i.type))).toEqual([["task"], ["event"]]);
+    expect(days[1]!.key).toBe("c");
+  });
+  it("has no days without items", () => {
+    expect(splitByDay([], now)).toEqual([]);
   });
 });
 

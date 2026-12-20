@@ -28,6 +28,7 @@ export default {
   alsoShow: "Visa även",
   elapsedLabel: "Tid sedan AmericanAI startade",
   buttonLabel: "En Prova AmericanAI-knapp som länkar till projektet på GitHub",
+  buttonHint: "Discord visar inte knappen för dig själv. Andra ser den på din profil.",
   preview: "Förhandsvisning",
   notSaved: "Ändringen sparades inte: {error}",
   previewUnavailable: "Förhandsvisningen är inte tillgänglig just nu.",

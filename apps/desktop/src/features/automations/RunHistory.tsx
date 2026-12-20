@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
-import { Button, EmptyState, ErrorState, Panel, Skeleton, Status } from "@/components/ui";
+import { Button, ErrorState, Section, Skeleton, Status } from "@/components/ui";
 import { automationsApi, type AutomationRunView } from "@/lib/api-automations";
 import { RUN_STATUS, STEP_STATUS, isFinished, triggeredBy } from "@/lib/automations";
 import { queryKeys } from "@/lib/events";
@@ -9,63 +9,70 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { useAutomationRun, useAutomationRuns } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import "../records/records.css";
 
-/** Runs, newest first: of one automation, or of all. */
+/** How many runs show before "Show all". */
+const FIRST_RUNS = 5;
+
+/** Runs, newest first: of one automation, or of all. The newest few show; the rest open on request. */
 export function RunHistory({ workflowId, workflowName, onShowAll }: { workflowId: string | null; workflowName: string | null; onShowAll: () => void }) {
   const runs = useAutomationRuns(workflowId);
   const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const list = runs.data ?? [];
   return (
-    <Panel
+    <Section
       title={workflowName ? t("automations.runsOf", { name: workflowName }) : t("automations.runHistory")}
-      flush
       actions={
         workflowId && (
-          <Button size="sm" variant="ghost" onClick={onShowAll}>
+          <Button variant="ghost" onClick={onShowAll}>
             {t("automations.allAutomations")}
           </Button>
         )
       }
     >
       {runs.error && <ErrorState compact error={runs.error} title={t("automations.runsLoadFailed")} onRetry={() => void runs.refetch()} />}
-      {runs.isPending && (
-        <div className="panel-body">
-          <Skeleton lines={3} />
-        </div>
-      )}
-      {runs.data && runs.data.length === 0 && <EmptyState compact title={t("automations.noRuns")} />}
-      {runs.data && runs.data.length > 0 && (
-        <ul className="fact-list">
-          {runs.data.map((r) => (
+      {runs.isPending && <Skeleton lines={3} />}
+      {runs.data && list.length === 0 && <p className="muted">{t("automations.noRuns")}</p>}
+      {list.length > 0 && (
+        <ul className="rec-card">
+          {(all ? list : list.slice(0, FIRST_RUNS)).map((r) => (
             <RunRow key={r.run.id} view={r} onOpen={() => setOpen(r.run.id)} />
           ))}
         </ul>
       )}
+      {list.length > FIRST_RUNS && (
+        <div className="rec-foot">
+          <Button variant="ghost" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+            {all ? t("records.auto.fewerRuns") : t("records.auto.allRuns", { count: list.length })}
+          </Button>
+        </div>
+      )}
       <RunDialog runId={open} onClose={() => setOpen(null)} />
-    </Panel>
+    </Section>
   );
 }
 
-function RunRow({ view, onOpen }: { view: AutomationRunView; onOpen: () => void }) {
+export function RunRow({ view, onOpen }: { view: AutomationRunView; onOpen: () => void }) {
   const r = view.run;
   const s = RUN_STATUS[r.status];
   return (
-    <li>
-      <span className="truncate">
-        <button type="button" className="link-btn" onClick={onOpen}>
-          {view.workflow_name}
-        </button>{" "}
-        <span className="faint">{triggeredBy(r.trigger.kind, r.trigger.actor)}</span>
-        {r.error && (
-          <>
-            <br />
-            <span className="muted selectable">{r.error}</span>
-          </>
-        )}
-      </span>
-      <span className="row-actions">
-        <Status tone={s.tone}>{s.label}</Status>
-        <span className="faint">{formatRelative(r.created_at)}</span>
-      </span>
+    <li className="rec-row rec-row-plain">
+      <div className="rec-text">
+        <span className="rec-title">
+          <button type="button" className="rec-link" onClick={onOpen}>
+            {view.workflow_name}
+          </button>
+        </span>
+        <span className="rec-meta">
+          <span>{triggeredBy(r.trigger.kind, r.trigger.actor)}</span>
+          {r.error && <span className="selectable">{r.error}</span>}
+        </span>
+      </div>
+      <Status tone={s.tone}>{s.label}</Status>
+      <time className="rec-time" dateTime={r.created_at} title={formatDateTime(r.created_at)}>
+        {formatRelative(r.created_at)}
+      </time>
     </li>
   );
 }

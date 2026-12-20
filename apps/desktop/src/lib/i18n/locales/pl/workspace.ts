@@ -91,7 +91,7 @@ export default {
   blockedChoose: "Wybierz model, aby wysyłać wiadomości.",
   elapsedS: "{s} s",
   elapsedMin: "{m} min {s} s",
-  composerPlaceholder: "Wiadomość. Enter wysyła, Shift+Enter dodaje nowy wiersz.",
+  composerPlaceholder: "Wiadomość",
   message: "Wiadomość",
   stopTitle: "Zatrzymaj generowanie (Esc)",
   stop: "Zatrzymaj",

@@ -281,9 +281,7 @@ impl AutomationService {
                 requested_at: now,
                 decision: None,
             });
-            return self
-                .suspend(wf, run, &record, RunStatus::WaitingApproval)
-                .await;
+            return self.hold(wf, run, &record).await;
         };
         if record.status == StepStatus::WaitingApproval && record.wake_at.is_some_and(|w| w <= now)
         {

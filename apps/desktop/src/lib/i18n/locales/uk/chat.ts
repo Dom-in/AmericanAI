@@ -161,4 +161,12 @@ export default {
   "tool.note.plain": "Записано прогрес",
   "tool.other.now": "Використовує {what}",
   "tool.other.done": "Використано {what}",
+  followUps: "Очікують надсилання",
+  followUpsWhen: "Надішлеться, коли {name} закінчить.",
+  followUpsHeld: "Ще не надіслано. Надішліть, змініть або видаліть їх.",
+  sendNow: "Надіслати зараз",
+  editFollowUp: "Змінити це повідомлення",
+  removeFollowUp: "Видалити це повідомлення",
+  queueSend: "Надіслати, коли {name} закінчить",
+  queued: "Буде надіслано, коли {name} закінчить",
 };

@@ -1,4 +1,4 @@
-import { Avatar } from "@/components/work";
+import { EmployeeAvatar } from "@/components/avatar";
 import { StatusDot, cx } from "@/components/ui";
 import type { ChatActivity } from "@/lib/api-chat";
 import { formatInt } from "@/lib/format";
@@ -6,8 +6,12 @@ import { useT } from "@/lib/i18n";
 import { presenceText } from "./people";
 
 interface Props {
+  /** The employee id: the same one shows the same bird on every screen. */
+  id: string;
   name: string;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "lg" | "xl";
+  /** The name is not written beside the picture, so it is spoken. */
+  speakName?: boolean;
   activity?: ChatActivity;
   unread?: number;
 }
@@ -16,12 +20,12 @@ interface Props {
  * An employee's picture with, at its corner, the one thing that matters most: unread
  * messages, else that they wait for the owner, else that they are working.
  */
-export function PersonAvatar({ name, size = "md", activity, unread = 0 }: Props) {
+export function PersonAvatar({ id, name, size = "sm", speakName = false, activity, unread = 0 }: Props) {
   const t = useT();
   const presence = activity?.presence ?? "idle";
   return (
     <span className={cx("chat-avatar", `chat-avatar-${size}`)}>
-      <Avatar name={name} size={size} />
+      <EmployeeAvatar id={id} name={name} size={size} decorative={!speakName} />
       {unread > 0 ? (
         <span className="chat-avatar-count num">
           <span aria-hidden>{unread > 99 ? "99+" : formatInt(unread)}</span>

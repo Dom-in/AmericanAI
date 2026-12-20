@@ -95,8 +95,8 @@ pub fn claude_code_subscription() -> ExternalAgentSpec {
             terms_source: format!("{TERMS} (Claude)"),
             login: Some(LoginCommand {
                 args: vec!["auth".into(), "login".into()],
-                instructions: "A browser opens on claude.ai. Sign in with your Pro/Max/Team \
-                               account, then close this window."
+                instructions: "Claude Code opens Anthropic's website in your browser. Sign in \
+                               there, then close this window."
                     .into(),
             }),
             // Official status command; its exit code when signed out is unconfirmed,
@@ -180,11 +180,20 @@ pub fn antigravity() -> ExternalAgentSpec {
             ),
             terms_source: format!("{TERMS} (Antigravity)"),
             login: Some(LoginCommand {
-                args: vec![],
-                instructions: "Sign in once in this interactive session, then close it.".into(),
+                // antigravity.google/docs/install, checked 2026-12-20.
+                args: vec!["login".into()],
+                instructions: "Antigravity opens Google's website in your browser. Sign in \
+                               there, then close this window."
+                    .into(),
             }),
-            // No status command confirmed: an "authentication required" result means signed out.
-            status: None,
+            // Documented: exit code 0 when signed in, 1 when not.
+            status: Some(StatusCheck {
+                args: vec!["login".into(), "--status".into()],
+                signed_in_exit_codes: vec![0],
+                signed_in_marker: None,
+                signed_out_marker: None,
+                timeout_secs: 20,
+            }),
             key: None,
         },
     );

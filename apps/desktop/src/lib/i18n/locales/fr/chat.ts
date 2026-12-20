@@ -161,4 +161,12 @@ export default {
   "tool.note.plain": "Avancement noté",
   "tool.other.now": "Utilise {what}",
   "tool.other.done": "Utilisé : {what}",
+  followUps: "En attente d’envoi",
+  followUpsWhen: "Envoyés quand {name} aura fini.",
+  followUpsHeld: "Pas encore envoyés. Envoyez-les, modifiez-les ou retirez-les.",
+  sendNow: "Envoyer maintenant",
+  editFollowUp: "Modifier ce message",
+  removeFollowUp: "Retirer ce message",
+  queueSend: "Envoyer quand {name} aura fini",
+  queued: "Sera envoyé quand {name} aura fini",
 };

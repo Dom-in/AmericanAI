@@ -99,9 +99,7 @@ impl AutomationService {
                 requested_at: now,
                 decision: None,
             });
-            return self
-                .suspend(wf, run, &record, RunStatus::WaitingApproval)
-                .await;
+            return self.hold(wf, run, &record).await;
         }
 
         let doc = self.context(wf, run).await?;
@@ -249,8 +247,7 @@ impl AutomationService {
                     requested_at: now,
                     decision: None,
                 });
-                self.suspend(wf, run, &record, RunStatus::WaitingApproval)
-                    .await
+                self.hold(wf, run, &record).await
             }
         }
     }

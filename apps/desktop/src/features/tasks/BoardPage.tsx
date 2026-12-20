@@ -8,6 +8,7 @@ import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/w
 import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, cx } from "@/components/ui";
 import { api, type BoardLane, type ColumnKey, type MoveOutcome, type OverlapNotice, type ReviewWait, type Task } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
+import { useCurrentCompany } from "@/lib/company";
 import { useAgentRuns, useBoard, useOrgView, useWorkOverlaps, useWorkReviewWaits } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { TASK_STATUS, columnKeyId } from "@/lib/work";
@@ -21,6 +22,9 @@ import { t as tt } from "@/lib/i18n";
 export function BoardPage() {
   const [creating, setCreating] = useState(false);
   useCreateKey(useCallback(() => setCreating(true), []));
+  // As on the list: an empty board offers its one button in the middle, not a second one up here.
+  const board = useBoard(useCurrentCompany().company?.id ?? null);
+  const started = (board.data?.lanes ?? []).some((l) => l.tasks.length > 0);
   return (
     <div className="board-page">
       <header className="page-head board-head">
@@ -30,10 +34,14 @@ export function BoardPage() {
         </div>
         <div className="page-actions">
           <CompanyPicker />
-          <TaskViewSwitch current="board" />
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)} aria-keyshortcuts="C" title={tt("tasks.newTaskKey")}>
-            {tt("tasks.newTask")}
-          </Button>
+          {started && (
+            <>
+              <TaskViewSwitch current="board" />
+              <Button variant="primary" icon={Plus} onClick={() => setCreating(true)} aria-keyshortcuts="C" title={tt("tasks.newTaskKey")}>
+                {tt("tasks.newTask")}
+              </Button>
+            </>
+          )}
         </div>
       </header>
       <CompanyGate>{(companyId) => <Board companyId={companyId} creating={creating} onCreatingChange={setCreating} />}</CompanyGate>
@@ -53,6 +61,11 @@ interface DragState {
   y: number;
   width: number;
   over: string | null;
+}
+
+/** Built-in columns follow the app language; the backend's name is used for the rest. */
+function laneName({ column }: BoardLane): string {
+  return column.builtin && column.key.kind === "core" ? TASK_STATUS[column.key.value].label : column.name;
 }
 
 function refusalOf(task: Task, outcome: Extract<MoveOutcome, { outcome: "refused" }>): Refusal {
@@ -173,7 +186,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
   const requestMove = (task: Task, lane: BoardLane) => {
     const from = lanes.find((l) => l.tasks.some((t) => t.id === task.id));
     if (from && columnKeyId(from.column.key) === columnKeyId(lane.column.key)) return;
-    move.mutate({ task, column: lane.column.key, columnName: lane.column.name, confirmed: false });
+    move.mutate({ task, column: lane.column.key, columnName: laneName(lane), confirmed: false });
   };
 
   // Pointer events rather than HTML5 drag and drop: they behave the same in every webview.
@@ -235,14 +248,14 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
         <div className="panel">
           <EmptyState
             icon={ClipboardCheck}
-            title={tt("tasks.boardEmpty")}
+            title={tt("tasks.noTasks")}
             actions={
               <Button variant="primary" icon={Plus} onClick={() => onCreatingChange(true)}>
-                {tt("tasks.createTask")}
+                {tt("tasks.createFirst")}
               </Button>
             }
           >
-            <p>{tt("tasks.boardEmptyBody")}</p>
+            <p>{tt("tasks.noTasksBody")}</p>
           </EmptyState>
         </div>
       )}
@@ -287,9 +300,9 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
             const cards = shownTasks(lane);
             const count = filtered ? tt("tasks.laneShownOf", { shown: cards.length, count: lane.tasks.length }) : tt("tasks.nTasks", { count: lane.tasks.length });
             return (
-              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${lane.column.name}, ${count}`}>
+              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${laneName(lane)}, ${count}`}>
                 <header className="board-lane-head">
-                  <h2>{lane.column.name}</h2>
+                  <h2>{laneName(lane)}</h2>
                   <span className="faint num" title={count}>
                     {filtered ? `${cards.length}/${lane.tasks.length}` : lane.tasks.length}
                   </span>
@@ -364,7 +377,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                                 .filter((l) => columnKeyId(l.column.key) !== laneId)
                                 .map((l) => (
                                   <option key={columnKeyId(l.column.key)} value={columnKeyId(l.column.key)}>
-                                    {l.column.name}
+                                    {laneName(l)}
                                   </option>
                                 ))}
                             </ApplySelect>

@@ -29,13 +29,15 @@ export interface FreeKeyGuideProps {
   initialProvider?: ProviderKind;
   /** Called from "Close" on the last step, and from "Cancel". Hidden when absent. */
   onClose?: () => void;
+  /** Leave out the title, for a dialog that already shows it. */
+  bare?: boolean;
   /** Rendering tests: the state to start in. */
   initialState?: GuideState;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function FreeKeyGuide({ adapter, providers = FREE_KEY_PROVIDERS, initialProvider, onClose, initialState }: FreeKeyGuideProps) {
+export function FreeKeyGuide({ adapter, providers = FREE_KEY_PROVIDERS, initialProvider, onClose, bare = false, initialState }: FreeKeyGuideProps) {
   const t = useT();
   const id = useId();
   const [state, dispatch] = useReducer(guideReducer, initialState ?? (findProvider(providers, initialProvider ?? null) ? { ...INITIAL_STATE, provider: initialProvider ?? null } : INITIAL_STATE));
@@ -86,11 +88,13 @@ export function FreeKeyGuide({ adapter, providers = FREE_KEY_PROVIDERS, initialP
   };
 
   return (
-    <section className="fk" aria-labelledby={`${id}-title`}>
+    <section className="fk" aria-labelledby={bare ? undefined : `${id}-title`} aria-label={bare ? t("freeKeyGuide.title") : undefined}>
       <header className="fk-head">
-        <h2 className="fk-title" id={`${id}-title`}>
-          <Gift size={16} aria-hidden /> {t("freeKeyGuide.title")}
-        </h2>
+        {!bare && (
+          <h2 className="fk-title" id={`${id}-title`}>
+            <Gift size={16} aria-hidden /> {t("freeKeyGuide.title")}
+          </h2>
+        )}
         {n != null && (
           <p className="fk-step-count" aria-live="polite">
             {t("freeKeyGuide.stepOf", { n, total: 3, label: stepLabel(state.step) })}
