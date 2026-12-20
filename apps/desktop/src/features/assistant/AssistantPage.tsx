@@ -48,6 +48,7 @@ import { useBriefing } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { Markdown } from "@/features/workspace/Markdown";
 import { rich } from "@/components/RichText";
+import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { t } from "@/lib/i18n";
 import { AssistantInbox } from "./AssistantInbox";
 import "./assistant.css";
@@ -552,7 +553,7 @@ function Composer({ draft, onDraft, onSend, busy, paused }: { draft: string; onD
   }, [busy]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isSendKeyEvent(e.nativeEvent, getSendKey())) {
       e.preventDefault();
       onSend();
     }

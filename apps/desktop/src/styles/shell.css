@@ -798,3 +798,37 @@
   font-size: var(--t-16);
   letter-spacing: 0.04em;
 }
+
+/* ---- Keyboard shortcut sheet ------------------------------------------------ */
+
+.shortcut-sheet {
+  display: grid;
+  gap: var(--s4);
+}
+.shortcut-sheet-head {
+  margin-bottom: var(--s2);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.shortcut-list {
+  display: grid;
+  margin: 0;
+}
+.shortcut-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) 1fr;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s1h) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.shortcut-row dd {
+  margin: 0;
+}
+.shortcut-chord {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1h);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+}

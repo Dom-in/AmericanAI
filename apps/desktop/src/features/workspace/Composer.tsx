@@ -2,6 +2,7 @@
 import { CircleStop, Send } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui";
+import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { useT } from "@/lib/i18n";
 
 // ---- composer -------------------------------------------------------------------
@@ -34,7 +35,7 @@ export function Composer({ draft, onDraft, onSend, onStop, generating, stopping,
   }, [generating]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isSendKeyEvent(e.nativeEvent, getSendKey())) {
       e.preventDefault();
       onSend();
     }
