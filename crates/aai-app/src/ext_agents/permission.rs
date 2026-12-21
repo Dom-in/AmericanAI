@@ -381,7 +381,7 @@ impl AppCore {
             emergency_stop: self.emergency_stop.clone(),
             grants: self.grant_check.clone(),
             waiting: self.ext_agents.waiting.clone(),
-            agent: spec.display_name,
+            agent: spec.app_name().to_string(),
             run: run.id,
             task: run.task_id,
             company,

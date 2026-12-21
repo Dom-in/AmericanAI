@@ -89,6 +89,7 @@ pub enum PromptDelivery {
 pub struct ExternalAgentSpec {
     /// Stable owner-chosen id: lowercase letters, digits, `-` and `_`.
     pub id: String,
+    /// For owner and settings only; elsewhere use [`Self::app_name`].
     pub display_name: String,
     /// A bare program name found on PATH (`claude`, `gemini`), or an
     /// absolute path the owner chose. Never a relative path.
@@ -160,6 +161,16 @@ fn invalid(msg: impl Into<String>) -> ExtAgentError {
 }
 
 impl ExternalAgentSpec {
+    /// What messages, approvals and records of a company's work call this
+    /// agent. A further account goes by its app there: what the owner called
+    /// it is private, and people of that company read these texts.
+    pub fn app_name(&self) -> &str {
+        if self.account_of.is_none() {
+            return &self.display_name;
+        }
+        crate::accounts::profile_of(self).map_or("this agent", |p| p.app)
+    }
+
     /// Check every rule. Called on save and again before every launch.
     pub fn validate(&self) -> ExtResult<()> {
         validate_id(&self.id)?;

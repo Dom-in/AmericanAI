@@ -139,7 +139,7 @@ impl ExternalAgentRunner {
             return Ok(RunOutcome::Denied {
                 reason: format!(
                     "{} has no headless mode; only \"Open in terminal\" for the owner is offered",
-                    spec.display_name
+                    spec.app_name()
                 ),
             });
         }
@@ -183,7 +183,9 @@ impl ExternalAgentRunner {
             return Ok(RunOutcome::Busy {
                 reason: format!(
                     "{} is already running {} task(s) (counted over all accounts of the same app); the cap is {}",
-                    spec.display_name, spec.max_concurrent_runs, spec.max_concurrent_runs
+                    spec.app_name(),
+                    spec.max_concurrent_runs,
+                    spec.max_concurrent_runs
                 ),
             });
         };
@@ -236,7 +238,7 @@ impl ExternalAgentRunner {
         let Some(base) = &req.base_ref else {
             return Ok(Some(format!(
                 "{} loads repository config; the launch needs the branch's base to check it",
-                spec.display_name
+                spec.app_name()
             )));
         };
         let mut touched: Vec<String> = changed_since(&req.worktree, base)
@@ -263,7 +265,7 @@ impl ExternalAgentRunner {
         Ok(Some(format!(
             "this branch changes agent configuration that {} would load ({}); the owner must \
              review and merge or remove it first",
-            spec.display_name,
+            spec.app_name(),
             touched.join(", ")
         )))
     }
@@ -308,7 +310,7 @@ impl ExternalAgentRunner {
                     .ok_or_else(|| {
                         ExtAgentError::AuthNotReady(format!(
                             "no API key is stored for {}",
-                            spec.display_name
+                            spec.app_name()
                         ))
                     })?;
                 Some(key)
