@@ -7,8 +7,9 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
 use aai_app::employee_memory::{EmployeeMemory, EmployeeMemoryItem, MemoryEdit};
+use aai_app::learned::{CompanyLearning, LearnedDecision, LearnedId, LearnedItem};
 use aai_app::learning::{Lesson, MemoryId, ReviewStats};
-use aai_core::id::EmployeeId;
+use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use tauri::State;
 
 /// The employee's lessons, strongest first, with where each came from.
@@ -113,4 +114,36 @@ pub async fn employee_memory_forget_all(
         .core
         .employee_memory_forget_all(&actor, employee_id)
         .await?)
+}
+
+/// What a company's employees have learned, what went wrong, and whether
+/// lessons helped.
+#[tauri::command]
+pub async fn company_learning(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<CompanyLearning> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.company_learning(&actor, company_id).await?)
+}
+
+/// What was learned from one task.
+#[tauri::command]
+pub async fn task_learned(
+    state: State<'_, AppState>,
+    task_id: TaskId,
+) -> ApiResult<Vec<LearnedItem>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.task_learned(&actor, task_id).await?)
+}
+
+/// Keep, change, forget, or take the latest step back.
+#[tauri::command]
+pub async fn learned_decide(
+    state: State<'_, AppState>,
+    id: LearnedId,
+    decision: LearnedDecision,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.learned_decide(&actor, id, decision).await?)
 }

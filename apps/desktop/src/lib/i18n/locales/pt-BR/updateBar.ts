@@ -33,5 +33,11 @@ export default {
   pauseFailed: "Não foi possível pausar o trabalho novo",
   paused: "O trabalho novo está pausado em todas as empresas. Retome-o na visão geral de cada empresa depois de reiniciar.",
   workFinished: "O trabalho em andamento terminou. Reinicie para concluir a atualização quando quiser.",
+  withdrawn: "A v{version} não é mais oferecida. O download foi descartado e nada foi instalado. Você continua com a versão que tem.",
+  replaced: "Seu download foi substituído pela v{version} e nada foi instalado. Atualize de novo para obtê-la.",
+  unconfirmedTitle: "Não foi possível verificar esta versão de novo",
+  unconfirmedBody: "O AmericanAI não conseguiu perguntar ao servidor de atualizações se a v{version} ainda é oferecida. Verifique sua conexão com a internet. O download está guardado e a assinatura foi verificada, mas a versão pode ter sido retirada desde então. Você pode instalá-la agora ou tentar mais tarde.",
+  checkAgain: "Verificar de novo",
+  installAnyway: "Instalar mesmo assim",
   connectionFailed: "não foi possível acessar o servidor de atualizações. Verifique a conexão e tente de novo.",
 };

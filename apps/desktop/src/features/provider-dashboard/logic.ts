@@ -4,6 +4,7 @@
  * validation and payload building. No React, no I/O.
  */
 import { providerNote } from "@/lib/providerNotes";
+import { PAIRED_DEVICE } from "@/lib/api";
 import { testBillingText } from "@/lib/api-connection";
 import { formatLatency, formatUsd, formatUntil } from "@/lib/format";
 import { formatNumber, localizeFields, plural, t } from "@/lib/i18n";
@@ -81,7 +82,8 @@ export function groupProviders(providers: readonly ProviderInfo[], accounts: rea
     label: GROUP_LABEL[group],
     hint: GROUP_HINT[group],
     providers: providers
-      .filter((p) => p.group === group && matchesQuery(p, accounts, query))
+      // Another PC is linked on the Bridge Network page, so it is no service to add here.
+      .filter((p) => p.group === group && (p.kind !== PAIRED_DEVICE || count(p.kind) > 0) && matchesQuery(p, accounts, query))
       .sort((a, b) => Number(count(b.kind) > 0) - Number(count(a.kind) > 0) || a.name.localeCompare(b.name)),
   })).filter((s) => s.providers.length > 0);
 }

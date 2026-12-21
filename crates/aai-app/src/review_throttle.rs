@@ -155,7 +155,7 @@ impl ReviewWaits {
             .cloned()
     }
 
-    fn list(&self, company: CompanyId) -> Vec<ReviewWait> {
+    pub(crate) fn list(&self, company: CompanyId) -> Vec<ReviewWait> {
         let mut out: Vec<_> = self
             .lock()
             .values()
@@ -378,7 +378,11 @@ impl AppCore {
     }
 
     /// Whether an owner pause or an overlap holds the task.
-    async fn held_elsewhere(&self, company: CompanyId, task: TaskId) -> CoreResult<bool> {
+    pub(crate) async fn held_elsewhere(
+        &self,
+        company: CompanyId,
+        task: TaskId,
+    ) -> CoreResult<bool> {
         if self
             .work
             .held(Some(company))

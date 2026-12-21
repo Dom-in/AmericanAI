@@ -145,7 +145,31 @@ impl Breaker {
         match self.phase(now) {
             BreakerPhase::Closed => true,
             BreakerPhase::Open => false,
-            BreakerPhase::HalfOpen => self.trials < cfg.half_open_trials,
+            BreakerPhase::HalfOpen => self.trials_left(now, cfg) > 0,
+        }
+    }
+
+    /// Half-open trials still to be had. A trial that never reported back
+    /// (cancelled, or the app closed meanwhile) lapses after
+    /// [`BreakerConfig::max`], so it cannot hold the account for good.
+    pub fn trials_left(&self, now: DateTime<Utc>, cfg: &BreakerConfig) -> u32 {
+        if now >= add(self.updated_at, cfg.max) {
+            return cfg.half_open_trials;
+        }
+        cfg.half_open_trials.saturating_sub(self.trials)
+    }
+
+    /// What a successful request to the account, seen by the gateway after
+    /// this breaker opened (a connection test, a chat), says about it.
+    pub fn after_account_success(&self) -> AfterSuccess {
+        if self.scope != BreakerScope::Account || !self.tripped {
+            return AfterSuccess::Keep;
+        }
+        match self.reason {
+            // The test may only list models, which an account out of credit
+            // can still do: let one real request decide.
+            FailureKind::UsageLimit | FailureKind::RateLimited => AfterSuccess::OneTrial,
+            _ => AfterSuccess::Close,
         }
     }
 
@@ -173,6 +197,14 @@ impl Breaker {
             BreakerScope::Provider => provider_name(provider),
         }
     }
+}
+
+/// See [`Breaker::after_account_success`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AfterSuccess {
+    Keep,
+    OneTrial,
+    Close,
 }
 
 /// How long an opened breaker rests.

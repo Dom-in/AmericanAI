@@ -11,7 +11,7 @@ import { t } from "@/lib/i18n";
 import { errorText } from "@/lib/i18n/errors";
 import { usePreferenceState } from "@/lib/queries";
 import { UPDATE_STATUS_KEY, updatesApi } from "./api";
-import { CHECK_INTERVAL_MS, initialUpdateState, reduceUpdate, type UpdateEvent, type UpdateState } from "./machine";
+import { CHECK_INTERVAL_MS, initialUpdateState, needsCheck, reduceUpdate, type UpdateEvent, type UpdateState } from "./machine";
 
 let state: UpdateState = initialUpdateState;
 const listeners = new Set<() => void>();
@@ -61,22 +61,33 @@ export const updateActions = {
       dispatchUpdate({ type: "downloadFailed", ...failure(e) });
     }
   },
-  /** Runs the failed step again. After a signature failure the backend forgot the package, so it checks first. */
+  /** Runs the failed step again. When the backend no longer has the package, it checks first. */
   async retry(): Promise<void> {
     const { phase } = state;
     dispatchUpdate({ type: "clearFailure" });
-    if (phase.kind === "failed" && phase.failure.stage === "install") return dispatchUpdate({ type: "restartDialog", open: true });
-    if (phase.kind === "failed" && phase.failure.stage === "download") return updateActions.download();
+    const lost = phase.kind === "failed" && needsCheck(phase.failure);
+    if (phase.kind === "failed" && phase.failure.stage === "install" && !lost) return dispatchUpdate({ type: "restartDialog", open: true });
+    if (phase.kind === "failed" && phase.failure.stage === "download" && !lost) return updateActions.download();
     await updateActions.check(true);
-    if (phase.kind === "rejected" && state.phase.kind === "available") await updateActions.download();
+    if ((phase.kind === "rejected" || lost) && state.phase.kind === "available") await updateActions.download();
   },
-  /** Closes the app and runs the verified installer. Call only after the owner confirmed. */
-  async install(): Promise<void> {
+  /**
+   * Closes the app and runs the verified installer. Call only after the owner confirmed.
+   * `withoutCheck`: they were told that the release could not be asked again, and go on.
+   */
+  async install(withoutCheck = false): Promise<void> {
     dispatchUpdate({ type: "installStarted" });
     try {
-      await updatesApi.install();
+      await updatesApi.install(withoutCheck);
     } catch (e) {
-      dispatchUpdate({ type: "installFailed", ...failure(e) });
+      const f = failure(e);
+      if (f.code === "update.recheck_failed") return dispatchUpdate({ type: "installUnconfirmed" });
+      if (f.code === "update.withdrawn") return dispatchUpdate({ type: "installSuperseded", update: null });
+      if (f.code === "update.replaced") {
+        const now = await updatesApi.status().catch(() => null);
+        if (now?.available) return dispatchUpdate({ type: "installSuperseded", update: now.available });
+      }
+      dispatchUpdate({ type: "installFailed", ...f });
     }
   },
   dismiss: () => dispatchUpdate({ type: "dismiss", now: Date.now() }),

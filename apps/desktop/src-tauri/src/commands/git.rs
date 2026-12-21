@@ -2,9 +2,12 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::repos::{ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage};
+use aai_app::repos::{
+    ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage, RepositoryAssignment,
+};
+use aai_core::id::{CompanyId, ProjectId};
 use aai_git::service::AccountAccess;
-use aai_git::{GitAccount, GitAccountId};
+use aai_git::{GitAccount, GitAccountId, RepositoryId};
 use aai_security::Action;
 use tauri::State;
 
@@ -88,4 +91,21 @@ pub async fn git_connect_repository(
 ) -> ApiResult<ConnectedRepository> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.connect_repository(&actor, input).await?)
+}
+
+/// Give a repository to a company and, optionally, one of its projects.
+/// Nothing changes while another company's work in it is unfinished; the
+/// answer names that work.
+#[tauri::command]
+pub async fn git_repository_assign(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+    company_id: CompanyId,
+    project_id: Option<ProjectId>,
+) -> ApiResult<RepositoryAssignment> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repository_assign(&actor, repository_id, company_id, project_id)
+        .await?)
 }

@@ -13,7 +13,7 @@
 
 use aai_core::CoreResult;
 use aai_core::id::EmployeeId;
-use aai_runtime::Run;
+use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -48,6 +48,8 @@ pub enum ExternalOutcome {
     /// A token limit applies and the CLI documents no way to hold a run to
     /// a number of tokens. Needs a person: not retried on its own.
     NoRunLimit { reason: String },
+    /// There is no place to work in until the owner settles `cause`.
+    NoWorkPlace { reason: String, cause: StopCause },
 }
 
 /// Implemented by the application over its external agent runner.

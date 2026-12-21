@@ -130,7 +130,9 @@ impl AppCore {
             .await
             .map_err(CoreError::from)?
         {
-            if format!("{}/{}", repo.owner, repo.name).eq_ignore_ascii_case(d.repository) {
+            // Another company's repository keeps its own settings.
+            let theirs = repo.company_id.is_some_and(|c| c != created.company.id);
+            if !theirs && repo.full_name().eq_ignore_ascii_case(d.repository) {
                 match self.apply_repo_defaults(actor, &repo).await {
                     Ok(_) => report.repositories_configured.push(repo.full_name()),
                     Err(e) => report

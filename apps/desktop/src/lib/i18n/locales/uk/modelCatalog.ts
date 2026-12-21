@@ -1,6 +1,7 @@
 export default {
   "provider.custom": "Власна адреса",
   "provider.mock": "Пробний режим (без ШІ)",
+  "provider.paired_device": "Інший ваш комп'ютер",
   unknownProvider: "Невідомий сервіс ШІ",
   "capability.streaming": "Потокова передача",
   "capability.tools": "Інструменти",

@@ -4,6 +4,7 @@
 //! transport on loopback.
 
 mod common;
+mod confirm;
 mod e2e;
 mod halt;
 mod leases;

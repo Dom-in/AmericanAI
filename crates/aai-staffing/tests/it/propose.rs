@@ -270,3 +270,25 @@ fn company_proposals_cover_every_employee() {
     assert_eq!(all[1].employee_id, people[1].employee_id);
     assert!(!all[1].steps.is_empty());
 }
+
+#[test]
+fn practice_mode_is_proposed_only_when_nothing_real_is_connected() {
+    let practice = model("mock", "mock-fast", Price::Local);
+    let real = model("ollama", "llama", Price::Local);
+    let worker = subject(Position::Specialist);
+    let propose = |available: &[AvailableModel]| {
+        let snap = snapshot(book(&[]), available, &[&worker], vec![]);
+        propose_chain(
+            &worker,
+            available,
+            &snap,
+            &ReviewSnapshot::default(),
+            &ProposalPrefs::default(),
+        )
+    };
+    let p = propose(&[practice.clone(), real]);
+    assert_eq!(model_ids(&p), ["llama"]);
+    assert_eq!(p.excluded.len(), 1);
+    assert_eq!(p.excluded[0].model.provider, "mock");
+    assert_eq!(model_ids(&propose(&[practice])), ["mock-fast"]);
+}

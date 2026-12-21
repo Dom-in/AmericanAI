@@ -6,7 +6,7 @@ import { CapabilityRow, HealthStatusMark } from "@/components/domain";
 import { Disclosure } from "@/components/Disclosure";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { providerNote } from "@/lib/providerNotes";
-import { api, toAppError, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
+import { PAIRED_DEVICE, api, toAppError, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
 import { localDetectApi, type LocalFinding } from "@/lib/api-local-detect";
 import { CONTEXT_BOUNDS, modelProbeApi, PROBE_DEFAULTS } from "@/lib/api-model-probe";
 import { queryKeys } from "@/lib/events";
@@ -89,11 +89,11 @@ export function LocalPage() {
   const [notRun, setNotRun] = useState<Record<string, string>>({});
   const [bound, setBound] = useState(PROBE_DEFAULTS.context_bound);
 
-  const servers = useMemo(() => (catalog.data ?? []).filter((d) => d.local && d.protocol !== "mock"), [catalog.data]);
+  const servers = useMemo(() => (catalog.data ?? []).filter((d) => d.local && d.protocol !== "mock" && d.kind !== PAIRED_DEVICE), [catalog.data]);
   const localAccounts = (accounts.data ?? []).filter((a) => servers.some((d) => d.kind === a.provider));
   /** Custom OpenAI-compatible accounts on this computer count as local servers too. */
   const loopbackCustom = new Set((accounts.data ?? []).filter((a) => a.provider === "custom" && isLoopbackUrl(a.base_url)).map((a) => a.id));
-  const localModels = (models.data ?? []).filter((m) => (m.local || loopbackCustom.has(m.account_id)) && m.provider !== "mock");
+  const localModels = (models.data ?? []).filter((m) => (m.local || loopbackCustom.has(m.account_id)) && m.provider !== "mock" && m.provider !== PAIRED_DEVICE);
   const latestProbe = useMemo(() => latestByModel(probes.data ?? []), [probes.data]);
 
   /** Run the probe for one model. The backend refuses anything not on this computer. */

@@ -10,7 +10,7 @@
  * When the backend sends a code for one of these, read the code instead and drop the pattern.
  */
 import type { AppEvent } from "./api";
-import { t } from "@/lib/i18n";
+import { formatDate, t } from "@/lib/i18n";
 
 export interface BackendText {
   /** What to show: translated when the text was recognised, otherwise the text itself. */
@@ -56,7 +56,22 @@ function whyNoFit(list: string): string[] {
   return [...new Set(keys)].slice(0, 3).map((k) => `router.why.${k}`);
 }
 
+/** "22:51" in UTC, as the router writes it, on the owner's clock. */
+function localTime(utc: string): string {
+  const [h, m] = utc.split(":").map(Number);
+  const d = new Date();
+  d.setUTCHours(h ?? 0, m ?? 0, 0, 0);
+  return formatDate(d, { hour: "2-digit", minute: "2-digit" });
+}
+
 const RULES: Rule[] = [
+  // aai-router selection/types.rs CircuitOpen and AccountCoolingDown: what the owner can do comes before the general sentence
+  [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account paused after rejected credentials: needs the owner's attention`), (m) => ({ key: "router.badKey", params: { name: m[1] ?? "" }, detail: true })],
+  [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account (?:in cooldown|paused after [a-z ]+) until (\\d\\d:\\d\\d) UTC`), (m) => ({ key: "router.resting", params: { name: m[1] ?? "", time: localTime(m[2] ?? "") }, detail: true })],
+  // aai-app overlap.rs: why a task waits for another one
+  [/^Waits for "(.+?)": .*It starts when that work ends\.$/s, (m) => ({ key: "wait.overlap", params: { name: m[1] ?? "" }, detail: true })],
+  [/^Waited for "(.+?)", which has ended, but cannot start yet: /, (m) => ({ key: "wait.overlapRetry", params: { name: m[1] ?? "" }, detail: true })],
+  [/^Waited for another task when everything was stopped\./, () => ({ key: "wait.overlapOwner", detail: false })],
   // aai-router fallback/plan.rs OptionsExhausted / NoEligibleOption
   [/^all options exhausted: no models are registered/, () => ({ key: "router.noModels", detail: false })],
   [/^all options exhausted\b/, () => ({ key: "router.exhausted", detail: true })],
@@ -78,6 +93,8 @@ const RULES: Rule[] = [
   [/^Work finished; awaiting verification of acceptance criteria$/, () => ({ key: "wait.verify", detail: false })],
   // The rest is the task's own error: kept as the detail.
   [/^Work finished, but \S/, () => ({ key: "wait.finishedBut", detail: true })],
+  // aai-app left_assignee.rs: the task's employee is retired or suspended
+  [/^(.+) is (retired|suspended) and cannot start work; assign someone else or bring them back$/, (m) => ({ key: `start.${m[2]}`, params: { name: m[1] ?? "" }, detail: false })],
   // aai-app team_chat/replies.rs: why an answer stopped or waits, and a reply that never began
   [/^The reply did not start$/, () => ({ key: "reply.notStarted", detail: false })],
   [/^the run failed$/, () => ({ key: "run.failed", detail: false })],
@@ -99,6 +116,16 @@ const RULES: Rule[] = [
   [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
   // aai-app emergency_stop.rs: the resume event's own line
   [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
+  // aai-app dev_workspaces.rs, aai-git worktree.rs: a task's work folder
+  [/^an employee is working on this task; stop the work first$/, () => ({ key: "folder.working", detail: false })],
+  [/^something is running in this folder; stop it first$/, () => ({ key: "folder.running", detail: false })],
+  [/^the emergency stop is on; nothing is deleted until you release it$/, () => ({ key: "folder.stopped", detail: false })],
+  [/^the folder changed since you looked at it, so nothing was deleted\b/, () => ({ key: "folder.changed", detail: false })],
+  [/^this folder holds commits that are on no branch \(([^)]+)\)/, (m) => ({ key: "folder.looseCommits", params: { commit: m[1] ?? "" }, detail: false })],
+  [/^the workspace's folder is no longer on this computer$/, () => ({ key: "folder.gone", detail: false })],
+  [/ was replaced by a link to another place, so the app does not touch it$/, () => ({ key: "folder.link", detail: true })],
+  [/^a program still uses this folder, so nothing was deleted\b/, () => ({ key: "folder.inUse", detail: true })],
+  [/^some files of the folder could not be deleted\b/, () => ({ key: "folder.leftOver", detail: true })],
   // aai-comms notification/mapping.rs: titles, "<title>" or "<title>: <name>"
   ...(
     [
@@ -109,8 +136,28 @@ const RULES: Rule[] = [
       ["Agent failed", "notify.agentFailed"],
       ["Agent blocked", "notify.agentBlocked"],
       ["Agent resumed", "notify.agentResumed"],
+      ["Agent switched model", "notify.switched"],
+      ["Account unavailable", "notify.accountDown"],
+      ["Usage limit reached", "notify.accountLimit"],
+      ["Account rate limited", "notify.accountSlow"],
+      ["An agent escalated to you", "notify.asksYou"],
+      ["An agent asked for help", "notify.asksHelp"],
+      ["Automation needs your answer", "notify.automationAsks"],
+      ["Automation still waiting for your answer", "notify.automationWaits"],
+      ["Project completed", "notify.projectDone"],
     ] as const
   ).map(([title, key]): Rule => [new RegExp(`^${title}(?:: ([^\\n]+))?$`), (m) => (m[1] ? { key: "notify.named", params: { title: t(`backend.${key}`), name: taskTitle(m[1]) }, detail: false } : { key, detail: false })]),
+  [/^([^\n]{1,80}) switching model: /, (m) => ({ key: "notify.switching", params: { name: m[1] ?? "" }, detail: true })],
+  [/^([^\n]{1,80}) paused; progress saved$/, (m) => ({ key: "notify.pausedSaved", params: { name: m[1] ?? "" }, detail: false })],
+  [/^([^\n]{1,80}) was interrupted; progress saved$/, (m) => ({ key: "notify.interruptedSaved", params: { name: m[1] ?? "" }, detail: false })],
+  // aai-gateway requests.rs publish_health: the line is written in lower case
+  [/^account "(.+)" is now unavailable$/i, (m) => ({ key: "notify.accountIsDown", params: { name: m[1] ?? "" }, detail: false })],
+  [/^account "(.+)" is now degraded$/i, (m) => ({ key: "notify.accountIsSlow", params: { name: m[1] ?? "" }, detail: false })],
+  // aai-gateway error.rs: why a request to an AI service failed
+  [/^authentication failed: /, () => ({ key: "ai.keyRejected", detail: true })],
+  [/^rate limited(?: \(retry after \d+s\))?$/, () => ({ key: "ai.rateLimited", detail: true })],
+  [/^quota or credit exhausted: /, () => ({ key: "ai.noCredit", detail: true })],
+  [/^network error: /, () => ({ key: "ai.notReached", detail: true })],
   // aai-backup error.rs, seen when a backup is checked or restored
   [/^not an AmericanAI backup archive: /, () => ({ key: "backup.notArchive", detail: true })],
   // aai-app backups/mod.rs and export.rs
@@ -128,6 +175,11 @@ const RULES: Rule[] = [
   [/^The restore you staged was not applied because the staged data could not be trusted /, () => ({ key: "backup.unusable", detail: true })],
   [/^The restore you staged could not be applied and was undone;/, () => ({ key: "backup.undone", detail: true })],
   [/^The restore you staged could not be applied; your data was not changed\./, () => ({ key: "backup.failed", detail: true })],
+  // aai-comms notification/mapping.rs: a text an employee read tries to give it orders
+  [/^A text tried to give orders$/, () => ({ key: "orders.title", detail: false })],
+  [/^([^\n]{1,80}?) read something that tries to give AI employees orders \(/, (m) => ({ key: "orders.body", params: { name: m[1] ?? "" }, detail: true })],
+  // aai-runtime run_loop.rs: an agent_resumed summary
+  [/^([^\n:]{1,80}) resumed work: ([^\n]+)/, (m) => ({ key: "notify.resumedTask", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
   // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
   [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
 ];

@@ -11,13 +11,14 @@ import { toast } from "@/lib/toast";
 import { mayManageAgents } from "./acp-spec";
 import { AddAcpAgent } from "./AddAcpAgent";
 import { CompanyPanels } from "./CompanyPanels";
-import { canSignIn, connectionText } from "./logic";
+import { Link } from "react-router";
+import { appName, canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
 
 function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolean }) {
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
-  const name = agent.spec.display_name;
+  const name = appName(agent.spec.display_name);
   const fail = (title: string) => (e: Error) => toast("error", title, e.message);
   const add = useMutation({ mutationFn: () => extAgentsApi.save(agent.spec), onSuccess: refresh, onError: fail(t("externalAgents.addFailed", { name })) });
   const enable = useMutation({ mutationFn: (on: boolean) => extAgentsApi.setEnabled(agent.spec.id, on), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });
@@ -69,13 +70,23 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
         </p>
       ))}
       {!d.installed && <p className="ext-agent-note">{t("externalAgents.installYourself")}</p>}
+      {agent.one_account && <p className="ext-agent-note">{t("externalAgents.oneAccount")}</p>}
+      {agent.spec.account_of && (
+        <p className="ext-agent-note">
+          <Link to="/connections" className="link-btn">
+            {t("externalAgents.manageAccount")}
+          </Link>
+        </p>
+      )}
       <div className="ext-agent-actions">
         {!canManage ? null : agent.saved ? (
           <>
             <Switch checked={agent.enabled} onChange={(on) => enable.mutate(on)} label={t("externalAgents.enabled")} disabled={enable.isPending} />
-            <Button size="sm" variant="ghost" onClick={() => remove.mutate()} busy={remove.isPending}>
-              {t("externalAgents.remove")}
-            </Button>
+            {!agent.spec.account_of && (
+              <Button size="sm" variant="ghost" onClick={() => remove.mutate()} busy={remove.isPending}>
+                {t("externalAgents.remove")}
+              </Button>
+            )}
           </>
         ) : (
           <Button size="sm" onClick={() => add.mutate()} busy={add.isPending} disabled={agent.connection.state === "not_allowed_by_vendor_terms"}>

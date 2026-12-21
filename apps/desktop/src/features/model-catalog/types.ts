@@ -64,6 +64,7 @@ export const PROVIDER_KINDS: readonly ProviderKind[] = [
   "jan",
   "gpt4all",
   "chat_gpt_plan",
+  "paired_device",
 ];
 
 /** `aai_gateway::Support`: three-valued, never guessed as yes. */

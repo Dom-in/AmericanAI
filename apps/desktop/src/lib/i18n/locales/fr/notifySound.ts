@@ -1,0 +1,15 @@
+export default {
+  play: "Jouer un son",
+  hint: "Quand quelqu’un a besoin de vous ou que quelque chose a échoué. Le travail terminé reste silencieux, tout comme les heures calmes.",
+  test: "Envoyer une notification de test",
+  saveFirst: "Enregistrez d’abord vos modifications.",
+  turnOnFirst: "Activez d’abord les notifications Windows.",
+  testTitle: "Notification de test",
+  testBody: "Voici comment AmericanAI vous dit que quelqu’un a besoin de vous.",
+  sent: "Notification de test envoyée",
+  sentWithSound: "Elle a été envoyée avec le son de notification de Windows. Si vous n’avez rien entendu, vérifiez le volume et les réglages de notification de Windows.",
+  sentSoundOff: "Sans son, car le son est désactivé.",
+  sentQuiet: "Sans son, car ce sont les heures calmes.",
+  sentSilent: "Sans son.",
+  failed: "La notification de test n’a pas pu être affichée",
+};

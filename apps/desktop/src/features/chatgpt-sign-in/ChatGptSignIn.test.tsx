@@ -4,6 +4,7 @@ import type { ChatGptPlanAccount, ChatGptPlanState } from "@/lib/api-chatgpt";
 import { LOCALES, loadLocale, messagesOf, type Locale } from "@/lib/i18n";
 import { PlanNote } from "./ChatGptPlanNote";
 import { ChatGptCard, type CardProps } from "./ChatGptSignIn";
+import { isLocked } from "./planAccount";
 
 const account = (over: Partial<ChatGptPlanAccount> = {}): ChatGptPlanAccount => ({
   account_id: "a1",
@@ -72,6 +73,23 @@ describe("ChatGptCard", () => {
     const out = card({ waiting: true });
     expect(out).toContain("Finish signing in in your browser");
     expect(out).toContain("Cancel");
+  });
+
+  it("offers no other account at a limit, and says why", () => {
+    const accounts = [account({ state: "limit_reached" }), account({ account_id: "a2", email: "two@example.com", active: false }), account({ account_id: "a3", active: false, state: "signed_out" })];
+    const out = card({ accounts });
+    expect(out).toContain("OpenAI does not allow switching accounts to get around a limit.");
+    for (const text of ["Use this account", "Use another account", "Sign in again", "Continue with ChatGPT"]) expect(out).not.toContain(text);
+  });
+
+  it("counts a limit of the account in use, or of any when none is in use", () => {
+    const limited = account({ state: "limit_reached", active: false });
+    const other = account({ account_id: "a2", active: false });
+    // An account that is not in use keeps its last state for good: it must not lock the rest.
+    expect(card({ accounts: [{ ...other, active: true }, limited] })).toContain("Use this account");
+    // Switching the limited one off opens no way to the other; only the limited one can be used again.
+    expect(card({ accounts: [limited, other] }).match(/Use this account/g)).toHaveLength(1);
+    expect([limited, other].map((a) => isLocked(a, [limited, other]))).toEqual([false, true]);
   });
 
   it("uses one account at a time", () => {

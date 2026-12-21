@@ -125,6 +125,7 @@ async fn project_setup_and_the_install_flow_end_to_end() {
         .git
         .connect_repository(NewConnectedRepo {
             account_id: None,
+            company_id: None,
             project_id: None,
             owner: "acme".into(),
             name: "demo".into(),
