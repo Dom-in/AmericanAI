@@ -17,6 +17,7 @@ import { formatRelative } from "@/lib/format";
 import { isSelectable } from "@/lib/models";
 import { useAccounts, useActivity, useBriefing, useModels, useTasksDoneSince } from "@/lib/queries";
 import { NEED_LABEL, needsYou, startOfToday, type NeedKind } from "@/lib/today";
+import { splitWork } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { GuideLink, HomeGuideCard } from "@/features/onboarding/GuideEntry";
 import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
@@ -63,6 +64,7 @@ export function HomePage() {
   const noAccounts = accounts.data !== undefined && list.length === 0;
   const b = briefing.data;
   const needs = b ? needsYou(b) : [];
+  const working = b ? splitWork(b).working : [];
   const checkIns = useSpendCheckIns(b?.companies.map((c) => c.id) ?? []);
 
   return (
@@ -148,14 +150,14 @@ export function HomePage() {
             )}
           </Section>
 
-          <Section title={t("home.workingNow")} count={b.working.length}>
-            {b.working.length === 0 ? (
+          <Section title={t("home.workingNow")} count={working.length}>
+            {working.length === 0 ? (
               <p className="home-clear home-quiet">
                 {t("home.nobodyWorking")} <Link to="/tasks">{t("home.startFromTasks")}</Link>
               </p>
             ) : (
               <ul className="home-working">
-                {b.working.map((r) => (
+                {working.map((r) => (
                   <li key={r.id}>
                     <Link to={`/agents/${r.id}`} className="home-run card-link">
                       <span className="home-run-who">
