@@ -59,6 +59,15 @@ fn stopped() -> Why {
     Why::new(HoldCause::EmergencyStop, "the emergency stop is on")
 }
 
+/// Why held messages were not sent on when the owner asked for it.
+fn not_sent(why: &Why) -> CoreError {
+    let message = format!("not sent: {}", why.detail);
+    match why.cause {
+        HoldCause::EmergencyStop => crate::stop_refusal(&message),
+        _ => CoreError::Conflict(message),
+    }
+}
+
 fn not_woken() -> Why {
     Why::new(
         HoldCause::WakesOff,
@@ -215,7 +224,7 @@ impl AppCore {
             let turn = self.chat.turn(employee);
             let _turn = turn.lock().await;
             if let Some(why) = self.chat_hold_reason(&to).await? {
-                return Err(CoreError::Conflict(format!("not sent: {}", why.detail)));
+                return Err(not_sent(&why));
             }
             let store = self.chat_store();
             let me = speaker(actor)?;
@@ -231,7 +240,7 @@ impl AppCore {
             if let Some(why) = self.chat_hold_reason(&to).await? {
                 store.hold(&held, Delivery::Waiting, &why).await?;
                 self.chat_changed(employee);
-                return Err(CoreError::Conflict(format!("not sent: {}", why.detail)));
+                return Err(not_sent(&why));
             }
             let ids: Vec<_> = held.iter().map(|m| m.message_id).collect();
             if !ids.is_empty() {
