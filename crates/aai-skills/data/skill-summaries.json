@@ -39,6 +39,16 @@
     "sv": "Vid ändring av en API-adress, ett svarsfält, en felkod, en webhook, en publik funktion eller ett sparat filformat.",
     "uk": "Під час зміни адреси API, поля відповіді, коду помилки, вмісту вебхука, публічної функції чи формату збереженого файлу."
   },
+  "api-reference-writer": {
+    "de": "Beim Dokumentieren eines neuen Endpunkts oder einer Funktion, wenn Doku und Code nicht übereinstimmen oder wenn ständig gefragt wird, wie man etwas aufruft.",
+    "en": "Use when documenting a new endpoint or function, when the docs and the code disagree, or when people keep asking how to call something.",
+    "es": "Al documentar un endpoint o una función nuevos, cuando la documentación y el código no coinciden o cuando se pregunta a menudo cómo llamar a algo.",
+    "fr": "Pour documenter un nouvel endpoint ou une nouvelle fonction, quand la doc et le code divergent, ou quand on demande sans cesse comment appeler quelque chose.",
+    "pl": "Przy dokumentowaniu nowego endpointu lub funkcji, gdy dokumentacja i kod się różnią albo gdy ludzie wciąż pytają, jak coś wywołać.",
+    "pt-BR": "Ao documentar um novo endpoint ou função, quando a documentação e o código divergem ou quando as pessoas sempre perguntam como chamar algo.",
+    "sv": "Vid dokumentation av en ny endpoint eller funktion, när dokumentation och kod inte stämmer överens eller när folk ofta frågar hur något anropas.",
+    "uk": "Коли треба задокументувати новий endpoint чи функцію, коли документація розходиться з кодом або коли постійно питають, як щось викликати."
+  },
   "automation-plan": {
     "de": "Wenn jemand sagt „das mache ich jede Woche“, einen Ablauf automatisieren will oder eine wiederkehrende oder ereignisgesteuerte Aktion plant.",
     "en": "Use when someone says \"I do this every week\", asks to automate a workflow, or wants a recurring job or event-driven action designed.",
@@ -58,6 +68,16 @@
     "pt-BR": "Quando o saldo do banco e a contabilidade não batem, no fim do mês ou ao conciliar pagamentos com faturas.",
     "sv": "När banksaldot och bokföringen inte stämmer, vid månadsslut, eller när betalningar ska matchas mot fakturor.",
     "uk": "Коли залишок у банку не збігається з обліком, наприкінці місяця або коли платежі треба зіставити з рахунками."
+  },
+  "brand-voice-guide": {
+    "de": "Wenn Texte verschiedener Leute wie von verschiedenen Firmen klingen, vor dem Einstellen von Textern oder wenn jemand fragt, wie die Marke klingt.",
+    "en": "Use when texts from different people sound like different companies, before hiring writers, or when someone asks what the brand voice is.",
+    "es": "Cuando los textos de distintas personas suenan a empresas distintas, antes de contratar redactores o cuando alguien pregunta cuál es la voz de la marca.",
+    "fr": "Quand les textes de différentes personnes semblent venir d'entreprises différentes, avant d'engager des rédacteurs, ou quand on demande quel est le ton de la marque.",
+    "pl": "Gdy teksty różnych osób brzmią jak z różnych firm, przed zatrudnieniem copywriterów albo gdy ktoś pyta, jaki jest głos marki.",
+    "pt-BR": "Quando textos de pessoas diferentes parecem de empresas diferentes, antes de contratar redatores ou quando alguém pergunta qual é a voz da marca.",
+    "sv": "När texter från olika personer låter som olika företag, innan skribenter anställs eller när någon frågar vilken röst varumärket har.",
+    "uk": "Коли тексти різних людей звучать, ніби від різних компаній, перед наймом авторів або коли питають, який голос у бренду."
   },
   "bug-report-triage": {
     "de": "Wenn ein neuer Fehler, Absturz, Fehlerbericht oder ein „geht nicht“ eintrifft, oder beim Aufräumen unsortierter Fehler.",
@@ -109,6 +129,16 @@
     "sv": "Vid granskning av en diff, pull request, patch eller commit, eller innan du lämnar över din egen ändring.",
     "uk": "Коли треба переглянути зміни, pull request, патч чи коміт, або перед передачею власної зміни іншим."
   },
+  "community-announcement": {
+    "de": "Wenn sich für Mitglieder etwas ändert, ein Server-Update oder eine Wartung ansteht oder eine frühere Ankündigung für Verwirrung gesorgt hat.",
+    "en": "Use when something changes for members, a server update or maintenance is coming, or a past announcement caused confusion.",
+    "es": "Cuando algo cambia para los miembros, se acerca una actualización o un mantenimiento del servidor, o un anuncio anterior causó confusión.",
+    "fr": "Quand quelque chose change pour les membres, qu'une mise à jour ou une maintenance du serveur approche, ou qu'une annonce précédente a semé la confusion.",
+    "pl": "Gdy coś zmienia się dla członków, zbliża się aktualizacja lub przerwa techniczna serwera albo poprzednie ogłoszenie wywołało zamieszanie.",
+    "pt-BR": "Quando algo muda para os membros, uma atualização ou manutenção do servidor se aproxima, ou um anúncio anterior causou confusão.",
+    "sv": "När något ändras för medlemmarna, en serveruppdatering eller ett underhåll närmar sig, eller ett tidigare meddelande skapade förvirring.",
+    "uk": "Коли для учасників щось змінюється, наближається оновлення чи обслуговування сервера або попереднє оголошення спричинило плутанину."
+  },
   "community-event-plan": {
     "de": "Wenn jemand ein Event auf Discord, einem Spielserver oder in einem Stream veranstalten will.",
     "en": "Use when someone wants to run an event on Discord, a game server or a stream.",
@@ -118,6 +148,26 @@
     "pt-BR": "Quando alguém quer fazer um evento no Discord, em um servidor de jogo ou em uma live.",
     "sv": "När någon vill ordna ett evenemang på Discord, en spelserver eller en stream.",
     "uk": "Коли хтось хоче провести подію в Discord, на ігровому сервері чи в трансляції."
+  },
+  "competitor-page-summary": {
+    "de": "Wenn jemand die Seite eines Wettbewerbers teilt, ein Konkurrent etwas veröffentlicht oder ein Vergleich von Angeboten gebraucht wird.",
+    "en": "Use when someone shares a competitor's page, a rival launches something, or a comparison of offers is needed.",
+    "es": "Cuando alguien comparte la página de un competidor, un rival lanza algo o se necesita comparar ofertas.",
+    "fr": "Quand quelqu'un partage la page d'un concurrent, qu'un rival lance quelque chose, ou qu'une comparaison d'offres est nécessaire.",
+    "pl": "Gdy ktoś udostępnia stronę konkurenta, rywal coś wprowadza albo potrzebne jest porównanie ofert.",
+    "pt-BR": "Quando alguém compartilha a página de um concorrente, um rival lança algo ou é preciso comparar ofertas.",
+    "sv": "När någon delar en konkurrents sida, en konkurrent lanserar något eller en jämförelse av erbjudanden behövs.",
+    "uk": "Коли хтось ділиться сторінкою конкурента, суперник щось запускає або потрібне порівняння пропозицій."
+  },
+  "concept-explainer": {
+    "de": "Wenn jemand fragt, was etwas bedeutet oder wie es funktioniert, bei einem Thema feststeckt oder es anderen erklären muss.",
+    "en": "Use when someone asks what something means or how it works, is stuck on a topic, or needs to explain it to others.",
+    "es": "Cuando alguien pregunta qué significa algo o cómo funciona, está atascado en un tema o tiene que explicárselo a otros.",
+    "fr": "Quand quelqu'un demande ce que veut dire une chose ou comment elle marche, bloque sur un sujet, ou doit l'expliquer à d'autres.",
+    "pl": "Gdy ktoś pyta, co coś znaczy lub jak działa, utknął na jakimś temacie albo musi to wyjaśnić innym.",
+    "pt-BR": "Quando alguém pergunta o que algo significa ou como funciona, está travado em um tema ou precisa explicá-lo a outros.",
+    "sv": "När någon frågar vad något betyder eller hur det fungerar, har kört fast i ett ämne eller behöver förklara det för andra.",
+    "uk": "Коли хтось питає, що щось означає чи як воно працює, застряг на темі або має пояснити її іншим."
   },
   "contract-dates-register": {
     "de": "Wenn jemand viele Verträge hat, eine Kündigungsfrist verpasst hat oder wissen will, was sich wann verlängert.",
@@ -138,6 +188,16 @@
     "pt-BR": "Quando a outra parte devolve um contrato editado, termos de serviço mudam ou antes de assinar uma versão que você não viu.",
     "sv": "När motparten skickar tillbaka ett ändrat avtal, villkor uppdateras, eller innan du skriver under en version du inte sett.",
     "uk": "Коли інша сторона повертає змінений договір, оновлюються умови користування або перед підписанням невідомої версії."
+  },
+  "dashboard-review": {
+    "de": "Wenn ein Dashboard neu ist, niemand es nutzt, Leute Verschiedenes daraus lesen oder bevor es der Leitung oder Kunden gezeigt wird.",
+    "en": "Use when a dashboard is new, when nobody uses it, when people read different things from it, or before it is shown to leadership or customers.",
+    "es": "Cuando un panel es nuevo, nadie lo usa, la gente saca conclusiones distintas de él o antes de mostrarlo a la dirección o a clientes.",
+    "fr": "Quand un tableau de bord est nouveau, que personne ne l'utilise, que chacun y lit autre chose, ou avant de le montrer à la direction ou à des clients.",
+    "pl": "Gdy dashboard jest nowy, nikt z niego nie korzysta, ludzie odczytują z niego różne rzeczy albo przed pokazaniem go zarządowi lub klientom.",
+    "pt-BR": "Quando um painel é novo, ninguém o usa, as pessoas tiram conclusões diferentes dele ou antes de mostrá-lo à liderança ou a clientes.",
+    "sv": "När en instrumentpanel är ny, ingen använder den, folk läser olika saker ur den eller innan den visas för ledningen eller kunder.",
+    "uk": "Коли дашборд новий, ним ніхто не користується, люди читають з нього різне або перед показом керівництву чи клієнтам."
   },
   "data-quality-check": {
     "de": "Wenn Daten geprüft, bereinigt, validiert oder profiliert werden sollen, oder vor einer Analyse, einem Import oder einer Migration.",
@@ -179,6 +239,16 @@
     "sv": "Vid uppgradering av ett beroende, granskning av en automatisk uppdaterings-PR, byte till ny huvudversion eller efter ett säkerhetsmeddelande.",
     "uk": "Під час оновлення залежності, перегляду автоматичного pull request з оновленням, переходу на нову основну версію чи після повідомлення про безпеку."
   },
+  "design-critique": {
+    "de": "Wenn jemand ein Design oder Mockup für Feedback teilt, vor einem Design-Review oder wenn sich ein Design falsch anfühlt und niemand sagen kann, warum.",
+    "en": "Use when someone shares a design or mockup for feedback, before a design review, or when a design feels wrong and nobody can say why.",
+    "es": "Cuando alguien comparte un diseño o maqueta para recibir comentarios, antes de una revisión de diseño o cuando un diseño no convence y nadie sabe por qué.",
+    "fr": "Quand quelqu'un partage un design ou une maquette pour avis, avant une revue de design, ou quand un design semble faux sans que personne sache pourquoi.",
+    "pl": "Gdy ktoś udostępnia projekt lub makietę do oceny, przed przeglądem projektu albo gdy projekt wydaje się zły i nikt nie umie powiedzieć dlaczego.",
+    "pt-BR": "Quando alguém compartilha um design ou mockup para feedback, antes de uma revisão de design ou quando um design parece errado e ninguém sabe dizer por quê.",
+    "sv": "När någon delar en design eller skiss för återkoppling, före en designgenomgång eller när en design känns fel och ingen kan säga varför.",
+    "uk": "Коли хтось ділиться дизайном чи макетом для відгуку, перед рев'ю дизайну або коли дизайн здається хибним і ніхто не може сказати чому."
+  },
   "design-handoff": {
     "de": "Wenn ein Design in die Entwicklung geht, ein Entwickler ständig nachfragt oder das Ergebnis nie dem Entwurf entspricht.",
     "en": "Use when a design goes to development, when a developer keeps asking questions, or when the built result never matches the picture.",
@@ -199,6 +269,16 @@
     "sv": "När en Discord-server skapas, en bot eller moderatorer läggs till, någon ser en privat kanal, eller efter en raid eller ett stulet konto.",
     "uk": "Під час створення сервера Discord, додавання бота чи модераторів, коли хтось бачить приватний канал, або після рейду чи викрадення облікового запису."
   },
+  "dockerfile-review": {
+    "de": "Wenn ein Container-Image neu ist oder langsam baut, zu groß ist, als root läuft oder bevor es in Produktion geht.",
+    "en": "Use when a container image is new or slow to build, too large, runs as root, or before it goes to production.",
+    "es": "Cuando una imagen de contenedor es nueva o tarda en construirse, es demasiado grande, se ejecuta como root o antes de llevarla a producción.",
+    "fr": "Quand une image de conteneur est nouvelle ou lente à construire, trop grosse, tourne en root, ou avant sa mise en production.",
+    "pl": "Gdy obraz kontenera jest nowy lub długo się buduje, jest za duży, działa jako root albo przed wdrożeniem na produkcję.",
+    "pt-BR": "Quando uma imagem de contêiner é nova ou demora para construir, é grande demais, roda como root ou antes de ir para produção.",
+    "sv": "När en containeravbild är ny eller långsam att bygga, för stor, körs som root eller innan den går i produktion.",
+    "uk": "Коли образ контейнера новий або довго збирається, завеликий, працює від root або перед виходом у продакшн."
+  },
   "email-draft": {
     "de": "Wenn eine E-Mail, Nachfrage, Bitte oder schwierige Nachricht geschrieben, beantwortet, gekürzt oder abgemildert werden soll.",
     "en": "Use when asked to write, reply to, shorten or soften an email, a follow-up, a request or a difficult message.",
@@ -208,6 +288,16 @@
     "pt-BR": "Ao escrever, responder, encurtar ou suavizar um e-mail, um acompanhamento, um pedido ou uma mensagem difícil.",
     "sv": "När ett mejl, en påminnelse, en begäran eller ett svårt meddelande ska skrivas, besvaras, kortas eller mjukas upp.",
     "uk": "Коли треба написати, відповісти, скоротити чи пом’якшити лист, нагадування, прохання або складне повідомлення."
+  },
+  "expense-receipts-summary": {
+    "de": "Beim Vorbereiten einer Spesenabrechnung, beim Monatsabschluss, bei der Übergabe von Belegen an die Buchhaltung oder beim Sortieren von Belegfotos und PDFs.",
+    "en": "Use when preparing an expense claim, closing a month, handing receipts to a bookkeeper, or sorting a folder of receipt photos and PDFs.",
+    "es": "Al preparar una nota de gastos, cerrar un mes, entregar recibos a quien lleva la contabilidad u ordenar una carpeta de fotos y PDF de recibos.",
+    "fr": "Pour préparer une note de frais, clôturer un mois, remettre des reçus au comptable, ou trier un dossier de photos et PDF de reçus.",
+    "pl": "Przy przygotowaniu rozliczenia wydatków, zamykaniu miesiąca, przekazywaniu paragonów księgowej albo porządkowaniu folderu zdjęć i PDF-ów paragonów.",
+    "pt-BR": "Ao preparar um reembolso de despesas, fechar um mês, entregar recibos ao contador ou organizar uma pasta de fotos e PDFs de recibos.",
+    "sv": "Vid en utläggsredovisning, ett månadsbokslut, överlämning av kvitton till bokföraren eller sortering av en mapp med kvittobilder och PDF:er.",
+    "uk": "Коли готуєте звіт про витрати, закриваєте місяць, передаєте чеки бухгалтеру або впорядковуєте папку з фото й PDF чеків."
   },
   "experiment-readout": {
     "de": "Wenn gefragt wird, ob ein Test gewonnen hat, was ein Experiment gezeigt hat oder wie lange es laufen muss.",
@@ -269,6 +359,16 @@
     "sv": "Vid paus, slut på ett arbetspass, ny tilldelning, ett hinder, eller när någon vill ha en lägesrapport.",
     "uk": "Під час перерви, в кінці робочої сесії, при перепризначенні, блокуванні або коли просять звіт про стан."
   },
+  "help-article-writer": {
+    "de": "Wenn dieselbe Support-Frage immer wiederkommt, eine Funktion neu ist oder sich geändert hat, oder ein Hilfeartikel die Tickets nicht stoppt.",
+    "en": "Use when the same support question keeps coming back, a feature is new or changed, or an existing help article does not stop the tickets.",
+    "es": "Cuando la misma pregunta de soporte vuelve una y otra vez, una función es nueva o cambió, o un artículo de ayuda existente no frena los tickets.",
+    "fr": "Quand la même question revient sans cesse au support, qu'une fonction est nouvelle ou a changé, ou qu'un article d'aide existant ne réduit pas les tickets.",
+    "pl": "Gdy to samo pytanie do wsparcia ciągle wraca, funkcja jest nowa lub się zmieniła albo istniejący artykuł pomocy nie zmniejsza liczby zgłoszeń.",
+    "pt-BR": "Quando a mesma pergunta de suporte volta sempre, um recurso é novo ou mudou, ou um artigo de ajuda existente não reduz os tickets.",
+    "sv": "När samma supportfråga kommer tillbaka gång på gång, en funktion är ny eller har ändrats, eller en befintlig hjälpartikel inte minskar ärendena.",
+    "uk": "Коли те саме питання в підтримку постійно повертається, функція нова чи змінилася або наявна стаття довідки не зменшує кількість звернень."
+  },
   "incident-postmortem": {
     "de": "Wenn ein Ausfall, Datenproblem, fehlgeschlagenes Release oder ein anderer Vorfall aufgeschrieben und ausgewertet werden soll.",
     "en": "Use when an outage, a data problem, a failed release or any other incident needs to be written up and learned from.",
@@ -299,6 +399,16 @@
     "sv": "När du får ett ärende tilldelat, ska ta eller uppskatta ett ärende, eller före arbete som bara beskrivs av ett ärende.",
     "uk": "Коли вам призначили задачу, просять взяти чи оцінити тікет, або перед роботою, описаною лише в задачі."
   },
+  "job-description-writer": {
+    "de": "Beim Ausschreiben einer Stelle, beim Überarbeiten einer Anzeige, die die falschen Bewerber anzieht, oder um Notizen einer Führungskraft in eine Anzeige zu verwandeln.",
+    "en": "Use when opening a role, rewriting an ad that gets the wrong applicants, or turning a manager's notes into a posting.",
+    "es": "Al abrir un puesto, reescribir un anuncio que atrae a los candidatos equivocados o convertir las notas de un responsable en una oferta.",
+    "fr": "Pour ouvrir un poste, réécrire une annonce qui attire les mauvais candidats, ou transformer les notes d'un manager en offre d'emploi.",
+    "pl": "Przy otwieraniu rekrutacji, przepisywaniu ogłoszenia, które przyciąga niewłaściwych kandydatów, albo zamianie notatek przełożonego w ofertę.",
+    "pt-BR": "Ao abrir uma vaga, reescrever um anúncio que atrai os candidatos errados ou transformar as anotações de um gestor em uma vaga publicada.",
+    "sv": "När en tjänst ska utlysas, en annons som lockar fel sökande ska skrivas om eller en chefs anteckningar ska bli en platsannons.",
+    "uk": "Коли відкриваєте вакансію, переписуєте оголошення, що приваблює не тих кандидатів, або перетворюєте нотатки керівника на оголошення."
+  },
   "large-workspace-navigation": {
     "de": "Wenn ein Repository zu groß zum Lesen ist, Builds langsam oder geteilt sind, oder vor Codeänderungen in einem unbekannten Arbeitsbereich.",
     "en": "Use when a repository is too big to read whole, when builds are slow or shared with other agents, or before changing code in an unfamiliar workspace.",
@@ -308,6 +418,16 @@
     "pt-BR": "Quando um repositório é grande demais para ler inteiro, builds são lentos ou compartilhados, ou antes de mudar código desconhecido.",
     "sv": "När ett repo är för stort att läsa helt, byggen är långsamma eller delas med andra, eller innan kod ändras i en okänd arbetsyta.",
     "uk": "Коли репозиторій завеликий, щоб прочитати повністю, збірки повільні чи спільні, або перед зміною коду в незнайомому місці."
+  },
+  "lesson-plan": {
+    "de": "Beim Vorbereiten einer Unterrichtsstunde, einer Team-Schulung, eines Workshops oder einer Nachhilfestunde.",
+    "en": "Use when preparing a class, a team training, a workshop or a tutoring session.",
+    "es": "Al preparar una clase, una formación de equipo, un taller o una sesión de tutoría.",
+    "fr": "Pour préparer un cours, une formation d'équipe, un atelier ou une séance de soutien.",
+    "pl": "Przy przygotowaniu lekcji, szkolenia zespołu, warsztatu albo korepetycji.",
+    "pt-BR": "Ao preparar uma aula, um treinamento de equipe, uma oficina ou uma sessão de tutoria.",
+    "sv": "Vid förberedelse av en lektion, en teamutbildning, en workshop eller ett handledningspass.",
+    "uk": "Коли готуєте урок, навчання команди, воркшоп або заняття з репетитором."
   },
   "log-investigation": {
     "de": "Wenn Logdateien, ein Fehlerabzug oder ein Absturzbericht vorliegen und gefragt wird, was schiefging, oder ein Dienst zu einer bekannten Zeit gestört war.",
@@ -359,6 +479,16 @@
     "sv": "När någon delar anteckningar eller en utskrift och frågar vad som beslutades, vem som gör vad, eller vill ha en sammanfattning.",
     "uk": "Коли хтось ділиться нотатками чи стенограмою й питає, про що домовилися, хто що робить, або просить підсумок."
   },
+  "meeting-agenda": {
+    "de": "Wenn jemand ein Meeting ansetzen oder leiten will, regelmäßige Meetings ausufern oder ein Meeting keinen klaren Zweck hat.",
+    "en": "Use when someone is about to schedule or run a meeting, when recurring meetings drift, or when a meeting has no clear purpose.",
+    "es": "Cuando alguien va a convocar o dirigir una reunión, las reuniones periódicas se desvían o una reunión no tiene un propósito claro.",
+    "fr": "Quand quelqu'un s'apprête à planifier ou animer une réunion, que les réunions récurrentes dérivent, ou qu'une réunion n'a pas d'objectif clair.",
+    "pl": "Gdy ktoś ma zaplanować lub poprowadzić spotkanie, cykliczne spotkania się rozmywają albo spotkanie nie ma jasnego celu.",
+    "pt-BR": "Quando alguém vai marcar ou conduzir uma reunião, reuniões recorrentes perdem o foco ou uma reunião não tem propósito claro.",
+    "sv": "När någon ska boka eller leda ett möte, återkommande möten glider iväg eller ett möte saknar tydligt syfte.",
+    "uk": "Коли хтось збирається призначити чи провести зустріч, регулярні зустрічі розпливаються або зустріч не має чіткої мети."
+  },
   "metric-definition": {
     "de": "Wenn Teams über eine Zahl streiten, ein Dashboard oder Ziel eingerichtet wird, oder eine Kennzahl wie aktive Nutzer, Abwanderung oder Konversion keine schriftliche Definition hat.",
     "en": "Use when teams argue over a figure, when a dashboard or goal is being set up, or when a metric such as active users, churn or conversion has no written definition.",
@@ -378,6 +508,26 @@
     "pt-BR": "Quando um moderador do Discord, de fórum ou de jogo precisa decidir sobre uma denúncia, um banimento ou um recurso.",
     "sv": "När en moderator på Discord, ett forum eller i ett spel ska besluta om en anmälan, en avstängning eller ett överklagande.",
     "uk": "Коли модератор у Discord, на форумі чи в грі має вирішити щодо скарги, бану чи апеляції."
+  },
+  "new-hire-onboarding": {
+    "de": "Wenn jemand bald anfängt, das Onboarding bisher improvisiert war oder neue Leute lange brauchen, um produktiv zu werden.",
+    "en": "Use when someone is about to start, when onboarding has been improvised so far, or when new people take long to become productive.",
+    "es": "Cuando alguien está a punto de empezar, la incorporación se ha improvisado hasta ahora o las personas nuevas tardan en ser productivas.",
+    "fr": "Quand quelqu'un est sur le point d'arriver, que l'accueil a été improvisé jusqu'ici, ou que les nouveaux mettent longtemps à être opérationnels.",
+    "pl": "Gdy ktoś zaraz zaczyna pracę, wdrażanie było dotąd improwizowane albo nowe osoby długo dochodzą do pełnej wydajności.",
+    "pt-BR": "Quando alguém está prestes a começar, a integração foi improvisada até agora ou pessoas novas demoram a ficar produtivas.",
+    "sv": "När någon snart börjar, introduktionen hittills har improviserats eller nya medarbetare tar lång tid att komma igång.",
+    "uk": "Коли хтось скоро починає роботу, адаптацію досі імпровізували або новачкам довго вдається вийти на продуктивність."
+  },
+  "newsletter-issue": {
+    "de": "Wenn ein regelmäßiger Newsletter fällig ist, Neuigkeiten für Kunden, Mitglieder oder ein Team in einer Nachricht gesammelt werden sollen oder die Öffnungsraten sinken.",
+    "en": "Use when a regular newsletter is due, when updates for customers, members or a team need to be collected into one message, or when open rates are falling.",
+    "es": "Cuando toca un boletín periódico, hay que reunir novedades para clientes, miembros o un equipo en un solo mensaje o las tasas de apertura bajan.",
+    "fr": "Quand une newsletter régulière est due, que des nouvelles pour des clients, des membres ou une équipe doivent tenir en un seul message, ou que le taux d'ouverture baisse.",
+    "pl": "Gdy wypada kolejny newsletter, aktualności dla klientów, członków lub zespołu trzeba zebrać w jedną wiadomość albo spada odsetek otwarć.",
+    "pt-BR": "Quando uma newsletter periódica está para sair, novidades para clientes, membros ou uma equipe precisam ir em uma só mensagem ou as taxas de abertura caem.",
+    "sv": "När ett återkommande nyhetsbrev ska ut, nyheter till kunder, medlemmar eller ett team ska samlas i ett meddelande eller öppningsgraden sjunker.",
+    "uk": "Коли настав час чергової розсилки, новини для клієнтів, учасників чи команди треба зібрати в один лист або падає відсоток відкриттів."
   },
   "outage-update": {
     "de": "Wenn gerade etwas ausgefallen ist, Kunden fragen, was los ist, oder vor einer geplanten Wartung.",
@@ -418,6 +568,16 @@
     "pt-BR": "Ao testar um jogo, mod, mapa ou modo com jogadores, ou quando há uma pilha de comentários de testadores e ninguém sabe o que mudar primeiro.",
     "sv": "Vid speltest av ett spel, en mod, en karta eller ett spelläge, eller när det finns en hög testarkommentarer och ingen vet vad som ska ändras först.",
     "uk": "Під час тестування гри, моду, мапи чи режиму з гравцями або коли є купа відгуків тестувальників і незрозуміло, що міняти першим."
+  },
+  "privacy-policy-summary": {
+    "de": "Wenn sich jemand bei einem Dienst anmelden oder ein Tool in der Arbeit einführen will, oder fragt, was eine Richtlinie wirklich sagt.",
+    "en": "Use when someone is about to sign up for a service, adopt a tool at work, or asks what a policy really says.",
+    "es": "Cuando alguien va a registrarse en un servicio, adoptar una herramienta en el trabajo o pregunta qué dice realmente una política.",
+    "fr": "Quand quelqu'un va s'inscrire à un service, adopter un outil au travail, ou demande ce que dit vraiment une politique.",
+    "pl": "Gdy ktoś ma się zarejestrować w usłudze, wprowadzić narzędzie w pracy albo pyta, co naprawdę mówi polityka.",
+    "pt-BR": "Quando alguém vai se cadastrar em um serviço, adotar uma ferramenta no trabalho ou pergunta o que uma política diz de verdade.",
+    "sv": "När någon ska registrera sig för en tjänst, införa ett verktyg på jobbet eller frågar vad en policy egentligen säger.",
+    "uk": "Коли хтось збирається зареєструватися в сервісі, запровадити інструмент на роботі або питає, що насправді каже політика."
   },
   "project-plan": {
     "de": "Wenn ein Projekt geplant, ein Ziel aufgeteilt, ein Fahrplan erstellt oder ein Zeitaufwand geschätzt werden soll.",
@@ -579,6 +739,16 @@
     "sv": "När en offert, ett erbjudande, ett förslag eller en arbetsbeskrivning ska tas fram åt en kund.",
     "uk": "Коли потрібні кошторис, пропозиція чи опис обсягу робіт для клієнта."
   },
+  "scheduled-job-check": {
+    "de": "Beim Einrichten eines wiederkehrenden Jobs, wenn ein Job doppelt, zur falschen Stunde oder gar nicht lief, oder beim Prüfen einer Liste von Jobs.",
+    "en": "Use when setting up a recurring job, when a job ran twice, at the wrong hour or not at all, or when reviewing a list of jobs.",
+    "es": "Al configurar una tarea periódica, cuando una tarea se ejecutó dos veces, a la hora equivocada o no se ejecutó, o al revisar una lista de tareas.",
+    "fr": "Pour mettre en place une tâche récurrente, quand une tâche a tourné deux fois, à la mauvaise heure ou pas du tout, ou pour revoir une liste de tâches.",
+    "pl": "Przy konfigurowaniu cyklicznego zadania, gdy zadanie uruchomiło się dwa razy, o złej godzinie lub wcale, albo przy przeglądzie listy zadań.",
+    "pt-BR": "Ao configurar uma tarefa recorrente, quando uma tarefa rodou duas vezes, na hora errada ou não rodou, ou ao revisar uma lista de tarefas.",
+    "sv": "När ett återkommande jobb sätts upp, när ett jobb körde två gånger, vid fel timme eller inte alls, eller vid genomgång av en lista med jobb.",
+    "uk": "Коли налаштовуєте повторюване завдання, коли завдання запустилося двічі, не в ту годину чи взагалі ні, або під час перегляду списку завдань."
+  },
   "search-visibility-check": {
     "de": "Wenn eine Website bei Google fehlt, nach einem Umzug oder Redesign mit weniger Besuchen, oder bei der Bitte um einen einfachen SEO-Check.",
     "en": "Use when a site is missing from Google, after a site move or redesign that lost visits, or when asked for a basic SEO check.",
@@ -588,6 +758,36 @@
     "pt-BR": "Quando um site não aparece no Google, após uma mudança ou redesign que perdeu visitas, ou ao pedir uma checagem básica de SEO.",
     "sv": "När en webbplats saknas i Google, efter en flytt eller omdesign som tappade besök, eller vid begäran om en enkel SEO-koll.",
     "uk": "Коли сайту немає в Google, після переїзду чи редизайну, що втратив відвідувачів, або коли просять базову перевірку SEO."
+  },
+  "server-rules-writer": {
+    "de": "Beim Gründen einer Community, wenn Moderatoren sich bei Fällen uneinig sind oder die Regeln lang, vage oder ignoriert sind.",
+    "en": "Use when starting a community, when moderators disagree on cases, or when the rules are long, vague or ignored.",
+    "es": "Al crear una comunidad, cuando los moderadores no se ponen de acuerdo en los casos o las reglas son largas, vagas o se ignoran.",
+    "fr": "Pour lancer une communauté, quand les modérateurs ne s'accordent pas sur des cas, ou quand les règles sont longues, floues ou ignorées.",
+    "pl": "Przy zakładaniu społeczności, gdy moderatorzy nie zgadzają się w sprawach albo zasady są długie, niejasne lub ignorowane.",
+    "pt-BR": "Ao criar uma comunidade, quando os moderadores discordam sobre casos ou as regras são longas, vagas ou ignoradas.",
+    "sv": "När en community startas, när moderatorer är oense om fall eller när reglerna är långa, vaga eller ignoreras.",
+    "uk": "Коли створюєте спільноту, коли модератори не погоджуються щодо випадків або правила довгі, розмиті чи їх ігнорують."
+  },
+  "slow-query-review": {
+    "de": "Wenn eine Abfrage oder Seite langsam ist, die Datenbank ausgelastet ist, ein Abfrageplan geteilt wird oder bevor eine neue Abfrage auf eine große Tabelle geht.",
+    "en": "Use when a query or page is slow, the database is busy, a query plan is shared, or before a new query goes to a large table.",
+    "es": "Cuando una consulta o página es lenta, la base de datos está saturada, se comparte un plan de consulta o antes de lanzar una consulta nueva sobre una tabla grande.",
+    "fr": "Quand une requête ou une page est lente, que la base de données est chargée, qu'un plan de requête est partagé, ou avant une nouvelle requête sur une grande table.",
+    "pl": "Gdy zapytanie lub strona działa wolno, baza danych jest obciążona, ktoś udostępnia plan zapytania albo przed nowym zapytaniem do dużej tabeli.",
+    "pt-BR": "Quando uma consulta ou página está lenta, o banco de dados está sobrecarregado, um plano de consulta é compartilhado ou antes de uma nova consulta em uma tabela grande.",
+    "sv": "När en fråga eller sida är långsam, databasen är hårt belastad, en frågeplan delas eller innan en ny fråga körs mot en stor tabell.",
+    "uk": "Коли запит чи сторінка повільні, база даних перевантажена, хтось ділиться планом запиту або перед новим запитом до великої таблиці."
+  },
+  "social-post-drafts": {
+    "de": "Beim Ankündigen von etwas, beim Teilen eines Blogbeitrags oder Events oder wenn jemand Beiträge für die Woche braucht.",
+    "en": "Use when announcing something, sharing a blog post or event, or when someone needs posts for the week.",
+    "es": "Al anunciar algo, compartir una entrada de blog o un evento, o cuando alguien necesita publicaciones para la semana.",
+    "fr": "Pour annoncer quelque chose, partager un article de blog ou un événement, ou quand quelqu'un a besoin de publications pour la semaine.",
+    "pl": "Przy ogłaszaniu czegoś, udostępnianiu wpisu na blogu lub wydarzenia albo gdy ktoś potrzebuje postów na cały tydzień.",
+    "pt-BR": "Ao anunciar algo, compartilhar um post de blog ou evento, ou quando alguém precisa de posts para a semana.",
+    "sv": "När något ska annonseras, ett blogginlägg eller evenemang delas eller någon behöver inlägg för veckan.",
+    "uk": "Коли треба щось анонсувати, поділитися дописом у блозі чи подією або коли потрібні дописи на тиждень."
   },
   "spend-usage-audit": {
     "de": "Wenn Kosten geprüft, Ausgaben gesenkt, eine Rechnung erklärt oder geprüft werden soll, wofür ein Team bezahlt.",
@@ -648,6 +848,16 @@
     "pt-BR": "Ao resumir resultados de pesquisa, exportação de questionário, notas ou comentários abertos, ou antes de enviar uma pesquisa enquanto ainda dá para corrigir.",
     "sv": "När enkätresultat, en exporterad enkät, betyg eller fritextsvar ska sammanfattas, eller innan en enkät skickas och kan rättas.",
     "uk": "Коли треба підсумувати результати опитування, експорт анкети, оцінки чи відкриті коментарі, або перед розсиланням опитування, поки його можна виправити."
+  },
+  "task-priority-sort": {
+    "de": "Wenn jemand zu viel zu tun hat, ein Backlog außer Kontrolle geraten ist oder vor der Planung einer Woche oder eines Sprints.",
+    "en": "Use when someone has too much to do, a backlog has grown out of control, or before planning a week or a sprint.",
+    "es": "Cuando alguien tiene demasiado que hacer, una lista de pendientes se ha descontrolado o antes de planificar una semana o un sprint.",
+    "fr": "Quand quelqu'un a trop à faire, qu'un backlog échappe à tout contrôle, ou avant de planifier une semaine ou un sprint.",
+    "pl": "Gdy ktoś ma za dużo do zrobienia, backlog wymknął się spod kontroli albo przed planowaniem tygodnia lub sprintu.",
+    "pt-BR": "Quando alguém tem coisas demais para fazer, um backlog saiu do controle ou antes de planejar uma semana ou um sprint.",
+    "sv": "När någon har för mycket att göra, en backlogg har växt okontrollerat eller innan en vecka eller sprint planeras.",
+    "uk": "Коли в когось забагато справ, беклог вийшов з-під контролю або перед плануванням тижня чи спринту."
   },
   "test-plan": {
     "de": "Wenn jemand fragt, wie etwas getestet wird, eine Testplanung für ein Release braucht oder prüfen will, ob eine Änderung genug Tests hat.",
