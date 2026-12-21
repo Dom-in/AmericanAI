@@ -201,6 +201,7 @@ mod tests {
         assert_eq!(name_of(&s), Some("Work ../..\\x"));
         assert_eq!(s.display_name, "Claude Code: Work ../..\\x");
         assert!(!s.id.contains("ork"), "{}", s.id);
+        assert_eq!(s.app_name(), "Claude Code");
         assert_eq!(profile_of(&s).unwrap().agent_id, "claude-code");
         for bad in ["", "  ", "a\nb", &"x".repeat(41)] {
             assert!(further_account(&presets::claude_code_subscription(), bad).is_err());

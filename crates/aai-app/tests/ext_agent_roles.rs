@@ -186,6 +186,7 @@ impl World {
             employee: ada,
             launch_ref: "t1".into(),
             repository: "repo-1".into(),
+            own_folder: None,
             spec_id: id.into(),
             worktree: Worktree::open(&wt, &root).unwrap(),
             prompt: "add hello".into(),

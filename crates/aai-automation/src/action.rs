@@ -8,6 +8,7 @@
 
 use crate::ids::{WorkflowId, WorkflowRunId};
 use crate::model::{ApprovalDecisionRecord, TriggerInfo};
+use crate::precheck::CheckOutput;
 use crate::template::is_templated;
 use aai_core::RiskLevel;
 use aai_core::id::CompanyId;
@@ -95,6 +96,10 @@ pub struct RunContext {
     pub unprompted: bool,
     /// Present when a human approved this step.
     pub approval: Option<ApprovalGrant>,
+    /// What the run's pre-check found, when it had one. Untrusted: it quotes
+    /// the page, file or feed that was checked.
+    #[serde(default)]
+    pub check: Option<CheckOutput>,
 }
 
 /// Performs actions on behalf of workflows. Implemented by the application.

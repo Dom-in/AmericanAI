@@ -22,6 +22,7 @@ mod ask_once;
 mod authorisation;
 mod describe;
 mod hire;
+mod kept_rules;
 pub mod market;
 mod proposals;
 pub mod template;
@@ -33,6 +34,7 @@ pub use describe::{AiPart, DraftRequest, DraftedJob};
 pub use hire::{
     HireModelOption, HireModelRef, HireOutcome, HirePreview, ProfileHire, StatedPurpose,
 };
+pub use kept_rules::{KeptRules, UnclearRule};
 pub use proposals::{HireDecision, SuggestedHire};
 pub use tool_check::{CheckCost, ToolCheckRequest, ToolCheckRun, ToolsTested};
 

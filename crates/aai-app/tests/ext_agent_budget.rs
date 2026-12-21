@@ -158,6 +158,7 @@ impl Setup {
             employee,
             launch_ref: "t1".into(),
             repository: "repo-1".into(),
+            own_folder: None,
             spec_id: "fake".into(),
             worktree: Worktree::open(&self.wt, &self.root).unwrap(),
             prompt: "add hello".into(),

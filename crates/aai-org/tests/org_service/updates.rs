@@ -16,7 +16,7 @@ async fn employee_details_and_profile_updates() {
     let patch = EmployeePatch {
         title: Some(" Senior Developer ".into()),
         description: Some("Leads".into()),
-        name: None,
+        ..Default::default()
     };
     let updated = h.org.update_employee(e.id, patch).await.unwrap();
     assert_eq!(
@@ -114,4 +114,34 @@ async fn employee_details_and_profile_updates() {
         h.org.effective_tools(e.id).await.unwrap().is_empty(),
         "suspended employees may use nothing"
     );
+}
+
+#[tokio::test]
+async fn an_employees_own_approval_policy_only_makes_the_companys_stricter() {
+    use aai_core::ApprovalPolicy::{
+        AllowWithinLimits as Allow, AlwaysAsk as Always, AskForHighRisk as Ask,
+    };
+    let h = Harness::new().await;
+    let c = h.company("Acme", CompanyPolicy::default()).await;
+    let e = h.hire(c.id, "Ada", RoleKind::Specialist, None, None).await;
+    for (company, own, wanted) in [
+        (Ask, None, Ask),
+        (Ask, Some(Always), Always),
+        (Always, Some(Allow), Always),
+        (Allow, Some(Ask), Ask),
+    ] {
+        let policy = CompanyPolicy {
+            approval_policy: company,
+            ..Default::default()
+        };
+        let patch = CompanyPatch {
+            policy: Some(policy),
+            ..Default::default()
+        };
+        h.org.update_company(c.id, patch).await.unwrap();
+        let mut profile = h.org.get_employee(e.id).await.unwrap().profile;
+        profile.approval_policy = own;
+        h.org.update_profile(e.id, profile).await.unwrap();
+        assert_eq!(h.org.approval_policy_of(e.id).await.unwrap(), wanted);
+    }
 }

@@ -164,6 +164,10 @@ pub async fn bundle_apply(state: State<'_, AppState>, plan_id: u64) -> ApiResult
         .take(plan_id)
         .ok_or_else(|| not_found(plan_id))?;
     let report = state.core.bundle.apply(&plan, human).await?;
+    // A file from before job rules were kept does not carry them.
+    if let Err(e) = state.core.keep_job_rules().await {
+        tracing::error!(error = %e, "could not give imported employees the approval rule of their job");
+    }
     state
         .core
         .record_change(

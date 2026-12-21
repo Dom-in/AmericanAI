@@ -2,7 +2,8 @@
 
 [Back to Getting started](GETTING_STARTED.md)
 
-**Everything on this page is coming soon.** The parts are built and tested on
+**Everything on this page is coming soon, except [working without a
+repository](#working-without-a-repository).** The parts are built and tested on
 their own, but the **Repositories** screen is not connected yet. In the app it
 shows as planned. This page explains how it will work, so you can plan ahead.
 
@@ -34,6 +35,27 @@ for the answer then go on by themselves.
 You can change the company later in the repository's **Settings**. While
 another company still has unfinished work or an open pull request in it, the
 app names that work and leaves the repository where it is.
+
+## Working without a repository
+
+You do not need a repository. When a task's company or project has none, an
+agent app such as Claude Code works in a plain folder that AmericanAI makes on
+your computer.
+
+- Each task has its own folder, so two tasks at once never overwrite each
+  other. The files are listed on the task and in **Files**, and **Open the
+  folder** shows them on your computer.
+- When you accept the work, the files are added to the project's folder. The
+  next tasks of the project start from there. If you or another task changed
+  the same file meanwhile, nothing is overwritten: the task says which files
+  it kept apart. Links that lead out of the task's folder are never followed;
+  the task lists what was left out.
+- Nothing in these folders is sent to GitHub, and no pull request is opened.
+- The history of the files is kept with Git. If Git is missing, the task
+  offers to install it.
+
+If several repositories could be meant, the task asks where to work: in one of
+them, or without one.
 
 ## Choose the work branch
 

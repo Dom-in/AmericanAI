@@ -114,7 +114,7 @@ function StatusPanels({ status }: { status: BackupStatus }) {
           title={t("backups.restoreWaiting")}
           actions={
             <>
-              <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(true)} disabled={pending.state !== "staged"}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(true)} why={pending.state !== "staged" && t("whyOff.restoreSettled")}>
                 {t("backups.cancelRestore")}
               </Button>
               <Button size="sm" variant="primary" icon={RotateCcw} onClick={() => restart.mutate()} busy={restart.isPending}>

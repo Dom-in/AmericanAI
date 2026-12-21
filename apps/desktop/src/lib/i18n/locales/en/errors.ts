@@ -89,4 +89,5 @@ export default {
   "feature.company_wizard": "Creating a company with the wizard",
   "feature.staffing_pool": "Choosing employees' models from your connected accounts",
   "feature.skill_from_run": "Saving a run as a skill",
+  "undo.files_changed": "The files of this work changed after you opened it, so nothing was restored. Look at the list again.",
 };

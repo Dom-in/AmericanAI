@@ -129,6 +129,15 @@ pub enum StopCause {
     /// An external agent was not started: a repository is connected, but
     /// the owner has not chosen which company works in it.
     RepositoryCompany,
+    /// Not started: several repositories could hold the work.
+    ChooseRepository,
+    /// Not started: the repository was not downloaded to this computer.
+    DownloadRepository,
+    /// Not started: the app's own folder holds settings or instructions the
+    /// agent would load, and nobody checked them.
+    AgentFiles,
+    /// Not started: work folders need git, and it is not installed.
+    GitMissing,
     /// A person rewound it.
     Rewound,
     /// Written by a newer version of the application.

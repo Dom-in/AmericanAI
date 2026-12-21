@@ -16,7 +16,7 @@ export default {
   approvals: "Aprovações",
   "policy.always_ask": "Toda ação que altera algo pergunta a você primeiro",
   "policy.ask_for_high_risk": "Ações de alto risco perguntam a você primeiro",
-  "policy.allow_within_limits": "Ações dentro da autoridade de cada funcionário são executadas sem perguntar",
+  "policy.allow_within_limits": "Só ações críticas ou destrutivas perguntam a você primeiro",
   overviewFailed: "Não foi possível carregar a visão geral",
   atAGlance: "A empresa em resumo",
   employees: "Funcionários",

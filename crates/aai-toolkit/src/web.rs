@@ -158,6 +158,8 @@ pub(crate) fn render_document(doc: &WebDocument, args: &Value) -> ToolOutput {
             "cache_hit": p.cache_hit,
             "injection_warnings": doc.warnings.len(),
             "characters": doc.text.chars().count(),
+            // The download stopped at the size limit, so the end is missing.
+            "download_cut": p.truncated,
         }))
         .truncated(rendered.truncated)
         .untrusted()

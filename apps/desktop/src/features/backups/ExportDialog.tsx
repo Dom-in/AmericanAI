@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
+import { failText } from "@/components/LoadProblem";
 import { Button, Field } from "@/components/ui";
 import { backupsApi, type BackupEntry, type ExportedBackup } from "@/lib/api-backups";
 import { folderPathProblem } from "@/lib/backups";
@@ -60,7 +61,7 @@ export function ExportDialog({ backup, onClose }: { backup: BackupEntry | null; 
     >
       {done ? (
         <div className="stack">
-          <p>{formatBytes(done.size_bytes)} copied. The copy can be restored from there with Restore from a file.</p>
+          <p>{t("backups.copiedBody", { size: formatBytes(done.size_bytes) })}</p>
           <p className="mono selectable">{done.path}</p>
         </div>
       ) : (
@@ -68,7 +69,7 @@ export function ExportDialog({ backup, onClose }: { backup: BackupEntry | null; 
           {backup && <p className="mono selectable">{backup.file_name}</p>}
           <Field
             label={t("backups.destination")}
-            error={tried ? problem : (copy.error?.message ?? null)}
+            error={(tried ? problem : null) ?? (copy.error ? failText(copy.error) : null)}
             hint={t("backups.destinationHint")}
           >
             {(p) => <input className="input mono" placeholder="D:\Backups\AmericanAI" spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} {...p} />}

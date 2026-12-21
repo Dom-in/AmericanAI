@@ -220,7 +220,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
                 <p className="thread-mark">{t("chat.newMessages")}</p>
               ) : (
                 <>
-                  <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} recording={voices.get(item.message.id) ?? null} />
+                  <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} recording={voices.get(item.message.id) ?? null} companyId={p.companyId} />
                   {!p.retired && queued.has(item.message.id) && <QueuedLine employeeId={p.employee_id} name={p.name} item={queued.get(item.message.id)!} />}
                 </>
               )}

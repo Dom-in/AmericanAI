@@ -31,6 +31,9 @@ const CHECK_FAILED: &str = "INSERT INTO automation_check_state (workflow_id, con
 const COMMIT_CURSOR: &str = "INSERT INTO automation_check_state (workflow_id, cursor, cursor_checked_at, updated_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(workflow_id) DO UPDATE SET cursor = excluded.cursor, cursor_checked_at = excluded.cursor_checked_at, updated_at = excluded.updated_at
      WHERE automation_check_state.cursor_checked_at IS NULL OR automation_check_state.cursor_checked_at <= excluded.cursor_checked_at";
+const RESET_CHECK: &str = "INSERT INTO automation_check_state (workflow_id, cursor, cursor_checked_at, updated_at) VALUES (?1, ?2, ?3, ?3)
+     ON CONFLICT(workflow_id) DO UPDATE SET cursor = excluded.cursor, cursor_checked_at = excluded.cursor_checked_at,
+         consecutive_failures = 0, backoff_until = NULL, last_checked_at = NULL, last_outcome = NULL, last_error = NULL, updated_at = excluded.updated_at";
 const LEDGER_HAS: &str = "SELECT 1 FROM automation_model_runs WHERE run_id = ?";
 /// Runs and automatic retries together: a retry may spend as much as a run.
 const LEDGER_COUNT_WORKFLOW: &str =
@@ -93,6 +96,24 @@ pub(crate) struct ClaimLimits {
     pub company: Option<(CompanyId, Option<u32>)>,
     pub since: DateTime<Utc>,
     pub enforce: bool,
+}
+
+/// Start a pre-check afresh from `cursor`. A run whose check was made before
+/// `at` can no longer move it.
+pub(crate) async fn reset_check(
+    conn: &mut sqlx::SqliteConnection,
+    wf: WorkflowId,
+    cursor: Option<&Value>,
+    at: DateTime<Utc>,
+) -> AutomationResult<()> {
+    let cursor = cursor.map(serde_json::to_string).transpose()?;
+    sqlx::query(RESET_CHECK)
+        .bind(wf.to_string())
+        .bind(cursor)
+        .bind(ts(at))
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 fn small(n: i64) -> u32 {
@@ -197,6 +218,27 @@ impl GateStore {
             .await?;
         tx.commit().await?;
         Ok((failures, until))
+    }
+
+    /// Start checking afresh from `cursor` (`None`: the next check only looks).
+    pub async fn set_baseline(
+        &self,
+        wf: WorkflowId,
+        cursor: Option<&Value>,
+        at: DateTime<Utc>,
+    ) -> AutomationResult<()> {
+        let mut conn = self.pool.acquire().await?;
+        reset_check(&mut conn, wf, cursor, at).await
+    }
+
+    /// Let a check that failed try again at its next time.
+    pub async fn clear_backoff(&self, wf: WorkflowId, at: DateTime<Utc>) -> AutomationResult<()> {
+        sqlx::query("UPDATE automation_check_state SET consecutive_failures = 0, backoff_until = NULL, updated_at = ? WHERE workflow_id = ?")
+            .bind(ts(at))
+            .bind(wf.to_string())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     /// Store the cursor of a check whose run succeeded. A cursor from an

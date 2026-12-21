@@ -11,8 +11,10 @@ mod models;
 
 pub use models::{FallbackModels, to_chain};
 
+use aai_automation::WorkflowId;
 use aai_core::CoreResult;
-use aai_core::id::EmployeeId;
+use aai_core::id::{EmployeeId, TaskId};
+use aai_tasks::{Task, TaskService};
 use aai_workforce::{EmployeeDirectory, WorkerProfile};
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -32,15 +34,46 @@ pub fn policy_employee(policy: &serde_json::Value) -> Option<EmployeeId> {
         .ok()
 }
 
+/// The automation whose task the run works on, if any.
+pub fn policy_automation(policy: &serde_json::Value) -> Option<WorkflowId> {
+    policy
+        .get(RUN_CONTEXT_KEY)?
+        .get("automation_id")?
+        .as_str()?
+        .parse()
+        .ok()
+}
+
 /// Wraps the organisation directory and stamps each profile's model policy
-/// with the employee id (see [`RUN_CONTEXT_KEY`]).
+/// with the employee id (see [`RUN_CONTEXT_KEY`]), and with the automation that
+/// created the task, so its own model can be used.
 pub struct ContextDirectory {
     inner: Arc<dyn EmployeeDirectory>,
+    tasks: Option<TaskService>,
 }
 
 impl ContextDirectory {
     pub fn new(inner: Arc<dyn EmployeeDirectory>) -> Self {
-        Self { inner }
+        Self { inner, tasks: None }
+    }
+
+    /// Look up which automation created a task.
+    pub fn with_tasks(mut self, tasks: TaskService) -> Self {
+        self.tasks = Some(tasks);
+        self
+    }
+
+    /// From the origin the task service itself recorded when the task was
+    /// created; nothing a person or a model can write.
+    async fn automation_of(&self, task: TaskId) -> CoreResult<Option<WorkflowId>> {
+        let Some(tasks) = &self.tasks else {
+            return Ok(None);
+        };
+        let history = tasks.status_history_with_origin(task).await?;
+        Ok(history
+            .first()
+            .and_then(|h| h.origin.as_ref())
+            .and_then(|o| o.to_string().strip_prefix("automation:")?.parse().ok()))
     }
 }
 
@@ -60,6 +93,22 @@ impl EmployeeDirectory for ContextDirectory {
             }
             // Not an object: leave it as it is; the policy parser reports it.
             _ => {}
+        }
+        Ok(Some(profile))
+    }
+
+    async fn profile_for_task(
+        &self,
+        employee: EmployeeId,
+        task: &Task,
+    ) -> CoreResult<Option<WorkerProfile>> {
+        let Some(mut profile) = self.profile(employee).await? else {
+            return Ok(None);
+        };
+        if let Some(automation) = self.automation_of(task.id).await?
+            && let Some(context) = profile.model_policy.get_mut(RUN_CONTEXT_KEY)
+        {
+            context["automation_id"] = serde_json::json!(automation.to_string());
         }
         Ok(Some(profile))
     }

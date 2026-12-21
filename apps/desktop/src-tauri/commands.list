@@ -178,6 +178,8 @@ app_connect
 app_test
 app_accept_tools
 app_disconnect
+github_account_use
+github_tools_use_account
 mcp_servers
 mcp_server_add
 mcp_approve_launch
@@ -365,6 +367,7 @@ job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm
+job_rules_unclear
 job_hire_proposals_list
 job_hire_proposal_decide
 agent_marketplace
@@ -387,6 +390,10 @@ github_disconnect
 github_open_page
 git_connect_repository
 git_repository_assign
+git_repository_download
+task_work_place
+task_work_place_choose
+task_folder_open
 # repo sync
 repo_sync_list
 repo_sync_remote_branches
@@ -534,6 +541,9 @@ github_watches_list
 github_watch_create
 automation_run_options_set
 automation_ask_set
+automation_check_choices
+automation_check_set
+automation_model_set
 # updates to Discord channels
 update_posts_list
 update_post_create

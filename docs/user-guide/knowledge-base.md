@@ -39,3 +39,21 @@ is still in backups you made before.
   cannot search. They are given up to three passages that fit the task or message.
 - Other people who use this app and may only look at the company see the documents
   for the whole company, not the ones kept to a department or to chosen employees.
+- In the record of an employee's work, those people see that a document was
+  used, but not its text, whichever document it was. An employee's own answer and
+  notes stay readable and may repeat what a document says.
+
+## Which documents an answer was given
+
+Under a chat answer, and under **Result** in the record of a run, the app lists
+the documents it really handed to the employee for that work. This comes from
+the app's own record, not from the employee's words.
+
+- Choose a document to open it with the passages that were handed over marked.
+- **changed since** or **deleted since** means the document is no longer what the
+  employee was given.
+- When two documents have the same name, the date each was saved is shown.
+- A warning appears when the text names a source the employee was not given.
+
+The list says what the employee received. It does not say the answer is right, or
+that the employee used the document: open it and compare.
