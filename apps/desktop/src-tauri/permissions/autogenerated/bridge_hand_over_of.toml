@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-hand-over-of"
+description = "Enables the bridge_hand_over_of command without any pre-configured scope."
+commands.allow = ["bridge_hand_over_of"]
+
+[[permission]]
+identifier = "deny-bridge-hand-over-of"
+description = "Denies the bridge_hand_over_of command without any pre-configured scope."
+commands.deny = ["bridge_hand_over_of"]

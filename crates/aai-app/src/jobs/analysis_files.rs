@@ -213,7 +213,7 @@ impl AppCore {
                 rights_confirmed,
             )
             .await?;
-        let root = aai_workforce::company_workspace(self.workspaces_dir(), Some(company));
+        let root = self.folders.of(Some(company));
         let copied = tokio::task::spawn_blocking(move || copy_all(&root, task, &copies))
             .await
             .map_err(|e| CoreError::Internal(format!("copying stopped: {e}")))?;
@@ -263,7 +263,7 @@ impl AppCore {
             .revoke_analysis_authorisation(actor, company, task)
             .await?;
         if let Some(b) = before.filter(|_| revoked) {
-            let root = aai_workforce::company_workspace(self.workspaces_dir(), Some(company));
+            let root = self.folders.of(Some(company));
             tokio::task::spawn_blocking(move || delete_copies(&root, task, &b.files))
                 .await
                 .map_err(|e| CoreError::Internal(format!("deleting stopped: {e}")))?;

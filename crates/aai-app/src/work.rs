@@ -391,6 +391,7 @@ impl AppCore {
         let _not_updating = self.work.program_updates.read().await;
         let _not_compacting = self.work.starts.read().await;
         self.ensure_running()?;
+        self.refuse_if_handed_over(task_id).await?;
         let task = self.tasks.get_task(task_id).await?;
         self.ensure_company_running(task.company).await?;
         if task.status.is_terminal() {

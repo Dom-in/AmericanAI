@@ -673,6 +673,15 @@
     "allow-bridge-set-permission",
     "allow-bridge-set-main-address",
     "allow-bridge-remove",
-    "allow-bridge-start-over"
+    "allow-bridge-start-over",
+    "allow-bridge-work-models",
+    "allow-bridge-work-pick-folder",
+    "allow-bridge-work-allow",
+    "allow-bridge-work-without-asking",
+    "allow-bridge-work-answer",
+    "allow-bridge-work-stop",
+    "allow-bridge-hand-over",
+    "allow-bridge-take-back",
+    "allow-bridge-hand-over-of"
   ]
 }

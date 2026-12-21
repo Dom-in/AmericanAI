@@ -121,7 +121,8 @@ impl RemoteWork {
             employee: RemoteEmployee {
                 name: profile.name,
                 title: profile.title,
-                instructions: profile.instructions,
+                // The other computer works by its own rules; ours stay here.
+                instructions: String::new(),
             },
         };
         let bridge_task_id = TaskId::new();

@@ -39,6 +39,7 @@ import { t as tt, tr } from "@/lib/i18n";
 import { BackendReason } from "@/components/BackendReason";
 import { taskTitle, taskWaits } from "@/lib/backendText";
 import { shownBody } from "@/features/chat/people";
+import { HandOverPanel, useHandOver } from "@/features/bridge/HandOverPanel";
 import { SaveAsButton } from "@/features/save-as/SaveAs";
 
 export function TaskPage() {
@@ -81,6 +82,7 @@ function TaskBody({ view }: { view: TaskView }) {
   const task = view.detail.task;
   const place = useWorkPlace(task.id, task.updated_at).data;
   const org = useOrgView(task.company, false);
+  const handOver = useHandOver(task);
   const [editing, setEditing] = useState(false);
   const [failure, setFailure] = useState<{ what: string; error: Error } | null>(null);
   const open = isOpenTask(task.status);
@@ -151,7 +153,7 @@ function TaskBody({ view }: { view: TaskView }) {
                 label={tt("tasks.col.assignee.label")}
                 applyLabel={tt("tasks.assign")}
                 value={task.assignee ?? ""}
-                disabled={!open || view.executing || act.isPending}
+                disabled={!open || view.executing || handOver.away || act.isPending}
                 onApply={(value) => onlyAssign(value || null)}
               >
                 <option value="">{tt("tasks.nobody")}</option>
@@ -278,6 +280,7 @@ function TaskBody({ view }: { view: TaskView }) {
             ) : (
               open &&
               task.assignee &&
+              !handOver.away &&
               !left &&
               !hold && (
                 <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
@@ -306,6 +309,8 @@ function TaskBody({ view }: { view: TaskView }) {
         )}
         {!done && facts}
       </section>
+
+      <HandOverPanel task={task} last={handOver.last} computers={view.executing ? [] : handOver.computers} />
 
       <TaskApprovals task={task} pending={pendingApprovals} />
 

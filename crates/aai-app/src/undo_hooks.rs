@@ -24,6 +24,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_gateway::ToolSpec;
 use aai_runtime::{ApprovalResolution, Run, ToolEffect, ToolExecutor, ToolOutput};
 use aai_tools::{ApprovalRequest, ToolContext, ToolRegistry, ToolResult, Workspace};
+use aai_workforce::CompanyFolders;
 use async_trait::async_trait;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -186,15 +187,15 @@ fn files_under(root: &Path, path: &Path, out: &mut Vec<PathBuf>) -> Result<(), S
 pub struct UndoTools {
     inner: Arc<dyn ToolExecutor>,
     guard: UndoGuard,
-    workspaces: PathBuf,
+    folders: CompanyFolders,
 }
 
 impl UndoTools {
-    pub fn new(inner: Arc<dyn ToolExecutor>, guard: UndoGuard, workspaces: PathBuf) -> Self {
+    pub fn new(inner: Arc<dyn ToolExecutor>, guard: UndoGuard, folders: CompanyFolders) -> Self {
         Self {
             inner,
             guard,
-            workspaces,
+            folders,
         }
     }
 }
@@ -213,7 +214,7 @@ impl ToolExecutor for UndoTools {
         if !self.guard.guards(tool) {
             return self.inner.execute(run, tool, arguments).await;
         }
-        let root = aai_workforce::company_workspace(&self.workspaces, run.company_id);
+        let root = self.folders.of(run.company_id);
         let workspace = match Workspace::new(&root) {
             Ok(w) => w,
             Err(e) => {

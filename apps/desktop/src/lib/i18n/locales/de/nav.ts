@@ -64,7 +64,7 @@ export default {
   "area.mcp.label": "Externe Werkzeuge (MCP)",
   "area.mcp.description": "Tool-Server von Drittanbietern: hinzufügen, jeden Schritt genehmigen und entscheiden, ob KI-Mitarbeiter sie nutzen dürfen.",
   "area.bridge.label": "Bridge-Netzwerk",
-  "area.bridge.description": "Verbinden Sie einen weiteren Ihrer PCs, damit Ihre Unternehmen die dort laufenden KI-Modelle nutzen können.",
+  "area.bridge.description": "Verbinden Sie einen weiteren Ihrer PCs, damit Ihre Unternehmen die dort laufenden KI-Modelle nutzen oder ihm Aufgaben geben können.",
   "area.repositories.label": "Repositorys",
   "area.repositories.description": "Verbinden Sie Quellcode-Repositorys, damit Mitarbeiter Code lesen, auf Branches arbeiten und Änderungen zur Prüfung vorschlagen können.",
   "area.development.label": "Entwicklung",
