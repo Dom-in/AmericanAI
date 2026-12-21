@@ -415,6 +415,12 @@ repo_action_run
 repo_action_run_get
 repo_action_run_stop
 repo_action_use_as_proof
+dev_workspaces
+dev_workspace
+dev_workspace_diff
+dev_workspace_open_folder
+dev_workspace_cleanup_preview
+dev_workspace_clean_up
 # prereqs
 prereqs_list_missing
 prereqs_request_install

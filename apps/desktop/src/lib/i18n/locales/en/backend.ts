@@ -82,4 +82,13 @@ export default {
   "audit.checkFailed": "The security log could not be checked.",
   "audit.lostSome": "Some entries could not be written to the log, so it is incomplete there.",
   "audit.restored": "A backup made {when} was restored when the app started. Log entries made after that backup are not in the restored data; that is what this finding reports.",
+  "folder.working": "An employee is working on this task. Stop the work first.",
+  "folder.running": "Something is running in this folder. Stop it first.",
+  "folder.stopped": "The emergency stop is on. Nothing is deleted until you turn it off.",
+  "folder.changed": "The folder changed since you looked at it, so nothing was deleted. Look at it again.",
+  "folder.looseCommits": "The folder holds commits that are on no branch ({commit}). Put them on a branch first.",
+  "folder.gone": "This work folder is no longer on this computer.",
+  "folder.link": "The folder was replaced by a link to another place, so the app does not touch it.",
+  "folder.inUse": "A program still uses this folder, so nothing was deleted. Close the program and clean up again.",
+  "folder.leftOver": "Some files of the folder could not be deleted. Clean up again.",
 };

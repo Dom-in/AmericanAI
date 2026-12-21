@@ -8,6 +8,27 @@ afterEach(() => setLocale("en"));
 
 const EXHAUSTED = 'all options exhausted: mock-fast on "Practice": account disabled; mock-smart on "Practice": account disabled';
 
+describe("a task's work folder", () => {
+  // The sentences of aai-app dev_workspaces and aai-git worktree.rs, as they arrive.
+  it.each([
+    ["an employee is working on this task; stop the work first", "folder.working"],
+    ["something is running in this folder; stop it first", "folder.running"],
+    ["conflict: the emergency stop is on; nothing is deleted until you release it", "folder.stopped"],
+    ["conflict: the folder changed since you looked at it, so nothing was deleted; look at it again", "folder.changed"],
+    ["conflict: this folder holds commits that are on no branch (0123456789); put them on a branch first", "folder.looseCommits"],
+    ["conflict: the workspace's folder is no longer on this computer", "folder.gone"],
+    ["conflict: D:\\w\\a was replaced by a link to another place, so the app does not touch it", "folder.link"],
+    ["conflict: a program still uses this folder, so nothing was deleted (x); close it and clean up again", "folder.inUse"],
+    ["conflict: some files of the folder could not be deleted (x); clean up again", "folder.leftOver"],
+  ])("knows %s", (text, key) => {
+    expect(backendText(text).key).toBe(key);
+  });
+
+  it("names the loose commit", () => {
+    expect(backendLine("this folder holds commits that are on no branch (0123456789); put them on a branch first")).toContain("0123456789");
+  });
+});
+
 describe("backend text", () => {
   it("translates the router's 'all options exhausted' and keeps the English as detail", async () => {
     await setLocale("pl");

@@ -82,4 +82,13 @@ export default {
   "audit.checkFailed": "Nie udało się sprawdzić dziennika bezpieczeństwa.",
   "audit.lostSome": "Niektórych wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny.",
   "audit.restored": "Przy starcie aplikacji przywrócono kopię zapasową z {when}. Wpisów dziennika powstałych po tej kopii nie ma w przywróconych danych i to właśnie zgłasza ta kontrola.",
+  "folder.working": "Pracownik pracuje nad tym zadaniem. Najpierw zatrzymaj pracę.",
+  "folder.running": "Coś działa w tym folderze. Najpierw to zatrzymaj.",
+  "folder.stopped": "Zatrzymanie awaryjne jest włączone. Nic nie zostanie usunięte, dopóki go nie wyłączysz.",
+  "folder.changed": "Od ostatniego sprawdzenia coś się w folderze zmieniło, więc nic nie usunięto. Przejrzyj go jeszcze raz.",
+  "folder.looseCommits": "W folderze są commity, których nie ma na żadnej gałęzi ({commit}). Najpierw umieść je na gałęzi.",
+  "folder.gone": "Tego folderu roboczego nie ma już na tym komputerze.",
+  "folder.link": "Folder zastąpiono odnośnikiem do innego miejsca, więc aplikacja go nie rusza.",
+  "folder.inUse": "Jakiś program nadal korzysta z tego folderu, więc nic nie usunięto. Zamknij ten program i posprzątaj jeszcze raz.",
+  "folder.leftOver": "Nie udało się usunąć części plików z folderu. Posprzątaj jeszcze raz.",
 };

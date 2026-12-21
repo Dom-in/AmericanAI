@@ -69,6 +69,11 @@ export const queryKeys = {
   tasksDoneSince: (since: string) => ["tasks", "done-since", since] as const,
   agentRuns: (companyId: string | null) => ["work", "runs", companyId] as const,
   run: (id: string) => ["work", "run", id] as const,
+  // Employees change these as they work: every work event refreshes them.
+  devWorkspaces: (companyId: string) => ["work", "dev-workspaces", companyId] as const,
+  devWorkspace: (companyId: string, id: string) => ["work", "dev-workspace", companyId, id] as const,
+  // Not under "work": a list being confirmed must not change by itself.
+  devWorkspaceCleanup: (companyId: string, id: string) => ["dev-workspace-cleanup", companyId, id] as const,
   approvals: ["approvals"] as const,
   approvalsPending: (companyId: string | null) => ["approvals", "pending", companyId] as const,
   approvalsDecided: (companyId: string | null) => ["approvals", "decided", companyId] as const,

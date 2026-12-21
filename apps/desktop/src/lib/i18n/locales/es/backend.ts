@@ -82,4 +82,13 @@ export default {
   "audit.checkFailed": "No se pudo comprobar el registro de seguridad.",
   "audit.lostSome": "Algunas entradas no se pudieron escribir en el registro, así que ahí está incompleto.",
   "audit.restored": "Al iniciar la aplicación se restauró una copia de seguridad del {when}. Las entradas del registro posteriores a esa copia no están en los datos restaurados; eso es lo que señala esta comprobación.",
+  "folder.working": "Un empleado está trabajando en esta tarea. Detén primero el trabajo.",
+  "folder.running": "Hay algo en marcha en esta carpeta. Detenlo primero.",
+  "folder.stopped": "La parada de emergencia está activada. No se borra nada hasta que la desactives.",
+  "folder.changed": "La carpeta ha cambiado desde que la miraste, así que no se borró nada. Vuelve a revisarla.",
+  "folder.looseCommits": "La carpeta tiene commits que no están en ninguna rama ({commit}). Ponlos primero en una rama.",
+  "folder.gone": "Esta carpeta de trabajo ya no está en este ordenador.",
+  "folder.link": "La carpeta fue sustituida por un enlace a otro lugar, así que la aplicación no la toca.",
+  "folder.inUse": "Un programa aún usa esta carpeta, así que no se borró nada. Cierra ese programa y vuelve a limpiar.",
+  "folder.leftOver": "No se pudieron borrar algunos archivos de la carpeta. Vuelve a limpiar.",
 };
