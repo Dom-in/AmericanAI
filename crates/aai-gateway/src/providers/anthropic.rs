@@ -22,7 +22,7 @@ const KIND: Option<ProviderKind> = Some(ProviderKind::Anthropic);
 
 const API_VERSION: &str = "2023-06-01";
 /// Anthropic requires max_tokens; used when the caller sets none.
-const DEFAULT_MAX_TOKENS: u32 = 8192;
+const DEFAULT_MAX_TOKENS: u32 = effort::ANTHROPIC_DEFAULT_MAX_TOKENS;
 
 #[derive(Clone)]
 pub struct AnthropicProvider {
@@ -102,7 +102,7 @@ impl AnthropicProvider {
         }
         let mut body = json!({
             "model": req.model,
-            "max_tokens": req.max_tokens.or_else(|| effort::output_limit(req.effort)).unwrap_or(DEFAULT_MAX_TOKENS),
+            "max_tokens": effort::sent_output_limit(ProviderKind::Anthropic, req).unwrap_or(DEFAULT_MAX_TOKENS),
             "messages": messages,
         });
         if let Some(e) = req.effort {

@@ -12,7 +12,10 @@ use aai_core::CoreError;
 use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, RoleKind};
-use aai_security::{Actor, AuditQuery};
+use aai_security::{
+    Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret,
+    SessionAuthority,
+};
 use aai_tasks::{NewTask, TaskStatus};
 use serde_json::json;
 use std::sync::Arc;
@@ -20,6 +23,7 @@ use std::time::Duration;
 
 struct World {
     core: AppCore,
+    authority: SessionAuthority,
     owner: Actor,
     company: CompanyId,
     account: AccountId,
@@ -45,8 +49,16 @@ async fn world(models: Vec<ModelInfo>) -> World {
         .unwrap()
         .id;
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Olga", None).await.unwrap();
-    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let boot = authority
+        .bootstrap_owner("Olga", Some(NewCredential::password(password("Olga"))))
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &Secret::new(password("Olga")))
+        .await
+        .unwrap()
+        .0
+        .actor();
     let mock = MockProvider::with_models(models);
     let account = core
         .gateway
@@ -67,6 +79,7 @@ async fn world(models: Vec<ModelInfo>) -> World {
     core.gateway.discover_models(account).await.unwrap();
     World {
         core,
+        authority,
         owner,
         company,
         account,
@@ -75,7 +88,34 @@ async fn world(models: Vec<ModelInfo>) -> World {
     }
 }
 
+fn password(name: &str) -> String {
+    format!("{name}-long-Passw0rd")
+}
+
 impl World {
+    async fn user(&self, name: &str, role: UserRole) -> Actor {
+        let user = self
+            .core
+            .security
+            .create_user(
+                &self.owner,
+                NewUser {
+                    display_name: name.into(),
+                    role,
+                    scope: CompanyScope::All,
+                    credential: NewCredential::password(password(name)),
+                },
+            )
+            .await
+            .unwrap();
+        self.authority
+            .login(user.id, &Secret::new(password(name)))
+            .await
+            .unwrap()
+            .0
+            .actor()
+    }
+
     async fn hire(&self) -> EmployeeId {
         let e = NewEmployee::new(self.company, "Ada", "Developer", RoleKind::Specialist);
         self.core.org.hire_employee(e).await.unwrap().id
@@ -195,6 +235,17 @@ async fn a_conversations_choice_reaches_only_its_own_turns() {
         scopes.push(ThinkingScope::Conversation(c.id));
     }
     let (with, without) = (scopes[0], scopes[1]);
+    // A read-only account may look, not change what answers cost.
+    let viewer = w.user("Vic", UserRole::Viewer).await;
+    assert!(w.core.thinking_view(&viewer, with).await.is_ok());
+    let refused = w
+        .core
+        .set_thinking_level(&viewer, with, Some(Effort::High))
+        .await;
+    assert!(
+        matches!(refused, Err(CoreError::PermissionDenied(_))),
+        "{refused:?}"
+    );
     w.core
         .set_thinking_level(&w.owner, with, Some(Effort::High))
         .await

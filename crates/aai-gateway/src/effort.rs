@@ -29,7 +29,6 @@ use crate::providers::claude_version;
 pub use aai_core::effort::{Effort, EffortSupport, EffortUse, fit};
 use serde_json::{Value, json};
 
-#[cfg(doc)]
 use crate::types::ChatRequest;
 
 use Effort::{High, Low, Max, Medium, Minimal, Xhigh};
@@ -117,6 +116,30 @@ pub fn output_limit(effort: Option<Effort>) -> Option<u32> {
         Some(Xhigh | Max) => Some(64_000),
         _ => None,
     }
+}
+
+/// What the Anthropic adapter sends as `max_tokens` when nothing else sets
+/// it: Anthropic requires the field.
+pub const ANTHROPIC_DEFAULT_MAX_TOKENS: u32 = 8192;
+
+/// The output limit `kind`'s adapter puts in the request body for `req`, or
+/// `None` when it sends none. The Anthropic adapter encodes exactly this.
+pub fn sent_output_limit(kind: ProviderKind, req: &ChatRequest) -> Option<u32> {
+    req.max_tokens.or_else(|| match kind {
+        ProviderKind::Anthropic => {
+            Some(output_limit(req.effort).unwrap_or(ANTHROPIC_DEFAULT_MAX_TOKENS))
+        }
+        _ => None,
+    })
+}
+
+/// The output tokens a budget or routing check counts for `req` on `kind`:
+/// the limit the adapter sends; else, with no limit sent, what the level
+/// allows; else `default`. Never less than what is sent.
+pub fn counted_output(kind: ProviderKind, req: &ChatRequest, default: u32) -> u32 {
+    sent_output_limit(kind, req)
+        .or_else(|| output_limit(req.effort))
+        .unwrap_or(default)
 }
 
 /// Levels from a provider's list of names. Unknown names are left out.
@@ -267,6 +290,76 @@ mod tests {
 
     fn documented(kind: ProviderKind, model: &str) -> Vec<Effort> {
         levels(kind, model, Value::Null, false)
+    }
+
+    /// Every adapter's body carries exactly the limit that is counted.
+    #[test]
+    fn each_adapter_sends_the_output_limit_that_is_counted() {
+        use crate::providers::OpenAiCompatProvider;
+        use crate::providers::bedrock::convert;
+        let req = |effort, max_tokens| ChatRequest {
+            model: "claude-opus-5-5".into(),
+            messages: vec![crate::types::Message::user("q")],
+            effort,
+            max_tokens,
+            ..Default::default()
+        };
+        let openai = |kind| {
+            OpenAiCompatProvider::new(reqwest::Client::new(), "http://x/v1", None).kind(kind)
+        };
+        let cases = [None, Some(Low), Some(High), Some(Max)]
+            .into_iter()
+            .flat_map(|e| [(e, None), (e, Some(700))]);
+        for (effort, own) in cases {
+            let r = req(effort, own);
+            let sent = |kind| sent_output_limit(kind, &r).map(|n| json!(n));
+            let body = crate::providers::AnthropicProvider::encode(&r, false);
+            assert_eq!(
+                Some(body["max_tokens"].clone()),
+                sent(ProviderKind::Anthropic)
+            );
+            for kind in [
+                ProviderKind::OpenAi,
+                ProviderKind::Ollama,
+                ProviderKind::DeepSeek,
+            ] {
+                let body = openai(kind).encode(&r, false);
+                assert_eq!(body.get("max_tokens").cloned(), sent(kind), "{kind:?}");
+            }
+            let body = convert::encode(&r).unwrap();
+            assert_eq!(
+                body["inferenceConfig"].get("maxTokens").cloned(),
+                sent(ProviderKind::Bedrock)
+            );
+            // What is counted is never less than what is sent.
+            for kind in [
+                ProviderKind::Anthropic,
+                ProviderKind::OpenAi,
+                ProviderKind::Bedrock,
+            ] {
+                let counted = counted_output(kind, &r, 1024);
+                assert!(sent_output_limit(kind, &r).is_none_or(|s| counted == s));
+                if own.is_none() {
+                    assert!(counted >= output_limit(effort).unwrap_or(0), "{kind:?}");
+                }
+            }
+        }
+        assert_eq!(
+            sent_output_limit(ProviderKind::Anthropic, &req(None, None)),
+            Some(8192)
+        );
+        assert_eq!(
+            counted_output(ProviderKind::Anthropic, &req(None, None), 1024),
+            8192
+        );
+        assert_eq!(
+            counted_output(ProviderKind::OpenAi, &req(Some(Max), None), 1024),
+            64_000
+        );
+        assert_eq!(
+            counted_output(ProviderKind::OpenAi, &req(None, None), 1024),
+            1024
+        );
     }
 
     #[test]

@@ -4,8 +4,8 @@
 mod common;
 
 use aai_gateway::{
-    ContentPart, Message, MockProvider, MockStep, ModelOverrides, ProviderError, ProviderKind,
-    Role, Support,
+    ContentPart, Effort, Message, MockProvider, MockStep, ModelOverrides, ProviderError,
+    ProviderKind, Role, Support,
 };
 use aai_router::{
     Complexity, ExclusionReason, ModelPreferences, ModelRef, Objective, RouterError, RoutingPolicy,
@@ -536,4 +536,68 @@ async fn no_route_when_nothing_is_connected() {
     let err = env.router.chat(&request(simple("hi"))).await.unwrap_err();
     assert!(matches!(err, RouterError::NoRoute(_)));
     assert!(err.to_string().contains("no models are registered"));
+}
+
+/// The cost ceiling counts the output a request may really produce: what a
+/// thinking level allows, and the limit Anthropic is always sent.
+#[tokio::test]
+async fn the_cost_ceiling_counts_the_output_a_level_or_anthropic_allows() {
+    let env = env().await;
+    // $10 per million output tokens: 1,024 cost about $0.01, 8,192 about
+    // $0.08 and 64,000 about $0.64.
+    let priced = |id: &str| {
+        MockProvider::with_models(vec![model_info(
+            id,
+            Some(1_000_000),
+            Some((0.0, 10.0)),
+            Support::Yes,
+        )])
+    };
+    for (kind, id, priority) in [
+        (ProviderKind::OpenAi, "gpt", 1),
+        (ProviderKind::Anthropic, "claude", 2),
+    ] {
+        let account = env
+            .gateway
+            .add_account(aai_gateway::NewAccount {
+                provider: kind,
+                display_name: id.into(),
+                // Never contacted: the provider is replaced by a mock.
+                base_url: Some("http://127.0.0.1:9/v1".into()),
+                api_key: Some("test-key".into()),
+                account_group: None,
+                priority: Some(priority),
+                monthly_limit_usd: None,
+            })
+            .await
+            .unwrap();
+        env.gateway
+            .install_provider(account.id, Arc::new(priced(id)));
+        env.gateway.discover_models(account.id).await.unwrap();
+    }
+    let ask = |effort: Option<Effort>| {
+        let mut chat = simple("hello");
+        chat.effort = effort;
+        let mut r = request(chat);
+        r.preferences.max_cost_per_request_usd = Some(0.05);
+        r
+    };
+    let models = |r: RoutingRequest| {
+        let router = env.router.clone();
+        async move {
+            router
+                .explain(&r)
+                .await
+                .unwrap()
+                .candidates
+                .into_iter()
+                .map(|c| c.model_id)
+                .collect::<Vec<_>>()
+        }
+    };
+    // No level: Anthropic is sent 8,192 and is over the ceiling.
+    assert_eq!(models(ask(None)).await, ["gpt"]);
+    // At max every model may write 64,000 tokens: nothing fits.
+    assert!(models(ask(Some(Effort::Max))).await.is_empty());
+    assert!(env.router.chat(&ask(Some(Effort::Max))).await.is_err());
 }

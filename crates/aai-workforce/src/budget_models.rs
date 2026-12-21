@@ -107,11 +107,15 @@ impl BudgetedModels {
 
     async fn estimate(&self, model: &ModelRef, req: &ChatRequest) -> Result<Estimate, String> {
         let input = req.estimate_tokens();
-        // What the adapter will really allow: a thinking level raises it.
-        let output = req
-            .max_tokens
-            .or_else(|| aai_gateway::effort::output_limit(req.effort))
-            .unwrap_or(DEFAULT_OUTPUT_RESERVE);
+        // What the account's adapter really sends as the limit, or what a
+        // thinking level allows when it sends none.
+        let kind = self
+            .gateway
+            .account(model.account_id)
+            .await
+            .map_err(|e| e.to_string())?
+            .provider;
+        let output = aai_gateway::effort::counted_output(kind, req, DEFAULT_OUTPUT_RESERVE);
         let pricing = self
             .gateway
             .models(Some(model.account_id))

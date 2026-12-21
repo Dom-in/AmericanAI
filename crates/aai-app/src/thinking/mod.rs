@@ -24,7 +24,7 @@ use aai_core::id::{AccountId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::{Effort, EffortSupport, effort};
 use aai_runtime::{ModelClient, ModelNeeds};
-use aai_security::{Action, Actor, Resource};
+use aai_security::{Action, Actor, Resource, Role};
 use aai_workforce::{EmployeeDirectory, RoutedModels};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -205,9 +205,16 @@ impl AppCore {
                 Ok(Some(resource))
             }
             ThinkingScope::Conversation(id) => {
-                if actor.human().is_none() {
+                let Some(person) = actor.human() else {
                     return Err(CoreError::PermissionDenied(
                         "only a signed-in person can use a conversation".into(),
+                    ));
+                };
+                // Reading is like reading the conversation. A change makes its
+                // answers cost more, which a read-only account may not do.
+                if action != Action::EmployeeView && person.role() == Role::Viewer {
+                    return Err(CoreError::PermissionDenied(
+                        "a read-only account cannot change how hard a model thinks".into(),
                     ));
                 }
                 self.conversations()
