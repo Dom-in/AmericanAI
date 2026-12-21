@@ -304,7 +304,8 @@ pub fn unexpected_swap(
 /// Put back the data that was there before an unexpected swap began
 /// (`restore_id`: the one the owner was shown and confirmed). Nothing is
 /// deleted: what the swap had moved in goes back to its staging folder, and
-/// the marker is kept as `restore-undone-<id>.json`.
+/// the marker is kept as `restore-undone-<id>.json`. When everything is back,
+/// a signed record of the finished undo is written ([`undone_swap_recorded`]).
 pub fn undo_unexpected_swap(
     db_path: &Path,
     key: &MarkerKey,
@@ -333,6 +334,21 @@ pub fn undo_unexpected_swap(
     ));
     fs::rename(&marker_path, &kept_as)
         .map_err(|e| BackupError::io_at("set aside", &marker_path, e))?;
+    // Written last: only an undo that got this far has one.
+    let record = UndoFinished {
+        record: UNDO_FINISHED.into(),
+        restore_id: marker.restore_id.clone(),
+        finished: true,
+        at: aai_core::now(),
+    };
+    let sealed = SignedMarker::seal(key, serde_json::to_string(&record)?);
+    write_atomic(
+        &db_path.with_file_name(format!(
+            "{UNDO_RECORD_PREFIX}{}.json",
+            uuid::Uuid::now_v7().simple()
+        )),
+        &serde_json::to_vec_pretty(&sealed)?,
+    )?;
     tracing::warn!(restore = %restore_id, kept_as = %kept_as.display(), "an unfinished restore that was not expected was undone");
     Ok(UndoneSwap {
         restore_id: marker.restore_id,
@@ -341,8 +357,23 @@ pub fn undo_unexpected_swap(
     })
 }
 
-/// Whether an undo of `restore_id` finished: its marker was kept as
-/// `restore-undone-*.json` by [`undo_unexpected_swap`] and still verifies.
+/// What the record of a finished undo says, signed like a marker but never
+/// readable as one (and a marker never as this).
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UndoFinished {
+    record: String,
+    restore_id: String,
+    finished: bool,
+    at: DateTime<Utc>,
+}
+
+const UNDO_FINISHED: &str = "undo_finished";
+const UNDO_RECORD_PREFIX: &str = "restore-undo-finished-";
+
+/// Whether an undo of `restore_id` finished: [`undo_unexpected_swap`] wrote
+/// its own signed record at the very end. A copied or renamed marker does
+/// not count.
 pub fn undone_swap_recorded(db_path: &Path, key: &MarkerKey, restore_id: &str) -> bool {
     let Some(Ok(entries)) = db_path.parent().map(fs::read_dir) else {
         return false;
@@ -350,16 +381,18 @@ pub fn undone_swap_recorded(db_path: &Path, key: &MarkerKey, restore_id: &str) -
     entries.flatten().any(|e| {
         let name = e.file_name();
         let name = name.to_string_lossy();
-        name.starts_with("restore-undone-")
+        name.starts_with(UNDO_RECORD_PREFIX)
             && name.ends_with(".json")
             && fs::read(e.path())
                 .ok()
                 .and_then(|b| serde_json::from_slice::<SignedMarker>(&b).ok())
                 .and_then(|s| {
                     s.open(key)
-                        .and_then(|p| serde_json::from_str::<PendingRestore>(p).ok())
+                        .and_then(|p| serde_json::from_str::<UndoFinished>(p).ok())
                 })
-                .is_some_and(|m| m.restore_id == restore_id)
+                .is_some_and(|r| {
+                    r.record == UNDO_FINISHED && r.finished && r.restore_id == restore_id
+                })
     })
 }
 
@@ -1337,6 +1370,17 @@ mod tests {
             assert!(undo_unexpected_swap(&f.db, &key(), None, "another").is_err());
 
             assert!(!undone_swap_recorded(&f.db, &key(), "r1"));
+            // Copies of the signed marker, under any name, are not a record.
+            for copy in [
+                "restore-undone-copy.json",
+                "restore-undo-finished-copy.json",
+            ] {
+                fs::copy(pending_marker_path(&f.db), f.db.with_file_name(copy)).unwrap();
+            }
+            assert!(
+                !undone_swap_recorded(&f.db, &key(), "r1"),
+                "{step}: a copy is no undo"
+            );
             let undone = undo_unexpected_swap(&f.db, &key(), None, "r1").unwrap();
             assert!(undone_swap_recorded(&f.db, &key(), "r1"));
             assert!(!undone_swap_recorded(&f.db, &key(), "another"));
