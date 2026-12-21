@@ -1,4 +1,4 @@
-/** The GitHub part of the accounts page: connect, see what a token can do, replace it, disconnect. */
+/** The account part of GitHub's Marketplace page: connect, see what a token can do, replace it, disconnect. */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, GitBranch } from "lucide-react";
 import { useState } from "react";
@@ -6,7 +6,9 @@ import { Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Section, Skeleton } from "@/components/ui";
 import { gitAccountsKey, githubApi, type GitAccount } from "@/lib/api-github-account";
 import { useT } from "@/lib/i18n";
+import { DisconnectEffects } from "./DisconnectEffects";
 import { GitHubDialog, openGithubPage } from "./GitHubDialog";
+import { refreshGithub } from "./refresh";
 import "./github-account.css";
 
 type Open = { kind: "connect" } | { kind: "check" | "replace" | "disconnect"; account: GitAccount };
@@ -35,10 +37,10 @@ export function GitHubAccountList({ accounts, onOpen }: { accounts: readonly Git
   const list = accounts.filter((a) => a.provider === "github");
   return (
     <Section
-      title="GitHub" // i18n-ignore
-      description={t("githubAccount.about")}
+      title={t("githubApp.toolsAccount")}
+      description={list.length === 0 ? t("githubApp.optional") : t("githubAccount.about")}
       actions={
-        <Button icon={GitBranch} onClick={() => onOpen({ kind: "connect" })}>
+        <Button icon={GitBranch} variant={list.length === 0 ? "primary" : "secondary"} onClick={() => onOpen({ kind: "connect" })}>
           {list.length === 0 ? t("githubAccount.connect") : t("githubAccount.connectAnother")}
         </Button>
       }
@@ -81,7 +83,7 @@ function DisconnectDialog({ account, onClose }: { account: GitAccount; onClose: 
     try {
       await githubApi.disconnect(account.id);
       setState("done");
-      void client.invalidateQueries({ queryKey: gitAccountsKey });
+      refreshGithub(client);
     } catch (e) {
       setError(e);
       setState("ask");
@@ -113,7 +115,7 @@ function DisconnectDialog({ account, onClose }: { account: GitAccount; onClose: 
       }
     >
       <div className="gh-steps" aria-live="polite">
-        {!done && <p>{t("githubAccount.disconnectBody")}</p>}
+        {!done && <DisconnectEffects accountId={account.id} />}
         <p>{done ? t("githubAccount.revokeNow") : t("githubAccount.revokeLater")}</p>
         {done && (
           <p className="gh-links">

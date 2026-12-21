@@ -395,6 +395,8 @@ pub fn run() {
             commands::apps::app_test,
             commands::apps::app_accept_tools,
             commands::apps::app_disconnect,
+            commands::apps::github_account_use,
+            commands::apps::github_tools_use_account,
             commands::extensions::mcp_servers,
             commands::extensions::mcp_server_add,
             commands::extensions::mcp_approve_launch,

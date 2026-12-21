@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Field } from "@/components/ui";
 import { appsApi, type AppEntry, type AppScope } from "@/lib/api-apps";
+import type { GitAccount } from "@/lib/api-github-account";
 import { queryKeys } from "@/lib/events";
 import { t, useT } from "@/lib/i18n";
 import { useCompanies, useOrgView } from "@/lib/queries";
@@ -12,15 +13,18 @@ import { commandLine } from "./logic";
 /**
  * Connect an app: who it is for, and the credentials it needs. What is typed
  * is sent once, straight to the credential store, and cleared here whether
- * the connection works or not.
+ * the connection works or not. GitHub's tools take no credential here: they
+ * use a connected account (`gitAccounts`).
  */
-export function ConnectDialog({ app, onClose }: { app: AppEntry | null; onClose: () => void }) {
+export function ConnectDialog({ app, gitAccounts, onClose }: { app: AppEntry | null; gitAccounts?: readonly GitAccount[]; onClose: () => void }) {
   useT();
   const client = useQueryClient();
   const companies = useCompanies();
   const [companyId, setCompanyId] = useState("");
   const [employeeId, setEmployeeId] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
+  const [chosenAccount, setAccount] = useState("");
+  const gitAccount = chosenAccount || gitAccounts?.[0]?.id;
   const org = useOrgView(companyId || null);
   const close = () => {
     setValues({});
@@ -31,25 +35,25 @@ export function ConnectDialog({ app, onClose }: { app: AppEntry | null; onClose:
     onSettled: () => setValues({}),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: queryKeys.extensions });
-      toast("success", t("marketplaceApps.connectedToast", { name: app?.name ?? "" }), t("marketplaceApps.connectedToastBody"));
+      toast("success", gitAccounts ? t("githubApp.toolsTitle") : t("marketplaceApps.connectedToast", { name: app?.name ?? "" }), t("marketplaceApps.connectedToastBody"));
       close();
     },
   });
   if (!app) return null;
-  const needs = app.needs.filter((n) => n.kind !== "oauth");
+  const needs = gitAccounts ? [] : app.needs.filter((n) => n.kind !== "oauth");
   const ready = companyId !== "" && needs.every((n) => (values[n.id] ?? "").trim() !== "");
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const scope: AppScope = employeeId ? { kind: "employee", company_id: companyId, employee_id: employeeId } : { kind: "company", company_id: companyId };
-    connect.mutate({ app_id: app.id, scope, values });
+    connect.mutate({ app_id: app.id, scope, values, ...(gitAccounts && gitAccount ? { git_account: gitAccount } : {}) });
   };
   const command = commandLine(app);
   return (
     <Dialog
       open
       onClose={close}
-      title={t("marketplaceApps.connectTitle", { name: app.name })}
-      description={t("marketplaceApps.connectDescription")}
+      title={gitAccounts ? t("githubApp.toolsGive") : t("marketplaceApps.connectTitle", { name: app.name })}
+      description={gitAccounts ? t("githubApp.toolsConnectDesc") : t("marketplaceApps.connectDescription")}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
@@ -94,6 +98,20 @@ export function ConnectDialog({ app, onClose }: { app: AppEntry | null; onClose:
             </select>
           )}
         </Field>
+        {gitAccounts && gitAccounts.length > 1 && (
+          <Field label={t("githubApp.toolsAccount")}>
+            {(p) => (
+              <select className="select" value={gitAccount} onChange={(e) => setAccount(e.target.value)} {...p}>
+                {gitAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.display_name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+        {gitAccounts && <p className="muted">{t("githubApp.toolsShared")}</p>}
         {needs.map((n) => (
           <Field key={n.id} label={n.label} hint={n.hint ?? undefined}>
             {(p) => (

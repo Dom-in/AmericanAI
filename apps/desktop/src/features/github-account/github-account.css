@@ -74,3 +74,35 @@
   align-items: center;
   gap: var(--s4);
 }
+
+/* What disconnecting stops, and what stays. */
+.gh-effects ul {
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+.gh-effects li + li {
+  margin-top: var(--s2);
+}
+.gh-folder {
+  display: block;
+}
+
+/* What GitHub adds, on its Marketplace page. */
+.gh-adds li {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s1) var(--s4);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--border);
+}
+.gh-adds strong {
+  font-weight: var(--w-medium);
+}
+@media (max-width: 1000px) {
+  .gh-adds li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

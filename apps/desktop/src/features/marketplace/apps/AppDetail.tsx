@@ -12,6 +12,7 @@ import { AppLogo } from "./AppLogo";
 import { ConnectDialog } from "./ConnectDialog";
 import { ConnectionPanel } from "./ConnectionPanel";
 import { DiscordBotPanel } from "./DiscordBotPanel";
+import { GITHUB_APP, GitHubPanel } from "./GitHubPanel";
 import { useApps } from "./links";
 import "./apps.css";
 import { ACCESS_TONE, capabilitiesByAccess, commandLine, runtimeOf } from "./logic";
@@ -43,9 +44,12 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
   const caps = capabilitiesByAccess(app);
   const command = commandLine(app);
   const runtime = runtimeOf(app);
-  const setUpHere = app.id === DISCORD_BOT;
+  const github = app.id === GITHUB_APP;
+  const setUpHere = app.id === DISCORD_BOT || github;
   const actions =
-    setUpHere ? null : connection ? (
+    github ? (
+      card.signed_in && <Badge tone="ok">{t("marketplaceApps.connected")}</Badge>
+    ) : setUpHere ? null : connection ? (
       <Badge tone="ok">{t("marketplaceApps.connected")}</Badge>
     ) : support === "supported" ? (
       <Button variant="primary" onClick={onConnect}>
@@ -78,8 +82,8 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
         </>
       }
     >
-      {setUpHere && <DiscordBotPanel />}
-      {connection && <ConnectionPanel app={app} connection={connection} />}
+      {github ? <GitHubPanel card={card} /> : setUpHere && <DiscordBotPanel />}
+      {connection && !github && <ConnectionPanel app={app} connection={connection} />}
       <DetailSection title={t("marketplaceApps.whatItDoes")}>
         {detailsAreForeign() && <p className="muted">{t("marketplace.detailsInEnglish")}</p>}
         <p>{app.description}</p>
