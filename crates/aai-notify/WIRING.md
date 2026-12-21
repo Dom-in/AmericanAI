@@ -129,7 +129,9 @@ These are stored with the existing `settings` table under `notify.preferences`
 stays unused. Stored values that fail to parse or validate come back as
 errors, never as silent defaults. The settings screen should show the error
 and offer a reset. Critical items bypass quiet hours only when
-`critical_bypasses_quiet_hours` is on (off by default).
+`critical_bypasses_quiet_hours` is on, and approvals (held tool calls,
+automations held at a step, plans awaiting approval) only when
+`approvals_bypass_quiet_hours` is on (both off by default).
 
 ## 5. Errors
 

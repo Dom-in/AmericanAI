@@ -116,6 +116,17 @@ impl NotifyKind {
         )
     }
 
+    /// An approval the owner gives or refuses: a held tool call, an
+    /// automation held at a step, a plan awaiting approval. The owner can let
+    /// these through quiet hours
+    /// ([`crate::NotifyPrefs::approvals_bypass_quiet_hours`]).
+    pub fn is_approval(self) -> bool {
+        matches!(
+            self,
+            Self::ToolApproval | Self::AutomationApproval | Self::PlanDecision
+        )
+    }
+
     /// Always notified at once, whatever the focus mode: decisions, budget
     /// stops and critical items (the emergency stop and its failures, every
     /// account failing to sign in). Everything else may be batched.
