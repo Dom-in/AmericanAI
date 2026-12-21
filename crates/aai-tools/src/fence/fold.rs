@@ -101,6 +101,12 @@ fn lookalike(c: char) -> Option<char> {
 /// Push the lower-case ASCII letters and digits `c` reads as. Pushes nothing
 /// for a character that is not read as a letter or digit.
 pub(super) fn fold(c: char, push: &mut impl FnMut(char)) {
+    // Looked up before the decomposition too: some look-alikes decompose to
+    // another letter (the lunate sigma `ϲ` to `σ`).
+    if let Some(l) = lookalike(c) {
+        push(l);
+        return;
+    }
     decompose_compatible(c, |d| {
         if is_combining_mark(d) {
             return;
