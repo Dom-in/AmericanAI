@@ -43,6 +43,7 @@ export default {
   "session.choose_user": "Escolha quem está entrando.",
   "policy.emergency_stop": "A parada de emergência está ativada. Nada é executado até que ela seja liberada.",
   "helper.work_running": "{app} não foi atualizado porque há trabalho em andamento. Atualize quando seus funcionários e conversas terminarem.",
+  "helper.sign_in_running": "{app} não foi atualizado porque há um login em andamento. Conclua ou cancele primeiro.",
   "helper.updating": "{app} está sendo atualizado. Tente de novo quando terminar.",
   "policy.human_only": "Apenas uma pessoa conectada pode fazer isso.",
   "policy.outside_scope": "Esta empresa está fora do seu acesso.",

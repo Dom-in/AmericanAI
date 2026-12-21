@@ -43,6 +43,7 @@ export default {
   "session.choose_user": "Välj vem som loggar in.",
   "policy.emergency_stop": "Nödstoppet är aktiverat. Inget körs förrän det släpps.",
   "helper.work_running": "{app} uppdaterades inte eftersom arbete pågår. Uppdatera när dina medarbetare och chattar är klara.",
+  "helper.sign_in_running": "{app} uppdaterades inte eftersom en inloggning pågår. Slutför eller avbryt den först.",
   "helper.updating": "{app} uppdateras. Försök igen när det är klart.",
   "policy.human_only": "Bara en inloggad person kan göra detta.",
   "policy.outside_scope": "Det här företaget ligger utanför din åtkomst.",

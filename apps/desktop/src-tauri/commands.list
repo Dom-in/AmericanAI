@@ -305,6 +305,9 @@ vendor_sign_in
 vendor_sign_in_start
 vendor_sign_in_cancel
 vendor_sign_out
+vendor_accounts
+vendor_account_add
+vendor_account_remove
 vendor_set_default
 vendor_open_page
 # staffing

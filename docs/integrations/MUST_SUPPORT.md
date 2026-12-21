@@ -76,8 +76,62 @@ Checked again on 2026-12-20:
   ([Troubleshooting](https://code.claude.com/docs/en/troubleshoot-install)).
 - An API key is offered separately, marked "billed per use", with a link to the
   Claude Console.
-- There is one login per vendor. AmericanAI does not switch between logins of
-  the same vendor to get around a limit.
+
+### Several accounts of one vendor
+
+Checked 2026-12-21. This is for keeping things apart, such as work and private.
+It is never a way around a plan's limits, and nothing switches by itself.
+
+- **OpenAI** forbids it by name. Apps must not "enable or encourage": "Creating
+  multiple accounts, splitting usage, rotating accounts, or otherwise bypassing
+  usage limits" ([SIWC terms](https://openai.com/policies/sign-in-with-chatgpt-terms/),
+  3.1, effective 2026-11-04). So while a ChatGPT plan is at its limit the
+  screen offers no other ChatGPT account and says why.
+- **Anthropic** documents several accounts (below) and names no maximum. Its
+  limits still hold: "Advertised usage limits for Pro, Max, and Ultra plans
+  assume ordinary, individual usage"
+  ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)),
+  and users may not "Intentionally bypass or interfere with capabilities,
+  restrictions, or guardrails established within our products"
+  ([Usage Policy](https://www.anthropic.com/legal/aup)).
+
+
+- **Claude Code: yes.** "To stay signed in to multiple accounts at once, such as
+  work and personal accounts, give each account its own configuration
+  directory", with `CLAUDE_CONFIG_DIR`
+  ([Authentication](https://code.claude.com/docs/en/authentication)). Each
+  directory has its own settings, history and login. AmericanAI also sets
+  `ANTHROPIC_CONFIG_DIR`
+  ([environment variables](https://code.claude.com/docs/en/env-vars)) to a
+  folder inside it. The same page warns that this does not keep two Claude
+  Console sign-ins without an API key apart.
+- **GitHub Copilot CLI: no.** It can remember several logins but uses one at a
+  time and switches in its own window; GitHub does not document how another
+  program keeps them apart
+  ([Authenticate](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli)).
+- **Antigravity CLI: no.** One Google login per computer user; no way to keep
+  two apart is documented ([Install](https://antigravity.google/docs/cli/install)).
+- **ChatGPT: yes**, through its own sign-in (`aai-gateway`). One account is
+  switched on at a time, and only the owner switches.
+
+How it works for Claude Code:
+
+- The account Claude Code already uses on the computer stays as it is, without
+  either variable. Each further account is a saved agent of its own
+  (`claude-code-account-<id>`) with the folder `<data>/agent-accounts/<id>`.
+  The folder name comes from the id, never from the name the owner types. A
+  run stops with an error if its folder is not known, so it can never fall
+  back to the default account.
+- AmericanAI never opens the files in these folders, and backups leave them
+  out. An account that comes back with an older backup may need a new sign-in,
+  and a folder whose account is gone after a restore stays on the disk.
+- Sign-in, status, sign-out, approvals and reported limits are kept per
+  account. An employee works through the one account chosen for them. When it
+  reaches its limit the work waits; it never moves to another account.
+- All accounts of one app share the one "tasks at the same time" cap, so a
+  second account does not add capacity.
+- Removing an account asks first, is refused while employees use it, runs the
+  vendor's own sign-out, and only then deletes the folder AmericanAI made.
 
 ## Claude (Anthropic)
 

@@ -437,6 +437,13 @@ impl AppCore {
             } else {
                 workspaces.join(".attachments")
             };
+        // The folders of further agent-app accounts, by the same rule. They
+        // hold the vendor's own login, so no backup contains them.
+        let agent_accounts_dir = if attachments_dir.parent() == Some(data_dir.as_path()) {
+            data_dir.join(backups::AGENT_ACCOUNTS_DIR_NAME)
+        } else {
+            workspaces.join(".agent-accounts")
+        };
         let attachments = attachments::AttachmentStore::new(db.pool().clone(), attachments_dir);
         let undo = aai_undo::Undo::new(
             &db,
@@ -843,6 +850,7 @@ impl AppCore {
             emergency_stop.clone(),
             secrets.clone(),
             ext_waiting,
+            agent_accounts_dir,
         );
 
         let repos = repos::RepoServices::new(repos::RepoParts {

@@ -59,4 +59,6 @@ export default {
   usageSeen: "zgłoszono {when}",
   companyStays: "Zasady firmy zostały już zmienione i nie udało się ich przywrócić: {reason}",
   quotaNotReported: "Niedostępne: ta aplikacja nie zgłosiła jeszcze swojego zużycia podczas pracy. AmericanAI pokazuje tylko to, co zgłasza sama aplikacja, i niczego nie szacuje.",
+  oneAccount: "Jedno konto naraz: twórca tej aplikacji nie opisuje sposobu, w jaki inne programy mogłyby rozdzielać kilka kont.",
+  manageAccount: "Zarządzaj tym kontem",
 };

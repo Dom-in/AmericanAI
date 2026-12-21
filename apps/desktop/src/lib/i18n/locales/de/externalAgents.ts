@@ -59,4 +59,6 @@ export default {
   usageSeen: "gemeldet {when}",
   companyStays: "Die Regeln deiner Firma wurden schon geändert und ließen sich nicht zurücksetzen: {reason}",
   quotaNotReported: "Nicht verfügbar: Diese App hat ihre Nutzung während eines Laufs noch nicht gemeldet. AmericanAI zeigt nur, was die App selbst meldet, und schätzt nie.",
+  oneAccount: "Immer nur ein Konto: Der Hersteller dieser App beschreibt keinen Weg, wie andere Programme mehrere trennen können.",
+  manageAccount: "Dieses Konto verwalten",
 };
