@@ -31,6 +31,11 @@ export function previewKind(language: string | null): PreviewKind | null {
   return /^svg$/i.test(language) ? "svg" : null;
 }
 
+/** The same for a file, by its name. */
+export function previewKindOfFile(name: string): PreviewKind | null {
+  return previewKind(/\.([a-z]+)$/i.exec(name)?.[1] ?? null);
+}
+
 /** The frame's own policy: nothing from anywhere, except styles and pictures written into the text. */
 export const PREVIEW_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
 

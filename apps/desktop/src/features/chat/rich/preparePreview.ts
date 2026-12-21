@@ -50,7 +50,7 @@ function blockedPicture(img: Element, label: string): Element {
   const px = (name: string) => Math.min(Math.max(Number.parseInt(img.getAttribute(name) ?? "", 10) || 0, 0), 800);
   box.setAttribute(
     "style",
-    `display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;max-width:100%;min-width:${Math.max(px("width"), 120)}px;min-height:${Math.max(px("height"), 56)}px;padding:8px 12px;border:1px dashed #767676;border-radius:6px;background:#f2f2f2;color:#444;font:13px/1.4 system-ui,sans-serif;text-align:center`,
+    `display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;width:${Math.max(px("width"), 160)}px;max-width:100%;min-height:${Math.max(px("height"), 56)}px;padding:8px 12px;border:1px dashed #767676;border-radius:6px;background:#f2f2f2;color:#444;font:13px/1.4 system-ui,sans-serif;text-align:center`,
   );
   return box;
 }

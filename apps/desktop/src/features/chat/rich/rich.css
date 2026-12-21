@@ -338,6 +338,10 @@
     background: var(--accent-line);
   }
 }
+/* Pages are made for a wide window. */
+.dialog-lg:has(> .dialog-surface > .dialog-body > .rr-preview-full) {
+  width: min(1200px, calc(100vw - 48px));
+}
 .rr-preview-full {
   max-height: 72vh;
   border: 1px solid var(--border);

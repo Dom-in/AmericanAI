@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { isInlinePicture, keepsAttribute, prepareCss, prepareInlineCss, previewHead, previewKind, PREVIEW_POLICY, REMOVED_ELEMENTS } from "./previewRules";
+import { isInlinePicture, keepsAttribute, prepareCss, prepareInlineCss, previewHead, previewKind, previewKindOfFile, PREVIEW_POLICY, REMOVED_ELEMENTS } from "./previewRules";
 
 // What the browser does with these pages is checked in a real one: tools/check-previews.mjs.
 
 describe("which blocks are previewed", () => {
   it.each([["html", "html"], ["HTML", "html"], ["htm", "html"], ["xhtml", "html"], ["svg", "svg"], ["xml", null], ["jsx", null], ["vue-html", null], [null, null]])("%s is %s", (language, kind) => {
     expect(previewKind(language)).toBe(kind);
+  });
+});
+
+describe("which files are previewed", () => {
+  it.each([["index.html", "html"], ["a.b.HTM", "html"], ["logo.svg", "svg"], ["html", null], ["page.html.txt", null], ["main.ts", null]])("%s is %s", (name, kind) => {
+    expect(previewKindOfFile(name)).toBe(kind);
   });
 });
 
