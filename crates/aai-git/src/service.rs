@@ -344,9 +344,12 @@ impl GitService {
             name = remote.name;
             default_branch.get_or_insert(remote.default_branch);
         }
+        let id = RepositoryId::new();
+        self.require_own_folder(id, new.local_path.as_deref())
+            .await?;
         let now = aai_core::now();
         let repo = ConnectedRepo {
-            id: RepositoryId::new(),
+            id,
             account_id: new.account_id,
             project_id: new.project_id,
             owner,
@@ -397,8 +400,34 @@ impl GitService {
     pub async fn update_repository(&self, repo: &ConnectedRepo) -> GitResult<()> {
         repo.policy.validate()?;
         repo.templates.validate()?;
+        self.require_own_folder(repo.id, repo.local_path.as_deref())
+            .await?;
         if !self.repos.update(repo).await? {
             return Err(GitError::not_found("repository", repo.id));
+        }
+        Ok(())
+    }
+
+    /// One clone folder belongs to one repository record: two records on the
+    /// same folder would keep two different records of where new work
+    /// starts, and one without an account could start from a branch a work
+    /// folder moved.
+    async fn require_own_folder(&self, id: RepositoryId, folder: Option<&Path>) -> GitResult<()> {
+        let Some(folder) = folder else {
+            return Ok(());
+        };
+        let key = crate::worktree::path_key(folder);
+        if let Some(other) = self.repos.list().await?.into_iter().find(|r| {
+            r.id != id
+                && r.local_path
+                    .as_deref()
+                    .is_some_and(|p| crate::worktree::path_key(p) == key)
+        }) {
+            return Err(GitError::Conflict(format!(
+                "{} is already the folder of {}; one folder can belong to one repository only",
+                folder.display(),
+                other.full_name()
+            )));
         }
         Ok(())
     }
