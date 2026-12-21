@@ -252,10 +252,17 @@ fn keep(name: &str, sound: &[f32], rate: u32) {
 #[derive(Default)]
 struct Room {
     ear: Mutex<Option<tokio::sync::mpsc::UnboundedSender<Vec<f32>>>>,
-    voice: Mutex<Option<Arc<Queue>>>,
+    voice: Arc<Mutex<Option<Arc<Queue>>>>,
     person: Mutex<VecDeque<f32>>,
     /// How much of the voice comes back into the microphone, in thousandths.
     echo: AtomicU32,
+}
+/// A closed loudspeaker is silent, whatever was still waiting.
+struct Playing(Arc<Mutex<Option<Arc<Queue>>>>, Arc<Queue>);
+impl Drop for Playing {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().take_if(|q| Arc::ptr_eq(q, &self.1));
+    }
 }
 const ROOM_RATE: u32 = 16_000;
 impl Microphone for Room {
@@ -276,8 +283,8 @@ impl Loudspeaker for Room {
         Ok(OpenLoudspeaker {
             rate: ROOM_RATE,
             delay: Duration::from_millis(30),
+            device: Box::new(Playing(self.voice.clone(), queue.clone())),
             queue,
-            device: Box::new(()),
         })
     }
 }

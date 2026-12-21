@@ -634,6 +634,8 @@ async fn with_headphones_the_owner_interrupts_the_voice_and_the_voice_does_not_i
     let id = desk.voice.speak(with("natural:F1")).unwrap();
     desk.voice.speak_more(id, "Pierwsze zdanie.");
     until(&mut events, id, SpeakState::Speaking).await;
+    // The sound below arrives at once, but is counted as lasting until now.
+    tokio::time::sleep(Duration::from_millis(500)).await;
     desk.room.hear(VOICE, 1.0);
     desk.room.hear(0.0, 1.2);
     tokio::time::sleep(Duration::from_millis(200)).await;
