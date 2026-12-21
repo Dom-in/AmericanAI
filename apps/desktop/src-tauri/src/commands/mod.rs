@@ -39,6 +39,7 @@ pub mod resources;
 pub mod review_inbox;
 pub mod reviews;
 pub mod safe_mode;
+pub mod save_as;
 pub mod search;
 pub mod session;
 pub mod settings;

@@ -71,6 +71,8 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-updater = "2"
 # OS toasts, raised from Rust only (no webview permission; see crates/aai-notify/WIRING.md).
 tauri-plugin-notification = "2"
+# The system "Save as" dialog, opened from Rust only (src/save_dialog.rs); no webview permission.
+tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }

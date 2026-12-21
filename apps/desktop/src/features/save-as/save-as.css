@@ -1,0 +1,9 @@
+/* "Save as…": each kind of file is a button with one line under it. */
+.save-as-choice {
+  display: grid;
+  justify-items: start;
+  gap: var(--s1);
+}
+.save-as-choice p {
+  margin: 0;
+}

@@ -14,6 +14,7 @@ mod gate;
 mod lifecycle;
 mod logging;
 mod recovery;
+mod save_dialog;
 mod startup;
 mod state;
 #[cfg(any(feature = "test-profile", test))]
@@ -648,6 +649,8 @@ pub fn run() {
             commands::spend_check_in::spend_check_in_answer,
             commands::task_cost::task_cost_preview,
             commands::task_cost::task_spend_meter,
+            commands::save_as::save_as_conversation,
+            commands::save_as::save_as_task,
             commands::grants::grants_list,
             commands::grants::grant_allow_for_run,
             commands::grants::grant_create_standing,
@@ -802,6 +805,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // OS toasts, raised from Rust only (desk_notify.rs).
         .plugin(tauri_plugin_notification::init())
+        // The system save dialog, opened from Rust only (save_dialog.rs); the webview has no dialog permission.
+        .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::Focused(focused) => {
                 desk_notify::window_focused(window.app_handle(), *focused);

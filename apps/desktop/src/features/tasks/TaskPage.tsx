@@ -23,6 +23,7 @@ import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
 import { taskTitle } from "@/lib/backendText";
+import { SaveAsButton } from "@/features/save-as/SaveAs";
 
 export function TaskPage() {
   const { taskId } = useParams();
@@ -34,6 +35,7 @@ export function TaskPage() {
       description={v ? `${v.company_name} · ${tt("tasks.createdWhen", { when: formatRelative(v.detail.task.created_at) })}` : undefined}
       actions={
         <>
+          {v && <SaveAsButton target={{ kind: "task", taskId: v.detail.task.id }} name={taskTitle(v.detail.task.title)} />}
           {v && v.runs.length > 0 && (
             <Link to={`/files?task=${v.detail.task.id}`} className="btn btn-ghost">
               <Files size={14} aria-hidden />

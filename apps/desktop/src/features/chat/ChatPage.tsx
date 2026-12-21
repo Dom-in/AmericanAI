@@ -9,6 +9,7 @@ import { Skeleton, cx } from "@/components/ui";
 import { SplitView } from "@/components/SplitView";
 import { useCurrentCompany } from "@/lib/company";
 import { useT } from "@/lib/i18n";
+import { SaveAsButton } from "@/features/save-as/SaveAs";
 import { useModels, useOrgView, useRun } from "@/lib/queries";
 import { AppInUse, ChatTabs, ModelInUse } from "./ChatTabs";
 import { Conversation, NoConversation } from "./Conversation";
@@ -82,6 +83,7 @@ export function ChatPage() {
     <>
       <ChatTabs tabs={open} activeId={person.employee_id} onClose={close} onNew={findSomeone} peopleHidden={hidden} onShowPeople={() => setHidden(false)}>
         <HeaderModel key={person.employee_id} person={person} />
+        <SaveAsButton key={`save-${person.employee_id}`} target={{ kind: "conversation", employeeId: person.employee_id }} name={person.name} compact />
       </ChatTabs>
       <Conversation key={person.employee_id} person={person} people={people} />
     </>
