@@ -267,7 +267,9 @@ impl AppCore {
             .map_err(|e| CoreError::Invalid(format!("the file did not arrive intact: {e}")))?;
         match recognise(&bytes) {
             Ok((AttachmentKind::Text, _)) => {}
-            Ok((AttachmentKind::Image, _)) => return refused(Refusal::NotSupported),
+            Ok((AttachmentKind::Image | AttachmentKind::Voice, _)) => {
+                return refused(Refusal::NotSupported);
+            }
             Err(refusal) => return refused(refusal),
         }
         let body = String::from_utf8(bytes)
