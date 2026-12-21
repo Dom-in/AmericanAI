@@ -23,7 +23,7 @@ export default {
   problem: "Letzte Anfrage fehlgeschlagen",
   problemHint: "Versuche es erneut. Wenn es weiter nicht klappt, melde dich ab und wieder an.",
   background: "Deine Mitarbeiter dürfen ihn nutzen",
-  backgroundHint: "Ihre Arbeit zählt auf deinen Tarif, auch wenn du weg bist. Aus: Sie können deinen Tarif gar nicht nutzen, auch nicht, um dir zu antworten.",
+  backgroundHint: "Ihre Arbeit zählt auf deinen Tarif, auch wenn du weg bist. Aus: Sie können deinen Tarif gar nicht nutzen, auch nicht, um dir zu antworten. Solange es an ist, kann jeder, der die KI eines Mitarbeiters ändern darf (Admins und Manager in ihren Firmen), jeden Mitarbeiter auf deinen Tarif setzen.",
   signOut: "Abmelden",
   signOutTitle: "Von ChatGPT abmelden?",
   signOutBody: "AmericanAI vergisst diese Anmeldung und nutzt deinen Tarif nicht mehr. Im Browser bleibst du bei ChatGPT angemeldet.",

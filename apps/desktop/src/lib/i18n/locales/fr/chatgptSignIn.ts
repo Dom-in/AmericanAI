@@ -23,7 +23,7 @@ export default {
   problem: "La dernière demande a échoué",
   problemHint: "Réessayez. Si cela continue, déconnectez-vous puis reconnectez-vous.",
   background: "Laisser vos employés l'utiliser",
-  backgroundHint: "Leur travail compte sur votre forfait, même en votre absence. Désactivé : ils ne peuvent pas du tout l'utiliser, même pour vous répondre.",
+  backgroundHint: "Leur travail compte sur votre forfait, même en votre absence. Désactivé : ils ne peuvent pas du tout l'utiliser, même pour vous répondre. Tant que c'est activé, toute personne qui peut changer l'IA d'un employé (administrateurs, et managers dans leurs entreprises) peut mettre n'importe quel employé sur votre forfait.",
   signOut: "Se déconnecter",
   signOutTitle: "Se déconnecter de ChatGPT ?",
   signOutBody: "AmericanAI oublie cette connexion et n'utilise plus votre forfait. ChatGPT reste connecté dans votre navigateur.",
