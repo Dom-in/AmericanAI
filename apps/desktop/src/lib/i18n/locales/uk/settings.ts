@@ -78,4 +78,5 @@ export default {
   "accentName.amber": "Бурштиновий",
   "accentName.violet": "Фіолетовий",
   "accentName.rose": "Рожевий",
+  allShortcuts: "Усі комбінації клавіш",
 };

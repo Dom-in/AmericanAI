@@ -78,4 +78,5 @@ export default {
   "accentName.amber": "Bursztynowy",
   "accentName.violet": "Fioletowy",
   "accentName.rose": "Różowy",
+  allShortcuts: "Wszystkie skróty",
 };
