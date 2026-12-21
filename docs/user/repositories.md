@@ -123,6 +123,9 @@ pushing to the work branch or to a protected branch. An employee cannot turn
 it on. Work that an automation started is never sent by itself. What an
 outside agent made then waits as a prepared pull request on the task.
 
+The permission ends when the repository goes to another company or its company
+is deleted; pull requests are then only prepared until you choose again.
+
 For employees who work through an outside agent such as Claude Code or Codex:
 
 - When the agent finishes with changes, AmericanAI (not the agent) saves them

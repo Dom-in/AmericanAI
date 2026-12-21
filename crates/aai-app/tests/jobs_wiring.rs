@@ -557,4 +557,17 @@ async fn the_owners_go_ahead_lets_a_reverse_engineer_read_only_the_picked_files(
     assert_ne!(status(&auth.files[0]).await, ToolStatus::Success);
     assert!(!ws.join(&auth.files[0]).exists());
     assert!(picked[0].exists(), "the original is never touched");
+
+    // Deleting the company deletes copies too; what employees made stays.
+    let again = allow(&w.owner, picked.clone(), true).await.unwrap();
+    let preview = w.core.company_delete_preview(&w.owner, w.company).await;
+    assert_eq!(preview.unwrap().contents.analysis_copies, 2);
+    assert!(again.files.iter().all(|f| ws.join(f).exists()));
+    w.core
+        .company_delete(&w.owner, w.company, "Acme")
+        .await
+        .unwrap();
+    assert!(again.files.iter().all(|f| !ws.join(f).exists()));
+    assert!(ws.join("other.dat").exists());
+    assert!(picked.iter().all(|p| p.exists()));
 }

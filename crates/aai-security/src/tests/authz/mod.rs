@@ -80,6 +80,7 @@ const EXPECTED_REAUTH: &[&str] = &[
     "backup.restore",
     "user.manage",
     "app_lock.change",
+    "company.delete",
     "account.manage",
     "emergency.resume",
     "device.pair",

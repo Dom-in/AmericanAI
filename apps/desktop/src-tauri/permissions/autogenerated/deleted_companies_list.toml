@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-deleted-companies-list"
+description = "Enables the deleted_companies_list command without any pre-configured scope."
+commands.allow = ["deleted_companies_list"]
+
+[[permission]]
+identifier = "deny-deleted-companies-list"
+description = "Denies the deleted_companies_list command without any pre-configured scope."
+commands.deny = ["deleted_companies_list"]

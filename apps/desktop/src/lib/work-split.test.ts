@@ -63,7 +63,7 @@ describe("Start and the company page agree", () => {
   });
 
   it("the company page puts the same run under waiting, not working now", () => {
-    const out = html(createElement(CompanyOverviewPanel, { company, onEdit: () => undefined }), [[queryKeys.companyOverview("c1"), overview]]);
+    const out = html(createElement(CompanyOverviewPanel, { company, onEdit: () => undefined, onDelete: () => undefined }), [[queryKeys.companyOverview("c1"), overview]]);
     const workingAt = out.lastIndexOf("Working now");
     const nobody = out.indexOf("Nobody is working");
     expect(nobody).toBeGreaterThan(workingAt);

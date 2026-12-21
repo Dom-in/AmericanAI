@@ -208,6 +208,19 @@ impl WorkState {
         }
     }
 
+    /// Drop everything noted about people and tasks that no longer exist.
+    pub(crate) fn forget(&self, employees: &[EmployeeId], tasks: &[TaskId]) {
+        let mut inner = self.lock();
+        for t in tasks {
+            inner.held.remove(t);
+            inner.errors.remove(t);
+        }
+        for e in employees {
+            inner.last_ended.remove(e);
+            inner.timer_wakes.remove(e);
+        }
+    }
+
     pub(crate) fn release_held(&self, task: TaskId) {
         self.lock().held.remove(&task);
     }

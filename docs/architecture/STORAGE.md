@@ -112,6 +112,7 @@ means tracked in git at `738a415`.
 | `0017_skills` | aai-skills | **no** | `skill_packages`, `skill_package_versions`, `skills`, `skill_assignments`, `skill_usage`, `skill_sources`, `skill_source_packages`, `skill_trusted_publishers`, `skill_audit` |
 | `0018_browser` | aai-browser | **no** | `browser_domain_rules`, `browser_cache`, `browser_audit`, `browser_sessions`, `browser_session_queries`, `browser_session_pages`, `browser_sources`, `browser_excerpts` |
 | `0127_repository_company` | aai-git | yes | `git_repositories.company_id` and the triggers that keep it: the project's company, else the only company, else empty until the owner chooses |
+| `0138_deleted_company_repositories` | aai-app | yes | `git_repositories.owner_chooses_company`: a deleted company's repositories stay empty until the owner chooses, with everything automatic off; opening pull requests by itself also ends when a repository moves to another company |
 
 Numbers `0013` and `0014` have no file. Which crates hold those reservations
 could not be determined from the repository.

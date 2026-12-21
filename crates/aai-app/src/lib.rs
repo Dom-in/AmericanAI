@@ -22,6 +22,7 @@ pub mod bridge;
 pub mod chat;
 pub mod checkup;
 pub mod cli_chat;
+pub mod company_delete;
 mod company_scope;
 mod company_writes;
 pub mod context_meter;

@@ -40,7 +40,7 @@ use std::collections::BTreeMap;
 use tools::ReviewedTools;
 
 impl AppCore {
-    async fn app_connections(&self) -> CoreResult<BTreeMap<String, AppConnection>> {
+    pub(crate) async fn app_connections(&self) -> CoreResult<BTreeMap<String, AppConnection>> {
         Ok(self
             .db
             .settings()
@@ -345,7 +345,7 @@ impl AppCore {
 
     /// Remove the app's server and delete its credentials.
     pub async fn app_disconnect(&self, actor: &Actor, app_id: &str) -> CoreResult<()> {
-        let mut all = self.app_connections().await?;
+        let all = self.app_connections().await?;
         let record = all
             .get(app_id)
             .cloned()
@@ -359,13 +359,22 @@ impl AppCore {
             json!({ "app": app_id, "server_id": record.server_id.to_string() }),
         )
         .await?;
-        let removed = match self.mcp.remove_server(record.server_id).await {
-            Ok(()) | Err(aai_mcp::McpError::NotFound { .. }) => Ok(()),
-            Err(e) => Err(CoreError::from(e)),
+        let done = self.app_forget(app_id).await;
+        self.audit_mcp_failure(actor, "disconnect_app", &done).await;
+        done
+    }
+
+    /// Remove an app's server, credentials and record. Nothing to do when
+    /// it is not connected. The caller has authorised it.
+    pub(crate) async fn app_forget(&self, app_id: &str) -> CoreResult<()> {
+        let mut all = self.app_connections().await?;
+        let Some(record) = all.get(app_id).cloned() else {
+            return Ok(());
         };
-        self.audit_mcp_failure(actor, "disconnect_app", &removed)
-            .await;
-        removed?;
+        match self.mcp.remove_server(record.server_id).await {
+            Ok(()) | Err(aai_mcp::McpError::NotFound { .. }) => {}
+            Err(e) => return Err(e.into()),
+        }
         self.refresh_mcp_gates().await;
         let failed = self.delete_secrets(&record.secret_refs);
         if failed.is_empty() {
@@ -378,13 +387,10 @@ impl AppCore {
         if failed.is_empty() {
             Ok(())
         } else {
-            let failure: CoreResult<()> = Err(CoreError::Internal(
+            Err(CoreError::Internal(
                 "the server was removed but its credentials could not all be deleted; try again"
                     .into(),
-            ));
-            self.audit_mcp_failure(actor, "disconnect_app", &failure)
-                .await;
-            failure
+            ))
         }
     }
 }

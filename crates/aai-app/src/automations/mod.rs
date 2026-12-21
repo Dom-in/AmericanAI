@@ -22,6 +22,7 @@ mod run_options;
 pub mod skill_schedule;
 pub mod templates;
 mod wiring;
+pub(crate) use wiring::AUTOMATION_SECRET_PREFIX;
 
 pub use aai_automation::ask::{AskStep, Unanswered};
 pub use aai_automation::hooks::{HookAction, HookSpec, OwnerEvent};

@@ -57,6 +57,10 @@ company_template
 companies_list
 company_create
 company_create_from_template
+company_delete_preview
+company_delete_stop
+company_delete
+deleted_companies_list
 company_update
 company_overview
 org_view
@@ -642,6 +646,7 @@ channel_update
 channel_set_archived
 # bundle
 bundle_export
+bundle_export_file
 bundle_preview
 bundle_set_value
 bundle_exclude

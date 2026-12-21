@@ -1,0 +1,32 @@
+/* DeleteCompanyDialog.tsx and the delete button beside a company in the list. */
+.delete-part {
+  display: grid;
+  gap: var(--s2);
+}
+.delete-part h3,
+.delete-part p {
+  margin: 0;
+}
+.delete-part h3 {
+  font-size: var(--t-14);
+}
+.delete-lines {
+  list-style: disc;
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-left: var(--s5);
+  overflow-wrap: anywhere;
+}
+.delete-running {
+  align-items: flex-start;
+}
+.company-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.company-row .company-card {
+  flex: 1;
+  min-width: 0;
+}

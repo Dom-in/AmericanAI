@@ -128,3 +128,35 @@ employee hold the grant.
    use. A grant the company does not allow gives nothing.
 3. MCP tools also need the server **Approved for employees**, and reach the
    employee after AmericanAI restarts. See [Extensions](extensions.md).
+
+## Delete a company
+
+Open **Companies** and choose **Delete company** on the company, or the bin
+next to it in the list. Only the owner can do this, and the app lock asks for
+your passphrase again.
+
+The window says what goes, with real counts, and what stays:
+
+- **Goes:** the company with its employees, tasks, chats, automations, goals,
+  notes and lessons, documents, open questions and approvals, and the
+  connections and saved sign-ins only it used. Copies the app made of files you
+  picked for analysis go too; your own files stay.
+- **Stays:** your project folders, repositories and branches, your AI
+  accounts, and connections and skills that other companies use. The
+  company's folder stays on disk too. Folders with changes that may not be
+  merged yet are listed by name.
+- **Repositories wait for you:** the deleted company's repositories stay
+  connected, with everything automatic off. No other company gets them until
+  you choose one under **Build > Repositories**.
+- **Stays in the records:** the audit log and the recorded AI use, shown as
+  "Name (deleted)".
+
+If something is still running, choose **Stop everything** and wait until it has
+ended. Then type the company's name and choose **Delete for good**.
+
+There is no undo. A backup made before can bring the company back (it restores
+the whole app to that moment), but removed sign-ins have to be entered again.
+**Save the setup to a file** keeps the people, their settings and the
+Knowledge Base documents with their readers, which you can import later as a
+new company. Tasks and chats are not in it. If something else was left out,
+for example a document that did not fit, the window says so after saving.
