@@ -228,7 +228,7 @@ function GatewayLine({ loading, error, onRetry, enabled, healthy, trouble, model
               .filter(Boolean)
               .join(" · ")}
       </p>
-      <Button size="sm" variant="ghost" icon={RefreshCw} onClick={onDiscover} busy={discovering} disabled={enabled === 0}>
+      <Button size="sm" variant="ghost" icon={RefreshCw} onClick={onDiscover} busy={discovering} why={enabled === 0 && t("whyOff.noAi")}>
         {t("home.discoverModels")}
       </Button>
       <Link to="/resources" className="link-btn">

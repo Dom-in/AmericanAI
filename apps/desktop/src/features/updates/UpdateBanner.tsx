@@ -115,7 +115,7 @@ function BannerActions({ phase, canInstall, onWhatsNew }: { phase: Phase; canIns
     case "ready":
       return (
         <>
-          <Button size="sm" variant="primary" icon={RotateCcw} onClick={updateActions.openRestart} disabled={!canInstall} title={canInstall ? undefined : t("updates.devBuild")}>
+          <Button size="sm" variant="primary" icon={RotateCcw} onClick={updateActions.openRestart} why={!canInstall && t("updates.devBuild")}>
             {t("updateBar.restartToFinish")}
           </Button>
           {notes}
