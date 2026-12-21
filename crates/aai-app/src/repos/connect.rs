@@ -272,7 +272,7 @@ impl AppCore {
         saved.local_path = Some(input.local_path.clone());
         self.git.update_repository(&saved).await?;
         Ok(ConnectedRepository {
-            repository: saved,
+            repository: self.git.get_repository(repo.id).await?,
             checked_out,
             template_defaults_applied: false,
             template_defaults_error: None,
