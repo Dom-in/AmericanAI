@@ -13,6 +13,8 @@ export interface PaletteCommand {
   shortcut?: string;
   /** Present when the command cannot run right now; shown instead of the hint. */
   disabledReason?: string;
+  /** The hint is a whole sentence: it goes on its own line and is never cut off. */
+  long?: boolean;
   run: () => void;
 }
 
