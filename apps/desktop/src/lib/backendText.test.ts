@@ -8,6 +8,27 @@ afterEach(() => setLocale("en"));
 
 const EXHAUSTED = 'all options exhausted: mock-fast on "Practice": account disabled; mock-smart on "Practice": account disabled';
 
+describe("a task's work folder", () => {
+  // The sentences of aai-app dev_workspaces and aai-git worktree.rs, as they arrive.
+  it.each([
+    ["an employee is working on this task; stop the work first", "folder.working"],
+    ["something is running in this folder; stop it first", "folder.running"],
+    ["conflict: the emergency stop is on; nothing is deleted until you release it", "folder.stopped"],
+    ["conflict: the folder changed since you looked at it, so nothing was deleted; look at it again", "folder.changed"],
+    ["conflict: this folder holds commits that are on no branch (0123456789); put them on a branch first", "folder.looseCommits"],
+    ["conflict: the workspace's folder is no longer on this computer", "folder.gone"],
+    ["conflict: D:\\w\\a was replaced by a link to another place, so the app does not touch it", "folder.link"],
+    ["conflict: a program still uses this folder, so nothing was deleted (x); close it and clean up again", "folder.inUse"],
+    ["conflict: some files of the folder could not be deleted (x); clean up again", "folder.leftOver"],
+  ])("knows %s", (text, key) => {
+    expect(backendText(text).key).toBe(key);
+  });
+
+  it("names the loose commit", () => {
+    expect(backendLine("this folder holds commits that are on no branch (0123456789); put them on a branch first")).toContain("0123456789");
+  });
+});
+
 describe("backend text", () => {
   it("translates the router's 'all options exhausted' and keeps the English as detail", async () => {
     await setLocale("pl");
@@ -27,6 +48,27 @@ describe("backend text", () => {
     expect(backendLine("Waiting for an available model: ")).toBe("Czeka na wolny model AI.");
     expect(backendText("no eligible option, waiting for the owner: x on \"y\": too slow").key).toBe("router.notAllowed");
     expect(backendText("all options exhausted: no models are registered (connect an account and discover its models)").key).toBe("router.noModels");
+  });
+
+  it("says which account blocks the work and what the owner can do", async () => {
+    await setLocale("pl");
+    const key = backendText('Waiting for an available model: all options exhausted: a on "Lokalny": account disabled; b on "Praca": account paused after rejected credentials: needs the owner\'s attention');
+    expect(key.text).toContain("Klucz konta „Praca” został odrzucony");
+    expect(key.text).toContain("Konta AI");
+    const local = new Date();
+    local.setUTCHours(22, 51, 0, 0);
+    const time = `${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`;
+    for (const why of ["in cooldown until 22:51 UTC", "paused after credits or usage limit until 22:51 UTC"]) {
+      const rest = backendText(`Waiting for an available model: all options exhausted: b on "Praca": account ${why}`);
+      expect(rest.text).toContain(`„Praca” po błędzie odpoczywa do ${time}`);
+    }
+  });
+
+  it("says why a task waits for another one, and when the owner has to start it", async () => {
+    await setLocale("pl");
+    expect(backendLine('Waits for "Fix the pool": both change src/db.rs. It starts when that work ends.')).toMatch(/„Fix the pool”.*ruszy samo/);
+    expect(backendLine('Waited for "Fix the pool", which has ended, but cannot start yet: conflict: busy. It is tried again by itself.')).toContain("spróbuje ponownie");
+    expect(backendLine("Waited for another task when everything was stopped. It does not start by itself any more: start it when you are ready.")).toContain("Rozpocznij pracę");
   });
 
   it("translates fixed reasons and stop sources, with parameters", async () => {
@@ -208,5 +250,16 @@ describe("backend messages", () => {
       const keys = new Set([...messagesOf(code).keys()].filter((k) => k.startsWith("backend.")));
       expect(english.filter((k) => !keys.has(k)), code).toEqual([]);
     }
+  });
+});
+
+describe("why a plan could not be drafted", () => {
+  afterEach(() => setLocale("en"));
+  it("is translated through every prefix, with the AI's own words kept as the detail", async () => {
+    await setLocale("pl");
+    expect(backendLine("planner model failed: provider error: no model can serve this request: no models are registered (connect an account and discover its models)")).toContain("Nie ma jeszcze żadnych modeli AI");
+    const bad = "the model produced no valid output in 3 attempt(s); errors of the last attempt: missing field `tasks`";
+    expect(backendText(bad)).toMatchObject({ key: "plan.noValidOutput", detail: bad });
+    expect(backendText("no model can serve this request: every account is off")).toMatchObject({ key: "router.exhausted" });
   });
 });

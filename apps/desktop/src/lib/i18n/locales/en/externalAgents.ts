@@ -49,7 +49,6 @@ export default {
   notEnabled: "{name} (not enabled)",
   repos: "Trusted repositories",
   reposNote: "Some apps read settings from a repository. They only work in a repository you trust here, and never when a branch changed those settings.",
-  noRepos: "This company has no connected repositories.",
   noClone: "No local clone",
   trustConfig: "Trust its configuration",
   trustFailed: "Could not change trust for {name}",
@@ -60,4 +59,6 @@ export default {
   usageSeen: "reported {when}",
   companyStays: "Your company's rules were already changed and could not be changed back: {reason}",
   quotaNotReported: "Not available: this app has not reported its usage during a run yet. AmericanAI shows only what the app itself reports and never estimates.",
+  oneAccount: "One account at a time: the maker of this app describes no way for other programs to keep several apart.",
+  manageAccount: "Manage this account",
 };

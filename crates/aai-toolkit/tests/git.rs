@@ -83,6 +83,7 @@ async fn git_fx() -> GitFx {
         .service
         .connect_repository(NewConnectedRepo {
             account_id: None,
+            company_id: None,
             project_id: Some(fx.project),
             owner: "acme".into(),
             name: "widgets".into(),

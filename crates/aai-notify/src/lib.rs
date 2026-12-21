@@ -22,6 +22,8 @@
 //! - **Critical items** (emergency stop, every account failing to sign in)
 //!   bypass quiet hours only if the owner enabled that; so do approvals
 //!   ([`NotifyKind::is_approval`]), under their own switch.
+//! - **Sound:** one for what needs the owner or failed, never in quiet
+//!   hours, and one for several at once ([`SoundGate`]).
 //! - **Text:** fixed titles; the only untrusted text is the item's title,
 //!   sanitised ([`sanitize_title`]).
 
@@ -36,6 +38,7 @@ mod prefs;
 mod remind;
 mod sanitize;
 mod sink;
+mod sound;
 mod store;
 
 pub use badge::{BadgeSuggestion, badge_suggestion};
@@ -55,4 +58,5 @@ pub use prefs::{
 pub use remind::Waiting;
 pub use sanitize::{MAX_TITLE_CHARS, sanitize_title, truncate};
 pub use sink::{MemorySink, MemoryState, NotificationSink, deliver_all};
+pub use sound::{SOUND_GAP_SECS, SoundGate, worth_a_sound};
 pub use store::{PREFS_KEY, load_prefs, save_prefs};

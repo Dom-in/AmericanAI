@@ -21,7 +21,7 @@ use crate::provider::{
     ProviderKind, PullRequest, Release, RepoQuery, Repository,
 };
 use crate::token::TokenStore;
-use aai_core::id::ProjectId;
+use aai_core::id::{CompanyId, ProjectId};
 use aai_storage::Db;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -63,6 +63,8 @@ impl std::fmt::Debug for NewGitAccount {
 #[derive(Debug, Clone)]
 pub struct NewConnectedRepo {
     pub account_id: Option<GitAccountId>,
+    /// `None`: the project's company, or the only one there is.
+    pub company_id: Option<CompanyId>,
     pub project_id: Option<ProjectId>,
     pub owner: String,
     pub name: String,
@@ -355,6 +357,7 @@ impl GitService {
         let repo = ConnectedRepo {
             id,
             account_id: new.account_id,
+            company_id: new.company_id,
             project_id: new.project_id,
             owner,
             name,
@@ -378,7 +381,8 @@ impl GitService {
             }
             _ => e.into(),
         })?;
-        Ok(repo)
+        // Read back: the database may have filled in the company.
+        self.get_repository(repo.id).await
     }
 
     /// Where `repo` lives on its host, from the app's own record (its
@@ -452,6 +456,52 @@ impl GitService {
         project: ProjectId,
     ) -> GitResult<Vec<ConnectedRepo>> {
         Ok(self.repos.list_for_project(project).await?)
+    }
+
+    pub async fn list_company_repositories(
+        &self,
+        company: CompanyId,
+    ) -> GitResult<Vec<ConnectedRepo>> {
+        Ok(self.repos.list_for_company(company).await?)
+    }
+
+    /// The repositories a task of `company` may work in: its project's own,
+    /// else the company's that belong to no project; without a project, every
+    /// repository of the company. Never another company's, and none whose
+    /// company the owner has not chosen. The one rule for the app's own
+    /// employees and for external agents.
+    pub async fn repositories_for_work(
+        &self,
+        company: CompanyId,
+        project: Option<ProjectId>,
+    ) -> GitResult<Vec<ConnectedRepo>> {
+        let all = self.repos.list_for_company(company).await?;
+        let Some(project) = project else {
+            return Ok(all);
+        };
+        let (own, others): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|r| r.project_id == Some(project));
+        if !own.is_empty() {
+            return Ok(own);
+        }
+        Ok(others
+            .into_iter()
+            .filter(|r| r.project_id.is_none())
+            .collect())
+    }
+
+    /// Give a repository to a company and, optionally, one of its projects.
+    /// The caller checks that the project is the company's.
+    pub async fn assign_repository(
+        &self,
+        id: RepositoryId,
+        company: CompanyId,
+        project: Option<ProjectId>,
+    ) -> GitResult<ConnectedRepo> {
+        if !self.repos.assign(id, company, project).await? {
+            return Err(GitError::not_found("repository", id));
+        }
+        self.get_repository(id).await
     }
 
     pub async fn disconnect_repository(&self, id: RepositoryId) -> GitResult<bool> {

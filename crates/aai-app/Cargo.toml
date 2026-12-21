@@ -60,6 +60,8 @@ aai-extagent.workspace = true
 aai-notify.workspace = true
 # The owner's phone link (Telegram approvals, notices, /stop).
 aai-ownerlink.workspace = true
+# Links to the owner's other computers.
+aai-bridge.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -76,6 +78,8 @@ base64 = "0.23"
 getrandom = "0.4"
 # Wipes the copies of credentials kept for recognising them; already in the lockfile (aai-security).
 zeroize = "1.9"
+# Hex of the Bridge's private key in the credential store; as in aai-bridge.
+data-encoding = "2.11"
 
 [dev-dependencies]
 sqlx.workspace = true

@@ -43,6 +43,7 @@ export default {
   "session.choose_user": "Choisissez qui se connecte.",
   "policy.emergency_stop": "L’arrêt d’urgence est enclenché. Rien ne s’exécute tant qu’il n’est pas levé.",
   "helper.work_running": "{app} n'a pas été mis à jour, car un travail est en cours. Faites la mise à jour quand vos employés et vos discussions auront fini.",
+  "helper.sign_in_running": "{app} n'a pas été mis à jour, car une connexion est en cours. Terminez-la ou annulez-la d'abord.",
   "helper.updating": "{app} est en cours de mise à jour. Réessayez quand ce sera terminé.",
   "policy.human_only": "Seule une personne connectée peut faire cela.",
   "policy.outside_scope": "Cette entreprise est hors de votre accès.",

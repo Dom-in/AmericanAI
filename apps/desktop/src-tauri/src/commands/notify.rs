@@ -75,6 +75,19 @@ pub async fn notify_digest_now(
     Ok(state.notifier.digest_now())
 }
 
+/// Show one test notification, by the same way as every other. Returns
+/// whether it was sent with a sound.
+#[tauri::command]
+pub async fn notify_test(
+    app: State<'_, AppState>,
+    state: State<'_, NotifyState>,
+    title: String,
+    body: String,
+) -> ApiResult<bool> {
+    app.signed_in().await?;
+    state.notifier.test(&title, &body).map_err(api)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

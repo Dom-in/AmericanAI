@@ -1,0 +1,16 @@
+export default {
+  title: "Relatar um problema",
+  public: "O relato é público: qualquer pessoa na internet pode ler.",
+  filled: "O formulário abre no seu navegador com apenas isto preenchido:",
+  version: "Versão do AmericanAI",
+  windows: "Windows",
+  unknown: "Desconhecida. Você pode escrever no formulário.",
+  you: "Você escreve o que aconteceu e envia o relato por conta própria no GitHub. Para isso, precisa de uma conta do GitHub.",
+  keepOut: "Não inclua senhas, chaves nem nada particular, nem mesmo em imagens.",
+  security: "Encontrou um problema de segurança?",
+  securityLink: "Relate em particular",
+  noBrowser: "O navegador não abriu?",
+  copy: "Copiar o endereço",
+  copied: "Endereço do formulário copiado",
+  open: "Abrir o formulário",
+};

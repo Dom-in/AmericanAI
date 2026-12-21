@@ -23,7 +23,7 @@ user-reachable feature. Nothing here has had an external security review.
 | 7 | Agents cannot grant themselves permissions | Enforced in recruitment; tested |
 | 8 | Sensitive actions leave an audit trail | Partly: best-effort event log, with gaps |
 | 9 | External content is untrusted input | In progress in several crates; not end to end |
-| 10 | No unrestricted remote execution | In progress in `aai-bridge`; nothing is exposed today |
+| 10 | No unrestricted remote execution | Holds: off by default, a linked PC can only ask for or give AI answers |
 
 ### 1. Credentials are never stored in the database, config files or logs
 
@@ -218,13 +218,35 @@ Not covered:
 - An employee who may run programs can change the local record of what `origin`
   has, and so hide a commit from the check of a push.
 
+**Pages shown in a message.** HTML and SVG in an answer, or in a file an employee
+made, are shown as a preview (`features/chat/rich/PreviewFrame.tsx`). The page is
+never put into the app's own document. It is held by several locks, and each of
+them is enough for what it covers:
+
+- an `iframe` with an empty `sandbox`: no scripts, forms, new windows, downloads,
+  shared origin, or navigation of the app;
+- its own content policy, `default-src 'none'`, with only inline styles and
+  `data:` pictures: no network. The app's policy applies inside it as well, and
+  keeps the frame from being sent to another address;
+- `inert`: no click, key or focus reaches it;
+- before that, everything that loads, runs, embeds or links is taken out
+  (`previewRules.ts`), and very large or deeply nested pages are shown as code.
+
+A line of the app's own under every preview says that the AI made it and that its
+buttons do nothing. `apps/desktop/tools/check-previews.mjs` tries the known ways
+out in a real browser or in the running app and counts what reaches a server.
+Previews that run JavaScript do not exist.
+
 ### 10. No unrestricted remote execution
 
-Marked planned in SECURITY.md. `aai-bridge` (in progress) implements pairing
-with one-time tickets, mutual proofs, pinned device keys, Noise-encrypted
-transport and per-device grants that default to resource reports only; see
-[../bridge/OVERVIEW.md](../bridge/OVERVIEW.md). There is no listener in the
-application today, so no remote execution path exists at all.
+The Bridge Network page links the owner's own PCs so that one can use the AI
+models running on another. It is off by default and listens only on a private
+address the owner chose. `aai-bridge` provides pairing with one-time codes
+confirmed on both PCs, pinned device keys, a Noise-encrypted transport and
+per-device grants that default to resource reports only; see
+[../bridge/OVERVIEW.md](../bridge/OVERVIEW.md). The application installs no
+handler for remote tasks, commands, files or logs, so no remote execution path
+exists.
 
 ## Gaps not tied to one rule
 
@@ -289,7 +311,8 @@ Not blocked:
   download and run tools (`network_scope` limits AmericanAI's own network
   tools, not processes a command starts);
 - AmericanAI's own data folder (`%APPDATA%\com.americanai.desktop`: the
-  database, logs, backups) and the home folders of other employees, all
+  database, logs, backups, and the sign-ins agent apps keep for further
+  accounts in `agent-accounts`) and the home folders of other employees, all
   owned by the same user.
 
 On Linux and macOS the same holds: commands run as the owner's account, so

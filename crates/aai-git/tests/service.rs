@@ -86,6 +86,7 @@ impl Fixture {
         self.service
             .connect_repository(NewConnectedRepo {
                 account_id: Some(account.id),
+                company_id: None,
                 project_id: Some(ProjectId::new()),
                 owner: "Acme".into(),
                 name: "Widgets".into(),
@@ -203,6 +204,7 @@ async fn tokens_live_in_the_token_store_never_in_the_database() {
         .service
         .connect_repository(NewConnectedRepo {
             account_id: repo.account_id,
+            company_id: None,
             project_id: None,
             owner: "acme".into(),
             name: "widgets".into(),

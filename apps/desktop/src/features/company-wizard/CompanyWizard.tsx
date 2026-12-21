@@ -46,7 +46,7 @@ import {
   type WizardContext,
   type WizardDraft,
 } from "./logic";
-import type { CompanyWizardApi, ConnectedPool, ConnectionKind, CreatedCompany, EligibilityReport, WizardTemplate } from "./types";
+import type { CompanyWizardApi, ConnectedPool, ConnectedPoolItem, ConnectionKind, CreatedCompany, EligibilityReport, Tier, WizardTemplate } from "./types";
 import "./company-wizard.css";
 
 export type Load<T> = { status: "loading" } | { status: "error"; error: unknown } | { status: "ready"; data: T };
@@ -225,7 +225,7 @@ export function WizardBody({ api, templates, pool, onRetryTemplates, onRetryPool
         </header>
 
         {current.id === "basics" && <BasicsStep templates={templates} onRetry={onRetryTemplates} draft={draft} setDraft={setDraft} showNameError={nameTouched} onSubmit={next} />}
-        {current.id === "boss" && <BossStep pool={pool} candidates={candidates} draft={draft} onChoose={(c) => setDraft((d) => chooseBoss(d, c.item))} onRetry={onRetryPool} onOpenAgents={onOpenAgents} />}
+        {current.id === "boss" && <BossStep pool={pool} candidates={candidates} draft={draft} onChoose={(c) => setDraft((d) => chooseBoss(d, c.item))} onRetry={onRetryPool} onRate={(item, tier) => api.rateModel(item.provider, item.model_id, tier)} onOpenAgents={onOpenAgents} />}
         {current.id === "chain" && (
           <div className="cw-chain">
             {chosen && draft.boss_chain ? (
@@ -323,9 +323,13 @@ function BasicsStep({ templates, onRetry, draft, setDraft, showNameError, onSubm
 
 // ---- Step 2: the boss -----------------------------------------------------------------
 
+const TIERS: readonly Tier[] = ["frontier", "strong", "standard", "light", "unrated"];
+/** Practice mode is not a real AI, so there is nothing to rate. */
+const PRACTICE_PROVIDER = "mock";
+
 const CONNECTION_ICON: Record<ConnectionKind, LucideIcon> = { api_key: KeyRound, subscription: LogIn, local: HardDrive };
 
-function BossStep({ pool, candidates, draft, onChoose, onRetry, onOpenAgents }: { pool: Load<PoolData>; candidates: readonly BossCandidate[] | null; draft: WizardDraft; onChoose: (c: BossCandidate) => void; onRetry: () => void; onOpenAgents: () => void }) {
+function BossStep({ pool, candidates, draft, onChoose, onRetry, onRate, onOpenAgents }: { pool: Load<PoolData>; candidates: readonly BossCandidate[] | null; draft: WizardDraft; onChoose: (c: BossCandidate) => void; onRetry: () => void; onRate: (item: ConnectedPoolItem, tier: Tier) => Promise<void>; onOpenAgents: () => void }) {
   const t = useT();
   if (pool.status === "loading") return <Skeleton lines={4} />;
   if (pool.status === "error") return <ErrorState error={pool.error} title={t("companyWizard.poolError")} onRetry={onRetry} />;
@@ -358,6 +362,7 @@ function BossStep({ pool, candidates, draft, onChoose, onRetry, onOpenAgents }: 
         </div>
       </div>
       {!anySelectable && <p className="cw-warn">{t("companyWizard.noneSelectable")}</p>}
+      <p className="cw-note">{t("companyWizard.ratingNote")}</p>
       {/* What each connection badge means, as visible text rather than tooltips. */}
       <dl className="cw-kinds-key">
         {connectionKindsIn(list.map((c) => c.item.connection)).map((k) => (
@@ -374,30 +379,65 @@ function BossStep({ pool, candidates, draft, onChoose, onRetry, onOpenAgents }: 
             const Icon = CONNECTION_ICON[c.item.connection];
             const status = STATUS_INFO[c.item.status];
             return (
-              <RadioCard
-                key={c.item.id}
-                name="cw-boss"
-                checked={draft.boss_item_id === c.item.id}
-                disabled={!c.selectable}
-                onChange={() => onChoose(c)}
-                title={c.item.display_name}
-                meta={`${c.item.provider_name} · ${c.item.account_name}`}
-                badges={
-                  <>
-                    <span className="cw-kind">
-                      <Icon size={12} aria-hidden />
-                      {CONNECTION_LABEL[c.item.connection]}
-                    </span>
-                    <span className={`fb-tier fb-tier-${c.item.tier}`}>{TIER_LABEL[c.item.tier]}</span>
-                    <Status tone={status.tone}>{status.label}</Status>
-                  </>
-                }
-                reason={c.reason}
-              />
+              <div key={c.item.id} className="cw-rated">
+                <RadioCard
+                  name="cw-boss"
+                  checked={draft.boss_item_id === c.item.id}
+                  disabled={!c.selectable}
+                  onChange={() => onChoose(c)}
+                  title={c.item.display_name}
+                  meta={`${c.item.provider_name} · ${c.item.account_name}`}
+                  badges={
+                    <>
+                      <span className="cw-kind">
+                        <Icon size={12} aria-hidden />
+                        {CONNECTION_LABEL[c.item.connection]}
+                      </span>
+                      <span className={`fb-tier fb-tier-${c.item.tier}`}>{TIER_LABEL[c.item.tier]}</span>
+                      <Status tone={status.tone}>{status.label}</Status>
+                    </>
+                  }
+                  reason={c.reason}
+                />
+                {status.usable && c.item.provider !== PRACTICE_PROVIDER && <RateModel item={c.item} onRate={onRate} onRated={onRetry} />}
+              </div>
             );
           })}
         </div>
       </fieldset>
+    </div>
+  );
+}
+
+/** Only the owner can say how good a model is, and an unrated one never leads a company. */
+function RateModel({ item, onRate, onRated }: { item: ConnectedPoolItem; onRate: (item: ConnectedPoolItem, tier: Tier) => Promise<void>; onRated: () => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const rate = async (tier: Tier) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onRate(item, tier);
+      onRated();
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="cw-rate">
+      <label>
+        <span>{t("companyWizard.yourRating")}</span>
+        <select className="select" value={item.tier} disabled={busy} aria-label={t("companyWizard.yourRatingOf", { name: item.display_name })} onChange={(e) => void rate(e.target.value as Tier)}>
+          {TIERS.map((tier) => (
+            <option key={tier} value={tier}>
+              {TIER_LABEL[tier]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error !== null && <ErrorState compact error={error} title={t("companyWizard.ratingFailed")} />}
     </div>
   );
 }

@@ -10,7 +10,7 @@ use crate::policy::RepoPolicy;
 use crate::pr::{PrMode, Templates};
 use crate::provider::{MergeStrategy, ProviderKind, RepoRef};
 use crate::service::AccountAccess;
-use aai_core::id::ProjectId;
+use aai_core::id::{CompanyId, ProjectId};
 use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -60,6 +60,10 @@ pub struct ConnectedRepo {
     pub id: RepositoryId,
     /// `None` for a local-only repository (no provider features).
     pub account_id: Option<GitAccountId>,
+    /// The company that works in it. A repository in a project belongs to the
+    /// project's company, and the only company gets every repository (the
+    /// database keeps both rules); `None` means the owner has not chosen.
+    pub company_id: Option<CompanyId>,
     pub project_id: Option<ProjectId>,
     pub owner: String,
     pub name: String,
@@ -208,7 +212,7 @@ pub struct RepoStore {
     pool: SqlitePool,
 }
 
-const REPO_COLS: &str = "id, account_id, project_id, owner, name, default_branch, local_path, pr_mode, merge_strategy, policy, templates, created_at, updated_at";
+const REPO_COLS: &str = "id, account_id, company_id, project_id, owner, name, default_branch, local_path, pr_mode, merge_strategy, policy, templates, created_at, updated_at";
 
 impl RepoStore {
     pub fn new(pool: SqlitePool) -> Self {
@@ -217,10 +221,11 @@ impl RepoStore {
 
     pub async fn insert(&self, r: &ConnectedRepo) -> Result<(), StorageError> {
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO git_repositories ({REPO_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+            "INSERT INTO git_repositories ({REPO_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         )))
         .bind(r.id.to_string())
         .bind(r.account_id.map(|a| a.to_string()))
+        .bind(r.company_id.map(|c| c.to_string()))
         .bind(r.project_id.map(|p| p.to_string()))
         .bind(&r.owner)
         .bind(&r.name)
@@ -241,12 +246,13 @@ impl RepoStore {
         Ok(())
     }
 
-    /// Update the mutable settings of a connected repository.
+    /// Update the mutable settings of a connected repository. Whose it is
+    /// changes only through [`RepoStore::assign`]: a caller may hold a record
+    /// read before the owner chose (a download takes minutes).
     pub async fn update(&self, r: &ConnectedRepo) -> Result<bool, StorageError> {
         let res = sqlx::query(
-            "UPDATE git_repositories SET project_id=?, default_branch=?, local_path=?, pr_mode=?, merge_strategy=?, policy=?, templates=?, updated_at=? WHERE id=?",
+            "UPDATE git_repositories SET default_branch=?, local_path=?, pr_mode=?, merge_strategy=?, policy=?, templates=?, updated_at=? WHERE id=?",
         )
-        .bind(r.project_id.map(|p| p.to_string()))
         .bind(&r.default_branch)
         .bind(r.local_path.as_ref().map(|p| p.to_string_lossy().into_owned()))
         .bind(enum_str(&r.pr_mode)?)
@@ -292,6 +298,38 @@ impl RepoStore {
         rows.iter().map(repo_from_row).collect()
     }
 
+    pub async fn list_for_company(
+        &self,
+        company: CompanyId,
+    ) -> Result<Vec<ConnectedRepo>, StorageError> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {REPO_COLS} FROM git_repositories WHERE company_id=? ORDER BY created_at"
+        )))
+        .bind(company.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(repo_from_row).collect()
+    }
+
+    /// Give a repository to a company and, within it, a project.
+    pub async fn assign(
+        &self,
+        id: RepositoryId,
+        company: CompanyId,
+        project: Option<ProjectId>,
+    ) -> Result<bool, StorageError> {
+        let r = sqlx::query(
+            "UPDATE git_repositories SET company_id=?, project_id=?, updated_at=? WHERE id=?",
+        )
+        .bind(company.to_string())
+        .bind(project.map(|p| p.to_string()))
+        .bind(ts(aai_core::now()))
+        .bind(id.to_string())
+        .execute(&self.pool)
+        .await?;
+        Ok(r.rows_affected() > 0)
+    }
+
     /// Connected repositories named `owner/name` (case-insensitive, as on GitHub),
     /// across accounts. Used to route webhook deliveries.
     pub async fn find_by_full_name(
@@ -323,6 +361,7 @@ fn repo_from_row(r: &sqlx::sqlite::SqliteRow) -> Result<ConnectedRepo, StorageEr
     Ok(ConnectedRepo {
         id: parse_id(&id, "repository")?,
         account_id: parse_opt_id(r.get("account_id"), "git account")?,
+        company_id: parse_opt_id(r.get("company_id"), "company")?,
         project_id: parse_opt_id(r.get("project_id"), "project")?,
         owner: r.get("owner"),
         name: r.get("name"),

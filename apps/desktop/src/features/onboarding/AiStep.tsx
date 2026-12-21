@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { MOCK_ACCOUNT_NAME, useAppActions } from "@/app/actions";
 import { Button, ErrorState, Status } from "@/components/ui";
 import { AccountDialog } from "@/features/accounts/AccountDialog";
-import { api, toAppError, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
+import { PAIRED_DEVICE, api, toAppError, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
 import { plural, useT } from "@/lib/i18n";
@@ -27,7 +27,7 @@ export function AiStep({ progress: p }: { progress: OnboardingProgress }) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const servers = useMemo(() => (catalog.data ?? []).filter((d) => d.local && d.protocol !== "mock"), [catalog.data]);
+  const servers = useMemo(() => (catalog.data ?? []).filter((d) => d.local && d.protocol !== "mock" && d.kind !== PAIRED_DEVICE), [catalog.data]);
   const reachable = (probes.data ?? []).filter((probe) => probe.reachable && servers.some((d) => d.kind === probe.provider));
   const hasMock = (accounts.data ?? []).some((a) => a.provider === "mock");
 

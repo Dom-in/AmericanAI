@@ -126,18 +126,14 @@ impl GitShared {
         }
     }
 
-    /// A repository connected to the run task's project, with a local clone.
+    /// A repository the run's task may work in, with a local clone (the
+    /// same rule as for external agents).
     async fn repo(&self, run: &RunInfo, args: &Value) -> Result<ConnectedRepo, ToolError> {
         let task = run.require_task()?;
-        let project = task.project.ok_or_else(|| {
-            ToolError::PolicyDenied(
-                "this run's task belongs to no project, and git tools only work on repositories connected to the task's project".into(),
-            )
-        })?;
         let repos: Vec<ConnectedRepo> = self
             .git
             .service
-            .list_project_repositories(project)
+            .repositories_for_work(run.company, task.project)
             .await
             .map_err(git_error)?
             .into_iter()
@@ -152,19 +148,19 @@ impl GitShared {
                         || r.id.to_string() == name
                 })
                 .ok_or_else(|| ToolError::NotFound {
-                    entity: "repository connected to this task's project",
+                    entity: "repository of this task's project or company",
                     id: name.to_string(),
                 }),
             None => {
                 let mut repos = repos;
                 match repos.len() {
                     0 => Err(ToolError::Execution(
-                        "no repository with a local clone is connected to this task's project"
+                        "no repository with a local clone belongs to this task's project or company"
                             .into(),
                     )),
                     1 => Ok(repos.remove(0)),
                     _ => Err(ToolError::InvalidArguments(format!(
-                        "this project has several repositories; pass repository as one of: {}",
+                        "this task can use several repositories; pass repository as one of: {}",
                         repos
                             .iter()
                             .map(ConnectedRepo::full_name)
@@ -315,7 +311,7 @@ fn location(ctx: &ToolContext, w: &ManagedWorktree) -> String {
 
 fn repo_schema(extra: Value) -> Value {
     let mut props = json!({
-        "repository": {"type": "string", "maxLength": 200, "description": "owner/name of the repository; needed only when the project has several."}
+        "repository": {"type": "string", "maxLength": 200, "description": "owner/name of the repository; needed only when the task can use several."}
     });
     if let (Some(p), Some(e)) = (props.as_object_mut(), extra.as_object()) {
         for (k, v) in e {
@@ -747,14 +743,24 @@ impl Tool for GitBranch {
                 })
                 .await
                 .map_err(git_error)?;
-            return Ok(ToolOutput::text(format!(
-                "Created your worktree for this task on new branch {} (from {}) at {}. Edit files there, then git_commit.",
-                w.branch,
-                w.base_ref,
-                location(ctx, &w)
-            ))
-            .with_data(json!({"branch": w.branch, "created": true}))
-            .with_files_modified(Vec::new()));
+            // A folder that was cleaned up is made again from its kept branch.
+            let text = if w.updated_at > w.created_at {
+                format!(
+                    "Your worktree for this task was cleaned up earlier and is back on its branch {} at {}, with the commits already made there. Look at git_log before you go on.",
+                    w.branch,
+                    location(ctx, &w)
+                )
+            } else {
+                format!(
+                    "Created your worktree for this task on new branch {} (from {}) at {}. Edit files there, then git_commit.",
+                    w.branch,
+                    w.base_ref,
+                    location(ctx, &w)
+                )
+            };
+            return Ok(ToolOutput::text(text)
+                .with_data(json!({"branch": w.branch, "created": true}))
+                .with_files_modified(Vec::new()));
         }
 
         let w = self.s.require_worktree(&run, &repo).await?;

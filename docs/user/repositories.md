@@ -17,11 +17,23 @@ those changes to you.
 1. Open **Build > Repositories** and choose **Connect a repository**.
 2. Pick your GitHub account.
 3. Type the repository as `owner/name`, or paste its web address.
-4. Choose the folder on your computer where the copy will live.
+4. If you have several companies, choose which one works on it. Only that
+   company's employees see and change the repository. If only one of its
+   projects uses the repository, choose the project too.
+5. Choose the folder on your computer where the copy will live.
 
 Then, in the list, tick **Selected for agents**. Only selected repositories
 are worked on. Untick it and agents stop working there (and "Keep up to date"
 turns off with it).
+
+A task works in its project's own repository. If the project has none, it uses
+the company's. A repository that nobody was chosen for shows **Which company
+works on this?** and nobody works in it until you answer. Tasks that waited
+for the answer then go on by themselves.
+
+You can change the company later in the repository's **Settings**. While
+another company still has unfinished work or an open pull request in it, the
+app names that work and leaves the repository where it is.
 
 ## Choose the work branch
 
@@ -52,6 +64,26 @@ for example `ai/ada/fix-login-timeout`. You can change it, for example to
 `dom/{task-slug}`. The settings show a preview of the real name.
 
 Turn it off and employees only work on branches you assign to a task.
+
+## See the work of each task
+
+Every task that changes code gets its own copy of the repository: a **work
+folder** with its own branch. **Development** lists these folders, with the
+employee, the branch, what is running and how many files changed. Open one to:
+
+- see every changed file and what changed in it;
+- run the build, test and server actions you approved, watch their output and
+  stop them;
+- open the folder on your computer;
+- go to the task, the approvals and the pull request;
+- **Clean up**: delete the folder when you no longer need it. The branch and
+  its commits stay. Anything that is in no commit is listed first, and nothing
+  is deleted if the folder changes after you looked. If the task goes on, the
+  folder comes back.
+
+A work folder is not a sandbox. It keeps tasks from overwriting each other,
+but a program that runs there has the same rights as you and can reach your
+other files and the internet.
 
 ## Keep up to date
 

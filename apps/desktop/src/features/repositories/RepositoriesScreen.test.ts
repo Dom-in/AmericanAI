@@ -4,15 +4,17 @@
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { BranchesBody } from "./BranchesTab";
 import { ConnectForm } from "./ConnectRepoDialog";
 import { EMP_ADA, REPO_ID, RUN, SETUP, branch, ci, pendingApi, settings, stale, view } from "./fixtures.test-data";
+import { CompanyHeld, RepoCompanyForm } from "./RepoCompany";
 import { ProjectSetupBody } from "./ProjectSetupTab";
 import { RepositoriesBody, RepositoriesScreen } from "./RepositoriesScreen";
 import { SettingsTab } from "./SettingsTab";
 import { SyncBody } from "./SyncTab";
-import type { GitAccount, RepoSyncView, SyncPlan } from "./types";
+import type { CompanyRef, GitAccount, RepoSyncView, SyncPlan } from "./types";
 import { WorkBranchChangeDialog } from "./WorkBranchPicker";
 
 const noop = () => {};
@@ -149,7 +151,7 @@ describe("Branches & PRs", () => {
 
 describe("Settings", () => {
   it("shows branch creation with a live sample name, push mode, strategy and interval", () => {
-    const html = renderToStaticMarkup(createElement(SettingsTab, { api: pendingApi, view: view(), employees: EMPLOYEES, onChanged: noop }));
+    const html = renderToStaticMarkup(createElement(SettingsTab, { api: pendingApi, view: view(), employees: EMPLOYEES, onChanged: noop, onCompany: noop }));
     expect(html).toMatch(/role="switch" aria-checked="true"[^>]*>.*Employees may create new branches/s);
     expect(html).toContain("ai/ada-lovelace/fix-the-login-form");
     expect(html).toMatch(/aria-checked="true"[^>]*>Directly to this repository</);
@@ -159,14 +161,14 @@ describe("Settings", () => {
   });
 
   it("shows the problem instead of a sample for an invalid pattern", () => {
-    const html = renderToStaticMarkup(createElement(SettingsTab, { api: pendingApi, view: view({ settings: settings({ branch_pattern: "ai/{employee}" }) }), employees: EMPLOYEES, onChanged: noop }));
+    const html = renderToStaticMarkup(createElement(SettingsTab, { api: pendingApi, view: view({ settings: settings({ branch_pattern: "ai/{employee}" }) }), employees: EMPLOYEES, onChanged: noop, onCompany: noop }));
     expect(html).toContain("so each task gets its own branch");
     expect(html).not.toContain("ai/ada-lovelace");
   });
 
   it("explains fork mode", () => {
     const html = renderToStaticMarkup(
-      createElement(SettingsTab, { api: pendingApi, view: view({ settings: settings({ mode: { mode: "fork", upstream_remote: "upstream", upstream_url: null }, allow_new_branches: false }) }), employees: EMPLOYEES, onChanged: noop }),
+      createElement(SettingsTab, { api: pendingApi, view: view({ settings: settings({ mode: { mode: "fork", upstream_remote: "upstream", upstream_url: null }, allow_new_branches: false }) }), employees: EMPLOYEES, onChanged: noop, onCompany: noop }),
     );
     expect(html).toContain("The connected repository is your fork");
     expect(html).toContain('value="upstream"');
@@ -315,5 +317,48 @@ describe("Connect a repository", () => {
     expect(html).toContain('placeholder="owner/name"');
     expect(html).toContain("Folder on this computer");
     expect(buttonTag(html, "Connect and download")).not.toContain("disabled");
+  });
+});
+
+describe("Which company works in a repository", () => {
+  const COMPANIES: CompanyRef[] = [
+    { id: "company-1", name: "Acme", projects: [{ id: "project-1", name: "Website" }] },
+    { id: "company-2", name: "Globex", projects: [] },
+  ];
+  const form = (over: Partial<RepoSyncView>) => renderToStaticMarkup(createElement(RepoCompanyForm, { api: pendingApi, view: view(over), companies: COMPANIES, onSaved: noop }));
+
+  it("opens the repository nobody was chosen for and asks", () => {
+    const html = body([view(), { ...SECOND, company_id: null }]);
+    expect(html).toContain("<h2>example/tools</h2>");
+    expect(html.match(/Which company works on this\?/g)).toHaveLength(2);
+    expect(body([view()])).not.toContain("Which company works on this?");
+  });
+
+  it("guesses no company and cannot be saved without one", () => {
+    const html = form({ company_id: null });
+    expect(html).toContain('<option value="" selected="">Choose a company</option>');
+    expect(html).not.toContain(">Project<");
+    expect(buttonTag(html, "Save")).toContain('disabled=""');
+  });
+
+  it("shows the company and its projects once chosen", () => {
+    const html = form({ company_id: "company-1", project_id: "project-1" });
+    expect(html).toContain('<option value="company-1" selected="">Acme</option>');
+    expect(html).toContain('<option value="project-1" selected="">Website</option>');
+  });
+
+  it("names the work that keeps it where it is", () => {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CompanyHeld, { held: [{ task_id: "task-1", title: "Fix the login" }] })));
+    expect(html).toContain("This repository cannot move yet");
+    expect(html).toContain('<a href="/tasks/task-1"');
+  });
+
+  it("is asked when connecting only if there is something to choose", () => {
+    const account: GitAccount = { id: "a", provider: "github", display_name: "GitHub", auth_kind: "personal_access_token", base_url: null, login: "someone", has_token: true, enabled: true, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z" };
+    const connect = (companies: CompanyRef[]) => renderToStaticMarkup(createElement(ConnectForm, { api: pendingApi, accounts: [account], companies, onClose: noop, onConnected: noop }));
+    expect(connect(COMPANIES)).toContain("Choose a company");
+    expect(connect([COMPANIES[1]!])).not.toContain("Choose a company");
+    // The only company is chosen already, but its projects can be.
+    expect(connect([COMPANIES[0]!])).toContain('<option value="company-1" selected="">Acme</option>');
   });
 });

@@ -1,0 +1,57 @@
+/* Knowledge Base screen. Design tokens only. */
+.knowledge-text {
+  max-block-size: 55vh;
+  overflow: auto;
+  margin: var(--s2) 0 0;
+  padding: var(--s3);
+  background: var(--bg-sunken);
+  border-radius: var(--r-sm);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.knowledge-hit .list-row-meta {
+  white-space: normal;
+}
+.knowledge-how {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding-inline-start: var(--s4);
+}
+.knowledge-form {
+  display: grid;
+  gap: var(--s3);
+}
+.knowledge-readers {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.knowledge-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.knowledge-choice input {
+  accent-color: var(--accent);
+}
+.knowledge-readers legend {
+  padding: 0;
+}
+.knowledge-nested {
+  margin-inline-start: var(--s5);
+}
+.knowledge-people {
+  display: grid;
+  gap: var(--s2);
+  max-block-size: 24vh;
+  overflow: auto;
+}
+.knowledge-problem {
+  flex: 1;
+  margin: 0;
+  color: var(--danger);
+}

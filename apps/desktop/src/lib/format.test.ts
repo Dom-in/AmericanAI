@@ -110,3 +110,18 @@ describe("formatSentAt", () => {
     expect(formatSentAt(at(new Date(2026, 11, 19, 14, 5)), now)).toBe(new Intl.DateTimeFormat("de", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(2026, 11, 19, 14, 5)));
   });
 });
+
+describe("numbers in the app language", () => {
+  afterEach(() => setLocale("en"));
+  const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
+  it("writes sizes, tokens, seconds and money the Polish way", async () => {
+    await setLocale("pl");
+    expect(formatBytes(2_019_393_189)).toBe("1,88 GB");
+    expect(formatCompact(12_340)).toBe("12,3K");
+    expect(formatCompact(999_950)).toBe("1M");
+    expect(formatLatency(2340)).toBe("2,3 s");
+    expect(plain(formatUsd(0))).toBe("0,00 USD");
+    expect(plain(formatUsd(12.5))).toBe("12,50 USD");
+    expect(plain(formatUsd(0.0421))).toBe("0,0421 USD");
+  });
+});

@@ -51,7 +51,7 @@ architecture documents were not revised for v0.1.1.
 | [AGENT_RUNTIME.md](AGENT_RUNTIME.md) | Persistent agent runs, checkpoints, recovery | Built, not wired |
 | [TASKS.md](TASKS.md) | Projects, tasks, dependencies, evidence-gated completion | Built, not wired; extension in progress |
 | [ORGANISATION.md](ORGANISATION.md) | Companies, departments, employees, recruitment | Built, not wired |
-| [MEMORY.md](MEMORY.md) | Scoped memory, search, context assembly | Built, not wired |
+| [MEMORY.md](MEMORY.md) | Scoped memory, search, context assembly, the Knowledge Base | Built, wired |
 | [COMMUNICATION.md](COMMUNICATION.md) | Channels, messages, inbox, notifications | Built, not wired |
 | [WORKFORCE.md](WORKFORCE.md) | Model client over the router, dispatcher, organisation and tool adapters | Built, not wired |
 | [FAILOVER.md](FAILOVER.md) | A provider limit followed through gateway, runtime and workforce | Built and tested with scripted providers; never against a live provider; not wired |
@@ -88,7 +88,7 @@ of the sixteen tests in `tests/switching.rs`
 
 | Document | Subject | Status of the subject |
 |----------|---------|-----------------------|
-| [OVERVIEW.md](../bridge/OVERVIEW.md) | `aai-bridge`: pairing, authentication, grants, leases | In progress; no listener in the application |
+| [OVERVIEW.md](../bridge/OVERVIEW.md) | `aai-bridge`: pairing, authentication, grants, leases | Built: using the AI models of another PC; two physical PCs not tested |
 
 ## Development
 

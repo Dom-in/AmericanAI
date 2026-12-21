@@ -126,6 +126,10 @@ pub struct NotifyPrefs {
     /// reminders off. A reminder never decides anything.
     #[serde(default = "default_remind_hours")]
     pub remind_after_hours: Option<u32>,
+    /// A sound with toasts that need the owner or tell of a failure. On,
+    /// also for preferences saved before there was a sound.
+    #[serde(default = "yes")]
+    pub sound: bool,
 }
 
 fn yes() -> bool {
@@ -152,6 +156,7 @@ impl Default for NotifyPrefs {
             focus: FocusMode::Digest,
             digest_every_mins: DEFAULT_DIGEST_MINS,
             remind_after_hours: Some(DEFAULT_REMIND_HOURS),
+            sound: true,
         }
     }
 }
@@ -257,7 +262,7 @@ mod tests {
     #[test]
     fn sparse_json_uses_defaults() {
         let p: NotifyPrefs = serde_json::from_str("{}").unwrap();
-        assert!(p.enabled && p.suppress_when_focused);
+        assert!(p.enabled && p.suppress_when_focused && p.sound);
         assert!(!p.critical_bypasses_quiet_hours);
         assert!(!p.approvals_bypass_quiet_hours);
         assert!(p.for_kind(NotifyKind::ToolApproval).toast);
@@ -285,6 +290,7 @@ mod tests {
             focus: FocusMode::Digest,
             digest_every_mins: 60,
             remind_after_hours: Some(12),
+            sound: false,
             ..Default::default()
         };
         p.kinds.insert(
