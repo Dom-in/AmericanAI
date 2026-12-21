@@ -228,12 +228,18 @@ impl AppCore {
                 json!({ "memory": "forget_all" }),
             )
             .await?;
-        let outcome = self
-            .learning
-            .memory()
-            .forget_scope(Scope::Employee(employee))
-            .await
-            .map_err(CoreError::from);
+        let outcome = async {
+            // Lessons out of use and the history of all of them go too.
+            self.learning
+                .erase_learned(aai_tasks::Actor::Owner, employee)
+                .await?;
+            self.learning
+                .memory()
+                .forget_scope(Scope::Employee(employee))
+                .await
+                .map_err(CoreError::from)
+        }
+        .await;
         match &outcome {
             Ok(removed) => {
                 tracing::info!(employee = %employee, removed, "employee memory forgotten by the owner");

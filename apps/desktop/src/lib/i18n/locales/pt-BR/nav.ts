@@ -34,6 +34,8 @@ export default {
   "area.departments.description": "Como cada empresa é dividida, quem chefia cada departamento e quantas pessoas trabalham nele.",
   "area.employees.label": "Funcionários",
   "area.employees.description": "O organograma e a lista de funcionários: contrate, suspenda, aposente e mova pessoas, e veja o que cada uma está fazendo.",
+  "area.learned.label": "O que sua equipe aprendeu",
+  "area.learned.description": "O que seus funcionários aprenderam com o trabalho, em qual tarefa e se ajudou. Mantenha, altere ou esqueça cada lição.",
   "area.tasks.label": "Tarefas",
   "area.tasks.description": "Todas as tarefas como lista ordenável: crie, atribua, inicie o trabalho e acompanhe o que aconteceu.",
   "area.board.label": "Quadro de tarefas",

@@ -34,6 +34,8 @@ export default {
   "area.departments.description": "Hur varje företag är indelat, vem som leder varje avdelning och hur många som arbetar där.",
   "area.employees.label": "Medarbetare",
   "area.employees.description": "Organisationsschema och medarbetarlista: anställ, stäng av, avsluta och flytta personer och se vad var och en gör.",
+  "area.learned.label": "Vad ditt team har lärt sig",
+  "area.learned.description": "Vad dina medarbetare lärt sig av sitt arbete, från vilken uppgift och om det hjälpte. Behåll, ändra eller glöm varje lärdom.",
   "area.tasks.label": "Uppgifter",
   "area.tasks.description": "Alla uppgifter som en sorterbar lista: skapa, tilldela, starta arbete och följ vad som hände.",
   "area.board.label": "Uppgiftstavla",

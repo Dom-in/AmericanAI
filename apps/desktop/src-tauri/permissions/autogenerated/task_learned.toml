@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-learned"
+description = "Enables the task_learned command without any pre-configured scope."
+commands.allow = ["task_learned"]
+
+[[permission]]
+identifier = "deny-task-learned"
+description = "Denies the task_learned command without any pre-configured scope."
+commands.deny = ["task_learned"]

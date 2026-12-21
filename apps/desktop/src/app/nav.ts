@@ -21,6 +21,7 @@ import {
   Compass,
   Cpu,
   Gauge,
+  GraduationCap,
   FileBarChart,
   Files,
   FlaskConical,
@@ -133,6 +134,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "How each company is divided, who heads each department and how many people work in it." },
   { id: "employees", path: "/employees", label: "Employees", icon: Users, hub: "company", status: "live", phase: 2,
     description: "The org chart and employee list: hire, suspend, retire and move people, and see what each one is doing.", keywords: "staff hire org chart organisation" },
+  { id: "learned", path: "/learned", label: "What your team has learned", icon: GraduationCap, hub: "company", status: "live", phase: 5,
+    description: "What your employees learned from their work, from which task, and whether it helped. Keep, change or forget each lesson.", keywords: "learning lessons improvement mistakes memory self-learning" },
 
   { id: "tasks", path: "/tasks", label: "Tasks", icon: ListChecks, hub: "work", status: "live", phase: 3,
     description: "Every task as a sortable list: create, assign, start work and follow what happened.", keywords: "tasklist todo assign" },

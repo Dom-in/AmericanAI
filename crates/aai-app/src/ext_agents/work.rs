@@ -174,6 +174,19 @@ impl ExternalWork for ExtWork {
                 String::new()
             }
         };
+        // What the employee learned from earlier work, as the engine's
+        // employees are given it (`LearningPreparer`).
+        let lessons = match core
+            .learning
+            .lesson_context(run.employee_id, &run.objective)
+            .await
+        {
+            Ok(lessons) => lessons,
+            Err(e) => {
+                tracing::warn!(task = %task.id, error = %e, "could not read the employee's lessons; continuing without them");
+                Default::default()
+            }
+        };
         let permissions = core
             .ext_run_permissions(run, task.company, agent, &wt.path)
             .await?;
@@ -187,9 +200,12 @@ impl ExternalWork for ExtWork {
                     repository: repo.id.to_string(),
                     spec_id: agent.to_string(),
                     worktree,
-                    prompt: format!("{}\n\n{goal}", run.objective)
-                        .trim_end()
-                        .to_string(),
+                    prompt: [run.objective.as_str(), &goal, &lessons.block]
+                        .map(str::trim_end)
+                        .into_iter()
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n"),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(wt.base_commit.clone()),
@@ -201,6 +217,14 @@ impl ExternalWork for ExtWork {
         Ok(match outcome {
             RunOutcome::Finished(report) => {
                 record_trace(core, run, agent, &report).await;
+                // Given only once the app really ran.
+                if let Err(e) = core
+                    .learning
+                    .note_given(run.id, task.id, &lessons.lessons)
+                    .await
+                {
+                    tracing::warn!(run = %run.id, error = %e, "could not record which lessons the run was given");
+                }
                 finished(&report, &wt)
             }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
