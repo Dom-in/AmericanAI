@@ -20,6 +20,7 @@ import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { WorkPlaceCard, useWorkPlace } from "@/features/work-place/WorkPlaceCard";
+import { AnalysisFiles } from "@/features/analysis-files/AnalysisFiles";
 import { GoalReason } from "@/features/goals/GoalReason";
 import { LearnedNote } from "@/features/learned/LearnedNote";
 import { MergeStatusCard } from "@/features/merged-done/MergedDone";
@@ -292,6 +293,7 @@ function TaskBody({ view }: { view: TaskView }) {
       <TaskApprovals task={task} pending={pendingApprovals} />
 
       <WorkPlaceCard taskId={task.id} place={place} />
+      <AnalysisFiles task={task} assignee={view.assignee} open={open} />
 
       <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />
 

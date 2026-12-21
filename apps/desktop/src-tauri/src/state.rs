@@ -26,6 +26,10 @@ pub struct AppState {
     /// `ImportPlan` is deliberately not deserialisable: the webview refers to
     /// a plan by id and never sends one back.
     pub bundle_plans: tokio::sync::Mutex<BundlePlans>,
+    /// Files picked for analysis on a task, until the person allows them
+    /// (`commands::analysis`). The webview sees names, never paths.
+    pub analysis_picks:
+        tokio::sync::Mutex<std::collections::HashMap<aai_core::id::TaskId, Vec<PathBuf>>>,
     /// Discord Rich Presence (`commands::presence`). Cleared and closed on exit.
     pub presence: aai_presence::PresenceHandle,
     /// The audit trail check begun at this start.
