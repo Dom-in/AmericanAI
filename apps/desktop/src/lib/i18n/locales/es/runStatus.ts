@@ -5,6 +5,7 @@ export default {
   "line.in_review": "Listo. El resultado espera tu revisión.",
   "line.approval": "Esperando tu decisión.",
   "line.decided": "Detenido. La decisión está tomada, pero el trabajo aún no ha continuado.",
+  "line.ask_again": "Detenido. Los ajustes de la aplicación de IA cambiaron, así que tiene que preguntarte de nuevo. Continúa el trabajo para ver la pregunta.",
   "line.model_limit": "En espera: se alcanzó el límite de uso de la IA.",
   "line.no_model": "En espera: ninguna IA conectada puede hacer este trabajo ahora.",
   "line.model_sign_in": "Detenido: la IA rechazó el inicio de sesión o la clave.",

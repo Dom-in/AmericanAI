@@ -5,6 +5,7 @@ export default {
   "line.in_review": "Fertig. Das Ergebnis wartet auf Ihre Prüfung.",
   "line.approval": "Wartet auf Ihre Entscheidung.",
   "line.decided": "Gestoppt. Die Entscheidung ist gefallen, aber die Arbeit läuft noch nicht weiter.",
+  "line.ask_again": "Gestoppt. Die Einstellungen der KI-App haben sich geändert, deshalb muss sie Sie erneut fragen. Setzen Sie die Arbeit fort, um gefragt zu werden.",
   "line.model_limit": "Wartet: Das Nutzungslimit der KI ist erreicht.",
   "line.no_model": "Wartet: Keine verbundene KI kann diese Arbeit gerade übernehmen.",
   "line.model_sign_in": "Gestoppt: Die KI hat die Anmeldung oder den Schlüssel abgelehnt.",

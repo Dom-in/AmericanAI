@@ -23,8 +23,8 @@ use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{Task, TaskStatus};
 use aai_workforce::{
-    BUDGET_BLOCKED, BUDGET_CHECK_FAILED, CALL_LIMITED, NO_TOKEN_LIMIT_SENT, ORG_PAUSE_PREFIX,
-    parked_by_pause,
+    BUDGET_BLOCKED, BUDGET_CHECK_FAILED, CALL_LIMITED, LaunchWait, NO_TOKEN_LIMIT_SENT,
+    ORG_PAUSE_PREFIX, parked_by_pause,
 };
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -58,6 +58,9 @@ pub enum RunReason {
     Approval,
     /// The approval was decided, but the work has not started again.
     Decided,
+    /// It waited for the owner to allow the AI app, and that question is no
+    /// longer there: the app's settings changed. Starting it asks again.
+    AskAgain,
     /// A provider's usage limit.
     ModelLimit,
     /// No connected model can take the work now.
@@ -451,17 +454,24 @@ impl AppCore {
                 line.reason = RunReason::FilesNotAllowedCompany;
             }
         }
-        let undecided = line.reason == RunReason::Approval
-            && match &task {
-                Some(_) => !self.dispatcher.approval_decided(run).await?,
-                None => !self.engine.approval_decided(run).await?,
-            };
+        let wait = match (&task, line.reason) {
+            (Some(_), RunReason::Approval) => self.dispatcher.launch_wait(run).await?,
+            (None, RunReason::Approval) if !self.engine.approval_decided(run).await? => {
+                LaunchWait::Unanswered
+            }
+            _ => LaunchWait::Answered,
+        };
+        let undecided = wait == LaunchWait::Unanswered;
         if undecided {
             let held = run.state.awaiting_approval.as_ref();
             line.approval_id = held.map(|a| a.approval_id.clone());
             line.tool = held.map(|a| a.tool.clone());
         } else if line.reason == RunReason::Approval {
-            (line.phase, line.reason) = (RunPhase::Stopped, RunReason::Decided);
+            let reason = match wait {
+                LaunchWait::NotAsked => RunReason::AskAgain,
+                _ => RunReason::Decided,
+            };
+            (line.phase, line.reason) = (RunPhase::Stopped, reason);
         }
         if shows_detail(line.reason) {
             line.detail = run

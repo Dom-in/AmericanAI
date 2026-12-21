@@ -13,7 +13,6 @@ use aai_workforce::*;
 use async_trait::async_trait;
 use chrono::Utc;
 use serde_json::json;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 struct Staff;
@@ -37,7 +36,7 @@ impl EmployeeDirectory for Staff {
 struct Scripted {
     staffed: EmployeeId,
     answers: Mutex<Vec<CoreResult<ExternalOutcome>>>,
-    decided: AtomicBool,
+    wait: Mutex<LaunchWait>,
     launches: Mutex<Vec<(String, String)>>,
 }
 
@@ -56,8 +55,8 @@ impl ExternalWork for Scripted {
         self.answers.lock().unwrap().remove(0)
     }
 
-    async fn approval_decided(&self, _task: &Task) -> CoreResult<bool> {
-        Ok(self.decided.load(Ordering::SeqCst))
+    async fn launch_wait(&self, _task: &Task) -> CoreResult<LaunchWait> {
+        Ok(*self.wait.lock().unwrap())
     }
 }
 
@@ -100,7 +99,7 @@ async fn world(answers: Vec<CoreResult<ExternalOutcome>>) -> World {
     let external = Arc::new(Scripted {
         staffed: ada,
         answers: Mutex::new(answers),
-        decided: AtomicBool::new(false),
+        wait: Mutex::new(LaunchWait::Unanswered),
         launches: Mutex::default(),
     });
     let dispatcher =
@@ -174,7 +173,11 @@ async fn a_launch_waits_for_approval_and_continues_once_decided() {
     assert_eq!(still.task.status, TaskStatus::Waiting);
     assert_eq!(w.external.launches.lock().unwrap().len(), 1);
 
-    w.external.decided.store(true, Ordering::SeqCst);
+    // No question at all is no answer: it does not go on by itself.
+    *w.external.wait.lock().unwrap() = LaunchWait::NotAsked;
+    assert!(!w.dispatcher.approval_decided(&held.run).await.unwrap());
+
+    *w.external.wait.lock().unwrap() = LaunchWait::Answered;
     assert!(w.dispatcher.approval_decided(&held.run).await.unwrap());
     let done = w.dispatcher.work_on(task.id).await.unwrap();
     assert_eq!(done.run.id, held.run.id, "the same run continues");

@@ -5,6 +5,7 @@ export default {
   "line.in_review": "Terminé. Le résultat attend votre vérification.",
   "line.approval": "En attente de votre décision.",
   "line.decided": "Arrêté. La décision est prise, mais le travail n'a pas encore repris.",
+  "line.ask_again": "Arrêté. Les réglages de l'application d'IA ont changé, elle doit donc vous redemander. Continuez le travail pour voir la question.",
   "line.model_limit": "En attente : la limite d'utilisation de l'IA est atteinte.",
   "line.no_model": "En attente : aucune IA connectée ne peut prendre ce travail pour l'instant.",
   "line.model_sign_in": "Arrêté : l'IA a refusé la connexion ou la clé.",

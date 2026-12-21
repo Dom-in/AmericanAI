@@ -29,6 +29,8 @@ export default {
   "wait.modelBecause": "Wartet auf ein freies KI-Modell. {reason}",
   "wait.approve": "Wartet darauf, dass Sie {what} genehmigen.",
   "wait.approveAction": "Wartet darauf, dass Sie eine Aktion genehmigen.",
+  "wait.approveApp": "Wartet darauf, dass Sie den Start der KI-App erlauben, mit der dieser Mitarbeiter arbeitet.",
+  "start.goesRound": "Die Arbeit wurde mehrmals neu gestartet und kam jedes Mal zurück, ohne etwas zu tun. Sie ist jetzt angehalten. Starten Sie sie selbst, um es noch einmal zu versuchen.",
   "wait.answer": "Wartet auf Ihre Antwort.",
   "wait.paused": "Pausiert.",
   "wait.verify": "Die Arbeit ist fertig und wartet auf eine Prüfung anhand ihrer Abnahmekriterien.",

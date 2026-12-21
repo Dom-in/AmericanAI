@@ -139,6 +139,10 @@ const RULES: Rule[] = [
   // aai-workforce dispatch.rs: why a task waits or stopped
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
+  // aai-app ext_agents/work.rs: the start of an AI app waits for the owner
+  [/^Waiting for a person to approve running [\w.-]+: /, () => ({ key: "wait.approveApp", detail: true })],
+  // aai-app work.rs GOES_ROUND
+  [/^it was started again several times and each time came back to wait for an approval without doing anything\b/, () => ({ key: "start.goesRound", detail: false })],
   [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],
   // aai-runtime engine/run_loop.rs EMPTY_ANSWER
   [/^the AI answered with nothing, also when asked again$/, () => ({ key: "run.emptyAnswer", detail: false })],

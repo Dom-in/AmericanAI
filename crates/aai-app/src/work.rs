@@ -122,6 +122,9 @@ struct Inner {
     /// A run is retried when they look different; one without an entry (a
     /// restart, or its employee was busy at the last retry) is retried anyway.
     waited_under: HashMap<RunId, String>,
+    /// Runs held for approval that went on by themselves: where they were,
+    /// and how often from that same place.
+    went_on: HashMap<RunId, (Place, u32)>,
     /// Work held at pick-up by an owner pause, until it starts.
     held: HashMap<TaskId, crate::safety::HeldWork>,
     /// When each employee's last worker ended, for the wake cooldown.
@@ -130,7 +133,45 @@ struct Inner {
     timer_wakes: HashMap<EmployeeId, DateTime<Utc>>,
 }
 
+/// How far a run is: when it is held here again, going on did nothing.
+type Place = (u32, Option<String>);
+
+fn place(run: &Run) -> Place {
+    let held = run.state.awaiting_approval.as_ref();
+    (run.state.steps, held.map(|a| a.approval_id.clone()))
+}
+
+/// So often may a run held for approval go on by itself from the same place.
+/// More would be a fault of the app, and it must not go round for hours.
+const GO_ON_LIMIT: u32 = 3;
+
+/// What the task says then.
+const GOES_ROUND: &str = "it was started again several times and each time came back to wait for \
+     an approval without doing anything, so it is not started by itself any more";
+
 impl Inner {
+    fn may_go_on(&self, run: &Run) -> bool {
+        self.went_on
+            .get(&run.id)
+            .is_none_or(|(at, times)| *at != place(run) || *times < GO_ON_LIMIT)
+    }
+
+    fn goes_on(&mut self, run: &Run) {
+        let now = place(run);
+        let entry = self.went_on.entry(run.id).or_insert((now.clone(), 0));
+        if entry.0 != now {
+            *entry = (now, 0);
+        }
+        entry.1 += 1;
+    }
+
+    /// It could not be started after all.
+    fn stays(&mut self, run: RunId) {
+        if let Some(entry) = self.went_on.get_mut(&run) {
+            entry.1 = entry.1.saturating_sub(1);
+        }
+    }
+
     /// The employee or the company has as much under way as allowed.
     fn no_room(
         &self,
@@ -272,6 +313,11 @@ impl WorkState {
     /// When the employee's wake timer last fired, if it has since startup.
     pub(crate) fn last_timer_wake(&self, employee: EmployeeId) -> Option<DateTime<Utc>> {
         self.lock().timer_wakes.get(&employee).copied()
+    }
+
+    /// A person answered what the run waits for.
+    pub(crate) fn moved(&self, run: RunId) {
+        self.lock().went_on.remove(&run);
     }
 
     pub(crate) fn note_timer_wake(&self, employee: EmployeeId, at: DateTime<Utc>) {
@@ -579,6 +625,13 @@ impl AppCore {
             Err(_) => true,
         };
         let mut assignee = ended.as_ref().ok().map(|o| o.run.employee_id);
+        let company = ended.as_ref().ok().map(|o| o.task.company);
+        let mut stop_requested = false;
+        if let Ok(outcome) = &ended
+            && outcome.run.status.is_terminal()
+        {
+            self.work.moved(outcome.run.id);
+        }
         // The chat does not call a reply ended while its messages are not settled.
         let settling = self.chat_settling(task_id);
         match ended {
@@ -598,7 +651,7 @@ impl AppCore {
                 // Before the worker is deregistered: work that starts next, and an
                 // orderly shutdown, find what was learned from this one.
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
-                let stop_requested = guard.finish();
+                stop_requested = guard.finish();
                 self.bus.publish(Event::new(
                     EventKind::TaskUpdated,
                     format!("Work on \"{}\" ended: task is {}", outcome.task.title, outcome.task.status),
@@ -642,6 +695,11 @@ impl AppCore {
         }
         self.overlap_work_ended(task_id, release_leases).await;
         self.chat_work_ended(task_id, assignee, settling).await;
+        // There is room again for work whose launch was answered meanwhile,
+        // but not for what the owner stopped just now.
+        if let Some(company) = company.filter(|_| !stop_requested) {
+            self.continue_answered_launches(company).await;
+        }
     }
 
     /// Continue a run held for approval once its held call has been decided.
@@ -673,7 +731,24 @@ impl AppCore {
             if self.work.lock().running.contains_key(&task) {
                 return (true, None);
             }
-            match self.start_task_work(task).await {
+            if !self.work.lock().may_go_on(run) {
+                tracing::error!(run = %run.id, task = %task, "a run held for approval goes round; it is held");
+                let error = WorkError {
+                    task_id: task,
+                    at: aai_core::now(),
+                    code: "goes_round".into(),
+                    message: GOES_ROUND.into(),
+                };
+                self.work.lock().errors.insert(task, error);
+                return (false, Some(GOES_ROUND.into()));
+            }
+            // Counted first: the worker may be back here before this returns.
+            self.work.lock().goes_on(run);
+            let started = self.start_task_work(task).await;
+            if started.is_err() {
+                self.work.lock().stays(run.id);
+            }
+            match started {
                 Ok(_) => (true, None),
                 // Started by a concurrent decision or by the ending worker: it is being driven.
                 Err(e)

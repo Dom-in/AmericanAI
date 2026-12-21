@@ -35,7 +35,7 @@ use aai_runtime::AgentStatus;
 use aai_security::{Action, Actor, Resource, Role};
 use aai_tasks::{NewTask, Task, TaskSpec, TaskStatus};
 use aai_tools::GrantAction;
-use aai_workforce::{PlanFirstMode, PlanScope};
+use aai_workforce::{LaunchWait, PlanFirstMode, PlanScope};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -460,7 +460,7 @@ impl AppCore {
             }
             if let Some(run) = self.dispatcher.open_run(id).await?
                 && run.status == AgentStatus::WaitingForApproval
-                && !self.dispatcher.approval_decided(&run).await?
+                && self.dispatcher.launch_wait(&run).await? == LaunchWait::Unanswered
             {
                 problem.get_or_insert_with(|| "it waits for your approval".to_string());
                 continue;

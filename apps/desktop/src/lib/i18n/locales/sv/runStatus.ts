@@ -5,6 +5,7 @@ export default {
   "line.in_review": "Klart. Resultatet väntar på din kontroll.",
   "line.approval": "Väntar på ditt beslut.",
   "line.decided": "Stoppat. Beslutet är fattat, men arbetet har inte kommit i gång igen.",
+  "line.ask_again": "Stoppat. AI-appens inställningar har ändrats, så den måste fråga dig igen. Fortsätt arbetet för att få frågan.",
   "line.model_limit": "Väntar: AI:ns användningsgräns är nådd.",
   "line.no_model": "Väntar: ingen ansluten AI kan ta det här arbetet just nu.",
   "line.model_sign_in": "Stoppat: AI:n nekade inloggningen eller nyckeln.",

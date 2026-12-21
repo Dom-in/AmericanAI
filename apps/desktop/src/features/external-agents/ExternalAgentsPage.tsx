@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCw, TerminalSquare } from "lucide-react";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status, Switch } from "@/components/ui";
-import { extAgentsApi, type ExtAgentView, type ExtApproval } from "@/lib/api-ext-agents";
+import { extAgentsApi, type ExtAgentView } from "@/lib/api-ext-agents";
 import { queryKeys } from "@/lib/events";
 import { usageLines, usageSeen } from "@/lib/ext-usage";
-import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { useSessionState } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { mayManageAgents } from "./acp-spec";
 import { AddAcpAgent } from "./AddAcpAgent";
 import { CompanyPanels } from "./CompanyPanels";
+import { useLaunchQuestions } from "./waitingLaunches";
+import { LaunchQuestions } from "./LaunchQuestions";
 import { Link } from "react-router";
 import { appName, canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
@@ -105,37 +106,14 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
   );
 }
 
-function ApprovalRow({ approval }: { approval: ExtApproval }) {
-  const client = useQueryClient();
-  const decide = useMutation({
-    mutationFn: (approve: boolean) => extAgentsApi.decide(approval.id, approve),
-    onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.extAgents }),
-    onError: (e: Error) => toast("error", t("externalAgents.decideFailed"), e),
-  });
-  return (
-    <li className="ext-agent">
-      <div className="ext-agent-head">
-        <strong>{approval.spec_id}</strong>
-        <span className="muted">{formatRelative(approval.created_at)}</span>
-      </div>
-      <p>{approval.reason}</p>
-      <div className="ext-agent-actions">
-        <Button size="sm" variant="primary" onClick={() => decide.mutate(true)} busy={decide.isPending && decide.variables === true}>
-          {t("externalAgents.approve")}
-        </Button>
-        <Button size="sm" onClick={() => decide.mutate(false)} busy={decide.isPending && decide.variables === false}>
-          {t("externalAgents.reject")}
-        </Button>
-      </div>
-    </li>
-  );
-}
-
 export function ExternalAgentsPage() {
   const client = useQueryClient();
   const agents = useQuery({ queryKey: queryKeys.extAgents, queryFn: extAgentsApi.list });
-  const approvals = useQuery({ queryKey: [...queryKeys.extAgents, "approvals"], queryFn: extAgentsApi.approvals });
-  const recheck = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
+  const approvals = useLaunchQuestions();
+  const recheck = () => {
+    void client.invalidateQueries({ queryKey: queryKeys.extAgents });
+    void approvals.refetch();
+  };
   const canManage = mayManageAgents(useSessionState().data?.user?.role);
   return (
     <Page
@@ -147,13 +125,7 @@ export function ExternalAgentsPage() {
         </Button>
       }
     >
-      {(approvals.data?.length ?? 0) > 0 && (
-        <Panel title={t("externalAgents.waiting")}>
-          <ul className="ext-agent-list">
-            {approvals.data?.map((a) => <ApprovalRow key={a.id} approval={a} />)}
-          </ul>
-        </Panel>
-      )}
+      <LaunchQuestions questions={approvals.data ?? []} />
       <Panel title={t("externalAgents.agents")}>
         {agents.isPending ? (
           <Skeleton />

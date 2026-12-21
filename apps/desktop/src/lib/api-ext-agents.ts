@@ -92,6 +92,8 @@ export interface ExtApproval {
   company_id: string;
   spec_id: string;
   scope: "spec" | "launch";
+  /** The task of a single launch; empty for a first use. */
+  launch_ref: string;
   employee_id: string;
   state: "pending" | "approved" | "rejected";
   reason: string;
