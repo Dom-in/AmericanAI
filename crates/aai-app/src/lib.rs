@@ -813,6 +813,7 @@ impl AppCore {
         let ext_agents = ext_agents::ExtAgents::new(
             &db,
             org.clone(),
+            budget.clone(),
             emergency_stop.clone(),
             secrets.clone(),
             ext_waiting,

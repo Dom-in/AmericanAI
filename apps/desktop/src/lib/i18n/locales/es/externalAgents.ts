@@ -41,6 +41,7 @@ export default {
   staffingNote: "Quien trabaja con una app hace allí sus tareas, en una copia aparte del código. Tus reglas, las pausas y la parada de emergencia siguen valiendo, y el primer uso necesita tu aprobación. El trabajo terminado espera tu revisión.",
   engine: "El motor propio de AmericanAI",
   worksThrough: "Cómo trabaja {name}",
+  onOwnersAccount: "{name} trabaja a través de {app}, con la cuenta y el plan propios del propietario. Todos los que pueden darle trabajo a {name} o escribirle en el chat usan ese plan.",
   staffFailed: "No se pudo cambiar cómo trabaja {name}",
   notYetAllowed: "{name} aún no puede usar apps de este PC, así que sus tareas se rechazarían.",
   notYetAllowedCompany: "{name} aún no puede usar apps de este PC, así que sus tareas se rechazarían. Permitirlo también cambia las reglas de tu empresa, de modo que se pueda permitir a otros empleados.",

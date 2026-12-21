@@ -57,6 +57,8 @@ export interface ExtAgentView {
   enabled: boolean;
   /** Account-based (your own subscription) or API access. */
   access: "account" | "api_key";
+  /** A run may use the owner's own sign-in, account and plan; only the owner sets it up. */
+  owners_sign_in: boolean;
   detection: Detection;
   connection: ConnectionStatus;
   /** What the CLI last reported about its usage windows; null when it never did. */

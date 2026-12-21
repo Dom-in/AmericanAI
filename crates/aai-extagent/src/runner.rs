@@ -11,7 +11,7 @@ use crate::env::{build_env, process_env};
 use crate::error::{ExtAgentError, ExtResult};
 use crate::launch::{LaunchPlan, StdinSource, launch_watched};
 use crate::paths::{PromptFile, Worktree, ensure_outside_worktree, locate_cli};
-use crate::policy::{LaunchContext, LaunchDecision, LaunchGate, check_launch};
+use crate::policy::{LaunchContext, LaunchDecision, LaunchGate, SpendCheck, check_launch};
 pub use crate::report::{ExternalRunReport, Handover};
 use crate::report::{STDERR_KEEP, build_report, limit_watch};
 use crate::spec::{ExternalAgentSpec, OutputFormat, PromptDelivery, RunStyle};
@@ -61,6 +61,18 @@ pub enum RunOutcome {
     },
     /// The login or key is at its concurrent-run cap. Not queued here.
     Busy {
+        reason: String,
+    },
+    /// A spending limit stops it; nothing was started. Waits for
+    /// `resumes_at` when the limit said when.
+    OverBudget {
+        reason: String,
+        resumes_at: Option<chrono::DateTime<chrono::Utc>>,
+        unchecked: bool,
+    },
+    /// A token limit applies and the CLI has no documented way to keep a
+    /// run under one; nothing was started.
+    NoRunLimit {
         reason: String,
     },
 }
@@ -130,6 +142,34 @@ impl ExternalAgentRunner {
                     spec.display_name
                 ),
             });
+        }
+        // The spending limits first: nothing is asked of the owner for a
+        // run that could not start anyway.
+        match self
+            .gate
+            .spending(
+                req.context.company,
+                req.context.employee,
+                &req.context.launch_ref,
+                crate::policy::run_token_ceiling(spec),
+            )
+            .await?
+        {
+            SpendCheck::Allowed => {}
+            SpendCheck::OverBudget {
+                reason,
+                resumes_at,
+                unchecked,
+            } => {
+                return Ok(RunOutcome::OverBudget {
+                    reason,
+                    resumes_at,
+                    unchecked,
+                });
+            }
+            SpendCheck::NoRunLimit { reason } => {
+                return Ok(RunOutcome::NoRunLimit { reason });
+            }
         }
         let consume =
             match check_launch(self.gate.as_ref(), &self.store, &stored, &req.context).await? {

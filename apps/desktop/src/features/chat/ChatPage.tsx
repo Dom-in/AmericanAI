@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n";
 import { useModels, useOrgView, useRun } from "@/lib/queries";
 import { AppInUse, ChatTabs, ModelInUse } from "./ChatTabs";
 import { Conversation, NoConversation } from "./Conversation";
-import { useAnswersThrough, useChatList, useFirstModel } from "./data";
+import { modelName, useAnswersThrough, useChatList, useFirstModel } from "./data";
 import { peopleOf, type Person } from "./people";
 import { PeopleColumn } from "./PeopleColumn";
 import { keepOldFollowUps, openTabs, peopleHidden, useStored, withTab, withoutTab } from "./stored";
@@ -142,7 +142,7 @@ function HeaderModel({ person }: { person: Person }) {
   if (app === undefined) return null;
   if (app) return <AppInUse person={person} app={app} />;
   // While they work, the model that really answers (it can differ after a fallback).
-  if (now) return <ModelInUse person={person} model={models.data?.find((m) => m.info.model_id === now.model_id)?.info.display_name ?? now.model_id} now />;
+  if (now) return <ModelInUse person={person} model={modelName(models.data, now.model_id, now.account_id, now.provider)} now />;
   return <ModelInUse person={person} model={first === null ? null : first === "automatic" ? t("chat.modelAutomatic") : first.name} now={false} />;
 }
 

@@ -108,6 +108,8 @@ pub struct Gate {
     pub permitted: AtomicBool,
     pub trusted: AtomicBool,
     pub policy: Mutex<ApprovalPolicy>,
+    /// What the spending limits answer.
+    pub spend: Mutex<SpendCheck>,
 }
 
 impl Default for Gate {
@@ -119,6 +121,7 @@ impl Default for Gate {
             permitted: AtomicBool::new(true),
             trusted: AtomicBool::new(true),
             policy: Mutex::new(ApprovalPolicy::AskForHighRisk),
+            spend: Mutex::new(SpendCheck::Allowed),
         }
     }
 }
@@ -144,6 +147,15 @@ impl LaunchGate for Gate {
     async fn repo_trusted(&self, _c: CompanyId, repository: &str) -> ExtResult<bool> {
         assert_eq!(repository, "repo-1");
         Ok(self.trusted.load(Ordering::SeqCst))
+    }
+    async fn spending(
+        &self,
+        _c: CompanyId,
+        _e: EmployeeId,
+        _launch_ref: &str,
+        _run_tokens: Option<u64>,
+    ) -> ExtResult<SpendCheck> {
+        Ok(self.spend.lock().unwrap().clone())
     }
 }
 

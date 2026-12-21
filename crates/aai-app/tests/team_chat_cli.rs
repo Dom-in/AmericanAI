@@ -6,7 +6,7 @@ use aai_app::AppCore;
 use aai_app::team_chat::{
     ChatNeed, ChatPage, ChatPresence, HoldCause, MessageDelivery, ReplyPath, ReplyState,
 };
-use aai_budget::{Limit, Period, Scope};
+use aai_budget::{Limit, Money, Period, Scope};
 use aai_comms::{Page, Participant};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_extagent::{PERM_EXTERNAL_AGENT, presets};
@@ -165,12 +165,12 @@ async fn the_owner_allows_it_once_with_a_click_and_then_gets_answers() {
     assert_eq!(reply.path, ReplyPath::Cli);
     assert_eq!(reply.message_id, Some(page.messages[1].id));
     assert_eq!(page.deliveries[0].state, MessageDelivery::Read);
-    // What the program reported, apart from billed spend and from limits.
+    // What the program reported: apart from billed spend, counted in limits.
     let used = reply.usage.as_ref().unwrap();
     assert_eq!((used.input_tokens, used.output_tokens), (Some(7), Some(3)));
     assert_eq!(used.cache_write_tokens, None, "not reported, not zero");
     assert_eq!(used.api_list_price_usd, Some(0.02));
-    assert!(!used.counted_in_limits);
+    assert!(used.counted_in_limits);
     let first = deltas.try_recv().unwrap();
     assert_eq!(
         (first.reply_id, first.text.as_str()),
@@ -266,6 +266,23 @@ async fn every_reason_for_no_answer_is_told_and_keeps_the_message() {
     assert!(why.contains("2099-01-01"), "{why}");
     assert_eq!(page.deliveries[0].cause, Some(HoldCause::UsageLimit));
 
+    // A money limit: an answer's cost is unknown, which is not allowed by default.
+    let w = World::allowed().await;
+    let cap = Limit::Money {
+        amount: Money::usd_cents(100).unwrap(),
+    };
+    w.core
+        .budget
+        .set_cap(Scope::company(w.company), Period::Daily, cap, &w.owner)
+        .await
+        .unwrap();
+    w.say("hi").await;
+    let page = w.until(held).await;
+    assert!(page.deliveries[0].reason.is_some());
+    assert_eq!(page.deliveries[0].cause, Some(HoldCause::Budget));
+    assert_eq!(page.messages.len(), 1);
+
+    // A token limit: the answer's tokens cannot be counted before it starts.
     let w = World::allowed().await;
     let cap = Limit::Tokens { tokens: 1 };
     w.core
@@ -276,7 +293,7 @@ async fn every_reason_for_no_answer_is_told_and_keeps_the_message() {
     w.say("hi").await;
     let page = w.until(held).await;
     assert!(page.deliveries[0].reason.is_some());
-    assert_eq!(page.deliveries[0].cause, Some(HoldCause::Budget));
+    assert_eq!(page.deliveries[0].cause, Some(HoldCause::NoTokenCount));
     assert_eq!(page.messages.len(), 1);
 }
 
@@ -297,4 +314,48 @@ async fn an_answer_cut_off_by_closing_the_app_is_held_at_the_next_start() {
             .contains("closed")
     );
     w.core.set_emergency_stop(true).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_message_held_while_the_others_are_told_to_wait_stays_held() {
+    let w = World::allowed().await;
+    w.hanging().await;
+    let a = w.say("scenario:plain First").await;
+    let b = w.say("scenario:plain Second").await;
+    let state = |p: &ChatPage, m: &aai_comms::Message| {
+        let d = p.deliveries.iter().find(|d| d.message_id == m.id);
+        d.map(|d| (d.state, d.cause))
+    };
+    let busy = Some((MessageDelivery::Waiting, Some(HoldCause::Busy)));
+    w.until(|p| state(p, &a) == busy && state(p, &b) == busy)
+        .await;
+    // The stop holds the second message just after the first one was told
+    // again to wait, while the rest are still being told.
+    let sql = format!(
+        "CREATE TRIGGER stop_lands AFTER UPDATE ON chat_deliveries
+           WHEN NEW.message_id = '{}' AND NEW.cause = 'busy' BEGIN
+           UPDATE chat_deliveries SET state = 'held', reason = 'stopped', cause = 'emergency_stop'
+            WHERE message_id = '{}' AND state = 'waiting';
+         END",
+        a.id, b.id
+    );
+    aai_storage::sqlx::query(aai_storage::sqlx::AssertSqlSafe(sql))
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    let c = w.say("scenario:plain Third").await;
+    let page = w.until(|p| state(p, &c) == busy).await;
+    assert_eq!(state(&page, &a), busy);
+    assert_eq!(
+        state(&page, &b),
+        Some((MessageDelivery::Held, Some(HoldCause::EmergencyStop))),
+        "what the stop held stays held"
+    );
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let page = w.page().await;
+    let d = page.deliveries.iter().find(|d| d.message_id == b.id);
+    assert_eq!(d.unwrap().state, MessageDelivery::Held);
+    w.core.team_chat_stop(&w.owner, w.ada).await.unwrap();
+    w.until(|p| p.replies.iter().all(|r| r.state == ReplyState::Stopped))
+        .await;
 }

@@ -41,6 +41,7 @@ export default {
   staffingNote: "An employee who works through an app does their tasks there, in a separate copy of the code. Your rules, pauses and the emergency stop still apply, and the first use needs your approval. Finished work waits for your check.",
   engine: "AmericanAI's own engine",
   worksThrough: "How {name} works",
+  onOwnersAccount: "{name} works through {app}, on the owner's own account and plan. Everyone who can give {name} work or write to {name} in the chat uses that plan.",
   staffFailed: "Could not change how {name} works",
   notYetAllowed: "{name} may not use apps on this PC yet, so their tasks would be refused.",
   notYetAllowedCompany: "{name} may not use apps on this PC yet, so their tasks would be refused. Allowing it also changes your company's rules, so that other employees can be allowed too.",

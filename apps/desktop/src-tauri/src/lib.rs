@@ -353,6 +353,7 @@ pub fn run() {
             commands::outcomes::outcome_job_limits,
             commands::simple_start::simple_start_models,
             commands::simple_start::simple_start_begin,
+            commands::simple_start::simple_start_connect,
             commands::merged_done::task_merge_status,
             commands::merged_done::task_merge_check,
             commands::merged_done::merge_waits,

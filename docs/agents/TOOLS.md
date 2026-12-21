@@ -91,7 +91,9 @@ protected against writes; a sensitive-file deny list applies. The module
 states its own limits: hard links to files outside the workspace and
 time-of-check/time-of-use races are not prevented. This is a path policy, not
 an operating-system sandbox, and `shell.run` starts real processes with the
-user's privileges; what they do is not confined by the workspace.
+user's privileges; what they do is not confined by the workspace. What the
+shell guard does and does not block is listed in
+[../architecture/SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md#what-the-shell-guard-does-not-block).
 
 ## What the tests assert
 

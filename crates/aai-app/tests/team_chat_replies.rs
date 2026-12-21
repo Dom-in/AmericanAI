@@ -95,6 +95,37 @@ async fn an_idle_employee_answers_messages_sent_together_with_exactly_one_run() 
 }
 
 #[tokio::test]
+async fn a_chat_message_reaches_the_model_as_that_message_and_a_trial_reply_echoes_nothing() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    // Nothing scripted: the trial reply is what a newcomer sees.
+    w.say(ada, "Plan my week").await;
+    let page = w.until(ada, |p| p.messages.len() == 2).await;
+    w.settle().await;
+
+    let sent = w.mock.requests().pop().unwrap();
+    let last = sent
+        .messages
+        .iter()
+        .rev()
+        .find(|m| m.role == aai_gateway::Role::User)
+        .unwrap();
+    assert_eq!(
+        last.text(),
+        "Plan my week",
+        "the message itself, not a note"
+    );
+    let said: String = sent.messages.iter().map(|m| m.text()).collect();
+    assert!(!said.contains("Note from the owner"), "{said}");
+
+    let answer = &page.messages[1].body;
+    assert_eq!(answer, &format!("[mock:m] {}", aai_gateway::TRIAL_REPLY));
+    for line in said.lines().map(str::trim).filter(|l| l.len() > 3) {
+        assert!(!answer.contains(line), "echoed {line:?}: {answer}");
+    }
+}
+
+#[tokio::test]
 async fn an_answer_to_a_quoted_passage_is_answered_too() {
     let w = world().await;
     let ada = w.hire("Ada").await;
@@ -447,7 +478,7 @@ async fn a_manager_gets_their_own_answer_and_is_not_taken_for_the_owner() {
         format!("{}{said}", r.system.clone().unwrap_or_default())
     };
     let hers = text(&requests[1]);
-    assert!(hers.contains("Note from Mia (manager), who is not the owner"));
+    assert!(hers.contains("Mia (manager), who is not the owner, writes in the chat"));
     assert!(!hers.contains("Note from the owner"));
     assert!(
         !hers.contains("The salaries are secret"),

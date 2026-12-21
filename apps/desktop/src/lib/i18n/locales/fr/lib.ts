@@ -175,6 +175,7 @@ export default {
   workStoppedError: "Le travail sur une tâche s'est arrêté sur une erreur",
   interruptedOnClose: "{name} : interrompu à la fermeture de l'application",
   notContinued: "non repris",
+  waitsForAi: "Attend qu'une IA puisse prendre ce travail. Connectez-en une, ou vérifiez vos comptes d'IA.",
   "mapGroup.working.label": "Au travail",
   "mapGroup.working.meaning": "Une exécution avance : planification, réalisation, vérification ou passation.",
   "mapGroup.needs_you.label": "Attend votre accord",

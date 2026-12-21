@@ -21,6 +21,7 @@ import { useAttachments, useConversationFiles } from "@/features/attachments/use
 import { attachmentsApi } from "@/lib/api-attachments";
 import type { DraftFile } from "@/lib/attachments";
 import { Composer } from "./Composer";
+import { shownBody } from "@/features/chat/people";
 
 // ---- thread -------------------------------------------------------------------
 
@@ -207,7 +208,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
               </header>
               {turn.text && (
                 <div className="msg-body">
-                  <RichReply text={turn.text} streaming />
+                  <RichReply text={shownBody(turn.text, false)} streaming />
                 </div>
               )}
             </article>

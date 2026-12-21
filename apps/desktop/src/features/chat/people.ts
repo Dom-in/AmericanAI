@@ -136,9 +136,18 @@ export function plainPreview(text: string): string {
     .trim();
 }
 
+/**
+ * What an employee's message says on screen. The built-in trial provider
+ * marks its line "[mock:<model>]"; it is shown as one plain sentence in the
+ * owner's language, never as the app's technical words.
+ */
+export function shownBody(text: string, fromOwner: boolean): string {
+  return !fromOwner && /^\[mock:[^\]\s]*\]/.test(text) ? t("chat.trialReply") : text;
+}
+
 export function previewText(last: ChatLastMessage | null): string {
   if (!last) return t("chat.noMessages");
-  const text = plainPreview(last.preview);
+  const text = plainPreview(shownBody(last.preview, last.author.type === "owner"));
   return last.author.type === "owner" ? t("chat.youSaid", { text }) : text;
 }
 

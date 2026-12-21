@@ -41,6 +41,7 @@ export default {
   staffingNote: "Wer über eine App arbeitet, erledigt die Aufgaben dort, in einer eigenen Kopie des Codes. Deine Regeln, Pausen und der Not-Aus gelten weiter, und die erste Nutzung braucht deine Freigabe. Fertige Arbeit wartet auf deine Prüfung.",
   engine: "Die eigene Engine von AmericanAI",
   worksThrough: "Wie {name} arbeitet",
+  onOwnersAccount: "{name} arbeitet über {app}, mit dem eigenen Konto und Abo des Inhabers. Alle, die {name} Arbeit geben oder {name} im Chat schreiben können, nutzen dieses Abo.",
   staffFailed: "Die Arbeitsweise von {name} konnte nicht geändert werden",
   notYetAllowed: "{name} darf Apps auf diesem PC noch nicht nutzen, Aufgaben würden also abgelehnt.",
   notYetAllowedCompany: "{name} darf Apps auf diesem PC noch nicht nutzen, Aufgaben würden also abgelehnt. Die Erlaubnis ändert auch die Regeln deiner Firma, sodass sie auch anderen Mitarbeitern erteilt werden kann.",

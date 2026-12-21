@@ -41,6 +41,7 @@ export default {
   staffingNote: "Pracownik, który pracuje przez aplikację, wykonuje w niej zadania na osobnej kopii kodu. Twoje zasady, pauzy i zatrzymanie awaryjne nadal obowiązują, a pierwsze użycie wymaga twojej zgody. Gotowa praca czeka na twoje sprawdzenie.",
   engine: "Własny silnik AmericanAI",
   worksThrough: "Jak pracuje {name}",
+  onOwnersAccount: "{name} pracuje przez {app}, na własnym koncie i planie właściciela. Każdy, kto może dać {name} pracę albo napisać do {name} na czacie, korzysta z tego planu.",
   staffFailed: "Nie udało się zmienić sposobu pracy: {name}",
   notYetAllowed: "{name} nie ma jeszcze zgody na aplikacje z tego komputera, więc zadania zostałyby odrzucone.",
   notYetAllowedCompany: "{name} nie ma jeszcze zgody na aplikacje z tego komputera, więc zadania zostałyby odrzucone. Zgoda zmieni też zasady firmy, tak aby można było ją dać także innym pracownikom.",

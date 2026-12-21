@@ -620,6 +620,11 @@ fn strip_url_credentials(s: &str) -> String {
 
 /// Reject remote URLs that embed credentials: they would be written to `.git/config`.
 pub(crate) fn validate_remote_url(url: &str) -> GitResult<()> {
+    if url.trim() != url {
+        return Err(GitError::invalid(
+            "remote URL starts or ends with a space or line break",
+        ));
+    }
     if url.trim().is_empty() || url.starts_with('-') {
         return Err(GitError::invalid(
             "remote URL is empty or looks like an option",
@@ -649,13 +654,13 @@ pub(crate) fn validate_remote_url(url: &str) -> GitResult<()> {
     Ok(())
 }
 
-/// An ssh address, by git's own rule (`connect.c`): a URL whose scheme is
-/// `ssh`, `git+ssh` or `ssh+git`; otherwise anything with a colon before the
-/// first slash that is not a Windows drive (`C:...`) is the short
-/// `[user@]host:path` form, whatever follows (`github.com:a://b`, `[::1]:r`).
-/// The desktop app has the same check; both read `ssh_addresses.json`.
+/// An ssh address, by git's own rule (`connect.c`), for the exact string git
+/// is given: a URL whose scheme is `ssh`, `git+ssh` or `ssh+git`; otherwise
+/// anything with a colon before the first `/` (a `\\` does not count) that
+/// does not start with a drive letter (`C:...`) is the short
+/// `[user@]host:path` form, whatever follows (`github.com:a://b`, `a\\b:c`,
+/// ` C:x`). The desktop app has the same check; both read `ssh_addresses.json`.
 pub fn is_ssh_remote(url: &str) -> bool {
-    let url = url.trim();
     // git's `is_url`: a scheme of letters, digits, '+', '-' and '.' (not first).
     if let Some((scheme, _)) = url.split_once("://")
         && let Some(first) = scheme.chars().next()
@@ -667,11 +672,11 @@ pub fn is_ssh_remote(url: &str) -> bool {
         let scheme = scheme.to_ascii_lowercase();
         return matches!(scheme.as_str(), "ssh" | "git+ssh" | "ssh+git");
     }
-    // git's `url_is_local_not_ssh`, with Windows' directory separators.
+    // git's `url_is_local_not_ssh`: `strchr(url, '/')`, only '/'.
     let Some(colon) = url.find(':') else {
         return false;
     };
-    let slash = url.find(['/', '\\']);
+    let slash = url.find('/');
     let bytes = url.as_bytes();
     let drive = colon == 1 && bytes[0].is_ascii_alphabetic();
     !(slash.is_some_and(|s| s < colon) || drive)
@@ -753,6 +758,15 @@ mod tests {
 
     #[test]
     fn remote_urls_with_credentials_are_rejected() {
+        // git is given the exact string: no spaces or line breaks around it.
+        for spaced in [
+            " https://github.com/a/b.git",
+            "https://github.com/a/b.git ",
+            "https://github.com/a/b.git\n",
+            "\tC:/repos/a",
+        ] {
+            assert!(validate_remote_url(spaced).is_err(), "{spaced:?}");
+        }
         assert!(validate_remote_url("https://user:pw@github.com/a/b.git").is_err());
         assert!(validate_remote_url("https://token@github.com/a/b.git").is_err());
         assert!(validate_remote_url("--upload-pack=evil").is_err());

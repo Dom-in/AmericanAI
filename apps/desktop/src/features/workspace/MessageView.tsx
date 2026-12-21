@@ -12,6 +12,7 @@ import { t, useT } from "@/lib/i18n";
 import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
 import { RawDetail } from "@/components/BackendReason";
+import { shownBody } from "@/features/chat/people";
 
 const NO_FILES: readonly Attachment[] = [];
 
@@ -56,7 +57,8 @@ interface Props {
  */
 export const MessageView = memo(function MessageView({ message, files = NO_FILES, switchedFrom, onRegenerate }: Props) {
   const t = useT();
-  const text = messageText(message);
+  // The practice mode's fixed line is shown in the owner's language, as in the team chat.
+  const text = message.role === "user" ? messageText(message) : shownBody(messageText(message), false);
 
   if (message.role === "user") {
     return (

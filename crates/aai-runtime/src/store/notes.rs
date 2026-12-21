@@ -33,6 +33,9 @@ pub enum NoteStatus {
 pub enum NoteChannel {
     Desk,
     Phone,
+    /// A message written in the team chat: it reaches the run as that
+    /// message, not as a note about the work.
+    Chat,
 }
 
 /// A note to send. The caller has checked who sends it.

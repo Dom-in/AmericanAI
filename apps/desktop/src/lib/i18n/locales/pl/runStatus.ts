@@ -19,6 +19,7 @@ export default {
   "line.loop_breaker": "Zatrzymano: ciągle powtarzał się ten sam krok.",
   "line.blocker": "Zatrzymano: {name} zgłasza problem i potrzebuje Twojej pomocy.",
   "line.launch_refused": "Zatrzymano: zewnętrzna aplikacja AI nie dostała zgody na uruchomienie.",
+  "line.no_run_limit": "Zatrzymano: obowiązuje limit tokenów, a ta zewnętrzna aplikacja AI nie ma udokumentowanego sposobu, by zmieścić całą pracę w limicie tokenów, więc nie wystartowała.",
   "line.rewound": "Zatrzymano: praca została cofnięta do wcześniejszego kroku.",
   "line.work_error": "Zatrzymano: praca nie mogła być kontynuowana.",
   "line.task_closed": "Zatrzymano: to zadanie jest zamknięte.",
@@ -51,4 +52,7 @@ export default {
   startAgain: "Zacznij od nowa",
   failed: "Nie udało się kontynuować pracy",
   loadFailed: "Nie udało się odczytać bieżącego stanu",
+  "line.no_ai": "Czeka: {name} nie ma jeszcze AI.",
+  "hint.no_ai": "Podłącz AI, a {name} zajmie się tym.",
+  "link.connectAi": "Podłącz AI",
 };

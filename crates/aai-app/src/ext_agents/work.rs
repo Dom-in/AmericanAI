@@ -210,6 +210,22 @@ impl ExternalWork for ExtWork {
                 ),
             },
             RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
+            RunOutcome::OverBudget {
+                reason,
+                resumes_at,
+                unchecked,
+            } => ExternalOutcome::OverBudget {
+                reason,
+                retry_at: if unchecked {
+                    chrono::Duration::from_std(aai_workforce::CHECK_RETRY)
+                        .ok()
+                        .map(|d| aai_core::now() + d)
+                } else {
+                    resumes_at
+                },
+                unchecked,
+            },
+            RunOutcome::NoRunLimit { reason } => ExternalOutcome::NoRunLimit { reason },
             RunOutcome::Busy { reason } => ExternalOutcome::Later {
                 reason,
                 retry_at: None,
