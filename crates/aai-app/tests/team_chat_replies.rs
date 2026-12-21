@@ -287,7 +287,8 @@ async fn a_hold_that_lands_while_the_owner_sends_keeps_the_messages_held() {
     aai_storage::sqlx::query(
         "CREATE TRIGGER pause_lands AFTER UPDATE OF state ON chat_deliveries
            WHEN OLD.state = 'held' AND NEW.state = 'waiting' BEGIN
-           UPDATE org_pauses SET resumed_at = NULL;
+           UPDATE org_pauses SET resumed_at = NULL, resumed_by_user = NULL,
+                  resumed_by_session = NULL;
          END",
     )
     .execute(w.core.db.pool())
