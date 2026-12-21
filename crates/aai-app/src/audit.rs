@@ -75,12 +75,25 @@ pub fn restore_explanation(
     })
 }
 
+/// Said first in a test-profile build, so the banner shows it.
+pub const TEST_PROFILE_EXPLANATION: &str = "This is expected in the test build: it keeps no keys between starts, so after a restart the audit trail from earlier starts cannot be checked and reads as damaged. It does not mean tampering.";
+
+/// A test-profile build keeps secrets in memory only (see
+/// [`crate::credential_store`]): every start makes a new audit key and anchor,
+/// so a trail written by an earlier start cannot be authenticated. Keys are
+/// never written to disk to avoid this; the finding is explained instead.
+fn explain_test_profile(problems: &mut Vec<String>, test_profile: bool) {
+    if test_profile && !problems.is_empty() {
+        problems.insert(0, TEST_PROFILE_EXPLANATION.to_string());
+    }
+}
+
 impl AppCore {
     /// Verify the whole chain now and keep the result for [`AppCore::audit_integrity`].
     /// Never fails: a verification that cannot run is itself reported as a problem.
     pub async fn verify_audit_trail(&self) -> AuditIntegrity {
         let checked_at = aai_core::now();
-        let integrity = match self.security.audit().verify_chain().await {
+        let mut integrity = match self.security.audit().verify_chain().await {
             Ok(report) => {
                 let mut problems = integrity_problems(&report);
                 if let Some(note) = self
@@ -103,6 +116,7 @@ impl AppCore {
                 error: Some(e.to_string()),
             },
         };
+        explain_test_profile(&mut integrity.problems, cfg!(feature = "test-profile"));
         if integrity.needs_attention() {
             tracing::error!(problems = ?integrity.problems, "the security audit trail needs attention");
         }
@@ -215,6 +229,20 @@ mod tests {
             "edits are never explained away"
         );
         assert!(restore_explanation(&clean(), at).is_none());
+    }
+
+    #[test]
+    fn a_test_profile_says_first_that_a_damaged_trail_is_expected() {
+        let mut problems = vec!["The audit trail is damaged at entry 1: x".to_string()];
+        explain_test_profile(&mut problems, false);
+        assert_eq!(problems.len(), 1, "the installed app explains nothing away");
+        explain_test_profile(&mut problems, true);
+        assert_eq!(problems[0], TEST_PROFILE_EXPLANATION);
+        assert_eq!(problems.len(), 2, "the finding itself is still shown");
+
+        let mut none = Vec::new();
+        explain_test_profile(&mut none, true);
+        assert!(none.is_empty(), "an intact trail shows no banner");
     }
 
     #[tokio::test]

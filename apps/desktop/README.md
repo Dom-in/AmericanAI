@@ -48,6 +48,12 @@ build shares nothing: data, logs and browser profile stay in the folder, secrets
 and it looks for no updates, Claude Code, Codex or Discord. It does not start without the
 folder, and a release build with the feature does not compile.
 
+Because no keys are kept between starts, a test profile that is started again shows that
+the audit trail is damaged, and the log says "audit HMAC key was missing from the key
+store; a new key was created". This is expected: the trail from the earlier start was
+signed with a key that is gone. The banner says so first. Keys are never written to the
+folder to avoid it; start from an empty folder for a clean trail.
+
 Data lives in the data folder: `americanai.db` (SQLite) and `logs/americanai.<date>.log`
 (daily, 14 kept), plus `workspaces/<company id>/`, the folder a company's employees
 may read and write with their file tools. API keys are in Windows Credential Manager,
