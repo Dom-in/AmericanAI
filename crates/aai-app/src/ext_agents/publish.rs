@@ -41,6 +41,10 @@ pub(super) async fn after_run(core: &AppCore, f: Finished<'_>) -> Option<String>
     if !f.report.succeeded() || f.report.handover.is_some() || f.repo.account_id.is_none() {
         return None;
     }
+    // It changed nothing itself: what the folder still holds is an earlier run's.
+    if f.report.no_change_allowed {
+        return None;
+    }
     let mut left_out = Vec::new();
     let said = match settle(core, &f, &mut left_out).await {
         Ok(said) => said,
@@ -186,6 +190,13 @@ async fn publish(core: &AppCore, f: &Finished<'_>, proposal: &Proposal) -> CoreR
     if !f.permissions.attended() {
         return Ok(
             "An automation started this work, so the pull request is only prepared; open it from the task."
+                .into(),
+        );
+    }
+    // Some of its changes were refused, so the work may be half done.
+    if f.report.denials.iter().any(|d| d.writes) {
+        return Ok(
+            "Some changes were not allowed, so the pull request is only prepared; look at it and open it from the task."
                 .into(),
         );
     }

@@ -1004,6 +1004,33 @@ async fn the_engines_employees_ask_before_sending_a_secret() {
     assert_eq!(task.status, TaskStatus::Waiting, "{}", w.said(id).await);
 }
 
+/// Where only a part of the changes was allowed, the work may be half done:
+/// it waits for the owner. Where none was, nothing is prepared, whatever an
+/// earlier run left in the folder.
+#[tokio::test]
+async fn work_with_refused_changes_is_never_sent_by_itself() {
+    let w = world(true).await;
+    w.agent_will(json!({
+        "files": {"half.txt": "one\n"}, "denied": ["../other.txt"], "say": "Half of it.",
+    }));
+    let id = w.task("Change two files").await;
+    let pr = w.prepared(id).await;
+    assert_eq!(pr.proposal.state, ProposalState::Ready, "{pr:?}");
+    assert!(w.said(id).await.contains("Some changes were not allowed"));
+    assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
+
+    // A failed run leaves a file; the next one may change nothing at all.
+    w.agent_will(json!({"files": {"left.txt": "x\n"}, "say": "Oops.", "exit": 3}));
+    let id = w.task("Change nothing").await;
+    w.agent_will(json!({"files": {}, "denied": ["../other.txt"], "say": "Done."}));
+    w.core.start_task_work(id).await.unwrap();
+    w.idle().await;
+    let runs = w.core.engine.store().list_for_task(id).await.unwrap();
+    assert_eq!(runs.len(), 2, "{}", w.said(id).await);
+    assert!(w.core.task_pull_requests(id).await.unwrap().is_empty());
+    assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
+}
+
 /// How the app marks a task that an automation made.
 fn by_automation() -> String {
     format!(

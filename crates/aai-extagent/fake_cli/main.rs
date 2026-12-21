@@ -43,7 +43,7 @@ fn main() {
         }
         // Does what a JSON file says, read afresh at every start: `files` to
         // write, `commit` to commit them itself as a private person, `say`,
-        // and the exit code `exit`.
+        // the exit code `exit`, and `denied`: files it was refused to write.
         "script" => {
             let text = std::fs::read_to_string(&args[1]).expect("script file");
             let script: serde_json::Value = serde_json::from_str(&text).expect("script");
@@ -62,10 +62,37 @@ fn main() {
                     assert!(done.success(), "git {rest:?}");
                 }
             }
-            let result = serde_json::json!({
+            let mut result = serde_json::json!({
                 "type": "result", "subtype": "success", "is_error": false,
                 "result": script["say"],
             });
+            if let Some(denied) = script["denied"].as_array() {
+                let refused = denied.iter().filter_map(|p| p.as_str());
+                let wrote = script["files"].as_object().expect("files").keys();
+                let calls: Vec<_> = wrote.map(String::as_str).chain(refused).collect();
+                let id = |path: &str| format!("write-{path}");
+                let tried: Vec<_> = calls
+                    .iter()
+                    .map(|p| {
+                        serde_json::json!({
+                            "type": "tool_use", "id": id(p), "name": "Write",
+                            "input": {"file_path": p, "content": "x"},
+                        })
+                    })
+                    .collect();
+                let said = serde_json::json!({"type": "assistant", "message": {"content": tried}});
+                println!("{said}");
+                result["permission_denials"] = denied
+                    .iter()
+                    .filter_map(|p| p.as_str())
+                    .map(|p| {
+                        serde_json::json!({
+                            "tool_name": "Write", "tool_use_id": id(p),
+                            "tool_input": {"file_path": p},
+                        })
+                    })
+                    .collect();
+            }
             println!("{result}");
             std::process::exit(script["exit"].as_i64().unwrap_or(0) as i32);
         }
