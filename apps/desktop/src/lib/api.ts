@@ -1453,6 +1453,8 @@ export interface EmployeeProfileView {
   chain_of_command: EmployeeSummary[];
   direct_reports: EmployeeSummary[];
   effective_tools: string[];
+  /** When this employee asks the owner: the company's policy, or their own if stricter. */
+  approval_policy: ApprovalPolicy;
   permissions: string[];
   /** Grants with no tool behind them in this build. */
   unbacked_tools: string[];

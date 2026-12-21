@@ -71,7 +71,7 @@ export default {
   "class.leaseMismatchDetail": "Oczekiwano {expected}, znaleziono {found}.",
   "class.pushBlocked": "Wypchnięcie niedozwolone",
   "class.needsApproval": "Wymaga twojego zatwierdzenia",
-  "class.needsApprovalDetail": "Wypchnięcie czeka w sekcji Do zatwierdzenia.",
+  "class.needsApprovalDetail": "Wypchnięcie czeka na ciebie wyżej, w części „Czeka na Twoje zatwierdzenie”.",
   "class.otherBase": "Na innej bazie",
   "class.otherBaseDetail": "Oparta na {base}; pozostaje bez zmian, dopóki jej nie przeniesiesz.",
   "class.beingMoved": "Przenoszona",

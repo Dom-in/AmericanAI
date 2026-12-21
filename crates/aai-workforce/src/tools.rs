@@ -308,14 +308,11 @@ impl RunPreparer for RegistryTools {
             .await
             .map_err(CoreError::from)?;
         let policy = match run.company_id {
-            Some(c) => {
-                self.org
-                    .get_company(c)
-                    .await
-                    .map_err(CoreError::from)?
-                    .policy
-                    .approval_policy
-            }
+            Some(_) => self
+                .org
+                .approval_policy_of(run.employee_id)
+                .await
+                .map_err(CoreError::from)?,
             None => ApprovalPolicy::default(),
         };
         let root = company_workspace(&self.workspaces, run.company_id);

@@ -71,7 +71,7 @@ export default {
   "class.leaseMismatchDetail": "Очікувалося {expected}, знайдено {found}.",
   "class.pushBlocked": "Надсилання заборонено",
   "class.needsApproval": "Потребує вашого схвалення",
-  "class.needsApprovalDetail": "Надсилання чекає в розділі «На схвалення».",
+  "class.needsApprovalDetail": "Надсилання чекає на вас вище, у частині «Чекає на ваше схвалення».",
   "class.otherBase": "На іншій базі",
   "class.otherBaseDetail": "Базується на {base}; залишається без змін, доки ви її не перенесете.",
   "class.beingMoved": "Переноситься",

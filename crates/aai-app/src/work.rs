@@ -1003,7 +1003,7 @@ impl AppCore {
     ) -> CoreResult<ToolContext> {
         let org_tools = self.org.effective_tools(request.employee_id).await?;
         let policy = match request.company_id {
-            Some(c) => self.org.get_company(c).await?.policy.approval_policy,
+            Some(_) => self.org.approval_policy_of(request.employee_id).await?,
             None => Default::default(),
         };
         let workspace = Workspace::new(&request.workspace_root)?;

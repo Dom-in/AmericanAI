@@ -1,4 +1,3 @@
-import { RiskMark } from "@/components/work";
 import { TIER_LABEL, tierFromRating } from "@/features/fallback-blocks/logic";
 import type { EmployeeProfileView } from "@/lib/api";
 import { t as tt } from "@/lib/i18n";
@@ -42,7 +41,7 @@ export function EmployeeAbilitiesPanel({ view }: { view: EmployeeProfileView }) 
           </dd>
           <dt>{tt("org.mayDecide")}</dt>
           <dd>
-            <RiskMark risk={e.profile.decision_authority} /> <span className="muted">{tt("org.andBelow")}</span>
+            {tt(`companies.policy.${view.approval_policy}`)}
           </dd>
           <dt>{tt("org.tools")}</dt>
           <dd className="chip-row">

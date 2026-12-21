@@ -19,8 +19,8 @@ pub use engine::Recruiter;
 pub use skill_match::{SkillMatch, USE_EXISTING_MIN_SCORE, match_skills};
 
 use crate::model::{EmployeeProfile, EmployeeSummary, ModelPolicy, Personality, RoleKind, Skill};
-use aai_core::RiskLevel;
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
+use aai_core::{ApprovalPolicy, RiskLevel};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -61,6 +61,9 @@ pub struct RecruitmentRequest {
     /// Highest risk level the new employee may approve.
     #[serde(default = "lowest_authority")]
     pub decision_authority: RiskLevel,
+    /// When the new employee asks a person, if the job is stricter than the company.
+    #[serde(default)]
+    pub approval_policy: Option<ApprovalPolicy>,
     /// Why the hire is needed. Mandatory when an employee makes the request.
     #[serde(default)]
     pub justification: String,
@@ -92,6 +95,7 @@ impl RecruitmentRequest {
             personality: Personality::default(),
             model_policy: ModelPolicy::default(),
             decision_authority: RiskLevel::Low,
+            approval_policy: None,
             justification: String::new(),
             allow_duplicate: false,
         }
