@@ -22,7 +22,7 @@ mod store;
 mod tree;
 
 pub use pins::{PinnedFile, changed_pins, pin_files};
-pub use project_files::{changed_project_files, is_project_file};
+pub use project_files::{ChangedFile, folder_changes, is_project_file};
 pub use store::RepoActionStore;
 pub use tree::{TreeState, tree_state};
 
@@ -221,7 +221,7 @@ impl RepoAction {
     }
 
     /// [`Self::verify`], and that the app sealed it with `key`.
-    pub fn verify_sealed(&self, key: &[u8]) -> KitResult<()> {
+    pub fn verify_sealed(&self, key: &SealKey) -> KitResult<()> {
         self.verify()?;
         use hmac::Mac;
         let mac = seal_mac(key, self.id, self.repository_id, &self.sha256)?;
@@ -239,12 +239,37 @@ impl RepoAction {
 
 type HmacSha256 = hmac::Hmac<Sha256>;
 
-fn seal_mac(key: &[u8], id: Uuid, repository: RepositoryId, sha256: &str) -> KitResult<HmacSha256> {
+/// The app's key for sealing approved actions, and the generation of the
+/// seals: every approval or removal starts a new generation and re-seals the
+/// actions that are still valid, so a sealed row from before, put back into
+/// the database, no longer verifies. Both live in the OS credential store.
+#[derive(Clone)]
+pub struct SealKey {
+    pub key: Vec<u8>,
+    pub generation: u64,
+}
+
+impl std::fmt::Debug for SealKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SealKey")
+            .field("generation", &self.generation)
+            .finish_non_exhaustive()
+    }
+}
+
+fn seal_mac(
+    key: &SealKey,
+    id: Uuid,
+    repository: RepositoryId,
+    sha256: &str,
+) -> KitResult<HmacSha256> {
     use hmac::{KeyInit, Mac};
-    let mut mac = HmacSha256::new_from_slice(key)
+    let generation = key.generation.to_le_bytes();
+    let mut mac = HmacSha256::new_from_slice(&key.key)
         .map_err(|e| ProjectKitError::Invalid(format!("unusable seal key: {e}")))?;
     for part in [
-        "repo-action-seal/1".as_bytes(),
+        "repo-action-seal/2".as_bytes(),
+        &generation,
         id.as_bytes(),
         repository.to_string().as_bytes(),
         sha256.as_bytes(),
@@ -257,7 +282,7 @@ fn seal_mac(key: &[u8], id: Uuid, repository: RepositoryId, sha256: &str) -> Kit
 
 /// The seal of an approved action: HMAC-SHA256 with the app's key over its
 /// id, repository and hash.
-pub fn seal(key: &[u8], id: Uuid, repository: RepositoryId, sha256: &str) -> KitResult<String> {
+pub fn seal(key: &SealKey, id: Uuid, repository: RepositoryId, sha256: &str) -> KitResult<String> {
     use hmac::Mac;
     Ok(hex(&seal_mac(key, id, repository, sha256)?
         .finalize()

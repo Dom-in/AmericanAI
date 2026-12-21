@@ -5,8 +5,8 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::repo_actions::{
-    ApprovedRepoAction, RepoActionCheck, RepoActionDraft, RepoActionId, RepoActionRun,
-    RepoActionsView,
+    ApprovedRepoAction, RepoActionCheck, RepoActionDraft, RepoActionId, RepoActionPin,
+    RepoActionRun, RepoActionsView, RepoFolderChange,
 };
 use aai_core::id::TaskId;
 use aai_git::RepositoryId;
@@ -61,14 +61,30 @@ pub async fn repo_action_remove(
     Ok(state.core.repo_action_remove(&actor, action_id).await?)
 }
 
-/// Start an approved action; `task_id` runs it in that task's work folder.
+/// Everything that differs in a task's work folder from where it started,
+/// with hashes; shown before an action runs there.
+#[tauri::command]
+pub async fn repo_action_folder_changes(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+    task_id: TaskId,
+) -> ApiResult<Vec<RepoFolderChange>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repo_action_folder_changes(&actor, repository_id, task_id)
+        .await?)
+}
+
+/// Start an approved action; `task_id` runs it in that task's work folder,
+/// `confirmed_files` being the changes there the person was shown.
 #[tauri::command]
 pub async fn repo_action_run(
     state: State<'_, AppState>,
     action_id: RepoActionId,
     sha256: String,
     task_id: Option<TaskId>,
-    confirmed_files: Vec<String>,
+    confirmed_files: Vec<RepoActionPin>,
 ) -> ApiResult<RepoActionRun> {
     let actor = state.owner.current().await?.actor();
     Ok(state

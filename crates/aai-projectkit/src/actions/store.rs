@@ -109,6 +109,32 @@ impl RepoActionStore {
             .collect()
     }
 
+    /// Every action of every repository.
+    pub async fn all(&self) -> KitResult<Vec<RepoAction>> {
+        sqlx::query("SELECT * FROM repo_actions ORDER BY id")
+            .fetch_all(&self.pool)
+            .await?
+            .iter()
+            .map(action)
+            .collect()
+    }
+
+    /// Replace the seal of each `(action, old seal, new seal)`, all or none;
+    /// an action whose seal changed meanwhile keeps it.
+    pub async fn reseal(&self, seals: &[(Uuid, String, String)]) -> KitResult<()> {
+        let mut tx = self.pool.begin().await?;
+        for (id, old, new) in seals {
+            sqlx::query("UPDATE repo_actions SET seal=? WHERE id=? AND seal=?")
+                .bind(new)
+                .bind(id.to_string())
+                .bind(old)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
     pub async fn get(&self, action_id: Uuid) -> KitResult<RepoAction> {
         let row = sqlx::query("SELECT * FROM repo_actions WHERE id=?")
             .bind(action_id.to_string())

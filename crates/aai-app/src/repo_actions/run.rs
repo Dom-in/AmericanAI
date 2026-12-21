@@ -10,12 +10,13 @@ use aai_core::{CoreError, CoreResult};
 use aai_git::GitCli;
 use aai_projectkit::ProjectKitError;
 use aai_projectkit::actions::{
-    ActionRun, RunEnd, RunStatus, TreeState, changed_project_files, tree_state,
+    ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, folder_changes, tree_state,
 };
 use aai_security::{Actor, redact};
 use aai_tools::process::{OutputTap, run_process_tapped};
 use aai_tools::{CancellationToken, ToolError};
 use serde_json::json;
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -113,56 +114,23 @@ impl AppCore {
 
     /// Run an approved action in the repository's own folder, or in the
     /// folder of one of its tasks. `sha256` is the hash on the button that
-    /// was clicked. `confirmed`: the changed project files of the task's
-    /// folder the person was shown and accepted (see
-    /// [`super::RepoWorkFolder::changed_project_files`]). Returns as soon as
-    /// the run is recorded; it goes on in the background.
+    /// was clicked. `confirmed`: in a task's folder, every difference the
+    /// person was shown (see [`AppCore::repo_action_folder_changes`]), each
+    /// with the hash it had then; the folder is hashed again just before the
+    /// start, and the run is refused if anything differs from that list.
+    /// Returns as soon as the run is recorded; it goes on in the background.
     pub async fn repo_action_run(
         &self,
         actor: &Actor,
         action_id: Uuid,
         sha256: &str,
         task: Option<TaskId>,
-        confirmed: &[String],
+        confirmed: &[PinnedFile],
     ) -> CoreResult<ActionRun> {
         let store = self.repo_action_store();
         let action = store.get(action_id).await?;
         let repo = self.git.get_repository(action.repository_id).await?;
-        let mut company = self.repo_company(&repo).await?;
-        let folder = match task {
-            None => clone_of(&repo)?,
-            Some(t) => {
-                let task = self.tasks.get_task(t).await?;
-                if company.is_some_and(|c| c != task.company) {
-                    return Err(CoreError::PermissionDenied(
-                        "the task belongs to another company than the repository".into(),
-                    ));
-                }
-                company = Some(task.company);
-                self.repo_action_worktrees(&repo, task.company)
-                    .await?
-                    .into_iter()
-                    .find(|w| w.task_id == Some(t))
-                    .map(|w| w.path)
-                    .ok_or_else(|| {
-                        CoreError::Invalid(format!(
-                            "\"{}\" has no work folder for this repository yet",
-                            task.title
-                        ))
-                    })?
-            }
-        };
-        let unconfirmed: Vec<String> = match task {
-            None => Vec::new(),
-            Some(_) => {
-                let base = GitCli::new().at(&clone_of(&repo)?).head_commit().await?;
-                changed_project_files(&folder, &base)
-                    .await?
-                    .into_iter()
-                    .filter(|f| !confirmed.contains(f))
-                    .collect()
-            }
-        };
+        let (folder, company) = self.repo_action_folder(&repo, task).await?;
         let by = self
             .repo_action_authorise(
                 actor,
@@ -179,13 +147,6 @@ impl AppCore {
                 }),
             )
             .await?;
-        if !unconfirmed.is_empty() {
-            return Err(CoreError::Conflict(format!(
-                "in this task's folder, {} changed and can change what \"{}\" runs; look at the change and confirm it before running",
-                unconfirmed.join(", "),
-                action.draft.name
-            )));
-        }
         if action.sha256 != sha256 {
             return Err(CoreError::Conflict(
                 "this action was changed since you opened this screen; look at it again".into(),
@@ -202,6 +163,28 @@ impl AppCore {
             )));
         }
         let before = tree_state(&folder).await?;
+        // Last, right before the start: the task's folder is exactly what
+        // the person looked at.
+        if task.is_some() {
+            let upstream = GitCli::new().at(&clone_of(&repo)?).head_commit().await?;
+            let now: BTreeSet<PinnedFile> = folder_changes(&folder, &upstream)
+                .await?
+                .iter()
+                .map(ChangedFile::pin)
+                .collect();
+            let seen: BTreeSet<PinnedFile> = confirmed.iter().cloned().collect();
+            if now != seen {
+                let differ: BTreeSet<&str> = now
+                    .symmetric_difference(&seen)
+                    .map(|p| p.path.as_str())
+                    .collect();
+                return Err(CoreError::Conflict(format!(
+                    "the task's folder is not what you looked at ({} changed); look at it again before running \"{}\"",
+                    differ.into_iter().take(5).collect::<Vec<_>>().join(", "),
+                    action.draft.name
+                )));
+            }
+        }
 
         let run = ActionRun {
             id: Uuid::now_v7(),

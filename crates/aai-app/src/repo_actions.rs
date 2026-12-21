@@ -5,13 +5,16 @@
 //! - **Approving** ([`AppCore::repo_action_approve`]) is for the owner or an
 //!   admin: an action runs as the Windows user of this computer, again and
 //!   again. They see the checked text and its hash; the hash they send back
-//!   must be the one of what is stored. The app seals it (HMAC, key in the
-//!   OS credential store) and checks the seal before every run, so a command
-//!   written straight into the database does not run.
-//! - In a **task's folder**, files that decide what runs without being named
-//!   (`package.json` scripts, `build.rs`, `conftest.py`, ...) may have been
-//!   changed by the employee. A run there needs the owner to confirm each
-//!   changed one (see [`changed_project_files`]).
+//!   must be the one of what is stored. The app seals it (HMAC, key and seal
+//!   generation in the OS credential store) and checks the seal before every
+//!   run, so a command written straight into the database, or an older
+//!   approval put back into it, does not run.
+//! - A run in a **task's folder** executes whatever the employee left there:
+//!   changed source and tests, files like `package.json` scripts, `build.rs`
+//!   or `conftest.py`, and ignored folders like `node_modules`. The person
+//!   is shown every difference from where the task started, each with a
+//!   hash ([`AppCore::repo_action_folder_changes`]), confirms that list, and
+//!   the run is refused if the folder no longer matches it.
 //! - **Running** (see [`run`]) goes through the same guard as an employee's
 //!   `shell.run`: the command policy, the hard-refused list, the
 //!   destructive-command guard, a scrubbed environment, a time limit and the
@@ -32,8 +35,8 @@ use aai_core::{CoreError, CoreResult, RiskLevel};
 use aai_git::worktree::WorktreeStatus;
 use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId};
 use aai_projectkit::actions::{
-    ActionDraft, ActionKind, ActionRun, MAX_ACTIONS, PinnedFile, RepoAction, RepoActionStore,
-    SERVER_LIMIT_SECS, changed_pins, changed_project_files, pin_files, seal,
+    ActionDraft, ActionKind, ActionRun, ChangedFile, MAX_ACTIONS, PinnedFile, RepoAction,
+    RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, folder_changes, pin_files, seal,
 };
 use aai_projectkit::{ProjectKitError, StepKind, StepShell};
 use aai_security::{Action, Actor, Resource, Role};
@@ -49,7 +52,8 @@ use uuid::Uuid;
 
 pub use aai_projectkit::actions::{
     ActionDraft as RepoActionDraft, ActionKind as RepoActionKind, ActionRun as RepoActionRun,
-    RepoAction as ApprovedRepoAction, RunStatus as RepoActionRunStatus,
+    ChangedFile as RepoFolderChange, PinnedFile as RepoActionPin, RepoAction as ApprovedRepoAction,
+    RunStatus as RepoActionRunStatus,
 };
 pub use run::LiveRuns;
 /// Id of an action or of one of its runs.
@@ -57,6 +61,8 @@ pub use uuid::Uuid as RepoActionId;
 
 /// Credential store entry holding the key that seals approved actions.
 pub const SEAL_SECRET_NAME: &str = "repo-actions.seal-key";
+/// Credential store entry holding the generation of the seals.
+pub const SEAL_GENERATION_NAME: &str = "repo-actions.seal-generation";
 /// Random bytes in a new key (stored as hex).
 const SEAL_KEY_BYTES: usize = 32;
 
@@ -95,9 +101,6 @@ pub struct RepoWorkFolder {
     pub branch: String,
     /// The task's acceptance criteria, for using a run as proof.
     pub criteria: Vec<String>,
-    /// Files that decide what runs and that differ here from the
-    /// repository's own folder. The owner confirms them before a run here.
-    pub changed_project_files: Vec<String>,
 }
 
 /// Everything the Actions section shows.
@@ -133,7 +136,26 @@ impl AppCore {
     /// The key that seals approved actions, made at random on first use. It
     /// lives in the credential store, never in the database, and is never
     /// logged.
-    pub(crate) fn repo_action_seal_key(&self) -> CoreResult<Vec<u8>> {
+    pub(crate) fn repo_action_seal_key(&self) -> CoreResult<SealKey> {
+        let generation = match self.secrets.get(SEAL_GENERATION_NAME).map_err(|e| {
+            CoreError::Storage(format!(
+                "the seal generation of repository actions could not be read from the credential store: {e}"
+            ))
+        })? {
+            None => 0,
+            Some(g) => g.trim().parse().map_err(|_| {
+                CoreError::Storage(format!(
+                    "the stored {SEAL_GENERATION_NAME} is unusable; remove it from the credential store and approve the actions again"
+                ))
+            })?,
+        };
+        Ok(SealKey {
+            key: self.repo_action_raw_key()?,
+            generation,
+        })
+    }
+
+    fn repo_action_raw_key(&self) -> CoreResult<Vec<u8>> {
         let read = self.secrets.get(SEAL_SECRET_NAME).map_err(|e| {
             CoreError::Storage(format!(
                 "the key for repository actions could not be read from the credential store: {e}"
@@ -164,6 +186,98 @@ impl AppCore {
                 "the stored key for repository actions is unusable; remove the {SEAL_SECRET_NAME} entry from the credential store and approve the actions again"
             ))),
         }
+    }
+
+    /// Store or remove an action under a new seal generation: `change`
+    /// writes it, sealed with the new key it is given; then every other
+    /// action that is still valid is sealed again, and the new generation is
+    /// saved. An older sealed row put back into the database then no longer
+    /// verifies. Should this stop half-way, actions must be approved again:
+    /// it never makes an invalid one valid.
+    async fn repo_action_new_generation<F, Fut, T>(&self, change: F) -> CoreResult<T>
+    where
+        F: FnOnce(SealKey) -> Fut,
+        Fut: std::future::Future<Output = CoreResult<T>>,
+    {
+        static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+        let _turn = ONE_AT_A_TIME.lock().await;
+        let old = self.repo_action_seal_key()?;
+        let new = SealKey {
+            key: old.key.clone(),
+            generation: old.generation + 1,
+        };
+        let store = self.repo_action_store();
+        // Only rows valid now are carried over; read before the change.
+        let valid: Vec<RepoAction> = store
+            .all()
+            .await?
+            .into_iter()
+            .filter(|a| a.verify_sealed(&old).is_ok())
+            .collect();
+        let out = change(new.clone()).await?;
+        let mut seals = Vec::with_capacity(valid.len());
+        for a in valid {
+            let resealed = seal(&new, a.id, a.repository_id, &a.sha256)?;
+            seals.push((a.id, a.seal, resealed));
+        }
+        store.reseal(&seals).await?;
+        self.secrets
+            .set(SEAL_GENERATION_NAME, &new.generation.to_string())
+            .map_err(|e| {
+                CoreError::Storage(format!(
+                    "the seal generation of repository actions could not be saved in the credential store: {e}"
+                ))
+            })?;
+        Ok(out)
+    }
+
+    /// Where an action runs: the repository's own clone, or the work folder
+    /// of `task` (which must belong to the repository's company).
+    pub(crate) async fn repo_action_folder(
+        &self,
+        repo: &ConnectedRepo,
+        task: Option<TaskId>,
+    ) -> CoreResult<(PathBuf, Option<CompanyId>)> {
+        let company = self.repo_company(repo).await?;
+        let Some(t) = task else {
+            return Ok((clone_of(repo)?, company));
+        };
+        let task = self.tasks.get_task(t).await?;
+        if company.is_some_and(|c| c != task.company) {
+            return Err(CoreError::PermissionDenied(
+                "the task belongs to another company than the repository".into(),
+            ));
+        }
+        let folder = self
+            .repo_action_worktrees(repo, task.company)
+            .await?
+            .into_iter()
+            .find(|w| w.task_id == Some(t))
+            .map(|w| w.path)
+            .ok_or_else(|| {
+                CoreError::Invalid(format!(
+                    "\"{}\" has no work folder for this repository yet",
+                    task.title
+                ))
+            })?;
+        Ok((folder, Some(task.company)))
+    }
+
+    /// Everything that differs in a task's work folder from where the task
+    /// started, each with the hash of what is there now. A run there executes
+    /// all of it; [`Self::repo_action_run`] takes this list back as what the
+    /// person confirmed.
+    pub async fn repo_action_folder_changes(
+        &self,
+        actor: &Actor,
+        id: RepositoryId,
+        task: TaskId,
+    ) -> CoreResult<Vec<ChangedFile>> {
+        let repo = self.git.get_repository(id).await?;
+        let (folder, company) = self.repo_action_folder(&repo, Some(task)).await?;
+        self.repo_action_require_view(actor, company).await?;
+        let upstream = GitCli::new().at(&clone_of(&repo)?).head_commit().await?;
+        Ok(folder_changes(&folder, &upstream).await?)
     }
 
     /// The signed-in person, allowed to approve high-risk work here.
@@ -334,7 +448,6 @@ impl AppCore {
         company: CompanyId,
     ) -> CoreResult<Vec<RepoWorkFolder>> {
         let mut out = Vec::new();
-        let base = GitCli::new().at(&clone_of(repo)?).head_commit().await?;
         for w in self.repo_action_worktrees(repo, company).await? {
             let Some(task_id) = w.task_id else { continue };
             let task = match self.tasks.get_task(task_id).await {
@@ -350,7 +463,6 @@ impl AppCore {
                 task_title: task.title,
                 branch: w.branch,
                 criteria: task.spec.acceptance_criteria,
-                changed_project_files: changed_project_files(&w.path, &base).await?,
             });
         }
         Ok(out)
@@ -488,20 +600,22 @@ impl AppCore {
                 }),
             )
             .await?;
-        let action = RepoAction {
-            id: action_id,
-            repository_id: id,
-            draft: check.draft,
-            pinned_files: check.pinned_files,
-            seal: seal(&self.repo_action_seal_key()?, action_id, id, &check.sha256)?,
-            sha256: check.sha256,
-            approved_by: by,
-            approved_at: aai_core::now(),
-        };
-        store
-            .save(&action, old.as_ref().map(|a| a.sha256.as_str()))
-            .await?;
-        Ok(action)
+        let replaces = old.as_ref().map(|a| a.sha256.clone());
+        self.repo_action_new_generation(|key| async move {
+            let action = RepoAction {
+                id: action_id,
+                repository_id: id,
+                draft: check.draft,
+                pinned_files: check.pinned_files,
+                seal: seal(&key, action_id, id, &check.sha256)?,
+                sha256: check.sha256,
+                approved_by: by,
+                approved_at: aai_core::now(),
+            };
+            store.save(&action, replaces.as_deref()).await?;
+            Ok(action)
+        })
+        .await
     }
 
     /// Remove an action. A run in progress goes on; its record stays.
@@ -522,7 +636,8 @@ impl AppCore {
             }),
         )
         .await?;
-        Ok(store.remove(action_id).await?)
+        self.repo_action_new_generation(|_| async move { Ok(store.remove(action_id).await?) })
+            .await
     }
 }
 
@@ -555,7 +670,7 @@ fn owner_or_admin(actor: &Actor) -> CoreResult<()> {
 }
 
 /// Whether what would run in `root` is what was approved.
-pub(crate) fn approval_problem(root: &Path, action: &RepoAction, key: &[u8]) -> CoreResult<()> {
+pub(crate) fn approval_problem(root: &Path, action: &RepoAction, key: &SealKey) -> CoreResult<()> {
     action.verify_sealed(key)?;
     let changed = changed_pins(
         root,

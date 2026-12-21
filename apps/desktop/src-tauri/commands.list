@@ -397,6 +397,7 @@ repo_actions
 repo_action_check
 repo_action_approve
 repo_action_remove
+repo_action_folder_changes
 repo_action_run
 repo_action_run_get
 repo_action_run_stop

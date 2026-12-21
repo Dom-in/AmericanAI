@@ -4,7 +4,8 @@
 
 use aai_app::AppCore;
 use aai_app::repo_actions::{
-    ApprovedRepoAction, RepoActionDraft, RepoActionKind, RepoActionRun, RepoActionRunStatus,
+    ApprovedRepoAction, RepoActionDraft, RepoActionKind, RepoActionPin, RepoActionRun,
+    RepoActionRunStatus,
 };
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, TaskId};
@@ -79,6 +80,7 @@ async fn world() -> World {
     let clone = dir.path().join("clone");
     std::fs::create_dir_all(clone.join("scripts")).unwrap();
     std::fs::write(clone.join("a.txt"), "a\n").unwrap();
+    std::fs::write(clone.join(".gitignore"), "node_modules/\n").unwrap();
     std::fs::write(clone.join("scripts/note.txt"), "one\n").unwrap();
     git(&clone, &["init", "-q", "-b", "main"]);
     git(&clone, &["add", "."]);
@@ -140,9 +142,31 @@ impl World {
         a: &ApprovedRepoAction,
         task: Option<TaskId>,
     ) -> Result<RepoActionRun, CoreError> {
+        // In a task's folder, the person confirms what they are shown.
+        // (A folder that cannot be shown confirms nothing; the run says why.)
+        let seen = match task {
+            Some(t) => self
+                .core
+                .repo_action_folder_changes(&self.owner, self.repo, t)
+                .await
+                .map(|c| c.iter().map(|c| c.pin()).collect())
+                .unwrap_or_default(),
+            None => Vec::new(),
+        };
         self.core
-            .repo_action_run(&self.owner, a.id, &a.sha256, task, &[])
+            .repo_action_run(&self.owner, a.id, &a.sha256, task, &seen)
             .await
+    }
+
+    /// What a task's folder shows before a run, as the person confirms it.
+    async fn changes(&self, task: TaskId) -> Vec<RepoActionPin> {
+        self.core
+            .repo_action_folder_changes(&self.owner, self.repo, task)
+            .await
+            .unwrap()
+            .iter()
+            .map(|c| c.pin())
+            .collect()
     }
 
     /// A signed-in person with `role` in the company.
@@ -396,43 +420,143 @@ async fn only_the_owner_or_an_admin_approves() {
 }
 
 #[tokio::test]
-async fn changed_project_files_in_a_task_folder_are_confirmed_before_a_run() {
+async fn a_run_in_a_task_folder_needs_the_exact_changes_confirmed() {
     let w = world().await;
     let (task, folder) = w.task_with_folder().await;
     let a = w
         .approve(draft(RepoActionKind::Test, "Version", "git --version"))
         .await;
-    // Nothing changed yet: it runs.
-    w.ended(w.run(&a, Some(task)).await.unwrap().id).await;
+    let run = |seen: Vec<RepoActionPin>| {
+        let core = &w.core;
+        let (owner, id, sha) = (&w.owner, a.id, a.sha256.clone());
+        async move {
+            core.repo_action_run(owner, id, &sha, Some(task), &seen)
+                .await
+        }
+    };
+    // Nothing changed yet: nothing to confirm.
+    assert!(w.changes(task).await.is_empty());
+    w.ended(run(Vec::new()).await.unwrap().id).await;
 
-    // The employee adds test scripts and a conftest.py; plain source is fine.
+    // The employee changes test scripts, a conftest.py, plain source, and
+    // installs packages (ignored by git, and full of programs).
     std::fs::write(folder.join("package.json"), "{\"scripts\":{}}").unwrap();
     std::fs::create_dir_all(folder.join("tests")).unwrap();
     std::fs::write(folder.join("tests/conftest.py"), "").unwrap();
     std::fs::write(folder.join("main.py"), "").unwrap();
-    let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
-    let changed = view.work_folders[0].changed_project_files.clone();
-    assert_eq!(changed, ["package.json", "tests/conftest.py"]);
-
-    let e = w.run(&a, Some(task)).await.unwrap_err();
-    assert!(
-        matches!(&e, CoreError::Conflict(m) if m.contains("package.json")),
-        "{e}"
-    );
-    // Confirming only part of it is not enough.
-    let part = w
+    std::fs::create_dir_all(folder.join("node_modules/.bin")).unwrap();
+    std::fs::write(folder.join("node_modules/.bin/jest"), "one").unwrap();
+    let shown = w
         .core
-        .repo_action_run(&w.owner, a.id, &a.sha256, Some(task), &changed[..1])
-        .await;
-    assert!(matches!(part, Err(CoreError::Conflict(_))), "{part:?}");
-    let run = w
-        .core
-        .repo_action_run(&w.owner, a.id, &a.sha256, Some(task), &changed)
+        .repo_action_folder_changes(&w.owner, w.repo, task)
         .await
         .unwrap();
-    assert_eq!(w.ended(run.id).await.status, RepoActionRunStatus::Passed);
-    // The repository's own folder is not affected.
+    let paths: Vec<&str> = shown.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "node_modules/",
+            "package.json",
+            "tests/conftest.py",
+            "main.py"
+        ]
+    );
+    assert!(shown[..3].iter().all(|c| c.decides_what_runs) && !shown[3].decides_what_runs);
+    let seen = w.changes(task).await;
+
+    let nothing = run(Vec::new()).await;
+    assert!(
+        matches!(&nothing, Err(CoreError::Conflict(_))),
+        "{nothing:?}"
+    );
+    let part = run(seen[..2].to_vec()).await;
+    assert!(matches!(part, Err(CoreError::Conflict(_))), "{part:?}");
+
+    // Changed after the person looked: refused, for a file and for an
+    // ignored folder alike.
+    std::fs::write(
+        folder.join("package.json"),
+        "{\"scripts\":{\"test\":\"x\"}}",
+    )
+    .unwrap();
+    let late = run(seen.clone()).await;
+    assert!(
+        matches!(&late, Err(CoreError::Conflict(m)) if m.contains("package.json")),
+        "{late:?}"
+    );
+    let seen = w.changes(task).await;
+    std::fs::write(folder.join("node_modules/.bin/jest"), "two, longer").unwrap();
+    let late = run(seen.clone()).await;
+    assert!(
+        matches!(&late, Err(CoreError::Conflict(m)) if m.contains("node_modules/")),
+        "{late:?}"
+    );
+
+    // Exactly what is there now: it runs.
+    let r = run(w.changes(task).await).await.unwrap();
+    assert_eq!(w.ended(r.id).await.status, RepoActionRunStatus::Passed);
+    // The repository's own folder needs no list.
     w.ended(w.run(&a, None).await.unwrap().id).await;
+}
+
+#[tokio::test]
+async fn an_older_approval_put_back_into_the_database_does_not_run() {
+    let w = world().await;
+    let first = w
+        .approve(draft(RepoActionKind::Test, "Version", "git --version"))
+        .await;
+    let other = w
+        .approve(draft(RepoActionKind::Test, "Log", "git log -1"))
+        .await;
+    // A new approval re-seals the others: they still run.
+    w.ended(w.run(&other, None).await.unwrap().id).await;
+    let current = w
+        .core
+        .repo_action_check(
+            &w.owner,
+            w.repo,
+            draft(RepoActionKind::Test, "Version", "git status"),
+        )
+        .await
+        .unwrap();
+    let second = w
+        .core
+        .repo_action_approve(
+            &w.owner,
+            w.repo,
+            current.draft,
+            &current.sha256,
+            Some(first.id),
+        )
+        .await
+        .unwrap();
+    w.ended(w.run(&second, None).await.unwrap().id).await;
+
+    // The first text, with the seal it had then, written back.
+    sqlx::query("UPDATE repo_actions SET command=?, sha256=?, seal=? WHERE id=?")
+        .bind(&first.draft.command)
+        .bind(&first.sha256)
+        .bind(&first.seal)
+        .bind(first.id.to_string())
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    let back = w.run(&first, None).await;
+    assert!(matches!(back, Err(CoreError::Conflict(_))), "{back:?}");
+    // A removed action written back, as it was, does not run either.
+    let pool = w.core.db.pool();
+    sqlx::query("CREATE TABLE kept AS SELECT * FROM repo_actions WHERE id=?")
+        .bind(other.id.to_string())
+        .execute(pool)
+        .await
+        .unwrap();
+    w.core.repo_action_remove(&w.owner, other.id).await.unwrap();
+    sqlx::query("INSERT INTO repo_actions SELECT * FROM kept")
+        .execute(pool)
+        .await
+        .unwrap();
+    let back = w.run(&other, None).await;
+    assert!(matches!(back, Err(CoreError::Conflict(_))), "{back:?}");
 }
 
 #[tokio::test]

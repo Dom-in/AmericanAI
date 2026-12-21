@@ -304,6 +304,31 @@ impl Repo {
         parse_porcelain_v2(&out.text())
     }
 
+    /// Paths git ignores that are present in the working tree, a whole
+    /// ignored folder as one entry ending in `/`. Forward slashes.
+    pub async fn ignored(&self) -> GitResult<Vec<String>> {
+        let out = self
+            .cli
+            .run(
+                self.cmd([
+                    "ls-files",
+                    "--others",
+                    "--ignored",
+                    "--exclude-standard",
+                    "--directory",
+                    "-z",
+                ])
+                .env("GIT_OPTIONAL_LOCKS", "0"),
+            )
+            .await?;
+        Ok(out
+            .text()
+            .split('\0')
+            .filter(|p| !p.is_empty())
+            .map(str::to_string)
+            .collect())
+    }
+
     /// Current branch name, or `None` when HEAD is detached.
     pub async fn current_branch(&self) -> GitResult<Option<String>> {
         let out = self
