@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vendor-accounts"
+description = "Enables the vendor_accounts command without any pre-configured scope."
+commands.allow = ["vendor_accounts"]
+
+[[permission]]
+identifier = "deny-vendor-accounts"
+description = "Denies the vendor_accounts command without any pre-configured scope."
+commands.deny = ["vendor_accounts"]

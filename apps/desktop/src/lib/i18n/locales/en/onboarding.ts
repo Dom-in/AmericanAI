@@ -48,6 +48,7 @@ export default {
   "ai.couldNotAdd": "Could not add {name}",
   "ai.mockOnly": "Only \"{name}\" is connected. You can walk through the next steps with it, but it sends back prepared replies, not AI answers, so the first task will not produce real work. For that, connect a model on this computer or an account with an API key.",
   "ai.ready": "{models} ready: {kinds}. You can add more at any time in AI Accounts.",
+  "ai.signedInApp": "{apps} is signed in, and your employees can work through it. You can add more at any time in AI Accounts.",
   "ai.nLocal": {"one": "{count} local", "other": "{count} local"},
   "ai.nCloud": {"one": "{count} cloud", "other": "{count} cloud"},
   "ai.noModels": "An account is connected, but it lists no usable model yet. Open {accounts} and press Test on it to list its models and see what went wrong.",

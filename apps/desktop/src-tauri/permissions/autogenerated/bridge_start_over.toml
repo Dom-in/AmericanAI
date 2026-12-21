@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-start-over"
+description = "Enables the bridge_start_over command without any pre-configured scope."
+commands.allow = ["bridge_start_over"]
+
+[[permission]]
+identifier = "deny-bridge-start-over"
+description = "Denies the bridge_start_over command without any pre-configured scope."
+commands.deny = ["bridge_start_over"]

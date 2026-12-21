@@ -12,6 +12,7 @@ const prefs: NotifyPrefs = {
   focus: "off",
   digest_every_mins: 30,
   remind_after_hours: 4,
+  sound: true,
 };
 
 /** A local wall-clock time on some day; only hours and minutes matter. */

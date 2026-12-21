@@ -104,4 +104,5 @@ export default {
   startNoneHost: "Wird beim Anlegen des ersten Arbeitsordners vom Host des Repositorys gelesen.",
   startSubject: "Commit-Nachricht: „{subject}“",
   startNoHost: "Dieses Repository hat in der App kein Host-Konto, daher wurde sein erster Startpunkt von diesem Computer übernommen, so wie er damals war. Prüfe, ob der Commit oben der erwartete ist.",
+  folderNotUsable: "Im Ordner dieser Aufgabe können Aktionen jetzt nicht laufen.",
 };

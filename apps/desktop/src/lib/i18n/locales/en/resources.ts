@@ -95,6 +95,8 @@ export default {
   "access.open_endpoint.note": "An address used without a key. Whether it costs anything is up to whoever runs it.",
   "access.local_server.label": "On this computer",
   "access.local_server.note": "Runs on this computer. No charge per message is recorded.",
+  "access.paired_computer.label": "On another PC of yours",
+  "access.paired_computer.note": "Runs on your own hardware. No charge per message is recorded.",
   "access.demo.label": "Practice mode (no AI)",
   "access.demo.note": "Built in for trying the app. It answers with ready-made text and never contacts anyone.",
   "limitSource.configured_monthly_budget": "Monthly budget you set",

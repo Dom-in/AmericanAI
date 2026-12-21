@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+# The shared detector for text that tries to give orders.
+aai-security.workspace = true
 sqlx.workspace = true
 # "net" is needed for tokio::net::lookup_host (the system resolver behind the SSRF check).
 tokio = { workspace = true, features = ["net"] }

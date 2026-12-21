@@ -9,12 +9,14 @@ let time = 0;
 let words: ReturnType<typeof vi.fn<(text: string, how: { send: boolean }) => void>>;
 let backend: { [K in keyof TalkBackend]: ReturnType<typeof vi.fn<TalkBackend[K]>> };
 let talk: Talk;
+let hideSign: () => void;
 
 beforeEach(() => {
   time = 1000;
   words = vi.fn();
   backend = { start: vi.fn(async () => ({ outcome: "done", value: 7 })), finish: vi.fn(async () => said("Dzień dobry.")), cancel: vi.fn(async () => undefined) };
   talk = new Talk(backend, words, () => time);
+  hideSign = talk.showSign();
 });
 
 describe("holding", () => {
@@ -152,4 +154,41 @@ it("small helpers", () => {
   expect(joinWords("Hej \n", "Tak.")).toBe("Hej Tak.");
   expect([percent(0, 0), percent(1, 3), percent(5, 4)]).toEqual([0, 33, 100]);
   expect([clock(7999), clock(125_000)]).toEqual(["0:07", "2:05"]);
+});
+
+describe("the line that says the microphone is on", () => {
+  it("closes the microphone when it goes, such as when the conversation cannot be shown", async () => {
+    talk.press();
+    await settle();
+    expect(talk.get().phase).toBe("listening");
+    hideSign();
+    expect(backend.cancel).toHaveBeenCalledExactlyOnceWith(7);
+    expect(talk.get().phase).toBe("idle");
+    expect(words).not.toHaveBeenCalled();
+  });
+
+  it("closes a microphone that was still opening", async () => {
+    talk.press();
+    hideSign();
+    await settle();
+    expect(backend.cancel).toHaveBeenCalledExactlyOnceWith(7);
+  });
+
+  it("is needed to open the microphone at all", () => {
+    hideSign();
+    talk.press();
+    talk.toggle();
+    expect(backend.start).not.toHaveBeenCalled();
+    expect(talk.get().phase).toBe("idle");
+  });
+
+  it("keeps words that are already being written down", async () => {
+    talk.press();
+    await settle();
+    time += 2000;
+    talk.release();
+    hideSign();
+    await settle();
+    expect(words).toHaveBeenCalledOnce();
+  });
 });

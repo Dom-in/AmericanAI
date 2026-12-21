@@ -29,6 +29,12 @@ describe("errorText", () => {
     expect(errorText({ kind: "no_route", class: "account_unavailable", message: "x", retry_after_secs: null }, t)).toMatch(/^Jedes Konto mit diesem Modell/);
   });
 
+  it("says that Git is being updated, also when the step that failed is named first", async () => {
+    await setLocale("pl");
+    for (const m of ["conflict: Git is being updated; try again when that has finished", "conflict: clone: Git is being updated; try again when that has finished"])
+      expect(errorText(new AppError({ code: "conflict", message: m, provider_kind: null, retry_after_secs: null }), t)).toBe("Trwa aktualizacja Git. Spróbuj ponownie, gdy się skończy.");
+  });
+
   it("says in words why only the owner may use their own agent app", async () => {
     const e = new AppError({ code: "permission_denied", message: "permission denied: only the owner can do this: the agent app works on the owner's own account and plan, so ask the owner", provider_kind: null, retry_after_secs: null });
     expect(errorCode(e)).toBe("ext_agent.owners_own");

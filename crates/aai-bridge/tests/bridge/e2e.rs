@@ -49,6 +49,7 @@ async fn two_installations_pair_and_cooperate_over_noise_tcp() {
         .config(HubConfig {
             heartbeat_interval: Duration::from_millis(100),
             heartbeat_timeout: Duration::from_secs(5),
+            confirm_pairing: false,
             ..HubConfig::default()
         })
         .build()
@@ -85,6 +86,7 @@ async fn two_installations_pair_and_cooperate_over_noise_tcp() {
             tick_interval: Duration::from_millis(25),
             backoff_base: Duration::from_millis(20),
             backoff_max: Duration::from_millis(200),
+            confirm_pairing: false,
             ..NodeConfig::default()
         })
         .executor(executor.clone())
@@ -287,6 +289,7 @@ async fn two_installations_pair_and_cooperate_over_noise_tcp() {
         .config(NodeConfig {
             backoff_base: Duration::from_millis(10),
             backoff_max: Duration::from_millis(50),
+            confirm_pairing: false,
             ..NodeConfig::default()
         })
         .build()
@@ -353,6 +356,7 @@ async fn a_node_keeps_retrying_an_unreachable_hub_until_told_to_stop() {
         .config(NodeConfig {
             backoff_base: Duration::from_millis(5),
             backoff_max: Duration::from_millis(20),
+            confirm_pairing: false,
             ..NodeConfig::default()
         })
         .build()

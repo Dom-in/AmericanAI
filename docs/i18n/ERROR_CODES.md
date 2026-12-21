@@ -148,6 +148,9 @@ show their scrubbed English text until each gets its own key.
 | `update.check_first` | Check for updates first. | – | `:304` |
 | `update.download_first` | Download the update first. | – | `:370` |
 | `update.download_superseded` | Another update check ran during the download. Download again. | – | `:328` |
+| `update.recheck_failed` | The update server could not be asked whether this version is still offered. Nothing was installed. | – | `confirm_offered` |
+| `update.withdrawn` | This version is no longer offered. Nothing was installed. | – | `refusal` |
+| `update.replaced` | Another package is offered now. Nothing was installed. Download it again. | – | `refusal` |
 | `update.dev_build` | This is a development build. Updates can be checked but not installed. | – | `:360` |
 | `update.signature_mismatch` | The downloaded update no longer matches its signature and was discarded. | – | `:378` |
 | `update.installer_failed` | The installer could not be started. | – | `:386` |
