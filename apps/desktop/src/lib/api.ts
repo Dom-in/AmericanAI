@@ -1239,6 +1239,14 @@ export interface ToolExecution {
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "executed";
 
+/** Why a call is held by the check for secrets in what employees send out. Never the secret. */
+export interface OutgoingHold {
+  /** e.g. `github_token`, `stored_credential`. */
+  kinds: string[];
+  /** Where it was going; null when that is not known. */
+  destination: string | null;
+}
+
 export interface ApprovalRequest {
   id: ApprovalId;
   tool: string;
@@ -1261,6 +1269,8 @@ export interface ApprovalRequest {
   created_at: IsoDateTime;
   decided_at: IsoDateTime | null;
   executed_at: IsoDateTime | null;
+  /** Set when the call would send out a secret; `arguments` then lack it. */
+  outgoing?: OutgoingHold | null;
 }
 
 export interface ToolResult {

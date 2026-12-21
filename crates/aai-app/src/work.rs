@@ -974,6 +974,7 @@ impl AppCore {
             Err(e) => {
                 // Approved but not runnable (employee gone, workspace missing): say so.
                 let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
+                self.tools.approvals().discard_hidden(&request).await;
                 self.publish_decision(&request, "approved", decided_by, Some(&e.to_string()));
                 return Err(CoreError::Conflict(format!(
                     "the request was approved but could not be run: {e}"
@@ -989,6 +990,7 @@ impl AppCore {
         );
         if request.status != ApprovalStatus::Executed {
             // Refused before the call was claimed: nothing ran, and the run keeps waiting.
+            self.tools.approvals().discard_hidden(&request).await;
             let why = format!(
                 "the approved call was not run: {}",
                 result.render_for_model()

@@ -1,9 +1,10 @@
 //! The trait every tool implements.
 
 use crate::context::ToolContext;
-use crate::descriptor::{ExecEnvironment, ToolDescriptor};
+use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor};
 use crate::error::ToolError;
 use crate::netscope::NetTargets;
+use crate::outgoing::Outgoing;
 use crate::output::ToolOutput;
 use aai_core::RiskLevel;
 use async_trait::async_trait;
@@ -79,6 +80,44 @@ pub trait Tool: Send + Sync + 'static {
         } else {
             NetTargets::None
         }
+    }
+
+    /// Whether a call can carry data off this computer, and is therefore
+    /// checked for secrets first ([`crate::outgoing`]). The default says so
+    /// for everything that uses the network and for programs with effects
+    /// outside the workspace.
+    fn sends_out(&self, _args: &serde_json::Value) -> bool {
+        let d = self.descriptor();
+        match d.environment {
+            ExecEnvironment::Network => true,
+            ExecEnvironment::Process => d.effect == Effect::External,
+            _ => false,
+        }
+    }
+
+    /// Where this call sends its arguments, and what it sends besides them.
+    /// The arguments themselves are always checked. May read, must change
+    /// nothing. An error refuses the call: what cannot be checked does not
+    /// leave.
+    async fn outgoing(
+        &self,
+        ctx: &ToolContext,
+        args: &serde_json::Value,
+    ) -> Result<Outgoing, ToolError> {
+        // A tool that cannot say where it goes is named instead.
+        let targets = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.network_targets(ctx, args)
+        }));
+        let host = match targets {
+            Ok(NetTargets::Urls(urls)) => {
+                urls.iter().find_map(|u| u.host_str().map(str::to_string))
+            }
+            _ => None,
+        };
+        Ok(Outgoing {
+            destination: host.or_else(|| Some(self.descriptor().name.clone())),
+            ..Outgoing::default()
+        })
     }
 
     /// Whether this call is destructive (deletes a folder tree or many files,

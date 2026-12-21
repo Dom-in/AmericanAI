@@ -81,6 +81,7 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -439,6 +440,7 @@ name = "aai-git"
 version = "0.1.2"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "axum",

@@ -24,6 +24,19 @@ impl ToolRegistry {
         request: &ApprovalRequest,
         texts: &BTreeMap<String, String>,
     ) -> Result<EditedCall, Box<ToolResult>> {
+        if request.outgoing.is_some() {
+            // Its text is stored without the secret: nothing whole to edit.
+            let mut attempt = Attempt::new(ctx, &request.tool, &request.arguments);
+            attempt.approval_id = Some(request.id);
+            let error = ToolError::InvalidArguments(
+                "a request held because of a secret cannot be edited; send it once as it is, or deny it"
+                    .into(),
+            );
+            return Err(Box::new(
+                self.refuse(attempt, AuditDecision::DeniedPolicy, error)
+                    .await,
+            ));
+        }
         let applied = match self.get(&request.tool) {
             Some(tool) => apply_draft(tool.as_ref(), &request.arguments, texts)
                 .map_err(|e| (AuditDecision::InvalidArguments, e)),
@@ -67,6 +80,12 @@ impl ToolRegistry {
             grant_gate::hard_refused(ctx, &vetted, risk, &args)
         };
         if let Some(error) = refused {
+            return Err(Box::new(
+                self.refuse(attempt, AuditDecision::DeniedPolicy, error)
+                    .await,
+            ));
+        }
+        if let Err(error) = self.recheck_outgoing(ctx, &vetted, &args, None).await {
             return Err(Box::new(
                 self.refuse(attempt, AuditDecision::DeniedPolicy, error)
                     .await,
