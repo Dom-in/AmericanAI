@@ -869,7 +869,8 @@ impl Tool for GitCommit {
         let w = self.s.require_worktree(&run, &repo).await?;
         let paths = checked_paths(&args, "paths")?;
         let git = self.s.repo_at(&w);
-        let links = if opt_bool(&args, "all", false) {
+        let all = opt_bool(&args, "all", false);
+        let links = if all {
             git.add_all_inside().await
         } else {
             git.add_inside(&paths).await
@@ -896,6 +897,11 @@ impl Tool for GitCommit {
                         "{}\nThe staged changes are still staged. Fix the findings (git_diff target=staged shows them) and commit again.",
                         base.to_string().trim_start_matches("denied by policy: ")
                     ))
+                }
+                aai_git::GitError::Invalid(m)
+                    if !all && paths.is_empty() && m.contains("nothing staged") =>
+                {
+                    ToolError::InvalidArguments(format!("{m}; pass all: true or paths{left_out}"))
                 }
                 other if !left_out.is_empty() => {
                     ToolError::Execution(format!("{}{left_out}", git_error(other)))
