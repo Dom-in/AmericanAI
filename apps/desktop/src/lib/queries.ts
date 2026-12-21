@@ -201,6 +201,7 @@ export const useAutomations = () => useQuery({ queryKey: queryKeys.automationLis
 export const useAutomationTemplates = () => useQuery({ queryKey: queryKeys.automationTemplates, queryFn: automationsApi.templates });
 export const useAutomationRuns = (workflowId: string | null) => useQuery({ queryKey: queryKeys.automationRuns(workflowId), queryFn: () => automationsApi.runs(workflowId, 50) });
 export const useAutomationRun = (runId: string | null) => useQuery({ queryKey: queryKeys.automationRun(runId ?? ""), queryFn: () => automationsApi.run(runId as string), enabled: !!runId });
+export const useAutomationHealth = () => useQuery({ queryKey: queryKeys.automationHealth, queryFn: () => automationsApi.healthSummary(null) });
 export const useAutomationApprovals = () => useQuery({ queryKey: queryKeys.automationApprovals, queryFn: automationsApi.approvals });
 export const useEmployeeLessons = (id: string) => useQuery({ queryKey: queryKeys.employeeLessons(id), queryFn: () => learningApi.lessons(id) });
 export const useEmployeeMemory = (id: string) => useQuery({ queryKey: queryKeys.employeeMemory(id), queryFn: () => learningApi.memory(id) });

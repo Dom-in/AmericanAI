@@ -123,6 +123,23 @@ export interface WorkflowStats {
   last_status: RunStatus | null;
 }
 
+/** One automation's health, worked out from its stored runs (`aai_automation::AutomationHealth`; fields this app reads). */
+export interface AutomationHealth {
+  workflow_id: WorkflowId;
+  status: "new" | "healthy" | "failing" | "needs_attention" | "paused";
+  /** Failed runs in a row; a success resets it, cancelled runs leave it alone. */
+  failure_streak: number;
+  last_success_at: IsoDateTime | null;
+  last_failure_at: IsoDateTime | null;
+  /** The newest failure's error as it was stored. */
+  last_error: string | null;
+}
+
+/** `aai_automation::HealthSummary` (fields this app reads). */
+export interface AutomationHealthSummary {
+  automations: AutomationHealth[];
+}
+
 export interface UnavailableStep {
   step: string;
   action: string;
@@ -249,4 +266,6 @@ export const automationsApi = {
   setRunOptions: (id: WorkflowId, options: RunOptions) => call<RunOptions>("automation_run_options_set", { id, options }),
   /** "Ask me when one run would exceed $X"; `null` removes it. */
   setCostLimit: (id: WorkflowId, limitUsd: number | null) => call<number | null>("automation_cost_limit_set", { id, limitUsd }),
+  /** Last success, last failure and failure streak of every automation in scope. */
+  healthSummary: (companyId: CompanyId | null) => call<AutomationHealthSummary>("automation_health_summary", { companyId }),
 } as const;
