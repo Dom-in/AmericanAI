@@ -24,6 +24,7 @@ export default {
   "stop.body": "Tout le travail des employés est arrêté.",
   "stop.resumed": "Le travail a repris après l’arrêt d’urgence",
   "stop.released": "Arrêt d’urgence désactivé",
+  "stop.requestEnded": "L’arrêt d’urgence a été activé, la réponse de l’IA a donc été interrompue. Vous pourrez réessayer après l’avoir désactivé.",
   "notify.taskDone": "Tâche terminée",
   "notify.taskFailed": "Tâche échouée",
   "notify.taskBlocked": "Tâche bloquée",

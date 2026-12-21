@@ -50,7 +50,8 @@ pub use request::{
     Capability, Complexity, ModelPreferences, ModelRef, Objective, Requirements, RoutingRequest,
 };
 pub use router::{
-    Attempt, AttemptOutcome, RoutedResponse, RoutedStream, Router, RouterConfig, RoutingExplanation,
+    Attempt, AttemptOutcome, RoutedResponse, RoutedStream, Router, RouterConfig,
+    RoutingExplanation, StopSignal,
 };
 pub use scoring::{ScoreBreakdown, ScoringWeights};
 pub use selection::{

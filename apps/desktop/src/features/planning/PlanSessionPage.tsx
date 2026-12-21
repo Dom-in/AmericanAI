@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Field, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { planningApi, type PlanningSession, type Producer, type Revision } from "@/lib/api-planning";
+import { backendLine } from "@/lib/backendText";
 import { queryKeys } from "@/lib/events";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { SESSION_STATUS, collectAnswers, latestRevision, sessionActions } from "@/lib/planning";
@@ -63,7 +64,7 @@ function SessionBody({ session }: { session: PlanningSession }) {
             <span className="muted">{t("planning.objectivePrefix")} </span>
             {session.objective}
           </p>
-          {session.status === "failed" && session.failure_reason && <p className="note note-warn selectable">{session.failure_reason}</p>}
+          {session.status === "failed" && session.failure_reason && <p className="note note-warn selectable">{backendLine(session.failure_reason)}</p>}
           {session.approval && (
             <p className="muted">
               {t(`planning.${session.approval.decision === "approved" ? "approvedAt" : "rejectedAt"}${session.approval.reason ? "Reason" : ""}`, {
@@ -108,7 +109,7 @@ function SessionActions({ session, revision, working }: { session: PlanningSessi
       return planningApi.revise(session.id, feedback.trim() || null, typed);
     },
     onSuccess: (s) => {
-      if (s.status === "failed") toast("error", t("planning.redraftFailed"), s.failure_reason ?? undefined);
+      if (s.status === "failed") toast("error", t("planning.redraftFailed"), backendLine(s.failure_reason) || undefined);
       else toast("success", t("planning.newDraftReady"), t("planning.revisionN", { number: s.revisions.length }));
     },
     onSettled: refresh,

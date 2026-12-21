@@ -62,6 +62,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+/// Gives a future that is ready when everything has to stop.
+pub type StopSignal = Arc<dyn Fn() -> futures::future::BoxFuture<'static, ()> + Send + Sync>;
+
 /// The Intelligent Model Router. Cheap to clone.
 #[derive(Clone)]
 pub struct Router {
@@ -77,6 +80,7 @@ pub struct Router {
     config: Arc<RouterConfig>,
     clock: Arc<dyn Clock>,
     sleeper: Arc<dyn Sleeper>,
+    stop: Option<StopSignal>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -127,6 +131,7 @@ impl Router {
             config: Arc::new(RouterConfig::default()),
             clock: Arc::new(SystemClock),
             sleeper: Arc::new(TokioSleeper),
+            stop: None,
         }
     }
 
@@ -138,6 +143,13 @@ impl Router {
     /// Replace the time source (tests).
     pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
         self.clock = clock;
+        self
+    }
+
+    /// Let `stop` end [`Self::chat`]: it is called when a request starts, and
+    /// the request is dropped, retries included, once its future is ready.
+    pub fn with_stop(mut self, stop: StopSignal) -> Self {
+        self.stop = Some(stop);
         self
     }
 
@@ -304,7 +316,14 @@ impl Router {
     /// Route and send a chat request, falling back across candidates as
     /// described in the module docs.
     pub async fn chat(&self, request: &RoutingRequest) -> Result<RoutedResponse, RouterError> {
-        let routed = self.execute(request, Mode::Unary).await?;
+        let routed = match &self.stop {
+            None => self.execute(request, Mode::Unary).await?,
+            Some(stop) => tokio::select! {
+                biased;
+                () = stop() => return Err(RouterError::Stopped),
+                routed = self.execute(request, Mode::Unary) => routed?,
+            },
+        };
         let Routed {
             sent,
             candidate,

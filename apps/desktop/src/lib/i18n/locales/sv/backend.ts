@@ -24,6 +24,7 @@ export default {
   "stop.body": "Allt arbete av medarbetare har stoppats.",
   "stop.resumed": "Arbetet återupptogs efter nödstoppet",
   "stop.released": "Nödstoppet stängdes av",
+  "stop.requestEnded": "Nödstoppet slogs på, så AI:ns svar avbröts. Du kan försöka igen när du har stängt av det.",
   "notify.taskDone": "Uppgiften klar",
   "notify.taskFailed": "Uppgiften misslyckades",
   "notify.taskBlocked": "Uppgiften blockerad",

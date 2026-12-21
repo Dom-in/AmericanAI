@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router";
 import { CompanyGate, CompanyPicker } from "@/components/work";
 import { Button, ErrorState, Field, Page, Panel, Section, Skeleton, Status } from "@/components/ui";
 import { planningApi } from "@/lib/api-planning";
+import { backendLine } from "@/lib/backendText";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { SESSION_STATUS, latestRevision, sortSessions } from "@/lib/planning";
@@ -91,7 +92,7 @@ function ObjectiveForm({ companyId }: { companyId: string }) {
     mutationKey: PLAN_START_KEY,
     mutationFn: (text: string) => planningApi.start(companyId, text),
     onSuccess: (session) => {
-      if (session.status === "failed") toast("error", t("planning.startFailedToast"), session.failure_reason ?? t("planning.seeSession"));
+      if (session.status === "failed") toast("error", t("planning.startFailedToast"), backendLine(session.failure_reason) || t("planning.seeSession"));
       else toast("success", t("planning.draftReady"), t("planning.draftReadyBody"));
     },
     // Errors (no CEO, emergency stop, refused) show inline; a failed session above is a normal outcome.

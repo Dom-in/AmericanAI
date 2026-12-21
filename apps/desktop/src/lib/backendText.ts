@@ -64,6 +64,8 @@ const RULES: Rule[] = [
   [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
   // aai-app emergency_stop.rs: the resume event's own line
   [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
+  // aai-router error.rs: a request outside a run (a plan, the assistant) cut off by the stop
+  [/^(?:permission denied: )?everything was stopped, so the request to the model was ended$/, () => ({ key: "stop.requestEnded", detail: false })],
   // aai-comms notification/mapping.rs: titles, "<title>" or "<title>: <name>"
   ...(
     [

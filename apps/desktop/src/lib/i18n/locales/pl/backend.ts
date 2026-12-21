@@ -24,6 +24,7 @@ export default {
   "stop.body": "Cała praca pracowników została zatrzymana.",
   "stop.resumed": "Praca wznowiona po zatrzymaniu awaryjnym",
   "stop.released": "Wyłączono zatrzymanie awaryjne",
+  "stop.requestEnded": "Włączono zatrzymanie awaryjne, więc odpowiedź AI została przerwana. Możesz spróbować ponownie po jego wyłączeniu.",
   "notify.taskDone": "Zadanie ukończone",
   "notify.taskFailed": "Zadanie nieudane",
   "notify.taskBlocked": "Zadanie zablokowane",
