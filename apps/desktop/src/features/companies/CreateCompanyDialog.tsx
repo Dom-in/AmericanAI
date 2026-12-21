@@ -8,6 +8,7 @@ import { useCompanyTemplate, useCompanyTemplates } from "@/lib/queries";
 import { useRoving } from "@/lib/roving";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 import { TemplateIcon } from "./TemplateIcon";
 import { TemplateRoster } from "./TemplateRoster";
 
@@ -86,12 +87,12 @@ export function CreateCompanyDialog({ onClose, onCreated }: { onClose: () => voi
                 <button key={t.id} {...templateItem(i)} type="button" role="radio" aria-checked={t.id === chosenId} className={cx("template-option", t.id === chosenId && "is-selected")} onClick={() => setTemplateId(t.id)}>
                   <span className="template-option-name">
                     <TemplateIcon icon={t.icon} />
-                    <strong>{t.name}</strong>
+                    <strong>{templateText(t.name)}</strong>
                   </span>
                   <small>
                     {tt("org.nEmployees", { count: t.headcount })} · {tt("companies.nDepartments", { count: t.departments.length })}
                   </small>
-                  <span className="muted">{t.description}</span>
+                  <span className="muted">{templateText(t.description)}</span>
                 </button>
               ))}
             </div>
