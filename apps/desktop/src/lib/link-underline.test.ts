@@ -41,7 +41,9 @@ describe("link underlines", () => {
   });
 
   it("still underlines every link on hover and on keyboard focus", () => {
-    expect(base).toMatch(/a:hover\s*\{\s*text-decoration:\s*underline/);
+    expect(base).toMatch(/a:where\(:hover\)\s*\{\s*text-decoration:\s*underline/);
+    // A plain `a:hover` would beat every single class that says "no underline" (tabs, cards, rail).
+    expect(base).not.toMatch(/(^|\s)a:hover/);
     expect(base).toMatch(/a:focus-visible,\s*\.link-btn:focus-visible\s*\{\s*text-decoration:\s*underline/);
   });
 

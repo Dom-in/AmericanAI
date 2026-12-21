@@ -528,9 +528,12 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--s6);
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s6);
 }
+/* A long row of buttons moves below the title instead of squeezing it or leaving the window. */
 .page-head-text {
+  flex: 1 1 300px;
   min-width: 0;
 }
 .page-desc {
@@ -541,8 +544,9 @@
 .page-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--s2);
-  flex: none;
+  min-width: 0;
 }
 
 /* A card in a thread or on a page: a header band over a rounded, sunken body.
