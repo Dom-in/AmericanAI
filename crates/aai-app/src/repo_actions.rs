@@ -33,14 +33,14 @@ use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, RiskLevel};
 use aai_git::worktree::WorktreeStatus;
-use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId};
+use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId, StartPoint, WorktreeManager};
 use aai_projectkit::actions::{
     ActionDraft, ActionKind, ActionRun, ChangedFile, MAX_ACTIONS, PinnedFile, RepoAction,
     RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, commit_of, folder_changes,
     pin_files, seal,
 };
 use aai_projectkit::{ProjectKitError, StepKind, StepShell};
-use aai_security::{Action, Actor, Resource, Role};
+use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource, Role};
 use aai_tools::builtin::shell::ShellRun;
 use aai_tools::{
     GrantAction, GrantCall, ShellPolicy, Tool, ToolContext, ToolError, Workspace, perm,
@@ -118,6 +118,12 @@ pub struct RepoActionsView {
     /// False until the repository is cloned; nothing can be approved or run.
     pub has_clone: bool,
     pub max_actions: usize,
+    /// Where new work folders start, as the app last read it; `None` until
+    /// the first one is made.
+    pub start_point: Option<StartPoint>,
+    /// The local default branch no longer matches a start point read from
+    /// it: new work folders are refused until it is read again.
+    pub branch_moved: bool,
 }
 
 /// The guard's answer about one command in one folder.
@@ -298,6 +304,90 @@ impl AppCore {
         Ok(folder_changes(&clone_of(&repo)?, &folder, &base).await?)
     }
 
+    /// Read again, for the owner or an admin, the commit new work folders
+    /// of `id` start from: asked of the remote at the address the app keeps
+    /// for the repository (its provider) and fetched into a ref of the app's
+    /// own; for a repository with no such address (no account), the local
+    /// default branch as it is now. Work folders share the clone's branches and can move them,
+    /// so a folder is refused while the branch differs from the record; this
+    /// is how the record is renewed. Audited.
+    pub async fn repo_refresh_start_point(
+        &self,
+        actor: &Actor,
+        id: RepositoryId,
+    ) -> CoreResult<StartPoint> {
+        owner_or_admin(actor)?;
+        if self
+            .emergency_stop_flag()
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(CoreError::PermissionDenied(
+                "the emergency stop is on; nothing is fetched".into(),
+            ));
+        }
+        let repo = self.git.get_repository(id).await?;
+        let company = self.repo_company(&repo).await?;
+        let clone = clone_of(&repo)?;
+        let approval = Uuid::new_v4();
+        self.repo_action_authorise(
+            actor,
+            company,
+            approval,
+            json!({ "repo_action": "start_point", "repository": id.to_string() }),
+        )
+        .await?;
+        // The address comes from the app's own record of the repository (its
+        // provider), never from the clone's git settings.
+        let url = match repo.account_id {
+            Some(_) => Some(
+                self.git
+                    .provider(&repo)
+                    .await?
+                    .get_repository(&repo.repo_ref())
+                    .await?
+                    .clone_url,
+            ),
+            None => None,
+        };
+        let auth = match url {
+            Some(_) => self.git.git_auth(&repo).await?,
+            None => None,
+        };
+        let point = self
+            .repo_start_points()
+            .refresh_start_point(
+                &clone,
+                id,
+                &repo.default_branch,
+                url.as_deref().map(|u| (u, auth.as_ref())),
+            )
+            .await?;
+        let resource = Resource::Approval {
+            company,
+            id: Some(approval.to_string()),
+        };
+        let entry = AuditEntry::new(actor, Action::ApproveHigh, &resource, AuditOutcome::Allowed)
+            .with_details(json!({
+                "repo_action": "start_point",
+                "repository": id.to_string(),
+                "branch": point.branch,
+                "commit": point.commit,
+                "fetched": point.fetched,
+            }));
+        if let Err(e) = self.security.audit().record(entry).await {
+            tracing::error!(error = %e, "could not record the new start point");
+        }
+        Ok(point)
+    }
+
+    fn repo_start_points(&self) -> WorktreeManager {
+        WorktreeManager::new(
+            self.db.pool().clone(),
+            self.git.cli().clone(),
+            self.workspaces_dir(),
+        )
+    }
+
     /// The signed-in person, allowed to approve high-risk work here.
     async fn repo_action_authorise(
         &self,
@@ -437,6 +527,17 @@ impl AppCore {
         let actions = store.list(id).await?;
         let key = self.repo_action_seal_key()?;
         let suggestions = self.repo_action_suggestions(id, &actions).await?;
+        let start_point = self
+            .repo_start_points()
+            .start_point(id, &repo.default_branch)
+            .await?;
+        let branch_moved = match (&start_point, &root) {
+            (Some(p), Some(r)) if !p.fetched => {
+                let now = commit_of(r, &format!("refs/heads/{}", repo.default_branch)).await;
+                now.map_or(true, |c| c != p.commit)
+            }
+            _ => false,
+        };
         Ok(RepoActionsView {
             repository_id: id,
             actions: actions
@@ -457,6 +558,8 @@ impl AppCore {
             suggestions,
             has_clone: root.is_some(),
             max_actions: MAX_ACTIONS,
+            start_point,
+            branch_moved,
         })
     }
 

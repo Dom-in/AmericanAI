@@ -725,6 +725,60 @@ impl Repo {
         Ok(out.success().then(|| out.trimmed()))
     }
 
+    /// The commit `refs/heads/<branch>` names on `url`, as the remote itself
+    /// reports it; `None` when it has no such branch.
+    pub async fn ls_remote_branch(
+        &self,
+        url: &str,
+        branch: &str,
+        auth: Option<&GitAuth>,
+    ) -> GitResult<Option<String>> {
+        check_ref(url, "remote")?;
+        check_ref(branch, "branch")?;
+        let wanted = format!("refs/heads/{branch}");
+        let out = self
+            .cli
+            .run(
+                self.cmd(["ls-remote", "--quiet", url, wanted.as_str()])
+                    .auth(auth),
+            )
+            .await?;
+        Ok(String::from_utf8_lossy(&out.stdout).lines().find_map(|l| {
+            let (id, name) = l.split_once('\t')?;
+            (name == wanted).then(|| id.to_string())
+        }))
+    }
+
+    /// Fetch `branch` from `remote` into the ref `into` (forced), and
+    /// nothing else: no tags, no `FETCH_HEAD`, no remote-tracking refs.
+    pub async fn fetch_branch(
+        &self,
+        remote: &str,
+        branch: &str,
+        into: &str,
+        auth: Option<&GitAuth>,
+    ) -> GitResult<()> {
+        check_ref(remote, "remote")?;
+        check_ref(branch, "branch")?;
+        check_ref(into, "ref")?;
+        let refspec = format!("+refs/heads/{branch}:{into}");
+        self.cli
+            .run(
+                self.cmd([
+                    "fetch",
+                    "--quiet",
+                    "--no-tags",
+                    "--no-recurse-submodules",
+                    "--no-write-fetch-head",
+                    remote,
+                    refspec.as_str(),
+                ])
+                .auth(auth),
+            )
+            .await?;
+        Ok(())
+    }
+
     /// Fetch from `remote`, pruning deleted remote branches.
     pub async fn fetch(&self, remote: &str, auth: Option<&GitAuth>) -> GitResult<()> {
         check_ref(remote, "remote")?;

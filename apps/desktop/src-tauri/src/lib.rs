@@ -603,6 +603,7 @@ pub fn run() {
             commands::repo_actions::repo_action_approve,
             commands::repo_actions::repo_action_remove,
             commands::repo_actions::repo_action_folder_changes,
+            commands::repo_actions::repo_action_start_point_refresh,
             commands::repo_actions::repo_action_run,
             commands::repo_actions::repo_action_run_get,
             commands::repo_actions::repo_action_run_stop,

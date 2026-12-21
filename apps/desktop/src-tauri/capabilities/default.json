@@ -402,6 +402,7 @@
     "allow-repo-action-approve",
     "allow-repo-action-remove",
     "allow-repo-action-folder-changes",
+    "allow-repo-action-start-point-refresh",
     "allow-repo-action-run",
     "allow-repo-action-run-get",
     "allow-repo-action-run-stop",

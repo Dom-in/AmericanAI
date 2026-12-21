@@ -62,3 +62,17 @@ CREATE TABLE repo_action_runs (
     proof_at        TEXT
 );
 CREATE INDEX repo_action_runs_by_repo ON repo_action_runs (repository_id, started_at);
+
+-- Where new work folders of a repository start, per branch: the commit the
+-- app itself last read. Every work folder shares the clone's branches and
+-- can move them, so the branch alone is not trusted. 'remote': fetched by
+-- the app from the remote into a ref of its own; 'local': the local branch
+-- as the app read it, which must still match when a folder is made.
+CREATE TABLE git_start_points (
+    repository_id TEXT NOT NULL REFERENCES git_repositories(id) ON DELETE CASCADE,
+    branch        TEXT NOT NULL,
+    commit_id     TEXT NOT NULL,
+    source        TEXT NOT NULL CHECK (source IN ('remote', 'local')),
+    recorded_at   TEXT NOT NULL,
+    PRIMARY KEY (repository_id, branch)
+);

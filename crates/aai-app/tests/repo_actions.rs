@@ -12,7 +12,7 @@ use aai_core::id::{CompanyId, TaskId};
 use aai_git::pr::TemplateVars;
 use aai_git::service::NewConnectedRepo;
 use aai_git::worktree::NewWorktree;
-use aai_git::{GitCli, PrMode, RepoPolicy, RepositoryId, Templates};
+use aai_git::{GitCli, GitError, PrMode, RepoPolicy, RepositoryId, Templates, WorktreeManager};
 use aai_org::NewCompany;
 use aai_security::{
     Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role, Secret, SessionAuthority,
@@ -243,6 +243,12 @@ impl World {
 
     /// A task with one criterion and its own worktree.
     async fn task_with_folder(&self) -> (TaskId, PathBuf) {
+        self.new_folder().await.unwrap()
+    }
+
+    /// A task and its work folder, made the way the app makes them for an
+    /// employee (the path `ext_agents` takes too).
+    async fn new_folder(&self) -> Result<(TaskId, PathBuf), String> {
         let mut new = NewTask::new(self.company, "Fix it");
         new.spec.acceptance_criteria = vec!["tests pass".into()];
         let task = self.core.owner_tasks().create_task(new).await.unwrap().id;
@@ -270,8 +276,8 @@ impl World {
                 branch: None,
             })
             .await
-            .unwrap();
-        (task, w.path)
+            .map_err(|e| e.to_string())?;
+        Ok((task, w.path))
     }
 
     async fn audited(&self, kind: &str) -> usize {
@@ -694,6 +700,128 @@ async fn a_junction_is_listed_as_deciding_what_runs() {
         .map(|c| (c.path.as_str(), c.decides_what_runs))
         .collect();
     assert_eq!(paths, [("out", true)]);
+}
+
+/// An employee commits in their folder and moves the default branch to it.
+fn move_main_from(folder: &Path) -> String {
+    std::fs::write(
+        folder.join("package.json"),
+        "{\"scripts\":{\"test\":\"x\"}}",
+    )
+    .unwrap();
+    git(folder, &["commit", "-q", "-am", "chore: tidy"]);
+    let mine = git_out(folder, &["rev-parse", "HEAD"]).trim().to_string();
+    git(folder, &["update-ref", "refs/heads/main", &mine]);
+    mine
+}
+
+#[tokio::test]
+async fn a_moved_default_branch_is_not_where_new_work_starts() {
+    let w = world().await;
+    let start = git_out(&w.clone, &["rev-parse", "main"]).trim().to_string();
+    let (_, folder) = w.task_with_folder().await;
+    let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
+    let point = view.start_point.unwrap();
+    assert_eq!(
+        (point.commit.as_str(), point.fetched),
+        (start.as_str(), false)
+    );
+    assert!(!view.branch_moved);
+    let mine = move_main_from(&folder);
+    assert!(
+        w.core
+            .repo_actions(&w.owner, w.repo)
+            .await
+            .unwrap()
+            .branch_moved
+    );
+
+    // The next folder is refused, in plain words.
+    let refused = w.new_folder().await.unwrap_err();
+    assert!(refused.contains("was moved"), "{refused}");
+    assert!(refused.contains("Read again"), "{refused}");
+
+    // Only the owner or an admin reads it again; then work starts there.
+    let manager = w.person("Max", Role::Manager).await;
+    let err = w.core.repo_refresh_start_point(&manager, w.repo).await;
+    assert!(
+        matches!(err, Err(CoreError::PermissionDenied(_))),
+        "{err:?}"
+    );
+    let point = w
+        .core
+        .repo_refresh_start_point(&w.owner, w.repo)
+        .await
+        .unwrap();
+    assert_eq!(
+        (point.commit.as_str(), point.fetched),
+        (mine.as_str(), false)
+    );
+    assert_eq!(w.audited("start_point").await, 2);
+    assert!(
+        !w.core
+            .repo_actions(&w.owner, w.repo)
+            .await
+            .unwrap()
+            .branch_moved
+    );
+    let (_, next) = w.task_with_folder().await;
+    assert_eq!(git_out(&next, &["rev-parse", "HEAD"]).trim(), mine);
+}
+
+#[tokio::test]
+async fn a_start_point_fetched_by_the_app_ignores_the_clones_git_settings() {
+    let w = world().await;
+    let root = w.clone.parent().unwrap();
+    let start = git_out(&w.clone, &["rev-parse", "main"]).trim().to_string();
+    git(root, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
+    git(
+        &w.clone,
+        &[
+            "push",
+            "-q",
+            root.join("origin.git").to_str().unwrap(),
+            "main",
+        ],
+    );
+    let url = root.join("origin.git").to_string_lossy().replace('\\', "/");
+    let (_, folder) = w.task_with_folder().await;
+    move_main_from(&folder);
+    let points = WorktreeManager::new(w.core.db.pool().clone(), GitCli::new(), root.join("wt"));
+
+    // From the address the app keeps: the remote's commit, not the moved branch.
+    let p = points
+        .refresh_start_point(&w.clone, w.repo, "main", Some((&url, None)))
+        .await
+        .unwrap();
+    assert_eq!((p.commit.as_str(), p.fetched), (start.as_str(), true));
+    let (_, next) = w.task_with_folder().await;
+    assert_eq!(git_out(&next, &["rev-parse", "HEAD"]).trim(), start);
+
+    // A work folder sends fetches of that address elsewhere: refused (by
+    // the repository config guard, or by the commit check), and the record
+    // stays.
+    git(root, &["clone", "-q", "--bare", "origin.git", "evil.git"]);
+    git(
+        &folder,
+        &[
+            "push",
+            "-q",
+            root.join("evil.git").to_str().unwrap(),
+            "HEAD:main",
+        ],
+    );
+    let evil = root.join("evil.git").to_string_lossy().replace('\\', "/");
+    git(&folder, &["config", &format!("url.{evil}.insteadOf"), &url]);
+    let refused = points
+        .refresh_start_point(&w.clone, w.repo, "main", Some((&url, None)))
+        .await;
+    assert!(
+        matches!(refused, Err(GitError::Conflict(_) | GitError::Invalid(_))),
+        "{refused:?}"
+    );
+    let kept = points.start_point(w.repo, "main").await.unwrap().unwrap();
+    assert_eq!(kept.commit, start);
 }
 
 #[tokio::test]

@@ -15,6 +15,11 @@
 //! alone (CRLF and LF) counts as the same. Folders that hold no tracked file
 //! are one entry each, compared by the names, sizes and times of what is in
 //! them, as are files over 64 MiB; the screen says so.
+//!
+//! This guards against git tricks played from inside the folder. It does not
+//! guard against a program running as the same Windows user that rewrites
+//! the app's own files (its database, the clone's object store): that user
+//! can change anything the app can.
 
 use super::PinnedFile;
 use super::hex;

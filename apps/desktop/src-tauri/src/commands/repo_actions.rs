@@ -125,3 +125,16 @@ pub async fn repo_action_use_as_proof(
         .repo_action_use_as_proof(&actor, run_id, criterion)
         .await?)
 }
+
+/// Read again where new work folders start (owner or admin; audited).
+#[tauri::command]
+pub async fn repo_action_start_point_refresh(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+) -> ApiResult<aai_git::StartPoint> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repo_refresh_start_point(&actor, repository_id)
+        .await?)
+}
