@@ -40,12 +40,16 @@ pub struct FinishedWork<'a> {
 pub struct CollectedWork {
     pub commit: String,
     pub files: Vec<ProposalFile>,
+    /// Links that lead out of the work folder; nothing behind them is in it.
+    pub left_out: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkOutcome {
     /// Nothing differs from the work branch.
-    Nothing,
+    Nothing {
+        left_out: Vec<String>,
+    },
     Committed(CollectedWork),
     /// The repository's rules (secrets, blocked files, limits) refuse the
     /// change. The files stay in the work folder, uncommitted.
@@ -119,7 +123,7 @@ impl GitService {
             })?,
         };
         folder.soft_reset(&anchor).await?;
-        folder.add_all().await?;
+        let left_out = folder.add_all_inside().await?;
         let staged = folder
             .diff(&DiffTarget::Staged, &inspect_options())
             .await?
@@ -146,7 +150,7 @@ impl GitService {
             .inspect(repo, &folder, &base, &commit, work.branch, target)
             .await?;
         if stat.is_empty() {
-            return Ok(WorkOutcome::Nothing);
+            return Ok(WorkOutcome::Nothing { left_out });
         }
         if !report.allowed {
             return Ok(WorkOutcome::Refused {
@@ -158,6 +162,7 @@ impl GitService {
         Ok(WorkOutcome::Committed(CollectedWork {
             commit,
             files: files(&stat),
+            left_out,
         }))
     }
 

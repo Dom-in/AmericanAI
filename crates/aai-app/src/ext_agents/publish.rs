@@ -41,7 +41,8 @@ pub(super) async fn after_run(core: &AppCore, f: Finished<'_>) -> Option<String>
     if !f.report.succeeded() || f.report.handover.is_some() || f.repo.account_id.is_none() {
         return None;
     }
-    match settle(core, &f).await {
+    let mut left_out = Vec::new();
+    let said = match settle(core, &f, &mut left_out).await {
         Ok(said) => said,
         Err(e) => {
             tracing::error!(error = %e, task = %f.task.id, "finished work could not be turned into a pull request");
@@ -49,10 +50,22 @@ pub(super) async fn after_run(core: &AppCore, f: Finished<'_>) -> Option<String>
             tell_owner(core, &f, &why).await;
             Some(why)
         }
+    };
+    if left_out.is_empty() {
+        return said;
     }
+    let note = format!(
+        "Left out, because it leads to files outside the work folder: {}.",
+        redact(&left_out.join(", "))
+    );
+    Some(said.map_or(note.clone(), |said| format!("{said} {note}")))
 }
 
-async fn settle(core: &AppCore, f: &Finished<'_>) -> CoreResult<Option<String>> {
+async fn settle(
+    core: &AppCore,
+    f: &Finished<'_>,
+    left_out: &mut Vec<String>,
+) -> CoreResult<Option<String>> {
     let settings = core
         .repos
         .sync
@@ -104,7 +117,10 @@ async fn settle(core: &AppCore, f: &Finished<'_>) -> CoreResult<Option<String>> 
         problem: None,
     };
     let work = match collected {
-        WorkOutcome::Nothing => return Ok(None),
+        WorkOutcome::Nothing { left_out: links } => {
+            *left_out = links;
+            return Ok(None);
+        }
         WorkOutcome::Refused {
             report,
             files,
@@ -125,7 +141,10 @@ async fn settle(core: &AppCore, f: &Finished<'_>) -> CoreResult<Option<String>> 
             tell_owner(core, f, &why).await;
             return Ok(Some(why));
         }
-        WorkOutcome::Committed(work) => work,
+        WorkOutcome::Committed(work) => {
+            left_out.clone_from(&work.left_out);
+            work
+        }
     };
     if let Some(known) = core
         .git

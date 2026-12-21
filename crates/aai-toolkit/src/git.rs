@@ -793,8 +793,9 @@ impl Tool for GitCommit {
         let w = self.s.require_worktree(&run, &repo).await?;
         let paths = checked_paths(&args, "paths")?;
         let git = self.s.repo_at(&w);
+        let mut left_out = Vec::new();
         if opt_bool(&args, "all", false) {
-            git.add_all().await.map_err(git_error)?;
+            left_out = git.add_all_inside().await.map_err(git_error)?;
         } else if !paths.is_empty() {
             git.add(&paths).await.map_err(git_error)?;
         }
@@ -820,6 +821,12 @@ impl Tool for GitCommit {
             result.branch,
             run.employee.name
         );
+        if !left_out.is_empty() {
+            text.push_str(&format!(
+                "\nLeft out, because it leads to files outside your worktree: {}.",
+                left_out.join(", ")
+            ));
+        }
         if !result.report.violations.is_empty() {
             text.push('\n');
             text.push_str(&render_findings(&result.report));

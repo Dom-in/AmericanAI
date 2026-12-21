@@ -270,16 +270,7 @@ async fn world(opens_itself: bool) -> World {
         .await
         .unwrap();
     let mut policy = company.policy.clone();
-    // What the owner allows employees who work on repositories.
-    for tool in [
-        PERM_EXTERNAL_AGENT,
-        "git.read",
-        "git.write",
-        "git.push",
-        "git.pr",
-    ] {
-        policy.allowed_tools.push(tool.into());
-    }
+    policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
     let patch = CompanyPatch {
         policy: Some(policy),
         ..Default::default()
@@ -399,6 +390,18 @@ impl World {
             task.status_reason,
             task.result.map(|r| r.summary).unwrap_or_default()
         )
+    }
+
+    #[cfg(windows)]
+    async fn work_folder(&self, id: TaskId) -> PathBuf {
+        let path: String =
+            aai_storage::sqlx::query_scalar("SELECT path FROM git_worktrees WHERE task_id=?")
+                .bind(id.to_string())
+                .fetch_one(self.core.db.pool())
+                .await
+                .unwrap();
+        // git does not take the long form of a Windows path.
+        PathBuf::from(path.trim_start_matches(r"\\?\"))
     }
 
     /// Everything the task's engine runs said and got back.
@@ -693,6 +696,50 @@ async fn a_protected_name_is_never_pushed() {
     assert!(w.said(id).await.contains("not a branch of the task's own"));
 }
 
+/// Git follows a Windows junction, so the files behind one could reach
+/// GitHub: those the agent left lying, and those it committed itself.
+#[cfg(windows)]
+#[tokio::test]
+async fn files_behind_a_junction_never_reach_the_pull_request() {
+    let w = world(true).await;
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "First."}));
+    let id = w.task("Say hello").await;
+    let folder = w.work_folder(id).await;
+    let outside = w.dir.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("private.txt"), "private").unwrap();
+    let link = |name: &str| {
+        let out = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(folder.join(name))
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    link("committed");
+    git(&folder, &["add", "--all"]);
+    git(&folder, &["commit", "-q", "-m", "by the agent"]);
+    let stored = git(&folder, &["ls-files", "committed"]);
+    assert_eq!(stored, "committed/private.txt", "git follows it");
+    link("lying");
+
+    w.agent_will(json!({"files": {"hello.txt": "two\n"}, "say": "Second."}));
+    w.sent_back(id).await;
+    let said = w.said(id).await;
+    assert!(
+        said.contains("outside the work folder: committed, lying."),
+        "{said}"
+    );
+    let branch = w.prepared(id).await.proposal.branch;
+    let files = git(&w.origin(), &["ls-tree", "-r", "--name-only", &branch]);
+    assert_eq!(files, "README.md\ndev.txt\nhello.txt");
+    assert_eq!(
+        git(&w.origin(), &["show", &format!("{branch}:hello.txt")]),
+        "two"
+    );
+}
+
 #[tokio::test]
 async fn a_click_opens_only_the_work_that_was_shown() {
     let w = world(false).await;
@@ -795,16 +842,7 @@ async fn engine_task(w: &World, base: Option<&str>) -> TaskId {
     w.core.install_scripted_mock(script).await;
     w.core.gateway.discover_models(account.id).await.unwrap();
     let mut hire = NewEmployee::new(w.company, "Bob", "Developer", RoleKind::Specialist);
-    hire.profile.tool_permissions = [
-        "fs.read",
-        "fs.write",
-        "git.read",
-        "git.write",
-        "git.push",
-        "git.pr",
-    ]
-    .map(String::from)
-    .to_vec();
+    hire.profile.tool_permissions = ["fs.read", "fs.write", "git"].map(String::from).to_vec();
     let bob = w.core.admin_hire_employee(&w.owner, hire).await.unwrap().id;
     let tasks = w.core.owner_tasks();
     let mut new = NewTask::new(w.company, "Add notes");
