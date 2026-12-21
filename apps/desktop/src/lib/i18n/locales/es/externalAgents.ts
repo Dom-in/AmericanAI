@@ -49,7 +49,6 @@ export default {
   notEnabled: "{name} (no activado)",
   repos: "Repositorios de confianza",
   reposNote: "Algunas apps leen ajustes de un repositorio. Solo trabajan en un repositorio en el que confíes aquí, y nunca cuando una rama ha cambiado esos ajustes.",
-  noRepos: "Esta empresa no tiene repositorios conectados.",
   noClone: "Sin copia local",
   trustConfig: "Confiar en su configuración",
   trustFailed: "No se pudo cambiar la confianza en {name}",
@@ -60,4 +59,6 @@ export default {
   usageSeen: "informado {when}",
   companyStays: "Las reglas de tu empresa ya se habían cambiado y no se pudieron restaurar: {reason}",
   quotaNotReported: "No disponible: esta aplicación aún no ha informado de su uso durante una ejecución. AmericanAI solo muestra lo que informa la propia aplicación y nunca hace estimaciones.",
+  oneAccount: "Una cuenta a la vez: quien hace esta aplicación no describe ninguna forma de que otros programas mantengan varias separadas.",
+  manageAccount: "Gestionar esta cuenta",
 };

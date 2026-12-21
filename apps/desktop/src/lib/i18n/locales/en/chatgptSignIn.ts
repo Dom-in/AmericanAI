@@ -46,4 +46,5 @@ export default {
   instead: "What works instead: a free key, an AI on this PC, another ChatGPT account, or Claude.",
   insteadFreeKey: "Get a free key",
   insteadLocal: "Use an AI on this PC",
+  noSwitchAtLimit: "OpenAI does not allow switching accounts to get around a limit.",
 };

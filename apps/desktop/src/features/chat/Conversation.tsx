@@ -21,6 +21,8 @@ import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/Spend
 import { QuoteDraft, QuoteSelection, heldUnread, useQuote } from "@/features/chat-tools";
 import type { ChatQuote } from "@/lib/api-chat-tools";
 import { ChatComposer } from "./ChatComposer";
+import { FirstMessages } from "./FirstMessages";
+import { withChoice } from "./openers";
 import { useChatPages, useSendMessage } from "./data";
 import { MessageBubble, OutgoingBubble } from "./MessageBubble";
 import { plainPreview, type Person } from "./people";
@@ -162,8 +164,13 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const quoted = quote ? messages.find((m) => m.id === quote.message_id) : undefined;
   // Set by the guided start: a welcome from the app and three first jobs.
   const starter = useMemo(() => starterFor(p.employee_id), [p.employee_id]);
+  // Everyone else gets three first messages that suit their job, while they can work.
+  const status = profile.data?.employee.status;
+  const suggests = !p.retired && status !== undefined && status !== "retired" && status !== "suspended";
+  const chosen = useRef<string | null>(null);
   const choose = (text: string) => {
-    setDraft(text);
+    setDraft(withChoice(draft, text, chosen.current));
+    chosen.current = text;
     box.current?.focus();
   };
 
@@ -191,7 +198,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               )}
             </div>
           )}
-          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && (starter ? <FirstJobs starter={starter} onChoose={choose} /> : <Opening person={p} />)}
+          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && (starter ? <FirstJobs starter={starter} onChoose={choose} /> : <Opening person={p} onChoose={suggests ? choose : null} />)}
 
           {items.map((item) => (
             <div key={item.key} className={cx("thread-item", `thread-${item.type}`)} data-key={item.type === "message" ? item.key : undefined}>
@@ -279,8 +286,8 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   );
 }
 
-/** Before the first message: who this is, in one line, and what to do. */
-function Opening({ person: p }: { person: Person }) {
+/** Before the first message: who this is, in one line, and three messages to begin with. */
+function Opening({ person: p, onChoose }: { person: Person; onChoose: ((text: string) => void) | null }) {
   const t = useT();
   return (
     <div className="conversation-opening">
@@ -288,6 +295,7 @@ function Opening({ person: p }: { person: Person }) {
       <EmptyState title={t("chat.openingTitle", { name: p.name })}>
         <p>{t("chat.openingBody", { title: p.title, company: p.companyName })}</p>
       </EmptyState>
+      {onChoose && <FirstMessages title={p.title} onChoose={onChoose} />}
     </div>
   );
 }

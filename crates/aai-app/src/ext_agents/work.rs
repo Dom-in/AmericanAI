@@ -147,7 +147,7 @@ impl ExternalWork for ExtWork {
         }
         let repo = match core.task_repo(task).await? {
             Ok(r) => r,
-            Err(reason) => return Ok(ExternalOutcome::Denied { reason }),
+            Err(outcome) => return Ok(outcome),
         };
         let Some(root) = repo.local_path.clone() else {
             return Ok(ExternalOutcome::Denied {
@@ -174,6 +174,12 @@ impl ExternalWork for ExtWork {
                 String::new()
             }
         };
+        // Its program has none of our tools, so what the Knowledge Base says
+        // about the task goes along.
+        let about = format!("{} {}", task.title, task.description);
+        let known = core
+            .knowledge_for_cli(task.company, run.employee_id, &about)
+            .await;
         let permissions = core
             .ext_run_permissions(run, task.company, agent, &wt.path)
             .await?;
@@ -187,9 +193,12 @@ impl ExternalWork for ExtWork {
                     repository: repo.id.to_string(),
                     spec_id: agent.to_string(),
                     worktree,
-                    prompt: format!("{}\n\n{goal}", run.objective)
-                        .trim_end()
-                        .to_string(),
+                    prompt: [run.objective.as_str(), &goal, &known]
+                        .into_iter()
+                        .map(str::trim_end)
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n"),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(wt.base_commit.clone()),

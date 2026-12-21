@@ -49,7 +49,6 @@ export default {
   notEnabled: "{name} (inte aktiverad)",
   repos: "Betrodda repositoryn",
   reposNote: "Vissa appar läser inställningar från ett repository. De arbetar bara i ett repository du litar på här, och aldrig när en gren har ändrat de inställningarna.",
-  noRepos: "Företaget har inga anslutna repositoryn.",
   noClone: "Ingen lokal klon",
   trustConfig: "Lita på dess konfiguration",
   trustFailed: "Kunde inte ändra förtroendet för {name}",
@@ -60,4 +59,6 @@ export default {
   usageSeen: "rapporterat {when}",
   companyStays: "Företagets regler hade redan ändrats och kunde inte återställas: {reason}",
   quotaNotReported: "Inte tillgängligt: appen har ännu inte rapporterat sin användning under en körning. AmericanAI visar bara det appen själv rapporterar och uppskattar aldrig.",
+  oneAccount: "Ett konto i taget: appens tillverkare beskriver inget sätt för andra program att hålla flera isär.",
+  manageAccount: "Hantera kontot",
 };

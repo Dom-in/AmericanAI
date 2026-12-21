@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-confirm"
+description = "Enables the bridge_confirm command without any pre-configured scope."
+commands.allow = ["bridge_confirm"]
+
+[[permission]]
+identifier = "deny-bridge-confirm"
+description = "Denies the bridge_confirm command without any pre-configured scope."
+commands.deny = ["bridge_confirm"]

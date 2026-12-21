@@ -9,6 +9,10 @@ import type { WorkflowId } from "@/lib/api-automations";
 /** `OwnerEvent`. */
 export const OWNER_EVENTS = ["task_done", "pr_opened", "ci_failed", "budget_warning", "run_needs_attention"] as const;
 export type OwnerEvent = (typeof OWNER_EVENTS)[number];
+/** These only happen in a connected repository. */
+const CODE_EVENTS: ReadonlySet<OwnerEvent> = new Set(["pr_opened", "ci_failed"]);
+/** The events to choose from; without code nobody is offered one that could never happen. */
+export const ownerEvents = (code: boolean): OwnerEvent[] => OWNER_EVENTS.filter((e) => code || !CODE_EVENTS.has(e));
 
 export const HOOK_ACTIONS = ["notify", "start_automation", "post_webhook"] as const;
 export type HookActionType = (typeof HOOK_ACTIONS)[number];

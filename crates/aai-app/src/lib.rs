@@ -18,6 +18,7 @@ pub mod attachments;
 pub mod audit;
 pub mod automations;
 pub mod backups;
+pub mod bridge;
 pub mod chat;
 pub mod checkup;
 pub mod cli_chat;
@@ -26,6 +27,7 @@ mod company_writes;
 pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
+pub mod dev_workspaces;
 pub mod discord_bot;
 pub mod draft_cards;
 pub mod emergency_stop;
@@ -36,6 +38,7 @@ pub mod goals;
 mod grant_check;
 pub mod grant_choices;
 pub mod handbook;
+pub mod knowledge;
 pub mod last_looked;
 pub mod learning;
 pub mod local;
@@ -298,6 +301,8 @@ pub struct AppCore {
     repo_action_runs: repo_actions::LiveRuns,
     /// Repository sync, CI watch and their approval queue (see `repos`).
     pub repos: repos::RepoServices,
+    /// Links to the owner's other computers (see `bridge`). Off by default.
+    bridge: Arc<bridge::Bridge>,
 }
 
 /// The operating system's credential store, under this application's name.
@@ -433,6 +438,13 @@ impl AppCore {
             } else {
                 workspaces.join(".attachments")
             };
+        // The folders of further agent-app accounts, by the same rule. They
+        // hold the vendor's own login, so no backup contains them.
+        let agent_accounts_dir = if attachments_dir.parent() == Some(data_dir.as_path()) {
+            data_dir.join(backups::AGENT_ACCOUNTS_DIR_NAME)
+        } else {
+            workspaces.join(".agent-accounts")
+        };
         let attachments = attachments::AttachmentStore::new(db.pool().clone(), attachments_dir);
         let undo = aai_undo::Undo::new(
             &db,
@@ -475,6 +487,7 @@ impl AppCore {
         let memory = MemoryService::new(&db).with_events(bus.clone());
         let learning = LessonRecorder::new(memory.clone(), tasks.clone());
         toolkit.memory = Some(memory);
+        toolkit.knowledge = Some(aai_memory::knowledge::KnowledgeBase::new(&db));
         toolkit.tasks = Some(tasks.clone());
         let automation_comms = comms.clone();
         toolkit.comms = Some(comms.clone());
@@ -667,7 +680,7 @@ impl AppCore {
                 questions,
             )),
             // Owner pauses park a run after its current step (see `safety::pauses`).
-            pauses.control_after(work.control(emergency_stop.clone())),
+            pauses.control_after(work.control(emergency_stop.clone(), cancellation.clone())),
             EngineConfig::default(),
         )
         .with_shaper(Arc::new(context_shaping::ContextShaper::new(
@@ -679,9 +692,24 @@ impl AppCore {
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
+        // Employees without tools cannot search the Knowledge Base: they are
+        // given the passages that fit.
+        let known = Arc::new(knowledge::handover::KnowledgePreparer::new(
+            org.clone(),
+            comms.clone(),
+            &db,
+            goal_preparer,
+        ));
         // A reply in the chat also gets the conversation it belongs to.
         let chat_context =
-            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), goal_preparer);
+            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), known);
+        // And everyone hears of news in their company's channels.
+        let chat_context = team_chat::NewsPreparer::new(
+            comms.clone(),
+            org.clone(),
+            engine.store().clone(),
+            Arc::new(chat_context),
+        );
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
@@ -823,6 +851,7 @@ impl AppCore {
             emergency_stop.clone(),
             secrets.clone(),
             ext_waiting,
+            agent_accounts_dir,
         );
 
         let repos = repos::RepoServices::new(repos::RepoParts {
@@ -892,6 +921,7 @@ impl AppCore {
             ext_agents,
             repo_action_runs: repo_actions::LiveRuns::default(),
             repos,
+            bridge: Arc::default(),
         };
         automation_starter.bind(core.clone());
         ext_work.bind(core.clone());
@@ -899,6 +929,7 @@ impl AppCore {
         core.spawn_mcp_gate_refresh();
         core.spawn_message_events();
         core.spawn_review_throttle_follower();
+        core.follow_bridge_resume();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
         // Delegated work is followed for the life of the process; reports

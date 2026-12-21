@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-knowledge-save"
+description = "Enables the knowledge_save command without any pre-configured scope."
+commands.allow = ["knowledge_save"]
+
+[[permission]]
+identifier = "deny-knowledge-save"
+description = "Denies the knowledge_save command without any pre-configured scope."
+commands.deny = ["knowledge_save"]

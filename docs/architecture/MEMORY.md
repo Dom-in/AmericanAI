@@ -5,12 +5,11 @@ conventions, discoveries, known bugs, failed approaches. Each memory has a
 scope that decides who may retrieve it, and the crate assembles a
 token-bounded context pack for a given employee and task.
 
-**Status: Built and tested; not wired.** Tests are in
-[crates/aai-memory/tests/it/](../../crates/aai-memory/tests/it/): `context.rs`
-(3), `dedupe.rs` (10), `lifecycle.rs` (7), `maintenance.rs` (3), `search.rs`
-(9), `transfer.rs` (3). Nothing outside this crate calls it: the agent runtime
-does not read or write memory, and the desktop's Knowledge Base screen is a
-placeholder.
+**Status: Built, tested and wired.** Employees write memories with the
+`memory.*` tools and get their lessons at the start of a run; the owner edits
+them in the employee's profile. The company's documents, the
+[Knowledge Base](#knowledge-base), are a separate store in the same crate.
+Tests are in [crates/aai-memory/tests/it/](../../crates/aai-memory/tests/it/).
 
 ## Model
 
@@ -73,6 +72,45 @@ looks like a credential (`find_secret` in
 the same scope and kind are merged or counted instead of stored twice
 (`near_duplicate_jaccard` default 0.8).
 
+## Knowledge Base
+
+Source: [src/knowledge.rs](../../crates/aai-memory/src/knowledge.rs). Documents
+and notes the owner writes down for a company, shown on the Knowledge Base
+screen. They are not memories: a document is long, is never merged with
+another, and has readers instead of a scope.
+
+| Rule | Where |
+|------|-------|
+| One document belongs to one company and is for the whole company, one department, or named employees | `Audience` |
+| An employee reads a document only while they work in that company (not retired, not suspended) and are among its readers. One SQL condition (`may_read!`) decides, in the query itself, for searching and for reading | [store.rs](../../crates/aai-memory/src/knowledge/store.rs) |
+| A document whose department or every reader is gone is read by nobody | same condition |
+| A document an employee may not read looks to them like one that does not exist | `knowledge.read` |
+| Only a signed-in person with `company.update` adds, changes or deletes; every change, and one that fails, is on the audit trail | [aai-app/src/knowledge.rs](../../crates/aai-app/src/knowledge.rs) |
+| People with only `company.view` see the documents for the whole company, not the narrower ones | same |
+| Text with a recognised credential is refused; a probable one is replaced by `[redacted]` and the person is told | `find_secret`, `redact_probable_counted` |
+| Deleting removes the text, its passages and the search index entry (`secure-delete`) | migration `0119`, `KnowledgeBase::delete` |
+| Document text reaches a model only fenced as untrusted content | `aai-tools` `fence_untrusted` |
+
+Limits: 200,000 characters a document, 500 documents a company, 12,000
+characters a read. The text is cut into passages of up to 1,500 characters for
+search. Search is by words, beginning of word included, not by meaning.
+
+**How employees get it.** With any tool grant an employee holds the baseline
+permission `memory.read` and with it `knowledge.search` and `knowledge.read`.
+Employees without tools (the first employee of the simple start, for one) and
+those who work through another company's app are given up to three passages that
+fit the task or message
+([handover.rs](../../crates/aai-app/src/knowledge/handover.rs)). Both are asked
+to name the document they used.
+
+**Not covered.** Only text files are read; PDF and Word are refused with a
+message to paste the text. Someone who has read a document can repeat it. Text
+an employee has already used stays in that work's record, and a deleted
+document stays in backups made before.
+
+Tests: `aai-memory` `tests/it/knowledge.rs`, `aai-toolkit` `tests/knowledge.rs`,
+`aai-app` `tests/knowledge.rs` and `tests/cli_chat.rs`.
+
 ## Invariants and tests
 
 | Invariant | Test |
@@ -90,8 +128,6 @@ the same scope and kind are merged or counted instead of stored twice
 
 ## Known gaps
 
-- Not connected to the runtime: no memory is injected into an agent's prompt
-  and nothing an agent learns is saved.
 - Scope isolation is enforced by the queries this crate builds from the
   caller's stated identity. The caller is trusted to state it truthfully;
   there is no authentication below the service.

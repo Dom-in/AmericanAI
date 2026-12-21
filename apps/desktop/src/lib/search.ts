@@ -30,6 +30,8 @@ export function searchHref(target: SearchTarget): string | null {
       return `/workspace/${target.id}`;
     case "departments":
       return "/departments";
+    case "channel":
+      return `/communication/${target.id}`;
     case "none":
       return null;
   }

@@ -7,8 +7,8 @@
 //! tool, and an actor that is not a person is refused.
 //!
 //! An update replaces files that running work may be using. It is refused
-//! while anything works, and while it runs, tasks wait to start and program
-//! chats and repository actions are refused with the reason.
+//! while anything works or signs in, and while it runs, tasks wait to start and
+//! program chats, repository actions and sign-ins are refused with the reason.
 
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
@@ -118,6 +118,11 @@ impl AppCore {
             running.push("a repository action is running");
         }
         if running.is_empty() {
+            if self.ext_agents.any_sign_in() {
+                return Err(CoreError::Conflict(format!(
+                    "{app} was not updated, because a sign-in is running; finish or cancel it first"
+                )));
+            }
             return Ok(());
         }
         Err(CoreError::Conflict(format!(

@@ -40,8 +40,9 @@ data-encoding = "2.11"
 parking_lot = "0.13"
 # Wipes private-key and pairing-secret buffers on drop.
 zeroize = "1"
-# CPU / RAM / disk figures for the real ResourceProbe.
-sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "gpu"] }
+# CPU / RAM / disk figures for the real ResourceProbe; the addresses the
+# owner can choose from.
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "gpu", "network"] }
 keyring = { version = "3.6", features = ["windows-native"], optional = true }
 
 [dev-dependencies]

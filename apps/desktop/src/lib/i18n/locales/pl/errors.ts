@@ -43,6 +43,7 @@ export default {
   "session.choose_user": "Wybierz, kto się loguje.",
   "policy.emergency_stop": "Zatrzymanie awaryjne jest włączone. Nic się nie uruchomi, dopóki nie zostanie zwolnione.",
   "helper.work_running": "{app} nie zostało zaktualizowane, bo trwa praca. Zaktualizuj, gdy pracownicy i czaty skończą.",
+  "helper.sign_in_running": "{app} nie zostało zaktualizowane, bo trwa logowanie. Najpierw je dokończ albo anuluj.",
   "helper.updating": "Trwa aktualizacja {app}. Spróbuj ponownie, gdy się skończy.",
   "policy.human_only": "Tylko zalogowana osoba może to zrobić.",
   "policy.outside_scope": "Nie masz dostępu do tej firmy.",

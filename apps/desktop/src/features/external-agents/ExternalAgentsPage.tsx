@@ -11,6 +11,7 @@ import { toast } from "@/lib/toast";
 import { mayManageAgents } from "./acp-spec";
 import { AddAcpAgent } from "./AddAcpAgent";
 import { CompanyPanels } from "./CompanyPanels";
+import { Link } from "react-router";
 import { canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
 
@@ -62,13 +63,23 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
         </p>
       ))}
       {!d.installed && <p className="ext-agent-note">{t("externalAgents.installYourself")}</p>}
+      {agent.one_account && <p className="ext-agent-note">{t("externalAgents.oneAccount")}</p>}
+      {agent.spec.account_of && (
+        <p className="ext-agent-note">
+          <Link to="/connections" className="link-btn">
+            {t("externalAgents.manageAccount")}
+          </Link>
+        </p>
+      )}
       <div className="ext-agent-actions">
         {!canManage ? null : agent.saved ? (
           <>
             <Switch checked={agent.enabled} onChange={(on) => enable.mutate(on)} label={t("externalAgents.enabled")} disabled={enable.isPending} />
-            <Button size="sm" variant="ghost" onClick={() => remove.mutate()} busy={remove.isPending}>
-              {t("externalAgents.remove")}
-            </Button>
+            {!agent.spec.account_of && (
+              <Button size="sm" variant="ghost" onClick={() => remove.mutate()} busy={remove.isPending}>
+                {t("externalAgents.remove")}
+              </Button>
+            )}
           </>
         ) : (
           <Button size="sm" onClick={() => add.mutate()} busy={add.isPending} disabled={agent.connection.state === "not_allowed_by_vendor_terms"}>

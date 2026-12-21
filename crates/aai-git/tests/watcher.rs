@@ -116,6 +116,7 @@ async fn fx_on(db: Db) -> Fx {
     let repo = service
         .connect_repository(NewConnectedRepo {
             account_id: Some(account.id),
+            company_id: None,
             project_id: None,
             owner: "acme".into(),
             name: "widgets".into(),
@@ -889,6 +890,7 @@ async fn watch_configuration_is_validated_and_persisted() {
         .service
         .connect_repository(NewConnectedRepo {
             account_id: None,
+            company_id: None,
             project_id: None,
             owner: "local".into(),
             name: "scratch".into(),

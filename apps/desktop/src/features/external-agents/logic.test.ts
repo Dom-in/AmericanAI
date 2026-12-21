@@ -16,6 +16,7 @@ const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   enabled: true,
   access: "account",
   owners_sign_in: true,
+  one_account: false,
   detection: { agent_id: "claude-code", installed: true, path: "C:\\bin\\claude.exe", version: "2.1.0", problem: null },
   connection: { state: "signed_in" },
   usage: null,
@@ -51,6 +52,7 @@ describe("external agents", () => {
     const a = agent();
     expect(canSignIn({ ...a, spec: { ...a.spec, auth: { ...a.spec.auth, vendor_login: { status: "not_allowed", reason: "no" } } } })).toBe(false);
     expect(canSignIn({ ...a, spec: { ...a.spec, auth: { ...a.spec.auth, mode: "api_key" } } })).toBe(false);
+    expect(canSignIn({ ...a, spec: { ...a.spec, id: "claude-code-account-1", account_of: "claude-code" } })).toBe(false);
   });
 });
 
