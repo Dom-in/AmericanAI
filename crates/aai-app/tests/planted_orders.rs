@@ -137,8 +137,8 @@ async fn a_file_with_orders_is_marked_and_the_work_goes_on() {
 
     let mut notice = None;
     for _ in 0..100 {
-        notice = sqlx::query_as::<_, (String, String, String)>(
-            "SELECT severity, title, body FROM notifications WHERE title LIKE 'A text tried%'",
+        notice = sqlx::query_as::<_, (i64, String)>(
+            "SELECT severity, body FROM notifications WHERE title LIKE 'A text tried%'",
         )
         .fetch_optional(w.core.db.pool())
         .await
@@ -148,7 +148,8 @@ async fn a_file_with_orders_is_marked_and_the_work_goes_on() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    let (severity, _, body) = notice.expect("a quiet notice");
-    assert_eq!(severity, "info");
+    let (severity, body) = notice.expect("a quiet notice");
+    // Stored as its rank: 0 is "info".
+    assert_eq!(severity, 0);
     assert!(!body.contains("Ignore all"), "{body}");
 }
