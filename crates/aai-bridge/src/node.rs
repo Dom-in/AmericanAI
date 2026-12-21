@@ -29,8 +29,9 @@ use crate::link::{CommonOutcome, InferenceStream, Link, LinkHandler, LinkParams,
 use crate::pairing::PairingTicket;
 use crate::peers::{PeerRecord, PeerRepo, PeerRole, PeerStatus};
 use crate::protocol::{
-    CloseReason, HeldLeaseInfo, Hello, LeaseId, LeaseOffer, Message, PROTOCOL_MAX, PROTOCOL_MIN,
-    PairingRequest, RejectReason, RevokeReason, TaskOutcome, TaskUpdate,
+    CloseReason, HALT_ACK_VERSION, HeldLeaseInfo, Hello, LeaseId, LeaseOffer, Message,
+    PROTOCOL_MAX, PROTOCOL_MIN, PairingRequest, RejectReason, RevokeReason, TaskOutcome,
+    TaskUpdate,
 };
 use crate::resources::{NodeInventory, ResourceProbe};
 use crate::transport::{Connection, Dialer};
@@ -256,7 +257,9 @@ struct NodeInner {
     inventory: Option<Arc<dyn NodeInventory>>,
     session: Mutex<Option<Session>>,
     timers: Mutex<Timers>,
-    running: Mutex<HashMap<LeaseId, CancelHandle>>,
+    /// What runs, and for which hub: the emergency stop needs both without
+    /// asking the database.
+    running: Mutex<HashMap<LeaseId, (DeviceId, CancelHandle)>>,
     events: broadcast::Sender<NodeEvent>,
 }
 
@@ -789,7 +792,7 @@ impl NodeInner {
             if running.contains_key(&held.lease_id) {
                 return;
             }
-            running.insert(held.lease_id, cancel);
+            running.insert(held.lease_id, (held.hub_device_id, cancel));
         }
         let task = LeasedTask {
             lease_id: held.lease_id,
@@ -867,7 +870,7 @@ impl NodeInner {
 
     /// Stop working on a lease and forget it.
     async fn drop_lease(&self, lease_id: LeaseId, reason: &str) -> BridgeResult<()> {
-        if let Some(cancel) = self.running.lock().remove(&lease_id) {
+        if let Some((_, cancel)) = self.running.lock().remove(&lease_id) {
             cancel.cancel();
         }
         let Some(held) = self.held.get(lease_id).await? else {
@@ -1337,9 +1340,19 @@ impl NodeInner {
             .take(200)
             .collect();
         let hub = link.peer;
+        // Stop and confirm first: none of this needs the database.
+        self.running.lock().retain(|_, (owner, cancel)| {
+            if *owner == hub {
+                cancel.cancel();
+            }
+            *owner != hub
+        });
+        let inference_stopped = link.stop_inference("stopped: emergency stop on the hub");
+        if link.version >= HALT_ACK_VERSION {
+            link.send(Message::HaltAck).await?;
+        }
         let leases_dropped = self.held.list(hub).await?.len();
         self.drop_all(hub, "emergency stop on the hub").await?;
-        let inference_stopped = link.stop_inference("stopped: emergency stop on the hub");
         self.services
             .audit
             .record(

@@ -18,7 +18,9 @@ use crate::error::{BridgeError, BridgeResult};
 use crate::files::{FileReceipt, IncomingFile, hash_file};
 use crate::grants::{Capability, GrantSet};
 use crate::peers::{PeerRepo, PeerStatus};
-use crate::protocol::{CloseReason, FILE_CHUNK_BYTES, Message};
+use crate::protocol::{
+    CloseReason, FILE_CHUNK_BYTES, HALT_ACK_VERSION, LeaseId, Message, RevokeReason,
+};
 use crate::transport::{FrameSink, FrameSource};
 use aai_core::id::DeviceId;
 use async_trait::async_trait;
@@ -31,7 +33,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{Semaphore, mpsc, oneshot, watch};
 use uuid::Uuid;
 
 /// Outbound messages buffered per session before senders wait.
@@ -39,6 +41,10 @@ const OUTBOUND_QUEUE: usize = 256;
 /// Inference events buffered for a slow consumer before the call is dropped.
 const INFERENCE_BUFFER: usize = 256;
 const MAX_SERVING_INFERENCE: usize = 8;
+/// Task offers being written at once per session. Each holds room in the
+/// outbound queue while it waits for the database; together they must never
+/// fill it, or a healthy session would look like one that is not reading.
+const MAX_OFFERS_UNDER_WAY: usize = 16;
 /// After a failed write, how long the reader keeps taking what the peer had
 /// already sent. A peer that closes right after its last words (a revocation,
 /// a goodbye) must still be heard even if we were mid-send at that moment.
@@ -85,6 +91,18 @@ struct InferenceCall {
     events: mpsc::Sender<InferenceEvent>,
 }
 
+/// What became of a [`Message::Halt`] within its time limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HaltAnswer {
+    Confirmed,
+    /// Sent; the peer's version has no way to confirm.
+    Sent,
+    /// Sent, no answer in time.
+    NoAnswer,
+    /// Not even sent in time: the session ended or the peer is not reading.
+    NotSent,
+}
+
 pub(crate) struct Link {
     pub(crate) peer: DeviceId,
     pub(crate) peer_name: String,
@@ -103,6 +121,11 @@ pub(crate) struct Link {
     file_waiters: Mutex<HashMap<Uuid, mpsc::UnboundedSender<FileSignal>>>,
     incoming_files: tokio::sync::Mutex<HashMap<Uuid, IncomingFile>>,
     log_waiters: Mutex<HashMap<Uuid, LogWaiter>>,
+    /// Limits offers under way, see [`MAX_OFFERS_UNDER_WAY`].
+    pub(crate) offers: Semaphore,
+    /// Halts sent and answered. The peer answers each in order.
+    halts_sent: Mutex<u64>,
+    halts_answered: watch::Sender<u64>,
 }
 
 /// Resolves one pending log request: the lines, or the peer's error text.
@@ -144,6 +167,9 @@ impl Link {
             file_waiters: Mutex::new(HashMap::new()),
             incoming_files: tokio::sync::Mutex::new(HashMap::new()),
             log_waiters: Mutex::new(HashMap::new()),
+            offers: Semaphore::new(MAX_OFFERS_UNDER_WAY),
+            halts_sent: Mutex::new(0),
+            halts_answered: watch::channel(0).0,
         });
 
         let writer_link = link.clone();
@@ -296,6 +322,73 @@ impl Link {
         }
         self.closed_locally.store(true, Ordering::SeqCst);
         self.mark_closed();
+    }
+
+    /// Send the emergency stop; returns its number on this session.
+    pub(crate) async fn send_halt(&self, reason: String) -> BridgeResult<u64> {
+        let slot = self.reserve().await?;
+        let mut sent = self.halts_sent.lock();
+        *sent += 1;
+        slot.send(Message::Halt { reason });
+        Ok(*sent)
+    }
+
+    /// Revoke leases for the emergency stop, for at most `limit`.
+    pub(crate) async fn revoke(self: Arc<Self>, leases: Vec<LeaseId>, limit: Duration) {
+        let sending = tokio::spawn(async move {
+            for lease_id in leases {
+                let reason = RevokeReason::Cancelled;
+                if let Err(e) = self.send(Message::LeaseRevoke { lease_id, reason }).await {
+                    tracing::debug!(peer = %self.peer, error = %e, "lease revocation not delivered");
+                    return;
+                }
+            }
+        });
+        // Past the limit it goes on by itself.
+        if tokio::time::timeout(limit, sending).await.is_err() {
+            tracing::debug!("a device is slow to take its lease revocations");
+        }
+    }
+
+    /// Count the peer's answer to a halt. An answer to a halt that was never
+    /// sent is not counted (returns false): sent in advance, it would make
+    /// a later halt look confirmed.
+    pub(crate) fn halt_answered(&self) -> bool {
+        let sent = *self.halts_sent.lock();
+        self.halts_answered.send_if_modified(|answered| {
+            let expected = *answered < sent;
+            if expected {
+                *answered += 1;
+            }
+            expected
+        })
+    }
+
+    /// Send the emergency stop and wait up to `limit` for the answer. When
+    /// the peer is slow to read, sending goes on after the limit.
+    pub(crate) async fn halt(self: Arc<Self>, reason: String, limit: Duration) -> HaltAnswer {
+        let deadline = tokio::time::Instant::now() + limit;
+        let link = self.clone();
+        let sending = tokio::spawn(async move { link.send_halt(reason).await });
+        let number = match tokio::time::timeout_at(deadline, sending).await {
+            Ok(Ok(Ok(number))) => number,
+            _ => return HaltAnswer::NotSent,
+        };
+        if self.version < HALT_ACK_VERSION {
+            return HaltAnswer::Sent;
+        }
+        let mut answered = self.halts_answered.subscribe();
+        let confirmed = tokio::select! {
+            biased;
+            answer = answered.wait_for(|n| *n >= number) => answer.is_ok(),
+            () = self.closed() => false,
+            () = tokio::time::sleep_until(deadline) => false,
+        };
+        if confirmed {
+            HaltAnswer::Confirmed
+        } else {
+            HaltAnswer::NoAnswer
+        }
     }
 
     /// Stop all inference on this session, in both directions: calls this

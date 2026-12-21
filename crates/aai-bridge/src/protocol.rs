@@ -25,9 +25,14 @@ pub const PROTOCOL_MIN: u16 = 1;
 /// Version 2 adds [`Message::Halt`]. A session that negotiated version 1 is
 /// never sent it; the hub stops such a node with per-lease revocations and
 /// inference cancellations instead, which version 1 already has.
-pub const PROTOCOL_MAX: u16 = 2;
+///
+/// Version 3 adds [`Message::HaltAck`]: the node confirms the stop. Without
+/// it the hub can only say that it sent one.
+pub const PROTOCOL_MAX: u16 = 3;
 /// First protocol version with [`Message::Halt`].
 pub const HALT_VERSION: u16 = 2;
+/// First protocol version with [`Message::HaltAck`].
+pub const HALT_ACK_VERSION: u16 = 3;
 /// Largest frame either side accepts. Larger payloads must be chunked.
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 /// Raw bytes per file chunk (before base64).
@@ -261,6 +266,9 @@ pub enum Message {
     Halt {
         reason: String,
     },
+    /// Node -> hub (version 3 and later): the answer to each [`Message::Halt`],
+    /// sent once all work for the hub has been told to stop.
+    HaltAck,
     /// Node -> hub. Lists the leases the node holds; the hub renews the valid ones.
     Heartbeat {
         seq: u64,
@@ -422,6 +430,7 @@ impl Message {
             Self::Reject { .. } => "reject",
             Self::Goodbye { .. } => "goodbye",
             Self::Halt { .. } => "halt",
+            Self::HaltAck => "halt_ack",
             Self::Heartbeat { .. } => "heartbeat",
             Self::HeartbeatAck { .. } => "heartbeat_ack",
             Self::Refused { .. } => "refused",
@@ -521,7 +530,7 @@ mod tests {
         assert_eq!(v["type"], "halt");
         assert_eq!(Message::decode(&bytes).unwrap(), m);
         assert_eq!(m.name(), "halt");
-        const { assert!(HALT_VERSION <= PROTOCOL_MAX) };
+        const { assert!(HALT_VERSION < HALT_ACK_VERSION && HALT_ACK_VERSION <= PROTOCOL_MAX) };
         assert_eq!(negotiate((PROTOCOL_MIN, PROTOCOL_MAX), (1, 1)), Some(1));
     }
 
