@@ -916,7 +916,7 @@ impl Tool for TaskPropose {
             new.priority = parse_enum::<Priority>(p, "priority")?;
         }
         if let Some(c) = opt_str(&args, "category") {
-            new.category = c.parse().map_err(ToolError::InvalidArguments)?;
+            new.category = Some(c.parse().map_err(ToolError::InvalidArguments)?);
         }
         new.spec = TaskSpec {
             acceptance_criteria: str_list(&args, "acceptance_criteria"),

@@ -20,6 +20,7 @@ mod archive;
 mod channels;
 mod cli;
 mod context;
+mod lessons;
 mod news;
 mod queue;
 mod record;
@@ -31,6 +32,7 @@ mod view;
 pub use channels::ChannelDraft;
 pub use cli::ChatDelta;
 pub(crate) use context::{ChatPreparer, asked_in_chat};
+pub use lessons::ChatLessons;
 pub(crate) use news::NewsPreparer;
 pub use queue::QueuedMessage;
 pub use record::{

@@ -1,5 +1,5 @@
 /** One message. The owner's are accent pills on the right; everyone else's quiet cards on the left. */
-import { AlertTriangle, Check, Copy, FileText, Info, Link2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Check, Copy, FileText, GraduationCap, Info, Link2, RotateCcw } from "lucide-react";
 import { memo, useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, cx } from "@/components/ui";
@@ -61,9 +61,11 @@ interface Props {
   /** The recording of a voice message; its words are the text. */
   recording: Attachment | null;
   companyId: string;
+  /** Set on the owner's own message when it can become a lesson. */
+  onRemember: ((message: ChatMessage) => void) | null;
 }
 
-export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, employeeId, onQuote, onOpenQuoted, reply, recording, companyId }: Props) {
+export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, employeeId, onQuote, onOpenQuoted, reply, recording, companyId, onRemember }: Props) {
   const t = useT();
   const time = formatClock(m.created_at);
   const [facts, setFacts] = useState(false);
@@ -132,6 +134,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
         <IconButton icon={Copy} size={13} label={t("chat.copyMessage")} onClick={() => void copyText(shownBody(m.body, mine), t("chat.messageCopied"))} />
         {!mine && <SpeakButton id={m.id} text={shownBody(m.body, mine)} />}
         {onQuote && <MessageTools message={m} employeeId={employeeId} onQuote={onQuote} />}
+        {onRemember && <IconButton icon={GraduationCap} size={13} label={t("learned.chat.ask")} onClick={() => onRemember(m)} />}
         {reply?.usage && <IconButton icon={Info} size={13} label={t("chat.answerDetails")} aria-expanded={facts} aria-controls={facts ? factsId : undefined} onClick={() => setFacts((f) => !f)} />}
       </div>
       {facts && reply?.usage && <AnswerFacts id={factsId} usage={reply.usage} />}
@@ -141,7 +144,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
 
 /** Messages already shown are not rendered again while the rest of the page updates. */
 function sameBubble(a: Props, b: Props): boolean {
-  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.employeeId === b.employeeId && a.onQuote === b.onQuote && a.onOpenQuoted === b.onOpenQuoted && a.reply === b.reply && a.recording === b.recording && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
+  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.employeeId === b.employeeId && a.onQuote === b.onQuote && a.onOpenQuoted === b.onOpenQuoted && a.reply === b.reply && a.recording === b.recording && a.onRemember === b.onRemember && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
 }
 
 /** A message on its way, or one that did not go out. */

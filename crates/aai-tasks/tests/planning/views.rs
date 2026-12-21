@@ -20,7 +20,7 @@ async fn filters_and_sorts_cover_the_list_views() {
             deadline: Some(now - Duration::days(2)),
             milestone: Some(m.id),
             responsible_manager: Some(manager),
-            category: TaskCategory::Bug,
+            category: Some(TaskCategory::Bug),
             ..fx.new_task("b late critical")
         })
         .await
@@ -140,11 +140,11 @@ async fn saved_views_persist_filter_sort_and_layout() {
         fx.svc
             .create_task(NewTask {
                 priority,
-                category: if title.contains("bug") {
+                category: Some(if title.contains("bug") {
                     TaskCategory::Bug
                 } else {
                     TaskCategory::Other
-                },
+                }),
                 ..fx.new_task(title)
             })
             .await
@@ -153,7 +153,7 @@ async fn saved_views_persist_filter_sort_and_layout() {
     let other = fx.add_company("Other").await;
     fx.svc
         .create_task(NewTask {
-            category: TaskCategory::Bug,
+            category: Some(TaskCategory::Bug),
             ..NewTask::new(other, "someone else's bug")
         })
         .await

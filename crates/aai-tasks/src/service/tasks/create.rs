@@ -1,6 +1,7 @@
 //! Creating tasks.
 
 use super::*;
+use crate::suggest_kind;
 
 impl TaskService {
     /// Create a task, optionally as a subtask and with dependencies.
@@ -108,6 +109,16 @@ impl TaskService {
             dep_tasks.push(d);
         }
 
+        // A kind of its own (an answer in the chat, say) is not ours to name.
+        let own_kind = (new.spec.kind.as_deref())
+            .is_some_and(|k| !k.is_empty() && k.parse::<TaskCategory>().is_err());
+        let category = new.category.unwrap_or_else(|| {
+            (!own_kind)
+                .then(|| suggest_kind(&title, None))
+                .flatten()
+                .map_or(TaskCategory::Other, |s| s.category)
+        });
+
         let at = self.now();
         let rank = self
             .tasks()
@@ -133,7 +144,7 @@ impl TaskService {
             updated_at: at,
             completed_at: None,
             milestone: new.milestone,
-            category: new.category,
+            category,
             phase: None,
             custom_status: None,
             responsible_manager: new.responsible_manager,

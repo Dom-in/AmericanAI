@@ -99,6 +99,10 @@ const LEGACY: Legacy[] = [
   // crates/aai-app/src/ext_agents.rs OWNERS_OWN_ACCOUNT
   [/^only the owner can do this: the agent app works on the owner's own account and plan/, "ext_agent.owners_own"],
   [/^only the owner can do this: it uses the owner's own ChatGPT plan/, "ext_agent.owners_plan"],
+  // crates/aai-workforce/src/improve/chat.rs
+  [/^this reads like an order to get around approvals or rules/, "learned.orders"],
+  [/^learning is switched off for this employee$/, "learned.off"],
+  [/^this message is remembered already$/, "learned.known"],
   // src-tauri/src/updater.rs
   [/^Updates are not configured for this build/, "update.not_configured"],
   [/^The update public key in this build is not a valid minisign key/, "update.bad_public_key"],

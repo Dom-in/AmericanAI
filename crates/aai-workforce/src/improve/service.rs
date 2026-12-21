@@ -102,6 +102,7 @@ impl LessonRecorder {
                 signature: Some(&signature),
                 task: task.id,
                 memory: record.as_ref().map(|r| r.lesson.memory.id),
+                by_owner: false,
             })
             .await?;
         self.improve
@@ -242,6 +243,7 @@ impl LessonRecorder {
                 signature: sent_back.then_some(SENT_BACK),
                 task: task.id,
                 memory: Some(record.lesson.memory.id),
+                by_owner: false,
             })
             .await?;
         if !sent_back {

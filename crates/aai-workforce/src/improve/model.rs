@@ -110,7 +110,7 @@ pub struct LearnedItem {
     pub employee_id: EmployeeId,
     pub employee_name: String,
     pub kind: LearnedKind,
-    /// A [`super::FailureRule`], or `accepted` / `repeated_failure`.
+    /// A [`super::FailureRule`], or `accepted`, `corrected`, `repeated_failure`.
     pub rule: String,
     pub tool: Option<String>,
     pub state: LearnedState,

@@ -1,12 +1,13 @@
 //! Pin or archive a conversation, mark one unread and answer a quoted
-//! passage (aai-app team_chat/tools.rs and archive.rs). Every command needs a signed-in person; aai-app
+//! passage (aai-app team_chat/tools.rs, archive.rs and lessons.rs). Every command needs a signed-in person; aai-app
 //! checks role and company scope as `employee.message`.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::team_chat::ChatQuote;
+use aai_app::learned::LearnedId;
+use aai_app::team_chat::{ChatLessons, ChatQuote};
 use aai_comms::Message;
-use aai_core::id::{EmployeeId, MessageId};
+use aai_core::id::{EmployeeId, MessageId, TaskId};
 use tauri::State;
 
 #[tauri::command]
@@ -68,5 +69,31 @@ pub async fn team_chat_reply(
     Ok(state
         .core
         .team_chat_reply(&actor, employee_id, &body, &quote)
+        .await?)
+}
+
+/// Which messages to this employee can become a lesson.
+#[tauri::command]
+pub async fn chat_lessons(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<ChatLessons> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.chat_lessons(&actor, employee_id).await?)
+}
+
+/// Keep the owner's own message as a lesson, in the words they saved.
+#[tauri::command]
+pub async fn chat_lesson_add(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    message_id: MessageId,
+    task_id: TaskId,
+    text: String,
+) -> ApiResult<LearnedId> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .chat_lesson_add(&actor, employee_id, message_id, task_id, &text)
         .await?)
 }

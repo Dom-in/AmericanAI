@@ -156,6 +156,9 @@ employee's later tasks, when:
 
 - you send work back with feedback;
 - you accept work with every criterion checked;
+- you correct finished work in the chat and press **Remember this as a lesson?**
+  at your message. You see the words first and can change them; without that
+  press nothing is learned from the chat;
 - work goes wrong. AmericanAI looks at what was recorded (steps used, tool
   errors, answers cut off, a refused request) and picks the likely reason by
   fixed rules. No AI model is asked, so this costs nothing.
@@ -178,7 +181,8 @@ used. You can:
   tries it on their own work.
 
 When the same work was finished three times (the same words in the title,
-numbers left out), AmericanAI drafts a skill from the latest run and shows it
+numbers and names of
+months left out), AmericanAI drafts a skill from the latest run and shows it
 under **For you to do**. You read it and approve or reject it on the **Skills**
 page; nobody can use it before that.
 
@@ -192,6 +196,15 @@ kind of work: how many finished tasks had no problems. Someone is named only
 when each has done at least 10 such tasks and the difference is clear; before
 that it says "Not enough data yet". Tasks of the kind "Other" are left out,
 because they cannot be compared. Who gets the work stays your choice.
+Under each name you also see what a usual task took: time (without waiting and
+review), tokens and cost. A figure that was not recorded for every task is "not
+known"; work through a coding app never has a known cost. These figures do not
+decide who is named.
+
+The **Kind of work** of a new task is suggested by fixed rules from the words of
+its title or, when the title says nothing, from the job title of the person it is
+assigned to. You see it in the task form and can choose another kind there, or
+later with **Edit**. Tasks made in other ways get theirs from the title only.
 
 On an employee's profile, the **Lessons** panel shows:
 

@@ -596,7 +596,7 @@ async fn who_does_work_best_is_said_only_from_enough_comparable_work() {
     let bug = async |who: EmployeeId, n: u32, steps: Vec<MockStep>| {
         let mut new = NewTask::new(w.company, format!("Fix it {n}"));
         new.status = Some(TaskStatus::Ready);
-        new.category = aai_tasks::TaskCategory::Bug;
+        new.category = Some(aai_tasks::TaskCategory::Bug);
         let t = w.core.owner_tasks().create_task(new).await.unwrap().id;
         w.core.owner_tasks().assign(t, who).await.unwrap();
         for s in steps {
@@ -642,4 +642,113 @@ async fn who_does_work_best_is_said_only_from_enough_comparable_work() {
             }
         )
     );
+}
+
+#[tokio::test]
+async fn a_task_gets_a_kind_from_its_title_and_the_owner_can_change_it() {
+    use aai_tasks::{TaskCategory, TaskPatch};
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let bob = w.hire(w.company, "Bob").await;
+    let kinds = || async {
+        let page = w.core.company_learning(&w.owner, w.company).await.unwrap();
+        page.best
+            .into_iter()
+            .map(|b| b.work_kind)
+            .collect::<Vec<_>>()
+    };
+    let post = async |who: EmployeeId, chosen: Option<TaskCategory>| {
+        let mut new = NewTask::new(w.company, "Write a post about spring");
+        new.status = Some(TaskStatus::Ready);
+        new.category = chosen;
+        let t = w.core.owner_tasks().create_task(new).await.unwrap();
+        w.core.owner_tasks().assign(t.id, who).await.unwrap();
+        w.mock.push(MockStep::Text("Done.".into()));
+        w.core.start_task_work(t.id).await.unwrap();
+        w.idle().await;
+        let done = Vec::new();
+        w.core.review_complete(&w.owner, t.id, done).await.unwrap()
+    };
+
+    // "Other" that the owner chose stays, and is not compared.
+    let other = Some(TaskCategory::Other);
+    assert_eq!(post(ada, other).await.category, TaskCategory::Other);
+    post(bob, other).await;
+    assert!(kinds().await.is_empty());
+
+    let a = post(ada, None).await;
+    let b = post(bob, None).await;
+    assert_eq!(a.category, TaskCategory::Writing);
+    assert_eq!(kinds().await, ["writing"]);
+
+    for t in [a, b] {
+        let patch = TaskPatch {
+            category: Some(TaskCategory::Design),
+            ..Default::default()
+        };
+        w.core.owner_tasks().update_task(t.id, patch).await.unwrap();
+    }
+    assert_eq!(kinds().await, ["design"]);
+}
+
+#[tokio::test]
+async fn the_comparison_shows_what_a_usual_task_took_and_leaves_gaps_unknown() {
+    use aai_workforce::Effort;
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let bob = w.hire(w.company, "Bob").await;
+    for who in [ada, bob] {
+        let mut new = NewTask::new(w.company, "Write a post about spring");
+        new.status = Some(TaskStatus::Ready);
+        let t = w.core.owner_tasks().create_task(new).await.unwrap().id;
+        w.core.owner_tasks().assign(t, who).await.unwrap();
+        w.mock.push(MockStep::Respond(ChatResponse {
+            model: "m".into(),
+            message: Message::assistant("Done."),
+            stop_reason: StopReason::EndTurn,
+            usage: Usage {
+                input_tokens: Some(100),
+                output_tokens: Some(20),
+                ..Default::default()
+            },
+        }));
+        w.core.start_task_work(t).await.unwrap();
+        w.idle().await;
+        w.core
+            .review_complete(&w.owner, t, Vec::new())
+            .await
+            .unwrap();
+    }
+    let usual = async |name: &str| {
+        let page = w.core.company_learning(&w.owner, w.company).await.unwrap();
+        let options = page.best.into_iter().next().unwrap().options;
+        options.into_iter().find(|o| o.name == name).unwrap().usual
+    };
+    let first = usual("Ada").await;
+    assert_eq!(first.tokens, Some(120));
+    assert!(first.seconds.is_some_and(|s| s > 0.0));
+    assert_eq!(first.cost_usd, None, "no price is known for the model");
+
+    // A cost that was recorded is shown; one missing makes it unknown.
+    let db = w.core.db.pool();
+    sqlx::query("UPDATE model_usage SET cost_usd = 0.02")
+        .execute(db)
+        .await
+        .unwrap();
+    assert_eq!(usual("Ada").await.cost_usd, Some(0.02));
+    // Part of the work went through a coding app: its tokens count, its cost
+    // is not known.
+    sqlx::query(
+        "INSERT INTO ext_run_usage (id, run_id, agent_id, input_tokens, output_tokens, cache_read_tokens, duration_ms, at) \
+         SELECT 'x', id, 'claude-code', 10, 5, 1000, 1, created_at FROM agent_runs WHERE employee_id = ?",
+    )
+    .bind(ada.to_string())
+    .execute(db)
+    .await
+    .unwrap();
+    let Effort {
+        tokens, cost_usd, ..
+    } = usual("Ada").await;
+    assert_eq!((tokens, cost_usd), (Some(1_135), None));
+    assert_eq!(usual("Bob").await.cost_usd, Some(0.02));
 }

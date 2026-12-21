@@ -90,4 +90,7 @@ export default {
   "feature.staffing_pool": "Choisir les modèles des employés parmi vos comptes connectés",
   "feature.skill_from_run": "Enregistrer une exécution comme compétence",
   "undo.files_changed": "Les fichiers de ce travail ont changé depuis que vous l'avez ouvert : rien n'a été restauré. Consultez à nouveau la liste.",
+  "learned.orders": "Cela ressemble à un ordre de contourner des approbations ou des règles : ce n'est donc pas gardé comme leçon. Modifiez le texte et réessayez.",
+  "learned.off": "L'apprentissage est désactivé pour cette personne.",
+  "learned.known": "Ce message est déjà retenu.",
 };

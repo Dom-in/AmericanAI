@@ -58,8 +58,10 @@ pub struct NewTask {
     /// The roadmap milestone the task counts towards.
     #[serde(default)]
     pub milestone: Option<MilestoneId>,
+    /// The kind of work. When nobody said, it is suggested from the title
+    /// ([`crate::suggest_kind`]); it can be changed later.
     #[serde(default)]
-    pub category: TaskCategory,
+    pub category: Option<TaskCategory>,
     /// The manager accountable for the task.
     #[serde(default)]
     pub responsible_manager: Option<EmployeeId>,
@@ -81,7 +83,7 @@ impl NewTask {
             deadline: None,
             dependencies: Vec::new(),
             milestone: None,
-            category: TaskCategory::default(),
+            category: None,
             responsible_manager: None,
         }
     }

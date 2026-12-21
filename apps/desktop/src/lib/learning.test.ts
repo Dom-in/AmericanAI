@@ -12,7 +12,7 @@ describe("lessons and review numbers", () => {
   });
 
   it("names every signal and reviewer", () => {
-    expect(Object.keys(SIGNAL_LABEL).sort()).toEqual(["accepted", "failure", "repeated_failure", "sent_back"]);
+    expect(Object.keys(SIGNAL_LABEL).sort()).toEqual(["accepted", "corrected", "failure", "repeated_failure", "sent_back"]);
     expect(reviewerLabel({ kind: "owner" })).toBe("you");
     expect(reviewerLabel({ kind: "employee", id: "e1" }, new Map([["e1", "Grace"]]))).toBe("Grace");
     expect(reviewerLabel({ kind: "employee", id: "e2" })).toBe("a manager");

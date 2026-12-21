@@ -15,6 +15,9 @@
 //! Work done again and again (`repeat`) becomes a drafted skill that waits
 //! for the owner.
 //!
+//! `chat` keeps a correction the owner wrote in the chat, when the owner
+//! presses the button for it.
+//!
 //! `best` sets employees and models side by side per kind of work.
 //!
 //! What an improvement can be is narrow on purpose. A *lesson* is reference
@@ -30,8 +33,11 @@
 
 mod best;
 pub mod cause;
+mod chat;
+mod effort;
 pub mod measure;
 mod model;
+mod months;
 mod owner;
 mod read;
 mod repeat;
@@ -42,6 +48,8 @@ mod store;
 
 pub use best::{Best, BestFor, Candidate, Compared, ENOUGH_TASKS};
 pub use cause::{FailureFacts, FailureRule};
+pub use chat::{CHAT_LESSON_KNOWN, CHAT_LESSON_OFF, CHAT_LESSON_ORDERS, ChatCorrection, ChatWork};
+pub use effort::Effort;
 pub use measure::{Measure, Tally, Verdict};
 pub use model::{
     CompanyLearning, FailureItem, LearnedAction, LearnedEvent, LearnedId, LearnedItem, LearnedKind,

@@ -90,4 +90,7 @@ export default {
   "feature.staffing_pool": "Att välja medarbetarnas modeller från dina anslutna konton",
   "feature.skill_from_run": "Spara en körning som färdighet",
   "undo.files_changed": "Filerna i det här arbetet ändrades efter att du öppnade det, så inget återställdes. Titta på listan igen.",
+  "learned.orders": "Det här låter som en order att kringgå godkännanden eller regler, så det sparas inte som lärdom. Ändra texten och försök igen.",
+  "learned.off": "Lärandet är avstängt för den här medarbetaren.",
+  "learned.known": "Det här meddelandet är redan sparat.",
 };

@@ -712,6 +712,7 @@ fn render_line(l: &Lesson, max_chars: usize) -> String {
             format!("went wrong {}x, last {last}", l.count)
         }
         LessonSignal::Failure => format!("went wrong {last}"),
+        LessonSignal::Corrected => format!("corrected by the owner {last}"),
         LessonSignal::Accepted => format!("worked {last}"),
     };
     // The text only: an occurrence's note can hold a provider's or a coding
@@ -734,7 +735,7 @@ pub(crate) fn fence_safe(s: &str) -> String {
     )
 }
 
-fn one_line(s: &str, max_chars: usize) -> String {
+pub(crate) fn one_line(s: &str, max_chars: usize) -> String {
     let flat = s.split_whitespace().collect::<Vec<_>>().join(" ");
     cut(&flat, max_chars)
 }

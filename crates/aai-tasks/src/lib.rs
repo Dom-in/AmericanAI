@@ -25,6 +25,7 @@ pub mod error;
 pub mod graph;
 pub mod history;
 pub mod ids;
+mod kind_words;
 pub mod links;
 pub mod merge_gate;
 pub mod milestone;
@@ -45,6 +46,7 @@ pub use error::TaskError;
 pub use graph::{BrokenChain, CriticalPath, DependencyGraph, GraphError, GraphNode};
 pub use history::{ActualTime, AttributedHistoryEntry, StatusHistoryEntry, TimeInStatus};
 pub use ids::{CustomStatusId, LinkId, MilestoneId, SavedViewId};
+pub use kind_words::{KindFrom, KindSuggestion, suggest_kind};
 pub use links::{DependencyOverride, LinkKind, NewLink, TaskLink};
 pub use merge_gate::{
     MergeCompletion, MergeFollowUp, MergeWait, TaskPrState, TaskPullRequest,
