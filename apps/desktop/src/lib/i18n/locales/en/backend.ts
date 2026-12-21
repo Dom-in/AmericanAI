@@ -36,6 +36,7 @@ export default {
   "start.retired": "{name} is retired, so this work does not start. Give it to someone else or bring them back.",
   "start.suspended": "{name} is suspended, so this work does not start. Give it to someone else or bring them back.",
   "run.failed": "The work stopped with an error.",
+  "run.emptyAnswer": "The AI answered with nothing, also when asked again. Start the work again or choose another AI model for this employee.",
   "run.blocker": "The employee hit something that blocks the work.",
   "reply.notStarted": "The answer did not start.",
   "reply.paused": "Paused.",

@@ -36,6 +36,7 @@ export default {
   "start.retired": "{name} ist im Ruhestand, deshalb startet diese Arbeit nicht. Geben Sie sie jemand anderem, oder holen Sie die Person zurück.",
   "start.suspended": "{name} ist gesperrt, deshalb startet diese Arbeit nicht. Geben Sie sie jemand anderem, oder holen Sie die Person zurück.",
   "run.failed": "Die Arbeit wurde durch einen Fehler beendet.",
+  "run.emptyAnswer": "Die KI hat leer geantwortet, auch auf Nachfrage. Starten Sie die Arbeit erneut oder wählen Sie für diesen Mitarbeiter ein anderes KI-Modell.",
   "run.blocker": "Der Mitarbeiter ist auf etwas gestoßen, das die Arbeit blockiert.",
   "reply.notStarted": "Die Antwort hat nicht begonnen.",
   "reply.paused": "Pausiert.",

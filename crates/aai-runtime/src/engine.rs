@@ -47,7 +47,7 @@ pub use compaction::{CompactionReach, RunContext};
 pub use loops::{LoopGuardConfig, LoopGuardState};
 pub use notes::{DeliveredNote, note_message_text, owner_note_text};
 pub use rewind::{REWOUND_STATUS, RewindTo, rewind_notice};
-pub use run_loop::{CALL_CANCELLED, REQUEST_CUT_OFF};
+pub use run_loop::{CALL_CANCELLED, EMPTY_ANSWER, REQUEST_CUT_OFF};
 
 #[derive(Debug, Clone, Copy)]
 pub struct EngineConfig {

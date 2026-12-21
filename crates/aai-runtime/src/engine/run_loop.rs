@@ -7,6 +7,13 @@ use aai_gateway::StopReason;
 pub(crate) const CUT_OFF_CALL: &str = "Not run: your reply reached its output limit (max_tokens) before this call was complete, \
      so its arguments may be cut off. Make the call again; if it carries a lot of content, split it into smaller calls.";
 
+/// How many empty answers in a row a run asks again after.
+const EMPTY_ANSWERS_ASKED_AGAIN: u32 = 2;
+const EMPTY_ANSWER_NOTE: &str = "Your last reply was empty. If the work is done, say what you did and what the result is. \
+     If it is not, go on with the next step.";
+/// Why a run fails when the model keeps answering nothing.
+pub const EMPTY_ANSWER: &str = "the AI answered with nothing, also when asked again";
+
 /// Why a run pauses when its running tool call was cancelled and the control
 /// names no reason of its own.
 pub const CALL_CANCELLED: &str = "a running tool call was cancelled";
@@ -208,7 +215,12 @@ impl Engine {
             };
             match answer {
                 Ok(resp) => {
-                    self.store.append_message(run.id, &resp.message).await?;
+                    let empty = resp.tool_calls().next().is_none() && resp.text().trim().is_empty();
+                    // Some providers refuse a transcript with an empty reply in it.
+                    if !empty {
+                        self.store.append_message(run.id, &resp.message).await?;
+                        run.state.empty_answers = 0;
+                    }
                     run.state.steps += 1;
                     run.state.pending_handover = false;
                     run.state.input_tokens += u64::from(resp.usage.input_tokens.unwrap_or(0));
@@ -230,6 +242,21 @@ impl Engine {
                             let note = Message::tool_result(id, CUT_OFF_CALL, true);
                             self.store.append_message(run.id, &note).await?;
                         }
+                        self.store.save(&mut run).await?;
+                        continue;
+                    }
+                    if empty {
+                        // Nothing was delivered, so the work is not done.
+                        run.state.empty_answers += 1;
+                        if run.state.empty_answers > EMPTY_ANSWERS_ASKED_AGAIN {
+                            let cause = StopCause::RequestRejected {
+                                code: "empty_answer".into(),
+                            };
+                            self.fail(&mut run, EMPTY_ANSWER, cause).await?;
+                            break;
+                        }
+                        let note = Message::user(EMPTY_ANSWER_NOTE);
+                        self.store.append_message(run.id, &note).await?;
                         self.store.save(&mut run).await?;
                         continue;
                     }

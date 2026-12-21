@@ -36,6 +36,7 @@ export default {
   "start.retired": "{name} har slutat, så det här arbetet startar inte. Ge det till någon annan eller ta tillbaka personen.",
   "start.suspended": "{name} är avstängd, så det här arbetet startar inte. Ge det till någon annan eller ta tillbaka personen.",
   "run.failed": "Arbetet stoppades av ett fel.",
+  "run.emptyAnswer": "AI:n svarade med ett tomt meddelande, även när den fick frågan igen. Starta arbetet igen eller välj en annan AI-modell för medarbetaren.",
   "run.blocker": "Medarbetaren stötte på något som blockerar arbetet.",
   "reply.notStarted": "Svaret startade inte.",
   "reply.paused": "Pausad.",
