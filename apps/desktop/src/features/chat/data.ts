@@ -107,15 +107,17 @@ export function useSendMessage(employeeId: string) {
 /**
  * The model this employee tries first, from their saved fallback chain. `null` while it is not
  * known; "automatic" when no chain is saved and the app picks a model for each request.
+ * `practice`: it is the built-in practice mode, which answers nothing real.
  */
-export function useFirstModel(employeeId: string): { name: string } | "automatic" | null {
+export function useFirstModel(employeeId: string): { name: string; practice: boolean } | "automatic" | null {
   const chain = useQuery({ queryKey: [...queryKeys.staffing, "chain", employeeId], queryFn: () => fallbackChainApi.getChain(employeeId), enabled: hasBackend() });
   const models = useModels();
   if (!chain.data) return null;
   const first = chain.data.chain?.steps.find((s) => s.type === "try");
   if (!first) return "automatic";
   const t = first.target;
-  return { name: modelName(models.data, t.model_id, t.kind === "provider" ? null : t.account_id, t.kind === "provider" ? t.provider : null) };
+  const provider = t.kind === "provider" ? t.provider : models.data?.find((m) => m.account_id === t.account_id)?.provider;
+  return { name: modelName(models.data, t.model_id, t.kind === "provider" ? null : t.account_id, t.kind === "provider" ? t.provider : null), practice: provider === "mock" };
 }
 
 export { modelName } from "@/lib/modelName";

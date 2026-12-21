@@ -43,7 +43,17 @@ function FirstJobList({ starter, onChoose }: { starter: Starter; onChoose: (text
   return (
     <>
       <p>{starter.goal ? t("firstRun.welcome.ready") : t("firstRun.welcome.open")}</p>
-      {starter.demo && <p className="start-note">{t("firstRun.welcome.demo")}</p>}
+      {starter.demo && (
+        <>
+          <p className="start-note">{t("firstRun.welcome.demo")}</p>
+          <p>
+            <Link to={`/connect-ai/${starter.employeeId}`} className="btn btn-primary">
+              <Plug size={16} aria-hidden />
+              <span>{t("chat.connectReal")}</span>
+            </Link>
+          </p>
+        </>
+      )}
       <ul className="start-jobs">
         {FIRST_JOBS.map((job) => (
           <li key={job}>

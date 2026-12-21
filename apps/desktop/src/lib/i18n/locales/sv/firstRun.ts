@@ -101,7 +101,7 @@ export default {
   "hire.companiesFailed": "Dina företag kunde inte läsas in. Starta väntar på det, eftersom det kan ändra ett företags regler.",
   "connect.later": "Fortsätt utan AI",
   "connect.laterNote": "Skapa ditt företag och din första anställda nu. Arbetet väntar tills du ansluter en AI.",
-  "hire.answersTrial": "Svarar i övningsläge (ingen riktig AI)",
+  "hire.answersTrial": "Använder övningsläge tills du ansluter en riktig AI",
   "hire.noAi": "Ingen AI än. Arbetet väntar tills du ansluter en.",
   "hire.later": "Ingen AI än: anslut en senare",
   "hire.nextLater": "Öppnar en chatt. Din anställda kan svara när du har anslutit en AI.",

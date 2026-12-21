@@ -101,7 +101,7 @@ export default {
   "hire.companiesFailed": "Deine Firmen konnten nicht geladen werden. „Starten“ wartet darauf, weil es die Regeln einer Firma ändern kann.",
   "connect.later": "Ohne KI weitermachen",
   "connect.laterNote": "Richte jetzt deine Firma und den ersten Mitarbeiter ein. Seine Arbeit wartet, bis du eine KI verbindest.",
-  "hire.answersTrial": "Antwortet im Übungsmodus (keine echte KI)",
+  "hire.answersTrial": "Nutzt den Übungsmodus, bis du eine echte KI verbindest",
   "hire.noAi": "Noch keine KI. Die Arbeit wartet, bis du eine verbindest.",
   "hire.later": "Noch keine KI: später verbinden",
   "hire.nextLater": "Öffnet einen Chat. Dein Mitarbeiter kann antworten, sobald du eine KI verbindest.",
