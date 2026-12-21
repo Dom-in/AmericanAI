@@ -10,4 +10,5 @@ export default {
   notChecked: "Não verificado",
   showAll: "Mostrar todos ({count})",
   more: "Mais: restaurar de um arquivo, tentativas anteriores, onde ficam os backups",
+  createDesc: "Salva uma cópia dos seus dados na pasta de backups e verifica se ela pode ser lida.",
 };

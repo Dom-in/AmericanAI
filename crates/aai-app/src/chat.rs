@@ -107,7 +107,7 @@ impl TurnRegistry {
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    fn register(
+    pub(crate) fn register(
         &self,
         request_id: &str,
         conversation: ConversationId,

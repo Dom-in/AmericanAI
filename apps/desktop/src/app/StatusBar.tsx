@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Status } from "@/components/ui";
 import { AwakeStatus } from "@/features/lifecycle/AwakeStatus";
 import { VersionControl } from "@/features/updates/VersionControl";
 import { announce } from "@/lib/announce";
+import { extAgentsApi } from "@/lib/api-ext-agents";
+import { queryKeys } from "@/lib/events";
 import { isSelectable } from "@/lib/models";
 import { useAccounts, useEmergencyStop, useModels, useWorkCounts } from "@/lib/queries";
 import { useActiveTurnCount } from "@/lib/turns";
@@ -23,6 +26,9 @@ export function StatusBar({ showAll }: { showAll: boolean }) {
   const waitingForYou = work.data ? work.data.pending_approvals + work.data.reviewing_tasks : 0;
 
   const enabled = accounts.data?.filter((a) => a.enabled) ?? [];
+  // A signed-in app such as Claude Code is a connected AI too, though it is no account with a key.
+  const apps = useQuery({ queryKey: queryKeys.extAgents, queryFn: extAgentsApi.list, enabled: accounts.data !== undefined && enabled.length === 0 });
+  const none = enabled.length === 0 && !apps.isPending && !apps.data?.some((a) => a.enabled);
   const trouble = enabled.filter((a) => a.health.status === "degraded" || a.health.status === "unavailable").length;
   const usable = models.data?.filter(isSelectable).length;
 
@@ -47,11 +53,11 @@ export function StatusBar({ showAll }: { showAll: boolean }) {
       <div className="statusbar-group">
         {accounts.data === undefined ? (
           showAll && <span className="faint">{t("app.readingAccounts")}</span>
-        ) : enabled.length === 0 ? (
+        ) : none ? (
           <Link to="/accounts" className="statusbar-link">
             <Status tone="neutral">{t("app.noAccounts")}</Status>
           </Link>
-        ) : !showAll && trouble === 0 ? null : (
+        ) : enabled.length === 0 || (!showAll && trouble === 0) ? null : (
           <Link to="/accounts" className="statusbar-link">
             <Status tone={trouble > 0 ? "warn" : "ok"}>
               {t("app.accountCount", { count: enabled.length })}

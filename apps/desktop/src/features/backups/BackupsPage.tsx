@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Archive, Copy, FolderOutput, Lock, RotateCcw, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { BackendReason } from "@/components/BackendReason";
+import { failText } from "@/components/LoadProblem";
 import { ConfirmDialog } from "@/components/Dialog";
 import { List, ListRow } from "@/components/ListRow";
 import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Page, Panel, Section, Skeleton, Status, cx } from "@/components/ui";
@@ -75,11 +77,11 @@ function StatusPanels({ status }: { status: BackupStatus }) {
       toast("success", t("backups.restoreCancelled"), t("backups.dataNotChanged"));
       refresh();
     },
-    onError: (e) => toast("error", t("backups.cancelRestoreFailed"), e.message),
+    onError: (e) => toast("error", t("backups.cancelRestoreFailed"), failText(e)),
   });
   const restart = useMutation({
     mutationFn: backupsApi.restart,
-    onError: (e) => toast("error", t("backups.restartFailed"), `${e.message} ${t("backups.restartYourself")}`),
+    onError: (e) => toast("error", t("backups.restartFailed"), `${failText(e)} ${t("backups.restartYourself")}`),
   });
   const discard = useMutation({
     mutationFn: backupsApi.discardPrevious,
@@ -88,7 +90,7 @@ function StatusPanels({ status }: { status: BackupStatus }) {
       toast("success", t("backups.replacedDeleted"));
       refresh();
     },
-    onError: (e) => toast("error", t("backups.replacedDeleteFailed"), e.message),
+    onError: (e) => toast("error", t("backups.replacedDeleteFailed"), failText(e)),
   });
   const pending = status.pending_restore;
   const applied = status.applied_restore;
@@ -100,7 +102,9 @@ function StatusPanels({ status }: { status: BackupStatus }) {
         <Panel title={t("backups.atStartup")}>
           <ul className="plain-list selectable">
             {status.startup.notices.map((n) => (
-              <li key={n}>{n}</li>
+              <li key={n}>
+                <BackendReason text={n} />
+              </li>
             ))}
           </ul>
         </Panel>
@@ -186,7 +190,7 @@ function Hero({ busy, onBackUp }: { busy: boolean; onBackUp: () => void }) {
         {known && <p>{latest ? t("backupsSimple.copyHint") : t("backupsSimple.noneBody")}</p>}
         {failure && (
           <p className="field-error selectable">
-            <AlertTriangle size={13} aria-hidden /> {t("backupsSimple.failed", { when: formatRelative(failure.finished_at) })} {failure.error}
+            <AlertTriangle size={13} aria-hidden /> {t("backupsSimple.failed", { when: formatRelative(failure.finished_at) })} <BackendReason text={failure.error} />
           </p>
         )}
       </div>

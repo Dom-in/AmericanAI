@@ -290,7 +290,8 @@ pub struct AppCore {
     pub bundle: aai_bundle::BundleServices,
     /// Project detection, check plans, prerequisites and installs (aai-projectkit).
     pub project_setup: project_setup::ProjectSetup,
-    /// Claude Code, Codex CLI and Git, installed on the owner's click (aai-projectkit).
+    /// Claude Code, Codex CLI, Git and the project tools, installed or updated
+    /// on the owner's click (aai-projectkit).
     pub helper_apps: helper_apps::HelperService,
     /// The microphone, and speech to text on this computer (aai-voice).
     pub voice: aai_voice::VoiceService,
