@@ -312,11 +312,9 @@ async fn a_task_is_done_there_after_its_owner_said_yes() {
         ),
         (&w.main, vec!["task.update"]),
     ] {
-        let trail = pc
-            .core
-            .security
-            .query_audit(&pc.owner, &AuditQuery::default());
-        let entries = trail.await.unwrap().entries;
+        let all = AuditQuery::default();
+        let trail = pc.core.security.query_audit(&pc.owner, &all).await;
+        let entries = trail.unwrap().entries;
         for action in wanted {
             assert!(entries.iter().any(|e| e.action == action), "{action}");
         }
