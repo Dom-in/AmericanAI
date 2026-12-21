@@ -56,6 +56,8 @@ interface ApiErrorPayload {
   key?: string;
   /** Values for the translated text. */
   params?: Record<string, string | number>;
+  /** Ids of what a refusal is about, for its button (lib/refusals.ts). Never shown. */
+  about?: Record<string, string>;
 }
 
 export class AppError extends Error {
@@ -64,6 +66,7 @@ export class AppError extends Error {
   readonly retryAfterSecs: number | null;
   readonly key: string | null;
   readonly params: Record<string, string | number>;
+  readonly about: Record<string, string>;
 
   constructor(payload: ApiErrorPayload) {
     super(payload.message);
@@ -73,6 +76,7 @@ export class AppError extends Error {
     this.retryAfterSecs = payload.retry_after_secs;
     this.key = payload.key ?? null;
     this.params = payload.params ?? {};
+    this.about = payload.about ?? {};
   }
 }
 
@@ -96,6 +100,7 @@ export function toAppError(value: unknown): AppError {
       retry_after_secs: value.retry_after_secs ?? null,
       key: typeof value.key === "string" ? value.key : undefined,
       params: typeof value.params === "object" && value.params !== null ? value.params : undefined,
+      about: typeof value.about === "object" && value.about !== null ? value.about : undefined,
     });
   }
   // Tauri itself rejected the call (bad arguments, missing permission, no backend).

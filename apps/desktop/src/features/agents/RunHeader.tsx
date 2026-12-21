@@ -36,7 +36,7 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
   const stop = useMutation({
     mutationFn: () => api.workStop(r.id),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.work }),
-    onError: (e) => toast("error", t("runs.stopFailed"), e.message),
+    onError: (e) => toast("error", t("runs.stopFailed"), e),
   });
   const cli = useMemo(() => cliTotals(detail.trace.cli_launches), [detail.trace.cli_launches]);
   const notRecorded = t("runView.notRecorded");

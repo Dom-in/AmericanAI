@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Network, PenLine, UserPlus, Users } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Dialog } from "@/components/Dialog";
 import { Disclosure } from "@/components/Disclosure";
 import { Avatar, CompanyGate, CompanyPicker } from "@/components/work";
@@ -22,8 +22,16 @@ import { t as tt } from "@/lib/i18n";
 type View = "chart" | "map" | "list";
 
 export function OrgPage() {
+  const [params, setParams] = useSearchParams();
   const [view, setView] = useState<View>("list");
   const [hiring, setHiring] = useState(false);
+  // The button beside a refusal leads to the map, where Start is, or to hiring.
+  useEffect(() => {
+    if (params.get("view") === "map") setView("map");
+    else if (params.get("hire") === "1") setHiring(true);
+    else return;
+    setParams({}, { replace: true });
+  }, [params, setParams]);
   const [describing, setDescribing] = useState(false);
   return (
     <Page

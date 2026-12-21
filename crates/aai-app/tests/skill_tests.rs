@@ -214,7 +214,7 @@ async fn nothing_is_created_when_a_try_is_refused() {
     w.core.set_emergency_stop(true).await.unwrap();
     assert!(matches!(
         w.core.skill_test_start(&w.owner, &test, w.ada).await,
-        Err(CoreError::PermissionDenied(_))
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)
     ));
     assert_eq!(w.task_count().await, 0);
     assert!(

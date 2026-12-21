@@ -272,6 +272,9 @@ async fn nothing_is_sent_while_everything_is_stopped() {
     let approval = w.approval("body", FIXED).await;
     w.core.set_emergency_stop(true).await.unwrap();
     let r = w.core.approve_with_edits(&w.owner, w.id, approval).await;
-    assert!(matches!(r, Err(CoreError::PermissionDenied(_))), "{r:?}");
+    assert!(
+        matches!(&r, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
+        "{r:?}"
+    );
     w.assert_untouched().await;
 }

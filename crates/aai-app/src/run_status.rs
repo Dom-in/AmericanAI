@@ -493,7 +493,11 @@ impl AppCore {
 
     /// A cap over this employee is used up. The gate in front of the model
     /// call decides; this only reads, and opens no incident.
-    pub(crate) async fn budget_spent(&self, company: CompanyId, employee: EmployeeId) -> CoreResult<bool> {
+    pub(crate) async fn budget_spent(
+        &self,
+        company: CompanyId,
+        employee: EmployeeId,
+    ) -> CoreResult<bool> {
         let caps = self
             .budget
             .status(company, Some(employee))

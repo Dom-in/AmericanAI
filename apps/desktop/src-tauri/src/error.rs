@@ -300,7 +300,10 @@ mod tests {
         let json = serde_json::to_value(&e).unwrap();
         assert_eq!(json["code"], "conflict");
         assert_eq!(json["key"], "refusal.employee_busy");
-        assert_eq!(json["params"], serde_json::json!({ "task": "Draft the letter" }));
+        assert_eq!(
+            json["params"],
+            serde_json::json!({ "task": "Draft the letter" })
+        );
         assert_eq!(
             json["about"]["task"],
             "0198c0de-0000-7000-8000-000000000001"

@@ -15,6 +15,8 @@ import { shownBody } from "./people";
 import { RichReply } from "./rich/RichReply";
 import { taskOf, type QuestionState } from "./work";
 import { BackendReason } from "@/components/BackendReason";
+import { failText } from "@/components/LoadProblem";
+import { RefusalStep } from "@/components/Refusal";
 import { SentAt } from "@/components/SentAt";
 
 /** Kinds worth naming above the text; plain chat and the owner's own words are not. */
@@ -145,7 +147,7 @@ export function OutgoingBubble({ message: m, onRetry, onPutBack }: { message: Ou
         <div className="bubble-failed" role="alert">
           <AlertTriangle size={14} aria-hidden />
           <span>
-            {t("chat.notSent")} <span className="muted selectable">{m.error.message}</span>
+            {t("chat.notSent")} <span className="muted selectable">{failText(m.error)}</span> <RefusalStep error={m.error} />
           </span>
           <Button size="sm" icon={RotateCcw} onClick={onRetry}>
             {t("chat.sendAgain")}

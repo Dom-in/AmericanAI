@@ -1,0 +1,43 @@
+.refusal-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  border-radius: var(--r-lg);
+  background: var(--warn-soft);
+}
+.refusal-notice > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.refusal-body {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: grid;
+  gap: var(--s1);
+  overflow-wrap: anywhere;
+}
+.refusal-body p {
+  margin: 0;
+}
+.refusal-step {
+  flex: none;
+}
+.toast-text .refusal-step {
+  margin-top: var(--s2);
+}
+/* A part of a page a button leads to. */
+.spot:empty {
+  display: none;
+}
+.profile-grid > .spot {
+  display: grid;
+}
+.spot:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--r-lg);
+}

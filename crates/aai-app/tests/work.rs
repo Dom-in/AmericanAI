@@ -389,7 +389,7 @@ async fn an_employee_cannot_decide_on_a_held_action() {
             .approve_tool_call(&actor, id, Some("approving my own request".into()))
             .await;
         assert!(
-            matches!(approved, Err(CoreError::PermissionDenied(_))),
+            matches!(&approved, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
             "{approved:?}"
         );
         let rejected = w.core.reject_tool_call(&actor, id, None).await;
@@ -472,7 +472,7 @@ async fn the_emergency_stop_holds_a_waiting_approval_until_it_is_released() {
     // Approving while stopped is refused before anything is decided or run.
     let approved = w.core.approve_tool_call(&w.owner, id, None).await;
     assert!(
-        matches!(approved, Err(CoreError::PermissionDenied(_))),
+        matches!(&approved, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
         "{approved:?}"
     );
     w.idle().await;
@@ -544,15 +544,15 @@ async fn emergency_stop_is_one_switch_for_chat_work_runs_and_tools() {
     // New work cannot start, waiting runs are not retried, approvals are not run, chat is refused.
     assert!(matches!(
         w.core.start_task_work(task).await,
-        Err(CoreError::PermissionDenied(_))
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)
     ));
     assert!(matches!(
         w.core.assign_and_start(task, ada).await,
-        Err(CoreError::PermissionDenied(_))
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)
     ));
     assert!(matches!(
         w.core.resume_waiting().await,
-        Err(CoreError::PermissionDenied(_))
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)
     ));
     assert!(w.core.ensure_running().is_err());
 
@@ -844,7 +844,7 @@ async fn an_employee_works_one_task_at_a_time_and_a_run_can_be_stopped_and_conti
     w.core.start_task_work(first).await.unwrap();
     let busy = w.core.start_task_work(second).await;
     assert!(
-        matches!(&busy, Err(CoreError::Conflict(m)) if m.contains("one task at a time")),
+        matches!(&busy, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmployeeBusy) && e.to_string().contains("one task at a time")),
         "{busy:?}"
     );
 

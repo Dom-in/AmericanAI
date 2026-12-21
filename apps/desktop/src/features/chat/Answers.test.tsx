@@ -35,7 +35,7 @@ describe("the app's English reasons in the chat", () => {
 
   it("an answer that waits without a code says why in the chosen language", async () => {
     await setLocale("pl");
-    const html = renderToStaticMarkup(<ReplyLine name="Ada" reply={reply({ state: "waiting", ended_at: null, reason: "blocked; it needs your help" })} />);
+    const html = renderToStaticMarkup(<ReplyLine employeeId="e" name="Ada" reply={reply({ state: "waiting", ended_at: null, reason: "blocked; it needs your help" })} />);
     expect(html).not.toContain("it needs your help");
   });
 

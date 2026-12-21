@@ -3,7 +3,6 @@ import { Info } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Button } from "@/components/ui";
-import { failText } from "@/components/LoadProblem";
 import { chatApi, type ChatReply } from "@/lib/api-chat";
 import { queryKeys } from "@/lib/events";
 import { formatInt, formatLatency, formatUsd } from "@/lib/format";
@@ -12,7 +11,9 @@ import { useEmergencyStop } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { useLiveText } from "./data";
 import { RichReply } from "./rich/RichReply";
-import { causeKey, tokensOf, type Held } from "./replies";
+import { StepButton } from "@/components/Refusal";
+import { RELEASE_STOP } from "@/lib/refusals";
+import { causeKey, stepForCause, tokensOf, type Held } from "./replies";
 import { backendLine } from "@/lib/backendText";
 import { BackendReason } from "@/components/BackendReason";
 
@@ -53,9 +54,10 @@ export function HeldNotice({ employeeId, name, held }: { employeeId: string; nam
   const allow = held.needs === "allow";
   const go = useMutation({
     mutationFn: () => (allow ? chatApi.allow(employeeId) : chatApi.sendHeld(employeeId)),
-    onError: (e) => toast("error", t("chat.notSent"), failText(e)),
+    onError: (e) => toast("error", t("chat.notSent"), e),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.teamChat }),
   });
+  const step = stepForCause(held.cause, employeeId);
   const setup = held.needs === "sign_in" || held.needs === "install";
   // While the stop is on, Send would only be refused: say what to do instead.
   const stopped = stop.data?.engaged === true;
@@ -66,8 +68,13 @@ export function HeldNotice({ employeeId, name, held }: { employeeId: string; nam
         <h2 className="held-title">{t(title, { name })}</h2>
         <p className="muted">{allow ? t("chat.allowBody", { name }) : stopped ? t("chat.heldWhileStopped") : <Cause name={name} cause={held.cause} reason={held.reason} />}</p>
       </div>
-      {!stopped && (
+      {stopped ? (
         <div className="held-actions">
+          <StepButton step={RELEASE_STOP} />
+        </div>
+      ) : (
+        <div className="held-actions">
+          {step && <StepButton step={step} />}
           {setup && (
             <Link to="/external-agents" className="btn btn-primary btn-sm">
               {t(held.needs === "sign_in" ? "chat.signInAction" : "chat.installAction")}
@@ -83,8 +90,9 @@ export function HeldNotice({ employeeId, name, held }: { employeeId: string; nam
 }
 
 /** The answer under way, under the last message: writing, or waiting and why. */
-export function ReplyLine({ name, reply: r }: { name: string; reply: ChatReply }) {
+export function ReplyLine({ employeeId, name, reply: r }: { employeeId: string; name: string; reply: ChatReply }) {
   const t = useT();
+  const step = stepForCause(r.waits_for, employeeId);
   return (
     <p className="reply-line" role="status">
       {r.state === "working" ? (
@@ -105,7 +113,8 @@ export function ReplyLine({ name, reply: r }: { name: string; reply: ChatReply }
               {t("chat.replyWaiting", { name })}
               {r.reason && <> <BackendReason className="selectable" text={r.reason} /></>}
             </>
-          )}
+          )}{" "}
+          {step && <StepButton step={step} />}
         </>
       )}
     </p>

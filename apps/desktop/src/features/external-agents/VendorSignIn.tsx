@@ -233,7 +233,7 @@ export function VendorSignIn({ agentId, onSignedIn, onUseApiKey, renderInstall, 
 
   const n = view ? names(view) : { vendor: "", app: "", account: "" };
   const show = (v: VendorSignInView) => client.setQueryData(key, v);
-  const fail = (title: string) => (e: Error) => toast("error", title, e.message);
+  const fail = (title: string) => (e: Error) => toast("error", title, e);
   const start = useMutation({
     mutationFn: async (via: SignInVia) => {
       // Moving on to the vendor's own window: the attempt in the browser ends first.

@@ -95,7 +95,7 @@ export function useSendMessage(employeeId: string) {
           // The owner has moved to another conversation: the text goes back to this one's message box.
           drafts.set((d) => withDraft(d, employeeId, [text, d[employeeId]].filter(Boolean).join("\n\n")));
           if (quote && !quotes.get(employeeId)) quotes.set(employeeId, quote);
-          toast("error", t("chat.notSentDraftKept"), error.message);
+          toast("error", t("chat.notSentDraftKept"), error);
         }
       }
     },

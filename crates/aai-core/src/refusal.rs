@@ -228,9 +228,12 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/../../apps/desktop/src/lib/refusal-codes.json"
         );
-        let listed: Vec<String> =
+        // Each code with the facts its text needs.
+        let listed: BTreeMap<String, Vec<String>> =
             serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let ours: Vec<&str> = RefusalCode::ALL.iter().map(|c| c.as_str()).collect();
+        let listed: Vec<&str> = listed.keys().map(String::as_str).collect();
+        let mut ours: Vec<&str> = RefusalCode::ALL.iter().map(|c| c.as_str()).collect();
+        ours.sort_unstable();
         assert_eq!(
             listed, ours,
             "put the new code in refusal-codes.json, then give it a text and a step"

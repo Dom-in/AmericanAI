@@ -4,8 +4,8 @@
 
 use aai_app::AppCore;
 use aai_app::overlap::OverlapKind;
+use aai_core::OverlapMode;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
-use aai_core::{CoreError, OverlapMode};
 use aai_gateway::*;
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_runtime::trailing_progress;
@@ -192,7 +192,9 @@ async fn by_default_a_task_sharing_files_waits_and_runs_after_the_other() {
     w.core.start_task_work(a).await.unwrap();
     let held = w.core.start_task_work(b).await.unwrap_err();
     assert!(
-        matches!(&held, CoreError::Conflict(m) if m.contains("src/db.rs") && m.contains("Fix the pool")),
+        held.is_refused_for(aai_core::RefusalCode::TaskOverlaps)
+            && held.to_string().contains("src/db.rs")
+            && held.to_string().contains("Fix the pool"),
         "{held}"
     );
     assert!(!w.core.is_task_running(b));

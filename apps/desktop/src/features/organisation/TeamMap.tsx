@@ -58,7 +58,7 @@ function CompanyWorkControls({ companyId, companyName }: { companyId: string; co
             .join("\n"),
         );
     },
-    onError: (e) => toast("error", t("org.workStartFailed"), e.message),
+    onError: (e) => toast("error", t("org.workStartFailed"), e),
   });
   const stop = useMutation({
     mutationFn: () => teamApi.companyWorkStop(companyId),
@@ -67,7 +67,7 @@ function CompanyWorkControls({ companyId, companyName }: { companyId: string; co
       setConfirmStop(false);
       toast("success", t("org.workStopping", { name: companyName }), t("org.workStoppingDetail"));
     },
-    onError: (e) => toast("error", t("org.workStopFailed"), e.message),
+    onError: (e) => toast("error", t("org.workStopFailed"), e),
   });
   const s = state.data;
 

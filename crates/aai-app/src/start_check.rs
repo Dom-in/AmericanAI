@@ -59,7 +59,13 @@ impl AppCore {
         if let Some(run) = self.dispatcher.open_run(id).await?
             && let Some(why) = held_by(&self.run_status_line(&run).await?)
         {
-            return Err(why.into());
+            let ai = matches!(
+                why.code,
+                RefusalCode::AiKeyRefused | RefusalCode::AiLimit | RefusalCode::AiUnavailable
+            );
+            if !ai || !self.an_ai_answers().await? {
+                return Err(why.into());
+            }
         }
         if self.budget_spent(task.company, assignee).await? {
             return Err(Refusal::new(
@@ -70,6 +76,15 @@ impl AppCore {
             .into());
         }
         self.check_room(task, assignee).await
+    }
+
+    /// Whether some connected AI can be asked now: what an earlier attempt was
+    /// told is then over.
+    async fn an_ai_answers(&self) -> CoreResult<bool> {
+        let now = chrono::Utc::now();
+        Ok(self.gateway.accounts().await?.iter().any(|a| {
+            a.is_usable_at(now) && a.health.status != aai_gateway::HealthStatus::Unavailable
+        }))
     }
 
     /// Refused when no AI is connected at all: asked before a plan is drafted, so the

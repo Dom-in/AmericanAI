@@ -219,7 +219,7 @@ async fn the_emergency_stop_holds_messages_until_the_owner_sends_them() {
     }
     let refused = w.core.team_chat_send_held(&w.owner, ada).await;
     assert!(
-        matches!(&refused, Err(CoreError::Conflict(m)) if m.contains("emergency stop")),
+        matches!(&refused, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
         "{refused:?}"
     );
     assert!(w.core.wait_for_idle(WAIT).await);

@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Users } from "lucide-react";
 import { Link } from "react-router";
 import { Disclosure } from "@/components/Disclosure";
+import { Spot } from "@/components/Spot";
 import { Avatar, RunRow } from "@/components/work";
 import { Button, EmptyState, ErrorState, Panel, Skeleton, StatTile } from "@/components/ui";
 import { api, type Company } from "@/lib/api";
@@ -31,7 +32,7 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
   const stop = useMutation({
     mutationFn: (runId: string) => api.workStop(runId),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.work }),
-    onError: (e) => toast("error", tt("companies.stopFailed"), e.message),
+    onError: (e) => toast("error", tt("companies.stopFailed"), e),
   });
   const o = overview.data;
   const counts = o?.task_stats.counts;
@@ -168,7 +169,9 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
       <Disclosure title={tt("companyScreens.extensionsTitle")} summary={tt("companyScreens.extensionsHint")}>
         <ExtensionGrantsPanel companyId={company.id} name={company.name} />
       </Disclosure>
-      <CompanyPauseSection company={company} />
+      <Spot id="pauses">
+        <CompanyPauseSection company={company} />
+      </Spot>
     </div>
   );
 }

@@ -581,7 +581,7 @@ async fn a_paused_or_stopped_job_is_not_worked_on() {
     let calls = w.mock.requests().len();
     let refused = w.core.assign_and_start(sub, w.ada).await;
     assert!(
-        matches!(&refused, Err(CoreError::Conflict(m)) if m.contains("paused")),
+        matches!(&refused, Err(e) if e.is_refused_for(aai_core::RefusalCode::ResultOnHold)),
         "{refused:?}"
     );
     assert_eq!(w.mock.requests().len(), calls);

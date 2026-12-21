@@ -34,7 +34,7 @@ export function AgentsPage() {
   const stop = useMutation({
     mutationFn: (runId: string) => api.workStop(runId),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.work }),
-    onError: (e) => toast("error", t("runs.stopFailed"), e.message),
+    onError: (e) => toast("error", t("runs.stopFailed"), e),
   });
   const resume = useMutation({
     mutationFn: api.workResumeWaiting,
@@ -46,7 +46,7 @@ export function AgentsPage() {
       else if (failed.length === 0) toast("success", t("runs.continued", { count: started }));
       else toast("error", t("runs.partlyContinued", { started, failed: failed.length }), failed.map((f) => f.error ?? t("runs.unknownReason")).join(" · "));
     },
-    onError: (e) => toast("error", t("runs.retryFailed"), e.message),
+    onError: (e) => toast("error", t("runs.retryFailed"), e),
   });
 
   const all = runs.data ?? [];

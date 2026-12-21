@@ -287,7 +287,7 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
     core.set_emergency_stop(true).await.unwrap();
     assert!(matches!(
         core.ext_agent_decide(&owner, &request.id, true).await,
-        Err(CoreError::PermissionDenied(_))
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)
     ));
     core.set_emergency_stop(false).await.unwrap();
     assert_eq!(core.ext_agent_approvals().await.unwrap().len(), 1);

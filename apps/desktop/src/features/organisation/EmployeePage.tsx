@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Disclosure } from "@/components/Disclosure";
+import { Spot } from "@/components/Spot";
 import { TaskBriefRow } from "@/features/companies/TaskBriefRow";
 import { RunRow } from "@/components/work";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
@@ -151,9 +152,11 @@ function Profile({ view }: { view: EmployeeProfileView }) {
         </Disclosure>
       )}
       {!retired && (
-        <Disclosure title={tt("pauses.wakeTitle")} summary={tt("companyScreens.wakeHint")}>
-          <WakeRulesPanel employeeId={e.id} />
-        </Disclosure>
+        <Spot id="wake-rules">
+          <Disclosure title={tt("pauses.wakeTitle")} summary={tt("companyScreens.wakeHint")}>
+            <WakeRulesPanel employeeId={e.id} />
+          </Disclosure>
+        </Spot>
       )}
       {(view.handovers.length > 0 || view.recent_tool_calls.length > 0) && (
         <Disclosure title={tt("companyScreens.historyTitle")} summary={tt("companyScreens.historyHint")}>
