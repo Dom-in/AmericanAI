@@ -404,7 +404,7 @@ impl AppCore {
             .fetch_all(pool)
             .await
             .map_err(storage)?;
-        let folder = aai_workforce::company_workspace(self.workspaces_dir(), Some(company));
+        let folder = self.folders.of(Some(company));
         Ok(CompanyDeletionPreview {
             name,
             contents,

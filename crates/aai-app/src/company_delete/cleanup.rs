@@ -13,6 +13,7 @@ use aai_mcp::{AccessScope, McpError, McpServerId, McpServerPatch};
 use aai_storage::sqlx;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
+use std::path::PathBuf;
 
 /// No secret values: names in the credential store, and ids.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +27,11 @@ pub(super) struct Cleanup {
     /// its go-ahead lists them. The originals are never touched.
     #[serde(default)]
     pub copies: Vec<(TaskId, Vec<String>)>,
+    /// The folders they may be in: the usual one, and one of the owner's if
+    /// the company works there. Noted, because what says so goes with the
+    /// company. Nothing but the copies is ever deleted in them.
+    #[serde(default)]
+    pub folders: Vec<PathBuf>,
     /// What the owner knows these as, for the confirmation.
     #[serde(skip)]
     pub names: Vec<String>,
@@ -111,6 +117,16 @@ impl AppCore {
             let id = task.parse().map_err(|_| bad("not a task id".into()))?;
             plan.copies.push((id, files));
         }
+        if !plan.copies.is_empty() {
+            plan.folders = vec![aai_workforce::company_workspace(
+                self.workspaces_dir(),
+                Some(company),
+            )];
+            let now = self.folders.of(Some(company));
+            if !plan.folders.contains(&now) {
+                plan.folders.push(now);
+            }
+        }
         Ok(plan)
     }
 
@@ -181,11 +197,16 @@ impl AppCore {
             }
         }
         if !plan.copies.is_empty() {
-            let root = aai_workforce::company_workspace(self.workspaces_dir(), Some(company));
-            let copies = plan.copies.clone();
+            let (copies, folders) = (plan.copies.clone(), plan.folders.clone());
             let kept = tokio::task::spawn_blocking(move || {
-                plan.copies
-                    .retain(|(task, files)| !delete_copies(&root, *task, files));
+                plan.copies.retain(|(task, files)| {
+                    // Each folder is tried, also after one that failed.
+                    let failed = plan
+                        .folders
+                        .iter()
+                        .filter(|root| !delete_copies(root, *task, files));
+                    failed.count() > 0
+                });
                 plan.copies
             })
             .await;
@@ -193,6 +214,9 @@ impl AppCore {
                 tracing::error!(error = %e, "deleting the files copied for analysis stopped");
                 copies
             });
+            if !left.copies.is_empty() {
+                left.folders = folders;
+            }
         }
         if let Err(e) = self.leave_shared_connections(company).await {
             // Harmless: the ids it still lists belong to nobody any more.
