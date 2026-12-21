@@ -336,3 +336,121 @@ fn config_versioned_interpreters_and_more_launchers_reach_the_deny_list() {
         assert!(!denied(&class), "{program} {args:?}: {class:?}");
     }
 }
+
+/// S127: launchers by base name, more launchers and inline-code flags, and a
+/// denied program named by its full path; and no refusal for a
+/// `git -c` call whose message mentions a denied word, or for `perl
+/// -version`.
+#[test]
+fn remaining_launchers_and_fewer_false_refusals() {
+    let policy = ShellPolicy::default();
+    let facts = ProjectFacts::default();
+    let call = |program: &str, args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+        policy.classify_direct(program, &args, &facts)
+    };
+    let denied = |c: &CommandClass| matches!(c, CommandClass::Denied { .. });
+    for (program, args) in [
+        // Versioned launcher names.
+        ("pwsh7", &["-c", "format c:"][..]),
+        ("bash5", &["-c", "reboot"][..]),
+        // More launchers.
+        ("nice", &["shutdown", "-h", "now"][..]),
+        ("setsid", &["reboot"][..]),
+        ("watch", &["-n", "1", "diskpart"][..]),
+        ("parallel", &["reboot", ":::", "a"][..]),
+        ("tmux", &["new", "-d", "shutdown"][..]),
+        ("screen", &["-dm", "reboot"][..]),
+        ("flock", &["/tmp/l", "reboot"][..]),
+        ("stdbuf", &["-o0", "shutdown"][..]),
+        ("time", &["reboot"][..]),
+        // Inline code.
+        ("expect", &["-c", "spawn reboot"][..]),
+        ("gdb", &["-batch", "-ex", "shell reboot"][..]),
+        ("gdb", &["--eval-command=shell shutdown"][..]),
+        ("Rscript", &["-e", "system('reboot')"][..]),
+        ("osascript", &["-e", "do shell script \"shutdown\""][..]),
+        ("lua", &["-e", "os.execute('reboot')"][..]),
+        ("lua5.4", &["-e", "os.execute('reboot')"][..]),
+        // A denied program named by its full path.
+        (r"C:\Windows\System32\diskpart.exe", &[][..]),
+        ("/sbin/reboot", &[][..]),
+        // git configuration still counts, alone or as an alias.
+        ("git", &["-c", "core.pager=format c:", "log"][..]),
+        ("git", &["config", "alias.x", "!reboot"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(denied(&class), "{program} {args:?}: {class:?}");
+    }
+    for (program, args) in [
+        // Only the -c values are checked, not the message.
+        (
+            "git",
+            &["-c", "user.name=x", "commit", "-m", "format the code"][..],
+        ),
+        (
+            "git",
+            &["-c", "core.autocrlf=false", "log", "--grep", "reboot"][..],
+        ),
+        // -version and -help end perl before any code.
+        ("perl", &["-version"][..]),
+        ("perl", &["-help"][..]),
+        // Ordinary uses of the new names.
+        ("lua", &["format.lua"][..]),
+        ("gdb", &["--version"][..]),
+        ("awk", &["{print $1}", "reboot.log"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(!denied(&class), "{program} {args:?}: {class:?}");
+    }
+    // A bundle with -e still counts for perl.
+    assert!(denied(&call("perl", &["-lne", "system('reboot')"])));
+}
+
+/// S155: wrappers that run the program named in their arguments.
+#[test]
+fn wrappers_pass_a_denied_name_to_the_deny_list() {
+    let policy = ShellPolicy::default();
+    let facts = ProjectFacts::default();
+    let call = |program: &str, args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+        policy.classify_direct(program, &args, &facts)
+    };
+    let denied = |c: &CommandClass| matches!(c, CommandClass::Denied { .. });
+    for (program, args) in [
+        ("strace", &["-f", "reboot"][..]),
+        ("chroot", &["/", "shutdown"][..]),
+        ("unshare", &["-r", "reboot"][..]),
+        ("nsenter", &["-t", "1", "-m", "diskpart"][..]),
+        ("valgrind", &["reboot"][..]),
+        ("firejail", &["shutdown"][..]),
+        ("bwrap", &["--bind", "/", "/", "reboot"][..]),
+        ("uvx", &["reboot"][..]),
+        ("pipx", &["run", "reboot"][..]),
+        ("uv", &["run", "shutdown"][..]),
+        ("uv", &["--quiet", "run", "reboot"][..]),
+        ("gdb", &["--args", "reboot", "now"][..]),
+        // R113.
+        ("uv", &["tool", "run", "reboot"][..]),
+        ("uv", &["--directory", "d", "run", "shutdown"][..]),
+        ("uv", &["--project", "p", "run", "reboot"][..]),
+        ("ltrace", &["reboot"][..]),
+        ("ionice", &["-c", "3", "shutdown"][..]),
+        ("taskset", &["-c", "0", "reboot"][..]),
+        ("chrt", &["-f", "1", "reboot"][..]),
+        ("catchsegv", &["diskpart"][..]),
+        ("gdb", &["-p", "1", "reboot"][..]),
+        ("gdb", &["--pid=1", "shutdown"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(denied(&class), "{program} {args:?}: {class:?}");
+    }
+    for (program, args) in [
+        ("pipx", &["list", "reboot"][..]),
+        ("uv", &["pip", "install", "reboot-tools"][..]),
+        ("gdb", &["./app", "core"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(!denied(&class), "{program} {args:?}: {class:?}");
+    }
+}
