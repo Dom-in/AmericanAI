@@ -10,7 +10,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_git::local::CloneOptions;
 use aai_git::provider::MergeStrategy;
 use aai_git::service::NewConnectedRepo;
-use aai_git::{ConnectedRepo, GitAccountId, PrMode, RepoPolicy, Templates};
+use aai_git::{ConnectedRepo, GitAccountId, PrMode, RepoPolicy, RepositoryId, Templates};
 use aai_security::{Action, Actor, Resource};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -137,6 +137,53 @@ impl AppCore {
                 Err(e)
             }
         }
+    }
+
+    /// Download a connected repository that has no copy on this computer yet
+    /// into `folder`. Tasks that waited for it start again.
+    pub async fn repository_download(
+        &self,
+        actor: &Actor,
+        id: RepositoryId,
+        folder: PathBuf,
+    ) -> CoreResult<ConnectedRepository> {
+        self.require_repo_owner(actor).await?;
+        let repo = self.git.get_repository(id).await?;
+        if repo.local_path.is_some() {
+            return Err(CoreError::Conflict(format!(
+                "{} is already on this computer",
+                repo.full_name()
+            )));
+        }
+        if repo.account_id.is_none() {
+            return Err(CoreError::Invalid(format!(
+                "{} has no git account to download it with; connect it again",
+                repo.full_name()
+            )));
+        }
+        check_target(&folder)?;
+        let input = ConnectRepositoryInput {
+            account_id: repo.account_id,
+            owner: repo.owner.clone(),
+            name: repo.name.clone(),
+            local_path: folder,
+            clone_url: None,
+            company_id: repo.company_id,
+            project_id: repo.project_id,
+        };
+        let defaults = super::template::defaults_for_repository(&repo.owner, &repo.name);
+        let done = self.clone_connected(&repo, &input, defaults).await?;
+        self.record_change(
+            actor,
+            crate::change_audit::ChangeRecord::new("git.repository.download", "repository")
+                .id(id)
+                .details(serde_json::json!({ "repository": repo.full_name() })),
+        )
+        .await;
+        if let Err(e) = self.start_waiting_for_repository().await {
+            tracing::warn!(error = %e, "tasks waiting for a repository could not be started");
+        }
+        Ok(done)
     }
 
     async fn clone_connected(

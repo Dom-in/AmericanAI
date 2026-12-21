@@ -181,6 +181,7 @@ impl World {
                 employee: self.ada,
                 launch_ref: run.id.to_string(),
                 repository: "repo-1".into(),
+                own_folder: None,
                 spec_id: "fake".into(),
                 worktree: Worktree::open(&path, &self.root).unwrap(),
                 prompt: "publish".into(),
