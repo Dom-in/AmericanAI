@@ -4,7 +4,7 @@ export default {
   connectAnother: "Connect another",
   connectDesc: "So employees can copy your code, work on it in their own branches and open pull requests.",
   about: "For code work: employees copy your repositories, push branches and open pull requests through this account.",
-  needBody: "Connect GitHub first. Then choose the repository employees should work on.",
+  needBody: "Employees work without a repository too; you need one only for code. Connect GitHub first. Then choose the repository employees should work on.",
   step1: "1. Make a token on GitHub",
   step1Body: "A token is a password just for this app. GitHub opens with the right settings filled in. Under “Repository access”, choose the repositories, press “Generate token” and copy it.",
   openNew: "Open GitHub",

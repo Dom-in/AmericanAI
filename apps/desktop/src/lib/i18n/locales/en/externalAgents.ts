@@ -49,7 +49,6 @@ export default {
   notEnabled: "{name} (not enabled)",
   repos: "Trusted repositories",
   reposNote: "Some apps read settings from a repository. They only work in a repository you trust here, and never when a branch changed those settings.",
-  noRepos: "This company has no connected repositories.",
   noClone: "No local clone",
   trustConfig: "Trust its configuration",
   trustFailed: "Could not change trust for {name}",

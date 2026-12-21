@@ -49,7 +49,6 @@ export default {
   notEnabled: "{name} (nicht aktiviert)",
   repos: "Vertrauenswürdige Repositorys",
   reposNote: "Manche Apps lesen Einstellungen aus einem Repository. Sie arbeiten nur in einem Repository, dem du hier vertraust, und nie, wenn ein Branch diese Einstellungen geändert hat.",
-  noRepos: "Diese Firma hat keine verbundenen Repositorys.",
   noClone: "Keine lokale Kopie",
   trustConfig: "Seiner Konfiguration vertrauen",
   trustFailed: "Das Vertrauen für {name} konnte nicht geändert werden",
