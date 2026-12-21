@@ -111,7 +111,7 @@ export default {
   "attach.card": "AI:n för din anställda",
   "attach.use": "Anslut till {name}",
   "attach.other": "Välj en annan",
-  "attach.next": "Arbete som väntar fortsätter. Inget annat skickas.",
+  "attach.next": "Arbete som väntade på en AI fortsätter där det går. Om det inte går än får du veta varför. Inget annat skickas.",
   "attach.notNow": "Inte nu",
   "attach.notNowNote": "Arbetet för {name} väntar tills du ansluter en AI.",
   "welcome.noAi": "Jag har ingen AI än, så jag kan inte svara. Anslut en så börjar jag.",
@@ -120,4 +120,8 @@ export default {
   "problem.attach": "AI:n kunde inte anslutas till din anställda",
   "attach.allow": "När du ansluter låter du appen {app} skriva svaren från {name} i den här chatten. Den får inga verktyg där.",
   "attach.allowPlan": "När du ansluter låter du dina anställda använda ditt ChatGPT-abonnemang, även när du är borta. Deras arbete räknas mot ditt abonnemang. Du kan stänga av det under AI-konton.",
+  "attach.done": "{name} har en AI nu",
+  "attach.carried.continued": "{name} fortsätter med arbetet som väntade.",
+  "attach.carried.not_yet": "Arbetet som väntade har inte fortsatt än. Chatten visar vad som saknas.",
+  "attach.carried.nothing": "Inget väntade. Skriv till {name} för att börja.",
 };

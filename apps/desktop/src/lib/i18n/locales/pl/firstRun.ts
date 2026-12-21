@@ -111,7 +111,7 @@ export default {
   "attach.card": "AI dla Twojego pracownika",
   "attach.use": "Podłącz dla: {name}",
   "attach.other": "Wybierz inną",
-  "attach.next": "Praca, która czeka, ruszy dalej. Nic innego nie zostanie wysłane.",
+  "attach.next": "Praca, która czekała na AI, ruszy, jeśli to możliwe. Jeśli jeszcze nie może, zobaczysz dlaczego. Nic innego nie zostanie wysłane.",
   "attach.notNow": "Nie teraz",
   "attach.notNowNote": "Praca, którą ma {name}, poczeka, aż podłączysz AI.",
   "welcome.noAi": "Nie mam jeszcze AI, więc nie mogę odpowiedzieć. Podłącz ją, a zacznę.",
@@ -120,4 +120,8 @@ export default {
   "problem.attach": "Nie udało się podłączyć AI do pracownika",
   "attach.allow": "Podłączając, pozwalasz aplikacji {app} pisać odpowiedzi w tym czacie (pracownik: {name}). Nie dostaje tam żadnych narzędzi.",
   "attach.allowPlan": "Podłączając, pozwalasz pracownikom korzystać z Twojego planu ChatGPT, także pod Twoją nieobecność. Ich praca zużywa Twój plan. Możesz to wyłączyć w kontach AI.",
+  "attach.done": "{name} ma już AI",
+  "attach.carried.continued": "{name} wraca do pracy, która czekała.",
+  "attach.carried.not_yet": "Praca, która czekała, jeszcze nie ruszyła. Czat pokazuje, czego jeszcze potrzeba.",
+  "attach.carried.nothing": "Nic nie czekało. Napisz, żeby zacząć (pracownik: {name}).",
 };

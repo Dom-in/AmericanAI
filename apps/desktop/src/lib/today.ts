@@ -46,13 +46,23 @@ export function needsYou(b: Briefing): NeedItem[] {
   // Runs waiting for an approval or an answer are already listed as that.
   for (const r of b.waiting_runs) {
     if (r.status === "waiting_for_approval") continue;
-    items.push({ key: `w-${r.id}`, kind: "waiting", title: `${r.employee_name}: ${AGENT_STATUS[r.status].label.toLowerCase()}`, detail: r.status_reason ?? r.task_title, to: `/agents/${r.id}`, dismissTask: null });
+    items.push({ key: `w-${r.id}`, kind: "waiting", title: `${r.employee_name}: ${AGENT_STATUS[r.status].label.toLowerCase()}`, detail: waitingDetail(r), to: `/agents/${r.id}`, dismissTask: null });
   }
   for (const r of b.recovery?.interrupted ?? []) {
     if (r.resumed) continue;
     items.push({ key: `i-${r.run_id}`, kind: "interrupted", title: t("lib.interruptedOnClose", { name: r.employee_name }), detail: r.not_resumed_reason ?? t("lib.notContinued"), to: `/agents/${r.run_id}`, dismissTask: null });
   }
   return items;
+}
+
+/**
+ * What a waiting run's line says under its title. Waiting for a model, the
+ * recorded reason is the app's technical text ("all options exhausted: …"), so a
+ * plain sentence in the owner's language stands there instead.
+ */
+export function waitingDetail(r: Briefing["waiting_runs"][number]): string | null {
+  if (r.status === "waiting_for_resources") return t("lib.waitsForAi");
+  return r.status_reason ?? r.task_title;
 }
 
 /** Local midnight of `now`, as the instant the backend compares with. */

@@ -111,7 +111,7 @@ export default {
   "attach.card": "La IA para tu empleado",
   "attach.use": "Conectar a {name}",
   "attach.other": "Elegir otra",
-  "attach.next": "El trabajo en espera continúa. No se envía nada más.",
+  "attach.next": "El trabajo que esperaba una IA sigue donde se puede. Si todavía no puede, te diremos por qué. No se envía nada más.",
   "attach.notNow": "Ahora no",
   "attach.notNowNote": "El trabajo de {name} sigue esperando hasta que conectes una IA.",
   "welcome.noAi": "Todavía no tengo una IA, así que no puedo responder. Conecta una y empiezo.",
@@ -120,4 +120,8 @@ export default {
   "problem.attach": "No se pudo conectar la IA a tu empleado",
   "attach.allow": "Al conectar, permites que la aplicación {app} escriba las respuestas de {name} en este chat. Ahí no recibe ninguna herramienta.",
   "attach.allowPlan": "Al conectar, permites que tus empleados usen tu plan de ChatGPT, también cuando no estás. Su trabajo se descuenta de tu plan. Puedes desactivarlo en las cuentas de IA.",
+  "attach.done": "{name} ya tiene una IA",
+  "attach.carried.continued": "{name} sigue con el trabajo que esperaba.",
+  "attach.carried.not_yet": "El trabajo en espera todavía no ha seguido. El chat dice qué falta.",
+  "attach.carried.nothing": "No había nada en espera. Escribe a {name} para empezar.",
 };

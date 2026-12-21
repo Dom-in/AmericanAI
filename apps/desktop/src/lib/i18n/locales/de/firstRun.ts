@@ -111,7 +111,7 @@ export default {
   "attach.card": "Die KI für deinen Mitarbeiter",
   "attach.use": "Mit {name} verbinden",
   "attach.other": "Eine andere wählen",
-  "attach.next": "Wartende Arbeit geht weiter. Sonst wird nichts gesendet.",
+  "attach.next": "Arbeit, die auf eine KI gewartet hat, geht weiter, wo das möglich ist. Wenn noch nicht, erfährst du warum. Sonst wird nichts gesendet.",
   "attach.notNow": "Nicht jetzt",
   "attach.notNowNote": "Die Arbeit von {name} wartet weiter, bis du eine KI verbindest.",
   "welcome.noAi": "Ich habe noch keine KI, darum kann ich nicht antworten. Verbinde eine, dann lege ich los.",
@@ -120,4 +120,8 @@ export default {
   "problem.attach": "Die KI konnte nicht mit deinem Mitarbeiter verbunden werden",
   "attach.allow": "Mit dem Verbinden erlaubst du der App {app}, die Antworten von {name} in diesem Chat zu schreiben. Werkzeuge bekommt sie dort nicht.",
   "attach.allowPlan": "Mit dem Verbinden erlaubst du deinen Mitarbeitern, deinen ChatGPT-Tarif zu nutzen, auch wenn du weg bist. Ihre Arbeit zählt auf deinen Tarif. Du kannst das unter „KI-Konten“ wieder ausschalten.",
+  "attach.done": "{name} hat jetzt eine KI",
+  "attach.carried.continued": "{name} macht mit der wartenden Arbeit weiter.",
+  "attach.carried.not_yet": "Die wartende Arbeit geht noch nicht weiter. Im Chat steht, was noch fehlt.",
+  "attach.carried.nothing": "Es hat nichts gewartet. Schreib {name}, um anzufangen.",
 };

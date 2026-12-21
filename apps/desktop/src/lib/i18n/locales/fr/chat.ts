@@ -29,6 +29,7 @@ export default {
   noMessages: "Aucun message",
   youSaid: "Vous : {text}",
   trialReply: "Mode d'essai : ce n'est pas une vraie IA, donc personne n'a lu votre message et ceci n'est pas une réponse. Connectez une IA pour recevoir de vraies réponses.",
+  practiceMode: "Mode d'essai (pas une vraie IA)",
   "presence.idle": "Disponible",
   "presence.on_hold": "En attente",
   "presence.working": "Au travail",

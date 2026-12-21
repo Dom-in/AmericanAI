@@ -22,7 +22,8 @@ import { useCatalog, useCompanies, useLocalProbes } from "@/lib/queries";
 import { runStatusApi } from "@/lib/api-run-status";
 import { saveStarter, starterFor } from "@/lib/starter";
 import { ErrorState, Skeleton } from "@/components/ui";
-import { connectKey, type StartBackend } from "./actions";
+import { toast } from "@/lib/toast";
+import { carryOn, connectKey, type StartBackend } from "./actions";
 import type { AccountSlot } from "./ConnectStep";
 import { extrasBackend } from "./backend";
 import { presenceOffForNewInstall } from "./extras";
@@ -50,15 +51,6 @@ const backend: StartBackend = {
   allowPlan: (id, allowed) => chatgptApi.setBackgroundUse(id, allowed),
 };
 
-/** Work that waited for an AI goes on, when it can. Not being able to is no failure: the chat says why it waits. */
-async function keepGoing(employeeId: string): Promise<void> {
-  try {
-    const line = await runStatusApi.employee(employeeId);
-    if (line?.phase === "waiting" && line.keep_going) await runStatusApi.keepGoing(line.run_id);
-  } catch (e) {
-    console.warn("waiting work did not go on after an AI was connected", e);
-  }
-}
 
 export function FirstRunScreen({ onFinish, firstLaunch = false, connectFor }: { onFinish: (path: string) => void; firstLaunch?: boolean; connectFor?: { employeeId: string; name: string } }) {
   const client = useQueryClient();
@@ -105,7 +97,9 @@ export function FirstRunScreen({ onFinish, firstLaunch = false, connectFor }: { 
     onConnected: (demo: boolean) => {
       const starter = starterFor(connectFor.employeeId);
       if (starter) saveStarter({ ...starter, demo, noAi: false });
-      void keepGoing(connectFor.employeeId).finally(() => {
+      void carryOn(runStatusApi, connectFor.employeeId).then((what) => {
+        // Said plainly either way: what goes on now, or what to do next.
+        toast(what === "not_yet" ? "info" : "success", t("firstRun.attach.done", { name: connectFor.name }), t(`firstRun.attach.carried.${what}`, { name: connectFor.name }));
         for (const key of [queryKeys.org, queryKeys.staffing, queryKeys.teamChatList, queryKeys.work, queryKeys.tasks]) void client.invalidateQueries({ queryKey: key });
         onFinish(`/chat/${connectFor.employeeId}`);
       });

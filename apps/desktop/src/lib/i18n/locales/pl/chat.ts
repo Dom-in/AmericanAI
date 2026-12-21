@@ -29,6 +29,7 @@ export default {
   noMessages: "Brak wiadomości",
   youSaid: "Ty: {text}",
   trialReply: "Tryb próbny: to nie jest prawdziwa AI, więc nikt nie przeczytał Twojej wiadomości i to nie jest odpowiedź. Połącz AI, aby dostawać prawdziwe odpowiedzi.",
+  practiceMode: "Tryb próbny (nie prawdziwa AI)",
   "presence.idle": "Wolne ręce",
   "presence.on_hold": "Wstrzymane",
   "presence.working": "Pracuje",

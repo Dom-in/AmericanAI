@@ -1,7 +1,8 @@
 /** What each button of the guided start does, and every way it can go wrong. */
 import { describe, expect, it, vi } from "vitest";
 import { AppError } from "@/lib/api";
-import { attach, begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
+import type { RunStatusLine } from "@/lib/api-run-status";
+import { attach, begin, carryOn, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
 import { account, model, probe, service } from "./fixtures.test-data";
 import { modelOption } from "./flow";
 
@@ -128,5 +129,32 @@ describe("connecting an AI for an employee made without one", () => {
     const b = backend({ connect: async () => Promise.reject(failure("invalid")) });
     expect(problem(await attach(b, "e", ai, "plan")).fix).toBe("other_ai");
     expect(b.allowPlan).toHaveBeenLastCalledWith("plan", false);
+  });
+});
+
+describe("after an AI is connected for an employee", () => {
+  const line = (patch: Partial<RunStatusLine>): RunStatusLine => ({ run_id: "r", task_id: "t", employee_id: "e", employee_name: "Ola", phase: "waiting", reason: "no_model", since: "", steps: 0, approval_id: null, tool: null, retry_at: null, detail: null, keep_going: "continue", blocked_by: null, ...patch });
+  const status = (l: RunStatusLine | null, keepGoing: () => Promise<unknown> = async () => null) => ({ employee: vi.fn(async () => l), keepGoing: vi.fn(keepGoing) });
+
+  it("carries on the work that waited for one", async () => {
+    const b = status(line({}));
+    expect(await carryOn(b, "e")).toBe("continued");
+    expect(b.keepGoing).toHaveBeenCalledWith("r");
+    expect(await carryOn(status(line({ phase: "stopped", reason: "model_error", keep_going: "start_again" })), "e")).toBe("continued");
+  });
+
+  it("says when it cannot go on yet, and calls nothing then", async () => {
+    const blocked = status(line({ keep_going: null, blocked_by: "approval" }));
+    expect(await carryOn(blocked, "e")).toBe("not_yet");
+    expect(blocked.keepGoing).not.toHaveBeenCalled();
+    expect(await carryOn(status(line({}), async () => Promise.reject(new Error("busy"))), "e")).toBe("not_yet");
+  });
+
+  it("says when nothing waited", async () => {
+    for (const l of [null, line({ phase: "done", reason: "finished" }), line({ phase: "working", reason: "working" })]) {
+      const b = status(l);
+      expect(await carryOn(b, "e")).toBe("nothing");
+      expect(b.keepGoing).not.toHaveBeenCalled();
+    }
   });
 });

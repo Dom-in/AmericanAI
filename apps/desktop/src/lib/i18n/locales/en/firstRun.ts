@@ -111,7 +111,7 @@ export default {
   "attach.card": "The AI for your employee",
   "attach.use": "Connect to {name}",
   "attach.other": "Choose another",
-  "attach.next": "Work that waits goes on. Nothing else is sent.",
+  "attach.next": "Work that waited for an AI goes on where it can. If it can't yet, you'll be told why. Nothing else is sent.",
   "attach.notNow": "Not now",
   "attach.notNowNote": "{name}'s work keeps waiting until you connect an AI.",
   "welcome.noAi": "I don't have an AI yet, so I can't answer. Connect one and I'll start.",
@@ -120,4 +120,8 @@ export default {
   "problem.attach": "The AI couldn't be connected to your employee",
   "attach.allow": "Connecting lets the {app} app write {name}'s answers in this chat. It gets no tools there.",
   "attach.allowPlan": "Connecting lets your employees use your ChatGPT plan, also when you are away. Their work counts against your plan. You can switch this off under AI accounts.",
+  "attach.done": "{name} has an AI now",
+  "attach.carried.continued": "{name} goes on with the work that waited.",
+  "attach.carried.not_yet": "The waiting work has not gone on yet. The chat says what it still needs.",
+  "attach.carried.nothing": "Nothing was waiting. Write to {name} to begin.",
 };

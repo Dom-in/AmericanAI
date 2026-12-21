@@ -175,6 +175,7 @@ export default {
   workStoppedError: "Arbetet med en uppgift stoppades av ett fel",
   interruptedOnClose: "{name}: avbröts när appen stängdes",
   notContinued: "inte fortsatt",
+  waitsForAi: "Väntar tills en AI kan ta det här arbetet. Anslut en, eller titta i dina AI-konton.",
   "mapGroup.working.label": "Arbetar",
   "mapGroup.working.meaning": "En körning pågår: planerar, utför, kontrollerar eller lämnar över.",
   "mapGroup.needs_you.label": "Väntar på ditt OK",

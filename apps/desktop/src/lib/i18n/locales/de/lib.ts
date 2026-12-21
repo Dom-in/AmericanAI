@@ -175,6 +175,7 @@ export default {
   workStoppedError: "Die Arbeit an einer Aufgabe wurde mit einem Fehler beendet",
   interruptedOnClose: "{name}: beim Schließen der App unterbrochen",
   notContinued: "nicht fortgesetzt",
+  waitsForAi: "Wartet, bis eine KI diese Arbeit übernehmen kann. Verbinde eine oder sieh in deinen KI-Konten nach.",
   "mapGroup.working.label": "Arbeitet",
   "mapGroup.working.meaning": "Ein Lauf ist aktiv: planen, ausführen, prüfen oder übergeben.",
   "mapGroup.needs_you.label": "Wartet auf Ihr OK",
