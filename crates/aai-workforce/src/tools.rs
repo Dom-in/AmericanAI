@@ -14,7 +14,7 @@ pub use crate::cancel::RunCancellation;
 use crate::dispatch::RunPreparer;
 use crate::folders::CompanyFolders;
 use crate::run_context::{RunContextSource, RunGrantContext};
-use aai_core::id::{CompanyId, EmployeeId, RunId};
+use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::ToolSpec;
 use aai_org::OrgService;
@@ -33,6 +33,7 @@ use std::sync::{Arc, RwLock};
 /// What one run may do: fixed when the run is prepared.
 #[derive(Clone)]
 struct Grant {
+    employee: EmployeeId,
     permissions: PermissionSet,
     workspace: Workspace,
     policy: ApprovalPolicy,
@@ -306,6 +307,90 @@ impl RegistryTools {
         self
     }
 
+    /// The employee's permissions and when they ask a person, as both
+    /// are stored now: what every run and every check is prepared with.
+    async fn rules(&self, employee: EmployeeId) -> CoreResult<(PermissionSet, ApprovalPolicy)> {
+        let org_tools = self
+            .org
+            .effective_tools(employee)
+            .await
+            .map_err(CoreError::from)?;
+        let policy = self
+            .org
+            .approval_policy_of(employee)
+            .await
+            .map_err(CoreError::from)?;
+        Ok((permissions_for(&org_tools), policy))
+    }
+
+    /// The rules a call is decided under. The emergency stop and
+    /// the way to cancel it are added by [`ToolExecutor::execute`].
+    fn context(
+        &self,
+        grant: Grant,
+        run: RunId,
+        task: Option<TaskId>,
+        company: Option<CompanyId>,
+    ) -> ToolContext {
+        let mut ctx = ToolContext::new(run, grant.employee, grant.workspace)
+            .with_permissions(grant.permissions)
+            .with_policy(grant.policy)
+            .with_attendance(grant.context.attendance)
+            .with_delegated_by(grant.context.delegated_by);
+        if let Some(t) = task {
+            ctx = ctx.with_task(t);
+        }
+        if let Some(g) = &self.grant_check {
+            ctx = ctx.with_grants(g.clone());
+        }
+        if let Some(c) = company {
+            ctx = ctx.with_company(c);
+        }
+        ctx
+    }
+
+    /// The rules the calls of `employee` would be decided under in a new,
+    /// ordinary task somebody follows in the app, for
+    /// [`ToolRegistry::preview`]. Built by the same code as a run's; the
+    /// emergency stop is left out, so the answer is what applies once it is
+    /// released.
+    pub async fn look_context(
+        &self,
+        employee: EmployeeId,
+        company: CompanyId,
+        workspace: Workspace,
+    ) -> CoreResult<ToolContext> {
+        let (permissions, policy) = self.rules(employee).await?;
+        let grant = Grant {
+            employee,
+            permissions,
+            workspace,
+            policy,
+            context: RunGrantContext::default(),
+        };
+        Ok(self.context(grant, RunId::new(), Some(TaskId::new()), Some(company)))
+    }
+
+    /// Something was taken from `employee`: work already under way loses it
+    /// now, not only when it is prepared the next time. Never adds anything.
+    pub async fn take_back(&self, employee: EmployeeId) -> CoreResult<()> {
+        let (now, policy) = self.rules(employee).await?;
+        let mut grants = self
+            .grants
+            .write()
+            .map_err(|_| CoreError::Internal("tool grants lock poisoned".into()))?;
+        for g in grants.values_mut().filter(|g| g.employee == employee) {
+            g.policy = g.policy.stricter(policy);
+            g.permissions = g
+                .permissions
+                .iter()
+                .filter(|p| now.has(p))
+                .map(str::to_string)
+                .collect();
+        }
+        Ok(())
+    }
+
     fn grant(&self, run: RunId) -> Option<Grant> {
         self.grants.read().ok()?.get(&run).cloned()
     }
@@ -317,22 +402,13 @@ impl RegistryTools {
         employee: EmployeeId,
         company: Option<CompanyId>,
     ) -> CoreResult<Standing> {
-        let org_tools = self
-            .org
-            .effective_tools(employee)
-            .await
-            .map_err(CoreError::from)?;
-        let policy = self
-            .org
-            .approval_policy_of(employee)
-            .await
-            .map_err(CoreError::from)?;
+        let (permissions, policy) = self.rules(employee).await?;
         let root = self.folders.ready(company).map_err(|e| {
             let folder = self.folders.of(company);
             CoreError::Internal(format!("cannot open workspace {}: {e}", folder.display()))
         })?;
         Ok(Standing {
-            permissions: permissions_for(&org_tools),
+            permissions,
             workspace: Workspace::new(&root).map_err(CoreError::from)?,
             policy,
         })
@@ -385,6 +461,7 @@ impl RunPreparer for RegistryTools {
             }),
         };
         let grant = Grant {
+            employee: run.employee_id,
             permissions: standing.permissions,
             workspace: standing.workspace,
             policy: standing.policy,
@@ -451,22 +528,10 @@ impl ToolExecutor for RegistryTools {
                 "ERROR [permission_denied]: this run has not been granted any tools",
             );
         };
-        let mut ctx = ToolContext::new(run.id, run.employee_id, grant.workspace)
-            .with_permissions(grant.permissions)
-            .with_policy(grant.policy)
+        let mut ctx = self
+            .context(grant, run.id, run.task_id, run.company_id)
             .with_emergency_stop(self.emergency_stop.clone())
-            .with_cancel(self.cancellation.run_token(run.id))
-            .with_attendance(grant.context.attendance)
-            .with_delegated_by(grant.context.delegated_by);
-        if let Some(t) = run.task_id {
-            ctx = ctx.with_task(t);
-        }
-        if let Some(g) = &self.grant_check {
-            ctx = ctx.with_grants(g.clone());
-        }
-        if let Some(c) = run.company_id {
-            ctx = ctx.with_company(c);
-        }
+            .with_cancel(self.cancellation.run_token(run.id));
         if let Some(scope) = self.network_scopes.as_ref().and_then(|s| s.get(run.id)) {
             ctx = ctx.with_network_scope(scope);
         }

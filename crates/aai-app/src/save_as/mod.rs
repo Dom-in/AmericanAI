@@ -18,6 +18,7 @@
 
 mod render;
 
+pub(crate) use render::md_inline;
 pub use render::{SaveFile, render};
 
 use crate::AppCore;
