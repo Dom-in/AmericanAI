@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-communication-page"
+description = "Enables the communication_page command without any pre-configured scope."
+commands.allow = ["communication_page"]
+
+[[permission]]
+identifier = "deny-communication-page"
+description = "Denies the communication_page command without any pre-configured scope."
+commands.deny = ["communication_page"]

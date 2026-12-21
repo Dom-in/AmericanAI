@@ -125,3 +125,33 @@ pub fn forward_voice(app: AppHandle, voice: &aai_app::voice::VoiceService) {
         }
     });
 }
+
+/// Something was written or changed in a conversation or channel; the
+/// Communication page reads again. Carries nothing: these messages are kept
+/// off the event bus, where an automation could answer its own post.
+pub const COMMUNICATION_CHANGED: &str = "aai://communication-changed";
+
+pub fn forward_communication(app: AppHandle, core: &aai_app::AppCore) {
+    use aai_comms::CommsEvent as E;
+    let mut rx = core.comms.subscribe();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(E::InboxItemAdded(_) | E::PresenceChanged(_)) => {}
+                Ok(
+                    E::MessagePosted(_)
+                    | E::MessageEdited(_)
+                    | E::MessageDeleted { .. }
+                    | E::ChannelCreated(_)
+                    | E::ChannelUpdated(_),
+                )
+                | Err(RecvError::Lagged(_)) => {
+                    if let Err(e) = app.emit(COMMUNICATION_CHANGED, ()) {
+                        tracing::warn!(error = %e, "could not tell the webview about a message");
+                    }
+                }
+                Err(RecvError::Closed) => break,
+            }
+        }
+    });
+}

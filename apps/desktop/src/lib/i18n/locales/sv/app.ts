@@ -86,6 +86,7 @@ export default {
   waitingForYou: "{count} väntar på dig",
   readingAccounts: "Läser konton…",
   noAccounts: "Inga anslutna konton",
+  signedInApp: "Inloggad: {apps}",
   accountCount: {"one": "{count} konto", "other": "{count} konton"},
   needAttention: "{count} behöver åtgärdas",
   modelsAvailable: {"one": "{count} modell tillgänglig", "other": "{count} modeller tillgängliga"},

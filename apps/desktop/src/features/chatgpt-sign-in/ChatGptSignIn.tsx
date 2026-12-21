@@ -19,6 +19,7 @@ import { queryKeys } from "@/lib/events";
 import { t, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useOpenUsage } from "./ChatGptPlanNote";
+import { atLimit, isLocked } from "./planAccount";
 import { chatgptKey, useChatGptAccounts } from "./useChatGptAccounts";
 import { SignInOffer } from "@/features/external-agents/SignInOffer";
 import "@/features/external-agents/vendor-sign-in.css";
@@ -157,6 +158,7 @@ export function ChatGptCard(props: CardProps) {
   const { accounts, compact, waiting, busy, problem, onSignIn, onCancel, onUse } = props;
   const current = accounts.find((a) => a.active) ?? (accounts.length === 1 ? accounts[0] : undefined);
   const others = accounts.filter((a) => a !== current);
+  const limited = atLimit(accounts);
   return (
     <section className="vendor-signin" aria-label={t("chatgptSignIn.title")}>
       {waiting ? (
@@ -192,15 +194,19 @@ export function ChatGptCard(props: CardProps) {
               {others.map((a) => (
                 <p key={a.account_id} className="chatgpt-other">
                   <span>{nameOf(a)}</span>
-                  <Button size="sm" onClick={() => (needsSignIn(a) ? onSignIn : onUse)(a.account_id)} disabled={busy}>
-                    {t(needsSignIn(a) ? "chatgptSignIn.signInAgain" : "chatgptSignIn.useThis")}
-                  </Button>
+                  {!isLocked(a, accounts) && (
+                    <Button size="sm" onClick={() => (needsSignIn(a) ? onSignIn : onUse)(a.account_id)} disabled={busy}>
+                      {t(needsSignIn(a) ? "chatgptSignIn.signInAgain" : "chatgptSignIn.useThis")}
+                    </Button>
+                  )}
                 </p>
               ))}
-              <Button size="sm" icon={Plus} onClick={() => onSignIn(null)} disabled={busy}>
-                {t("chatgptSignIn.another")}
-              </Button>
-              <p className="vendor-signin-note">{t("chatgptSignIn.oneAtATime")}</p>
+              {!limited && (
+                <Button size="sm" icon={Plus} onClick={() => onSignIn(null)} disabled={busy}>
+                  {t("chatgptSignIn.another")}
+                </Button>
+              )}
+              <p className="vendor-signin-note">{t(limited ? "chatgptSignIn.noSwitchAtLimit" : "chatgptSignIn.oneAtATime")}</p>
             </div>
           )}
         </>

@@ -104,4 +104,5 @@ export default {
   startNoneHost: "Läses från förrådets värd när den första arbetsmappen skapas.",
   startSubject: "Commit-meddelande: ”{subject}”",
   startNoHost: "Det här förrådet har inget värdkonto i appen, så dess första startpunkt togs från den här datorn som den var då. Kontrollera att commiten ovan är den du väntar dig.",
+  folderNotUsable: "Åtgärder kan inte köras i uppgiftens mapp just nu.",
 };

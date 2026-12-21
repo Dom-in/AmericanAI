@@ -47,7 +47,7 @@ pub use compaction::{CompactionReach, RunContext};
 pub use loops::{LoopGuardConfig, LoopGuardState};
 pub use notes::{DeliveredNote, note_message_text, owner_note_text};
 pub use rewind::{REWOUND_STATUS, RewindTo, rewind_notice};
-pub use run_loop::CALL_CANCELLED;
+pub use run_loop::{CALL_CANCELLED, REQUEST_CUT_OFF};
 
 #[derive(Debug, Clone, Copy)]
 pub struct EngineConfig {
@@ -76,10 +76,18 @@ impl Default for EngineConfig {
 /// department, project or individual agent. Checked between steps. A tool
 /// call in flight is cut off only by the tool layer cancelling it (emergency
 /// stop, or Stop on the run): it returns [`ToolOutput::cancelled`], is
-/// recorded as [`ExecutionStatus::Cancelled`], and the run pauses.
+/// recorded as [`ExecutionStatus::Cancelled`], and the run pauses. A model
+/// request in flight is dropped when [`Self::cut_off`] says so.
 pub trait RunControl: Send + Sync {
     /// `Some(reason)` if this run must pause now.
     fn should_pause(&self, run: &Run) -> Option<String>;
+
+    /// A token cancelled when the run's model request in flight must end at
+    /// once (emergency stop, or Stop on the run). `None`: requests are
+    /// always waited for.
+    fn cut_off(&self, _run: &Run) -> Option<aai_tools::CancellationToken> {
+        None
+    }
 }
 
 impl<F: Fn(&Run) -> Option<String> + Send + Sync> RunControl for F {

@@ -62,6 +62,8 @@ export interface OnboardingInput {
   companies: readonly CompanyFacts[];
   tasks: readonly TaskFacts[];
   runs: readonly RunFacts[];
+  /** Agent apps the owner signed in to: employees work through them without an account. */
+  apps?: readonly string[];
 }
 
 /** Where the first checkable task stands. */
@@ -87,6 +89,8 @@ export interface OnboardingProgress {
     mockOnly: boolean;
     /** Accounts exist, but none lists a usable model. */
     accountsWithoutModels: boolean;
+    /** Signed-in agent apps, when they are what the employees think with. */
+    apps: readonly string[];
   };
   company: { done: boolean; id: string | null; name: string | null };
   task: { done: boolean; id: string | null; title: string | null; companyId: string | null; assignee: string | null; criteria: number };
@@ -157,7 +161,8 @@ export function onboardingProgress(input: OnboardingInput): OnboardingProgress {
   const mock = models.filter((m) => m.provider === "mock").length;
   const local = models.filter((m) => m.local && m.provider !== "mock").length;
   const cloud = models.length - mock - local;
-  const aiDone = models.length > 0;
+  const apps = input.apps ?? [];
+  const aiDone = models.length > 0 || apps.length > 0;
 
   const company = input.companies[0] ?? null;
   const task = pickFirstTask(input.tasks, input.runs);
@@ -175,8 +180,9 @@ export function onboardingProgress(input: OnboardingInput): OnboardingProgress {
       usableModels: models.length,
       localModels: local,
       cloudModels: cloud,
-      mockOnly: aiDone && mock === models.length,
+      mockOnly: mock > 0 && mock === models.length && apps.length === 0,
       accountsWithoutModels: input.accounts.length > 0 && !aiDone,
+      apps,
     },
     company: { done: company !== null, id: company?.id ?? null, name: company?.name ?? null },
     task: {

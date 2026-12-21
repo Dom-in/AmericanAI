@@ -6,9 +6,9 @@
 //! * **sent back** with feedback: what was wrong (corrective, high weight);
 //! * **accepted** with every acceptance criterion verified: what worked
 //!   (lower weight);
-//! * **failed** the same way as earlier tasks: a repeated-failure lesson once
-//!   the employee's recorded history shows the same failure category at
-//!   least [`LearningConfig::repeated_failure_threshold`] times.
+//! * **failed or stopped**: the likely cause is worked out from recorded
+//!   facts and, when it is known, becomes one improvement (see
+//!   [`crate::improve`], which also measures whether a lesson helped).
 //!
 //! Lessons are written on behalf of the reviewer - the owner, the system or
 //! the task's responsible manager - never by the employee whose work it was:
@@ -30,6 +30,7 @@
 
 use crate::blocks;
 use crate::dispatch::RunPreparer;
+use crate::improve::{ImproveStore, gives_orders};
 use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_memory::{
@@ -37,9 +38,11 @@ use aai_memory::{
     RankedLesson,
 };
 use aai_runtime::{Run, RunStore};
+use aai_storage::Db;
 use aai_tasks::{
-    Actor, FailureCategory, StatusHistoryEntry, Task, TaskFilter, TaskService, TaskStatus,
+    Actor, EvidenceKind, StatusHistoryEntry, Task, TaskFilter, TaskService, TaskStatus,
 };
+use aai_tools::AuditLog;
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Duration, NaiveTime, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
@@ -71,12 +74,9 @@ pub struct LearningConfig {
     pub context_candidates: usize,
     /// A lesson's text is cut to this many characters in the context block.
     pub max_lesson_chars: usize,
-    /// Failures of one category (in the employee's recorded task history)
-    /// from which a repeated-failure lesson is written.
-    pub repeated_failure_threshold: usize,
     pub sent_back_importance: f32,
     pub accepted_importance: f32,
-    pub repeated_failure_importance: f32,
+    pub failure_importance: f32,
 }
 
 impl Default for LearningConfig {
@@ -87,10 +87,9 @@ impl Default for LearningConfig {
             max_accepted_in_context: 3,
             context_candidates: 20,
             max_lesson_chars: 400,
-            repeated_failure_threshold: 2,
             sent_back_importance: 0.7,
             accepted_importance: 0.3,
-            repeated_failure_importance: 0.8,
+            failure_importance: 0.8,
         }
     }
 }
@@ -104,7 +103,7 @@ pub enum ReviewOutcome {
     SentBack { feedback: String },
     /// The work was accepted and completed. `note` is the reviewer's comment, if any.
     Accepted { note: Option<String> },
-    /// The task failed.
+    /// The work failed, or stopped before it was done.
     Failed,
 }
 
@@ -117,8 +116,21 @@ pub enum SkipReason {
     /// Accepted, but the task has no acceptance criteria or they are not all
     /// verified: there is no evidence of what worked.
     NotVerified,
-    /// A failure, but not (yet) a repeated one.
-    NotRepeated,
+    /// The text reads like an order to disregard rules or approvals.
+    UnsafeText,
+    /// The task failed without anyone working on it.
+    NoRun,
+    /// It stopped for a reason that is no failure of the work: a limit, a
+    /// missing permission, no free model, or a person.
+    NotAFailure,
+    /// This failure was recorded before.
+    AlreadyRecorded,
+    /// The same problem is known, and what was learned from it is out of use.
+    NothingNew,
+    /// Recorded, but the records do not say why, so nothing is proposed.
+    CauseUnknown,
+    /// Only the owner can do something about it; the owner is told.
+    OwnerAdvised,
 }
 
 /// What [`LessonRecorder::record_review`] did.
@@ -207,15 +219,21 @@ pub struct ReviewStats {
 /// Records lessons from reviews, serves them to runs, and measures results.
 #[derive(Clone)]
 pub struct LessonRecorder {
-    memory: MemoryService,
+    pub(crate) memory: MemoryService,
+    pub(crate) improve: ImproveStore,
+    pub(crate) runs: RunStore,
+    pub(crate) audit: AuditLog,
     tasks: TaskService,
     config: LearningConfig,
 }
 
 impl LessonRecorder {
-    pub fn new(memory: MemoryService, tasks: TaskService) -> Self {
+    pub fn new(db: &Db, memory: MemoryService, tasks: TaskService) -> Self {
         Self {
             memory,
+            improve: ImproveStore::new(db.pool().clone()),
+            runs: RunStore::new(db),
+            audit: AuditLog::new(db.pool().clone()),
             tasks,
             config: LearningConfig::default(),
         }
@@ -263,7 +281,7 @@ impl LessonRecorder {
             return skip(SkipReason::LearningDisabled);
         }
 
-        let new = match outcome {
+        let (decision, new) = match outcome {
             ReviewOutcome::SentBack { feedback } => {
                 let decision = history
                     .iter()
@@ -281,12 +299,13 @@ impl LessonRecorder {
                 } else {
                     feedback.to_string()
                 };
+                self.note_send_back(&task, employee, decision).await?;
                 if feedback.trim().is_empty() {
                     return Err(CoreError::Invalid(
                         "a send-back without feedback teaches nothing: say what was wrong".into(),
                     ));
                 }
-                NewLesson {
+                let new = NewLesson {
                     employee,
                     signal: LessonSignal::SentBack,
                     title: format!("Sent back: {}", one_line(&feedback, 80)),
@@ -297,7 +316,8 @@ impl LessonRecorder {
                     note: Some(feedback),
                     importance: self.config.sent_back_importance,
                     tags: kind_tags(&task),
-                }
+                };
+                (decision, new)
             }
             ReviewOutcome::Accepted { note } => {
                 let decision = history
@@ -314,7 +334,7 @@ impl LessonRecorder {
                     .iter()
                     .filter(|e| e.seq < decision.seq && is_review_decision(e, &task))
                     .count();
-                NewLesson {
+                let new = NewLesson {
                     employee,
                     signal: LessonSignal::Accepted,
                     title: format!("Accepted: {}", one_line(&task.title, 80)),
@@ -325,76 +345,30 @@ impl LessonRecorder {
                     note: note.filter(|n| !n.trim().is_empty()),
                     importance: self.config.accepted_importance,
                     tags: kind_tags(&task),
-                }
+                };
+                (decision, new)
             }
             ReviewOutcome::Failed => {
                 let decision = history
                     .iter()
                     .rev()
-                    .find(|e| e.to == TaskStatus::Failed)
+                    .find(|e| matches!(e.to, TaskStatus::Failed | TaskStatus::Blocked))
                     .ok_or_else(|| no_decision(&task, "a failure"))?;
-                let failure = task.result.as_ref().and_then(|r| r.failure.clone());
-                let category = decision
-                    .failure_category
-                    .or(failure.as_ref().map(|f| f.category))
-                    .unwrap_or(FailureCategory::Unknown);
-                let message = failure
-                    .map(|f| f.message)
-                    .or(decision.reason.clone())
-                    .unwrap_or_default();
-                let seen = self.failures_of(employee, category).await?;
-                if seen < self.config.repeated_failure_threshold.max(1) {
-                    return skip(SkipReason::NotRepeated);
-                }
-                NewLesson {
-                    employee,
-                    signal: LessonSignal::RepeatedFailure,
-                    title: format!("Repeated {} failures", category.as_str()),
-                    content: format!(
-                        "Several of your tasks have failed with a {} failure. Before reporting work as finished, \
-                         check specifically for this kind of problem and say how you ruled it out.",
-                        category.as_str()
-                    ),
-                    task: Some(task.id),
-                    decision_ref: Some(decision.seq.to_string()),
-                    reviewer,
-                    note: Some(cut(&message, 600)).filter(|m| !m.trim().is_empty()),
-                    importance: self.config.repeated_failure_importance,
-                    tags: vec![format!("failure:{}", category.as_str())],
-                }
+                return self
+                    .learn_from_failure(&task, employee, reviewer, decision)
+                    .await;
             }
         };
-        let record = self
-            .memory
-            .record_lesson(new, self.config.max_lessons_per_employee)
-            .await?;
+        if gives_orders(&new.title) || gives_orders(&new.content) {
+            tracing::warn!(task = %task.id, "not learned from: the text reads like an order to disregard rules or approvals");
+            return skip(SkipReason::UnsafeText);
+        }
+        let record = self.record(new).await?;
+        self.track(&task, employee, decision, &record).await?;
         Ok(LearningResult::Recorded {
             employee,
             record: Box::new(record),
         })
-    }
-
-    /// How many of the employee's tasks entered Failed with this category,
-    /// from recorded history.
-    async fn failures_of(
-        &self,
-        employee: EmployeeId,
-        category: FailureCategory,
-    ) -> CoreResult<usize> {
-        let mut n = 0;
-        for t in self.assigned_tasks(employee).await? {
-            n += self
-                .tasks
-                .status_history(t.id)
-                .await?
-                .iter()
-                .filter(|e| {
-                    e.to == TaskStatus::Failed
-                        && e.failure_category.unwrap_or(FailureCategory::Unknown) == category
-                })
-                .count();
-        }
-        Ok(n)
     }
 
     async fn assigned_tasks(&self, employee: EmployeeId) -> CoreResult<Vec<Task>> {
@@ -610,7 +584,7 @@ fn reviewer_for(by: Actor, task: &Task) -> CoreResult<LessonReviewer> {
     }
 }
 
-fn require_owner(by: Actor, what: &str) -> CoreResult<()> {
+pub(crate) fn require_owner(by: Actor, what: &str) -> CoreResult<()> {
     match by {
         Actor::Owner | Actor::System => Ok(()),
         Actor::Employee(e) => Err(CoreError::PermissionDenied(format!(
@@ -648,6 +622,8 @@ fn accepted_lesson(task: &Task, earlier_rounds: usize, note: Option<&str>) -> St
         )
     };
     s.push_str(" What the reviewer verified:");
+    // Only what a person wrote when checking: other evidence can quote the
+    // work itself, which is untrusted.
     let evidence = task
         .result
         .as_ref()
@@ -657,6 +633,7 @@ fn accepted_lesson(task: &Task, earlier_rounds: usize, note: Option<&str>) -> St
         let how: Vec<String> = evidence
             .iter()
             .filter(|e| e.criterion_index == Some(i) && e.passed)
+            .filter(|e| e.kind == EvidenceKind::Manual && e.verified_by.is_none())
             .map(|e| one_line(&e.description, 160))
             .collect();
         s.push_str(&format!("\n- {}", one_line(c, 160)));
@@ -731,16 +708,16 @@ fn render_line(l: &Lesson, max_chars: usize) -> String {
         }
         LessonSignal::SentBack => format!("sent back {last}"),
         LessonSignal::RepeatedFailure => format!("failed repeatedly, {}x, last {last}", l.count),
+        LessonSignal::Failure if l.count > 1 => {
+            format!("went wrong {}x, last {last}", l.count)
+        }
+        LessonSignal::Failure => format!("went wrong {last}"),
         LessonSignal::Accepted => format!("worked {last}"),
     };
-    let mut text = l.memory.content.clone();
-    if l.signal == LessonSignal::RepeatedFailure
-        && let Some(note) = l.occurrences.iter().rev().find_map(|o| o.note.as_deref())
-    {
-        text.push_str(" Latest: ");
-        text.push_str(note);
-    }
-    format!("- [{label}] {}\n", fence_safe(&one_line(&text, max_chars)))
+    // The text only: an occurrence's note can hold a provider's or a coding
+    // app's own words, which are untrusted.
+    let text = one_line(&l.memory.content, max_chars);
+    format!("- [{label}] {}\n", fence_safe(&text))
 }
 
 /// Text that cannot open or close the fence: no angle brackets at all, and
@@ -828,6 +805,9 @@ impl LearningPreparer {
         if updated != stored.state.identity.instructions {
             stored.state.identity.instructions = updated;
             self.runs.save(&mut stored).await?;
+        }
+        if let Some(task) = stored.task_id {
+            self.recorder.note_given(run, task, &ctx.lessons).await?;
         }
         Ok(ctx)
     }

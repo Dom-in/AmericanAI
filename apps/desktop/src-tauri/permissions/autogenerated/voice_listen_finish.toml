@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-listen-finish"
+description = "Enables the voice_listen_finish command without any pre-configured scope."
+commands.allow = ["voice_listen_finish"]
+
+[[permission]]
+identifier = "deny-voice-listen-finish"
+description = "Denies the voice_listen_finish command without any pre-configured scope."
+commands.deny = ["voice_listen_finish"]

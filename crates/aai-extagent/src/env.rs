@@ -8,6 +8,7 @@
 //! name secret-looking variables.
 
 use crate::auth::AuthMode;
+use crate::error::ExtResult;
 use crate::spec::ExternalAgentSpec;
 use std::ffi::OsString;
 
@@ -87,11 +88,14 @@ pub fn allowed_names(spec: &ExternalAgentSpec) -> Vec<&str> {
 /// `std::env::var_os`, which is case-insensitive on Windows). `api_key` is
 /// the key from the secret store, given only when the spec's mode is
 /// [`AuthMode::ApiKey`]; it is set under the vendor's documented variable.
+///
+/// An error for a further account whose own folder is not known: without it
+/// the program would run on the app's first account.
 pub fn build_env(
     spec: &ExternalAgentSpec,
     parent: &dyn Fn(&str) -> Option<OsString>,
     api_key: Option<&str>,
-) -> Vec<(OsString, OsString)> {
+) -> ExtResult<Vec<(OsString, OsString)>> {
     let mut env: Vec<(OsString, OsString)> = Vec::new();
     for name in allowed_names(spec) {
         if VENDOR_KEY_VARS.iter().any(|v| v.eq_ignore_ascii_case(name)) {
@@ -111,7 +115,11 @@ pub fn build_env(
     {
         env.push((cfg.env_var.clone().into(), key.into()));
     }
-    env
+    for (name, folder) in crate::accounts::folders(spec)? {
+        env.retain(|(k, _)| !k.eq_ignore_ascii_case(name));
+        env.push((name.into(), folder.into()));
+    }
+    Ok(env)
 }
 
 /// The app's own environment, for [`build_env`].

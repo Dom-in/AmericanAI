@@ -50,6 +50,11 @@ pub struct PeerRecord {
     pub grants: GrantSet,
     pub online: bool,
     pub paired_at: DateTime<Utc>,
+    /// When the owner confirmed the pairing on this side (the check number was
+    /// the same on both screens). Until then the peer is allowed nothing.
+    pub confirmed_at: Option<DateTime<Utc>>,
+    /// On a node: `ip:port` its hub was last given at.
+    pub address: Option<String>,
     pub revoked_at: Option<DateTime<Utc>>,
     pub last_seen_at: Option<DateTime<Utc>>,
     pub models: Vec<Value>,
@@ -57,7 +62,14 @@ pub struct PeerRecord {
     pub resources_at: Option<DateTime<Utc>>,
 }
 
-const COLS: &str = "device_id, public_key, name, role, status, grants, online, paired_at, revoked_at, last_seen_at, models, resources, resources_at";
+impl PeerRecord {
+    /// Paired, confirmed on this side and not revoked.
+    pub fn is_trusted(&self) -> bool {
+        self.status == PeerStatus::Active && self.confirmed_at.is_some()
+    }
+}
+
+const COLS: &str = "device_id, public_key, name, role, status, grants, online, paired_at, confirmed_at, address, revoked_at, last_seen_at, models, resources, resources_at";
 
 #[derive(Clone)]
 pub struct PeerRepo {
@@ -97,6 +109,8 @@ fn from_row(r: &SqliteRow) -> Result<PeerRecord, StorageError> {
         grants: serde_json::from_str(r.get("grants"))?,
         online: r.get("online"),
         paired_at: parse_ts(r.get("paired_at"))?,
+        confirmed_at: opt_ts(r, "confirmed_at")?,
+        address: r.get("address"),
         revoked_at: opt_ts(r, "revoked_at")?,
         last_seen_at: opt_ts(r, "last_seen_at")?,
         models: serde_json::from_str(r.get("models"))?,
@@ -114,8 +128,8 @@ impl PeerRepo {
     /// registered (active or revoked) is a pairing conflict, never an update.
     pub async fn insert(&self, p: &PeerRecord) -> BridgeResult<()> {
         let result = sqlx::query(
-            "INSERT INTO bridge_peers (device_id, public_key, name, role, status, grants, online, paired_at, models)
-             VALUES (?, ?, ?, ?, 'active', ?, 0, ?, '[]')",
+            "INSERT INTO bridge_peers (device_id, public_key, name, role, status, grants, online, paired_at, confirmed_at, address, models)
+             VALUES (?, ?, ?, ?, 'active', ?, 0, ?, ?, ?, '[]')",
         )
         .bind(p.device_id.to_string())
         .bind(p.public_key.to_hex())
@@ -123,6 +137,8 @@ impl PeerRepo {
         .bind(p.role.as_str())
         .bind(serde_json::to_string(&p.grants).map_err(StorageError::Json)?)
         .bind(ts(p.paired_at))
+        .bind(p.confirmed_at.map(ts))
+        .bind(&p.address)
         .execute(&self.pool)
         .await;
         match result {
@@ -176,6 +192,54 @@ impl PeerRepo {
             .bind(id.to_string())
             .execute(&self.pool)
             .await?;
+        Ok(r.rows_affected() > 0)
+    }
+
+    /// The owner confirmed the pairing. Returns false if the peer is unknown,
+    /// revoked or already confirmed.
+    pub async fn confirm(&self, id: DeviceId, now: DateTime<Utc>) -> BridgeResult<bool> {
+        let r = sqlx::query("UPDATE bridge_peers SET confirmed_at = ? WHERE device_id = ? AND status = 'active' AND confirmed_at IS NULL")
+            .bind(ts(now))
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await?;
+        Ok(r.rows_affected() > 0)
+    }
+
+    pub async fn set_address(&self, id: DeviceId, address: &str) -> BridgeResult<bool> {
+        let r = sqlx::query("UPDATE bridge_peers SET address = ? WHERE device_id = ?")
+            .bind(address)
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await?;
+        Ok(r.rows_affected() > 0)
+    }
+
+    /// Peers of `role` paired before `before` that nobody confirmed.
+    pub async fn unconfirmed_since(
+        &self,
+        role: PeerRole,
+        before: DateTime<Utc>,
+    ) -> BridgeResult<Vec<DeviceId>> {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT device_id FROM bridge_peers WHERE role = ? AND confirmed_at IS NULL AND paired_at <= ?",
+        )
+        .bind(role.as_str())
+        .bind(ts(before))
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter()
+            .map(|(id,)| Ok(id.parse().map_err(|_| corrupt("peer device id", &id))?))
+            .collect()
+    }
+
+    /// Like [`Self::forget`], unless the peer was confirmed meanwhile.
+    pub async fn forget_unconfirmed(&self, id: DeviceId) -> BridgeResult<bool> {
+        let r =
+            sqlx::query("DELETE FROM bridge_peers WHERE device_id = ? AND confirmed_at IS NULL")
+                .bind(id.to_string())
+                .execute(&self.pool)
+                .await?;
         Ok(r.rows_affected() > 0)
     }
 

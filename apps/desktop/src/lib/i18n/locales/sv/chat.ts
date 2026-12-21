@@ -182,6 +182,7 @@ export default {
   "cause.paused": "{name} är pausad.",
   "cause.company_stopped": "Företaget är stoppat.",
   "cause.left": "{name} har lämnat företaget.",
+  "cause.suspended": "{name} är avstängd.",
   "cause.wakes_off": "I det här företaget startar ett meddelande inget arbete av sig självt. Skicka det när du vill att {name} ska läsa det.",
   "cause.busy": "{name} är upptagen med annat arbete och läser det här härnäst.",
   "cause.company_limit": "Företaget har redan så många svar på gång som det tillåter. Det här skickas när ett blir klart.",

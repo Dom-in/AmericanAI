@@ -144,6 +144,8 @@ pub enum ExclusionReason {
     /// An OpenAI API key and a ChatGPT plan are paid for differently, so one
     /// never replaces the other unless the owner listed both.
     NeedsOwnerChoice,
+    /// Practice mode answers nothing real, so it never replaces a real AI.
+    PracticeMode,
     /// The owner allows only the models in the employee's fallback chain.
     NotInFallbackChain,
     /// The employee's candidate filter refused this model (e.g. too weak for the position).
@@ -210,6 +212,10 @@ impl fmt::Display for ExclusionReason {
             Self::NeedsOwnerChoice => write!(
                 f,
                 "a ChatGPT plan and an OpenAI API key never replace each other by themselves; choose this account to use it"
+            ),
+            Self::PracticeMode => write!(
+                f,
+                "practice mode is not a real AI and never takes over from one"
             ),
             Self::AlreadyFailed => write!(f, "already failed for this work"),
             Self::NotInFallbackChain => write!(f, "not in the employee's fallback chain"),

@@ -250,7 +250,12 @@ impl AppCore {
             .available_models()
             .into_iter()
             .filter(|m| looks_like_chat(&m.facts.key.provider, &m.facts.key.model_id))
-            .filter_map(|m| Some((*place.get(&m.facts.key)?, m)))
+            .filter_map(|m| {
+                // Practice mode is never proposed next to a real AI, but the
+                // person may still pick it here.
+                let practice = (m.facts.key.provider == MOCK).then_some(usize::MAX);
+                Some((place.get(&m.facts.key).copied().or(practice)?, m))
+            })
             .collect();
         let rank = |m: &AvailableModel| {
             (
@@ -454,7 +459,9 @@ impl AppCore {
                     ))
                 }),
             StartAi::Agent { agent_id } => {
-                if agent_id != CHAT_AGENT {
+                let further = self.ext_agents.store.get_spec(agent_id).await?;
+                let of = further.as_ref().and_then(|s| s.spec.account_of.as_deref());
+                if of.unwrap_or(agent_id) != CHAT_AGENT {
                     return Err(CoreError::Invalid(format!(
                         "{agent_id} cannot answer in the chat"
                     )));

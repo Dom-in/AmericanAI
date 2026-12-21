@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vendor-account-remove"
+description = "Enables the vendor_account_remove command without any pre-configured scope."
+commands.allow = ["vendor_account_remove"]
+
+[[permission]]
+identifier = "deny-vendor-account-remove"
+description = "Denies the vendor_account_remove command without any pre-configured scope."
+commands.deny = ["vendor_account_remove"]

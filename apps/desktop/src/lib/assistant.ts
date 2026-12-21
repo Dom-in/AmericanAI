@@ -7,11 +7,12 @@
  */
 import type { Briefing, CompanyId } from "./api";
 import type { AssistantLink, AssistantMessage, DelegationOutcome, DelegationView, Proposal } from "./api-assistant";
+import { getLocale, t } from "./i18n";
 import type { WorkTone } from "./work";
 
 // ---- availability ---------------------------------------------------------------
 
-export const ASSISTANT_UNAVAILABLE_TEXT = "The main assistant is not available in this build yet";
+export const assistantUnavailableText = () => t("assistant.unavailable");
 
 function messageOf(error: unknown): string | null {
   if (typeof error === "string") return error;
@@ -50,18 +51,20 @@ export interface DelegationLook {
   needsOwner: boolean;
 }
 
-const LOOK: Record<DelegationState, Omit<DelegationLook, "state">> = {
-  starting: { label: "Being set up", tone: "neutral", open: true, needsOwner: false },
-  queued: { label: "Queued", tone: "neutral", open: true, needsOwner: false },
-  in_progress: { label: "In progress", tone: "accent", open: true, needsOwner: false },
-  waiting: { label: "Waiting", tone: "warn", open: true, needsOwner: false },
-  needs_owner: { label: "Needs you", tone: "warn", open: true, needsOwner: true },
-  plan_ready: { label: "Plan ready", tone: "warn", open: true, needsOwner: true },
-  done: { label: "Done", tone: "ok", open: false, needsOwner: false },
-  failed: { label: "Failed", tone: "danger", open: false, needsOwner: false },
-  cancelled: { label: "Cancelled", tone: "neutral", open: false, needsOwner: false },
-  closed: { label: "Closed", tone: "neutral", open: false, needsOwner: false },
+const LOOK: Record<DelegationState, Omit<DelegationLook, "state" | "label">> = {
+  starting: { tone: "neutral", open: true, needsOwner: false },
+  queued: { tone: "neutral", open: true, needsOwner: false },
+  in_progress: { tone: "accent", open: true, needsOwner: false },
+  waiting: { tone: "warn", open: true, needsOwner: false },
+  needs_owner: { tone: "warn", open: true, needsOwner: true },
+  plan_ready: { tone: "warn", open: true, needsOwner: true },
+  done: { tone: "ok", open: false, needsOwner: false },
+  failed: { tone: "danger", open: false, needsOwner: false },
+  cancelled: { tone: "neutral", open: false, needsOwner: false },
+  closed: { tone: "neutral", open: false, needsOwner: false },
 };
+
+const lookOf = (state: DelegationState, label: string = state): DelegationLook => ({ state, ...LOOK[state], label: t(`assistant.state.${label}`) });
 
 /** Task statuses (`TaskStatus`) and planning session statuses (`SessionStatus`) to a delegation state. */
 const BY_STATUS_WORD: Record<string, DelegationState> = {
@@ -91,18 +94,17 @@ const BY_STATUS_WORD: Record<string, DelegationState> = {
 /** `DelegationOutcome` to a state. */
 const BY_OUTCOME: Record<DelegationOutcome, { state: DelegationState; label?: string }> = {
   completed: { state: "done" },
-  applied: { state: "done", label: "Plan applied" },
+  applied: { state: "done", label: "plan_applied" },
   failed: { state: "failed" },
   cancelled: { state: "cancelled" },
-  rejected: { state: "cancelled", label: "Plan rejected" },
-  removed: { state: "closed", label: "Removed" },
+  rejected: { state: "cancelled", label: "plan_rejected" },
+  removed: { state: "closed", label: "removed" },
 };
 
 /** A closed delegation's outcome; `null` (or one from a newer backend) is just "Closed". */
 export function outcomeLook(outcome: string | null): DelegationLook {
   const hit = outcome ? BY_OUTCOME[outcome as DelegationOutcome] : undefined;
-  const state = hit?.state ?? "closed";
-  return { state, ...LOOK[state], ...(hit?.label ? { label: hit.label } : {}) };
+  return lookOf(hit?.state ?? "closed", hit?.label);
 }
 
 /**
@@ -118,7 +120,7 @@ export function delegationLook(d: Pick<DelegationView, "status" | "outcome" | "c
   if (mapped) state = mapped;
   else if (!word) state = "starting";
   else return { state: "in_progress", ...LOOK.in_progress, label: word.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase()), tone: "neutral" };
-  return { state, ...LOOK[state] };
+  return lookOf(state);
 }
 
 const ATTENTION: Record<DelegationState, number> = { needs_owner: 0, plan_ready: 1, waiting: 2, in_progress: 3, queued: 4, starting: 5, failed: 6, done: 7, cancelled: 7, closed: 7 };
@@ -135,9 +137,9 @@ export interface Target {
 
 /** Where a delegation card leads: its plan, its task, else the company. */
 export function delegationTarget(d: Pick<DelegationView, "kind" | "task_id" | "plan_session_id" | "company_name"> & { state?: DelegationState }): Target {
-  if (d.plan_session_id && (d.kind === "planning" || !d.task_id)) return { to: `/planning/${d.plan_session_id}`, label: d.state === "plan_ready" ? "Review the plan" : "Open the plan" };
-  if (d.task_id) return { to: `/tasks/${d.task_id}`, label: d.kind === "question" ? "Open the answer" : "Open the task" };
-  return { to: "/companies", label: `Open ${d.company_name}` };
+  if (d.plan_session_id && (d.kind === "planning" || !d.task_id)) return { to: `/planning/${d.plan_session_id}`, label: t(d.state === "plan_ready" ? "assistant.open.reviewPlan" : "assistant.open.plan") };
+  if (d.task_id) return { to: `/tasks/${d.task_id}`, label: t(d.kind === "question" ? "assistant.open.answer" : "assistant.open.task") };
+  return { to: "/companies", label: t("assistant.openCompany", { name: d.company_name }) };
 }
 
 /** In-app route for a message link; `null` for references with no screen (files, commits, URLs). */
@@ -174,7 +176,8 @@ export function countDelegations(delegations: readonly Pick<DelegationView, "sta
   return { open, needsOwner };
 }
 
-export const DELEGATION_KIND_LABEL: Record<string, string> = { task: "task", question: "question", planning: "plan" };
+/** What was sent, in a word; a kind from a newer backend shows as itself. */
+export const delegationKindLabel = (kind: string): string => (["task", "question", "planning"].includes(kind) ? t(`assistant.kind.${kind}`) : kind);
 
 // ---- messages ---------------------------------------------------------------------
 
@@ -199,27 +202,24 @@ export interface KindLook {
 export function messageKindLook(kind: string, delegation?: DelegationLook): KindLook {
   switch (kind) {
     case "confirmation":
-      return { label: "Sent", tone: "accent" };
+      return { label: t("assistant.badge.sent"), tone: "accent" };
     case "report":
-      return { label: delegation ? `Report: ${delegation.label.toLowerCase()}` : "Report", tone: delegation?.tone ?? "neutral" };
+      return { label: delegation ? t("assistant.badge.reportOf", { state: getLocale() === "de" ? delegation.label : delegation.label.toLocaleLowerCase(getLocale()) }) : t("assistant.badge.report"), tone: delegation?.tone ?? "neutral" };
     case "proposal":
-      return { label: "Proposal", tone: "warn" };
+      return { label: t("assistant.badge.proposal"), tone: "warn" };
     case "clarify":
-      return { label: "Question for you", tone: "warn" };
+      return { label: t("assistant.badge.clarify"), tone: "warn" };
     case "refusal":
-      return { label: "Will not do this", tone: "danger" };
+      return { label: t("assistant.badge.refusal"), tone: "danger" };
     case "notice":
-      return { label: "Notice", tone: "warn" };
+      return { label: t("assistant.badge.notice"), tone: "warn" };
     default:
       return { label: null, tone: "neutral" };
   }
 }
 
-export const PROPOSAL_REASON: Record<string, string> = {
-  paused: "Automatic is paused, so nothing was sent.",
-  split: "The request needs more than one company or step; confirm to send them all.",
-  rate_limit: "The hourly limit on automatic requests was reached; confirm to send it anyway.",
-};
+/** Why the assistant asks before it sends; null for a reason this version does not know. */
+export const proposalReason = (reason: string): string | null => (["paused", "split", "rate_limit"].includes(reason) ? t(`assistant.why.${reason}`) : null);
 
 /** A proposal message's proposal, open or decided. */
 export function proposalFor(message: Pick<AssistantMessage, "proposal_id">, proposals: readonly Proposal[]): Proposal | null {
@@ -230,8 +230,8 @@ export const openProposalCount = (proposals: readonly Pick<Proposal, "status">[]
 
 /** What became of a decided proposal; `null` while it is open. */
 export function proposalDecision(p: Pick<Proposal, "status">): string | null {
-  if (p.status === "confirmed") return "You confirmed this; it was sent.";
-  if (p.status === "dismissed") return "You dismissed this; nothing was sent.";
+  if (p.status === "confirmed") return t("assistant.youConfirmed");
+  if (p.status === "dismissed") return t("assistant.youDismissed");
   return null;
 }
 
@@ -285,22 +285,22 @@ export function companyConversations(
       const n = needs.get(c.id) ?? 0;
       const w = working.get(c.id) ?? 0;
       let status: ConversationStatus;
-      if (n > 0) status = { key: "needs_you", label: n === 1 ? "Needs you" : `Needs you (${n})`, tone: "warn" };
-      else if (c.headcount === 0) status = { key: "off", label: "Off: no employees", tone: "neutral" };
-      else if (w > 0) status = { key: "working", label: w === 1 ? "Working" : `${w} working`, tone: "accent" };
-      else if (c.open_tasks > 0) status = { key: "queued", label: c.open_tasks === 1 ? "1 task waiting to start" : `${c.open_tasks} tasks waiting to start`, tone: "neutral" };
-      else status = { key: "ready", label: "Ready, waiting for a task", tone: "neutral" };
+      if (n > 0) status = { key: "needs_you", label: n === 1 ? t("assistant.state.needs_owner") : t("assistant.line.needsYou", { count: n }), tone: "warn" };
+      else if (c.headcount === 0) status = { key: "off", label: t("assistant.line.off"), tone: "neutral" };
+      else if (w > 0) status = { key: "working", label: w === 1 ? t("assistant.line.working") : t("assistant.line.nWorking", { count: w }), tone: "accent" };
+      else if (c.open_tasks > 0) status = { key: "queued", label: t("assistant.line.queued", { count: c.open_tasks }), tone: "neutral" };
+      else status = { key: "ready", label: t("assistant.line.ready"), tone: "neutral" };
       return { id: c.id, name: c.name, status, delegated: delegated.get(c.id) ?? 0 };
     });
 }
 
 /** The assistant's own line in the sidebar. */
 export function assistantStatus(input: { available: boolean; paused: boolean; thinking: boolean; counts: DelegationCounts }): ConversationStatus {
-  if (!input.available) return { key: "off", label: "Not in this build", tone: "neutral" };
+  if (!input.available) return { key: "off", label: t("assistant.self.off"), tone: "neutral" };
   const { open, needsOwner } = input.counts;
-  if (needsOwner > 0) return { key: "needs_you", label: needsOwner === 1 ? "1 needs you" : `${needsOwner} need you`, tone: "warn" };
-  if (input.thinking) return { key: "working", label: "Replying", tone: "accent" };
-  if (open > 0) return { key: "working", label: open === 1 ? "1 request in progress" : `${open} requests in progress`, tone: "accent" };
-  if (input.paused) return { key: "ready", label: "Automatic paused", tone: "warn" };
-  return { key: "ready", label: "Ready", tone: "neutral" };
+  if (needsOwner > 0) return { key: "needs_you", label: t("assistant.needsYou", { count: needsOwner }), tone: "warn" };
+  if (input.thinking) return { key: "working", label: t("assistant.self.replying"), tone: "accent" };
+  if (open > 0) return { key: "working", label: t("assistant.self.requests", { count: open }), tone: "accent" };
+  if (input.paused) return { key: "ready", label: t("assistant.self.paused"), tone: "warn" };
+  return { key: "ready", label: t("assistant.self.ready"), tone: "neutral" };
 }

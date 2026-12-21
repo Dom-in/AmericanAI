@@ -86,6 +86,7 @@ export default {
   waitingForYou: "{count} esperando por ti",
   readingAccounts: "Leyendo cuentas…",
   noAccounts: "No hay cuentas conectadas",
+  signedInApp: "Sesión iniciada: {apps}",
   accountCount: {"one": "{count} cuenta", "other": "{count} cuentas"},
   needAttention: "{count} requieren atención",
   modelsAvailable: {"one": "{count} modelo disponible", "other": "{count} modelos disponibles"},
