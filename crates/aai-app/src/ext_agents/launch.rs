@@ -26,7 +26,14 @@ pub(super) async fn wait_of(core: &AppCore, task: &Task) -> CoreResult<LaunchWai
     };
     let digest = stored.spec.digest()?;
     let first = store
-        .find_approval(task.company, &agent, &digest, ApprovalScope::Spec, "")
+        .find_approval(
+            task.company,
+            &agent,
+            &digest,
+            ApprovalScope::Spec,
+            "",
+            employee,
+        )
         .await?;
     let once = store
         .find_approval(
@@ -35,6 +42,7 @@ pub(super) async fn wait_of(core: &AppCore, task: &Task) -> CoreResult<LaunchWai
             &digest,
             ApprovalScope::Launch,
             &task.id.to_string(),
+            employee,
         )
         .await?;
     let pending = |a: &Option<ApprovalRecord>| {
