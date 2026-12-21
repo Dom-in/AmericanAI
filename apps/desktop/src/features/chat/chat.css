@@ -1244,6 +1244,15 @@
   color: var(--text-muted);
   font-size: var(--t-12);
 }
+.bubble-meta {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s1h);
+  margin-top: var(--s1);
+  font-size: var(--t-12);
+  line-height: 16px;
+  opacity: 0.72;
+}
 .bubble-incomplete {
   margin-top: var(--s2);
   color: var(--warn);

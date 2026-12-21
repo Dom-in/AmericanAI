@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { formatBytes, formatCompact, formatCost, formatDate, formatLatency, formatPricing, formatRelative, formatTokens, formatUntil, formatUsd, humanize, share } from "./format";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "./i18n";
+import { formatBytes, formatCompact, formatCost, formatDate, formatLatency, formatPricing, formatRelative, formatSentAt, formatTokens, formatUntil, formatUsd, humanize, share } from "./format";
 
 describe("formatCompact", () => {
   it("keeps small numbers exact and abbreviates large ones", () => {
@@ -89,5 +90,23 @@ describe("formatDate", () => {
     const iso = "2026-03-04T12:00:00Z";
     expect(formatDate(iso)).toBe(new Date(iso).toLocaleDateString());
     expect(formatDate("not a date")).toBe("—");
+  });
+});
+
+describe("formatSentAt", () => {
+  afterEach(() => setLocale("en"));
+  // Local times: the message shows the time where the owner is.
+  const now = new Date(2026, 11, 21, 16, 30);
+  const at = (d: Date) => d.toISOString();
+  it("shows the clock today, the day before that and the year for another year", () => {
+    expect(formatSentAt(at(new Date(2026, 11, 21, 9, 5)), now)).toBe("9:05 AM");
+    expect(formatSentAt(at(new Date(2026, 11, 19, 14, 5)), now)).toBe("Dec 19, 2:05 PM");
+    expect(formatSentAt(at(new Date(2025, 11, 31, 23, 59)), now)).toBe("Dec 31, 2025, 11:59 PM");
+    expect(formatSentAt("not a date", now)).toBe("—");
+  });
+  it("follows the app language", async () => {
+    await setLocale("de");
+    expect(formatSentAt(at(new Date(2026, 11, 21, 14, 5)), now)).toBe("14:05");
+    expect(formatSentAt(at(new Date(2026, 11, 19, 14, 5)), now)).toBe(new Intl.DateTimeFormat("de", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(2026, 11, 19, 14, 5)));
   });
 });
