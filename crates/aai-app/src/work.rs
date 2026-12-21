@@ -694,7 +694,8 @@ impl AppCore {
 
     async fn waits_elsewhere(&self, company: Option<CompanyId>, task: TaskId) -> CoreResult<bool> {
         match company {
-            Some(c) => self.held_elsewhere(c, task).await,
+            Some(c) => Ok(self.work.review.list(c).iter().any(|w| w.task_id == task)
+                || self.held_elsewhere(c, task).await?),
             None => Ok(false),
         }
     }

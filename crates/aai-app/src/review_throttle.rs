@@ -155,7 +155,7 @@ impl ReviewWaits {
             .cloned()
     }
 
-    fn list(&self, company: CompanyId) -> Vec<ReviewWait> {
+    pub(crate) fn list(&self, company: CompanyId) -> Vec<ReviewWait> {
         let mut out: Vec<_> = self
             .lock()
             .values()
@@ -388,12 +388,6 @@ impl AppCore {
             .held(Some(company))
             .iter()
             .any(|h| h.task_id == task)
-            || self
-                .work
-                .review
-                .list(company)
-                .iter()
-                .any(|w| w.task_id == task)
         {
             return Ok(true);
         }
