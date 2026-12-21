@@ -43,6 +43,8 @@ export const queryKeys = {
   employeeProfile: (id: string) => ["org", "profile", id] as const,
   // Lessons and review numbers change with reviews, which are task changes: those refresh "org".
   employeeLessons: (id: string) => ["org", "lessons", id] as const,
+  companyLearning: (companyId: string) => ["org", "learned", companyId] as const,
+  taskLearned: (taskId: string) => ["org", "learned-from", taskId] as const,
   employeeMemory: (id: string) => ["org", "memory", id] as const,
   employeeReviewStats: (id: string) => ["org", "review-stats", id] as const,
   // Pauses live under "org": work_paused / work_resumed refresh them.
@@ -73,6 +75,11 @@ export const queryKeys = {
   tasksDoneSince: (since: string) => ["tasks", "done-since", since] as const,
   agentRuns: (companyId: string | null) => ["work", "runs", companyId] as const,
   run: (id: string) => ["work", "run", id] as const,
+  // Employees change these as they work: every work event refreshes them.
+  devWorkspaces: (companyId: string) => ["work", "dev-workspaces", companyId] as const,
+  devWorkspace: (companyId: string, id: string) => ["work", "dev-workspace", companyId, id] as const,
+  // Not under "work": a list being confirmed must not change by itself.
+  devWorkspaceCleanup: (companyId: string, id: string) => ["dev-workspace-cleanup", companyId, id] as const,
   approvals: ["approvals"] as const,
   approvalsPending: (companyId: string | null) => ["approvals", "pending", companyId] as const,
   approvalsDecided: (companyId: string | null) => ["approvals", "decided", companyId] as const,
@@ -126,6 +133,11 @@ export const queryKeys = {
   teamChat: ["team-chat"] as const,
   teamChatList: ["team-chat", "list"] as const,
   teamChatPage: (employeeId: string) => ["team-chat", "page", employeeId] as const,
+  // Channels, announcements and the record of conversations (api-communication.ts).
+  communication: ["communication"] as const,
+  communicationList: (query: unknown) => ["communication", "list", JSON.stringify(query)] as const,
+  communicationThread: (channelId: string, at: string | null) => ["communication", "thread", channelId, at] as const,
+  communicationSearch: (text: string, query: unknown) => ["communication", "search", text, JSON.stringify(query)] as const,
 };
 
 export type QueryKeyPrefix = readonly string[];
@@ -134,7 +146,7 @@ const K = queryKeys;
 
 // A company's overview counts people and tasks, the briefing lists companies.
 // What an employee may do without asking (under "grants") follows its tools, its status and the company's rules.
-const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList, K.grants];
+const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList, K.communication, K.grants];
 // A task change can alter the board, a review queue, an employee's open work and the briefing.
 const TASK_CHANGE: QueryKeyPrefix[] = [K.tasks, K.reviews, K.work, K.companies, K.org, K.teamChatList];
 // A run changing state shows on the task, the employee and the agents screen; the files it changed on Undo changes.
@@ -150,6 +162,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   employee_updated: ORG_CHANGE,
   employee_status_changed: ORG_CHANGE,
   employee_retired: [...ORG_CHANGE, K.tasks],
+  // Only a notice, which arrives with `notification_created`.
+  orders_in_content: [],
   manager_reassigned: ORG_CHANGE,
   project_created: [K.tasks],
   project_updated: [K.tasks],
@@ -251,5 +265,5 @@ export function resourceEvent(kind: string): boolean {
 
 /** Everything event-driven, for when the backend reports that events were dropped. */
 export function invalidateAllPrefixes(): QueryKeyPrefix[] {
-  return [K.activity, K.system, K.accounts, K.models, K.localProbes, K.usage, K.settings, K.emergencyStop, K.conversations, K.companies, K.org, K.tasks, K.work, K.approvals, K.reviews, K.notifications, K.backups, K.reports, K.automations, K.extensions, K.resources, K.budget, K.grants, K.modelCatalog, K.staffing, K.undo, K.repositories, K.prereqs, K.extAgents, K.checkup, K.digest, K.teamChat];
+  return [K.activity, K.system, K.accounts, K.models, K.localProbes, K.usage, K.settings, K.emergencyStop, K.conversations, K.companies, K.org, K.tasks, K.work, K.approvals, K.reviews, K.notifications, K.backups, K.reports, K.automations, K.extensions, K.resources, K.budget, K.grants, K.modelCatalog, K.staffing, K.undo, K.repositories, K.prereqs, K.extAgents, K.checkup, K.digest, K.teamChat, K.communication];
 }

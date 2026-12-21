@@ -8,20 +8,25 @@
 //! never reports a quota the CLI does not expose. Every change here needs a
 //! verified human and is audited.
 
+mod accounts;
 mod gate;
+mod own_folder;
 mod permission;
+mod place;
 mod service;
 mod sign_in;
 mod staffing;
 mod usage;
 mod work;
 
+pub use own_folder::{FolderState, TaskFolder};
 pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
 pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
+pub use place::{PlaceChoice, PlaceRepo, TaskWorkPlace};
 pub use service::ExtAgents;
 pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
-pub(crate) use staffing::{confirm_if_owner, staffed_on};
+pub(crate) use staffing::{confirm_if_owner, forget_agent_app, staffed_on};
 pub use usage::ObservedUsage;
 pub(crate) use usage::{observed, reported_reset, waiting_for_reset};
 pub(crate) use work::ExtWork;
@@ -31,7 +36,7 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
     API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
-    Detection, ExternalAgentSpec, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
+    Detection, ExternalAgentSpec, OwnFolder, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
     connection_status, detect, open_login_window, presets,
 };
 use aai_security::{Action, Actor, Resource, Role};
@@ -79,6 +84,9 @@ pub struct ExtAgentView {
     /// A run may use the owner's own sign-in, account and plan (S138): only
     /// the owner sets it up, and the screens say so (S139).
     pub owners_sign_in: bool,
+    /// The owner signs in to it, and its maker documents no way to keep
+    /// several accounts apart: the screen says that there is one.
+    pub one_account: bool,
     pub detection: Detection,
     pub connection: ConnectionStatus,
     /// The usage windows the CLI last reported in a run, and when; null
@@ -187,6 +195,8 @@ pub struct ExtRunInput {
     pub launch_ref: String,
     /// The connected repository (its id in aai-git).
     pub repository: String,
+    /// The worktree is in a folder AmericanAI made, without a repository.
+    pub own_folder: Option<OwnFolder>,
     pub spec_id: String,
     /// Already validated against the company's worktree folder.
     pub worktree: Worktree,
@@ -259,6 +269,9 @@ impl AppCore {
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
             owners_sign_in: may_use_owners_sign_in(&spec),
+            one_account: spec.auth.mode == AuthMode::VendorLogin
+                && aai_extagent::accounts::profile_of(&spec)
+                    .is_some_and(|p| p.account_folders.is_none()),
             spec,
             saved,
             enabled,
@@ -314,8 +327,9 @@ impl AppCore {
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "add or change an external agent")?;
         require_owner_for(actor, &spec)?;
-        spec.validate()?;
         let existing = self.ext_agents.store.get_spec(&spec.id).await?;
+        let spec = accounts::with_known_folder(spec, existing.as_ref())?;
+        spec.validate()?;
         let change = match &existing {
             None => "save",
             Some(old) if runs_the_same(&old.spec, &spec) => "save",
@@ -363,6 +377,13 @@ impl AppCore {
     /// Remove a saved agent. Returns whether there was one.
     pub async fn ext_agent_remove(&self, actor: &Actor, id: &str) -> CoreResult<bool> {
         require_human(actor, "remove an external agent")?;
+        if let Some(s) = self.ext_agents.store.get_spec(id).await?
+            && s.spec.account_of.is_some()
+        {
+            return Err(CoreError::Invalid(
+                "remove this account under Connect an AI: it is signed out there first".into(),
+            ));
+        }
         self.ext_agent_audit(actor, json!({ "external_agent": id, "change": "remove" }))
             .await?;
         Ok(self.ext_agents.store.delete_spec(id).await?)
@@ -382,6 +403,14 @@ impl AppCore {
         })?;
         require_owner(actor)?;
         let (spec, _, _) = self.ext_agent_spec(id).await?;
+        // This window is not followed, so an account could be removed while
+        // it is open and get its login afterwards.
+        if spec.account_of.is_some() {
+            return Err(CoreError::Invalid(
+                "sign in to this account under Connect an AI".into(),
+            ));
+        }
+        self.require_no_program_update()?;
         self.ext_agent_audit(
             actor,
             json!({ "external_agent": id, "change": "open_login" }),

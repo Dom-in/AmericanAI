@@ -6,7 +6,9 @@
 use crate::acp::{self, PermissionBroker};
 use crate::auth::AuthMode;
 use crate::connect::detect;
-use crate::diff::{change_set, changed_since, hidden_repo_config, is_repo_config_path};
+use crate::diff::{
+    agent_files, change_set, changed_since, hidden_repo_config, is_repo_config_path,
+};
 use crate::env::{build_env, process_env};
 use crate::error::{ExtAgentError, ExtResult};
 use crate::launch::{LaunchPlan, StdinSource, launch_watched};
@@ -58,6 +60,12 @@ pub enum RunOutcome {
     },
     Denied {
         reason: String,
+    },
+    /// A folder AmericanAI made holds files the CLI would load as its own
+    /// configuration or instructions, written by an earlier run or by hand.
+    /// Nothing was started; a person looks at them first.
+    AgentFiles {
+        files: Vec<String>,
     },
     /// The login or key is at its concurrent-run cap. Not queued here.
     Busy {
@@ -139,7 +147,7 @@ impl ExternalAgentRunner {
             return Ok(RunOutcome::Denied {
                 reason: format!(
                     "{} has no headless mode; only \"Open in terminal\" for the owner is offered",
-                    spec.display_name
+                    spec.app_name()
                 ),
             });
         }
@@ -182,12 +190,21 @@ impl ExternalAgentRunner {
         let Some(_slot) = self.take_slot(spec)? else {
             return Ok(RunOutcome::Busy {
                 reason: format!(
-                    "{} is already running {} task(s) on this login; the cap is {}",
-                    spec.display_name, spec.max_concurrent_runs, spec.max_concurrent_runs
+                    "{} is already running {} task(s) (counted over all accounts of the same app); the cap is {}",
+                    spec.app_name(),
+                    spec.max_concurrent_runs,
+                    spec.max_concurrent_runs
                 ),
             });
         };
         if spec.runs_repo_config()
+            && let Some(own) = &req.context.own_folder
+        {
+            let files = agent_files(&req.worktree, own).await?;
+            if !files.is_empty() {
+                return Ok(RunOutcome::AgentFiles { files });
+            }
+        } else if spec.runs_repo_config()
             && let Some(reason) = self.repo_config_changed(spec, &req).await?
         {
             return Ok(RunOutcome::Denied { reason });
@@ -236,7 +253,7 @@ impl ExternalAgentRunner {
         let Some(base) = &req.base_ref else {
             return Ok(Some(format!(
                 "{} loads repository config; the launch needs the branch's base to check it",
-                spec.display_name
+                spec.app_name()
             )));
         };
         let mut touched: Vec<String> = changed_since(&req.worktree, base)
@@ -263,7 +280,7 @@ impl ExternalAgentRunner {
         Ok(Some(format!(
             "this branch changes agent configuration that {} would load ({}); the owner must \
              review and merge or remove it first",
-            spec.display_name,
+            spec.app_name(),
             touched.join(", ")
         )))
     }
@@ -308,7 +325,7 @@ impl ExternalAgentRunner {
                     .ok_or_else(|| {
                         ExtAgentError::AuthNotReady(format!(
                             "no API key is stored for {}",
-                            spec.display_name
+                            spec.app_name()
                         ))
                     })?;
                 Some(key)
@@ -326,7 +343,7 @@ impl ExternalAgentRunner {
             program: exe,
             args,
             cwd: req.worktree.path().to_path_buf(),
-            env: build_env(spec, &move |n| env_source(n), key.as_deref()),
+            env: build_env(spec, &move |n| env_source(n), key.as_deref())?,
             stdin,
             timeout: Duration::from_secs(spec.timeout_secs),
             max_stdout_bytes: usize::try_from(spec.max_output_bytes).unwrap_or(usize::MAX),

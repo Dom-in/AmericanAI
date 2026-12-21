@@ -41,7 +41,7 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   GitHub Enterprise Server (`/api/v3`).
 - **Authentication: personal access token only** (`AuthKind::PersonalAccessToken`).
   GitHub App installation and OAuth device flow are not implemented.
-- Connecting in the app: "Connect GitHub" under Accounts or on the empty
+- Connecting in the app: "Connect GitHub" on its page under Marketplace > Apps, or on the empty
   Repositories screen ([github_account.rs](../../crates/aai-app/src/repos/github_account.rs),
   commands `github_connect`, `github_access`, `github_saved_access`,
   `github_repositories`, `github_disconnect`,
@@ -57,6 +57,28 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   | Issues | read | automations started by a new issue or label |
   | Commit statuses | read | CI watch and automatic merging: services that report commit statuses |
   | Metadata | read | list repositories (GitHub always adds it) |
+
+- One connection: GitHub's own tools for employees (its MCP server, on the same
+  page) use the connected account
+  ([github.rs](../../crates/aai-app/src/extensions/apps/github.rs)). The token is
+  copied into the tools' own keyring entry, follows a replaced token, and is
+  removed with the account. Tools connected earlier with a key of their own keep
+  it until the owner chooses "Use the connected account". Connecting gives no
+  employee access: tools are still checked, allowed and granted one by one.
+- What the tools reach on the connected account: the token opens every
+  repository it was given, for all companies. So every call is checked outside
+  the model ([github_gate.rs](../../crates/aai-app/src/extensions/apps/github_gate.rs)):
+  it must name one repository on github.com that is connected to the company of
+  the calling employee. Refused altogether: tools without one repository (search,
+  notifications, gists, projects, organisations), tools and arguments the list
+  does not know, and ids that can belong to any repository. For those, the owner
+  can give the tools a separate key limited to chosen repositories; the app does
+  not check calls made with such a key.
+- Not covered by that check: GitHub itself may answer with content of another
+  repository inside an allowed one, such as the title of a linked issue or a
+  commit of a fork asked for by its full hash.
+- Disconnecting first lists what stops (`github_account_use`): repositories,
+  automations, channels and tools. Folders on this computer are not deleted.
 
   Not requested: Administration
   (branch protection details are reported as unknown), Workflows (a push that

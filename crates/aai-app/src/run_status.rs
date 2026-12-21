@@ -13,7 +13,9 @@
 //! here only tell the owner beforehand what to do first.
 
 use crate::AppCore;
-use crate::work::{ActiveWork, CALL_CANCELLED, EMERGENCY_STOPPED, STOPPED_BY_OWNER};
+use crate::work::{
+    ActiveWork, CALL_CANCELLED, EMERGENCY_STOPPED, REQUEST_CUT_OFF, STOPPED_BY_OWNER,
+};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_runtime::{AgentStatus, Run, StopCause};
@@ -79,6 +81,17 @@ pub enum RunReason {
     /// An external agent did not start: a token limit applies and it has
     /// no documented way to hold a run to a number of tokens.
     NoRunLimit,
+    /// An external agent did not start: the owner has not chosen which
+    /// company works in the connected repository.
+    RepositoryCompany,
+    /// It did not start: several repositories could hold the work.
+    ChooseRepository,
+    /// It did not start: the repository is not on this computer.
+    DownloadRepository,
+    /// It did not start: its folder holds agent settings nobody checked.
+    AgentFiles,
+    /// It did not start: git is not installed.
+    GitMissing,
     /// No AI was called: a token limit applies, and the account cannot be
     /// held to a number of output tokens (a ChatGPT plan).
     NoTokenLimitSent,
@@ -189,6 +202,11 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
                 Some(StopCause::LoopBreaker) => RunReason::LoopBreaker,
                 Some(StopCause::LaunchRefused) => RunReason::LaunchRefused,
                 Some(StopCause::NoRunLimit) => RunReason::NoRunLimit,
+                Some(StopCause::RepositoryCompany) => RunReason::RepositoryCompany,
+                Some(StopCause::ChooseRepository) => RunReason::ChooseRepository,
+                Some(StopCause::DownloadRepository) => RunReason::DownloadRepository,
+                Some(StopCause::AgentFiles) => RunReason::AgentFiles,
+                Some(StopCause::GitMissing) => RunReason::GitMissing,
                 _ => RunReason::Blocker,
             },
         ),
@@ -231,7 +249,7 @@ fn pause_reason(run: &Run) -> RunReason {
     }
     match run.state.status_reason.as_deref() {
         Some(EMERGENCY_STOPPED) => RunReason::EmergencyStop,
-        Some(STOPPED_BY_OWNER | CALL_CANCELLED) => RunReason::StoppedByOwner,
+        Some(STOPPED_BY_OWNER | CALL_CANCELLED | REQUEST_CUT_OFF) => RunReason::StoppedByOwner,
         _ => RunReason::Paused,
     }
 }
@@ -242,6 +260,7 @@ fn shows_detail(reason: RunReason) -> bool {
     matches!(
         reason,
         RunReason::ModelLimit
+            | RunReason::AgentFiles
             | RunReason::NoModel
             | RunReason::ModelSignIn
             | RunReason::ModelError

@@ -1,19 +1,20 @@
 //! The router's failover API for employee runs: chains and choosing.
 //! Reporting outcomes lives in [`super::reporting`].
 
-use super::breaker::{Breaker, BreakerPhase};
+use super::breaker::{AfterSuccess, Breaker, BreakerPhase};
 use super::chain::FallbackChain;
 use super::cost::cost_class;
 use super::filter::Eligibility;
 use super::plan::{self, Choice, PlanError, PlanInput};
 use super::state_store::{FallbackState, StateChange};
+use super::work_choice::Limits;
 use super::{BreakerStore, CandidateFilter, CostCatalog, StateStore};
 use crate::error::RouterError;
 use crate::request::{ModelRef, RoutingRequest};
 use crate::router::Router;
 use crate::selection::{Candidate, Exclusion, ExclusionReason, Selection};
 use aai_core::id::{AccountId, EmployeeId};
-use aai_gateway::ProviderKind;
+use aai_gateway::{HealthStatus, ProviderAccount, ProviderKind};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -162,6 +163,61 @@ impl Router {
         request: &RoutingRequest,
         exclude: &[ModelRef],
     ) -> Result<FallbackDecision, RouterError> {
+        let (choice, providers) = self
+            .plan_choice(employee, chain, request, exclude, &Limits::default())
+            .await?;
+        let now = self.now();
+
+        let preferred = chain.preferred().map(|e| e.target.resolved(&providers));
+        let states = self.state_store();
+        let state = match preferred {
+            None => {
+                states.end_unless(employee, |_| false).await?;
+                None
+            }
+            Some(preferred) if !choice.on_fallback(chain) => {
+                // Back on the preferred step: keep the record until it delivers.
+                states
+                    .end_unless(employee, |s| s.preferred == preferred)
+                    .await?;
+                states.get(employee).await?
+            }
+            Some(preferred) => {
+                let current = choice.candidate.model_ref();
+                let reason = choice
+                    .preferred_unavailable
+                    .clone()
+                    .unwrap_or_else(|| "the preferred option is unavailable".into());
+                match states
+                    .note_fallback(employee, &preferred, &current, &reason, now)
+                    .await?
+                {
+                    StateChange::Entered(state) => {
+                        self.publish_switch(&state, None, "entered");
+                        Some(state)
+                    }
+                    StateChange::Continued { state, previous } => {
+                        if previous != state.current {
+                            self.publish_switch(&state, Some(&previous), "switched");
+                        }
+                        Some(state)
+                    }
+                }
+            }
+        };
+        Ok(FallbackDecision { choice, state })
+    }
+
+    /// The choice itself, half-open trials claimed, without touching the
+    /// employee's fallback state.
+    pub(super) async fn plan_choice(
+        &self,
+        employee: EmployeeId,
+        chain: &FallbackChain,
+        request: &RoutingRequest,
+        exclude: &[ModelRef],
+        limits: &Limits<'_>,
+    ) -> Result<(Choice, HashMap<AccountId, ProviderKind>), RouterError> {
         let mut request = request.clone();
         let accounts = self.gateway().accounts().await?;
         request
@@ -171,6 +227,9 @@ impl Router {
         let routed = self.routed_selection(&request, false).await?;
         let mut candidates = routed.selection.candidates;
         let mut exclusions = routed.selection.exclusions;
+        limits.apply(&mut candidates, &mut exclusions, &|c| {
+            cost_class(c, self.cost_catalog())
+        });
         let mut refused: HashMap<ModelRef, Vec<String>> = HashMap::new();
         for c in &candidates {
             if exclude.contains(&c.model_ref()) {
@@ -219,47 +278,7 @@ impl Router {
                 }
             }
         };
-
-        let preferred = chain
-            .preferred()
-            .map(|e| e.target.resolved(&routed.providers));
-        let states = self.state_store();
-        let state = match preferred {
-            None => {
-                states.end_unless(employee, |_| false).await?;
-                None
-            }
-            Some(preferred) if !choice.on_fallback(chain) => {
-                // Back on the preferred step: keep the record until it delivers.
-                states
-                    .end_unless(employee, |s| s.preferred == preferred)
-                    .await?;
-                states.get(employee).await?
-            }
-            Some(preferred) => {
-                let current = choice.candidate.model_ref();
-                let reason = choice
-                    .preferred_unavailable
-                    .clone()
-                    .unwrap_or_else(|| "the preferred option is unavailable".into());
-                match states
-                    .note_fallback(employee, &preferred, &current, &reason, now)
-                    .await?
-                {
-                    StateChange::Entered(state) => {
-                        self.publish_switch(&state, None, "entered");
-                        Some(state)
-                    }
-                    StateChange::Continued { state, previous } => {
-                        if previous != state.current {
-                            self.publish_switch(&state, Some(&previous), "switched");
-                        }
-                        Some(state)
-                    }
-                }
-            }
-        };
-        Ok(FallbackDecision { choice, state })
+        Ok((choice, routed.providers))
     }
 
     /// Whether `employee` is off its preferred option, since when and why.
@@ -303,6 +322,39 @@ impl Router {
         Ok(None)
     }
 
+    /// The breakers, brought in line with the accounts' health first. The
+    /// gateway decides whether an account works: when a request to it (a
+    /// connection test, a chat) succeeded after its breaker opened and nothing
+    /// failed since, the breaker is out of date. An account whose failure the
+    /// gateway did not see says nothing here.
+    pub(crate) async fn current_breakers(
+        &self,
+        accounts: &[ProviderAccount],
+    ) -> Result<Vec<Breaker>, RouterError> {
+        let rows = self.breaker_store().all().await?;
+        let mut changed = false;
+        for b in &rows {
+            let worked = accounts
+                .iter()
+                .filter(|a| b.account_id == Some(a.id) && a.health.status == HealthStatus::Healthy)
+                .filter_map(|a| {
+                    let at = a.health.last_success_at?;
+                    a.health.last_error_at.is_some_and(|e| e < at).then_some(at)
+                })
+                .any(|at| at > b.updated_at);
+            if worked && b.after_account_success() != AfterSuccess::Keep {
+                self.breaker_store()
+                    .account_succeeded(b, self.now())
+                    .await?;
+                changed = true;
+            }
+        }
+        if changed {
+            return Ok(self.breaker_store().all().await?);
+        }
+        Ok(rows)
+    }
+
     /// Snapshot, select, then apply circuit breakers.
     pub(crate) async fn routed_selection(
         &self,
@@ -310,7 +362,7 @@ impl Router {
         streaming: bool,
     ) -> Result<RoutedSelection, RouterError> {
         let snapshot = self.snapshot(&request.normalized_task_kind()).await?;
-        let breakers = self.breaker_store().all().await?;
+        let breakers = self.current_breakers(&snapshot.accounts).await?;
         let mut selection = crate::selection::select_candidates(
             request,
             streaming,

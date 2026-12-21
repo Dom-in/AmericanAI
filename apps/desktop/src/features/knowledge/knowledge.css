@@ -55,3 +55,24 @@
   margin: 0;
   color: var(--danger);
 }
+.knowledge-text mark {
+  background: var(--accent-soft);
+  color: inherit;
+}
+.knowledge-sources {
+  display: grid;
+  gap: var(--s1);
+  margin-top: var(--s2);
+  font-size: var(--t-12);
+}
+.knowledge-sources ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.knowledge-claimed {
+  color: var(--warn);
+}

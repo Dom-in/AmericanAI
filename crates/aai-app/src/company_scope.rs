@@ -137,7 +137,7 @@ impl AppCore {
                 (Action::TaskView, work(company))
             }
             Readable::Repository(r) => {
-                let company = self.repository_company(r).await?;
+                let company = self.git.get_repository(r).await?.company_id;
                 (
                     Action::CompanyView,
                     company.map_or(Resource::App, Resource::Company),

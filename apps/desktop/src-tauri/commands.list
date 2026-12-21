@@ -66,6 +66,8 @@ employee_hire
 employee_update
 employee_set_status
 employee_reinstate
+employee_comeback
+employee_bring_back
 employee_retire
 employee_change_manager
 employee_move_department
@@ -152,6 +154,9 @@ attachment_open
 conversation_attachments
 attachments_check
 learning_set_enabled
+company_learning
+task_learned
+learned_decide
 automation_templates
 automations_list
 automation_create
@@ -173,6 +178,8 @@ app_connect
 app_test
 app_accept_tools
 app_disconnect
+github_account_use
+github_tools_use_account
 mcp_servers
 mcp_server_add
 mcp_approve_launch
@@ -305,6 +312,9 @@ vendor_sign_in
 vendor_sign_in_start
 vendor_sign_in_cancel
 vendor_sign_out
+vendor_accounts
+vendor_account_add
+vendor_account_remove
 vendor_set_default
 vendor_open_page
 # staffing
@@ -379,6 +389,11 @@ github_repositories
 github_disconnect
 github_open_page
 git_connect_repository
+git_repository_assign
+git_repository_download
+task_work_place
+task_work_place_choose
+task_folder_open
 # repo sync
 repo_sync_list
 repo_sync_remote_branches
@@ -422,6 +437,12 @@ repo_action_run
 repo_action_run_get
 repo_action_run_stop
 repo_action_use_as_proof
+dev_workspaces
+dev_workspace
+dev_workspace_diff
+dev_workspace_open_folder
+dev_workspace_cleanup_preview
+dev_workspace_clean_up
 # prereqs
 prereqs_list_missing
 prereqs_request_install
@@ -430,6 +451,17 @@ prereqs_cancel_install
 prereqs_dismiss
 prereqs_list_assignees
 prereqs_open_download_page
+voice_status
+voice_settings_get
+voice_settings_set
+voice_install
+voice_install_cancel
+voice_remove
+voice_open_page
+voice_listen_start
+voice_listen_finish
+voice_listen_cancel
+voice_open_microphone_settings
 helper_apps_list
 helper_apps_check
 helper_app_job
@@ -503,6 +535,9 @@ github_watches_list
 github_watch_create
 automation_run_options_set
 automation_ask_set
+automation_check_choices
+automation_check_set
+automation_model_set
 # updates to Discord channels
 update_posts_list
 update_post_create
@@ -581,6 +616,16 @@ team_chat_set_pinned
 team_chat_set_archived
 team_chat_mark_unread
 team_chat_reply
+# channels, announcements and the record of messages
+communication_list
+communication_page
+communication_search
+communication_mark_read
+channel_post
+channel_announce
+channel_create
+channel_update
+channel_set_archived
 # bundle
 bundle_export
 bundle_preview
@@ -632,3 +677,14 @@ discord_bot_pause
 discord_bot_resume
 discord_bot_disable
 discord_bot_events
+bridge_status
+bridge_accept_computers
+bridge_set_on
+bridge_new_code
+bridge_cancel_code
+bridge_join
+bridge_confirm
+bridge_set_permission
+bridge_set_main_address
+bridge_remove
+bridge_start_over

@@ -23,6 +23,10 @@ pub enum ToolError {
     #[error("denied by policy: {0}")]
     PolicyDenied(String),
 
+    /// A person has to approve this first, and the call cannot wait for that.
+    #[error("a person has to approve this each time: {0}")]
+    NeedsApproval(String),
+
     /// The approval request is not in a state that allows the operation.
     #[error("approval state error: {0}")]
     ApprovalState(String),
@@ -86,6 +90,7 @@ impl ToolError {
             Self::PermissionDenied { .. } => "permission_denied",
             Self::InvalidArguments(_) => "invalid_arguments",
             Self::PolicyDenied(_) => "policy_denied",
+            Self::NeedsApproval(_) => "needs_approval",
             Self::ApprovalState(_) => "approval_state",
             Self::NotFound { .. } => "not_found",
             Self::PathRejected { .. } => "path_rejected",
@@ -134,6 +139,7 @@ impl From<ToolError> for CoreError {
             ToolError::NotFound { entity, id } => CoreError::NotFound { entity, id },
             ToolError::PermissionDenied { .. }
             | ToolError::PolicyDenied(_)
+            | ToolError::NeedsApproval(_)
             | ToolError::PathRejected { .. }
             | ToolError::SensitivePath { .. }
             | ToolError::BlockedAddress(_)

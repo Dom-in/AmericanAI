@@ -7,7 +7,7 @@ import { type SavedFile, utcOffsetMinutes } from "./api-save-as";
 
 export const ANSWERS = ["alone", "asks", "never", "depends"] as const;
 export type Answer = (typeof ANSWERS)[number];
-export const REASONS = ["routine", "policy", "own_rule", "destructive", "every_time", "tool", "other", "not_given", "company_off", "nobody", "no_abilities", "blocked", "mixed", "call_details"] as const;
+export const REASONS = ["routine", "policy", "own_rule", "repository_choice", "destructive", "every_time", "tool", "other", "not_given", "company_off", "nobody", "no_abilities", "blocked", "mixed", "call_details"] as const;
 export type Reason = (typeof REASONS)[number];
 export const GROUPS = ["files_read", "files_change", "programs", "internet", "messages", "git", "apps", "own_work", "other"] as const;
 export type RuleGroup = (typeof GROUPS)[number];

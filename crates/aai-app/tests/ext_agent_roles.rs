@@ -53,6 +53,8 @@ fn spec(id: &str) -> ExternalAgentSpec {
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
@@ -184,6 +186,7 @@ impl World {
             employee: ada,
             launch_ref: "t1".into(),
             repository: "repo-1".into(),
+            own_folder: None,
             spec_id: id.into(),
             worktree: Worktree::open(&wt, &root).unwrap(),
             prompt: "add hello".into(),

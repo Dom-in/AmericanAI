@@ -261,7 +261,7 @@ impl ExternalAgentRunner {
             return Ok(LaunchDecision::Denied {
                 reason: format!(
                     "{} can work on tasks but cannot answer in chat",
-                    stored.spec.display_name
+                    stored.spec.app_name()
                 ),
             });
         }
@@ -308,7 +308,7 @@ impl ExternalAgentRunner {
             return Ok(ChatOutcome::Busy {
                 reason: format!(
                     "{} is busy with other work on the same account",
-                    spec.display_name
+                    spec.app_name()
                 ),
             });
         };
@@ -329,7 +329,7 @@ impl ExternalAgentRunner {
                 return Ok(ChatOutcome::Denied {
                     reason: format!(
                         "{} has no documented way to limit how long an answer is, so it cannot answer under a token limit",
-                        spec.display_name
+                        spec.app_name()
                     ),
                 });
             }
@@ -344,7 +344,7 @@ impl ExternalAgentRunner {
         let end = match ran {
             Err(ExtAgentError::Cancelled) => ChatEnd::Stopped,
             Err(e) => return Err(e),
-            Ok(out) => match reader.end(&out.exit, &out.stderr, &spec.display_name) {
+            Ok(out) => match reader.end(&out.exit, &out.stderr, spec.app_name()) {
                 Ok(end) => end,
                 Err(reason) => self.why_it_failed(spec, reason).await,
             },
@@ -396,7 +396,7 @@ impl ExternalAgentRunner {
             args.push(m.into());
         }
         let source = self.env.clone();
-        let mut env = build_env(spec, &move |n| source(n), None);
+        let mut env = build_env(spec, &move |n| source(n), None)?;
         env.retain(|(k, _)| !CHAT_ENV.iter().any(|(n, _)| k.eq_ignore_ascii_case(n)));
         env.extend(CHAT_ENV.iter().map(|(k, v)| ((*k).into(), (*v).into())));
         if let Some(limit) = max_output_tokens {

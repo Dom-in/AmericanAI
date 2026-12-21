@@ -8,7 +8,9 @@
 //!    hooks, MCP servers or permission rules from the repository
 //!    ([`ExternalAgentSpec::runs_repo_config`]) runs only in a repository the
 //!    owner marked trusted. (The runner also refuses when the branch or the
-//!    working tree changed that configuration.)
+//!    working tree changed that configuration.) In a folder AmericanAI made
+//!    itself ([`LaunchContext::own_folder`]) no such mark exists: the runner
+//!    refuses while there is any agent configuration in it, whoever wrote it.
 //! 4. The first use of each exact spec (by digest) in a company needs the
 //!    owner's approval; changing the spec needs a new one.
 //! 5. A launch is [`RiskLevel::Medium`] (changes stay in the worktree and go
@@ -22,6 +24,7 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{ApprovalDecision, ApprovalPolicy, RiskLevel};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 /// Permission an employee needs to launch any external agent.
 pub const PERM_EXTERNAL_AGENT: &str = "external_agent.run";
@@ -95,6 +98,21 @@ pub struct LaunchContext {
     pub launch_ref: String,
     /// The connected repository the worktree belongs to (its id in aai-git).
     pub repository: String,
+    /// The worktree is in a folder AmericanAI made itself, without a
+    /// connected repository. There is nothing for the owner to trust, and
+    /// nothing in it is trusted: instead of asking for the owner's mark, the
+    /// runner refuses while the folder holds any agent configuration.
+    #[serde(default)]
+    pub own_folder: Option<OwnFolder>,
+}
+
+/// See [`LaunchContext::own_folder`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnFolder {
+    /// Other folders a CLI may read configuration from when it starts in the
+    /// worktree: the ones above it, up to the company's folder, and the
+    /// folder it was branched from.
+    pub around: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,15 +156,12 @@ async fn standing_refusal(
         return Ok(Some("the employee is paused".into()));
     }
     if !stored.enabled {
-        return Ok(Some(format!(
-            "{} is disabled in settings",
-            spec.display_name
-        )));
+        return Ok(Some(format!("{} is disabled in settings", spec.app_name())));
     }
     if let Err(e) = spec.validate() {
         return Ok(Some(e.to_string()));
     }
-    if let Err(e) = spec.auth.ensure_allowed(spec.auth.mode, &spec.display_name) {
+    if let Err(e) = spec.auth.ensure_allowed(spec.auth.mode, spec.app_name()) {
         return Ok(Some(e.to_string()));
     }
     if !gate
@@ -179,7 +194,7 @@ async fn first_use(
         Some(ApprovalState::Rejected) => Some(LaunchDecision::Denied {
             reason: format!(
                 "the owner rejected {} with this configuration; change it to ask again",
-                spec.display_name
+                spec.app_name()
             ),
         }),
         Some(ApprovalState::Pending) | None => {
@@ -219,7 +234,8 @@ pub(crate) async fn check_chat(
         "Let employees of this company who work through \"{}\" answer in chat. Each answer \
          starts the vendor's own program ({}) without tools, in an empty folder, and uses your \
          plan's allowance. What you write in the chat is sent to the vendor.",
-        stored.spec.display_name, stored.spec.executable
+        stored.spec.app_name(),
+        stored.spec.executable
     );
     if let Some(decision) = first_use(store, stored, digest, company, employee, &ask).await? {
         return Ok(decision);
@@ -243,11 +259,14 @@ pub async fn check_launch(
     if let Some(reason) = standing_refusal(gate, stored, ctx.company, ctx.employee).await? {
         return denied(reason);
     }
-    if spec.runs_repo_config() && !gate.repo_trusted(ctx.company, &ctx.repository).await? {
+    if spec.runs_repo_config()
+        && ctx.own_folder.is_none()
+        && !gate.repo_trusted(ctx.company, &ctx.repository).await?
+    {
         return denied(format!(
             "{} loads hooks, MCP servers and permission rules from the repository; mark this \
              repository trusted first",
-            spec.display_name
+            spec.app_name()
         ));
     }
     let digest = spec.digest()?;
@@ -293,7 +312,7 @@ pub async fn check_launch(
                             ctx.employee,
                             &format!(
                                 "Run {} once in the employee's worktree (company policy asks for every change).",
-                                spec.display_name
+                                spec.app_name()
                             ),
                         )
                         .await?;
@@ -312,7 +331,7 @@ fn first_use_reason(stored: &StoredSpec) -> String {
          employee's worktree with arguments {:?}. The CLI's own tools (file edits, \
          commands) run outside AmericanAI's per-tool approvals; the limits are the \
          worktree, this approval, and review of the resulting diff. Auth: {}.",
-        spec.display_name,
+        spec.app_name(),
         spec.executable,
         spec.args,
         spec.auth.mode.label()

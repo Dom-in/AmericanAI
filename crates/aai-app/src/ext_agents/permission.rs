@@ -19,8 +19,8 @@ use aai_org::OrgService;
 use aai_runtime::Run;
 use aai_tools::{
     ApprovalId, ApprovalStatus, Attendance, CallAssessment, Effect, ExecEnvironment, GrantCheck,
-    ResourceLimits, Tool, ToolContext, ToolDescriptor, ToolError, ToolOutput, ToolRegistry,
-    ToolStatus, Workspace,
+    Outgoing, ResourceLimits, Tool, ToolContext, ToolDescriptor, ToolError, ToolOutput,
+    ToolRegistry, ToolStatus, Workspace,
 };
 use aai_workforce::{RunContextSource, ToolOffer, permissions_for};
 use async_trait::async_trait;
@@ -163,6 +163,19 @@ impl Tool for PermissionTool {
 
     fn requires_approval(&self, _ctx: &ToolContext, _args: &Value) -> bool {
         true
+    }
+
+    /// Work on files stays on this computer.
+    fn sends_out(&self, args: &Value) -> bool {
+        !matches!(
+            field(args, "kind"),
+            "read" | "edit" | "delete" | "move" | "search"
+        )
+    }
+
+    /// The agent runs the action itself; where it leads is not known.
+    async fn outgoing(&self, _: &ToolContext, _: &Value) -> Result<Outgoing, ToolError> {
+        Ok(Outgoing::default())
     }
 
     async fn execute(&self, _ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
@@ -376,7 +389,7 @@ impl AppCore {
             emergency_stop: self.emergency_stop.clone(),
             grants: self.grant_check.clone(),
             waiting: self.ext_agents.waiting.clone(),
-            agent: spec.display_name,
+            agent: spec.app_name().to_string(),
             run: run.id,
             task: run.task_id,
             company,

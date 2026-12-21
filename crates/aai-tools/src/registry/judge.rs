@@ -12,6 +12,7 @@ use crate::audit::AuditDecision;
 use crate::context::ToolContext;
 use crate::error::ToolError;
 use crate::grants::GrantAction;
+use crate::outgoing::Found;
 use aai_core::{ApprovalDecision, RiskLevel};
 use serde_json::Value;
 
@@ -37,6 +38,9 @@ pub(super) enum Step {
         /// Held by the destructive-command guard, whatever the policy says.
         destructive: bool,
     },
+    /// It would send out a secret: a person sees it first, or nobody can and
+    /// it is refused.
+    HoldSecret(Box<Found>),
     Refuse {
         decision: AuditDecision,
         error: ToolError,
@@ -101,7 +105,8 @@ pub enum AskReason {
 impl ToolRegistry {
     /// Decide a vetted call. `risk` is the higher of the tool's and the
     /// call's. The order is part of the rules: the policy and the emergency
-    /// stop deny first; destructive calls always wait for a person; hosts
+    /// stop deny first; a secret that would leave this computer is held next;
+    /// destructive calls always wait for a person; hosts
     /// outside a package's network limit are not covered by grants; then
     /// grants; then the policy.
     pub(super) async fn judge(
@@ -129,6 +134,19 @@ impl ToolRegistry {
                 format!("the approval policy does not permit {risk:?}-risk actions")
             };
             return refused(AuditDecision::DeniedPolicy, ToolError::PolicyDenied(reason));
+        }
+
+        // What leaves this computer must not carry a credential unseen,
+        // whatever the policy, the guard and the grants say. It depends on
+        // what is really sent, such as the commits of a push, so somebody who
+        // only wants to know has nothing to check yet: the screen says beside
+        // its list that such a call waits.
+        if purpose == Purpose::Act {
+            match self.check_outgoing(ctx, vetted, args).await {
+                Ok(None) => {}
+                Ok(Some(found)) => return Step::HoldSecret(Box::new(found)),
+                Err(error) => return refused(AuditDecision::DeniedPolicy, error),
+            }
         }
 
         // Destructive calls always wait for a person, before the network
@@ -232,6 +250,10 @@ impl ToolRegistry {
                 };
                 PreviewAnswer::Asks { why, note }
             }
+            Step::HoldSecret(found) => PreviewAnswer::Asks {
+                why: AskReason::EveryTime,
+                note: Some(found.hold.sentence()),
+            },
             Step::Refuse {
                 decision, error, ..
             } => never(decision, error),

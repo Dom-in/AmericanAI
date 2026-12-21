@@ -62,6 +62,8 @@ fn fake_spec(id: &str) -> ExternalAgentSpec {
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
@@ -234,6 +236,7 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
         employee,
         launch_ref: launch.into(),
         repository: "repo-1".into(),
+        own_folder: None,
         spec_id: "fake".into(),
         worktree: Worktree::open(&wt_path, &root).unwrap(),
         prompt: "add hello".into(),
@@ -414,6 +417,7 @@ async fn every_way_of_removing_the_permission_stops_running_work() {
         employee,
         launch_ref: launch.into(),
         repository: "repo-1".into(),
+        own_folder: None,
         spec_id: format!("slow-{launch}"),
         worktree: Worktree::open(&wt_path, &root).unwrap(),
         prompt: "add hello".into(),

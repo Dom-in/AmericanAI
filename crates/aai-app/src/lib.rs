@@ -18,6 +18,7 @@ pub mod attachments;
 pub mod audit;
 pub mod automations;
 pub mod backups;
+pub mod bridge;
 pub mod chat;
 pub mod checkup;
 pub mod cli_chat;
@@ -26,6 +27,7 @@ mod company_writes;
 pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
+pub mod dev_workspaces;
 pub mod discord_bot;
 pub mod draft_cards;
 pub mod emergency_stop;
@@ -38,6 +40,7 @@ pub mod grant_choices;
 pub mod handbook;
 pub mod knowledge;
 pub mod last_looked;
+pub mod learned;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
@@ -80,6 +83,7 @@ pub mod ext_agents;
 pub mod guard_settings;
 pub mod helper_apps;
 pub mod jobs;
+pub mod left_assignee;
 pub mod plan_first;
 pub mod project_setup;
 pub mod recovery;
@@ -91,6 +95,7 @@ pub mod run_status;
 pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
+mod secret_vault;
 // v0.1.2: from one connected AI to the first chat.
 pub mod simple_start;
 pub mod staffing;
@@ -100,6 +105,7 @@ pub mod thinking;
 pub mod unasked;
 pub mod undo_hooks;
 pub mod update_posts;
+pub mod voice;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
 mod overlap_git;
@@ -197,6 +203,8 @@ pub struct AppCore {
     /// Messages between the owner and employees (the same service the
     /// employees' `message.*` tools post through; see `team_chat`).
     pub comms: CommsService,
+    /// The credentials stored in the app, and the hidden parts of held calls.
+    vault: Arc<secret_vault::SecretVault>,
     /// Whose messages are being taken up right now (see `team_chat`).
     pub(crate) chat: team_chat::ChatState,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
@@ -297,12 +305,16 @@ pub struct AppCore {
     /// Claude Code, Codex CLI, Git and the project tools, installed or updated
     /// on the owner's click (aai-projectkit).
     pub helper_apps: helper_apps::HelperService,
+    /// The microphone, and speech to text on this computer (aai-voice).
+    pub voice: aai_voice::VoiceService,
     /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).
     pub ext_agents: ext_agents::ExtAgents,
     /// Approved repository actions that are running now (see `repo_actions`).
     repo_action_runs: repo_actions::LiveRuns,
     /// Repository sync, CI watch and their approval queue (see `repos`).
     pub repos: repos::RepoServices,
+    /// Links to the owner's other computers (see `bridge`). Off by default.
+    bridge: Arc<bridge::Bridge>,
 }
 
 /// The operating system's credential store, under this application's name.
@@ -318,6 +330,23 @@ pub fn credential_store() -> Arc<dyn SecretStore> {
     static STORE: std::sync::LazyLock<Arc<MemorySecretStore>> =
         std::sync::LazyLock::new(Default::default);
     STORE.clone()
+}
+
+/// What [`AppCore::assemble_with`] can be given. The default is the real thing.
+pub struct AssembleOptions {
+    /// The clock automations are scheduled by.
+    pub automation_clock: Arc<dyn aai_automation::Clock>,
+    /// How web pages are read, with the protection against private addresses.
+    pub browser: BrowserConfig,
+}
+
+impl Default for AssembleOptions {
+    fn default() -> Self {
+        Self {
+            automation_clock: Arc::new(aai_automation::SystemClock),
+            browser: BrowserConfig::default(),
+        }
+    }
 }
 
 impl AppCore {
@@ -396,6 +425,20 @@ impl AppCore {
         secrets: Arc<dyn SecretStore>,
         workspaces: PathBuf,
     ) -> CoreResult<Self> {
+        Self::assemble_with(db, secrets, workspaces, AssembleOptions::default()).await
+    }
+
+    /// [`Self::assemble`] with the parts a test has to control.
+    pub async fn assemble_with(
+        db: Db,
+        secrets: Arc<dyn SecretStore>,
+        workspaces: PathBuf,
+        options: AssembleOptions,
+    ) -> CoreResult<Self> {
+        // Everything below reads and writes credentials through it, so it can
+        // recognise them in what employees send out.
+        let vault = Arc::new(secret_vault::SecretVault::new(secrets, db.pool().clone()));
+        let secrets: Arc<dyn SecretStore> = vault.clone();
         let bus = EventBus::default();
         let installation = installation_id(&db).await?;
         let security = SecurityService::new(
@@ -417,7 +460,12 @@ impl AppCore {
 
         let org = OrgService::new(db.clone(), bus.clone());
         let tasks = TaskService::new(db.clone(), bus.clone());
-        let router = Router::new(&db, gateway.clone(), bus.clone());
+        // Requests outside a run (plans, the assistant) end with the stop too.
+        let stop = cancellation.clone();
+        let router =
+            Router::new(&db, gateway.clone(), bus.clone()).with_stop(Arc::new(move || {
+                Box::pin(stop.app_token().cancelled_owned())
+            }));
 
         // The data folder and the undo store come first: run tools snapshot
         // every file before they write it (see `undo_hooks`), and the
@@ -432,12 +480,22 @@ impl AppCore {
             .unwrap_or_else(std::env::temp_dir);
         // Beside the workspaces in a real data folder. An in-memory instance's
         // parent is a shared temp folder, so there it stays inside its own.
-        let attachments_dir =
+        let (attachments_dir, voice_dir) =
             if workspaces.file_name() == Some(std::ffi::OsStr::new(backups::WORKSPACES_DIR_NAME)) {
-                data_dir.join(attachments::ATTACHMENTS_DIR_NAME)
+                (
+                    data_dir.join(attachments::ATTACHMENTS_DIR_NAME),
+                    data_dir.join("voice"),
+                )
             } else {
-                workspaces.join(".attachments")
+                (workspaces.join(".attachments"), workspaces.join(".voice"))
             };
+        // The folders of further agent-app accounts, by the same rule. They
+        // hold the vendor's own login, so no backup contains them.
+        let agent_accounts_dir = if attachments_dir.parent() == Some(data_dir.as_path()) {
+            data_dir.join(backups::AGENT_ACCOUNTS_DIR_NAME)
+        } else {
+            workspaces.join(".agent-accounts")
+        };
         let attachments = attachments::AttachmentStore::new(db.pool().clone(), attachments_dir);
         let undo = aai_undo::Undo::new(
             &db,
@@ -446,6 +504,7 @@ impl AppCore {
         .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
         let mut registry = ToolRegistry::new(db.pool().clone())
             .with_events(bus.clone())
+            .with_vault(vault.clone())
             .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(
                 undo.clone(),
                 aai_runtime::RunStore::new(&db),
@@ -463,7 +522,8 @@ impl AppCore {
         let git_tokens: Arc<dyn aai_git::TokenStore> =
             Arc::new(adapters::SecretTokenStore(secrets.clone()));
         let git_providers = Arc::new(DefaultProviderFactory::new(git_tokens.clone())?);
-        let git_service = GitService::new(&db, git_tokens.clone(), git_providers, git_cli.clone());
+        let git_service = GitService::new(&db, git_tokens.clone(), git_providers, git_cli.clone())
+            .with_stored_credentials(vault.clone());
         // Kept on AppCore for repository sync, CI watching and connecting
         // repositories (GitService is Clone and shares its state).
         let git = git_service.clone();
@@ -473,12 +533,12 @@ impl AppCore {
         toolkit.browser = Some(BrowserService::new(
             db.clone(),
             bus.clone(),
-            BrowserConfig::default(),
+            options.browser,
         )?);
         // One memory service: the employees' memory tools and the lessons
         // learned from reviews read and write the same store.
         let memory = MemoryService::new(&db).with_events(bus.clone());
-        let learning = LessonRecorder::new(memory.clone(), tasks.clone());
+        let learning = LessonRecorder::new(&db, memory.clone(), tasks.clone());
         toolkit.memory = Some(memory);
         toolkit.knowledge = Some(aai_memory::knowledge::KnowledgeBase::new(&db));
         toolkit.tasks = Some(tasks.clone());
@@ -510,7 +570,12 @@ impl AppCore {
             Arc::new(extensions::McpSecrets(secrets.clone())),
             extensions::mcp_config(&db).await?,
         )
-        .with_token_store(secrets.clone());
+        .with_token_store(secrets.clone())
+        // GitHub's tools on the connected account stay in the caller's repositories.
+        .with_call_gate(Arc::new(extensions::apps::GithubGate {
+            db: db.clone(),
+            git: git.clone(),
+        }))?;
         let mcp_tools = McpToolset::new(mcp.clone());
         let mcp_registration = mcp_tools.register(&mut registry).await?;
         extensions::log_registration(&mcp_registration);
@@ -622,7 +687,14 @@ impl AppCore {
         // Every model call of a run is checked against the spending caps first.
         let run_models = aai_workforce::BudgetedModels::new(
             // Each employee's model comes from the router's fallback chain.
-            Arc::new(run_hooks::FallbackModels::new(&db, router.clone())),
+            Arc::new(
+                run_hooks::FallbackModels::new(&db, router.clone())
+                    // An automation's tasks use the model the owner gave it.
+                    .with_automation_models(automations::AutomationModels::new(
+                        db.pool().clone(),
+                        notifications.clone(),
+                    )),
+            ),
             budget.clone(),
             gateway.clone(),
             &db,
@@ -674,7 +746,7 @@ impl AppCore {
                 questions,
             )),
             // Owner pauses park a run after its current step (see `safety::pauses`).
-            pauses.control_after(work.control(emergency_stop.clone())),
+            pauses.control_after(work.control(emergency_stop.clone(), cancellation.clone())),
             EngineConfig::default(),
         )
         .with_shaper(Arc::new(context_shaping::ContextShaper::new(
@@ -682,7 +754,9 @@ impl AppCore {
         )));
         let staff = OrgStaff::new(org.clone());
         // Runs carry their employee in the model policy (see `run_hooks`).
-        let directory = Arc::new(run_hooks::ContextDirectory::new(Arc::new(staff.clone())));
+        let directory = Arc::new(
+            run_hooks::ContextDirectory::new(Arc::new(staff.clone())).with_tasks(tasks.clone()),
+        );
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
@@ -697,6 +771,13 @@ impl AppCore {
         // A reply in the chat also gets the conversation it belongs to.
         let chat_context =
             team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), known);
+        // And everyone hears of news in their company's channels.
+        let chat_context = team_chat::NewsPreparer::new(
+            comms.clone(),
+            org.clone(),
+            engine.store().clone(),
+            Arc::new(chat_context),
+        );
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current
@@ -751,6 +832,7 @@ impl AppCore {
             )));
         // Automations do real work through the same services, as the system.
         let automation_starter = automations::LateWorkStarter::default();
+        let automation_checks = automations::LateChecks::default();
         let actions = WorkforceActions::new(
             tasks.clone(),
             org.clone(),
@@ -782,9 +864,12 @@ impl AppCore {
         .config(aai_automation::EngineConfig {
             // Companies' own policies are applied by the executor on top.
             approval_policy: aai_core::ApprovalPolicy::AskForHighRisk,
+            pre_check_timeout: automations::CHECK_TIMEOUT,
             ..Default::default()
         })
         .secrets(automation_secrets)
+        .probe(Arc::new(automation_checks.clone()))
+        .clock(options.automation_clock)
         .build();
         hook_engine.bind(automation.clone());
         let planner = PlannerService::new(db.clone(), bus.clone(), PlannerConfig::default())
@@ -838,6 +923,7 @@ impl AppCore {
             emergency_stop.clone(),
             secrets.clone(),
             ext_waiting,
+            agent_accounts_dir,
         );
 
         let repos = repos::RepoServices::new(repos::RepoParts {
@@ -852,6 +938,7 @@ impl AppCore {
         });
 
         let core = Self {
+            vault,
             db,
             bus,
             gateway,
@@ -905,16 +992,20 @@ impl AppCore {
             bundle,
             project_setup,
             helper_apps: helper_apps::HelperService::new(Arc::new(helper_apps::ThisComputer)),
+            voice: aai_voice::VoiceService::new(voice_dir),
             ext_agents,
             repo_action_runs: repo_actions::LiveRuns::default(),
             repos,
+            bridge: Arc::default(),
         };
         automation_starter.bind(core.clone());
+        automation_checks.bind(core.clone());
         ext_work.bind(core.clone());
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
         core.spawn_message_events();
         core.spawn_review_throttle_follower();
+        core.follow_bridge_resume();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
         // Delegated work is followed for the life of the process; reports

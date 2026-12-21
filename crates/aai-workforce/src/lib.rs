@@ -18,6 +18,7 @@ mod dispatch;
 mod external;
 mod goals;
 mod handbook;
+mod improve;
 mod learning;
 mod mcp_tools;
 mod models;
@@ -66,6 +67,12 @@ pub use handbook::{
     HANDBOOK_BEGIN, HANDBOOK_END, HANDBOOK_MAX_CHARS, HANDBOOK_NOTE_MAX_CHARS, HandbookEdit,
     HandbookPreparer, HandbookStore, HandbookVersion, render_handbook, strip_handbook,
     with_handbook,
+};
+pub use improve::{
+    Best, BestFor, Candidate, CompanyLearning, Compared, ENOUGH_TASKS, FailureFacts, FailureItem,
+    FailureRule, LESSON_MAX_CHARS, LearnedAction, LearnedEvent, LearnedId, LearnedItem,
+    LearnedKind, LearnedState, Measure, NewRepeat, REPEATED_TIMES, RepeatedWork, ShareTarget,
+    Tally, Verdict,
 };
 pub use learning::{
     LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,

@@ -148,6 +148,10 @@ impl GrantCheck for FakeGrants {
         }
     }
 
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.check(call).await
+    }
+
     fn hard_refusal(&self, call: &GrantCall) -> Option<String> {
         let msg = call.arguments["msg"].as_str().unwrap_or("");
         msg.contains("format c:")
@@ -434,6 +438,10 @@ impl GrantCheck for AskFirst {
         Ok(GrantAnswer::MustAsk {
             reason: "asked first".into(),
         })
+    }
+
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.check(call).await
     }
 
     fn hard_refusal(&self, _call: &GrantCall) -> Option<String> {

@@ -66,6 +66,8 @@ impl World {
             task: p.task,
             spec: p.spec,
             timezone: "Europe/Warsaw".into(),
+            check: None,
+            model: None,
         }
     }
 

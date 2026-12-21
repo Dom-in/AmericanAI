@@ -10,8 +10,25 @@ import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { ACCESS_TONE, connectionStage } from "./logic";
 
+/** Other words for the panel, when the app's account is something else than its tools (GitHub). */
+export interface ConnectionWords {
+  title: string;
+  disconnect: string;
+  confirm: string;
+  gone: string;
+  goneBody: string;
+}
+
+const appWords = (name: string): ConnectionWords => ({
+  title: t("marketplaceApps.connectionTitle"),
+  disconnect: t("marketplaceApps.disconnect"),
+  confirm: t("marketplaceApps.disconnectConfirm"),
+  gone: t("marketplaceApps.disconnectedToast", { name }),
+  goneBody: t("marketplaceApps.disconnectedToastBody"),
+});
+
 /** A connected app: the next step, the real tool list, and disconnecting. */
-export function ConnectionPanel({ app, connection }: { app: AppEntry; connection: AppConnectionView }) {
+export function ConnectionPanel({ app, connection, words = appWords(app.name) }: { app: AppEntry; connection: AppConnectionView; words?: ConnectionWords }) {
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extensions });
   const [confirming, setConfirming] = useState(false);
@@ -25,13 +42,14 @@ export function ConnectionPanel({ app, connection }: { app: AppEntry; connection
     mutationFn: () => appsApi.disconnect(app.id),
     onSuccess: () => {
       refresh();
-      toast("success", t("marketplaceApps.disconnectedToast", { name: app.name }), t("marketplaceApps.disconnectedToastBody"));
+      toast("success", words.gone, words.goneBody);
     },
   });
   const error = approve.error ?? test.error ?? accept.error ?? disconnect.error;
   return (
     <ConnectionPanelView
       connection={connection}
+      words={words}
       onApproveLaunch={() => approve.mutate()}
       onTest={() => test.mutate()}
       onAccept={() => accept.mutate()}
@@ -45,6 +63,7 @@ export function ConnectionPanel({ app, connection }: { app: AppEntry; connection
 
 export interface ConnectionPanelViewProps {
   connection: AppConnectionView;
+  words?: ConnectionWords;
   onApproveLaunch: () => void;
   onTest: () => void;
   onAccept: () => void;
@@ -54,15 +73,15 @@ export interface ConnectionPanelViewProps {
   error: unknown;
 }
 
-export function ConnectionPanelView({ connection: c, onApproveLaunch, onTest, onAccept, onDisconnect, confirming, busy, error }: ConnectionPanelViewProps) {
+export function ConnectionPanelView({ connection: c, words = appWords(""), onApproveLaunch, onTest, onAccept, onDisconnect, confirming, busy, error }: ConnectionPanelViewProps) {
   const stage = connectionStage(c);
   const who = c.scope.kind === "company" ? t("marketplaceApps.scopeCompany") : t("marketplaceApps.scopeEmployee");
   return (
     <Panel
-      title={t("marketplaceApps.connectionTitle")}
+      title={words.title}
       actions={
         <Button size="sm" variant={confirming ? "danger" : "danger-quiet"} busy={busy && confirming} onClick={onDisconnect}>
-          {confirming ? t("marketplaceApps.disconnectConfirm") : t("marketplaceApps.disconnect")}
+          {confirming ? words.confirm : words.disconnect}
         </Button>
       }
     >

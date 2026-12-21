@@ -1,8 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog } from "@/components/Dialog";
+import { Disclosure } from "@/components/Disclosure";
 import { Button, ErrorState, Field, Skeleton } from "@/components/ui";
 import { toolLabel } from "@/features/hire-from-profile/logic";
+import type { ModelPick } from "@/lib/api-automation-checks";
 import { WEEKDAYS, plainScheduleApi, type PhraseProblem, type ScheduledTaskDraft, type Weekday } from "@/lib/api-plain-schedule";
 import { ownTimeZone } from "@/lib/automations";
 import { queryKeys } from "@/lib/events";
@@ -10,6 +12,8 @@ import { getLocale, t } from "@/lib/i18n";
 import { useCompanies, useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { REPEATS, costLines, emptyWhen, problemText, specFromWhen, weekdayName, whenFromSpec, whenText, runTime, type Repeat, type WhenForm } from "./plain-schedule";
+import { checkForm, sourceOf } from "./work-options";
+import { CheckFields, ModelField } from "./WorkOptions";
 import "./plain-schedule.css";
 
 interface Props {
@@ -62,7 +66,7 @@ function Steps({ onClose, companyId, employeeId, text = "" }: Props) {
           <Button variant="ghost" onClick={() => setChecked({ task: sentence.trim(), when: emptyWhen() })}>
             {t("plainSchedule.pickTime")}
           </Button>
-          <Button variant="primary" busy={read.isPending} disabled={!sentence.trim()} onClick={() => read.mutate()}>
+          <Button variant="primary" busy={read.isPending} why={!sentence.trim() && t("whyOff.write")} onClick={() => read.mutate()}>
             {t("plainSchedule.continue")}
           </Button>
         </>
@@ -123,12 +127,18 @@ function CheckStep({ start, companyId, employeeId, onBack, onClose }: { start: C
   const [when, setWhen] = useState(start.when);
   const [chosenCompany, setCompany] = useState(companyId ?? "");
   const [employee, setEmployee] = useState(employeeId ?? "");
+  const [check, setCheck] = useState(checkForm(null));
+  const [model, setModel] = useState<ModelPick | null>(null);
   // With a single company there is nothing to choose.
   const company = chosenCompany || (companies.data?.length === 1 ? companies.data[0]!.id : "");
   const org = useOrgView(company || null);
   const zone = ownTimeZone() ?? "UTC";
   const spec = specFromWhen(when);
-  const draft: ScheduledTaskDraft | null = spec && company && task.trim() ? { company_id: company, employee_id: employee || null, task: task.trim(), spec, timezone: zone } : null;
+  const source = sourceOf(check);
+  // Both use what the employee may do, so without one there is nothing to look with or to work.
+  const needsWho = !employee && (check.watch !== "every" || model !== null);
+  const draft: ScheduledTaskDraft | null =
+    spec && company && task.trim() && source !== undefined && !needsWho ? { company_id: company, employee_id: employee || null, task: task.trim(), spec, timezone: zone, check: source, model } : null;
 
   const create = useMutation({
     mutationFn: ({ draft, enable }: { draft: ScheduledTaskDraft; enable: boolean }) => plainScheduleApi.create(draft, enable),
@@ -184,7 +194,7 @@ function CheckStep({ start, companyId, employeeId, onBack, onClose }: { start: C
             )}
           </Field>
         )}
-        <Field label={t("plainSchedule.who")} hint={employee ? undefined : t("plainSchedule.nobodyHint")}>
+        <Field label={t("plainSchedule.who")} hint={employee || needsWho ? undefined : t("plainSchedule.nobodyHint")} error={needsWho ? t("automationCheck.needWho") : undefined}>
           {(p) => (
             <select className="select" value={employee} disabled={!company} onChange={(e) => setEmployee(e.target.value)} {...p}>
               <option value="">{t("plainSchedule.nobody")}</option>
@@ -196,6 +206,12 @@ function CheckStep({ start, companyId, employeeId, onBack, onClose }: { start: C
             </select>
           )}
         </Field>
+        <Disclosure inline title={t("automationCheck.more")} summary={t("automationCheck.moreHint")}>
+          <div className="form plain-more">
+            <CheckFields companyId={company || null} value={check} onChange={setCheck} />
+            <ModelField value={model} onChange={setModel} />
+          </div>
+        </Disclosure>
         {companies.error && <ErrorState compact error={companies.error} onRetry={() => void companies.refetch()} />}
         {org.error && <ErrorState compact error={org.error} onRetry={() => void org.refetch()} />}
         {draft && <Preview draft={draft} zone={zone} />}
@@ -273,6 +289,7 @@ function Preview({ draft, zone }: { draft: ScheduledTaskDraft; zone: string }) {
           {draft.employee_id ? cost.run : t("plainSchedule.costNobody")}
           <br />
           {cost.month}
+          {draft.check && <p className="muted">{t("automationCheck.costNote")}</p>}
           {draft.employee_id && (
             <details>
               <summary>{t("plainSchedule.costHow")}</summary>

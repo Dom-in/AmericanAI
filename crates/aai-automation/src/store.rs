@@ -11,6 +11,7 @@ use aai_storage::{parse_ts, ts};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 use sqlx::sqlite::SqliteRow;
 use sqlx::{AssertSqlSafe, Row, SqliteConnection, SqlitePool};
 use std::collections::BTreeMap;
@@ -144,7 +145,15 @@ impl Store {
     }
 
     /// Store a new version of an existing workflow, if it is still as `was`.
-    pub async fn update_workflow(&self, was: &Workflow, wf: &Workflow) -> AutomationResult<()> {
+    ///
+    /// With `Some`, `baseline` is what its pre-check starts from, saved in the
+    /// same transaction (how earlier checks went is forgotten).
+    pub async fn update_workflow(
+        &self,
+        was: &Workflow,
+        wf: &Workflow,
+        baseline: Option<Option<&Value>>,
+    ) -> AutomationResult<()> {
         let definition = serde_json::to_string(wf)?;
         let mut tx = aai_storage::begin_write(&self.pool).await?;
         let r = sqlx::query(
@@ -170,6 +179,9 @@ impl Store {
             ));
         }
         insert_version(&mut tx, wf, &definition).await?;
+        if let Some(cursor) = baseline {
+            crate::gate_store::reset_check(&mut tx, wf.id, cursor, wf.updated_at).await?;
+        }
         tx.commit().await?;
         Ok(())
     }

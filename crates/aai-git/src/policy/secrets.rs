@@ -5,6 +5,9 @@
 //! include the matched value, so a report can be logged and shown safely.
 
 use super::SecretDetection;
+use super::patterns::PathMatcher;
+use aai_security::KnownSecrets;
+use aai_security::outgoing::find_outgoing_secrets;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
@@ -87,6 +90,36 @@ pub fn shannon_entropy(s: &str) -> f64 {
         .sum()
 }
 
+/// What the owner took out of the repository's secret check.
+pub(crate) struct SecretExemptions {
+    off: bool,
+    paths: PathMatcher,
+    lines: Vec<Regex>,
+}
+
+impl SecretExemptions {
+    /// A pattern that does not compile exempts nothing.
+    pub fn new(cfg: &SecretDetection) -> Self {
+        Self {
+            off: !cfg.enabled,
+            paths: PathMatcher::new(&cfg.exclude_paths, &mut Vec::new()),
+            lines: cfg
+                .allowlist
+                .iter()
+                .filter_map(|a| Regex::new(a).ok())
+                .collect(),
+        }
+    }
+
+    pub fn path(&self, path: &str) -> bool {
+        self.off || self.paths.is_match(path)
+    }
+
+    pub fn line(&self, line: &str) -> bool {
+        self.lines.iter().any(|r| r.is_match(line))
+    }
+}
+
 pub(crate) struct SecretScanner {
     specific: Vec<(String, Regex)>,
     generic: Option<Regex>,
@@ -149,6 +182,20 @@ impl SecretScanner {
                 return Some(SecretFinding { rule: name.clone() });
             }
         }
+        self.generic_assignment(line).or_else(|| {
+            // The app's shared scanner knows more formats and disguises.
+            let found = find_outgoing_secrets(line, &KnownSecrets::default())
+                .into_iter()
+                // Named values are the generic rule's, with the owner's own
+                // threshold.
+                .find(|f| f.kind != "named_value" && !self.allowed(&line[f.start..f.end], line))?;
+            Some(SecretFinding {
+                rule: found.kind.into(),
+            })
+        })
+    }
+
+    fn generic_assignment(&self, line: &str) -> Option<SecretFinding> {
         let caps = self.generic.as_ref()?.captures(line)?;
         let value = caps.get(1)?.as_str();
         let lower = value.to_ascii_lowercase();
@@ -227,6 +274,15 @@ mod tests {
             .as_deref(),
             Some("credentials_in_url")
         );
+    }
+
+    #[test]
+    fn the_shared_scanner_adds_formats_and_disguises() {
+        let npm = fake("npm_", 36);
+        assert_eq!(rule(&format!("x {npm}")).as_deref(), Some("npm_token"));
+        let key = fake("ghp_", 36);
+        let split = format!("let t = \"{}\" + \"{}\";", &key[..15], &key[15..]);
+        assert_eq!(rule(&split).as_deref(), Some("github_token"));
     }
 
     #[test]

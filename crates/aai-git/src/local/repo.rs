@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 mod refs;
+mod unpublished;
 
 /// Who a commit is attributed to. Each AI employee commits under its own name
 /// with a no-reply style address, so history shows which employee did what.
@@ -158,6 +159,29 @@ pub struct WorktreeInfo {
 pub struct Repo {
     cli: GitCli,
     dir: PathBuf,
+}
+
+/// The first folder on the way to `path` (as git lists it) that lies outside
+/// `root`, or whose place cannot be told. A link at the end of the path is
+/// fine: git stores it as a link, not what it leads to.
+fn way_out(
+    root: &Path,
+    path: &str,
+    known: &mut std::collections::HashMap<String, bool>,
+) -> Option<String> {
+    for (end, _) in path.match_indices('/') {
+        let folder = &path[..end];
+        let outside = *known.entry(folder.to_string()).or_insert_with(|| {
+            let at = root.join(folder);
+            // Nothing there: files that were deleted.
+            std::fs::symlink_metadata(&at).is_ok()
+                && !std::fs::canonicalize(&at).is_ok_and(|p| p.starts_with(root))
+        });
+        if outside {
+            return Some(folder.to_string());
+        }
+    }
+    None
 }
 
 impl GitCli {
@@ -663,6 +687,36 @@ impl Repo {
         Ok(())
     }
 
+    /// [`Repo::add_all`] without the files behind a link or Windows junction
+    /// that leads out of the working tree: git follows a junction and would
+    /// store them as the tree's own. Returns the links that were left out,
+    /// with forward slashes. What was staged behind
+    /// them before is unstaged; what is already committed is not looked at.
+    pub async fn add_all_inside(&self) -> GitResult<Vec<String>> {
+        let root = std::fs::canonicalize(&self.dir)?;
+        let mut known = std::collections::HashMap::new();
+        let left_out: std::collections::BTreeSet<String> = self
+            .status()
+            .await?
+            .entries
+            .iter()
+            .filter_map(|e| way_out(&root, &e.path, &mut known))
+            .collect();
+        if left_out.is_empty() {
+            self.add_all().await?;
+            return Ok(Vec::new());
+        }
+        let mut add = self.cmd(["add", "--all", "--", "."]);
+        let mut reset = self.cmd(["reset", "--quiet", "--"]);
+        for p in &left_out {
+            add = add.arg(format!(":(exclude,literal){p}"));
+            reset = reset.arg(format!(":(literal){p}"));
+        }
+        self.cli.run(add).await?;
+        self.cli.run(reset).await?;
+        Ok(left_out.into_iter().collect())
+    }
+
     /// Remove paths from the index, keeping the files (`git restore --staged`).
     pub async fn unstage<P: AsRef<Path>>(&self, paths: &[P]) -> GitResult<()> {
         if paths.is_empty() {
@@ -674,6 +728,49 @@ impl Repo {
         }
         self.cli.run(cmd).await?;
         Ok(())
+    }
+
+    /// Take paths out of version control, keeping the files on disk
+    /// (`git rm --cached`). Paths git does not know are ignored.
+    pub async fn forget<P: AsRef<Path>>(&self, paths: &[P]) -> GitResult<()> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let mut cmd = self.cmd(["rm", "--cached", "--force", "--quiet", "--ignore-unmatch"]);
+        cmd = cmd.arg("--");
+        for p in paths {
+            // Literal: a file name may hold `*` or `[`.
+            let mut spec = std::ffi::OsString::from(":(literal)");
+            spec.push(p.as_ref());
+            cmd = cmd.arg(spec);
+        }
+        self.cli.run(cmd).await?;
+        Ok(())
+    }
+
+    /// Point the current branch and the index at `commit` and leave every
+    /// file on disk as it is (`git reset --mixed`).
+    pub async fn reset_to(&self, commit: &str) -> GitResult<()> {
+        check_ref(commit, "revision")?;
+        self.git(["reset", "--mixed", "--quiet", commit, "--"])
+            .await?;
+        Ok(())
+    }
+
+    /// The bytes of a file as git stored them ([`TreeEntry::id`]), without
+    /// filters or line-ending changes. More than `max` bytes is an error.
+    pub async fn blob(&self, id: &str, max: usize) -> GitResult<Vec<u8>> {
+        check_ref(id, "object")?;
+        let out = self
+            .cli
+            .run(self.cmd(["cat-file", "blob", id]).max_stdout(max))
+            .await?;
+        if out.truncated {
+            return Err(GitError::invalid(format!(
+                "a file is larger than {max} bytes"
+            )));
+        }
+        Ok(out.stdout)
     }
 
     /// Commit what is staged, authored and committed by `identity`. Returns the commit id.
@@ -993,6 +1090,20 @@ impl Repo {
                 self.cmd(["worktree", "add", "--quiet", "-b", branch])
                     .arg(path)
                     .arg(base),
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// `git worktree add <path> <branch>`: a new directory on a branch that
+    /// exists. Git refuses when another worktree has it checked out.
+    pub async fn worktree_add_existing(&self, path: &Path, branch: &str) -> GitResult<()> {
+        check_ref(branch, "branch")?;
+        self.cli
+            .run(
+                self.cmd(["worktree", "add", "--quiet"])
+                    .arg(path)
+                    .arg(branch),
             )
             .await?;
         Ok(())

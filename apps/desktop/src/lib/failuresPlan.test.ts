@@ -10,4 +10,10 @@ describe("failureCopy", () => {
     }
     expect(failureCopy("auth", "invalid key").advice).toContain("saved key");
   });
+
+  it("never suggests another account when a ChatGPT plan is at its limit", () => {
+    const copy = failureCopy("quota_exhausted", "OpenAI says a usage limit was reached (subscription_sharing_usage_limit_exceeded)");
+    expect(copy.title).toBe("Usage limit reached");
+    expect(copy.advice).toContain("does not allow switching accounts");
+  });
 });

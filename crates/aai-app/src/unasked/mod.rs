@@ -61,6 +61,9 @@ pub enum Reason {
     Policy,
     /// The employee's own rule, stricter than the company's, asks.
     OwnRule,
+    /// It depends on the repository: where the owner chose that pull requests
+    /// open by themselves, nobody is asked.
+    RepositoryChoice,
     /// It can wipe things: asked every time, whatever is set.
     Destructive,
     /// Asked every time; no standing permission can cover it.

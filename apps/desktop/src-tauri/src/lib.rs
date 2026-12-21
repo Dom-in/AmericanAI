@@ -92,6 +92,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     events::forward_notifications(app.handle().clone(), &core.notifications);
     events::forward_assistant(app.handle().clone(), &core.assistant);
     events::forward_team_chat(app.handle().clone(), &core);
+    events::forward_voice(app.handle().clone(), &core.voice);
+    events::forward_communication(app.handle().clone(), &core);
 
     tauri::async_runtime::block_on(async {
         if cfg!(debug_assertions)
@@ -156,6 +158,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             None
         }
     };
+    // Only when the owner left it on; it opens no port otherwise.
+    if !starts.is_safe() {
+        tauri::async_runtime::block_on(core.start_bridge());
+    }
     // Every background tick (resource watch, housekeeping, ...): see aai_app::background.
     if !starts.is_safe() {
         tauri::async_runtime::block_on(async {
@@ -199,6 +205,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn run() {
+    // Started by the app itself to run the speech models: no window, no data.
+    if aai_app::voice::run_if_asked() {
+        return;
+    }
     let context = tauri::generate_context!();
     // Before any window or database is opened: with a copy of the app already
     // running (perhaps behind its tray icon), show that one and end.
@@ -296,6 +306,8 @@ pub fn run() {
             commands::companies::employee_update,
             commands::companies::employee_set_status,
             commands::companies::employee_reinstate,
+            commands::companies::employee_comeback,
+            commands::companies::employee_bring_back,
             commands::companies::employee_retire,
             commands::companies::employee_change_manager,
             commands::companies::employee_move_department,
@@ -376,6 +388,9 @@ pub fn run() {
             commands::learning::employee_review_stats,
             commands::learning::lesson_delete,
             commands::learning::learning_set_enabled,
+            commands::learning::company_learning,
+            commands::learning::task_learned,
+            commands::learning::learned_decide,
             commands::learning::employee_memory,
             commands::learning::employee_memory_update,
             commands::learning::employee_memory_delete,
@@ -401,6 +416,8 @@ pub fn run() {
             commands::apps::app_test,
             commands::apps::app_accept_tools,
             commands::apps::app_disconnect,
+            commands::apps::github_account_use,
+            commands::apps::github_tools_use_account,
             commands::extensions::mcp_servers,
             commands::extensions::mcp_server_add,
             commands::extensions::mcp_approve_launch,
@@ -531,6 +548,9 @@ pub fn run() {
             commands::vendor_sign_in::vendor_sign_in_start,
             commands::vendor_sign_in::vendor_sign_in_cancel,
             commands::vendor_sign_in::vendor_sign_out,
+            commands::vendor_sign_in::vendor_accounts,
+            commands::vendor_sign_in::vendor_account_add,
+            commands::vendor_sign_in::vendor_account_remove,
             commands::vendor_sign_in::vendor_set_default,
             commands::vendor_sign_in::vendor_open_page,
             commands::staffing::staffing_get_chain,
@@ -601,6 +621,11 @@ pub fn run() {
             commands::git::github_disconnect,
             commands::git::github_open_page,
             commands::git::git_connect_repository,
+            commands::git::git_repository_assign,
+            commands::git::git_repository_download,
+            commands::work_place::task_work_place,
+            commands::work_place::task_work_place_choose,
+            commands::work_place::task_folder_open,
             commands::repo_sync::repo_sync_list,
             commands::repo_sync::repo_sync_remote_branches,
             commands::repo_sync::repo_sync_work_branch_preview,
@@ -641,6 +666,12 @@ pub fn run() {
             commands::repo_actions::repo_action_run_get,
             commands::repo_actions::repo_action_run_stop,
             commands::repo_actions::repo_action_use_as_proof,
+            commands::dev_workspaces::dev_workspaces,
+            commands::dev_workspaces::dev_workspace,
+            commands::dev_workspaces::dev_workspace_diff,
+            commands::dev_workspaces::dev_workspace_open_folder,
+            commands::dev_workspaces::dev_workspace_cleanup_preview,
+            commands::dev_workspaces::dev_workspace_clean_up,
             commands::prereqs::prereqs_list_missing,
             commands::prereqs::prereqs_request_install,
             commands::prereqs::prereqs_install_status,
@@ -648,12 +679,34 @@ pub fn run() {
             commands::prereqs::prereqs_dismiss,
             commands::prereqs::prereqs_list_assignees,
             commands::prereqs::prereqs_open_download_page,
+            commands::voice::voice_status,
+            commands::voice::voice_settings_get,
+            commands::voice::voice_settings_set,
+            commands::voice::voice_install,
+            commands::voice::voice_install_cancel,
+            commands::voice::voice_remove,
+            commands::voice::voice_open_page,
+            commands::voice::voice_listen_start,
+            commands::voice::voice_listen_finish,
+            commands::voice::voice_listen_cancel,
+            commands::voice::voice_open_microphone_settings,
             commands::helper_apps::helper_apps_list,
             commands::helper_apps::helper_apps_check,
             commands::helper_apps::helper_app_job,
             commands::helper_apps::helper_app_start,
             commands::helper_apps::helper_app_cancel,
             commands::helper_apps::helper_app_open_page,
+            commands::bridge::bridge_status,
+            commands::bridge::bridge_accept_computers,
+            commands::bridge::bridge_set_on,
+            commands::bridge::bridge_new_code,
+            commands::bridge::bridge_cancel_code,
+            commands::bridge::bridge_join,
+            commands::bridge::bridge_confirm,
+            commands::bridge::bridge_set_permission,
+            commands::bridge::bridge_set_main_address,
+            commands::bridge::bridge_remove,
+            commands::bridge::bridge_start_over,
             commands::budget::budget_caps,
             commands::budget::budget_status,
             commands::budget::budget_spend_warnings,
@@ -713,6 +766,9 @@ pub fn run() {
             commands::automations::github_watch_create,
             commands::automations::automation_run_options_set,
             commands::automations::automation_ask_set,
+            commands::automations::automation_check_choices,
+            commands::automations::automation_check_set,
+            commands::automations::automation_model_set,
             commands::update_posts::update_posts_list,
             commands::update_posts::update_post_create,
             commands::update_posts::update_post_update,
@@ -781,6 +837,15 @@ pub fn run() {
             commands::chat_tools::team_chat_set_archived,
             commands::chat_tools::team_chat_mark_unread,
             commands::chat_tools::team_chat_reply,
+            commands::communication::communication_list,
+            commands::communication::communication_page,
+            commands::communication::communication_search,
+            commands::communication::communication_mark_read,
+            commands::communication::channel_post,
+            commands::communication::channel_announce,
+            commands::communication::channel_create,
+            commands::communication::channel_update,
+            commands::communication::channel_set_archived,
             commands::bundle::bundle_export,
             commands::bundle::bundle_preview,
             commands::bundle::bundle_set_value,

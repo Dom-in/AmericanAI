@@ -16,11 +16,11 @@ export function appCardLink(appId: string): string {
   return marketplacePath("apps", appId);
 }
 
-/** Whether an app is connected (and its server still exists), from an overview already loaded. */
+/** Whether an app is connected: its account (GitHub), or its server, which still exists. From an overview already loaded. */
 export function isAppConnectedIn(overview: AppsOverview | undefined, appId: string): boolean | undefined {
   if (!overview) return undefined;
   const card = overview.apps.find((c) => c.app.id === appId);
-  return !!card?.connection?.server_present;
+  return !!card && (card.signed_in || !!card.connection?.server_present);
 }
 
 /** Whether an app is connected, asking the backend. */

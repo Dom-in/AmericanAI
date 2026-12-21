@@ -131,11 +131,9 @@ pub trait GrantCheck: Send + Sync {
     async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String>;
 
     /// The answer `check` would give, for a screen: no use of a grant is
-    /// counted, no one-time grant is used up and nothing is audited. The
-    /// default knows no answer, which never reads as "allowed".
-    async fn look(&self, _call: &GrantCall) -> Result<GrantAnswer, String> {
-        Err("this grant check cannot be looked at".into())
-    }
+    /// counted, no one-time grant is used up and nothing is audited. A check
+    /// that wraps another has to pass this on, so there is no default.
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String>;
 
     /// The fixed hard-refused list alone, without consulting any grant. Used
     /// as a second line when a person-approved call is executed.

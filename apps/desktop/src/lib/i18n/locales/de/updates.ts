@@ -1,5 +1,4 @@
 export default {
-  installFailed: "Das Update konnte nicht installiert werden",
   title: "Updates",
   statusFailed: "Der Update-Status konnte nicht gelesen werden",
   installedVersion: "Installierte Version",
@@ -7,10 +6,7 @@ export default {
   source: "Update-Quelle",
   sourceHint: "Jedes Update wird mit dem in diese Version eingebauten Signaturschlüssel geprüft, bevor es behalten wird. Ein Update, das nicht passt, wird verworfen.",
   check: "Nach Updates suchen",
-  checkFailed: "Die Suche nach Updates ist fehlgeschlagen",
-  upToDate: "Aktuell",
   newest: "{version} ist die neueste angebotene Version.",
-  downloadFailed: "Das Update konnte nicht heruntergeladen werden",
   signatureFailed: "Signaturprüfung fehlgeschlagen",
   signatureBody: "Der Download für Version {version} passt nicht zum in diese App eingebauten Signaturschlüssel. Er wurde verworfen, und nichts wurde installiert.",
   signatureWhy: "Das passiert, wenn die Datei unterwegs verändert oder beschädigt wurde oder die Version mit einem anderen Schlüssel signiert wurde. Installieren Sie sie nicht von Hand.",

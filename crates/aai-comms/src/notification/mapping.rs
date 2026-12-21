@@ -39,6 +39,7 @@ fn answers_in_chat(p: &Payload<'_>) -> bool {
 /// | `EmergencyStop` / `EmergencyResume` | `CriticalIssue` / `SystemNotice` |
 /// | `DeviceStopIncomplete` | `CriticalIssue` |
 /// | `ManagerReassigned` | `SystemNotice` |
+/// | `OrdersInContent` | `SystemNotice` (quiet, once per run and tool) |
 /// | `WorkflowNeedsApproval` | `ApprovalNeeded` |
 ///
 /// Everything else (creation, routine updates, per-request telemetry) is
@@ -349,6 +350,26 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
             "Work resumed after emergency stop".into(),
             summary.to_string(),
         ),
+        EventKind::OrdersInContent => {
+            let who = p.employee_name().unwrap_or_else(|| "An employee".into());
+            let key = p
+                .text(&["run_id"])
+                .map(|run| format!("{run}:{}", p.text(&["tool"]).unwrap_or_default()));
+            keyed(
+                make(
+                    NotificationKind::SystemNotice,
+                    Severity::Info,
+                    "A text tried to give orders".into(),
+                    format!(
+                        "{who} read something that tries to give AI employees orders ({summary}). \
+                         {who} was told not to follow it and goes on working. Nothing to do, unless \
+                         you did not expect that text."
+                    ),
+                ),
+                "orders_in_content",
+                key,
+            )
+        }
         EventKind::ManagerReassigned => make(
             NotificationKind::SystemNotice,
             Severity::Info,

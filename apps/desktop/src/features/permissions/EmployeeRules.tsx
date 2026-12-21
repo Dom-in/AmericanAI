@@ -125,7 +125,9 @@ function Rules({ employeeId }: { employeeId: string }) {
       <AskSetting view={v} />
       <Disclosure inline title={t("unasked.notesTitle")}>
         <ul className="rule-notes">
+          <li>{t("unasked.noteSecret")}</li>
           <li>{t("unasked.noteAutomation")}</li>
+          <li>{t("unasked.noteCheck")}</li>
           <li>{t("unasked.notePlan")}</li>
           <li>{t("unasked.noteJob")}</li>
           <li>{t("unasked.noteSkill")}</li>

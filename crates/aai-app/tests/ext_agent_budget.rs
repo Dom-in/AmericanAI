@@ -60,6 +60,8 @@ fn fake_spec(id: &str) -> ExternalAgentSpec {
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
@@ -156,6 +158,7 @@ impl Setup {
             employee,
             launch_ref: "t1".into(),
             repository: "repo-1".into(),
+            own_folder: None,
             spec_id: "fake".into(),
             worktree: Worktree::open(&self.wt, &self.root).unwrap(),
             prompt: "add hello".into(),

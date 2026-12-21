@@ -43,6 +43,7 @@ export default {
   "session.choose_user": "Choisissez qui se connecte.",
   "policy.emergency_stop": "L’arrêt d’urgence est enclenché. Rien ne s’exécute tant qu’il n’est pas levé.",
   "helper.work_running": "{app} n'a pas été mis à jour, car un travail est en cours. Faites la mise à jour quand vos employés et vos discussions auront fini.",
+  "helper.sign_in_running": "{app} n'a pas été mis à jour, car une connexion est en cours. Terminez-la ou annulez-la d'abord.",
   "helper.updating": "{app} est en cours de mise à jour. Réessayez quand ce sera terminé.",
   "policy.human_only": "Seule une personne connectée peut faire cela.",
   "policy.outside_scope": "Cette entreprise est hors de votre accès.",
@@ -66,6 +67,9 @@ export default {
   "update.check_first": "Recherchez d’abord les mises à jour.",
   "update.download_first": "Téléchargez d’abord la mise à jour.",
   "update.download_superseded": "Une autre recherche de mises à jour a eu lieu pendant le téléchargement. Téléchargez de nouveau.",
+  "update.recheck_failed": "Impossible de demander au serveur de mises à jour si cette version est toujours proposée. Rien n'a été installé.",
+  "update.withdrawn": "Cette version n'est plus proposée. Rien n'a été installé.",
+  "update.replaced": "Un autre paquet est proposé maintenant. Rien n'a été installé. Téléchargez-le à nouveau.",
   "update.dev_build": "Ceci est une version de développement. Les mises à jour peuvent être recherchées mais pas installées.",
   "update.signature_mismatch": "La mise à jour téléchargée ne correspond plus à sa signature et a été supprimée.",
   "update.installer_failed": "Le programme d’installation n’a pas pu démarrer.",
@@ -85,4 +89,5 @@ export default {
   "feature.company_wizard": "Créer une entreprise avec l’assistant",
   "feature.staffing_pool": "Choisir les modèles des employés parmi vos comptes connectés",
   "feature.skill_from_run": "Enregistrer une exécution comme compétence",
+  "undo.files_changed": "Les fichiers de ce travail ont changé depuis que vous l'avez ouvert : rien n'a été restauré. Consultez à nouveau la liste.",
 };

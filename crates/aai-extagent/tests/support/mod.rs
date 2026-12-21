@@ -55,6 +55,8 @@ pub fn spec(id: &str, args: &[&str], format: OutputFormat) -> ExternalAgentSpec 
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
@@ -170,6 +172,7 @@ pub fn ctx(launch_ref: &str) -> LaunchContext {
         employee: EmployeeId(uuid::Uuid::from_u128(2)),
         launch_ref: launch_ref.into(),
         repository: "repo-1".into(),
+        own_folder: None,
     }
 }
 

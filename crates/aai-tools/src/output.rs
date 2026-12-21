@@ -120,6 +120,10 @@ pub struct ToolResult {
     pub error: Option<ToolFailure>,
     /// Set when `status` is `ApprovalPending`, or when this run consumed an approval.
     pub approval_id: Option<ApprovalId>,
+    /// Set when the call was stopped because of a secret in it: the arguments
+    /// without it, for every record that keeps the call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub masked_arguments: Option<serde_json::Value>,
     pub duration_ms: u64,
 }
 
@@ -212,6 +216,7 @@ mod tests {
             truncated: false,
             error: None,
             approval_id: None,
+            masked_arguments: None,
             duration_ms: 1,
         };
         let text = r.render_for_model();
@@ -239,6 +244,7 @@ mod tests {
             truncated: false,
             error: None,
             approval_id: None,
+            masked_arguments: None,
             duration_ms: 1,
         };
         let text = r.render_for_model();

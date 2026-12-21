@@ -11,8 +11,9 @@ use crate::AppCore;
 use crate::run_wall::{WallCall, call_target};
 use crate::views::RunSummary;
 use aai_comms::Participant;
-use aai_core::id::{EmployeeId, MessageId, RunId, TaskId};
+use aai_core::id::{CompanyId, EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreResult, RiskLevel};
+use aai_memory::knowledge::{Sources, Work};
 use aai_runtime::{AgentStatus, ModelRef};
 use aai_security::Actor;
 use aai_tasks::{TaskFilter, TaskStatus};
@@ -85,6 +86,9 @@ pub struct ReplyView {
     /// For an agent program's answer, as it reported it. Engine runs have
     /// their own trace.
     pub usage: Option<ReplyUsage>,
+    /// Knowledge Base documents the app gave the employee for this answer,
+    /// as recorded. What the answer names as its source is only its words.
+    pub sources: Sources,
     pub started_at: DateTime<Utc>,
     pub ended_at: Option<DateTime<Utc>>,
 }
@@ -217,6 +221,25 @@ impl AppCore {
         Ok((deliveries.into_iter().map(delivery_view).collect(), replies))
     }
 
+    /// Put the documents handed over for each reply on it, for `actor`.
+    pub(crate) async fn chat_sources(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+        replies: &mut [ReplyView],
+    ) -> CoreResult<()> {
+        let work = |r: &ReplyView| match r.run_id {
+            Some(run) => Work::Run(run),
+            None => Work::Reply(r.id.clone()),
+        };
+        let works: Vec<Work> = replies.iter().map(work).collect();
+        let mut found = self.knowledge_sources(actor, company, &works).await?;
+        for r in replies {
+            r.sources = found.remove(&work(r)).unwrap_or_default();
+        }
+        Ok(())
+    }
+
     fn reply_view(&self, r: ReplyRow, tools: Vec<(RunId, String, u32, u32)>) -> ReplyView {
         let executing = r.task_id.is_some_and(|t| self.is_task_running(t));
         let (state, reason) = match &r.run {
@@ -256,6 +279,7 @@ impl AppCore {
                 })
                 .collect(),
             usage: r.usage,
+            sources: Sources::default(),
             started_at: r.started_at,
             ended_at: r.ended_at,
         }

@@ -527,6 +527,7 @@ fn texts() -> ExportTexts {
             "routine",
             "policy",
             "own_rule",
+            "repository_choice",
             "destructive",
             "every_time",
             "tool",

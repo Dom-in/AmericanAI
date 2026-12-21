@@ -1,0 +1,23 @@
+// Why a button is switched off (components/ui.tsx, the `why` of a Button).
+export default {
+  taskOver: "Cette tâche est terminée ou annulée.",
+  projectOver: "Ce projet est terminé ou annulé.",
+  person: "Choisissez d'abord qui s'en charge.",
+  choose: "Choisissez d'abord un élément.",
+  write: "Écrivez d'abord quelque chose.",
+  missing: "Remplissez d'abord ce qui manque.",
+  unchanged: "Rien n'a encore changé.",
+  notRunning: "Personne ne travaille en ce moment.",
+  trustApp: "Indiquez d'abord que vous faites confiance à cette appli et lisez la liste de ses outils.",
+  readWarnings: "Cochez d'abord que vous avez lu les avertissements.",
+  left: "Cet employé est parti. Faites-le d'abord revenir.",
+  restoreSettled: "Cette restauration ne peut plus être annulée.",
+  above: "Réglez d'abord ce qui figure dans la liste ci-dessus.",
+  nothingToRestore: "Il n'y a rien à restaurer.",
+  sourceOff: "Activez d'abord cette source.",
+  noAi: "Connectez d'abord une IA.",
+  vendorTerms: "L'éditeur de cette appli ne le permet pas.",
+  typeWord: "Saisissez d'abord le mot affiché ci-dessus.",
+  full: "La liste est pleine. Retirez d'abord un élément.",
+  answer: "Choisissez ou écrivez d'abord une réponse.",
+};

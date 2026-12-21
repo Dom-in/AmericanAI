@@ -142,6 +142,16 @@ impl AppCore {
             Ok(_) => {}
             Err(e) => tracing::warn!(error = %e, "could not expire old staff proposals"),
         }
+        match self.vault.sweep().await {
+            Ok(n) if n > 0 => tracing::info!(
+                removed = n,
+                "removed the hidden part of held calls that cannot run any more"
+            ),
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!(error = %e, "could not remove the hidden part of old held calls")
+            }
+        }
         Ok(())
     }
 }

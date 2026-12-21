@@ -9,6 +9,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use sqlx::sqlite::SqliteRow;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredSpec {
@@ -70,6 +71,8 @@ macro_rules! approval_columns {
 #[derive(Clone)]
 pub struct ExtAgentStore {
     db: Db,
+    /// Where further accounts keep their folders ([`crate::accounts`]).
+    accounts_dir: Option<PathBuf>,
 }
 
 fn ts(t: DateTime<Utc>) -> String {
@@ -82,7 +85,22 @@ fn corrupt(msg: String) -> ExtAgentError {
 
 impl ExtAgentStore {
     pub fn new(db: Db) -> Self {
-        Self { db }
+        Self {
+            db,
+            accounts_dir: None,
+        }
+    }
+
+    /// Where the folders of further accounts are. Without it a further
+    /// account is refused everywhere.
+    pub fn with_accounts_dir(mut self, dir: PathBuf) -> Self {
+        self.accounts_dir = Some(dir);
+        self
+    }
+
+    /// The folder of the further account `id`: always named after the id.
+    pub fn account_dir(&self, id: &str) -> Option<PathBuf> {
+        self.accounts_dir.as_ref().map(|d| d.join(id))
     }
 
     /// Validate and insert or replace a spec. A changed spec has a new
@@ -119,7 +137,7 @@ impl ExtAgentStore {
         .bind(id)
         .fetch_optional(self.db.pool())
         .await?;
-        row.map(|r| spec_from_row(&r)).transpose()
+        row.map(|r| self.spec_from_row(&r)).transpose()
     }
 
     pub async fn list_specs(&self) -> ExtResult<Vec<StoredSpec>> {
@@ -128,7 +146,7 @@ impl ExtAgentStore {
         )
         .fetch_all(self.db.pool())
         .await?;
-        rows.iter().map(spec_from_row).collect()
+        rows.iter().map(|r| self.spec_from_row(r)).collect()
     }
 
     pub async fn set_enabled(&self, id: &str, enabled: bool) -> ExtResult<()> {
@@ -299,18 +317,21 @@ impl ExtAgentStore {
         }
         Ok(())
     }
-}
 
-fn spec_from_row(r: &SqliteRow) -> ExtResult<StoredSpec> {
-    let json: String = r.try_get("spec_json")?;
-    let spec: ExternalAgentSpec = serde_json::from_str(&json)?;
-    let updated: String = r.try_get("updated_at")?;
-    Ok(StoredSpec {
-        spec,
-        digest: r.try_get("spec_digest")?,
-        enabled: r.try_get("enabled")?,
-        updated_at: parse_ts(&updated)?,
-    })
+    fn spec_from_row(&self, r: &SqliteRow) -> ExtResult<StoredSpec> {
+        let json: String = r.try_get("spec_json")?;
+        let mut spec: ExternalAgentSpec = serde_json::from_str(&json)?;
+        if spec.account_of.is_some() {
+            spec.account_dir = self.account_dir(&spec.id);
+        }
+        let updated: String = r.try_get("updated_at")?;
+        Ok(StoredSpec {
+            spec,
+            digest: r.try_get("spec_digest")?,
+            enabled: r.try_get("enabled")?,
+            updated_at: parse_ts(&updated)?,
+        })
+    }
 }
 
 fn approval_from_row(r: &SqliteRow) -> ExtResult<ApprovalRecord> {

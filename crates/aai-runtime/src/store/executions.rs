@@ -1,6 +1,7 @@
 //! Tool execution records: begin, finish, hold and resolve.
 
 use super::*;
+use aai_gateway::ContentPart;
 
 impl RunStore {
     // ---- tool executions ------------------------------------------------
@@ -93,6 +94,52 @@ impl RunStore {
             .await?
             .rows_affected();
         Ok(n == 1)
+    }
+
+    /// Put `masked` in place of a call's arguments, in the transcript and in
+    /// its execution record: the originals held a secret.
+    pub async fn mask_call(
+        &self,
+        run: RunId,
+        call_id: &str,
+        masked: &serde_json::Value,
+    ) -> Result<(), RuntimeError> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("UPDATE tool_executions SET arguments=? WHERE run_id=? AND call_id=?")
+            .bind(serde_json::to_string(masked)?)
+            .bind(run.to_string())
+            .bind(call_id)
+            .execute(&mut *tx)
+            .await?;
+        let rows: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT seq, message FROM run_messages WHERE run_id=? ORDER BY seq DESC",
+        )
+        .bind(run.to_string())
+        .fetch_all(&mut *tx)
+        .await?;
+        for (seq, text) in rows {
+            let mut message: Message = serde_json::from_str(&text)?;
+            let mut found = false;
+            for part in &mut message.content {
+                if let ContentPart::ToolCall { id, arguments, .. } = part
+                    && id == call_id
+                {
+                    *arguments = masked.clone();
+                    found = true;
+                }
+            }
+            if found {
+                sqlx::query("UPDATE run_messages SET message=? WHERE run_id=? AND seq=?")
+                    .bind(serde_json::to_string(&message)?)
+                    .bind(run.to_string())
+                    .bind(seq)
+                    .execute(&mut *tx)
+                    .await?;
+                break;
+            }
+        }
+        tx.commit().await?;
+        Ok(())
     }
 
     /// The run's call held for approval `approval_id`, if it is still held.

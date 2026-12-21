@@ -20,6 +20,9 @@ import { ChatGptPlanNote } from "@/features/chatgpt-sign-in";
 import { useAttachments, useConversationFiles } from "@/features/attachments/useAttachments";
 import { attachmentsApi } from "@/lib/api-attachments";
 import type { DraftFile } from "@/lib/attachments";
+import { useVoiceSettings } from "@/features/voice/data";
+import { dropKeptWords, joinWords, keepWords, keptWords } from "@/features/voice/talk";
+import { useTalk } from "@/features/voice/useTalk";
 import { Composer } from "./Composer";
 import { shownBody } from "@/features/chat/people";
 
@@ -37,7 +40,8 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const [away, setAway] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => keptWords(conversationId));
+  useEffect(() => dropKeptWords(conversationId), [conversationId]);
 
   const conversation = thread.data?.conversation;
   const messages = thread.data?.messages ?? [];
@@ -105,9 +109,10 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
     void startTurn(client, { conversationId, text, accountId: selected.account_id, accountName: selected.account_name, modelId: selected.info.model_id, files, olderFilesOk: attachments.olderFilesOk });
   };
 
-  const send = () => {
-    const text = draft.trim();
-    if ((!text && attachments.ids.length === 0) || !attachments.canSend || !selected || generating || stopped) return;
+  const canSend = attachments.canSend && selected !== undefined && !generating && !stopped;
+  const send = (written = draft) => {
+    const text = written.trim();
+    if ((!text && attachments.ids.length === 0) || !canSend) return;
     setDraft("");
     begin(
       text,
@@ -115,6 +120,13 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
     );
     attachments.sent();
   };
+
+  const checkFirst = useVoiceSettings().data?.check_before_sending ?? false;
+  const speech = useTalk({
+    // Words added to a message that was already begun are never sent by themselves.
+    onWords: (words, { send: wanted }) => (wanted && !checkFirst && draft.trim() === "" && canSend ? send(words) : setDraft(joinWords(draft, words))),
+    onLeft: (words) => keepWords(conversationId, words),
+  });
 
   if (thread.isPending) return <Skeleton lines={5} />;
   if (thread.error || !conversation) {
@@ -259,7 +271,8 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
       <Composer
         draft={draft}
         onDraft={setDraft}
-        onSend={send}
+        onSend={() => send()}
+        speech={speech}
         onStop={() => void stopTurn(conversationId)}
         generating={generating}
         stopping={turn?.stopping ?? false}
