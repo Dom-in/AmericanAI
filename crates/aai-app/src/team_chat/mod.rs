@@ -26,7 +26,7 @@ mod tools;
 mod view;
 
 pub use cli::ChatDelta;
-pub(crate) use context::ChatPreparer;
+pub(crate) use context::{ChatPreparer, asked_in_chat};
 pub use queue::QueuedMessage;
 pub use replies::CHAT_REPLY_KIND;
 pub(crate) use replies::ChatState;
