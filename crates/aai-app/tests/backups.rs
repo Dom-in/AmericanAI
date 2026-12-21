@@ -540,6 +540,10 @@ async fn a_copy_of_an_old_restore_marker_rolls_nothing_back() {
         status.startup.notices
     );
     assert!(status.pending_restore.is_none());
+    assert!(
+        !dir.path().join(".aai-restore").exists(),
+        "the copy of the old data that came with it is deleted"
+    );
     let integrity = core.verify_audit_trail_after_restore().await;
     assert!(
         integrity.problems.is_empty(),
