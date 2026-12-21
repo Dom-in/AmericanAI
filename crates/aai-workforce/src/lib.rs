@@ -70,10 +70,10 @@ pub use handbook::{
 };
 pub use improve::{
     Best, BestFor, CHAT_LESSON_KNOWN, CHAT_LESSON_OFF, CHAT_LESSON_ORDERS, Candidate,
-    ChatCorrection, ChatWork, CompanyLearning, Compared, ENOUGH_TASKS, FailureFacts, FailureItem,
-    FailureRule, LESSON_MAX_CHARS, LearnedAction, LearnedEvent, LearnedId, LearnedItem,
-    LearnedKind, LearnedState, Measure, NewRepeat, REPEATED_TIMES, RepeatedWork, ShareTarget,
-    Tally, Verdict,
+    ChatCorrection, ChatWork, CompanyLearning, Compared, ENOUGH_TASKS, Effort, FailureFacts,
+    FailureItem, FailureRule, LESSON_MAX_CHARS, LearnedAction, LearnedEvent, LearnedId,
+    LearnedItem, LearnedKind, LearnedState, Measure, NewRepeat, REPEATED_TIMES, RepeatedWork,
+    ShareTarget, Tally, Verdict,
 };
 pub use learning::{
     LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,

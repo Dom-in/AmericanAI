@@ -172,6 +172,10 @@ kind of work: how many finished tasks had no problems. Someone is named only
 when each has done at least 10 such tasks and the difference is clear; before
 that it says "Not enough data yet". Tasks of the kind "Other" are left out,
 because they cannot be compared. Who gets the work stays your choice.
+Under each name you also see what a usual task took: time (without waiting and
+review), tokens and cost. A figure that was not recorded for every task is "not
+known"; work through a coding app never has a known cost. These figures do not
+decide who is named.
 
 The **Kind of work** of a new task is suggested by fixed rules from the words of
 its title or, when the title says nothing, from the job title of the person it is

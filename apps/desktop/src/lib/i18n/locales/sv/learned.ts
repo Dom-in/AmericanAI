@@ -96,4 +96,9 @@ export default {
   "chat.done": "Sparat som lärdom.",
   notMeasuredChat: "Du bad om det här själv. Det finns inget att jämföra.",
   "reason.corrected": "du skrev det i chatten",
+  "best.usual": "En vanlig uppgift: {figures}",
+  "best.tokens": { one: "{tokens} token", other: "{tokens} token" },
+  "best.timeUnknown": "okänd tid",
+  "best.tokensUnknown": "okänt antal token",
+  "best.costUnknown": "okänd kostnad",
 };

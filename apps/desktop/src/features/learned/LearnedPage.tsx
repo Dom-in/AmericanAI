@@ -6,7 +6,7 @@ import { CompanyGate, CompanyPicker } from "@/components/work";
 import type { BestFor, FailureItem, LearnedItem, RepeatedWork } from "@/lib/api-learned";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { bestText, failureTool, groupLearned, reasonText, workKind } from "@/lib/learned";
+import { bestText, effortText, failureTool, groupLearned, reasonText, workKind } from "@/lib/learned";
 import { LearnedCard } from "./LearnedCard";
 import { useCompanyLearning } from "./useLearned";
 import "./learned.css";
@@ -139,6 +139,8 @@ export function Compared({ best: b }: { best: BestFor }) {
           <li key={o.id}>
             {b.compared === "employees" ? <Link to={`/employees/${o.id}`}>{o.name}</Link> : o.name}
             <span className="faint">{` · ${t("learned.best.count", { good: o.tally.tasks - o.tally.with_problem, tasks: o.tally.tasks })}`}</span>
+            <br />
+            <span className="faint">{effortText(o.usual)}</span>
           </li>
         ))}
       </ul>

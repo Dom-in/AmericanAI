@@ -1,7 +1,9 @@
 /** Wording of what was learned. Pure, so it is unit tested. */
 import { TASK_CATEGORIES } from "./api";
-import type { BestFor, FailureItem, LearnedItem, LearnedRule, Measure } from "./api-learned";
+import type { BestFor, Effort, FailureItem, LearnedItem, LearnedRule, Measure } from "./api-learned";
+import { formatCompact, formatUsd } from "./format";
 import { t } from "./i18n";
+import { formatDuration } from "./work";
 
 /** Lessons the app wrote itself: shown in the owner's language until the owner changes the words. */
 const OWN_WORDS: ReadonlySet<LearnedRule> = new Set(["step_limit", "loop_breaker", "tool_failing", "answer_cut_off"]);
@@ -46,6 +48,14 @@ export function workKind(kind: string): string {
 export function bestText(b: BestFor): string {
   if (b.verdict === "first") return t("learned.best.first", { name: b.options[0]?.name ?? "" });
   return b.verdict === "no_clear_difference" ? t("learned.best.noDifference") : t("learned.best.notEnough", { needed: b.needed });
+}
+
+/** What a usual task took, in one line. A figure that was not recorded is said to be unknown, never left out. */
+export function effortText(e: Effort): string {
+  const time = e.seconds === null ? t("learned.best.timeUnknown") : formatDuration(e.seconds);
+  const tokens = e.tokens === null ? t("learned.best.tokensUnknown") : t("learned.best.tokens", { count: e.tokens, tokens: formatCompact(e.tokens) });
+  const cost = e.cost_usd === null ? t("learned.best.costUnknown") : formatUsd(e.cost_usd);
+  return t("learned.best.usual", { figures: [time, tokens, cost].join(" · ") });
 }
 
 export interface LearnedGroups {
