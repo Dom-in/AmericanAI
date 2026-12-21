@@ -15,7 +15,7 @@ describe("helper-app commands", () => {
     expect(invoke).toHaveBeenLastCalledWith("helper_apps_check", undefined);
     await helperAppsApi.job("git");
     expect(invoke).toHaveBeenLastCalledWith("helper_app_job", { appId: "git" });
-    await helperAppsApi.start("codex", { action: "update", command: "winget upgrade", consent: "abc" });
+    await helperAppsApi.start("codex", { action: "update", scope: "user", command: "winget upgrade", consent: "abc" });
     expect(invoke).toHaveBeenLastCalledWith("helper_app_start", { appId: "codex", action: "update", consent: "abc" });
     await helperAppsApi.cancel("j1");
     expect(invoke).toHaveBeenLastCalledWith("helper_app_cancel", { jobId: "j1" });

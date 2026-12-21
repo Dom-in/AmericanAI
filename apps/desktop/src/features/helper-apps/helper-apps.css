@@ -76,10 +76,24 @@
 }
 .helper-app-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--s4);
 }
+.helper-app-row + .helper-app-row {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
 .helper-app-row-text {
   min-width: 0;
+}
+.helper-app-row-text p {
+  margin: var(--s1) 0 0;
+}
+.helper-app-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
 }

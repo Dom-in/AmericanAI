@@ -185,6 +185,8 @@ pub struct CheckResult {
     pub current_version: String,
     /// `None`: this is the newest version the endpoint offers.
     pub update: Option<UpdateInfo>,
+    /// That update was downloaded before this check and is still ready to install.
+    pub downloaded: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -301,6 +303,12 @@ pub async fn status<R: Runtime>(app: &AppHandle<R>, state: &UpdaterState) -> Upd
     }
 }
 
+/// Two releases (version, signature) are the same package. The signature covers the
+/// file, so a package replaced under the same version number does not match.
+fn same_package(before: (&str, &str), now: (&str, &str)) -> bool {
+    before == now
+}
+
 pub async fn check<R: Runtime>(app: &AppHandle<R>, state: &UpdaterState) -> ApiResult<CheckResult> {
     let config = settings(app);
     if let Some(problem) = config.problem() {
@@ -315,16 +323,27 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>, state: &UpdaterState) -> ApiR
     })?;
     let found = updater.check().await.map_err(network_error)?;
     let mut pending = state.pending.lock().await;
-    // A newer check replaces whatever was found or downloaded before.
+    // The newest answer counts. A package already downloaded is kept only when the
+    // release still offers exactly that one; anything else is downloaded again.
+    let before = pending.take();
     *pending = found.map(|update| Pending {
+        bytes: before
+            .filter(|p| {
+                same_package(
+                    (&p.update.version, &p.update.signature),
+                    (&update.version, &update.signature),
+                )
+            })
+            .and_then(|p| p.bytes),
         update,
-        bytes: None,
     });
     let update = pending.as_ref().map(|p| info(&p.update));
+    let downloaded = pending.as_ref().is_some_and(|p| p.bytes.is_some());
     tracing::info!(available = ?update.as_ref().map(|u| &u.version), "update check finished");
     Ok(CheckResult {
         current_version: current_version(app),
         update,
+        downloaded,
     })
 }
 
@@ -522,6 +541,14 @@ mod tests {
         assert!(base64_decode("a=bc").is_none());
         assert!(base64_decode("abc").is_none());
         assert!(base64_decode("").is_none());
+    }
+
+    #[test]
+    fn a_download_is_kept_only_for_exactly_the_same_package() {
+        assert!(same_package(("0.1.3", "sig-a"), ("0.1.3", "sig-a")));
+        assert!(!same_package(("0.1.3", "sig-a"), ("0.1.4", "sig-a")));
+        // Replaced under the same version number: must be downloaded and verified again.
+        assert!(!same_package(("0.1.3", "sig-a"), ("0.1.3", "sig-b")));
     }
 
     #[test]
