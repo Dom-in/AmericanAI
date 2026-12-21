@@ -749,7 +749,7 @@ impl Repo {
             .collect())
     }
 
-    async fn stage_without(&self, mut add: Cmd<'_'>, left_out: &BTreeSet<String>) -> GitResult<()> {
+    async fn stage_without(&self, mut add: Cmd<'_>, left_out: &BTreeSet<String>) -> GitResult<()> {
         for p in left_out {
             add = add.arg(format!(":(exclude,literal){p}"));
         }

@@ -348,12 +348,21 @@ impl ToolRegistry {
                 Err(ToolError::ProcessTimeout { partial_output, .. }) => {
                     *partial_output = secrets.cut_from(partial_output);
                 }
-                Err(ToolError::Execution(said)) => *said = secrets.cut_from(said),
                 Err(_) => {}
             }
         }
         if let Some(w) = watched {
-            w.end(&outcome).await;
+            // How the call ended stays; what was said about it is cut.
+            let hidden = match &outcome {
+                Err(ToolError::Timeout(_) | ToolError::ProcessTimeout { .. })
+                | Err(ToolError::Cancelled)
+                | Ok(_) => None,
+                Err(e) => attempt
+                    .secrets
+                    .is_some()
+                    .then(|| Err(ToolError::Execution(attempt.hide(&e.to_string())))),
+            };
+            w.end(hidden.as_ref().unwrap_or(&outcome)).await;
         }
 
         let result = match outcome {
