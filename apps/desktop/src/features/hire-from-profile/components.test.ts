@@ -66,6 +66,24 @@ describe("HireFlow", () => {
     expect(html.indexOf("hfp-rules")).toBeLessThan(html.indexOf("hfp-summary"));
   });
 
+  it("leads on when no connected model can take the job, before and after the review", () => {
+    const small = MODELS.filter((m) => m.model_id === "small");
+    for (const step of ["details", "confirm"] as const) {
+      const html = flow({ initial: { profileId: REVERSE_ENGINEER.id, departmentId: null, step }, initialModels: small });
+      expect(html, step).toContain("None of your connected models can take this job yet.");
+      expect(html, step).toContain('href="/models"');
+      expect(html, step).toContain('href="/accounts?add=1"');
+      expect(flow({ initial: { profileId: REVERSE_ENGINEER.id, departmentId: null, step }, initialModels: MODELS }), step).not.toContain('href="/models"');
+    }
+  });
+
+  it("does not send the person away from a model they can have checked here", () => {
+    const open = MODELS.filter((m) => m.model_id === "tiny").map((m) => ({ ...m, eligible: false, can_check_tools: true }));
+    const html = flow({ initial: { profileId: RESEARCHER.id, departmentId: null, step: "details" }, initialModels: open });
+    expect(html).toContain("hfp-tool-check");
+    expect(html).not.toContain('href="/models"');
+  });
+
   it("greys out ineligible models with the reason; only eligible ones can be chosen", () => {
     const html = flow({ initial: { profileId: REVERSE_ENGINEER.id, departmentId: null, step: "details" }, initialModels: MODELS });
     const input = (key: string) => html.match(new RegExp(`<input[^>]*value="${key}"[^>]*>`))?.[0] ?? "";

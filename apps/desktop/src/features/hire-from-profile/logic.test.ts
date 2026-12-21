@@ -209,7 +209,8 @@ describe("hire", () => {
   });
 
   it("words every outcome", () => {
-    expect(outcomeText({ status: "hired", employee_id: "e", employee_name: "Rex", tools_withheld: ["re.analyze"] })).toEqual({ tone: "ok", title: "Rex was hired.", detail: "Withheld by company policy: re.analyze." });
+    expect(outcomeText({ status: "hired", employee_id: "e", employee_name: "Rex", tools_withheld: ["re.analyze"] })).toEqual({ tone: "ok", title: "Rex was hired.", detail: "Withheld by company policy: Static reverse engineering (every re.* tool)." });
+    expect(outcomeText({ status: "hired", employee_id: "e", employee_name: "Rex", tools_withheld: ["made.up"] }).detail).toBe("Withheld by company policy: made.up.");
     expect(outcomeText({ status: "use_existing", employee_id: "e", employee_name: "Rhea", reason: "free" }).tone).toBe("warn");
     expect(outcomeText({ status: "denied", reason: "no room" })).toMatchObject({ tone: "danger", detail: "no room" });
   });
