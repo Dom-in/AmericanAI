@@ -401,6 +401,18 @@ impl World {
         )
     }
 
+    /// Everything the task's engine runs said and got back.
+    async fn transcript(&self, id: TaskId) -> String {
+        let store = self.core.engine.store();
+        let mut out = self.said(id).await;
+        for run in store.list_for_task(id).await.unwrap() {
+            for m in store.messages(run.id).await.unwrap() {
+                out.push_str(&format!("\n{m:?}"));
+            }
+        }
+        out
+    }
+
     async fn prepared(&self, id: TaskId) -> PullRequestView {
         let mut all = self.core.task_pull_requests(id).await.unwrap();
         assert_eq!(all.len(), 1, "{all:?}; {}", self.said(id).await);
@@ -768,7 +780,7 @@ async fn the_engines_employees_open_into_the_work_branch_without_asking() {
     let w = world(true).await;
     let id = engine_task(&w, None).await;
     let pulls = w.pulls();
-    assert_eq!(pulls.len(), 1, "{}", w.said(id).await);
+    assert_eq!(pulls.len(), 1, "{}", w.transcript(id).await);
     assert_eq!(pulls[0]["base"]["ref"], "dev");
     assert_eq!(w.pushed(&w.origin()), vec!["bob/notes".to_string()]);
     // It started from the work branch.
@@ -784,7 +796,8 @@ async fn the_engines_employees_ask_where_the_owner_did_not_allow_it() {
 
     // Allowed, but not into another branch than the work branch.
     let w = world(true).await;
-    engine_task(&w, Some("main")).await;
-    assert!(w.pulls().is_empty());
-    assert_eq!(w.pushed(&w.origin()), vec!["bob/notes".to_string()]);
+    let id = engine_task(&w, Some("main")).await;
+    let all = w.transcript(id).await;
+    assert!(w.pulls().is_empty(), "{all}");
+    assert_eq!(w.pushed(&w.origin()), vec!["bob/notes"], "{all}");
 }
