@@ -11,7 +11,7 @@
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, TaskId};
-use aai_core::{CoreError, CoreResult, Refusal, RefusalCode};
+use aai_core::{CoreResult, Refusal, RefusalCode};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{TaskFilter, TaskStatus};
 use serde::Serialize;
