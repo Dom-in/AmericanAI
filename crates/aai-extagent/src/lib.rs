@@ -60,7 +60,9 @@ pub mod terminal;
 pub use acp::{PermissionAnswer, PermissionAsk, PermissionBroker};
 pub use auth::{Allowance, ApiKeyConfig, AuthConfig, AuthMode, LoginCommand, StatusCheck};
 pub use connect::{ConnectionStatus, Detection, connection_status, detect, interpret_status};
-pub use diff::{ChangeSet, ChangedFile, REPO_CONFIG_PATHS, change_set, is_repo_config_path};
+pub use diff::{
+    ChangeSet, ChangedFile, REPO_CONFIG_PATHS, change_set, is_agent_file, is_repo_config_path,
+};
 pub use env::{VENDOR_KEY_VARS, build_env};
 pub use error::{ExtAgentError, ExtResult};
 pub use launch::{
@@ -72,8 +74,8 @@ pub use parse::{
 };
 pub use paths::{PRIVATE_DIR, PromptFile, Worktree, locate_cli, resolve_executable};
 pub use policy::{
-    LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, PERM_EXTERNAL_AGENT, SpendCheck,
-    check_launch, run_token_ceiling,
+    LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, OwnFolder, PERM_EXTERNAL_AGENT,
+    SpendCheck, check_launch, run_token_ceiling,
 };
 pub use runner::{
     EnvSource, ExternalAgentRunner, ExternalRunReport, Handover, RunOutcome, RunRequest,

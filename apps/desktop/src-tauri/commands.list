@@ -387,6 +387,10 @@ github_disconnect
 github_open_page
 git_connect_repository
 git_repository_assign
+git_repository_download
+task_work_place
+task_work_place_choose
+task_folder_open
 # repo sync
 repo_sync_list
 repo_sync_remote_branches

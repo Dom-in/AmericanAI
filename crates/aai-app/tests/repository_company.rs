@@ -106,8 +106,11 @@ async fn with_two_companies_the_owner_chooses_and_the_waiting_task_goes_on() {
     // The other company still sees nothing and cannot work in it.
     assert!(w.repos_of(other).await.is_empty());
     let eve = w.outside_agent(other, "Eve").await;
-    let blocked = w.task(other, None, eve).await;
-    assert_eq!(w.work(blocked).await, TaskStatus::Blocked);
+    let without = w.task(other, None, eve).await;
+    // It works without one, in a folder of the app's own.
+    assert_eq!(w.work(without).await, TaskStatus::Waiting);
+    let place = w.core.task_work_place(&w.owner, without).await.unwrap();
+    assert!(!place.choose && place.folder.is_some());
 
     // Ada's work is not finished, so the repository stays, and says why.
     let refused = w.assign(repo, other).await;
@@ -126,8 +129,7 @@ async fn with_two_companies_the_owner_chooses_and_the_waiting_task_goes_on() {
     let moved = w.assign(repo, other).await;
     assert!(moved.held_by.is_empty());
     assert_eq!(moved.repository.company_id, Some(other));
-    assert_eq!(moved.started, vec![blocked]);
-    w.settled(blocked).await;
+    assert!(moved.started.is_empty(), "nobody waits for it");
     assert!(w.repos_of(acme).await.is_empty());
     let theirs = w.repos_of(other).await;
     assert!(theirs.len() == 1 && !theirs[0].trusted);

@@ -172,6 +172,7 @@ pub fn ctx(launch_ref: &str) -> LaunchContext {
         employee: EmployeeId(uuid::Uuid::from_u128(2)),
         launch_ref: launch_ref.into(),
         repository: "repo-1".into(),
+        own_folder: None,
     }
 }
 
