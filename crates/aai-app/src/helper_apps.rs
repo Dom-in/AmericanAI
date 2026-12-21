@@ -1,5 +1,5 @@
-//! Helper apps (Claude Code, Codex CLI, Git): the owner's click installs or
-//! updates one, through `aai_projectkit::helper`.
+//! Helper apps (Claude Code, Codex CLI, Git and the project tools): the
+//! owner's click installs or updates one, through `aai_projectkit::helper`.
 //!
 //! Every install is authorised as a package install by the signed-in person,
 //! bound to the command they saw, audited when it starts and when it ends,

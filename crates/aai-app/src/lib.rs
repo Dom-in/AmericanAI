@@ -289,7 +289,7 @@ pub struct AppCore {
     pub bundle: aai_bundle::BundleServices,
     /// Project detection, check plans, prerequisites and installs (aai-projectkit).
     pub project_setup: project_setup::ProjectSetup,
-    /// Claude Code, Codex CLI and Git, installed or updated
+    /// Claude Code, Codex CLI, Git and the project tools, installed or updated
     /// on the owner's click (aai-projectkit).
     pub helper_apps: helper_apps::HelperService,
     /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).

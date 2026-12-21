@@ -1,6 +1,6 @@
 # Helper apps
 
-Claude Code, Codex CLI and Git: install one after the owner clicks, and say when an update is published.
+Claude Code, Codex CLI, Git and the project tools (Node.js, rustup, PowerShell 7, the .NET 8 SDK): say when an update is published and install it after the owner clicks. The first three can also be installed from here; the project setup installs a missing project tool.
 
 - `<HelperAppCard appId="claude-code" onReady={() => recheck()} />`: the install card, for any screen. It loads its own data and needs no company or employee. `onReady` is called once, when the app is there and its version could be read (found at first look, or just installed).
 - `<HelperAppUpdates />`: the rows in Settings > Updates, with "Update all", which runs one after another (`updateAll` in `logic.ts`).

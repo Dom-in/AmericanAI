@@ -1,12 +1,12 @@
 /**
- * Helper apps: Claude Code, Codex CLI, Git
+ * Helper apps: Claude Code, Codex CLI, Git and the project tools
  * (aai-projectkit helper; src-tauri commands/helper_apps.rs). Nothing is installed or updated without a click:
  * `start` sends back the `consent` of the offer that was on screen, and the
  * backend refuses anything else. Same mirroring rules as `api.ts`.
  */
 import { call, type IsoDateTime } from "./api";
 
-export type HelperAppId = "claude-code" | "codex" | "git";
+export type HelperAppId = "claude-code" | "codex" | "git" | "node" | "rust" | "pwsh" | "dotnet-sdk-8";
 export type HelperAction = "install" | "update";
 /** Whom a copy is for. "everyone": Windows asks for administrator permission after the click. */
 export type HelperScope = "user" | "everyone";

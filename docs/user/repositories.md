@@ -162,7 +162,8 @@ before you tick the box.
 ## Keeping Git and other programs up to date
 
 **Settings > This app > Updates** lists the programs AmericanAI uses that are on
-your computer: Claude Code, Codex CLI and Git. **Check for updates** asks which versions are published. With
+your computer: Claude Code, Codex CLI, Git, Node.js, Rust (rustup), PowerShell 7
+and the .NET 8 SDK. **Check for updates** asks which versions are published. With
 automatic checks on, a quiet line at the top of the window tells you when there
 is one. Nothing is updated until you click.
 
@@ -176,4 +177,5 @@ is one. Nothing is updated until you click.
   Windows may ask for each one.
 
 Updates are refused while an employee, a chat reply or a repository action is
-running. New tasks wait until the update ends.
+running. New tasks wait until the update ends. Updating rustup does not change
+the Rust compiler versions you have.

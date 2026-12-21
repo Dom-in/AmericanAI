@@ -28,6 +28,58 @@ pub struct InstallRecipe {
     pub fallback_url: &'static str,
 }
 
+pub(crate) const RUST: InstallRecipe = InstallRecipe {
+    id: "winget-rustup",
+    prereq_id: "rust",
+    name: "Rust",
+    package: "Rustlang.Rustup",
+    publisher: "The Rust Programming Language",
+    what: "rustup, the Rust toolchain installer, with the stable Rust compiler and cargo",
+    licence: "Apache-2.0 or MIT",
+    verify: ("rustc", &["--version"]),
+    source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/Rustlang/Rustup",
+    fallback_url: "https://www.rust-lang.org/tools/install",
+};
+
+pub(crate) const DOTNET_SDK_8: InstallRecipe = InstallRecipe {
+    id: "winget-dotnet-sdk-8",
+    prereq_id: "dotnet-sdk-8",
+    name: ".NET 8 SDK",
+    package: "Microsoft.DotNet.SDK.8",
+    publisher: "Microsoft Corporation",
+    what: "the .NET 8 SDK (dotnet command, compilers and runtime)",
+    licence: "MIT",
+    verify: ("dotnet", &["--list-sdks"]),
+    source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/DotNet/SDK/8",
+    fallback_url: "https://dotnet.microsoft.com/download/dotnet/8.0",
+};
+
+pub(crate) const NODE_LTS: InstallRecipe = InstallRecipe {
+    id: "winget-node-lts",
+    prereq_id: "node",
+    name: "Node.js",
+    package: "OpenJS.NodeJS.LTS",
+    publisher: "Node.js Foundation",
+    what: "Node.js (long-term support release) with npm",
+    licence: "MIT",
+    verify: ("node", &["--version"]),
+    source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/o/OpenJS/NodeJS/LTS",
+    fallback_url: "https://nodejs.org/en/download",
+};
+
+pub(crate) const PWSH: InstallRecipe = InstallRecipe {
+    id: "winget-pwsh",
+    prereq_id: "pwsh",
+    name: "PowerShell 7",
+    package: "Microsoft.PowerShell",
+    publisher: "Microsoft Corporation",
+    what: "PowerShell 7 (pwsh), alongside the Windows PowerShell that comes with Windows",
+    licence: "MIT",
+    verify: ("pwsh", &["--version"]),
+    source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/PowerShell",
+    fallback_url: "https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows",
+};
+
 pub(crate) const GIT: InstallRecipe = InstallRecipe {
     id: "winget-git",
     prereq_id: "git",
@@ -41,57 +93,7 @@ pub(crate) const GIT: InstallRecipe = InstallRecipe {
     fallback_url: "https://git-scm.com/download/win",
 };
 
-pub const RECIPES: &[InstallRecipe] = &[
-    InstallRecipe {
-        id: "winget-rustup",
-        prereq_id: "rust",
-        name: "Rust",
-        package: "Rustlang.Rustup",
-        publisher: "The Rust Programming Language",
-        what: "rustup, the Rust toolchain installer, with the stable Rust compiler and cargo",
-        licence: "Apache-2.0 or MIT",
-        verify: ("rustc", &["--version"]),
-        source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/Rustlang/Rustup",
-        fallback_url: "https://www.rust-lang.org/tools/install",
-    },
-    InstallRecipe {
-        id: "winget-dotnet-sdk-8",
-        prereq_id: "dotnet-sdk-8",
-        name: ".NET 8 SDK",
-        package: "Microsoft.DotNet.SDK.8",
-        publisher: "Microsoft Corporation",
-        what: "the .NET 8 SDK (dotnet command, compilers and runtime)",
-        licence: "MIT",
-        verify: ("dotnet", &["--list-sdks"]),
-        source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/DotNet/SDK/8",
-        fallback_url: "https://dotnet.microsoft.com/download/dotnet/8.0",
-    },
-    InstallRecipe {
-        id: "winget-node-lts",
-        prereq_id: "node",
-        name: "Node.js",
-        package: "OpenJS.NodeJS.LTS",
-        publisher: "Node.js Foundation",
-        what: "Node.js (long-term support release) with npm",
-        licence: "MIT",
-        verify: ("node", &["--version"]),
-        source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/o/OpenJS/NodeJS/LTS",
-        fallback_url: "https://nodejs.org/en/download",
-    },
-    InstallRecipe {
-        id: "winget-pwsh",
-        prereq_id: "pwsh",
-        name: "PowerShell 7",
-        package: "Microsoft.PowerShell",
-        publisher: "Microsoft Corporation",
-        what: "PowerShell 7 (pwsh), alongside the Windows PowerShell that comes with Windows",
-        licence: "MIT",
-        verify: ("pwsh", &["--version"]),
-        source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/PowerShell",
-        fallback_url: "https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows",
-    },
-    GIT,
-];
+pub const RECIPES: &[InstallRecipe] = &[RUST, DOTNET_SDK_8, NODE_LTS, PWSH, GIT];
 
 pub fn recipe_for(prereq_id: &str) -> Option<&'static InstallRecipe> {
     RECIPES.iter().find(|r| r.prereq_id == prereq_id)

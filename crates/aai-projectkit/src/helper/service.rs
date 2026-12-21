@@ -1,7 +1,7 @@
 //! Looks at, installs and updates helper apps. One job at a time: winget
 //! cannot run two installs at once.
 
-use super::version::{installed_version, installed_via, published_version};
+use super::version::{installed_version, installed_via, published_version, sdk_version};
 use super::{
     HELPER_APPS, HelperAction, HelperApp, HelperAppView, HelperFailure, HelperHost, HelperJob,
     HelperJobState, HelperOffer, HostRun, InstalledApp, InstalledVia, Known, Scope, UpdateState,
@@ -235,12 +235,19 @@ impl HelperService {
             .host
             .run(
                 &path,
-                vec!["--version".into()],
+                app.own_version_args(),
                 VERSION_TIMEOUT,
                 &CancellationToken::new(),
             )
             .await;
         let (version, problem) = match run {
+            HostRun::Exited {
+                code: Some(0),
+                text,
+            } if app.sdk_line.is_some() => {
+                // No SDK of this line: another one is there, not this one.
+                (Some(sdk_version(&text, app.sdk_line?)?), None)
+            }
             HostRun::Exited {
                 code: Some(0),
                 text,
