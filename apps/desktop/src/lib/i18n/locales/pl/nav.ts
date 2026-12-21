@@ -67,7 +67,7 @@ export default {
   "area.repositories.label": "Repozytoria",
   "area.repositories.description": "Połącz repozytoria kodu, aby pracownicy mogli czytać kod, pracować na gałęziach i proponować zmiany do przeglądu.",
   "area.development.label": "Programowanie",
-  "area.development.description": "Izolowane środowiska, w których pracownicy edytują, budują i uruchamiają kod zgodnie z twoją polityką zatwierdzeń.",
+  "area.development.description": "Osobna kopia projektu dla każdego zadania: co się w niej zmieniło, co działa oraz zatwierdzone przez ciebie akcje budowania i uruchamiania.",
   "area.testing.label": "Testy",
   "area.testing.description": "Wszystkie uruchomienia testów z zapisanym wynikiem: w którym projekcie, kto je uruchomił i do jakiego zadania. Możesz ponownie uruchomić testy projektu.",
   "area.knowledge.label": "Baza wiedzy",

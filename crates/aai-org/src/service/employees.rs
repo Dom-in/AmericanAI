@@ -280,7 +280,8 @@ impl OrgService {
     }
 
     /// Bring a suspended employee back to `available`. The only way out of
-    /// suspension other than retirement.
+    /// suspension other than retirement. A retired employee comes back through
+    /// [`OrgService::bring_back_employee`].
     pub async fn reinstate_employee(&self, id: EmployeeId) -> OrgResult<Employee> {
         let mut tx = self.begin().await?;
         let (_, mut employee) = load_context_of_employee(&mut tx, id).await?;

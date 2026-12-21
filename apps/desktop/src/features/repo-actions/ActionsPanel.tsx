@@ -9,6 +9,7 @@ import { useId, useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Panel, Skeleton, Status, cx } from "@/components/ui";
 import { repoActionsApi, type RepoActionDraft, type RepoActionRun, type RepoActionsView, type RepoActionView, type RepoFolderChange } from "@/lib/api-repo-actions";
+import type { TaskId } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -21,22 +22,27 @@ import "./repo-actions.css";
 export interface ActionsPanelProps {
   repositoryId: string;
   repositoryName: string;
+  /** Only this task's folder: its runs, and nothing starts anywhere else. */
+  taskId?: TaskId;
+  /** Something was started, stopped or changed here. */
+  onChanged?: () => void;
 }
 
+/** Every reading of a repository's actions, for all folders or one task's. */
 const actionsKey = (repositoryId: string) => ["repo-actions", repositoryId] as const;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function ActionsPanel({ repositoryId, repositoryName }: ActionsPanelProps) {
+export function ActionsPanel({ repositoryId, repositoryName, taskId, onChanged }: ActionsPanelProps) {
   const t = useT();
   const view = useQuery({
-    queryKey: actionsKey(repositoryId),
-    queryFn: () => repoActionsApi.list(repositoryId),
+    queryKey: [...actionsKey(repositoryId), taskId ?? null],
+    queryFn: () => repoActionsApi.list(repositoryId, taskId),
     refetchInterval: (q) => (q.state.data?.runs.some((r) => r.status === "running") ? 2000 : false),
   });
   if (view.isPending) return <Skeleton lines={4} />;
   if (view.error) return <ErrorState compact error={view.error} title={t("repoActions.loadFailed")} onRetry={() => void view.refetch()} />;
-  return <ActionsBody key={repositoryId} view={view.data} repositoryName={repositoryName} />;
+  return <ActionsBody key={`${repositoryId}/${taskId ?? ""}`} view={view.data} repositoryName={repositoryName} onlyTask={taskId ?? null} onChanged={onChanged} />;
 }
 
 /** The dialog: a new or changed text, and the action it replaces. */
@@ -45,7 +51,14 @@ interface Editing {
   replaces: RepoActionView | null;
 }
 
-function ActionsBody({ view, repositoryName }: { view: RepoActionsView; repositoryName: string }) {
+interface BodyProps {
+  view: RepoActionsView;
+  repositoryName: string;
+  onlyTask: TaskId | null;
+  onChanged: (() => void) | undefined;
+}
+
+function ActionsBody({ view, repositoryName, onlyTask, onChanged }: BodyProps) {
   const t = useT();
   const client = useQueryClient();
   const folderId = useId();
@@ -54,13 +67,16 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
   /** An action about to run in a task's folder, and that folder's changes as shown. */
   const [confirming, setConfirming] = useState<{ action: RepoActionView; changes: RepoFolderChange[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [chosen, setChosen] = useState("");
+  const [chosen, setChosen] = useState(onlyTask ?? "");
   const [openRun, setOpenRun] = useState<string | null>(null);
 
   // A task whose folder is gone falls back to the repository's own.
   const folder = view.work_folders.find((f) => f.task_id === chosen) ?? null;
   const taskId = folder?.task_id ?? null;
-  const refresh = () => client.invalidateQueries({ queryKey: actionsKey(view.repository_id) });
+  const refresh = () => {
+    onChanged?.();
+    return client.invalidateQueries({ queryKey: actionsKey(view.repository_id) });
+  };
 
   const act = async (id: string, failed: string, work: () => Promise<unknown>) => {
     setBusy(id);
@@ -106,6 +122,9 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
     );
   }
 
+  // Asked for one task's folder: never fall back to the repository's own.
+  if (onlyTask !== null && taskId === null) return <p className="muted">{t("repoActions.folderNotUsable")}</p>;
+
   const setup = setupMissing(view.actions, view.runs, taskId);
   const full = view.actions.length >= view.max_actions;
   return (
@@ -126,7 +145,7 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
         <>
           <p className="muted ra-intro">{t("repoActions.intro", { name: repositoryName })}</p>
           <div className="ra-toolbar">
-            {view.work_folders.length > 0 && (
+            {onlyTask === null && view.work_folders.length > 0 && (
               <div className="ra-folder">
                 <label htmlFor={folderId}>{t("repoActions.runIn")}</label>
                 <select id={folderId} className="select" value={taskId ?? ""} onChange={(e) => setChosen(e.currentTarget.value)}>
@@ -181,7 +200,7 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
         </>
       )}
 
-      {view.suggestions.length > 0 && !full && (
+      {view.suggestions.length > 0 && !full && (onlyTask === null || view.actions.length === 0) && (
         <Panel variant="plain" title={t("repoActions.found")}>
           <ul className="ra-list">
             {view.suggestions.map((s) => (
@@ -196,38 +215,7 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
         </Panel>
       )}
 
-      <Panel variant="plain" title={t("repoActions.startTitle")}>
-        <div className="ra-item">
-          <div className="ra-what">
-            {view.start_point ? (
-              <p>
-                {t("repoActions.startAt", {
-                  commit: view.start_point.commit.slice(0, 10),
-                  branch: view.start_point.branch,
-                  how: t(view.start_point.fetched ? "repoActions.startFetched" : "repoActions.startLocal"),
-                  when: formatRelative(view.start_point.recorded_at),
-                })}
-              </p>
-            ) : (
-              <p>{t(view.has_host ? "repoActions.startNoneHost" : "repoActions.startNone")}</p>
-            )}
-            {view.start_point_subject && <p className="ra-note">{t("repoActions.startSubject", { subject: view.start_point_subject })}</p>}
-            {!view.has_host && view.start_point && <p className="ra-note">{t("repoActions.startNoHost")}</p>}
-            {view.branch_moved && view.start_point && <p className="ra-warn">{t("repoActions.startMoved", { branch: view.start_point.branch })}</p>}
-            <p className="ra-note">{t("repoActions.startHelp")}</p>
-          </div>
-          <div className="ra-buttons">
-            <Button
-              size="sm"
-              icon={RefreshCw}
-              busy={busy === "start-point"}
-              onClick={() => void act("start-point", t("repoActions.startRefreshFailed"), () => repoActionsApi.refreshStartPoint(view.repository_id))}
-            >
-              {t("repoActions.startRefresh")}
-            </Button>
-          </div>
-        </div>
-      </Panel>
+      {onlyTask === null && <StartPoint view={view} busy={busy === "start-point"} onRefresh={() => void act("start-point", t("repoActions.startRefreshFailed"), () => repoActionsApi.refreshStartPoint(view.repository_id))} />}
 
       {view.runs.length > 0 && (
         <Panel variant="plain" title={t("repoActions.recent")}>
@@ -240,7 +228,7 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
                   <button type="button" className={cx("ra-run", open && "is-open")} aria-expanded={open} onClick={() => setOpenRun(open ? null : r.id)}>
                     <Status tone={statusTone(r)}>{t(statusKey(r))}</Status>
                     <span className="ra-run-name">{r.name}</span>
-                    <span className="muted ra-run-where">{r.task_id === null ? t("repoActions.ownFolder") : folder ? folder.task_title : t("repoActions.oldTask")}</span>
+                    <span className="muted ra-run-where">{onlyTask !== null ? "" : r.task_id === null ? t("repoActions.ownFolder") : folder ? folder.task_title : t("repoActions.oldTask")}</span>
                     <span className="faint">{formatRelative(r.started_at)}</span>
                   </button>
                   {open && <RunView run={r} folders={view.work_folders} onChanged={() => void refresh()} />}
@@ -280,5 +268,39 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+/** Where new work folders start, and reading it again. */
+function StartPoint({ view, busy, onRefresh }: { view: RepoActionsView; busy: boolean; onRefresh: () => void }) {
+  const t = useT();
+  return (
+    <Panel variant="plain" title={t("repoActions.startTitle")}>
+      <div className="ra-item">
+        <div className="ra-what">
+          {view.start_point ? (
+            <p>
+              {t("repoActions.startAt", {
+                commit: view.start_point.commit.slice(0, 10),
+                branch: view.start_point.branch,
+                how: t(view.start_point.fetched ? "repoActions.startFetched" : "repoActions.startLocal"),
+                when: formatRelative(view.start_point.recorded_at),
+              })}
+            </p>
+          ) : (
+            <p>{t(view.has_host ? "repoActions.startNoneHost" : "repoActions.startNone")}</p>
+          )}
+          {view.start_point_subject && <p className="ra-note">{t("repoActions.startSubject", { subject: view.start_point_subject })}</p>}
+          {!view.has_host && view.start_point && <p className="ra-note">{t("repoActions.startNoHost")}</p>}
+          {view.branch_moved && view.start_point && <p className="ra-warn">{t("repoActions.startMoved", { branch: view.start_point.branch })}</p>}
+          <p className="ra-note">{t("repoActions.startHelp")}</p>
+        </div>
+        <div className="ra-buttons">
+          <Button size="sm" icon={RefreshCw} busy={busy} onClick={onRefresh}>
+            {t("repoActions.startRefresh")}
+          </Button>
+        </div>
+      </div>
+    </Panel>
   );
 }

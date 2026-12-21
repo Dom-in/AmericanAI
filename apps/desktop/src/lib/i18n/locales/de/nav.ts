@@ -67,7 +67,7 @@ export default {
   "area.repositories.label": "Repositorys",
   "area.repositories.description": "Verbinden Sie Quellcode-Repositorys, damit Mitarbeiter Code lesen, auf Branches arbeiten und Änderungen zur Prüfung vorschlagen können.",
   "area.development.label": "Entwicklung",
-  "area.development.description": "Isolierte Entwicklungsumgebungen, in denen Mitarbeiter Code nach Ihren Genehmigungsregeln bearbeiten, bauen und ausführen.",
+  "area.development.description": "Die eigene Projektkopie jeder Aufgabe: was sich geändert hat, was läuft und die von Ihnen genehmigten Aktionen zum Bauen und Ausführen.",
   "area.testing.label": "Tests",
   "area.testing.description": "Alle Testläufe mit ihrem aufgezeichneten Ergebnis: welches Projekt, wer sie ausgeführt hat und für welche Aufgabe. Die Tests eines Projekts erneut ausführen.",
   "area.knowledge.label": "Wissensdatenbank",

@@ -5,6 +5,7 @@ use super::{
     RunStatus,
 };
 use crate::error::{KitResult, ProjectKitError};
+use aai_core::id::TaskId;
 use aai_git::RepositoryId;
 use aai_storage::{Db, StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
@@ -296,10 +297,17 @@ impl RepoActionStore {
         run(&row)
     }
 
-    /// Newest first, without their output (it can be long; see [`Self::run`]).
-    pub async fn runs(&self, repo: RepositoryId, limit: u32) -> KitResult<Vec<ActionRun>> {
-        sqlx::query("SELECT id, action_id, repository_id, task_id, kind, name, command, sha256, folder, status, exit_code, '' AS output, output_cut, error, head_commit, tree_digest, uncommitted, started_by, started_at, finished_at, proof_criterion FROM repo_action_runs WHERE repository_id=? ORDER BY started_at DESC, id DESC LIMIT ?")
+    /// Newest first, without their output (it can be long; see [`Self::run`]);
+    /// of one task's folder only when `task` is given.
+    pub async fn runs(
+        &self,
+        repo: RepositoryId,
+        task: Option<TaskId>,
+        limit: u32,
+    ) -> KitResult<Vec<ActionRun>> {
+        sqlx::query("SELECT id, action_id, repository_id, task_id, kind, name, command, sha256, folder, status, exit_code, '' AS output, output_cut, error, head_commit, tree_digest, uncommitted, started_by, started_at, finished_at, proof_criterion FROM repo_action_runs WHERE repository_id=?1 AND (?2 IS NULL OR task_id=?2) ORDER BY started_at DESC, id DESC LIMIT ?3")
             .bind(repo.to_string())
+            .bind(task.map(|t| t.to_string()))
             .bind(limit)
             .fetch_all(&self.pool)
             .await?

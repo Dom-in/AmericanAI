@@ -67,7 +67,7 @@ export default {
   "area.repositories.label": "Repositories",
   "area.repositories.description": "Connect source repositories so employees can read code, work on branches and propose changes for review.",
   "area.development.label": "Development",
-  "area.development.description": "Sandboxed development workspaces where employees edit, build and run code under your approval policy.",
+  "area.development.description": "Every task's own copy of a project: what changed in it, what is running, and the build and run actions you approved.",
   "area.testing.label": "Testing",
   "area.testing.description": "Every test run with its recorded result: which project, who ran it and for which task. Run a project's tests again.",
   "area.knowledge.label": "Knowledge Base",

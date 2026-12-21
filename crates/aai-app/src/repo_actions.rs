@@ -142,7 +142,7 @@ struct Guarded {
 }
 
 impl AppCore {
-    fn repo_action_store(&self) -> RepoActionStore {
+    pub(crate) fn repo_action_store(&self) -> RepoActionStore {
         RepoActionStore::new(&self.db)
     }
 
@@ -513,6 +513,16 @@ impl AppCore {
         actor: &Actor,
         id: RepositoryId,
     ) -> CoreResult<RepoActionsView> {
+        self.repo_actions_for(actor, id, None).await
+    }
+
+    /// [`Self::repo_actions`]; with `task`, only the runs in its folder.
+    pub async fn repo_actions_for(
+        &self,
+        actor: &Actor,
+        id: RepositoryId,
+        task: Option<TaskId>,
+    ) -> CoreResult<RepoActionsView> {
         let repo = self.git.get_repository(id).await?;
         let company = repo.company_id;
         self.repo_action_require_view(actor, company).await?;
@@ -554,7 +564,7 @@ impl AppCore {
                     action,
                 })
                 .collect(),
-            runs: store.runs(id, RECENT_RUNS).await?,
+            runs: store.runs(id, task, RECENT_RUNS).await?,
             work_folders: match (&root, company) {
                 (Some(_), Some(c)) => self.repo_action_work_folders(&repo, c).await?,
                 _ => Vec::new(),

@@ -104,4 +104,5 @@ export default {
   startNoneHost: "Lu depuis l'hébergeur du dépôt à la création du premier dossier de travail.",
   startSubject: "Message du commit : « {subject} »",
   startNoHost: "Ce dépôt n'a pas de compte d'hébergeur dans l'application : son premier point de départ a donc été pris sur cet ordinateur, tel qu'il était alors. Vérifiez que le commit ci-dessus est bien celui que vous attendez.",
+  folderNotUsable: "Les actions ne peuvent pas s’exécuter dans le dossier de cette tâche pour l’instant.",
 };

@@ -64,6 +64,18 @@ impl LiveRuns {
         self.lock().values().for_each(|l| l.cancel.cancel());
     }
 
+    /// The runs in progress in `folder`.
+    pub(crate) fn in_folder(&self, folder: &Path) -> Vec<Uuid> {
+        let runs = self.lock();
+        let mut ids: Vec<Uuid> = runs
+            .iter()
+            .filter(|(_, l)| l.folder == folder)
+            .map(|(id, _)| *id)
+            .collect();
+        ids.sort();
+        ids
+    }
+
     pub(crate) fn any(&self) -> bool {
         !self.lock().is_empty()
     }

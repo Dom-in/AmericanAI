@@ -1,7 +1,7 @@
 //! [`OrgService`] methods for scoped pauses.
 
 use super::repo::PauseRepo;
-use super::{PauseReason, PauseRecord, PauseScope, pause_text, require_human};
+use super::{ActingHuman, PauseReason, PauseRecord, PauseScope, pause_text, require_human};
 use crate::error::{OrgError, OrgResult};
 use crate::repo::{CompanyRepo, DepartmentRepo, EmployeeRepo};
 use crate::service::OrgService;
@@ -43,6 +43,33 @@ async fn resolve_scope(
     }
 }
 
+/// Record a pause on exactly `scope`; `None` when it is already paused (the
+/// older pause then stays as it is).
+pub(crate) async fn hold_in(
+    conn: &mut SqliteConnection,
+    scope: PauseScope,
+    company_id: CompanyId,
+    reason: String,
+    by: ActingHuman,
+) -> OrgResult<Option<PauseRecord>> {
+    if PauseRepo::active_for_scope(conn, scope).await?.is_some() {
+        return Ok(None);
+    }
+    let record = PauseRecord {
+        id: uuid::Uuid::now_v7().to_string(),
+        company_id,
+        scope,
+        reason,
+        paused_by: by,
+        paused_at: crate::now(),
+        resumed_by: None,
+        resumed_at: None,
+        resume_note: String::new(),
+    };
+    PauseRepo::insert(conn, &record).await?;
+    Ok(Some(record))
+}
+
 impl OrgService {
     /// Hold new work for `scope` until a person resumes it.
     ///
@@ -71,21 +98,9 @@ impl OrgService {
                 )));
             }
         }
-        if PauseRepo::active_for_scope(&mut tx, scope).await?.is_some() {
+        let Some(record) = hold_in(&mut tx, scope, company_id, reason, by).await? else {
             return Err(OrgError::Conflict(format!("{name} is already paused")));
-        }
-        let record = PauseRecord {
-            id: uuid::Uuid::now_v7().to_string(),
-            company_id,
-            scope,
-            reason,
-            paused_by: by,
-            paused_at: crate::now(),
-            resumed_by: None,
-            resumed_at: None,
-            resume_note: String::new(),
         };
-        PauseRepo::insert(&mut tx, &record).await?;
         tx.commit().await?;
         self.emit_pause_change(&record, &name, "paused");
         Ok(record)
@@ -196,7 +211,7 @@ impl OrgService {
         Ok(out)
     }
 
-    fn emit_pause_change(&self, record: &PauseRecord, name: &str, change: &str) {
+    pub(crate) fn emit_pause_change(&self, record: &PauseRecord, name: &str, change: &str) {
         let kind = match record.scope {
             PauseScope::Employee(_) => EventKind::EmployeeUpdated,
             PauseScope::Company(_) | PauseScope::Department(_) => EventKind::CompanyUpdated,

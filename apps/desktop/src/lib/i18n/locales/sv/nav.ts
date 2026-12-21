@@ -67,7 +67,7 @@ export default {
   "area.repositories.label": "Kodförråd",
   "area.repositories.description": "Anslut kodförråd så att medarbetare kan läsa kod, arbeta i grenar och föreslå ändringar för granskning.",
   "area.development.label": "Utveckling",
-  "area.development.description": "Isolerade utvecklingsmiljöer där medarbetare redigerar, bygger och kör kod enligt din godkännandepolicy.",
+  "area.development.description": "Varje uppgifts egen kopia av ett projekt: vad som har ändrats, vad som körs och de bygg- och köråtgärder du har godkänt.",
   "area.testing.label": "Testning",
   "area.testing.description": "Alla testkörningar med sitt registrerade resultat: vilket projekt, vem som körde dem och för vilken uppgift. Kör ett projekts tester igen.",
   "area.knowledge.label": "Kunskapsbas",

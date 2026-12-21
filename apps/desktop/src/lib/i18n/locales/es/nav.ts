@@ -67,7 +67,7 @@ export default {
   "area.repositories.label": "Repositorios",
   "area.repositories.description": "Conecta repositorios para que los empleados lean código, trabajen en ramas y propongan cambios para revisión.",
   "area.development.label": "Desarrollo",
-  "area.development.description": "Espacios de desarrollo aislados donde los empleados editan, compilan y ejecutan código según tu política de aprobación.",
+  "area.development.description": "La copia del proyecto de cada tarea: qué ha cambiado, qué está en marcha y las acciones de compilación y ejecución que aprobaste.",
   "area.testing.label": "Pruebas",
   "area.testing.description": "Todas las ejecuciones de pruebas con su resultado registrado: qué proyecto, quién las ejecutó y para qué tarea. Vuelve a ejecutar las pruebas de un proyecto.",
   "area.knowledge.label": "Base de conocimiento",
