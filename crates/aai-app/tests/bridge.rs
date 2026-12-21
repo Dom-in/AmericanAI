@@ -16,7 +16,7 @@ use axum::{Json, Router, routing};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -118,6 +118,28 @@ impl Pc {
             .record_tool_check(account.id, "tiny-chat", true, "called it");
         checked.await.unwrap();
         (pc, model)
+    }
+
+    /// A port no other test takes while this one has it closed. The app
+    /// remembers the port it once got, so it is put where it remembers it.
+    /// Below the range Windows gives out by itself.
+    async fn keep_a_port(&self) {
+        static NEXT: AtomicU16 = AtomicU16::new(0);
+        let settings = self.core.db.settings();
+        let known: Option<Value> = settings.get("bridge_network").await.unwrap();
+        if known.is_some_and(|s| s["port"].is_u64()) {
+            return;
+        }
+        // Another run of these tests has other numbers.
+        let first = 20_000 + (std::process::id() % 400) as u16 * 50;
+        let port = loop {
+            let port = first + NEXT.fetch_add(1, Ordering::SeqCst);
+            if std::net::TcpListener::bind((HERE, port)).is_ok() {
+                break port;
+            }
+        };
+        let chosen = json!({ "port": port });
+        settings.set("bridge_network", &chosen).await.unwrap();
     }
 
     async fn status(&self) -> aai_app::bridge::BridgeStatus {
@@ -226,6 +248,7 @@ fn port_is_open(address: SocketAddr) -> bool {
 
 /// Paired, not confirmed yet.
 async fn linked(main: &Pc, other: &Pc) {
+    main.keep_a_port().await;
     main.core
         .bridge_accept_computers(&main.owner, HERE)
         .await

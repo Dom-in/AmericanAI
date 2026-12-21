@@ -148,11 +148,15 @@ impl World {
         self.main.core.tasks.get_task(task).await.unwrap().status
     }
 
-    /// The newest request on the computer that works.
-    async fn request(&self) -> WorkRequest {
+    /// The newest request on the computer that works, if one arrived.
+    async fn newest(&self) -> Option<WorkRequest> {
         let mut all = self.other.status().await.requests;
         all.sort_by_key(|r| r.created_at);
-        all.pop().unwrap()
+        all.pop()
+    }
+
+    async fn request(&self) -> WorkRequest {
+        self.newest().await.expect("a request")
     }
 
     async fn answer(&self, yes: bool) {
@@ -173,14 +177,19 @@ impl World {
         let before = self.asked();
         let task = self.task(title).await;
         self.hand_over(task).await;
+        // In the time without asking it starts by itself, a moment after it
+        // arrived; an answer in between would be another way to allow it.
+        let work = self.other.status().await.work.unwrap();
+        let first = match work.without_asking_until {
+            Some(_) => RequestState::Running,
+            None => RequestState::Asking,
+        };
         until("asked or started", || async {
-            matches!(
-                self.request().await.state,
-                RequestState::Asking | RequestState::Running
-            ) && self.request().await.title == title
+            let newest = self.newest().await;
+            newest.is_some_and(|r| r.title == title && r.state == first)
         })
         .await;
-        if self.request().await.state == RequestState::Asking {
+        if first == RequestState::Asking {
             self.answer(true).await;
         }
         until("the model is asked", || async { self.asked() > before }).await;
