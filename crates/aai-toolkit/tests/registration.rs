@@ -36,7 +36,7 @@ async fn full() -> Fx {
     .await
 }
 
-const EXPECTED: [(&str, &str, RiskLevel, Effect); 30] = [
+const EXPECTED: [(&str, &str, RiskLevel, Effect); 32] = [
     ("git.status", perm::GIT_READ, RiskLevel::Low, Effect::Read),
     ("git.diff", perm::GIT_READ, RiskLevel::Low, Effect::Read),
     ("git.log", perm::GIT_READ, RiskLevel::Low, Effect::Read),
@@ -115,6 +115,18 @@ const EXPECTED: [(&str, &str, RiskLevel, Effect); 30] = [
     ),
     (
         "memory.search",
+        perm::MEMORY_READ,
+        RiskLevel::Low,
+        Effect::Read,
+    ),
+    (
+        "knowledge.search",
+        perm::MEMORY_READ,
+        RiskLevel::Low,
+        Effect::Read,
+    ),
+    (
+        "knowledge.read",
         perm::MEMORY_READ,
         RiskLevel::Low,
         Effect::Read,

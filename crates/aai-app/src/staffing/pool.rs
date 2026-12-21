@@ -36,6 +36,14 @@ impl AppCore {
     }
 }
 
+/// The provider part of a model's staffing key.
+pub(crate) fn provider_key(kind: aai_gateway::ProviderKind) -> String {
+    serde_json::to_value(kind)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
 /// [`AppCore::connected_pool`] from its sources, for tools built before the
 /// app is assembled.
 pub(crate) async fn pool_of(
@@ -71,10 +79,7 @@ pub(crate) async fn pool_of(
         .map(|e| {
             let info = &e.model.info;
             let id = (e.model.account_id, info.model_id.clone());
-            let provider = serde_json::to_value(e.provider)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_string))
-                .unwrap_or_default();
+            let provider = provider_key(e.provider);
             let price = match &info.pricing {
                 _ if e.local => Price::Local,
                 _ if e.provider.is_personal_plan() => Price::Subscription,
