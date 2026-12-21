@@ -67,10 +67,13 @@ impl VoiceService {
     /// Open the microphone until [`VoiceService::cancel`], a stop, or a long
     /// quiet. Only on the owner's own press.
     pub async fn hands_free(&self) -> Result<ListenId, VoiceProblem> {
+        let halt = lock(&self.0.halt).clone();
+        if !self.may_listen(&halt) {
+            return Err(VoiceProblem::Stopped);
+        }
         if !self.0.files.ready(self.0.files.pack(PackId::Hearing)) {
             return Err(VoiceProblem::NotInstalled);
         }
-        let halt = lock(&self.0.halt).clone();
         let _one = self.0.opening.lock().await;
         if lock(&self.0.listening).is_some() || lock(&self.0.hands_free).is_some() {
             return Err(VoiceProblem::AlreadyListening);
@@ -85,7 +88,7 @@ impl VoiceService {
         let (out, said) = mpsc::unbounded_channel();
         // Held while deciding, so a stop comes either before this or finds it.
         let mut hands_free = lock(&self.0.hands_free);
-        if halt.is_cancelled() {
+        if !self.may_listen(&halt) {
             return Err(VoiceProblem::Stopped);
         }
         *hands_free = Some(HandsFree {
@@ -93,6 +96,8 @@ impl VoiceService {
             cancel: cancel.clone(),
             said: Arc::new(tokio::sync::Mutex::new(said)),
         });
+        drop(hands_free);
+        self.watch_the_lock(id);
         let me = self.clone();
         tokio::spawn(async move {
             let reason = me.converse(id, open, &cancel, &halt, &out).await;

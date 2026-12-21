@@ -143,6 +143,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
       keepWords(conversationId, words);
     },
     busy: generating,
+    stopping: turn?.stopping ?? false,
   });
 
   if (thread.isPending) return <Skeleton lines={5} />;

@@ -354,6 +354,10 @@ fn ask(app: &AppHandle, phase: ClosePhase) {
 pub fn stop_and_quit(app: &AppHandle) {
     let lifecycle = app.state::<Lifecycle>();
     lifecycle.quit_when_stopped.store(true, Ordering::SeqCst);
+    // Whoever quits has stopped talking to the app.
+    if let Some(state) = app.try_state::<AppState>() {
+        state.core.voice.close_microphone();
+    }
     ask(app, ClosePhase::Stopping);
     if lifecycle.stopping.swap(true, Ordering::SeqCst) {
         return; // already stopping; it quits when done
@@ -433,9 +437,29 @@ fn enter_background(app: &AppHandle) -> tauri::Result<()> {
     }
     lifecycle.cancel_close();
     lifecycle.background.store(true, Ordering::SeqCst);
+    in_sight(app, false);
     lifecycle.changed.notify_one();
     tracing::info!("working in the background; the tray icon is shown");
     Ok(())
+}
+
+/// The microphone is open only while the owner can see the window, which says so.
+fn in_sight(app: &AppHandle, in_sight: bool) {
+    if let Some(state) = app.try_state::<AppState>() {
+        voice_in_sight(&state.core, in_sight);
+    }
+}
+
+fn voice_in_sight(core: &AppCore, in_sight: bool) {
+    core.voice.set_in_sight(in_sight);
+}
+
+/// Minimised or brought back. The other way out of sight is [`enter_background`].
+pub fn window_resized(window: &tauri::Window) {
+    let minimized = window.is_minimized().unwrap_or(false);
+    if minimized || window.is_visible().unwrap_or(false) {
+        in_sight(window.app_handle(), !minimized);
+    }
 }
 
 fn set_tray_visible(lifecycle: &Lifecycle, visible: bool) -> tauri::Result<()> {
@@ -488,6 +512,7 @@ pub fn show_window(app: &AppHandle) {
             tracing::warn!(error = %e, "the tray icon could not be hidden");
         }
         lifecycle.background.store(false, Ordering::SeqCst);
+        in_sight(&handle, true);
         lifecycle.changed.notify_one();
     });
 }
@@ -609,6 +634,18 @@ mod tests {
         // A document from a build without one of the fields.
         let old: LifecyclePrefs = serde_json::from_str(r#"{"keep_awake":true}"#).unwrap();
         assert_eq!(old.on_close, OnClose::Ask);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_microphone_does_not_open_behind_the_tray_icon() {
+        use aai_app::voice::VoiceProblem;
+        let core = AppCore::open_in_memory().await.unwrap();
+        voice_in_sight(&core, false);
+        assert_eq!(core.voice.hands_free().await, Err(VoiceProblem::Stopped));
+        // In sight again it would open, if it had been downloaded.
+        voice_in_sight(&core, true);
+        let refused = core.voice.hands_free().await;
+        assert_eq!(refused, Err(VoiceProblem::NotInstalled));
     }
 
     #[test]

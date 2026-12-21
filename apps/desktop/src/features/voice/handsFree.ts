@@ -21,6 +21,15 @@ export interface HandsFreeBackend {
   cancel: (id: ListenId | null) => Promise<void>;
 }
 
+/**
+ * What to do with words said while a reply is written. They are the owner's next message only
+ * as long as the owner goes on with this: after "Stop", or with hands-free off, they decide.
+ */
+export function waitingWords({ on, busy, stopping }: { on: boolean; busy: boolean; stopping: boolean }): "send" | "wait" | "message_box" {
+  if (!on || stopping) return "message_box";
+  return busy ? "wait" : "send";
+}
+
 const OFF: HandsFreeState = { phase: "off", turn: "waiting", level: 0, problem: null };
 
 export class HandsFree {
