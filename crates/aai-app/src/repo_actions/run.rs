@@ -134,7 +134,7 @@ impl AppCore {
         let action = store.get(action_id).await?;
         let repo = self.git.get_repository(action.repository_id).await?;
         // Allowed to look first: a refusal must not tell whether the task exists.
-        self.repo_action_require_view(actor, self.repo_company(&repo).await?)
+        self.repo_action_require_view(actor, repo.company_id)
             .await?;
         let (folder, company, commit) = self.repo_action_folder(actor, &repo, task).await?;
         let clone = clone_of(&repo)?;
@@ -318,7 +318,7 @@ impl AppCore {
             Some(t) => Some(self.tasks.get_task(t).await?.company),
             None => {
                 let repo = self.git.get_repository(run.repository_id).await?;
-                self.repo_company(&repo).await?
+                repo.company_id
             }
         };
         self.repo_action_require_view(actor, company).await?;

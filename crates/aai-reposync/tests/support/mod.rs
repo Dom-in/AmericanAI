@@ -176,6 +176,7 @@ pub async fn fixture(policy: RepoPolicy) -> Option<Fx> {
     let repo = git
         .connect_repository(NewConnectedRepo {
             account_id: None,
+            company_id: None,
             project_id: None,
             owner: "acme".into(),
             name: "widgets".into(),

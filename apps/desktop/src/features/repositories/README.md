@@ -26,6 +26,7 @@ approving a push starts a sync.
 | `WorkBranchPicker.tsx` | Work branch dropdown (remote branches read on first focus) and the confirmation dialog that lists the open agent PRs a change affects and lets the owner tick which to move |
 | `RepoDetail.tsx` | Tabs: Branches & PRs, Settings, Project setup, Sync history (arrow keys move between tabs) |
 | `BranchesTab.tsx`, `SettingsTab.tsx`, `ProjectSetupTab.tsx`, `SyncTab.tsx` | The four tabs; each exports its loader and a body component for tests |
+| `RepoCompany.tsx` | "Which company works on this?": the company and project selects (also in the connect dialog), saving them, and the work that keeps a repository where it is |
 | `ConnectRepoDialog.tsx` | "Connect a repository": account, `owner/name` or URL, clone folder |
 | `common.tsx` | `useAdapterLoad`, `Loaded`, `Checkbox`, `DerivedFrom`, `CiBadgeMark`, `BranchName` |
 | `repositories.css` | Styles, tokens only; imported by the screen |
@@ -75,6 +76,8 @@ command.
    | `saveBuildSettings(id, build)` | `project_build_settings_set` | `ProjectStore::set_build_settings`, then `build_settings` |
    | `listAccounts()` | `git_accounts_list` | `GitService::list_accounts` |
    | `connectRepository(input)` | `git_connect_repository` | clone into `local_path`, then `GitService::connect_repository` |
+   | `assignRepository(id, companyId, projectId)` | `git_repository_assign` | `AppCore::repository_assign` (HA, audited) |
+   | `listCompanies()` | `companies_list`, `projects_list` | joined in the adapter |
    | `listEmployees()` | `org_view` (existing) | map to `{ id, name }` in the adapter |
 
 3. **Write the adapter** in a new `lib/api-repositories.ts` (the other `api-*.ts` files show the `call<T>(command, args)` pattern; top-level arguments camelCase), exporting `repositoriesApi: RepositoriesApi`, created once at module level. Loads are keyed by repository id, so a new adapter object does not trigger a reload by itself.
