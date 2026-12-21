@@ -17,6 +17,8 @@ export default {
   practiceAction: "Essayer le mode d'entraînement",
   "place.practice": "Entraînement",
   "place.thisPc": "Sur ce PC",
+  "place.otherPc": "Sur un autre de vos PC",
+  manageOtherPc: "Gérer sur la page Réseau Bridge",
   "place.online": "En ligne",
   "state.ready": "Prête",
   "state.trouble": "A des problèmes",

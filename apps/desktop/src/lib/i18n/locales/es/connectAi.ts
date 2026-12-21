@@ -17,6 +17,8 @@ export default {
   practiceAction: "Probar el modo de práctica",
   "place.practice": "Práctica",
   "place.thisPc": "En este PC",
+  "place.otherPc": "En otro PC tuyo",
+  manageOtherPc: "Gestionar en la página Red Bridge",
   "place.online": "En línea",
   "state.ready": "Lista",
   "state.trouble": "Con problemas",

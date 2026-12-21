@@ -44,6 +44,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::broadcast;
 
@@ -64,6 +65,12 @@ pub struct NodeConfig {
     pub backoff_max: Duration,
     /// How often [`BridgeNode::run`] calls [`BridgeNode::tick`].
     pub tick_interval: Duration,
+    /// A hub that has just paired is allowed nothing until the owner calls
+    /// [`BridgeNode::confirm_hub`]. Turn this off only where no person can
+    /// compare the check number.
+    pub confirm_pairing: bool,
+    /// How long a new hub waits for that before it is removed again.
+    pub confirm_within: Duration,
 }
 
 impl Default for NodeConfig {
@@ -77,6 +84,8 @@ impl Default for NodeConfig {
             backoff_base: Duration::from_secs(1),
             backoff_max: Duration::from_secs(60),
             tick_interval: Duration::from_secs(1),
+            confirm_pairing: true,
+            confirm_within: Duration::from_secs(600),
         }
     }
 }
@@ -85,6 +94,14 @@ impl Default for NodeConfig {
 #[derive(Debug, Clone, PartialEq)]
 pub enum NodeEvent {
     Paired {
+        hub: DeviceId,
+    },
+    /// The owner confirmed the pairing: what is granted applies from now on.
+    Confirmed {
+        hub: DeviceId,
+    },
+    /// The pairing was not confirmed in time and is gone.
+    NotConfirmed {
         hub: DeviceId,
     },
     Connected {
@@ -211,8 +228,10 @@ impl BridgeNodeBuilder {
             session: Mutex::new(None),
             timers: Mutex::new(Timers::default()),
             running: Mutex::new(HashMap::new()),
+            stopped: AtomicBool::new(false),
             events,
         });
+        inner.drop_unconfirmed().await?;
         let now = inner.clock.now();
         for held in inner.held.list_all().await? {
             if held.outcome.is_none() && held.is_locally_valid(now) {
@@ -260,6 +279,8 @@ struct NodeInner {
     /// What runs, and for which hub: the emergency stop needs both without
     /// asking the database.
     running: Mutex<HashMap<LeaseId, (DeviceId, CancelHandle)>>,
+    /// This side's own emergency stop, see [`BridgeNode::stop_now`].
+    stopped: AtomicBool,
     events: broadcast::Sender<NodeEvent>,
 }
 
@@ -341,6 +362,59 @@ impl BridgeNode {
         }
     }
 
+    /// This installation's own emergency stop: the session is cut, what runs
+    /// for the hub is cancelled, and no session starts until
+    /// [`Self::allow_again`]. Never waits.
+    pub fn stop_now(&self) {
+        let inner = &self.inner;
+        inner.stopped.store(true, Ordering::SeqCst);
+        inner.cut(None, CloseReason::Shutdown);
+        for (_, (_, cancel)) in inner.running.lock().drain() {
+            cancel.cancel();
+        }
+    }
+
+    /// Undo [`Self::stop_now`]. Connecting is up to the caller.
+    pub fn allow_again(&self) {
+        self.inner.stopped.store(false, Ordering::SeqCst);
+    }
+
+    /// The owner compared the check number (see [`crate::pairing::check_number`])
+    /// on both screens: from now on the hub may do what it is granted.
+    /// Returns false if it was confirmed before.
+    pub async fn confirm_hub(&self, hub: DeviceId) -> BridgeResult<bool> {
+        let record = self.inner.hub_record(hub).await?;
+        if record.status != PeerStatus::Active {
+            return Err(BridgeError::Revoked);
+        }
+        let now = self.inner.clock.now();
+        if !self.inner.services.peers.confirm(hub, now).await? {
+            return Ok(false);
+        }
+        self.audit()
+            .record(
+                Some(hub),
+                "pairing_confirmed",
+                AuditOutcome::Allowed,
+                json!({ "name": record.name, "grants": record.grants.granted() }),
+            )
+            .await?;
+        self.inner.emit(NodeEvent::Confirmed { hub });
+        // What was held back until now. If the session just ended, the next
+        // one starts with both.
+        if let Err(e) = self.inner.introduce().await {
+            tracing::debug!(%hub, error = %e, "could not report to the hub yet");
+        }
+        Ok(true)
+    }
+
+    /// Remember where the hub was reached.
+    pub async fn set_hub_address(&self, hub: DeviceId, address: &str) -> BridgeResult<()> {
+        self.inner.hub_record(hub).await?;
+        self.inner.services.peers.set_address(hub, address).await?;
+        Ok(())
+    }
+
     /// Resolves when the current session has ended (immediately if there is none).
     pub async fn session_closed(&self) {
         if let Some((link, _)) = self.inner.link() {
@@ -348,8 +422,8 @@ impl BridgeNode {
         }
     }
 
-    /// Replace what this node allows a hub. Removing `run_tasks` gives back
-    /// the leases held for it.
+    /// Replace what this node allows a hub. What is running under a removed
+    /// grant is stopped; leases are given back.
     pub async fn set_hub_grants(&self, hub: DeviceId, grants: GrantSet) -> BridgeResult<()> {
         let before = self.inner.hub_record(hub).await?;
         self.inner.services.peers.set_grants(hub, &grants).await?;
@@ -361,6 +435,21 @@ impl BridgeNode {
                 json!({ "before": before.grants.granted(), "after": grants.granted() }),
             )
             .await?;
+        if let Some((link, _)) = self.inner.link().filter(|(_, h)| *h == hub) {
+            if before.grants.serve_inference && !grants.serve_inference {
+                link.stop_serving();
+                self.inner.timers.lock().advertised = None;
+                let none = Message::ModelsAdvertise { models: Vec::new() };
+                if let Err(e) = link.send(none).await {
+                    tracing::debug!(%hub, error = %e, "could not withdraw the model list");
+                }
+            } else if grants.serve_inference
+                && !before.grants.serve_inference
+                && let Err(e) = self.inner.advertise_models(true).await
+            {
+                tracing::debug!(%hub, error = %e, "could not send the model list yet");
+            }
+        }
         if !grants.run_tasks {
             self.inner.drop_all(hub, "run_tasks grant removed").await?;
         }
@@ -368,8 +457,10 @@ impl BridgeNode {
     }
 
     /// Stop trusting a hub: the session ends, reconnects are refused, held
-    /// leases are abandoned.
+    /// leases are abandoned. The connection is cut first: neither a slow hub
+    /// nor the database can delay that.
     pub async fn revoke_hub(&self, hub: DeviceId) -> BridgeResult<()> {
+        self.inner.cut(Some(hub), CloseReason::Revoked);
         self.inner.hub_record(hub).await?;
         if !self
             .inner
@@ -380,12 +471,11 @@ impl BridgeNode {
         {
             return Ok(());
         }
+        // It may have connected again before its record changed.
+        self.inner.cut(Some(hub), CloseReason::Revoked);
         self.audit()
             .record(Some(hub), "device_revoked", AuditOutcome::Info, json!({}))
             .await?;
-        if let Some((link, _)) = self.inner.link().filter(|(_, h)| *h == hub) {
-            link.close(Some(CloseReason::Revoked)).await;
-        }
         self.inner.drop_all(hub, "hub revoked").await
     }
 
@@ -475,7 +565,13 @@ impl BridgeNode {
             if shutdown.is_cancelled() {
                 return Ok(());
             }
-            let attempt = async { self.connect(dialer.dial().await?).await };
+            // The session a pairing left open is kept.
+            let attempt = async {
+                match self.inner.link() {
+                    Some((_, hub)) => Ok(hub),
+                    None => self.connect(dialer.dial().await?).await,
+                }
+            };
             match attempt.await {
                 Ok(_) => {
                     backoff.reset();
@@ -535,6 +631,52 @@ impl NodeInner {
             .map(|s| (s.link.clone(), s.hub))
     }
 
+    /// End the session now, if there is one (with `hub`, when given).
+    fn cut(&self, hub: Option<DeviceId>, reason: CloseReason) {
+        let link = self
+            .session
+            .lock()
+            .as_ref()
+            .filter(|s| hub.is_none_or(|hub| s.hub == hub))
+            .map(|s| s.link.clone());
+        if let Some(link) = link {
+            link.cut(reason);
+        }
+    }
+
+    /// Remove hubs whose pairing nobody confirmed in time.
+    async fn drop_unconfirmed(&self) -> BridgeResult<()> {
+        let window =
+            chrono::Duration::from_std(self.config.confirm_within).unwrap_or(chrono::Duration::MAX);
+        let Some(before) = self.clock.now().checked_sub_signed(window) else {
+            return Ok(());
+        };
+        let peers = &self.services.peers;
+        for hub in peers.unconfirmed_since(PeerRole::Hub, before).await? {
+            if !peers.forget_unconfirmed(hub).await? {
+                continue;
+            }
+            self.cut(Some(hub), CloseReason::Revoked);
+            self.services
+                .audit
+                .record(
+                    Some(hub),
+                    "pairing_not_confirmed",
+                    AuditOutcome::Denied,
+                    json!({}),
+                )
+                .await?;
+            self.emit(NodeEvent::NotConfirmed { hub });
+        }
+        Ok(())
+    }
+
+    /// What a hub is sent as soon as it is allowed to have it.
+    async fn introduce(&self) -> BridgeResult<()> {
+        self.advertise_models(true).await?;
+        self.report_resources().await
+    }
+
     async fn hub_record(&self, hub: DeviceId) -> BridgeResult<PeerRecord> {
         match self.services.peers.get(hub).await? {
             Some(record) if record.role == PeerRole::Hub => Ok(record),
@@ -547,6 +689,9 @@ impl NodeInner {
         connection: Box<dyn Connection>,
         pairing: Option<(&PairingTicket, GrantSet)>,
     ) -> BridgeResult<DeviceId> {
+        if self.stopped.load(Ordering::SeqCst) {
+            return Err(BridgeError::Halted);
+        }
         let hub_key = connection.peer_key();
         let binding = connection.channel_binding();
         let remote = connection.remote_description();
@@ -675,6 +820,7 @@ impl NodeInner {
                         .await?;
                     return Err(e);
                 }
+                let now = self.clock.now();
                 let record = PeerRecord {
                     device_id: ack.device_id,
                     public_key: hub_key,
@@ -688,7 +834,9 @@ impl NodeInner {
                     status: PeerStatus::Active,
                     grants,
                     online: false,
-                    paired_at: self.clock.now(),
+                    paired_at: now,
+                    confirmed_at: (!self.config.confirm_pairing).then_some(now),
+                    address: None,
                     revoked_at: None,
                     last_seen_at: None,
                     models: Vec::new(),
@@ -742,7 +890,24 @@ impl NodeInner {
             (link, previous)
         };
         if let Some(previous) = previous {
-            previous.link.close(Some(CloseReason::Replaced)).await;
+            previous.link.cut(CloseReason::Replaced);
+        }
+        // The owner may have removed the hub or stopped everything between the
+        // checks above and the session being on record.
+        let still = self.services.peers.get(hub.device_id).await;
+        let admitted = matches!(&still, Ok(Some(r)) if r.status == PeerStatus::Active && r.public_key == hub_key);
+        if !admitted || self.stopped.load(Ordering::SeqCst) {
+            link.cut(if admitted {
+                CloseReason::Shutdown
+            } else {
+                CloseReason::Revoked
+            });
+            still?;
+            return Err(if admitted {
+                BridgeError::Halted
+            } else {
+                BridgeError::Revoked
+            });
         }
         *self.timers.lock() = Timers {
             last_heartbeat: Some(now),
@@ -776,8 +941,7 @@ impl NodeInner {
             })
             .collect();
         link.send(Message::Reconcile { held }).await?;
-        self.advertise_models(true).await?;
-        self.report_resources().await?;
+        self.introduce().await?;
         self.emit(NodeEvent::Connected { hub: hub.device_id });
         Ok(hub.device_id)
     }
@@ -1109,6 +1273,7 @@ impl NodeInner {
     }
 
     async fn tick(&self) -> BridgeResult<()> {
+        self.drop_unconfirmed().await?;
         let now = self.clock.now();
         // Self-fencing: a lease past its local deadline is not worked on any more.
         for held in self.held.list_all().await? {
@@ -1147,7 +1312,8 @@ impl NodeInner {
                     json!({ "last_seen": link.last_seen() }),
                 )
                 .await?;
-            link.close(Some(CloseReason::Timeout)).await;
+            // It is not answering, so there is no point in waiting for it.
+            link.cut(CloseReason::Timeout);
             return Ok(());
         }
         let (heartbeat, resources, models) = {
@@ -1252,6 +1418,7 @@ impl LinkHandler for NodeInner {
                 this.on_reconcile_ack(link, confirmed, revoked).await
             }
             Message::LeaseOffer(offer) => this.on_offer(link, offer).await,
+            Message::ModelsRequest => self.advertise_models(true).await,
             Message::Halt { reason } => self.on_halt(link, reason).await,
             Message::LeaseRevoke { lease_id, reason } => {
                 let reason = match reason {

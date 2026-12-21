@@ -41,7 +41,7 @@ pub(super) fn check(
             required: group.clone(),
         });
     }
-    if prefs.local_only && !account.provider.descriptor().local {
+    if prefs.local_only && !account.provider.on_this_computer() {
         return Err(NotLocal);
     }
 

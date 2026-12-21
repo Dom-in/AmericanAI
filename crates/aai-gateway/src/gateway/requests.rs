@@ -167,7 +167,9 @@ impl Gateway {
         let (status, cooldown_secs) = match (class, e) {
             // A local server that is switched off: short cooldown, and the
             // port is re-checked before the account is used again (GW-15).
-            (_, e) if e.is_local_server_down() => (HealthStatus::Unavailable, LOCAL_RECHECK_SECS),
+            (_, e) if e.is_local_server_down() || e.is_device_offline() => {
+                (HealthStatus::Unavailable, LOCAL_RECHECK_SECS)
+            }
             // Credentials/quota: stay unavailable until the user fixes it or the cooldown lapses.
             (FailureClass::AccountUnavailable, ProviderError::QuotaExhausted(_)) => {
                 (HealthStatus::Unavailable, 3600)
@@ -259,5 +261,6 @@ impl Gateway {
     }
 }
 
-/// Cooldown after a local server was found switched off.
+/// Cooldown after a local server was found switched off, or a paired device
+/// not connected.
 const LOCAL_RECHECK_SECS: i64 = 30;
