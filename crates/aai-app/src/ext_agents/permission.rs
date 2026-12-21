@@ -279,15 +279,11 @@ impl RunPermissions {
     }
 
     /// For the app's own check commands after the run, under this employee's
-    /// rules. Nobody answers for them: a command that needs a person is
-    /// refused instead of waiting.
+    /// rules. Nothing waits for them: a command that needs a person is refused
+    /// at once. The run's own attendance stays: work with nobody to ask gets
+    /// no command without a permission, a person's own task does.
     pub(super) async fn for_checks(&self) -> CoreResult<ToolContext> {
-        Ok(self
-            .context()
-            .await?
-            .with_attendance(Attendance::Unattended {
-                approver_reachable: false,
-            }))
+        Ok(self.context().await?.refusing_instead_of_holding())
     }
 
     async fn put(&self, ask: PermissionAsk) -> CoreResult<PermissionAnswer> {

@@ -187,6 +187,12 @@ impl GitService {
         let clone = self.cli.open(clone).await?;
         let hosts = self.hosts(repo, target).await?;
         let base = fetched_base(&clone, &hosts, target, branch).await?;
+        // Everything this sends, before any of it does: the commits that are
+        // not in the work branch, the branch name, the title and the text.
+        // Before the rules, which would name a secret in other words.
+        let texts = [branch, &proposal.title, &proposal.body];
+        self.check_leaving(repo, &clone, &base, commit, &texts)
+            .await?;
         // The rules may have changed since it was prepared.
         let (report, stat) = self
             .inspect(repo, &clone, &base, commit, branch, target)
@@ -217,11 +223,6 @@ impl GitService {
             }
         }
 
-        // Everything this sends, before any of it does: the commits that are
-        // not in the work branch, the branch name, the title and the text.
-        let texts = [branch, &proposal.title, &proposal.body];
-        self.check_leaving(repo, &clone, &base, commit, &texts)
-            .await?;
         guard.still_allowed().await?;
         clone
             .push_refspec(&hosts.push_url, commit, branch, hosts.auth.as_ref())
