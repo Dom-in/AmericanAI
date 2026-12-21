@@ -13,8 +13,9 @@ const AFTER = "2026-12-21T03:00:00.000Z";
 const empty: Briefing = { companies: [], pending_approvals: [], reviewing_tasks: [], blocked_tasks: [], failed_tasks: [], waiting_runs: [], working: [], work_errors: [], recovery: null };
 const done = { id: "d1", title: "Write the notes", status: "done", priority: "normal", status_reason: null, company_id: "c", company_name: "C", assignee_id: null, assignee_name: "Ann", updated_at: AFTER, criteria: 0, executing: false };
 
-function html(finished: unknown[], usage: UsageSummary): string {
+function html(finished: unknown[], usage: UsageSummary, role = "owner"): string {
   const client = new QueryClient();
+  client.setQueryData(queryKeys.session, { mode: "unlocked", locked: false, user: { id: "u1", display_name: "Sam", role }, candidates: [], idle_timeout_secs: 0, available: true });
   client.setQueryData(queryKeys.briefing, empty);
   client.setQueryData(queryKeys.tasksDoneSince(SINCE), finished);
   client.setQueryData(QUESTIONS_KEY, []);
@@ -31,6 +32,13 @@ describe("AwayRecapCard", () => {
     expect(out).toContain("Write the notes");
     expect(out).toContain("$0.25 spent on AI, plus 2 uses with unknown cost");
     expect(out).toContain('href="/analytics"');
+  });
+
+  it("leaves spending out for a role that may not read it", () => {
+    const out = html([done], { requests: 2, failures: 0, input_tokens: 1, output_tokens: 1, known_cost_usd: 0.25, requests_with_unknown_cost: 2 }, "member");
+    expect(out).toContain("1 task finished");
+    expect(out).not.toContain("spent on AI");
+    expect(out).not.toContain('href="/analytics"');
   });
 
   it("renders nothing when nothing happened", () => {

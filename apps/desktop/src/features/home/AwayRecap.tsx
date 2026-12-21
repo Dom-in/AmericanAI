@@ -13,7 +13,7 @@ import { awayApi } from "@/lib/api-away";
 import { AWAY_MIN_MS, awayRecap, nextRecapSince, type RecapKind, type RecapUsage } from "@/lib/awayRecap";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { useBriefing, useTasksDoneSince, useUsageSummary } from "@/lib/queries";
+import { useBriefing, useSessionState, useTasksDoneSince, useUsageSummary } from "@/lib/queries";
 import { useOpenQuestions } from "@/features/questions/QuestionCards";
 
 const ICON: Record<RecapKind, LucideIcon> = {
@@ -95,11 +95,15 @@ export function AwayRecapCard({ since, onDismiss }: { since: IsoDateTime; onDism
   const briefing = useBriefing();
   const finished = useTasksDoneSince(since);
   const questions = useOpenQuestions();
-  const usage = useUsageSummary(since);
+  const session = useSessionState();
+  // Usage is owner data: only owners and admins may read it, so nobody else asks (a refusal is audited).
+  const role = session.data?.user?.role;
+  const readsUsage = role === "owner" || role === "admin";
+  const usage = useUsageSummary(since, null, readsUsage);
   // Wait for every part, so the card does not grow line by line. A part that
   // failed leaves its line out; spending says so (see `awayRecap`).
-  if (!briefing.data || finished.isPending || questions.isPending || usage.isPending) return null;
-  const usageState: RecapUsage = usage.data ?? (usage.error instanceof AppError && usage.error.code === "permission_denied" ? "hidden" : "failed");
+  if (!briefing.data || !session.data || finished.isPending || questions.isPending || (readsUsage && usage.isPending)) return null;
+  const usageState: RecapUsage = !readsUsage ? "hidden" : (usage.data ?? (usage.error instanceof AppError && usage.error.code === "permission_denied" ? "hidden" : "failed"));
   const lines = awayRecap({ since, briefing: briefing.data, finished: finished.data ?? [], questions: questions.data ?? [], usage: usageState });
   if (lines.length === 0) return null;
   return (

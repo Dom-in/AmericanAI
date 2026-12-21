@@ -82,8 +82,8 @@ export const useEmergencyStop = () => useQuery({ queryKey: queryKeys.emergencySt
 export const useConversationThread = (id: string | undefined) =>
   useQuery({ queryKey: queryKeys.conversationThread(id ?? ""), queryFn: () => api.conversationGet(id as string), enabled: !!id });
 
-export const useUsageSummary = (since: string, accountId: AccountId | null = null) =>
-  useQuery({ queryKey: queryKeys.usageSummary(since, accountId), queryFn: () => api.usageSummary(since, accountId ?? undefined) });
+export const useUsageSummary = (since: string, accountId: AccountId | null = null, enabled = true) =>
+  useQuery({ queryKey: queryKeys.usageSummary(since, accountId), queryFn: () => api.usageSummary(since, accountId ?? undefined), enabled });
 
 export const useUsageBreakdown = (since: string, by: UsageGroup) =>
   useQuery({ queryKey: queryKeys.usageBreakdown(since, by), queryFn: () => api.usageBreakdown(since, by) });
