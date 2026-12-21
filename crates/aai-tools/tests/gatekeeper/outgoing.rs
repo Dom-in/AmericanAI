@@ -5,8 +5,8 @@
 use super::*;
 use aai_storage::sqlx;
 use aai_tools::{
-    ApprovalId, ApprovalRequest, Attendance, CredentialVault, GrantAnswer, GrantCall, GrantCheck,
-    Outgoing, SECRET_KINDS,
+    ApprovalId, ApprovalRequest, Attendance, CallWatch, CredentialVault, GrantAnswer, GrantCall,
+    GrantCheck, Outgoing, SECRET_KINDS, Watched,
 };
 use std::sync::Mutex;
 
@@ -323,6 +323,52 @@ async fn an_allowed_call_that_fails_does_not_write_the_secret_down() {
     assert!(!returned.contains(&key()[..12]), "{returned}");
     let all = w.written_down().await;
     assert!(!all.contains(&key()[..12]), "{all}");
+}
+
+/// Keeps everything it is shown, as the records of test runs do.
+#[derive(Clone, Default)]
+struct KeepAll(Arc<Mutex<String>>);
+
+#[async_trait]
+impl CallWatch for KeepAll {
+    async fn begin(&self, _: &ToolContext, tool: &str, args: &Value) -> Option<Box<dyn Watched>> {
+        self.0.lock().unwrap().push_str(&format!("{tool} {args}\n"));
+        Some(Box::new(self.clone()))
+    }
+}
+
+#[async_trait]
+impl Watched for KeepAll {
+    async fn end(self: Box<Self>, outcome: &Result<ToolOutput, ToolError>) {
+        self.0.lock().unwrap().push_str(&format!("{outcome:?}\n"));
+    }
+}
+
+#[tokio::test]
+async fn a_watch_is_not_shown_the_secret_of_an_allowed_call() {
+    for fails in [false, true] {
+        let mut w = world(fails).await;
+        let seen = KeepAll::default();
+        w.f.registry =
+            std::mem::replace(&mut w.f.registry, ToolRegistry::new(w.f.db.pool().clone()))
+                .with_call_watch(Arc::new(seen.clone()));
+        let ctx = w.f.open_ctx(PROBE);
+        let id = w
+            .call(&ctx, json!({"msg": key()}))
+            .await
+            .approval_id
+            .unwrap();
+        w.approve_and_run(&ctx, id).await;
+        // The call itself went out whole.
+        assert_eq!(w.sent()[0].0["msg"], json!(key()));
+        let seen = seen.0.lock().unwrap().clone();
+        assert!(seen.contains("test.send"), "{seen}");
+        assert!(
+            seen.contains(if fails { "could not post" } else { "sent" }),
+            "{seen}"
+        );
+        assert!(!seen.contains(&key()[..12]), "{seen}");
+    }
 }
 
 #[tokio::test]
