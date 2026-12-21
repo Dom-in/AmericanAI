@@ -8,7 +8,7 @@ export default {
   hire: "Mitarbeiter einstellen",
   loadFailed: "Was dieser Mitarbeiter darf, konnte nicht geladen werden",
   askTitle: "Wann Mitarbeiter Sie fragen",
-  askHint: "Gilt für alle Mitarbeiter dieses Unternehmens.",
+  askHint: "Gilt für alle Mitarbeiter dieses Unternehmens, ab ihrer nächsten Arbeit.",
   askSaved: "Für das ganze Unternehmen geändert",
   save: "Als Datei speichern",
   saveFailed: "Die Datei konnte nicht gespeichert werden",

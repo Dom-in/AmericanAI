@@ -76,30 +76,32 @@ export function EmployeeRules({ companyId }: { companyId: string }) {
         </EmptyState>
       ) : (
         <div className="stack">
-          <Field label={t("unasked.employee")}>
-            {(p) => (
-              <select
-                className="select"
-                value={chosen.id}
-                onChange={(e) =>
-                  setParams(
-                    (old) => {
-                      old.set("employee", e.target.value);
-                      return old;
-                    },
-                    { replace: true },
-                  )
-                }
-                {...p}
-              >
-                {people.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <div className="rule-employee">
+            <Field label={t("unasked.employee")}>
+              {(p) => (
+                <select
+                  className="select"
+                  value={chosen.id}
+                  onChange={(e) =>
+                    setParams(
+                      (old) => {
+                        old.set("employee", e.target.value);
+                        return old;
+                      },
+                      { replace: true },
+                    )
+                  }
+                  {...p}
+                >
+                  {people.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
           <Rules key={chosen.id} employeeId={chosen.id} />
         </div>
       )}

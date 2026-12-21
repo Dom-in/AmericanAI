@@ -105,3 +105,6 @@
 .rule-switch p {
   margin: 0;
 }
+.rule-employee {
+  max-width: 320px;
+}

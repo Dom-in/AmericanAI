@@ -8,7 +8,7 @@ export default {
   hire: "Zatrudnij pracownika",
   loadFailed: "Nie udało się wczytać, co wolno temu pracownikowi",
   askTitle: "Kiedy pracownicy cię pytają",
-  askHint: "Dotyczy wszystkich pracowników tej firmy.",
+  askHint: "Dotyczy wszystkich pracowników tej firmy, od ich następnej pracy.",
   askSaved: "Zmieniono dla całej firmy",
   save: "Zapisz do pliku",
   saveFailed: "Nie udało się zapisać pliku",

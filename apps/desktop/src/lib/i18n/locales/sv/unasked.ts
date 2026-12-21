@@ -8,7 +8,7 @@ export default {
   hire: "Anställ en medarbetare",
   loadFailed: "Det gick inte att läsa in vad medarbetaren får göra",
   askTitle: "När medarbetare frågar dig",
-  askHint: "Gäller alla medarbetare i det här företaget.",
+  askHint: "Gäller alla medarbetare i det här företaget, från deras nästa arbete.",
   askSaved: "Ändrat för hela företaget",
   save: "Spara som fil",
   saveFailed: "Det gick inte att spara filen",

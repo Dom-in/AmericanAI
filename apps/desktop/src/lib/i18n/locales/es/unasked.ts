@@ -8,7 +8,7 @@ export default {
   hire: "Contratar a un empleado",
   loadFailed: "No se pudo cargar qué puede hacer este empleado",
   askTitle: "Cuándo te preguntan los empleados",
-  askHint: "Vale para todos los empleados de esta empresa.",
+  askHint: "Vale para todos los empleados de esta empresa, desde su próximo trabajo.",
   askSaved: "Cambiado para toda la empresa",
   save: "Guardar en un archivo",
   saveFailed: "No se pudo guardar el archivo",

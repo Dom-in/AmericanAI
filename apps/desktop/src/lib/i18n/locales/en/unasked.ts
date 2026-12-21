@@ -8,7 +8,7 @@ export default {
   hire: "Hire an employee",
   loadFailed: "Could not load what this employee may do",
   askTitle: "When employees ask you",
-  askHint: "Counts for every employee in this company.",
+  askHint: "Counts for every employee in this company, from their next piece of work.",
   askSaved: "Changed for the whole company",
   save: "Save as a file",
   saveFailed: "Could not save the file",

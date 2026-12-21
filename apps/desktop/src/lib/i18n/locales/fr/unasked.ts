@@ -8,7 +8,7 @@ export default {
   hire: "Embaucher un employé",
   loadFailed: "Impossible de charger ce que cet employé peut faire",
   askTitle: "Quand les employés vous demandent",
-  askHint: "Vaut pour tous les employés de cette entreprise.",
+  askHint: "Vaut pour tous les employés de cette entreprise, à partir de leur prochain travail.",
   askSaved: "Modifié pour toute l’entreprise",
   save: "Enregistrer dans un fichier",
   saveFailed: "Impossible d’enregistrer le fichier",
