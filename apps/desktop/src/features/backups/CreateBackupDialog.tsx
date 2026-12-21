@@ -41,6 +41,8 @@ export function CreateBackupDialog({ open, onClose, minPassphraseChars }: { open
   });
 
   const problem = encrypt ? (passphrase === "" ? t("backups.enterPassphrase") : passphraseProblem(passphrase, repeat, minPassphraseChars)) : null;
+  /** "The two entries differ" belongs to the second field, everything else to the first. */
+  const differs = problem === t("backups.entriesDiffer");
   const close = () => {
     if (create.isPending) return;
     setResult(null);
@@ -117,10 +119,10 @@ export function CreateBackupDialog({ open, onClose, minPassphraseChars }: { open
         </label>
         {encrypt && (
           <>
-            <Field label={t("backups.passphrase")} hint={t("backups.passphraseHint", { count: minPassphraseChars })}>
+            <Field label={t("backups.passphrase")} error={tried && !differs ? problem : null} hint={t("backups.passphraseHint", { count: minPassphraseChars })}>
               {(p) => <input className="input" type="password" autoComplete="new-password" value={passphrase} disabled={create.isPending} onChange={(e) => setPassphrase(e.target.value)} {...p} />}
             </Field>
-            <Field label={t("backups.repeatPassphrase")} error={tried ? problem : null}>
+            <Field label={t("backups.repeatPassphrase")} error={tried && differs ? problem : null}>
               {(p) => <input className="input" type="password" autoComplete="new-password" value={repeat} disabled={create.isPending} onChange={(e) => setRepeat(e.target.value)} {...p} />}
             </Field>
           </>

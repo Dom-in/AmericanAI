@@ -69,8 +69,10 @@ pub use handbook::{
     with_handbook,
 };
 pub use improve::{
-    CompanyLearning, FailureFacts, FailureItem, FailureRule, LESSON_MAX_CHARS, LearnedAction,
-    LearnedEvent, LearnedId, LearnedItem, LearnedKind, LearnedState, Measure, Tally, Verdict,
+    Best, BestFor, Candidate, CompanyLearning, Compared, ENOUGH_TASKS, FailureFacts, FailureItem,
+    FailureRule, LESSON_MAX_CHARS, LearnedAction, LearnedEvent, LearnedId, LearnedItem,
+    LearnedKind, LearnedState, Measure, NewRepeat, REPEATED_TIMES, RepeatedWork, ShareTarget,
+    Tally, Verdict,
 };
 pub use learning::{
     LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,

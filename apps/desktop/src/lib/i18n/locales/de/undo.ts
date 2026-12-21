@@ -47,4 +47,8 @@ export default {
   restoreDone: "Wiederherstellung abgeschlossen",
   restoreFailed: "Wiederherstellung nicht möglich",
   dismiss: "Schließen",
+  changedTitle: "Die Dateien haben sich gerade geändert",
+  changedBody: "Es wurde nichts wiederhergestellt. Sehen Sie sich die Liste noch einmal an, bevor Sie etwas wiederherstellen.",
+  goneTitle: "Diese Arbeit steht nicht mehr in der Liste",
+  goneBody: "Die Liste zeigt die neuesten Arbeiten. Wählen Sie eine andere Arbeit aus der Liste, um ihre Dateien zu sehen.",
 };

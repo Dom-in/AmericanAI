@@ -228,12 +228,12 @@ export function FreeKeyGuide({ adapter, providers = FREE_KEY_PROVIDERS, initialP
           </Button>
         )}
         {(state.step === "choose" || state.step === "create") && (
-          <Button variant="primary" onClick={() => dispatch({ type: "next" })} disabled={!canAdvance(state)}>
+          <Button variant="primary" onClick={() => dispatch({ type: "next" })} why={!canAdvance(state) && t("whyOff.missing")}>
             {t("freeKeyGuide.next")}
           </Button>
         )}
         {state.step === "paste" && (
-          <Button variant="primary" type="submit" form={`${id}-form`} icon={KeyRound} busy={busy} disabled={!keyEntered}>
+          <Button variant="primary" type="submit" form={`${id}-form`} icon={KeyRound} busy={busy} why={!keyEntered && t("whyOff.missing")}>
             {t("freeKeyGuide.addKey")}
           </Button>
         )}

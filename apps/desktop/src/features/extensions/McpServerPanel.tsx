@@ -113,11 +113,11 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
         </dl>
         <McpSignIn serverId={s.id} serverName={s.name} signIn={view.sign_in} canSignIn={view.can_sign_in} onChanged={refresh} />
         <div className="server-actions">
-          <Button size="sm" icon={RefreshCw} busy={act.isPending} disabled={view.launch.required && !view.launch.approved} onClick={() => act.mutate({ run: () => extensionsApi.mcpRefreshTools(s.id), done: t("extensions.toolListRead"), failed: t("extensions.unreachable") })}>
+          <Button size="sm" icon={RefreshCw} busy={act.isPending} why={view.launch.required && !view.launch.approved && t("whyOff.above")} onClick={() => act.mutate({ run: () => extensionsApi.mcpRefreshTools(s.id), done: t("extensions.toolListRead"), failed: t("extensions.unreachable") })}>
             {t("extensions.connectRead")}
           </Button>
           {wf.state !== "approved" ? (
-            <Button size="sm" variant="primary" icon={Plug} disabled={s.trust === "untrusted" || !wf.tools.some((tool) => tool.usable)} onClick={onApprove}>
+            <Button size="sm" variant="primary" icon={Plug} why={(s.trust === "untrusted" || !wf.tools.some((tool) => tool.usable)) && t("whyOff.trustApp")} onClick={onApprove}>
               {t("extensions.approveForEmployees")}
             </Button>
           ) : (

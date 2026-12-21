@@ -89,4 +89,5 @@ export default {
   "feature.company_wizard": "Tworzenie firmy kreatorem",
   "feature.staffing_pool": "Dobieranie modeli dla pracowników z podłączonych kont",
   "feature.skill_from_run": "Zapisywanie pracy jako umiejętności",
+  "undo.files_changed": "Pliki tej pracy zmieniły się po otwarciu listy, więc niczego nie przywrócono. Sprawdź listę jeszcze raz.",
 };

@@ -1,0 +1,23 @@
+// Why a button is switched off (components/ui.tsx, the `why` of a Button).
+export default {
+  taskOver: "This task is finished or cancelled.",
+  projectOver: "This project is finished or cancelled.",
+  person: "Choose who does it first.",
+  choose: "Choose one first.",
+  write: "Write something first.",
+  missing: "Fill in what is still missing first.",
+  unchanged: "Nothing has changed yet.",
+  notRunning: "Nobody is working right now.",
+  trustApp: "First say that you trust this app and read its list of tools.",
+  readWarnings: "Tick that you have read the warnings first.",
+  left: "This employee has left. Bring them back first.",
+  restoreSettled: "This restore can no longer be cancelled.",
+  above: "First take care of what is listed above.",
+  nothingToRestore: "There is nothing to restore.",
+  sourceOff: "Switch this source on first.",
+  noAi: "Connect an AI first.",
+  vendorTerms: "The maker of this app does not allow this.",
+  typeWord: "Type the word shown above first.",
+  full: "The list is full. Remove something first.",
+  answer: "Choose or write an answer first.",
+};

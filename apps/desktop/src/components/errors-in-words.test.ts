@@ -38,7 +38,7 @@ describe("backup sentences", () => {
     ["storage error: the archive is corrupt: compressed stream: corrupt deflate stream", "backup.damaged"],
     ["storage error: the archive is truncated: the file is empty", "backup.damaged"],
     ["invalid input: not an AmericanAI backup archive: the file is neither a gzip stream nor an age-encrypted file", "backup.notArchive"],
-    ["invalid input: D:/x/nope.aaibak is not a backup file", "backup.notArchive"],
+    ["invalid input: D:/x/nope.aaibak is not a backup file", "backup.notFound"],
     ['data root "workspaces" was backed up without content matching ["target", "node_modules"]; that content will be absent after the restore', "backup.skipped"],
     ["The restore you staged was not applied because the staged data could not be trusted (x). Your data was not changed and the staged restore was removed.", "backup.unusable"],
   ])("knows %s", async (raw, key) => {

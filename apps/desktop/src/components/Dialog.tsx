@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
 import { captureFocus } from "@/lib/focusReturn";
 import { Announcer } from "./Announcer";
 import { Button, IconButton, cx } from "./ui";
@@ -17,6 +17,16 @@ interface DialogProps {
 
 /** Where focus starts in a dialog: an element marked data-autofocus, else the first field. */
 export const DIALOG_INITIAL_FOCUS = "[data-autofocus], .dialog-body :is(input, select, textarea):not([disabled]):not([type=hidden])";
+
+/**
+ * Escape. React also hands a dialog the `cancel` of a dialog opened inside it, and of a file picker:
+ * those must not close this one and lose what was filled in.
+ */
+export function cancelDialog(e: Pick<SyntheticEvent, "target" | "currentTarget" | "preventDefault">, onClose: () => void): void {
+  if (e.target !== e.currentTarget) return;
+  e.preventDefault();
+  onClose();
+}
 
 /**
  * Modal dialog on the native <dialog> element: the browser provides the focus
@@ -56,12 +66,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       className={cx("dialog", `dialog-${size}`)}
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
-      onCancel={(e) => {
-        // Also arrives here from a dialog opened inside this one: Escape closes only the top one.
-        if (e.target !== ref.current) return;
-        e.preventDefault();
-        onClose();
-      }}
+      onCancel={(e) => cancelDialog(e, onClose)}
       onClose={(e) => {
         // A second Escape in a row closes a native dialog even when `cancel` was refused (while it
         // is busy, for example). It is still open for its owner, so put it back; otherwise it is
