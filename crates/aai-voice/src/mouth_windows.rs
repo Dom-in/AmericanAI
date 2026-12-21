@@ -90,7 +90,7 @@ fn read_wav(wav: &[u8]) -> Option<Sound> {
                 let samples = chunk
                     .chunks_exact(2 * channels)
                     .map(|frame| {
-                        let all = frame.chunks_exact(2);
+                        let all = frame.as_chunks::<2>().0.iter();
                         all.map(|s| f32::from(i16::from_le_bytes([s[0], s[1]])))
                             .sum::<f32>()
                             / (32768.0 * channels as f32)
