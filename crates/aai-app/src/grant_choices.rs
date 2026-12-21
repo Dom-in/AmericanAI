@@ -5,7 +5,8 @@
 //!   from the task records when the run is prepared, never from model text.
 //! * [`AppCore::grant_options`]: what the card may offer for a held call, with
 //!   the gatekeeper's note on why no grant covered it.
-//! * [`AppCore::grant_allow_for_run`] / [`AppCore::grant_create_standing`]:
+//! * [`AppCore::grant_allow_for_run`] / [`AppCore::grant_allow_for_day`] /
+//!   [`AppCore::grant_create_standing`]:
 //!   approve and run the held call once, then create a grant scoped to exactly
 //!   that call (tool, arguments, working folder, employee; a standing grant
 //!   expires). The security crate refuses anyone but a verified person with
@@ -119,6 +120,9 @@ pub struct GrantOptions {
     pub action: ActionKind,
     /// "Allow for this run" is possible.
     pub can_allow_for_run: bool,
+    /// "Allow for 24 hours" is possible. It outlasts the run, so a company
+    /// that forbids standing grants forbids it too.
+    pub can_allow_for_day: bool,
     /// "Always allow" is possible.
     pub can_always_allow: bool,
     /// Why an option is not offered, for the card.
@@ -198,6 +202,7 @@ impl AppCore {
             grant_note,
             action: scope.action,
             can_allow_for_run: !once_only,
+            can_allow_for_day: !once_only && !forbids,
             can_always_allow: !once_only && !forbids,
             not_offered,
             suggestion,
@@ -239,6 +244,29 @@ impl AppCore {
         let made = self
             .grants
             .allow_for_run(actor, &scope, request.run_id, ArgScope::Exact, &reason)
+            .await;
+        Ok(self.grant_decision(outcome, made))
+    }
+
+    /// "Allow for 24 hours": approve and run the held call once, then allow
+    /// exactly this call again without asking until the grant's end time.
+    pub async fn grant_allow_for_day(
+        &self,
+        actor: &Actor,
+        id: ApprovalId,
+        note: Option<String>,
+    ) -> CoreResult<GrantDecision> {
+        let (_, scope) = self.held_call_scope(id).await?;
+        if self.grants.forbids_standing(scope.company).await? {
+            return Err(CoreError::Conflict(
+                "this company does not allow permissions that outlast the work".into(),
+            ));
+        }
+        let outcome = self.approve_tool_call(actor, id, note.clone()).await?;
+        let reason = note.unwrap_or_else(|| "Allowed for 24 hours from the Reviews card".into());
+        let made = self
+            .grants
+            .allow_for_day(actor, &scope, ArgScope::Exact, &reason)
             .await;
         Ok(self.grant_decision(outcome, made))
     }

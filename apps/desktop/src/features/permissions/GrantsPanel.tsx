@@ -5,7 +5,7 @@ import { List, ListRow } from "@/components/ListRow";
 import { LoadProblem } from "@/components/LoadProblem";
 import { Badge, Button, EmptyState, Panel, Skeleton, Switch } from "@/components/ui";
 import { Avatar, RiskMark } from "@/components/work";
-import { grantsApi, type Grant } from "@/lib/api-grants";
+import { CLOCK_SET_BACK, grantsApi, type Grant } from "@/lib/api-grants";
 import { formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { GRANTS_KEY, GRANT_TONE, grantState, sortGrants } from "@/lib/grants";
 import { plural, t } from "@/lib/i18n";
@@ -48,7 +48,7 @@ export function GrantsPanel({ companyId }: { companyId: string }) {
                 }
                 meta={
                   <>
-                    {t(`permissions.kind.${g.kind}`)} · {plural("permissions.uses", g.use_count)}
+                    {g.kind === "day" ? t("unasked.kindDay") : t(`permissions.kind.${g.kind}`)} · {plural("permissions.uses", g.use_count)}
                     {g.last_used_at && ` · ${formatRelative(g.last_used_at)}`} · <span className="mono">{g.tool}</span> · {humanize(g.action)}
                   </>
                 }
@@ -58,6 +58,7 @@ export function GrantsPanel({ companyId }: { companyId: string }) {
                     <span className="grant-state">
                       <Badge tone={GRANT_TONE[state]}>{t(`permissions.state.${state}`)}</Badge>
                       <span className="faint">{state === "revoked" && g.revoked_at ? t("permissions.revokedWhen", { when: formatRelative(g.revoked_at) }) : t("permissions.expires", { when: formatDateTime(g.expires_at) })}</span>
+                      {g.revoke_reason === CLOCK_SET_BACK && <span className="faint">{t("unasked.clockSetBack")}</span>}
                     </span>
                   </>
                 }

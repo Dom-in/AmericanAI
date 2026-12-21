@@ -75,7 +75,7 @@ impl AppCore {
         Resource::Employee { company, employee }
     }
 
-    async fn employee_change<T, F>(
+    pub(crate) async fn employee_change<T, F>(
         &self,
         actor: &Actor,
         id: EmployeeId,
@@ -312,20 +312,27 @@ impl AppCore {
             Some(_) => Action::EmployeeGrantPermissions,
             None => Action::EmployeeUpdate,
         };
-        self.employee_change(
-            actor,
-            id,
-            action,
-            json!({ "fields": fields, "approval_policy": rule }),
-            async {
-                let e = self.org.update_employee(id, patch).await?;
-                if rule.is_some() {
-                    self.job_rule_decided(id).await?;
-                }
-                Ok(e)
-            },
-        )
-        .await
+        let changed = self
+            .employee_change(
+                actor,
+                id,
+                action,
+                json!({ "fields": fields, "approval_policy": rule }),
+                async {
+                    let e = self.org.update_employee(id, patch).await?;
+                    if rule.is_some() {
+                        self.job_rule_decided(id).await?;
+                    }
+                    Ok(e)
+                },
+            )
+            .await;
+        if rule.is_some() {
+            // A stricter rule also counts for work under way. Also after an
+            // error: it only ever narrows to what is stored.
+            self.run_rules.take_back(id).await?;
+        }
+        changed
     }
 
     /// Change an employee's status; retiring is `employee.retire`.

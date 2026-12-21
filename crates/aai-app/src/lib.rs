@@ -105,6 +105,7 @@ pub mod storage_health;
 pub mod task_cost;
 pub mod test_runs;
 pub mod thinking;
+pub mod unasked;
 pub mod undo_hooks;
 pub mod update_posts;
 pub mod voice;
@@ -233,6 +234,9 @@ pub struct AppCore {
     /// Grant check for tool calls: runs get it through `RegistryTools`, and an
     /// owner-approved call still meets its hard-refused list.
     grant_check: Arc<dyn aai_tools::GrantCheck>,
+    /// What a run of an employee is prepared with; the Permissions screen
+    /// asks it for the same rules (see `unasked`).
+    run_rules: Arc<RegistryTools>,
     /// Each run's network limit from its third-party skills (written by the
     /// skills preparer, read by run tools and by owner-approved calls; kept
     /// in the database, migration 0075).
@@ -702,6 +706,7 @@ impl AppCore {
             // Attendance and delegation chain of each run (see `grant_choices`).
             .with_run_context(Arc::new(grant_choices::TaskRunContext::new(tasks.clone()))),
         );
+        let run_rules = run_tools.clone();
         // Tasks that need a plan first: only reading until a person approves it.
         let run_tools =
             Arc::new(plan_first.gate(run_tools, tasks.clone(), aai_runtime::RunStore::new(&db)));
@@ -993,6 +998,7 @@ impl AppCore {
             stop: Arc::default(),
             cancellation,
             grant_check,
+            run_rules,
             network_scopes,
             turns: chat::TurnRegistry::default(),
             work,

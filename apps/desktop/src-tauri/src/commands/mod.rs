@@ -97,6 +97,7 @@ pub mod task_cost;
 pub mod team_chat;
 pub mod test_runs;
 pub mod thinking;
+pub mod unasked;
 pub mod undo;
 pub mod update_posts;
 pub mod vendor_sign_in;

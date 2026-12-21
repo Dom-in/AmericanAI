@@ -12,9 +12,8 @@ use super::finish::FinishPermission;
 use aai_core::RiskLevel;
 use aai_core::id::CompanyId;
 use aai_git::worktree::WorktreeStatus;
-use aai_git::{ConnectedRepo, GitService, ManagedWorktree, PrMode, RepositoryId, WorktreeManager};
-use aai_reposync::RemoteMode;
-use aai_runtime::RunStore;
+use aai_git::{ConnectedRepo, GitService, ManagedWorktree, RepositoryId, WorktreeManager};
+use aai_runtime::{RunStore, RuntimeError};
 use aai_tools::{Attendance, GrantAnswer, GrantCall, GrantCheck, GrantRefusal, ToolResult};
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -48,7 +47,12 @@ impl PublishGrants {
         company: CompanyId,
     ) -> Result<Option<RepositoryId>, String> {
         let text = |e: &dyn std::fmt::Display| e.to_string();
-        let run = self.runs.get(call.run).await.map_err(|e| text(&e))?;
+        let run = match self.runs.get(call.run).await {
+            Ok(run) => run,
+            // Somebody asks about work that has not started.
+            Err(RuntimeError::RunNotFound(_)) => return Ok(None),
+            Err(e) => return Err(text(&e)),
+        };
         let Some(task) = run.task_id else {
             return Ok(None);
         };
@@ -68,26 +72,10 @@ impl PublishGrants {
         let [(worktree, repo)] = own.as_slice() else {
             return Ok(None);
         };
-        if repo.pr_mode != PrMode::AutoPr
-            || !self
-                .permission
-                .covers(repo.id, company)
-                .await
-                .map_err(|e| text(&e))?
-        {
+        let settings = self.permission.for_engine(repo, company).await;
+        let Some(settings) = settings.map_err(|e| text(&e))? else {
             return Ok(None);
-        }
-        let settings = self
-            .permission
-            .settings
-            .get(repo.id)
-            .await
-            .map_err(|e| text(&e))?;
-        // The tools open pull requests in the connected repository; a fork's
-        // belong in the original one.
-        if settings.mode != RemoteMode::Direct {
-            return Ok(None);
-        }
+        };
         let work = settings.effective_work_branch(repo);
         let branch = worktree.branch.as_str();
         if branch == work || branch == repo.default_branch || repo.policy.is_protected(branch) {
@@ -126,39 +114,47 @@ impl PublishGrants {
         }
         Ok(Some(repo.id))
     }
-}
 
-#[async_trait]
-impl GrantCheck for PublishGrants {
-    async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
-        let company = match call.company {
-            // Work an automation started may repeat what it just read, and
-            // nobody watches it: this permission is not for it.
-            Some(c)
-                if (call.tool == PUSH || call.tool == OPEN)
-                    && call.risk != RiskLevel::Critical
-                    && call.attendance == Attendance::Attended =>
-            {
-                c
-            }
-            _ => return self.inner.check(call).await,
-        };
+    /// The answer where this layer has one; `None` leaves it to the grant
+    /// and approval policies.
+    async fn covered(&self, call: &GrantCall) -> Option<GrantAnswer> {
+        let company = call.company?;
+        if (call.tool != PUSH && call.tool != OPEN) || call.risk == RiskLevel::Critical {
+            return None;
+        }
         if let Some(reason) = self.inner.hard_refusal(call) {
-            return Ok(GrantAnswer::Refused {
+            return Some(GrantAnswer::Refused {
                 kind: GrantRefusal::HardRefused,
                 reason,
             });
         }
         match self.covered_by(call, company).await {
-            Ok(Some(repository)) => Ok(GrantAnswer::Allowed {
-                grant_id: format!("{GRANT_PREFIX}{repository}"),
+            Ok(repository) => repository.map(|id| GrantAnswer::Allowed {
+                grant_id: format!("{GRANT_PREFIX}{id}"),
             }),
-            Ok(None) => self.inner.check(call).await,
             Err(e) => {
-                // Not covered: the grant and approval policies decide.
                 tracing::error!(error = %e, "the permission to open pull requests could not be checked");
-                self.inner.check(call).await
+                None
             }
+        }
+    }
+}
+
+#[async_trait]
+impl GrantCheck for PublishGrants {
+    async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        match self.covered(call).await {
+            Some(answer) => Ok(answer),
+            None => self.inner.check(call).await,
+        }
+    }
+
+    /// As [`Self::check`]: covering a call uses nothing up. A call that belongs
+    /// to no run yet is covered by nothing here.
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        match self.covered(call).await {
+            Some(answer) => Ok(answer),
+            None => self.inner.look(call).await,
         }
     }
 

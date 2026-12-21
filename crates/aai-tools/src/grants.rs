@@ -130,6 +130,11 @@ pub trait GrantCheck: Send + Sync {
     /// An `Err` is treated as "not allowed".
     async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String>;
 
+    /// The answer `check` would give, for a screen: no use of a grant is
+    /// counted, no one-time grant is used up and nothing is audited. A check
+    /// that wraps another has to pass this on, so there is no default.
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String>;
+
     /// The fixed hard-refused list alone, without consulting any grant. Used
     /// as a second line when a person-approved call is executed.
     fn hard_refusal(&self, call: &GrantCall) -> Option<String>;

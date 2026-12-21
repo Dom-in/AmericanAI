@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-unasked-save"
+description = "Enables the unasked_save command without any pre-configured scope."
+commands.allow = ["unasked_save"]
+
+[[permission]]
+identifier = "deny-unasked-save"
+description = "Denies the unasked_save command without any pre-configured scope."
+commands.deny = ["unasked_save"]

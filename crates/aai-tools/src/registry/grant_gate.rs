@@ -5,6 +5,7 @@
 //! approval" into a run, never a policy denial or an emergency stop. A hard
 //! refusal wins over everything, including `AllowWithinLimits`.
 
+use super::judge::Purpose;
 use super::{ToolRegistry, Vetted};
 use crate::context::ToolContext;
 use crate::descriptor::{ExecEnvironment, ToolDescriptor};
@@ -61,13 +62,18 @@ impl ToolRegistry {
         risk: RiskLevel,
         args: &Value,
         decision: ApprovalDecision,
+        purpose: Purpose,
     ) -> GrantStep {
         let Some(grants) = &ctx.grants else {
             return GrantStep::Policy { note: None };
         };
         let descriptor = vetted.tool.descriptor();
         let call = grant_call(ctx, descriptor, &vetted.assessment.summary, risk, args);
-        match grants.check(&call).await {
+        let answer = match purpose {
+            Purpose::Act => grants.check(&call).await,
+            Purpose::Look => grants.look(&call).await,
+        };
+        match answer {
             // Critical risk and deletions are one-time-only: a grant never
             // covers them, whatever the grant check says.
             Ok(GrantAnswer::Allowed { grant_id })

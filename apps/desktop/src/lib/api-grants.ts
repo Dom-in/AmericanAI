@@ -7,7 +7,10 @@
  */
 import { call, type ApprovalId, type ApprovalOutcome, type CompanyId, type EmployeeId, type IsoDateTime, type RiskLevel, type RunId, type Uuid } from "./api";
 
-export type GrantKind = "standing" | "run";
+/** `day`: ends 24 hours after it was given, or at once when the computer's clock is set back. */
+export type GrantKind = "standing" | "run" | "day";
+/** `revoke_reason` of a 24-hour permission that ended because the clock was set back (aai-security timekeeper.rs). */
+export const CLOCK_SET_BACK = "the computer's clock was set back";
 export type ActionKind = "read" | "write" | "execute" | "network" | "install" | "publish" | "delete" | "spend" | "credentials" | "permissions" | "security_policy" | (string & {});
 /** `ArgScope`: serde `tag = "type"`. */
 export type ArgScope = { type: "exact" } | { type: "read_pattern"; pattern: unknown };
@@ -52,6 +55,8 @@ export interface GrantOptions {
   grant_note: string | null;
   action: ActionKind;
   can_allow_for_run: boolean;
+  /** Offered under the same rules as "always allow". */
+  can_allow_for_day: boolean;
   can_always_allow: boolean;
   /** Why an option is not offered (backend English). */
   not_offered: string | null;
@@ -68,6 +73,8 @@ export const grantsApi = {
   options: (approvalId: ApprovalId) => call<GrantOptions>("grant_options", { approvalId }),
   /** Approves and runs the held call once, then allows exactly it again in the same run. */
   allowForRun: (approvalId: ApprovalId, note: string | null) => call<GrantDecision>("grant_allow_for_run", { approvalId, note }),
+  /** Approves and runs the held call once, then allows exactly it for 24 hours. */
+  allowForDay: (approvalId: ApprovalId, note: string | null) => call<GrantDecision>("grant_allow_for_day", { approvalId, note }),
   /** Approves and runs the held call once, then always allows exactly it (`days`: 30 by default, at most 90). */
   createStanding: (approvalId: ApprovalId, days: number | null, note: string | null) => call<GrantDecision>("grant_create_standing", { approvalId, days, note }),
   list: (companyId: CompanyId, employeeId: EmployeeId | null, includeInactive: boolean) => call<Grant[]>("grants_list", { companyId, employeeId, includeInactive }),

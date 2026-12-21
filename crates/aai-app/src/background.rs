@@ -28,6 +28,9 @@ pub struct BackgroundConfig {
     pub suggested_work: Duration,
     /// Check-ins and deadlines of "own this result" jobs.
     pub outcome_checks: Duration,
+    /// Permissions for 24 hours: note the time, and end them if the clock was
+    /// set back.
+    pub grant_clock: Duration,
     /// Retention and expiry: undo snapshots, staff proposals, what deleted
     /// companies left outside the database.
     pub housekeeping: Duration,
@@ -42,6 +45,7 @@ impl Default for BackgroundConfig {
             wake_timer: Duration::from_secs(60),
             suggested_work: Duration::from_secs(2 * 60),
             outcome_checks: Duration::from_secs(60),
+            grant_clock: Duration::from_secs(60),
             housekeeping: Duration::from_secs(60 * 60),
             undo_retention: aai_undo::Retention {
                 max_age_days: Some(30),
@@ -64,11 +68,28 @@ impl AppCore {
         self.spawn_wake_timer(config.wake_timer);
         self.spawn_suggested_work(config.suggested_work);
         self.spawn_outcome_checks(config.outcome_checks);
+        self.spawn_grant_clock(config.grant_clock);
         self.spawn_housekeeping(config.housekeeping, config.undo_retention);
         // Repository sync and CI watch (see `repos`).
         self.spawn_repo_ticks(crate::repos::REPO_TICK_INTERVAL);
         // Updates to Discord channels (see `update_posts`).
         self.spawn_update_posts(crate::repos::REPO_TICK_INTERVAL);
+    }
+
+    /// Keep the time permissions for 24 hours end by, so that a clock set back
+    /// is noticed also when no employee works.
+    fn spawn_grant_clock(&self, every: Duration) {
+        let core = self.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(every);
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tick.tick().await;
+                if let Err(e) = core.grants.keep_time().await {
+                    tracing::warn!(error = %e, "could not note the time for permissions that end");
+                }
+            }
+        });
     }
 
     /// The hourly housekeeping tick. The first pass runs at once (startup).

@@ -26,6 +26,10 @@ You choose:
 
 - **Allow once**: it runs once, exactly as shown. The next time, it asks
   again.
+- **Allow for this run**, **Allow for 24 hours** or **Always allow**: it runs
+  now, and exactly the same action may run again without asking until the work
+  ends, for 24 hours, or for 30 days. The end time is shown. Deletions and the
+  most dangerous actions never get these choices.
 - **Deny**: it does not run. You can give a reason. The employee is told.
 
 Keyboard: **J** and **K** move between requests, **A** allows once, **D**
@@ -43,10 +47,39 @@ Good to know:
 
 Coming soon:
 
-- **Standing permissions**: "always allow this kind of action for this
-  employee", with limits you set.
 - **Approving from your phone** through Telegram. See
   [Telegram and Discord](telegram-and-discord.md).
+
+## What each employee may do without asking
+
+**Available now.** Open **What AI may do** and choose an employee. For files,
+programs, the internet, messages, git, money and notes you see what they do
+alone, what they ask you about and what they may never do, with the reason.
+
+- The answers come from the same check that decides the real actions.
+- **Change** gives an ability or takes it back. Taking back counts at once,
+  also for work under way. Giving counts from the next piece of work.
+- **When employees ask you** sets, for the whole company, how much is asked.
+- **When (name) asks you** gives one employee a stricter rule than the
+  company. It can never be looser. Some jobs, such as DevOps Engineer, come
+  with such a rule.
+- Below the list are the actions you allowed one by one, with their end time
+  and a button to take each back.
+- **Save as a file** writes the list for all employees of the company.
+- Only you can change this. No employee can give itself or anyone else more.
+
+Good to know:
+
+- A permission for 24 hours ends at once if the computer's clock is set back
+  while the app runs, or if the clock shows an earlier time than before when
+  the app starts. If the clock was set back while the app was closed and still
+  shows a later time than the app last saw, this cannot be noticed.
+- Some tasks are stricter than the list: automations refuse whatever would
+  ask, except that what can wipe work waits for you, and a task can need an approved plan first.
+- An employee who works through an outside program such as Claude Code is
+  different. AmericanAI decides whether the program may start and can stop it,
+  but cannot control or list each step the program takes. Its working folder
+  does not lock it in.
 
 ## The emergency stop
 

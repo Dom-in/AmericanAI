@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Panel } from "@/components/ui";
+import { ApplySelect, Panel } from "@/components/ui";
 import { api, type ApprovalPolicy, type EmployeeId } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
@@ -32,7 +32,7 @@ export function AskRuleSelect({ id, name, company, rule }: { id: EmployeeId; nam
   });
   const now = rule === null ? "" : rule === company ? "allow_within_limits" : rule;
   return (
-    <select className="select" aria-label={`${name}: ${t("org.mayDecide")}`} value={now} disabled={save.isPending} onChange={(e) => save.mutate(e.target.value as ApprovalPolicy)}>
+    <ApplySelect className="select" label={`${name}: ${t("org.mayDecide")}`} value={now} busy={save.isPending} onApply={(value) => save.mutate(value as ApprovalPolicy)}>
       {rule === null && (
         <option value="" disabled>
           {t("org.askChoose")}
@@ -43,7 +43,7 @@ export function AskRuleSelect({ id, name, company, rule }: { id: EmployeeId; nam
           {c.label}
         </option>
       ))}
-    </select>
+    </ApplySelect>
   );
 }
 
