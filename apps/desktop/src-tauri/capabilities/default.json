@@ -82,6 +82,8 @@
     "allow-employee-update",
     "allow-employee-set-status",
     "allow-employee-reinstate",
+    "allow-employee-comeback",
+    "allow-employee-bring-back",
     "allow-employee-retire",
     "allow-employee-change-manager",
     "allow-employee-move-department",
