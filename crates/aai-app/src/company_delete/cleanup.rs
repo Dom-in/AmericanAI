@@ -16,8 +16,9 @@ use std::collections::{BTreeSet, HashSet};
 /// No secret values: names in the credential store, and ids.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Cleanup {
-    /// Connected apps (by app id).
-    pub apps: Vec<String>,
+    /// Connected apps by app id, with the server each had: the owner may
+    /// connect the same app for another company before a later try.
+    pub apps: Vec<(String, McpServerId)>,
     pub servers: Vec<McpServerId>,
     pub secrets: Vec<String>,
     /// What the owner knows these as, for the confirmation.
@@ -58,7 +59,7 @@ impl AppCore {
                 let known = builtin_catalogue()?.apps.iter().find(|a| a.id == app);
                 plan.names
                     .push(known.map_or_else(|| app.clone(), |a| a.name.clone()));
-                plan.apps.push(app);
+                plan.apps.push((app, c.server_id));
             }
         }
         for s in self.mcp.list_servers().await? {
@@ -117,10 +118,10 @@ impl AppCore {
     /// and stays noted for the next try.
     pub(super) async fn clean_up_after(&self, company: CompanyId, plan: Cleanup) -> bool {
         let mut left = Cleanup::default();
-        for app in plan.apps {
-            if let Err(e) = self.app_forget(&app).await {
+        for (app, server) in plan.apps {
+            if let Err(e) = self.forget_app_of(&app, server).await {
                 tracing::error!(%app, error = %e, "a deleted company's app connection could not be removed yet");
-                left.apps.push(app);
+                left.apps.push((app, server));
             }
         }
         for server in plan.servers {
@@ -163,6 +164,14 @@ impl AppCore {
             tracing::error!(error = %e, "the cleanup of a deleted company could not be noted; it is done again later");
         }
         done
+    }
+
+    /// Remove an app's connection if it is still the one with `server`.
+    async fn forget_app_of(&self, app: &str, server: McpServerId) -> CoreResult<()> {
+        match self.app_connections().await?.get(app) {
+            Some(c) if c.server_id == server => self.app_forget(app).await,
+            _ => Ok(()),
+        }
     }
 
     /// Take the company and its people off connections others use too.

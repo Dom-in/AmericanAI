@@ -592,6 +592,11 @@ async fn its_own_credentials_go_shared_connections_stay_and_an_interrupted_clean
     // The next start (housekeeping) finishes it.
     secrets.stuck.store(false, Ordering::SeqCst);
     let core = open(dir.path(), &secrets).await;
+    let noted: String = sqlx::query_scalar("SELECT cleanup FROM deleted_companies WHERE id = ?")
+        .bind(company.to_string())
+        .fetch_one(core.db.pool())
+        .await
+        .unwrap();
     core.finish_company_deletions().await.unwrap();
     assert!(secrets.get(&token).unwrap().is_none());
     assert_eq!(
@@ -606,6 +611,18 @@ async fn its_own_credentials_go_shared_connections_stay_and_an_interrupted_clean
     let servers = core.mcp.list_servers().await.unwrap();
     assert_eq!(servers.iter().map(|s| s.id).collect::<Vec<_>>(), [shared]);
     assert_eq!(servers[0].scope, AccessScope::company(other.to_string()));
+
+    // Tried once more after the owner connected GitHub for the other
+    // company: that connection is not the deleted company's.
+    let me = owner(&core, false).await;
+    let theirs = core.app_connect(&me, github(other)).await.unwrap();
+    sqlx::query("UPDATE deleted_companies SET cleanup = ?")
+        .bind(noted)
+        .execute(core.db.pool())
+        .await
+        .unwrap();
+    core.finish_company_deletions().await.unwrap();
+    assert!(core.mcp.get_server(theirs.server_id).await.is_ok());
     core.db.close().await;
 }
 
