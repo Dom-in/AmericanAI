@@ -438,12 +438,6 @@ async fn relevance_ranking_shortlists_by_shared_terms() {
             .as_deref(),
         Some("research-with-citations")
     );
-    assert_eq!(
-        top("which AmericasM native plays an audio stream in a resource")
-            .await
-            .as_deref(),
-        Some("americasm-expert")
-    );
     // Stated limit: no shared words, no match.
     assert_eq!(top("zxqv").await, None);
 }
@@ -755,7 +749,6 @@ async fn builtin_starter_skills_install_preapproved_with_no_permissions() {
         names,
         [
             "acceptance-criteria",
-            "americasm-expert",
             "bug-report-triage",
             "ci-failure-triage",
             "code-review-checklist",

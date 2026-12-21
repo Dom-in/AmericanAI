@@ -82,6 +82,35 @@ pub async fn team_chat_allow(
     Ok(state.core.team_chat_allow(&actor, employee_id).await?)
 }
 
+/// Change a message the employee has not read yet. Refused once it was read.
+#[tauri::command]
+pub async fn team_chat_edit(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    message_id: MessageId,
+    body: String,
+) -> ApiResult<Message> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .team_chat_edit(&actor, employee_id, message_id, &body)
+        .await?)
+}
+
+/// Remove a message the employee has not read yet.
+#[tauri::command]
+pub async fn team_chat_remove(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    message_id: MessageId,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .team_chat_remove(&actor, employee_id, message_id)
+        .await?)
+}
+
 /// Stop the reply in progress. Messages not read yet are put on hold.
 #[tauri::command]
 pub async fn team_chat_stop(state: State<'_, AppState>, employee_id: EmployeeId) -> ApiResult<()> {

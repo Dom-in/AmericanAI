@@ -767,7 +767,8 @@ impl AppCore {
 
     /// After a hire: switch on the hiring option's recommended skills for the
     /// new employee. A package agent's skills come from its own package
-    /// first, then from the built-in skills. Returns what was switched on
+    /// first, then from the built-in skills, then from official skills the
+    /// owner has downloaded. Returns what was switched on
     /// and what was not (with why); a skill that cannot be switched on does
     /// not undo the hire.
     pub(super) async fn assign_recommended_skills(
@@ -793,6 +794,9 @@ impl AppCore {
                 packages.push(package_id.clone());
             }
             packages.push(BUILTIN_PACKAGE_ID.to_string());
+            if self.official_skill_installed(name).await? {
+                packages.push(aai_skills::official_package_id(name));
+            }
             let mut last_err = None;
             let mut done = false;
             for package_id in packages {

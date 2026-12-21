@@ -18,6 +18,9 @@ use tokio::task::JoinHandle;
 const IDLE_RECHECK: Duration = Duration::from_secs(30);
 const MIN_ROUND: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(60);
+/// Longest wait before messages are read again when only our own database
+/// is the problem: "/stop" must get through all the same.
+const MAX_STORAGE_WAIT: Duration = Duration::from_secs(5);
 
 pub struct RunnerHandle {
     stop: watch::Sender<bool>,
@@ -57,6 +60,10 @@ pub fn spawn(link: Arc<OwnerLink>) -> RunnerHandle {
     let (stop, mut stopped) = watch::channel(false);
     let join = tokio::spawn(async move {
         let mut backoff = Backoff::default();
+        // Sending has its own pace: a queue that cannot be written must not
+        // keep messages from being read, nor send the same one at every turn.
+        let mut sending = Backoff::default();
+        let mut send_again_at = Instant::now();
         loop {
             if *stopped.borrow() {
                 break;
@@ -77,9 +84,18 @@ pub fn spawn(link: Arc<OwnerLink>) -> RunnerHandle {
                 continue;
             }
             let mut delay = None;
-            if let Err(e) = link.flush_outbox().await {
-                tracing::warn!(error = %e, "owner link send failed");
-                delay = Some(backoff.after(&e));
+            if Instant::now() >= send_again_at {
+                match link.flush_outbox().await {
+                    Ok(_) => sending.reset(),
+                    Err(e @ LinkError::Storage(_)) => {
+                        tracing::warn!(error = %e, "owner link queue not readable or writable");
+                        send_again_at = Instant::now() + sending.after(&e);
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "owner link send failed");
+                        delay = Some(backoff.after(&e));
+                    }
+                }
             }
             if delay.is_none() {
                 let started = Instant::now();
@@ -93,7 +109,11 @@ pub fn spawn(link: Arc<OwnerLink>) -> RunnerHandle {
                         }
                         Err(e) => {
                             tracing::warn!(error = %e, "owner link poll failed");
-                            delay = Some(backoff.after(&e));
+                            let wait = backoff.after(&e);
+                            delay = Some(match e {
+                                LinkError::Storage(_) => wait.min(MAX_STORAGE_WAIT),
+                                _ => wait,
+                            });
                         }
                     },
                     // New outbound work: abandon this poll (updates are only

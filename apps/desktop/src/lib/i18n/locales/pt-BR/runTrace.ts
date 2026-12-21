@@ -24,4 +24,9 @@ export default {
   wallTime: "Tempo total",
   apiPrice: "Pelo preço de tabela da API",
   apiEstimate: "cerca de {amount} pelo preço de tabela da API, não o que foi cobrado de você",
+  ownEstimate: "Estimativa do próprio Claude Code",
+  ownEstimateValue: "cerca de {amount}, uma estimativa e não uma fatura",
+  ownEstimateNote: "O próprio Claude Code calculou isso. Uma assinatura não é cobrada por execução.",
+  ownEstimateShort: "cerca de {amount}, estimativa do próprio Claude Code, não uma fatura",
+  perModel: "Tokens por modelo",
 };

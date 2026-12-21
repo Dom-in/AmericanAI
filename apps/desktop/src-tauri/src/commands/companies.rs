@@ -59,6 +59,9 @@ pub async fn company_create_from_template(
             for (repo, reason) in &report.repositories_failed {
                 tracing::warn!(%repo, %reason, "template repository defaults were not applied");
             }
+            if !report.skills_to_download.is_empty() {
+                tracing::info!(skills = ?report.skills_to_download, "the template suggests marketplace skills that are not downloaded");
+            }
             if !report.roles_missing.is_empty() {
                 tracing::warn!(roles = ?report.roles_missing, "template roles for skills were not hired");
             }

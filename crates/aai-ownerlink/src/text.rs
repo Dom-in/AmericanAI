@@ -119,6 +119,8 @@ pub fn notice_text(n: &Notice) -> String {
 pub const PAIRED_TEXT: &str = "Paired with AmericanAI. You will get approvals and notices here. Send /stop for the emergency stop.";
 pub const STOPPED_TEXT: &str =
     "Emergency stop engaged. All work is halted. Release it at your desk.";
+/// Said instead of [`STOPPED_TEXT`] when the app could not save the stop.
+pub const STOPPED_NOT_SAVED_TEXT: &str = "Emergency stop engaged. All work is halted. The app could not save this yet and keeps trying: if it restarts before that, the stop may be lost. Release it at your desk.";
 pub const PAIRING_BURNT_TEXT: &str = "Someone sent too many wrong pairing codes, so the new code was cancelled. Your phone stays paired. Start pairing again at your desk if you meant to.";
 pub const HELP_TEXT: &str = "Text never approves anything. Use the buttons on an approval, or send /stop for the emergency stop.";
 

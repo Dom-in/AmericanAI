@@ -9,6 +9,7 @@ import { UpdateBanner } from "@/features/updates/UpdateBanner";
 import { prereqApi } from "@/lib/api-prereqs";
 import { Button } from "@/components/ui";
 import { focusProgrammatically } from "@/lib/focusReturn";
+import { StopNotSaved } from "@/features/emergency-stop/StopNotSaved";
 import { useEmergencyStop, usePreferenceState, useSetEmergencyStop } from "@/lib/queries";
 import { useAppActions } from "./actions";
 import { AuditBanner } from "./AuditBanner";
@@ -93,6 +94,7 @@ export function AppShell() {
               <OctagonX size={16} aria-hidden />
               <div>
                 <strong>{t("app.stopEngaged")}</strong> {t("app.stopEngagedDetail")}
+                <StopNotSaved state={stop.data} />
               </div>
               <Button size="sm" onClick={requestResume}>
                 {t("app.releaseStop")}

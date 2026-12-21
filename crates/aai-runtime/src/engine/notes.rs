@@ -43,7 +43,7 @@ impl Engine {
             let message = Message::user(owner_note_text(&note.body, note.sender.as_deref()));
             if let Some(seq) = self
                 .store
-                .deliver_note(&note.id, run.id, step, &message)
+                .deliver_note(&note, run.id, step, &message)
                 .await?
             {
                 out.push(DeliveredNote { note, step, seq });
