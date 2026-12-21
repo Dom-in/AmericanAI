@@ -67,6 +67,10 @@ pub struct ExternalRunReport {
     /// Calls the CLI refused itself, each once.
     #[serde(default)]
     pub denials: Vec<Denial>,
+    /// Requests of a protocol agent that were answered with no, by a person
+    /// or by the app.
+    #[serde(default)]
+    pub declined: usize,
     /// It wanted to change files, and none of it was allowed.
     #[serde(default)]
     pub no_change_allowed: bool,
@@ -80,6 +84,11 @@ impl ExternalRunReport {
     /// The agent ran to its end and reported no error.
     pub fn succeeded(&self) -> bool {
         (self.exit_code == Some(0) || self.turn_ended) && !self.final_is_error && !self.timed_out
+    }
+
+    /// Something it wanted to do was not allowed, whoever said so.
+    pub fn refused_a_request(&self) -> bool {
+        self.declined > 0 || !self.denials.is_empty()
     }
 }
 
@@ -178,6 +187,7 @@ pub(crate) async fn build_report(
         stderr_tail: tail(&out.stderr, STDERR_KEEP / 4),
         change_set: changes,
         denials,
+        declined: 0,
         no_change_allowed,
         warnings,
         fenced_summary: fence_for_model(&spec.id, &summary),

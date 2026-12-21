@@ -369,6 +369,7 @@ mod tests {
     fn report(cost: Option<f64>, models: Vec<ModelTokens>) -> ExternalRunReport {
         ExternalRunReport {
             denials: vec![],
+            declined: 0,
             no_change_allowed: false,
             agent_id: "claude-code".into(),
             cli_version: None,

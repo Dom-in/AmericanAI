@@ -141,6 +141,9 @@ For employees who work through an outside agent such as Claude Code:
   as one commit on the task's own branch, runs the checks from the **Checks**
   tab, and then prepares or opens the pull request.
 - If a check fails, the pull request is only prepared, whatever you chose.
+- If anything the agent asked for was not allowed during that run, the checks
+  are skipped, because the agent could have put it into a test. The pull request
+  and the task say so.
 - A run that failed, was stopped or changed nothing publishes nothing.
 - More work on the same task updates the same pull request. If you closed that
   one on GitHub, nothing is opened again until you press the button.

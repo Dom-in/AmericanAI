@@ -57,8 +57,9 @@ enum End {
 }
 
 /// Run one task. The second value is notes for the owner; they hold fixed
-/// text and numbers only, never the agent's words.
-pub(crate) async fn run(run: AcpRun<'_>) -> ExtResult<(LaunchOutcome, Vec<String>)> {
+/// text and numbers only, never the agent's words. The third is how many of
+/// its requests were declined.
+pub(crate) async fn run(run: AcpRun<'_>) -> ExtResult<(LaunchOutcome, Vec<String>, usize)> {
     if run.cancel.is_cancelled() {
         return Err(ExtAgentError::Cancelled);
     }
@@ -74,6 +75,8 @@ pub(crate) async fn run(run: AcpRun<'_>) -> ExtResult<(LaunchOutcome, Vec<String
 
     let mut talk = Talk::new(&run, stdout, out);
     let end = talk.converse().await;
+    // One still open when it ended was not allowed either.
+    let declined = talk.declined + talk.open.len();
     let (seen, mut notes) = talk.hang_up(&end, &mut child).await;
     let exit = match end {
         Ok(End::TurnEnded) => Ok(ExitKind::TurnEnded),
@@ -116,6 +119,7 @@ pub(crate) async fn run(run: AcpRun<'_>) -> ExtResult<(LaunchOutcome, Vec<String
             duration: started.elapsed(),
         },
         notes,
+        declined,
     ))
 }
 
