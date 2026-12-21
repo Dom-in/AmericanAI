@@ -23,6 +23,8 @@ import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { WorkPlaceCard, useWorkPlace } from "@/features/work-place/WorkPlaceCard";
+import { RunStatus } from "@/features/run-status/RunStatus";
+import { useOwnersTurn } from "@/features/run-status/ownersTurn";
 import { LaunchQuestions } from "@/features/external-agents/LaunchQuestions";
 import { questionsOf, useLaunchQuestions } from "@/features/external-agents/waitingLaunches";
 import { AnalysisFiles } from "@/features/analysis-files/AnalysisFiles";
@@ -88,6 +90,8 @@ function TaskBody({ view }: { view: TaskView }) {
   const [editing, setEditing] = useState(false);
   const [failure, setFailure] = useState<{ what: string; error: Error } | null>(null);
   const open = isOpenTask(task.status);
+  // Stopped by something only the owner can put right: the run's own line says what and has the button.
+  const stopped = useOwnersTurn(view);
   // Its work can start: also again, when it failed.
   const failed = task.status === "failed";
   const startable = open || failed;
@@ -265,7 +269,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words; why it failed stands in the result above. */}
-            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !held && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
+            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !held && !stopped && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
@@ -287,6 +291,7 @@ function TaskBody({ view }: { view: TaskView }) {
             ) : (
               startable &&
               launches.length === 0 &&
+              !stopped &&
               task.assignee &&
               !handOver.away &&
               !left &&
@@ -301,6 +306,11 @@ function TaskBody({ view }: { view: TaskView }) {
             </Button>
           </div>
         </div>
+        {stopped && (
+          <div className="panel-body">
+            <RunStatus runId={stopped} />
+          </div>
+        )}
         {ungiven && <GiveTask people={people} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />}
         {left && (
           <LeftAssignee code={left.code} name={left.who.name} id={left.who.id} canGive={pendingApprovals.length === 0}>

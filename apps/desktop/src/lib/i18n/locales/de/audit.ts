@@ -157,6 +157,7 @@ export default {
   "act.account.connect": "Konto verbinden",
   "act.account.disconnect": "Konto trennen",
   "act.repository.connect": "Repository verbinden",
+  "act.repository.forget": "Repository aus der App entfernen",
   "act.answer": "beantworten",
   "event.account_connected": "KI-Konto verbunden",
   "event.account_updated": "KI-Konto geändert",

@@ -157,6 +157,7 @@ export default {
   "act.account.connect": "anslutning av konto",
   "act.account.disconnect": "frånkoppling av konto",
   "act.repository.connect": "anslutning av repo",
+  "act.repository.forget": "ta bort ett repo från appen",
   "act.answer": "svar",
   "event.account_connected": "AI-konto anslutet",
   "event.account_updated": "AI-konto ändrat",

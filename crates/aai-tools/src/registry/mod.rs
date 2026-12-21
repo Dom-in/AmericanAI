@@ -30,7 +30,7 @@ use crate::output::{ToolResult, ToolStatus};
 use crate::schema;
 use crate::tool::{CallAssessment, Tool};
 use crate::watch::CallWatch;
-use aai_core::{ApprovalDecision, EventBus};
+use aai_core::EventBus;
 use aai_gateway::ToolSpec;
 use attempt::{Attempt, check_approval_usable, validate_against};
 use exec::Held;

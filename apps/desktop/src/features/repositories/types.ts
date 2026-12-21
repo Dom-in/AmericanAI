@@ -129,7 +129,7 @@ export interface CompanyRef {
   projects: { id: string; name: string }[];
 }
 
-/** `aai_app::repos::RepositoryHold`: another company's unfinished work in a repository. */
+/** `aai_app::repos::RepositoryHold`: unfinished work in a repository. */
 export interface RepositoryHold {
   task_id: TaskId;
   title: string;
@@ -141,6 +141,11 @@ export interface RepositoryAssignment {
   held_by: RepositoryHold[];
   /** Tasks that waited for a repository and started again. */
   started: TaskId[];
+}
+
+/** `aai_app::repos::RepositoryForgotten`. Nothing changed while `held_by` names work. */
+export interface RepositoryForgotten {
+  held_by: RepositoryHold[];
 }
 
 // ---- aai-reposync ---------------------------------------------------------------
@@ -735,6 +740,8 @@ export interface RepositoriesApi {
   openPullRequest(id: string, commit: string): Promise<PreparedPullRequest>;
   /** `git_repository_assign` (owner only, audited). */
   assignRepository(repositoryId: RepositoryId, companyId: string, projectId: string | null): Promise<RepositoryAssignment>;
+  /** `git_repository_forget` (owner only, audited): the app's own records go, no file and nothing on the host. */
+  forgetRepository(repositoryId: RepositoryId): Promise<RepositoryForgotten>;
   // organisation
   /** The adapter joins `companies_list` with each company's `projects_list`. */
   listCompanies(): Promise<CompanyRef[]>;

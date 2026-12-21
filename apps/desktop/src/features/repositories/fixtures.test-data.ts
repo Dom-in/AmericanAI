@@ -204,6 +204,7 @@ export const pendingApi: RepositoriesApi = {
   staleBranches: never,
   requestCleanup: never,
   assignRepository: never,
+  forgetRepository: never,
   listCompanies: never,
   previewSync: never,
   syncNow: never,
