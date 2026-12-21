@@ -52,8 +52,12 @@ export const updatesApi = {
     channel.onmessage = onProgress;
     return call<DownloadOutcome>("update_download", { onProgress: channel });
   },
-  /** Closes the app and runs the verified installer; resolves only if that failed to start. */
-  install: () => call<null>("update_install"),
+  /**
+   * Checks once more that the release still offers this package, then closes the app and runs the
+   * verified installer; resolves only if that failed to start. `withoutCheck` counts only after
+   * `update.recheck_failed`.
+   */
+  install: (withoutCheck: boolean) => call<null>("update_install", { withoutCheck }),
 };
 
 export const UPDATE_STATUS_KEY = ["updates", "status"] as const;

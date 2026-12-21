@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-communication-list"
+description = "Enables the communication_list command without any pre-configured scope."
+commands.allow = ["communication_list"]
+
+[[permission]]
+identifier = "deny-communication-list"
+description = "Denies the communication_list command without any pre-configured scope."
+commands.deny = ["communication_list"]

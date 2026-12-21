@@ -135,7 +135,7 @@ fn environment_never_carries_github_tokens_or_allow_all() {
         "COPILOT_ALLOW_ALL" => Some("true".into()),
         _ => None,
     };
-    let env = build_env(&s, &parent, None);
+    let env = build_env(&s, &parent, None).unwrap();
     let names: Vec<String> = env
         .iter()
         .map(|(k, _)| k.to_string_lossy().into_owned())

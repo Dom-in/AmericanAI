@@ -104,4 +104,5 @@ export default {
   startNoneHost: "Odczytywane z serwisu repozytorium przy tworzeniu pierwszego folderu roboczego.",
   startSubject: "Opis commita: „{subject}”",
   startNoHost: "To repozytorium nie ma w aplikacji konta serwisu, więc pierwszy punkt startowy wzięto z tego komputera w takim stanie, w jakim był. Sprawdź, czy powyższy commit jest tym, którego oczekujesz.",
+  folderNotUsable: "W folderze tego zadania nie można teraz uruchamiać akcji.",
 };

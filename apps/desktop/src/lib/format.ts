@@ -12,7 +12,8 @@ export { plural };
 // The formatters follow the app language and are cached per language in lib/i18n.
 const fmt = (options: Intl.DateTimeFormatOptions) => ({ format: (d: Date) => formatIntlDate(d, options) });
 const INT = { format: (n: number) => formatNumber(n, { maximumFractionDigits: 0 }) };
-const USD_2 = { format: (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) };
+/** A number with this many decimals, written the way the app language writes it: 3.45 in English, 3,45 in Polish. */
+export const fixed = (n: number, min: number, max = min) => formatNumber(n, { minimumFractionDigits: min, maximumFractionDigits: max });
 const DAY_THIS_YEAR = fmt({ month: "short", day: "numeric" });
 const DAY_WITH_YEAR = fmt({ month: "short", day: "numeric", year: "numeric" });
 const DATE_TIME = fmt({ month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
@@ -37,17 +38,17 @@ export function formatCompact(n: number): string {
     [1e9, "B"],
   ];
   let i = units.findLastIndex(([size]) => abs >= size);
-  const render = (index: number): string => {
+  const round = (index: number): number => {
     const value = n / (units[index]?.[0] ?? 1);
-    return Math.abs(value) >= 100 ? value.toFixed(0) : value.toFixed(1).replace(/\.0$/, "");
+    return Number(value.toFixed(Math.abs(value) >= 100 ? 0 : 1));
   };
-  let text = render(i);
+  let value = round(i);
   // Rounding can carry into the next unit (999_950 would print as "1000K").
-  if (Math.abs(Number(text)) >= 1000 && i < units.length - 1) {
+  if (Math.abs(value) >= 1000 && i < units.length - 1) {
     i += 1;
-    text = render(i);
+    value = round(i);
   }
-  return `${text}${units[i]?.[1] ?? ""}`;
+  return `${fixed(value, 0, 1)}${units[i]?.[1] ?? ""}`;
 }
 
 /** Token counts reported by a provider; `null` means it reported nothing. */
@@ -56,18 +57,17 @@ export function formatTokens(n: number | null | undefined): string {
 }
 
 /**
- * US dollars. Small amounts keep enough precision to be meaningful:
+ * US dollars in the app language ("$12.50", in Polish "12,50 USD"). Small amounts keep enough precision to be meaningful:
  * 0 -> "$0.00", 0.00042 -> "$0.00042", 0.0421 -> "$0.0421", 12.5 -> "$12.50".
  */
 export function formatUsd(amount: number): string {
-  if (amount === 0) return "$0.00";
+  const usd = (min: number, max: number) => formatMoney(amount, "USD", { minimumFractionDigits: min, maximumFractionDigits: max });
   const abs = Math.abs(amount);
-  const sign = amount < 0 ? "-" : "";
-  if (abs >= 1) return `${sign}$${USD_2.format(abs)}`;
-  if (abs >= 0.01) return `${sign}$${abs.toFixed(4).replace(/0{1,2}$/, "")}`;
+  if (abs === 0 || abs >= 1) return usd(2, 2);
+  if (abs >= 0.01) return usd(2, 4);
   // Below a cent: two significant digits.
   const digits = Math.min(8, Math.max(2, 1 - Math.floor(Math.log10(abs))));
-  return `${sign}$${abs.toFixed(digits)}`;
+  return usd(digits, digits);
 }
 
 /** Cost of one request; `null` means the cost is unknown, which is not the same as free. */
@@ -79,7 +79,7 @@ export function formatCost(cost: number | null | undefined): string {
 export function formatLatency(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   const seconds = ms / 1000;
-  if (seconds < 60) return `${seconds.toFixed(1)} s`;
+  if (seconds < 60) return `${fixed(seconds, 1)} s`;
   const m = Math.floor(seconds / 60);
   const s = Math.round(seconds - m * 60);
   return s === 0 ? `${m} min` : `${m} min ${s} s`;
@@ -96,7 +96,7 @@ export function formatBytes(bytes: number | null | undefined): string {
     value /= 1024;
     i += 1;
   }
-  return `${value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2)} ${units[i]}`;
+  return `${fixed(value, value >= 100 ? 0 : value >= 10 ? 1 : 2)} ${units[i]}`;
 }
 
 /** Context windows: 8192 -> "8.2K", 200_000 -> "200K", 1_048_576 -> "1M". */

@@ -50,7 +50,7 @@ export default {
   dismissFailed: "Não foi possível dispensar",
   todayLoadFailed: "Não foi possível carregar hoje",
   noCompanyYet: "Nenhuma empresa ainda.",
-  noCompanyYetRest: "para dar trabalho aos funcionários de IA; o que precisar de você aparecerá aqui.",
+  noCompanyYetRest: " para dar trabalho aos funcionários de IA; o que precisar de você aparecerá aqui.",
   needsYou: "Precisa de você",
   nothingWaiting: "Nada está aguardando você",
   inProgress: "Em andamento",

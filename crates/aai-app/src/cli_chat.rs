@@ -16,6 +16,7 @@ use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::chat::{ChatEnd, ChatOutcome, ChatRequest, ChatUsage};
 use aai_extagent::{ApprovalRecord, CancellationToken, ExtAgentError, LaunchDecision};
+use aai_memory::knowledge::Work;
 use aai_security::Actor;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -220,7 +221,14 @@ impl AppCore {
             &company.name,
             req.instructions.as_deref(),
         );
-        let prompt = prompt(&req.conversation, &req.message);
+        let mut prompt = prompt(&req.conversation, &req.message);
+        let work = req.reply.clone().map(Work::Reply);
+        let known = self
+            .knowledge_for_cli(company.id, employee.id, work.as_ref(), &req.message)
+            .await;
+        if !known.is_empty() {
+            prompt = format!("{known}\n\n{prompt}");
+        }
         // The limits that apply: the company's own and this employee's.
         let caps: Vec<_> = self
             .budget

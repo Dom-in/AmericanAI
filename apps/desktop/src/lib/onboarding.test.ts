@@ -42,6 +42,12 @@ const run = (over: Partial<RunFacts> = {}): RunFacts => ({ id: "r1", task_id: "t
 const company = { id: "c1", name: "Acme" };
 
 describe("onboardingProgress", () => {
+  it("counts an agent app the owner signed in to, with no account at all", () => {
+    const p = onboardingProgress({ ...empty, apps: ["Claude Code"], companies: [company] });
+    expect(p.ai).toMatchObject({ done: true, mockOnly: false, usableModels: 0, apps: ["Claude Code"] });
+    expect(p.current).toBe("task");
+  });
+
   it("starts an empty store at step one", () => {
     const p = onboardingProgress(empty);
     expect(p.current).toBe("ai");

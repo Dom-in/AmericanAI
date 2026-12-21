@@ -44,7 +44,7 @@ export function HookDialog({ open, code, onClose }: { open: boolean; /** Whether
           <Button variant="ghost" onClick={close}>
             {t("common.close")}
           </Button>
-          <Button variant="primary" busy={create.isPending} disabled={problems.length > 0} onClick={() => create.mutate()}>
+          <Button variant="primary" busy={create.isPending} why={problems.length > 0 && t("whyOff.missing")} onClick={() => create.mutate()}>
             {t("automations.createOff")}
           </Button>
         </>

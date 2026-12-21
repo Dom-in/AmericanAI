@@ -75,7 +75,7 @@ export function CompanyStep({ progress: p }: { progress: OnboardingProgress }) {
       </Field>
       {create.error && <ErrorState compact error={create.error} title={t("onboarding.company.failed")} />}
       <div className="onboard-actions">
-        <Button type="submit" variant="primary" busy={create.isPending} disabled={!chosenId}>
+        <Button type="submit" variant="primary" busy={create.isPending} why={!chosenId && t("whyOff.choose")}>
           {t("onboarding.company.create")}
         </Button>
         <Link to="/companies?new=1" className="link-btn">

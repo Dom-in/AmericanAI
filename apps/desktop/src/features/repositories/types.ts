@@ -46,6 +46,8 @@ export interface GitAccount {
 export interface ConnectedRepo {
   id: RepositoryId;
   account_id: GitAccountId | null;
+  /** The company that works in it; null until the owner chooses. */
+  company_id: string | null;
   project_id: string | null;
   owner: string;
   name: string;
@@ -66,6 +68,31 @@ export interface ConnectRepositoryInput {
   name: string;
   /** Folder the repository is cloned into; agents' worktrees are made from it. */
   local_path: string;
+  /** The company that works in it; may be left out while there is only one. */
+  company_id?: string;
+  /** One project of that company, when only it uses the repository. */
+  project_id?: string;
+}
+
+/** A company the owner can choose, with its projects. */
+export interface CompanyRef {
+  id: string;
+  name: string;
+  projects: { id: string; name: string }[];
+}
+
+/** `aai_app::repos::RepositoryHold`: another company's unfinished work in a repository. */
+export interface RepositoryHold {
+  task_id: TaskId;
+  title: string;
+}
+
+/** `aai_app::repos::RepositoryAssignment`. Nothing changed while `held_by` names work. */
+export interface RepositoryAssignment {
+  repository: ConnectedRepo;
+  held_by: RepositoryHold[];
+  /** Tasks that waited for a repository and started again. */
+  started: TaskId[];
 }
 
 // ---- aai-reposync ---------------------------------------------------------------
@@ -169,6 +196,9 @@ export interface PollState {
 export interface RepoSyncView {
   repository_id: RepositoryId;
   full_name: string;
+  /** The company that works in it; null until the owner chooses. */
+  company_id: string | null;
+  project_id: string | null;
   default_branch: string;
   /** The effective work branch. */
   work_branch: string;
@@ -645,7 +675,11 @@ export interface RepositoriesApi {
   listAccounts(): Promise<GitAccount[]>;
   /** `git_connect_repository` (clones, then connects with default policy and templates). */
   connectRepository(input: ConnectRepositoryInput): Promise<ConnectedRepo>;
+  /** `git_repository_assign` (owner only, audited). */
+  assignRepository(repositoryId: RepositoryId, companyId: string, projectId: string | null): Promise<RepositoryAssignment>;
   // organisation
+  /** The adapter joins `companies_list` with each company's `projects_list`. */
+  listCompanies(): Promise<CompanyRef[]>;
   /** No dedicated command: the adapter maps `org_view` to `{ id, name }`. */
   listEmployees(): Promise<EmployeeRef[]>;
 }

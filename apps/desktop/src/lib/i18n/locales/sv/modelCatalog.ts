@@ -1,6 +1,7 @@
 export default {
   "provider.custom": "Egen adress",
   "provider.mock": "Övningsläge (utan AI)",
+  "provider.paired_device": "En annan dator du har",
   unknownProvider: "Okänd AI-tjänst",
   "capability.streaming": "Strömning",
   "capability.tools": "Verktyg",

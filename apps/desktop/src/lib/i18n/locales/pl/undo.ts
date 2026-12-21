@@ -47,4 +47,8 @@ export default {
   restoreDone: "Przywracanie zakończone",
   restoreFailed: "Nie udało się przywrócić",
   dismiss: "Zamknij",
+  changedTitle: "Pliki właśnie się zmieniły",
+  changedBody: "Niczego nie przywrócono. Sprawdź listę jeszcze raz, zanim coś przywrócisz.",
+  goneTitle: "Tej pracy nie ma już na liście",
+  goneBody: "Lista pokazuje najnowsze prace. Wybierz inną pracę z listy, aby zobaczyć jej pliki.",
 };
