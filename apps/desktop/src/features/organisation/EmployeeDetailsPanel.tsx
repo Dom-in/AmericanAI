@@ -7,6 +7,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/work";
 import { EmployeePauseButton, EmployeePausedMark } from "@/features/pauses/EmployeePause";
 import { t as tt } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 import { lastActiveAt } from "./people";
 
 /** A change to the employee: `what` is toasted on success, `refused` titles the error otherwise. */
@@ -37,7 +38,7 @@ export function EmployeeHero({ view, org, busy, onAct, onEdit, onBringBack }: He
           {!(view.current_run && e.status === "working") && <EmploymentMark status={e.status} />}
           {view.current_run && <AgentStatusMark status={view.current_run.status} />}
           <Badge>{ROLE_LABEL[e.role_kind]}</Badge>
-          <EmployeePausedMark employee={e} names={{ company: view.company_name, departments: new Map((org?.departments ?? []).map((d) => [d.id, d.name] as const)) }} />
+          <EmployeePausedMark employee={e} names={{ company: view.company_name, departments: new Map((org?.departments ?? []).map((d) => [d.id, templateText(d.name)] as const)) }} />
         </div>
       </div>
       <div className="profile-actions">
@@ -86,7 +87,7 @@ export function EmployeeDetailsPanel({ view, org, busy, onAct }: HeadProps) {
             <option value="">{tt("tasks.none")}</option>
             {(org?.departments ?? []).map((d) => (
               <option key={d.id} value={d.id}>
-                {d.name}
+                {templateText(d.name)}
               </option>
             ))}
           </select>

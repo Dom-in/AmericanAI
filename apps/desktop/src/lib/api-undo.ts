@@ -15,6 +15,11 @@ export interface UndoRunInfo {
 }
 /** `AfterState`: serde `tag = "state"`. */
 export type AfterState = { state: "unrecorded" } | { state: "absent" } | { state: "present"; hash: string };
+/** `SeenFile`: a file as the page showed it when the owner decided. */
+export interface SeenFile {
+  path: string;
+  after: AfterState;
+}
 export interface FileRecord {
   run_id: RunId;
   path: string;
@@ -63,8 +68,11 @@ export const undoApi = {
   /** `limit` is clamped to 1..=500 by the backend. */
   recentRuns: (limit: number) => call<UndoRunInfo[]>("undo_recent_runs", { limit }),
   changes: (runId: RunId) => call<RunChanges>("undo_changes", { runId }),
-  /** `force` overwrites files changed after the run. */
-  restoreRun: (runId: RunId, force: boolean) => call<RestoreRecord[]>("undo_restore_run", { runId, force }),
+  /**
+   * `seen`: every file of the run as shown; the backend refuses with `undo.files_changed` when the
+   * run has changed them since. `force` overwrites files changed after the run.
+   */
+  restoreRun: (runId: RunId, seen: SeenFile[], force: boolean) => call<RestoreRecord[]>("undo_restore_run", { runId, seen, force }),
   restoreFile: (runId: RunId, path: string, force: boolean) => call<RestoreRecord>("undo_restore_file", { runId, path, force }),
   setKept: (runId: RunId, kept: boolean) => call<null>("undo_set_kept", { runId, kept }),
 };

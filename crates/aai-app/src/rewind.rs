@@ -121,6 +121,7 @@ pub(crate) fn undo_err(e: UndoError) -> CoreError {
     match e {
         UndoError::NotHuman(_) => CoreError::PermissionDenied(e.to_string()),
         UndoError::NotFound(m) => CoreError::not_found("snapshot", m),
+        UndoError::FilesChanged => CoreError::Conflict(e.to_string()),
         UndoError::PathRefused { .. } | UndoError::TooLarge { .. } => {
             CoreError::Invalid(e.to_string())
         }

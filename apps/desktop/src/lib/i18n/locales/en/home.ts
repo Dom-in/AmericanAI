@@ -50,7 +50,7 @@ export default {
   dismissFailed: "Could not dismiss",
   todayLoadFailed: "Today could not be loaded",
   noCompanyYet: "No company yet.",
-  noCompanyYetRest: "to give AI employees work; what needs you will be listed here.",
+  noCompanyYetRest: " to give AI employees work; what needs you will be listed here.",
   needsYou: "Needs you",
   nothingWaiting: "Nothing is waiting for you",
   inProgress: "In progress",

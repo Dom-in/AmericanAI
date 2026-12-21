@@ -96,7 +96,7 @@ export default {
   "state.failed": "Falhou",
   "state.cancelled": "Cancelado",
   "state.closed": "Encerrado",
-  "state.plan_applied": "Plano aplicado",
+  "state.plan_applied": "Projeto criado",
   "state.plan_rejected": "Plano rejeitado",
   "state.removed": "Removido",
   "open.reviewPlan": "Revisar o plano",

@@ -9,6 +9,7 @@ import { useCompanies, useOrgView } from "@/lib/queries";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { toast } from "@/lib/toast";
 import { useT } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 
 type Kind = AssignScope["kind"];
 
@@ -27,7 +28,7 @@ export function SkillAssignments({ packageId, name, assignments, names }: { pack
   const [enabled, setEnabled] = useState(true);
   const org = useOrgView(kind === "department" || kind === "employee" ? companyId || null : null);
   const allNames = new Map(names);
-  for (const d of org.data?.departments ?? []) allNames.set(d.id, d.name);
+  for (const d of org.data?.departments ?? []) allNames.set(d.id, templateText(d.name));
   for (const e of org.data?.employees ?? []) allNames.set(e.employee.id, e.employee.name);
 
   const changed = (message: string) => {
@@ -85,7 +86,7 @@ export function SkillAssignments({ packageId, name, assignments, names }: { pack
               <option value="">{org.data && org.data.departments.length === 0 ? t("extensions.noDepartments") : t("extensions.chooseDepartment")}</option>
               {(org.data?.departments ?? []).map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name}
+                  {templateText(d.name)}
                 </option>
               ))}
             </select>

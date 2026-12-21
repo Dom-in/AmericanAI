@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { downloadPercent, releaseDate } from "./updates";
+import { downloadPercent, failureReason, releaseDate } from "./updates";
 
 describe("downloadPercent", () => {
   it("is null without a known size", () => {
@@ -31,5 +31,12 @@ describe("releaseDate", () => {
       await setLocale("pl");
       expect(releaseDate("2026-12-18T10:00:00Z")).toBe("18 gru 2026");
     }, 30_000);
+  });
+});
+
+describe("why a step failed", () => {
+  it("says a dropped connection as such, and everything else in the error's own words", () => {
+    expect(failureReason({ stage: "download", message: "Checking for updates failed.", code: "update.check_failed" })).toContain("connection");
+    expect(failureReason({ stage: "install", message: "The installer could not be started.", code: "update.installer_failed" })).toBe("The installer could not be started.");
   });
 });

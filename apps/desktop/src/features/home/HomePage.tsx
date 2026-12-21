@@ -128,8 +128,8 @@ export function HomePage() {
       ) : (
         <>
           <AwayRecap />
-          {b.companies.map((c) => (
-            <SpendWarnings key={c.id} companyId={c.id} showLink />
+          {b.companies.map((c, i) => (
+            <SpendWarnings key={c.id} companyId={c.id} showLink quiet={i > 0} />
           ))}
           <Section title={t("home.needsYou")} count={needs.length + checkIns.length}>
             {checkIns.length > 0 && b.companies.map((c) => <SpendCheckIns key={c.id} companyId={c.id} />)}
