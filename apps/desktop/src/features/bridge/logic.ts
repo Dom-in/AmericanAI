@@ -34,11 +34,14 @@ export const modelKey = (m: { account_id: string; model_id: string }): string =>
 /** Models that are not on this PC are offered only once the owner allowed paid accounts. */
 export const workModels = (models: WorkModel[], paid: boolean): WorkModel[] => models.filter((m) => paid !== m.on_this_computer);
 
+/** The model that is picked, or the first one. */
+export const chosenModel = (d: WorkDraft, choice: WorkModel[]): WorkModel | undefined => choice.find((m) => modelKey(m) === d.model) ?? choice[0];
+
 /** The finished terms, or null while something is missing. */
 export function workRules(d: WorkDraft, choice: WorkModel[], names: Pick<WorkRules, "company_name" | "employee_name" | "employee_title">): WorkRules | null {
-  const model = choice.find((m) => modelKey(m) === d.model) ?? choice[0];
+  const model = chosenModel(d, choice);
   const limit = Number(d.limit);
-  if (!model || d.folder.trim() === "" || (d.paid && !(limit > 0))) return null;
+  if (!model?.tools_checked || d.folder.trim() === "" || (d.paid && !(limit > 0))) return null;
   return { folder: d.folder.trim(), change_files: d.changeFiles, account_id: model.account_id, model_id: model.model_id, paid: d.paid, monthly_limit_usd: d.paid ? limit : null, ...names };
 }
 

@@ -89,6 +89,8 @@ export interface WorkModel {
   model_id: string;
   display_name: string;
   on_this_computer: boolean;
+  /** Known to use tools, which this work needs; false until it was checked. */
+  tools_checked: boolean;
 }
 
 export type RequestState = "asking" | "running" | "done" | "failed" | "refused" | "stopped";

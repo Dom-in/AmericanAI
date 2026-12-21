@@ -5,11 +5,9 @@ use aai_bridge::peers::PeerRole;
 use aai_budget::{Limit, Money, Period, Scope};
 use aai_core::id::AccountId;
 use aai_gateway::ProviderKind;
-use aai_gateway::Support;
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
-use aai_router::Capability;
 use aai_security::{Action, Actor, Resource};
-use aai_staffing::{AvailableModel, ChainStep, ModelCatalogue, TryTarget};
+use aai_staffing::{AvailableModel, ChainStep, ModelCatalogue, Support, TryTarget};
 use aai_workforce::GatewayInferenceBackend;
 use serde_json::json;
 
@@ -73,6 +71,9 @@ pub struct WorkModel {
     pub display_name: String,
     /// Runs here. The others need the permission for paid accounts.
     pub on_this_computer: bool,
+    /// Known to use tools, which this work needs. False: nobody knows yet, and
+    /// the owner has to have it checked first.
+    pub tools_checked: bool,
 }
 
 fn cents(rules: &WorkRules) -> CoreResult<Option<i64>> {
@@ -192,12 +193,13 @@ impl AppCore {
             let provider = accounts.iter().find(|a| a.id == m.account_id);
             if provider.is_none_or(|a| a.provider == ProviderKind::PairedDevice)
                 || !crate::simple_start::looks_like_chat(&m.facts.key.provider, &id)
-                || self.cannot_use_tools(m.account_id, &id).await?
+                || m.facts.tools() == Support::No
             {
                 continue;
             }
             found.push(WorkModel {
                 on_this_computer: own.has(m.account_id, &id).await?,
+                tools_checked: m.facts.tools() == Support::Yes,
                 account_id: m.account_id,
                 account_name: m.account_name.clone(),
                 display_name: m.facts.display_name.clone(),
@@ -212,15 +214,6 @@ impl AppCore {
             ))
         });
         Ok(found)
-    }
-
-    async fn cannot_use_tools(&self, account: AccountId, model: &str) -> CoreResult<bool> {
-        let models = self.gateway.models(Some(account)).await?;
-        let known = models.iter().find(|m| m.info.model_id == model);
-        Ok(
-            known
-                .is_some_and(|m| Capability::Tools.support_in(&m.info.capabilities) == Support::No),
-        )
     }
 
     /// The model the owner picked, if it may be used for this.
@@ -246,17 +239,25 @@ impl AppCore {
             },
         )
         .await?;
-        if self.cannot_use_tools(account, id).await? {
-            return Err(CoreError::Invalid(format!(
-                "{id} cannot use tools, so it cannot work with files; choose another model"
-            )));
-        }
-        self.connected_pool()
+        let model = self
+            .connected_pool()
             .await?
             .available_models()
             .into_iter()
             .find(|m| m.account_id == account && m.facts.key.model_id == id)
-            .ok_or_else(|| CoreError::Invalid(format!("{id} is not ready; choose another model")))
+            .ok_or_else(|| {
+                CoreError::Invalid(format!("{id} is not ready; choose another model"))
+            })?;
+        // Said here, before a company and an employee are made for it.
+        match model.facts.tools() {
+            Support::Yes => Ok(model),
+            Support::No => Err(CoreError::Invalid(format!(
+                "{id} cannot use tools, so it cannot work with files; choose another model"
+            ))),
+            Support::Unknown => Err(CoreError::Invalid(format!(
+                "it is not known whether {id} can use tools; have it checked first or choose another model"
+            ))),
+        }
     }
 
     /// Whether the employee still answers with the model that was chosen and

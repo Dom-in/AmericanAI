@@ -152,6 +152,8 @@ export default {
   "device.unlinked": "the PCs are no longer linked",
   "device.notAllowed": "its owner does not allow tasks",
   "device.changed": "its owner has to set up this work again",
+  "device.noTools": "this AI model cannot work with files; choose another one",
+  "device.toolsUnknown": "nobody knows yet whether this AI model can work with files; have it tested first or choose another one",
   "device.folder": "the chosen folder is missing there",
   "device.lost": "it stopped answering",
   "device.declined": "it did not take the task",

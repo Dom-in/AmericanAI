@@ -152,6 +152,8 @@ export default {
   "device.unlinked": "die PCs sind nicht mehr verbunden",
   "device.notAllowed": "Aufgaben sind dort nicht erlaubt",
   "device.changed": "diese Arbeit muss dort neu eingerichtet werden",
+  "device.noTools": "dieses KI-Modell kann nicht mit Dateien arbeiten; wählen Sie ein anderes",
+  "device.toolsUnknown": "es ist noch nicht bekannt, ob dieses KI-Modell mit Dateien arbeiten kann; lassen Sie es zuerst testen oder wählen Sie ein anderes",
   "device.folder": "der gewählte Ordner fehlt dort",
   "device.lost": "der PC antwortet nicht mehr",
   "device.declined": "der PC hat die Aufgabe nicht angenommen",

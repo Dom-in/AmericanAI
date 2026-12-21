@@ -5,13 +5,13 @@ import { Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Field, Skeleton, Switch } from "@/components/ui";
 import { bridgeApi, type PairedComputer, type WorkModel, type WorkSetup } from "@/lib/api-bridge";
 import { useT } from "@/lib/i18n";
-import { modelKey, workModels, workRules, type WorkDraft } from "./logic";
+import { chosenModel, modelKey, workModels, workRules, type WorkDraft } from "./logic";
 import { BRIDGE_KEY, type BridgeAction } from "./useBridge";
 
 /** The terms on which this PC does tasks for the main one: one folder, one AI model, what it may cost. */
 export function WorkDialog({ c, before, action, onClose }: { c: PairedComputer; before: WorkSetup | null; action: BridgeAction; onClose: () => void }) {
   const t = useT();
-  const models = useQuery({ queryKey: [...BRIDGE_KEY, "models"], queryFn: bridgeApi.workModels, refetchOnWindowFocus: false });
+  const models = useQuery({ queryKey: [...BRIDGE_KEY, "models"], queryFn: bridgeApi.workModels, staleTime: 0, refetchOnWindowFocus: false });
   return (
     <Dialog open={!action.asksPassphrase} onClose={onClose} title={t("bridge.work.take", { name: c.name })}>
       {models.error && <ErrorState compact error={models.error} title={t("bridge.work.noModels")} onRetry={() => void models.refetch()} />}
@@ -32,6 +32,7 @@ export function WorkForm({ c, before, models, action, onClose }: { c: PairedComp
   });
   const set = (part: Partial<WorkDraft>) => setDraft((d) => ({ ...d, ...part }));
   const choice = workModels(models, draft.paid);
+  const model = chosenModel(draft, choice);
   const names = { company_name: t("bridge.work.companyName", { name: c.name }), employee_name: t("bridge.work.employeeName"), employee_title: t("bridge.work.employeeTitle") };
   const rules = workRules(draft, choice, names);
   const pick = () =>
@@ -62,14 +63,14 @@ export function WorkForm({ c, before, models, action, onClose }: { c: PairedComp
         )}
       </Field>
       <Switch checked={draft.changeFiles} label={t("bridge.work.changeFiles")} onChange={(changeFiles) => set({ changeFiles })} />
-      {choice.length === 0 ? (
+      {!model ? (
         <p>
           {t("bridge.work.noOwnModel")} <Link to="/local">{t("bridge.setUpLocal")}</Link>
         </p>
       ) : (
         <Field label={t("bridge.work.model")}>
           {(p) => (
-            <select className="select" value={rules ? modelKey(rules) : modelKey(choice[0]!)} onChange={(e) => set({ model: e.target.value })} {...p}>
+            <select className="select" value={modelKey(model)} onChange={(e) => set({ model: e.target.value })} {...p}>
               {choice.map((m) => (
                 <option key={modelKey(m)} value={modelKey(m)}>
                   {m.display_name} ({m.account_name})
@@ -78,6 +79,11 @@ export function WorkForm({ c, before, models, action, onClose }: { c: PairedComp
             </select>
           )}
         </Field>
+      )}
+      {model && !model.tools_checked && (
+        <p role="status">
+          {t("bridge.work.unchecked")} {model.on_this_computer ? <Link to="/local">{t("bridge.work.checkLocal", { page: t("nav.area.local.label"), run: t("localProbe.run") })}</Link> : t("bridge.work.checkOnline")}
+        </p>
       )}
       {(draft.paid || models.some((m) => !m.on_this_computer)) && <Switch checked={draft.paid} label={t("bridge.work.paid")} onChange={(paid) => set({ paid })} />}
       {draft.paid && (
