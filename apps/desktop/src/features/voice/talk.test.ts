@@ -17,7 +17,7 @@ let hideSign: () => void;
 beforeEach(() => {
   time = 1000;
   words = vi.fn();
-  backend = { start: vi.fn(async () => ({ outcome: "done", value: 7 })), finish: vi.fn(async () => said("Dzień dobry.")), finishMessage: vi.fn(async () => kept(file)), cancel: vi.fn(async () => undefined) };
+  backend = { start: vi.fn(async () => ({ outcome: "done", value: 7 })), finish: vi.fn(async () => said("Dzień dobry.")), finishMessage: vi.fn(async () => kept(file)), cancel: vi.fn(async () => undefined), removeRecording: vi.fn(async () => undefined) };
   talk = new Talk(backend, words, () => time);
   hideSign = talk.showSign();
 });
@@ -124,6 +124,18 @@ describe("cancelling", () => {
     await settle();
     expect(words).not.toHaveBeenCalled();
     expect(talk.get().phase).toBe("idle");
+  });
+
+  it("deletes the sound of a voice message that was already being written down", async () => {
+    talk.record();
+    await settle();
+    talk.record();
+    expect(talk.get().phase).toBe("writing");
+    talk.cancel();
+    expect(backend.cancel).toHaveBeenCalledExactlyOnceWith(7);
+    await settle();
+    expect(backend.removeRecording).toHaveBeenCalledExactlyOnceWith("r");
+    expect(words).not.toHaveBeenCalled();
   });
 
   it("closes a microphone that opens afterwards", async () => {

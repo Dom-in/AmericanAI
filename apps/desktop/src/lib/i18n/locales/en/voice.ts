@@ -97,7 +97,10 @@ export default {
   pause: "Pause",
   position: "Position in the recording",
   playFailed: "The recording could not be played",
-  sentRecording: "Voice message. The AI got this text, not the sound.",
+  sentRecording: "Voice message. The AI got this text, not the sound. The recording stays on this computer until you delete it.",
+  removeRecordingTitle: "Delete the recording?",
+  removeRecordingText: "Only the sound is deleted. The message and its text stay.",
+  recordingNotRemoved: "The recording was not deleted",
   recordingNotSent: "The message was sent, but without its recording",
   "problem.not_kept": "The recording could not be kept. Your words are in the message box.",
 };

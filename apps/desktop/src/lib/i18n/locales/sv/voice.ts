@@ -97,7 +97,10 @@ export default {
   pause: "Pausa",
   position: "Plats i inspelningen",
   playFailed: "Inspelningen kunde inte spelas upp",
-  sentRecording: "Röstmeddelande. AI:n fick den här texten, inte ljudet.",
+  sentRecording: "Röstmeddelande. AI:n fick den här texten, inte ljudet. Inspelningen finns kvar på den här datorn tills du tar bort den.",
+  removeRecordingTitle: "Ta bort inspelningen?",
+  removeRecordingText: "Bara ljudet tas bort. Meddelandet och dess text finns kvar.",
+  recordingNotRemoved: "Inspelningen togs inte bort",
   recordingNotSent: "Meddelandet skickades, men utan inspelningen",
   "problem.not_kept": "Inspelningen kunde inte sparas. Dina ord finns i meddelanderutan.",
 };

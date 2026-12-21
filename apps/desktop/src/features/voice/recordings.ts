@@ -49,6 +49,10 @@ export function useRecording(conversation: string): Attachment | null {
 
 const keyOf = (employeeId: string) => ["voice-messages", employeeId] as const;
 
+/** One was deleted from a message, here or in a conversation with a model. */
+export const recordingsChanged = (client: QueryClient): Promise<unknown> =>
+  Promise.all([client.invalidateQueries({ queryKey: ["voice-messages"] }), client.invalidateQueries({ queryKey: ["attachments", "conversation"] })]);
+
 /** The recordings on the messages to an employee, by message. */
 export function useVoiceMessages(employeeId: string): ReadonlyMap<string, Attachment> {
   const found = useQuery({ queryKey: keyOf(employeeId), queryFn: () => voiceApi.messages(employeeId), enabled: hasBackend() });

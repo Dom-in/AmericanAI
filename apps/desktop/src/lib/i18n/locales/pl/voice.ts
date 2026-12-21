@@ -97,7 +97,10 @@ export default {
   pause: "Wstrzymaj",
   position: "Miejsce w nagraniu",
   playFailed: "Nie udało się odtworzyć nagrania",
-  sentRecording: "Wiadomość głosowa. AI dostała ten tekst, a nie dźwięk.",
+  sentRecording: "Wiadomość głosowa. AI dostała ten tekst, a nie dźwięk. Nagranie zostaje na tym komputerze, dopóki go nie usuniesz.",
+  removeRecordingTitle: "Usunąć nagranie?",
+  removeRecordingText: "Usunięty zostanie tylko dźwięk. Wiadomość i jej tekst zostaną.",
+  recordingNotRemoved: "Nagranie nie zostało usunięte",
   recordingNotSent: "Wiadomość została wysłana, ale bez nagrania",
   "problem.not_kept": "Nie udało się zachować nagrania. Twoje słowa są w polu wiadomości.",
 };

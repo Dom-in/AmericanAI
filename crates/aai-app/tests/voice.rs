@@ -62,15 +62,22 @@ impl Microphone for Room {
     }
 }
 
-struct Hears;
+/// Needs this long to write something down.
+#[derive(Clone, Copy, Default)]
+struct Hears(std::time::Duration);
 impl OpenEars for Hears {
     fn open(&self, _: PathBuf) -> BoxFuture<'_, Result<Box<dyn Ears>, String>> {
-        Box::pin(async { Ok(Box::new(Hears) as Box<dyn Ears>) })
+        let ears = *self;
+        Box::pin(async move { Ok(Box::new(ears) as Box<dyn Ears>) })
     }
 }
 impl Ears for Hears {
     fn transcribe(&mut self, _: Vec<f32>) -> BoxFuture<'_, Result<Option<String>, String>> {
-        Box::pin(async { Ok(Some("Dzień dobry.".into())) })
+        let work = self.0;
+        Box::pin(async move {
+            tokio::time::sleep(work).await;
+            Ok(Some("Dzień dobry.".into()))
+        })
     }
 }
 
@@ -120,7 +127,7 @@ async fn only_the_owner_speaks_and_the_emergency_stop_wins() {
     core.voice = VoiceService::with(Setup {
         folder: folder.clone(),
         microphone: room.clone(),
-        ears: Arc::new(Hears),
+        ears: Arc::new(Hears::default()),
         mouths: Arc::new(reads.clone()),
         loudspeaker: Arc::new(Hall),
         packs: |_| &PACK,
@@ -278,7 +285,7 @@ async fn a_voice_message_stays_here_and_the_model_gets_its_words() {
     core.voice = VoiceService::with(Setup {
         folder,
         microphone: Arc::new(Room::default()),
-        ears: Arc::new(Hears),
+        ears: Arc::new(Hears::default()),
         mouths: Arc::new(Reads::default()),
         loudspeaker: Arc::new(Hall),
         packs: |_| &PACK,
@@ -413,8 +420,63 @@ async fn a_voice_message_stays_here_and_the_model_gets_its_words() {
     assert_eq!(kept.len(), 1);
 
     // It goes with its conversation, row and file.
-    let files = || core.attachments.usage();
-    assert_eq!(files().await.unwrap().0, 2);
+    let stored = dir.path().join("ws/.attachments");
+    let files = || std::fs::read_dir(&stored).map_or(0, Iterator::count);
+    assert_eq!(files(), 2);
     core.delete_conversation(chat).await.unwrap();
-    assert_eq!(files().await.unwrap().0, 1);
+    assert_eq!(files(), 1);
+
+    // The owner deletes only the sound; the message stays.
+    assert!(
+        core.voice_message_remove(&Actor::System, recording.id)
+            .await
+            .is_err()
+    );
+    core.voice_message_remove(&owner, recording.id)
+        .await
+        .unwrap();
+    assert_eq!(files(), 0);
+    assert!(core.voice_messages(&owner, ada).await.unwrap().is_empty());
+    let me = aai_comms::Participant::Owner;
+    let message = core.comms.get_message(sent.id, me).await.unwrap();
+    assert_eq!(message.body, "Dzień dobry.");
+}
+
+#[tokio::test]
+async fn a_voice_message_taken_back_while_it_is_written_down_leaves_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let folder = dir.path().join("voice");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("a"), "").unwrap();
+    core.voice = VoiceService::with(Setup {
+        folder,
+        microphone: Arc::new(Room::default()),
+        ears: Arc::new(Hears(std::time::Duration::from_millis(400))),
+        mouths: Arc::new(Reads::default()),
+        loudspeaker: Arc::new(Hall),
+        packs: |_| &PACK,
+        http: reqwest::Client::new(),
+    });
+    let authority = core.security.take_session_authority().unwrap();
+    authority.bootstrap_owner("Owner", None).await.unwrap();
+    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+
+    let id = core.voice_listen(&owner).await.unwrap().unwrap();
+    let (kept, ()) = tokio::join!(core.voice_message_finish(&owner, id), async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        core.voice.cancel(Some(id));
+    });
+    assert_eq!(kept.unwrap(), Err(VoiceProblem::Stopped));
+    let stored = dir.path().join("ws/.attachments");
+    assert_eq!(std::fs::read_dir(stored).map_or(0, Iterator::count), 0);
+    let rows: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM attachments")
+        .fetch_one(core.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(rows.0, 0);
+    // Afterwards the owner can speak again, and that is kept.
+    assert!(recorded(&core, &owner).await.recording.is_some());
 }

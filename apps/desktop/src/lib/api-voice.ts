@@ -104,6 +104,8 @@ export const voiceApi = {
   finishMessage: (id: ListenId) => call<VoiceAnswer<RecordedVoice>>("voice_message_finish", { id }),
   attachMessage: (messageId: string, recordingId: string) => call<void>("voice_message_attach", { messageId, recordingId }),
   messages: (employeeId: EmployeeId) => call<MessageAttachment[]>("voice_messages", { employeeId }),
+  /** Only the recording; the message stays. */
+  removeRecording: (id: string) => call<void>("voice_message_remove", { id }),
   playMessage: (id: string, fromMs: number) => call<VoiceAnswer<SpeakId>>("voice_message_play", { id, fromMs }),
   /** Without an id: whatever is open. */
   cancel: (id: ListenId | null) => call<void>("voice_listen_cancel", { id }),

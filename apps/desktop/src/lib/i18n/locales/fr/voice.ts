@@ -97,7 +97,10 @@ export default {
   pause: "Mettre en pause",
   position: "Position dans l’enregistrement",
   playFailed: "L’enregistrement n’a pas pu être lu",
-  sentRecording: "Message vocal. L’IA a reçu ce texte, pas le son.",
+  sentRecording: "Message vocal. L’IA a reçu ce texte, pas le son. L’enregistrement reste sur cet ordinateur jusqu’à ce que vous le supprimiez.",
+  removeRecordingTitle: "Supprimer l’enregistrement ?",
+  removeRecordingText: "Seul le son est supprimé. Le message et son texte restent.",
+  recordingNotRemoved: "L’enregistrement n’a pas été supprimé",
   recordingNotSent: "Le message a été envoyé, mais sans son enregistrement",
   "problem.not_kept": "L’enregistrement n’a pas pu être conservé. Vos mots sont dans la zone de message.",
 };

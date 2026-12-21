@@ -529,10 +529,26 @@ async fn a_removed_message_is_never_read_and_the_change_is_audited() {
     let w = world().await;
     let ada = w.hire("Ada").await;
     let [one, _] = writing(&w, ada).await;
+    // One that was spoken: its sound goes at once.
+    let recording = aai_core::id::AttachmentId::new().to_string();
+    sqlx::query(
+        "INSERT INTO attachments (id, target_kind, target_id, name, kind, media_type, size_bytes, added_by, created_at)
+         VALUES (?, 'employee_message', ?, 'voice-message.wav', 'voice', 'audio/wav', 1, 'owner', ?)",
+    )
+    .bind(&recording)
+    .bind(one.id.to_string())
+    .bind(aai_core::now().to_rfc3339())
+    .execute(w.core.db.pool())
+    .await
+    .unwrap();
+    let sound = w.dir.path().join(".attachments").join(&recording);
+    std::fs::create_dir_all(sound.parent().unwrap()).unwrap();
+    std::fs::write(&sound, "x").unwrap();
     w.core
         .team_chat_remove(&w.owner, ada, one.id)
         .await
         .unwrap();
+    assert!(!sound.exists());
     let page = w.page(ada).await;
     assert_eq!(page.queue.len(), 1);
     assert!(page.messages.iter().all(|m| m.id != one.id));

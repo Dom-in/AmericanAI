@@ -185,6 +185,13 @@ pub async fn voice_message_attach(
         .await?)
 }
 
+/// Delete only the recording of a message.
+#[tauri::command]
+pub async fn voice_message_remove(state: State<'_, AppState>, id: AttachmentId) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.voice_message_remove(&actor, id).await?)
+}
+
 /// The recordings in the conversation with an employee.
 #[tauri::command]
 pub async fn voice_messages(

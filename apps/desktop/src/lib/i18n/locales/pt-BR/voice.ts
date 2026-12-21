@@ -97,7 +97,10 @@ export default {
   pause: "Pausar",
   position: "Posição na gravação",
   playFailed: "Não foi possível reproduzir a gravação",
-  sentRecording: "Mensagem de voz. A IA recebeu este texto, não o som.",
+  sentRecording: "Mensagem de voz. A IA recebeu este texto, não o som. A gravação fica neste computador até você excluí-la.",
+  removeRecordingTitle: "Excluir a gravação?",
+  removeRecordingText: "Só o som é excluído. A mensagem e o texto dela ficam.",
+  recordingNotRemoved: "A gravação não foi excluída",
   recordingNotSent: "A mensagem foi enviada, mas sem a gravação",
   "problem.not_kept": "Não foi possível guardar a gravação. Suas palavras estão na caixa de mensagem.",
 };
