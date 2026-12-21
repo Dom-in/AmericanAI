@@ -140,6 +140,10 @@ const RULES: Rule[] = [
   [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
   // aai-router error.rs: a request outside a run (a plan, the assistant) cut off by the stop
   [/^(?:permission denied: )?everything was stopped, so the request to the model was ended$/, () => ({ key: "stop.requestEnded", detail: false })],
+  // aai-gateway error.rs ProviderError::Server
+  [/^provider overloaded or server error \(\d+\): /, () => ({ key: "provider.fault", detail: true })],
+  // aai-app safety/pauses.rs and aai-workforce pause.rs: work held by a pause
+  [/^(?:Work on ".*" is held: |Held by an owner pause: )?(employee|department|company) paused by the owner: (.+)$/is, (m) => ({ key: `pause.${(m[1] ?? "").toLowerCase()}`, params: { reason: m[2] ?? "" }, detail: false })],
   // aai-app dev_workspaces.rs, aai-git worktree.rs: a task's work folder
   [/^an employee is working on this task; stop the work first$/, () => ({ key: "folder.working", detail: false })],
   [/^something is running in this folder; stop it first$/, () => ({ key: "folder.running", detail: false })],

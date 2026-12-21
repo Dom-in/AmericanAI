@@ -13,6 +13,9 @@ import { Spot } from "@/components/Spot";
 import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useEmergencyStop, useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
+import { PausedAssignee } from "@/features/pauses/PausedAssignee";
+import { usePausedEmployees } from "@/features/pauses/usePauses";
+import { employeePause } from "@/lib/pauses";
 import { LeftAssignee } from "./LeftAssignee";
 import { TaskDialog } from "./TaskDialog";
 import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
@@ -101,6 +104,9 @@ function TaskBody({ view }: { view: TaskView }) {
   const people = (org.data?.employees ?? []).map((r) => r.employee).filter((e) => e.status !== "retired" || e.id === task.assignee);
   // Its employee is retired or suspended: the backend does not start it.
   const left = !view.executing && view.assignee && view.left_assignee ? { code: view.left_assignee, who: view.assignee } : null;
+  // Its employee is paused: starting is refused until the owner lifts the pause.
+  const paused = usePausedEmployees(open && view.assignee ? task.company : null);
+  const hold = open && !view.executing && !left && view.assignee ? employeePause(paused.data, view.assignee.id) : null;
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -270,7 +276,8 @@ function TaskBody({ view }: { view: TaskView }) {
             ) : (
               open &&
               task.assignee &&
-              !left && (
+              !left &&
+              !hold && (
                 <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
                   {view.runs.length > 0 ? tt("tasks.continueWork") : tt("tasks.startWork")}
                 </Button>
@@ -286,6 +293,14 @@ function TaskBody({ view }: { view: TaskView }) {
           <LeftAssignee code={left.code} name={left.who.name} id={left.who.id} canGive={pendingApprovals.length === 0}>
             <GiveTask people={people.filter((e) => e.status !== "retired" && e.status !== "suspended")} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />
           </LeftAssignee>
+        )}
+        {hold && view.assignee && (
+          <PausedAssignee
+            companyId={task.company}
+            employee={view.assignee}
+            hold={hold}
+            names={{ company: view.company_name, departments: new Map((org.data?.departments ?? []).map((d) => [d.id, d.name] as const)) }}
+          />
         )}
         {!done && facts}
       </section>
