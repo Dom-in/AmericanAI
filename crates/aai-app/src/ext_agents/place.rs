@@ -99,7 +99,7 @@ impl WorkPlace {
         if self.publishes() {
             ""
         } else {
-            "\n\nThis task has no repository. Work in the current folder and save every result \
+            "This task has no repository. Work in the current folder and save every result \
              there as a file, so the owner can open it. There is nothing to push and no pull \
              request to open."
         }
