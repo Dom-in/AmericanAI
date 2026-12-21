@@ -147,7 +147,7 @@ impl ExternalWork for ExtWork {
         }
         let repo = match core.task_repo(task).await? {
             Ok(r) => r,
-            Err(reason) => return Ok(ExternalOutcome::Denied { reason }),
+            Err(outcome) => return Ok(outcome),
         };
         let Some(root) = repo.local_path.clone() else {
             return Ok(ExternalOutcome::Denied {
