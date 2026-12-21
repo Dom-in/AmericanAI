@@ -171,6 +171,7 @@ export default {
   "perm.none": "No permission given so far covers this exact action.",
   "perm.asker": "The employee who passed this work on has no permission for this action.",
   "perm.always": "Actions like this need your approval every time.",
+  "perm.listChanged": "Nothing was changed. What takes effect together with this has changed since the list was loaded. Look at the list again, then try once more.",
   "perm.files": "The employee may not change files yet.",
   "start.appTooOld": "{app} on this computer is too old to keep its changes inside the work folder. Please update it.",
   "jobRules.again": "The approval rule of this employee's job applies again.",

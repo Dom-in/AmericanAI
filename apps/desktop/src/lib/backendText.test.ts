@@ -353,3 +353,11 @@ describe("why a plan could not be drafted", () => {
     expect(none("1 model excluded: something new")).toMatchObject({ text: t("backend.router.noFit"), key: "router.noFit" });
   });
 });
+
+describe("a list of permissions that has changed", () => {
+  it("is said in the app's language, as the backend writes it", () => {
+    const said = backendText("conflict: what comes into effect with this has changed; look at the list again");
+    expect(said).toEqual({ text: t("backend.perm.listChanged"), detail: null, key: "perm.listChanged" });
+    expect(said.text).toContain("Nothing was changed");
+  });
+});

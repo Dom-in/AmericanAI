@@ -171,6 +171,7 @@ export default {
   "perm.none": "Żadna dotychczasowa zgoda nie obejmuje dokładnie tego działania.",
   "perm.asker": "Pracownik, który przekazał tę pracę, nie ma zgody na to działanie.",
   "perm.always": "Takie działania zawsze wymagają Twojej zgody.",
+  "perm.listChanged": "Nic nie zmieniono. Od wczytania listy zmieniło się to, co zacznie działać razem z tym. Przejrzyj listę jeszcze raz i spróbuj ponownie.",
   "perm.files": "Pracownik nie ma jeszcze zgody na zmienianie plików.",
   "start.appTooOld": "{app} na tym komputerze jest za stary, żeby utrzymać zmiany w folderze pracy. Zaktualizuj ten program.",
   "jobRules.again": "Znów obowiązuje zasada zatwierdzania ze stanowiska tego pracownika.",

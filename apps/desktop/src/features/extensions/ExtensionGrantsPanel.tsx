@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Badge, EmptyState, ErrorState, Panel, Skeleton, Switch } from "@/components/ui";
-import { extensionsApi, type ExtensionGrant } from "@/lib/api-extensions";
+import type { ExtensionGrant } from "@/lib/api-extensions";
 import { useWithoutEffect } from "@/features/permissions/WithoutEffect";
-import { queryKeys } from "@/lib/events";
-import { GRANTS_KEY } from "@/lib/grants";
 import { useExtensionGrants } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { failText } from "@/components/LoadProblem";
 import { rich } from "@/components/RichText";
 import { useT } from "@/lib/i18n";
+import { grantSwitch } from "./grantSwitch";
 
 /**
  * The agent apps on this PC, MCP servers and skills the company allows, or (with an employee) the
@@ -22,14 +22,11 @@ export function ExtensionGrantsPanel({ companyId, employeeId, name }: { companyI
   const labelOf = (g: ExtensionGrant) => (g.kind === "agent_apps" ? t("extensions.agentApps") : g.label);
   const along = useWithoutEffect(employeeId, name);
   const set = useMutation({
-    mutationFn: ({ g, on }: { g: ExtensionGrant; on: boolean }) => extensionsApi.setGrant(companyId, employeeId ?? null, g.tool, on, along.named),
+    ...grantSwitch(client, companyId, employeeId ?? null, along.named),
     onSuccess: (_r, { g, on }) => {
-      void client.invalidateQueries({ queryKey: queryKeys.extensions });
-      void client.invalidateQueries({ queryKey: queryKeys.org });
-      void client.invalidateQueries({ queryKey: GRANTS_KEY });
       toast("success", on ? t("extensions.grantedToast", { label: labelOf(g), name }) : t("extensions.withdrawnToast", { label: labelOf(g), name }), !on && g.kind === "agent_apps" ? t("extensions.withdrawnApps") : undefined);
     },
-    onError: (err) => toast("error", t("extensions.grantFailed"), err.message),
+    onError: (err) => toast("error", t("extensions.grantFailed"), failText(err)),
   });
   const mcpLink = (
     <Link to="/mcp" className="link-btn">

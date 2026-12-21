@@ -171,6 +171,7 @@ export default {
   "perm.none": "Keine bisher erteilte Erlaubnis deckt genau diese Aktion ab.",
   "perm.asker": "Der Mitarbeiter, der diese Arbeit weitergegeben hat, hat keine Erlaubnis für diese Aktion.",
   "perm.always": "Solche Aktionen brauchen jedes Mal Ihre Genehmigung.",
+  "perm.listChanged": "Es wurde nichts geändert. Was zusammen damit wirksam wird, hat sich geändert, seit die Liste geladen wurde. Sieh dir die Liste noch einmal an und versuche es erneut.",
   "perm.files": "Der Mitarbeiter darf noch keine Dateien ändern.",
   "start.appTooOld": "{app} auf diesem Computer ist zu alt, um Änderungen im Arbeitsordner zu halten. Bitte aktualisieren Sie das Programm.",
   "jobRules.again": "Die Genehmigungsregel aus der Stelle dieses Mitarbeiters gilt wieder.",
