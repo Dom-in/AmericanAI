@@ -69,6 +69,10 @@ pub struct Payload {
     pub automations: Vec<AutomationDef>,
     #[serde(default)]
     pub mcp_servers: Vec<McpServerDef>,
+    /// Left out when empty, so that a file without documents is the same as
+    /// one written before this field existed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<DocumentDef>,
     #[serde(default)]
     pub placeholders: Vec<Placeholder>,
 }
@@ -259,6 +263,33 @@ pub enum McpTransportDef {
         #[serde(default)]
         bearer_token: Option<String>,
     },
+}
+
+/// A Knowledge Base document, most recently saved first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentDef {
+    pub key: String,
+    pub title: String,
+    pub body: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
+    pub readers: ReadersDef,
+}
+
+/// Which employees may read a document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    content = "keys",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
+pub enum ReadersDef {
+    Company,
+    Department(String),
+    /// Empty: nobody, until the owner chooses readers.
+    Employees(Vec<String>),
 }
 
 /// Literal text, or the key of a placeholder the importer fills.

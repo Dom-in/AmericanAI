@@ -9,17 +9,19 @@ Status: built and tested; **not wired** into the desktop application.
 
 | Exported | Never exported |
 |---|---|
-| Company name, description, mission, budget, policy | Memory, lessons, transcripts |
+| Company name, description, mission, budget, policy | What employees remember, lessons, transcripts |
 | Departments (names, nesting, head) | Task history, reviews, audit records |
 | Employee definitions: name, title, role, instructions, personality, proficiencies, responsibilities, tool permissions, decision authority, model ids as **hints** | Account ids, API keys, subscriptions |
 | Skill assignments (package id, skill, scope, version, content hash) | Skill package files (installed separately through review) |
 | Automations (definitions, scrubbed) | Secret values and secret references |
+| Knowledge Base documents with their readers, as written | |
 | MCP servers: command or URL and argument shape | Header, environment and bearer values; working folders |
 | | Bridge devices, employee status and timestamps, retired employees |
 | | Anything of other companies |
 
 The exporter reads only through `OrgService`, `SkillService`,
-`AutomationService` and `McpManager`. It never opens the memory, task, audit,
+`AutomationService`, `McpManager` and `KnowledgeBase` (documents only). It never
+opens the tables of what employees remember, nor the task, audit,
 account or Bridge tables, so the "never" column is guaranteed by what is read,
 and checked again by scrubbing what is written.
 
@@ -43,6 +45,19 @@ Scrubbing (`src/scrub.rs`, detectors from `aai_security::find_secrets`):
   segment of a URL (`https://host/mcp/<token>/sse` becomes a placeholder).
   False positives only cost the importer a value to fill in.
 * Preferred model entries that contain a UUID (an account) are dropped.
+
+Knowledge Base documents (`src/export/documents.rs`) are the content itself, so
+they travel as written, local paths included; only credentials are taken out.
+`export_company` holds the documents for the whole company,
+`export_company_shown` those the exporting person may open. What is left out
+(not shown to them, too large together, not importable) is in
+`ExportOutcome::documents` and the notes. Readers are never widened: a reader
+who is retired is dropped, and a document with nobody left stays closed.
+
+On import every document passes the same policy as one added by hand
+(`KnowledgeBase::judge_import`, then `import`): one with a credential, without
+text or too long is listed as skipped with the reason, and the owner can leave
+out any other.
 
 Each placeholder has a kind (`local_path`, `secret_reference`,
 `sensitive_value`, `value`, `url`, `external_id`), a description that never
@@ -187,6 +202,8 @@ that holds one connection while asking for another would hang there.
   secret reference, local path, source id, webhook token, unformatted
   positional secret, URL-path token and other-company item, and walked for forbidden or guarded field names and any
   medium/high-confidence secret finding.
+* `tests/documents.rs`: documents arrive searchable with the same readers;
+  hidden, oversized, unsafe and excluded ones do not, and it is said.
 * `tests/malformed.rs`: invalid JSON, wrong format, unknown schema
   versions, unknown fields, size/count/length/control-character limits,
   broken references, cycles, unresolved and malformed placeholders,

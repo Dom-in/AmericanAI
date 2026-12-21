@@ -212,6 +212,7 @@ dependencies = [
  "aai-automation",
  "aai-core",
  "aai-mcp",
+ "aai-memory",
  "aai-org",
  "aai-security",
  "aai-skills",

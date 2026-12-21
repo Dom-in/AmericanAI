@@ -6,7 +6,8 @@ use crate::error::{BundleError, BundleResult};
 use crate::integrity::verify;
 use crate::limits::Limits;
 use crate::model::{
-    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, COMPANY_KEY, OriginDef, Payload, ScopeDef,
+    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, COMPANY_KEY, OriginDef, Payload, ReadersDef,
+    ScopeDef,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -174,6 +175,7 @@ impl Checker<'_> {
         self.count("automations", p.automations.len(), l.max_automations);
         self.count("MCP servers", p.mcp_servers.len(), l.max_mcp_servers);
         self.count("placeholders", p.placeholders.len(), l.max_placeholders);
+        self.count("documents", p.documents.len(), l.max_documents);
         if !self.problems.is_empty() {
             return;
         }
@@ -192,7 +194,8 @@ impl Checker<'_> {
         let keyed = (p.departments.iter().map(|d| ("department", d.key.as_str())))
             .chain(p.employees.iter().map(|e| ("employee", e.key.as_str())))
             .chain(p.automations.iter().map(|a| ("automation", a.key.as_str())))
-            .chain(p.mcp_servers.iter().map(|m| ("MCP server", m.key.as_str())));
+            .chain(p.mcp_servers.iter().map(|m| ("MCP server", m.key.as_str())))
+            .chain(p.documents.iter().map(|d| ("document", d.key.as_str())));
         for (what, k) in keyed {
             self.key(what, k);
             if !all_keys.insert(k) {
@@ -283,6 +286,21 @@ impl Checker<'_> {
         }
         for m in &p.mcp_servers {
             self.mcp(m, &fills, &emps);
+        }
+        // Length and content of the text are judged one by one in the
+        // preview, so that one document cannot stop the whole import.
+        for d in &p.documents {
+            let w = format!("document {}", d.key);
+            match &d.readers {
+                ReadersDef::Company => {}
+                ReadersDef::Department(k) => self.known(&w, k, &depts),
+                ReadersDef::Employees(keys) => {
+                    self.count(&format!("readers of {w}"), keys.len(), l.max_employees);
+                    for k in keys {
+                        self.known(&w, k, &emps);
+                    }
+                }
+            }
         }
         self.acyclic(
             "department",
