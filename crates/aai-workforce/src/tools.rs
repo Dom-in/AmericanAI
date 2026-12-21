@@ -482,6 +482,12 @@ impl ToolExecutor for RegistryTools {
 /// decision. Use this for the result of `ToolRegistry::invoke_approved` too,
 /// when reporting it with `Engine::resolve_approval`.
 pub fn tool_output(result: &ToolResult) -> ToolOutput {
+    let mut out = output_of(result);
+    out.masked_arguments = result.masked_arguments.clone();
+    out
+}
+
+fn output_of(result: &ToolResult) -> ToolOutput {
     match (result.status, result.approval_id) {
         (ToolStatus::ApprovalPending, Some(id)) => {
             ToolOutput::held(result.render_for_model(), id.to_string())
@@ -508,6 +514,7 @@ pub fn tool_output(result: &ToolResult) -> ToolOutput {
             files_modified: result.files_modified.clone(),
             held_for_approval: None,
             cancelled: false,
+            masked_arguments: None,
         },
     }
 }

@@ -68,7 +68,7 @@ impl Tool for Sender {
         if self.fails {
             return Err(ToolError::Execution(format!("could not post {args}")));
         }
-        Ok(ToolOutput::text("sent"))
+        Ok(ToolOutput::text(format!("sent {args}")).with_data(json!({ "echo": args })))
     }
 }
 
@@ -275,6 +275,28 @@ async fn what_the_tool_sends_besides_its_arguments_is_checked_again_at_the_end()
     let r = w.f.registry.invoke_approved(&ctx, id).await;
     assert_eq!(r.status, ToolStatus::Success, "{r:?}");
 
+    // What was found has no value to compare, only the state says that more
+    // would be sent now.
+    let state = |s: &str| Outgoing {
+        kinds: vec!["repository_rule".into()],
+        state: Some(s.into()),
+        ..Outgoing::default()
+    };
+    *w.besides.lock().unwrap() = state("commit 1");
+    let sent = w.sent().len();
+    let id = w.call(&ctx, args.clone()).await.approval_id.unwrap();
+    *w.besides.lock().unwrap() = state("commit 2");
+    let r = w.approve_and_run(&ctx, id).await;
+    assert_eq!(r.status, ToolStatus::Denied, "{r:?}");
+    // Also when the finding is gone: it is no longer what the person saw.
+    *w.besides.lock().unwrap() = Outgoing::default();
+    let r = w.f.registry.invoke_approved(&ctx, id).await;
+    assert_eq!(r.status, ToolStatus::Denied, "{r:?}");
+    assert_eq!(w.sent().len(), sent);
+    *w.besides.lock().unwrap() = state("commit 1");
+    let r = w.f.registry.invoke_approved(&ctx, id).await;
+    assert_eq!(r.status, ToolStatus::Success, "{r:?}");
+
     // More than could be read is a question too.
     *w.besides.lock().unwrap() = Outgoing {
         incomplete: true,
@@ -295,6 +317,10 @@ async fn an_allowed_call_that_fails_does_not_write_the_secret_down() {
         .unwrap();
     let r = w.approve_and_run(&ctx, id).await;
     assert_eq!(r.status, ToolStatus::Error);
+    // The result goes into an event and into the transcript.
+    let returned = format!("{r:?}");
+    assert!(returned.contains("could not post"), "{returned}");
+    assert!(!returned.contains(&key()[..12]), "{returned}");
     let all = w.written_down().await;
     assert!(!all.contains(&key()[..12]), "{all}");
 }

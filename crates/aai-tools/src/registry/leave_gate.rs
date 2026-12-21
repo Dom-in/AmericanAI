@@ -13,7 +13,7 @@ use crate::audit::AuditDecision;
 use crate::context::ToolContext;
 use crate::error::ToolError;
 use crate::outgoing::{
-    CHECK_INCOMPLETE, Found, Outgoing, OutgoingHold, SECRET_KINDS, check, restore,
+    CHECK_INCOMPLETE, Found, Outgoing, OutgoingHold, SECRET_KINDS, Seen, check, restore,
 };
 use crate::output::ToolResult;
 use aai_core::{Event, EventKind, RiskLevel};
@@ -59,6 +59,19 @@ impl ToolRegistry {
     /// Hold a call that would send a secret, or refuse it when nobody can
     /// answer.
     pub(super) async fn hold_secret(
+        &self,
+        attempt: Attempt<'_>,
+        vetted: Vetted,
+        found: Found,
+        args: Value,
+    ) -> ToolResult {
+        let masked = found.masked.clone();
+        let mut result = self.hold_or_refuse(attempt, vetted, found, args).await;
+        result.masked_arguments = Some(masked);
+        result
+    }
+
+    async fn hold_or_refuse(
         &self,
         mut attempt: Attempt<'_>,
         mut vetted: Vetted,
@@ -135,7 +148,7 @@ impl ToolRegistry {
     pub(super) async fn unseal(
         &self,
         request: &ApprovalRequest,
-    ) -> Result<(Value, Option<String>), ToolError> {
+    ) -> Result<(Value, Option<Seen>), ToolError> {
         if request.outgoing.is_none() {
             return Ok((request.arguments.clone(), None));
         }
@@ -164,12 +177,20 @@ impl ToolRegistry {
         ctx: &ToolContext,
         vetted: &Vetted,
         args: &Value,
-        seen: Option<&str>,
+        seen: Option<&Seen>,
     ) -> Result<Option<Found>, ToolError> {
         match (self.check_outgoing(ctx, vetted, args).await?, seen) {
-            (None, _) => Ok(None),
+            (None, None) => Ok(None),
+            (None, Some(_)) => Err(ToolError::PolicyDenied(
+                "what this would send has changed since it was held, so nothing was sent".into(),
+            )),
             (Some(f), Some(seen)) if f.same_as(seen) => Ok(Some(f)),
-            (Some(f), _) => Err(ToolError::PolicyDenied(format!(
+            // Also when only something harmless was added: nobody saw it.
+            (Some(f), Some(_)) => Err(ToolError::PolicyDenied(format!(
+                "{}. What it would send has changed since it was approved, so nothing was sent",
+                f.hold.sentence()
+            ))),
+            (Some(f), None) => Err(ToolError::PolicyDenied(format!(
                 "{}. That was not part of what was approved, so nothing was sent",
                 f.hold.sentence()
             ))),
@@ -193,7 +214,7 @@ pub(super) fn advice(hold: &OutgoingHold) -> &'static str {
     if hold.kinds.iter().all(|k| k == CHECK_INCOMPLETE) {
         return " It was held because not everything it sends could be checked for secrets.";
     }
-    " It was held because it contains what looks like a secret. Only the owner can let it out; do \
+    " It was held because it contains what looks like a secret. Only the owner or an admin can let it out; do \
      not send it another way, in pieces or encoded. Tools that need a credential take it from the \
      app's secure store by themselves."
 }

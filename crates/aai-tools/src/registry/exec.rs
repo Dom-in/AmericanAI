@@ -320,6 +320,11 @@ impl ToolRegistry {
 
         let result = match outcome {
             Ok(mut output) => {
+                if let Some(secrets) = &attempt.secrets {
+                    // An answer often repeats the question.
+                    output.content = secrets.cut_from(&output.content);
+                    secrets.cut_from_value(&mut output.data);
+                }
                 let cut =
                     truncate_with_marker(&mut output.content, descriptor.limits.max_output_bytes);
                 let data = cap_data(output.data, descriptor.limits.max_output_bytes);
@@ -342,10 +347,12 @@ impl ToolRegistry {
                     ToolError::Cancelled => AuditOutcome::Cancelled,
                     _ => AuditOutcome::Error,
                 };
-                let failure = ToolFailure::from(&error);
+                let mut failure = ToolFailure::from(&error);
+                // Neither the audit trail nor an event may repeat what the
+                // call sent.
+                failure.message = attempt.hide(&failure.message);
                 record.error_code = Some(failure.code.clone());
-                // The audit trail must not repeat what the call sent.
-                record.error = Some(attempt.hide(&failure.message));
+                record.error = Some(failure.message.clone());
                 attempt.result(ToolStatus::Error, String::new(), Some(failure))
             }
         };

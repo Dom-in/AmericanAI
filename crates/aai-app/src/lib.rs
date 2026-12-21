@@ -196,6 +196,8 @@ pub struct AppCore {
     /// Messages between the owner and employees (the same service the
     /// employees' `message.*` tools post through; see `team_chat`).
     pub comms: CommsService,
+    /// The credentials stored in the app, and the hidden parts of held calls.
+    vault: Arc<secret_vault::SecretVault>,
     /// Whose messages are being taken up right now (see `team_chat`).
     pub(crate) chat: team_chat::ChatState,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
@@ -446,7 +448,7 @@ impl AppCore {
         .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
         let mut registry = ToolRegistry::new(db.pool().clone())
             .with_events(bus.clone())
-            .with_vault(vault)
+            .with_vault(vault.clone())
             .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(
                 undo.clone(),
                 aai_runtime::RunStore::new(&db),
@@ -464,7 +466,8 @@ impl AppCore {
         let git_tokens: Arc<dyn aai_git::TokenStore> =
             Arc::new(adapters::SecretTokenStore(secrets.clone()));
         let git_providers = Arc::new(DefaultProviderFactory::new(git_tokens.clone())?);
-        let git_service = GitService::new(&db, git_tokens.clone(), git_providers, git_cli.clone());
+        let git_service = GitService::new(&db, git_tokens.clone(), git_providers, git_cli.clone())
+            .with_stored_credentials(vault.clone());
         // Kept on AppCore for repository sync, CI watching and connecting
         // repositories (GitService is Clone and shares its state).
         let git = git_service.clone();
@@ -843,6 +846,7 @@ impl AppCore {
         });
 
         let core = Self {
+            vault,
             db,
             bus,
             gateway,

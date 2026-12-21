@@ -229,7 +229,7 @@ impl GitShared {
         args: &Value,
     ) -> Result<(RunInfo, ConnectedRepo, ManagedWorktree, String), ToolError> {
         let run = self.org.run(ctx).await?;
-        let mut repo = self.repo(&run, args).await?;
+        let repo = self.repo(&run, args).await?;
         let w = self.require_worktree(&run, &repo).await?;
         let branch = self
             .repo_at(&w)
@@ -241,12 +241,28 @@ impl GitShared {
                     "your worktree is on a detached HEAD; switch to a branch first".into(),
                 )
             })?;
-        if ctx.secrets_allowed() {
-            // A person saw what the check found and allowed this one call;
-            // the repository's rule would refuse the same thing again.
-            repo.policy.secret_detection.enabled = false;
-        }
         Ok((run, repo, w, branch))
+    }
+
+    /// What a pull request publishes: the commits it is about and its text.
+    async fn pull_request_state(
+        &self,
+        (run, repo, w, head): &(RunInfo, ConnectedRepo, ManagedWorktree, String),
+        args: &Value,
+    ) -> Result<(String, Vec<String>), ToolError> {
+        // The task's title is published too.
+        let vars = Self::vars(run, str_arg(args, "summary")?.trim());
+        let texts = vec![
+            repo.templates.pr_title(&vars).map_err(git_error)?,
+            repo.templates.pr_body(&vars).map_err(git_error)?,
+        ];
+        let range = self
+            .git
+            .service
+            .pull_request_range(repo, &w.path, head, opt_str(args, "base"))
+            .await
+            .map_err(git_error)?;
+        Ok((json!([range, texts]).to_string(), texts))
     }
 
     /// What the repository's own rules say, for the check on outgoing secrets.
@@ -929,6 +945,7 @@ impl Tool for GitPush {
             .await
             .map_err(git_error)?;
         Ok(Outgoing {
+            state: Some(sent.commit),
             destination: Some(repo.full_name()),
             texts: vec![sent.checked],
             exempt: vec![sent.exempt],
@@ -938,14 +955,18 @@ impl Tool for GitPush {
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
-        let (_, repo, w, branch) = self.s.head(ctx, &args).await?;
-        let report = self
-            .s
-            .git
-            .service
-            .push(&repo, &w.path, &branch, false)
-            .await
-            .map_err(git_error)?;
+        let (_, mut repo, w, branch) = self.s.head(ctx, &args).await?;
+        let service = &self.s.git.service;
+        let report = match ctx.allowed_state() {
+            None => service.push(&repo, &w.path, &branch, false).await,
+            Some(commit) => {
+                // A person saw what was found up to this commit and allowed
+                // it; the repository's rule would refuse the same again.
+                repo.policy.secret_detection.enabled = false;
+                service.push_commit(&repo, &w.path, &branch, commit).await
+            }
+        }
+        .map_err(git_error)?;
         let mut text = format!("Pushed branch {branch} to origin of {}.", repo.full_name());
         if !report.violations.is_empty() {
             text.push('\n');
@@ -1014,14 +1035,11 @@ impl Tool for GitOpenPullRequest {
     }
 
     async fn outgoing(&self, ctx: &ToolContext, args: &Value) -> Result<Outgoing, ToolError> {
-        let (run, repo, w, head) = self.s.head(ctx, args).await?;
-        // The task's title is published too.
-        let vars = GitShared::vars(&run, str_arg(args, "summary")?.trim());
-        let texts = vec![
-            repo.templates.pr_title(&vars).map_err(git_error)?,
-            repo.templates.pr_body(&vars).map_err(git_error)?,
-        ];
+        let at = self.s.head(ctx, args).await?;
+        let (state, texts) = self.s.pull_request_state(&at, args).await?;
+        let (_, repo, w, head) = at;
         Ok(Outgoing {
+            state: Some(state),
             destination: Some(repo.full_name()),
             texts,
             kinds: self
@@ -1033,7 +1051,21 @@ impl Tool for GitOpenPullRequest {
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
-        let (run, repo, w, head) = self.s.head(ctx, &args).await?;
+        let at = self.s.head(ctx, &args).await?;
+        let allowed = match ctx.allowed_state() {
+            None => false,
+            Some(seen) if self.s.pull_request_state(&at, &args).await?.0 == seen => true,
+            Some(_) => {
+                return Err(ToolError::Execution(
+                    "the branch or the task has changed since this was allowed; nothing was opened"
+                        .into(),
+                ));
+            }
+        };
+        let (run, mut repo, w, head) = at;
+        if allowed {
+            repo.policy.secret_detection.enabled = false;
+        }
         let request = PullRequestRequest {
             workdir: w.path.clone(),
             head: head.clone(),

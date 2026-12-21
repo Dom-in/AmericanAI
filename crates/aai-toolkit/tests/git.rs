@@ -540,6 +540,55 @@ async fn a_push_with_a_secret_is_held_and_sent_once() {
     assert!(g.on_origin(&branch).await);
 }
 
+/// Only the repository's own rule finds this one: no known format.
+fn odd_secret(seed: &str) -> String {
+    format!("password = \"{seed}kT9vQ2mZx7Lp4W\"\n")
+}
+
+#[tokio::test]
+async fn what_is_committed_while_a_push_waits_is_not_sent_with_it() {
+    let g = git_fx().await;
+    let branch = g.start().await;
+    let ctx = g.fx.alice(ALL_GIT);
+    for (second, text) in [("b.txt", odd_secret("bB")), ("c.txt", "harmless\n".into())] {
+        g.commit_file("a.txt", &odd_secret(second), "Add a").await;
+        let id = g.held(&g.fx.call(&ctx, "git.push", json!({})).await);
+        g.commit_file(second, &text, "Add more").await;
+        let r = g.send_once(&ctx, id).await;
+        assert_eq!(r.status, ToolStatus::Denied, "{r:?}");
+        assert!(!g.on_origin(&branch).await);
+        // The next push is a question again.
+        let r = g.fx.call(&ctx, "git.push", json!({})).await;
+        assert_ne!(g.held(&r), id);
+    }
+
+    // What the person now sees may go, up to that commit.
+    let r = g.fx.call(&ctx, "git.push", json!({})).await;
+    ok(&g.send_once(&ctx, g.held(&r)).await);
+    assert!(g.on_origin(&branch).await);
+    let git = g.cli.open(&g.alice_worktree().await).await.unwrap();
+    assert_eq!(
+        git.rev_parse(&format!("origin/{branch}")).await.unwrap(),
+        git.head_commit().await.unwrap()
+    );
+}
+
+#[tokio::test]
+async fn a_held_pull_request_is_bound_to_its_commits() {
+    let g = git_fx().await;
+    g.start().await;
+    let ctx = g.fx.alice(ALL_GIT);
+    g.commit_file("a.txt", "a\n", "Add a").await;
+    ok(&g.fx.call(&ctx, "git.push", json!({})).await);
+    let args = json!({"summary": format!("Adds a. Test it with {}", fake_key())});
+    let id = g.held(&g.fx.call(&ctx, "git.open_pull_request", args.clone()).await);
+    g.commit_file("b.txt", &odd_secret("bB"), "Add b").await;
+    let r = g.send_once(&ctx, id).await;
+    assert_eq!(r.status, ToolStatus::Denied, "{r:?}");
+    let id = g.held(&g.fx.call(&ctx, "git.open_pull_request", args).await);
+    ok(&g.send_once(&ctx, id).await);
+}
+
 #[tokio::test]
 async fn a_secret_that_a_later_commit_removes_is_still_found() {
     let g = git_fx().await;

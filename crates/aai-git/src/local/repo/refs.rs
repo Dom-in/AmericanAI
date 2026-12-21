@@ -34,6 +34,29 @@ impl Repo {
             .collect())
     }
 
+    /// Push exactly `commit` to `branch` on `origin` and track it. Never
+    /// forced.
+    pub(crate) async fn push_commit(
+        &self,
+        commit: &str,
+        branch: &str,
+        auth: Option<&GitAuth>,
+    ) -> GitResult<()> {
+        self.push_refspec("origin", commit, branch, auth).await?;
+        // `--set-upstream` works for a branch only. The push is done; without
+        // tracking, only the "ahead of origin" display is missing.
+        let track = self.cmd([
+            "branch",
+            "--quiet",
+            &format!("--set-upstream-to=origin/{branch}"),
+            branch,
+        ]);
+        if let Err(e) = self.cli.run(track).await {
+            tracing::warn!(branch, error = %e, "the pushed branch could not be set to track origin");
+        }
+        Ok(())
+    }
+
     /// Push revision `src` to `refs/heads/<dst>` on `remote` without
     /// checking anything out (e.g. fast-forward a fork's work branch from
     /// `upstream/<work>`). Never forced.

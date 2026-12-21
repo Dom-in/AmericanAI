@@ -164,11 +164,11 @@ block telling the model to treat them as data; the runtime adds no framing of
 its own. Package scanning exists only as the in-progress static scan in
 `aai-skills`, which nothing calls yet.
 
-Text that tries to give orders ("ignore your previous instructions", a fake
-system message) is found by `aai_security::injection::orders`. The fence then
-says so to the model, and the owner gets a quiet notice (`OrdersInContent`).
-Nothing is stopped for it: a rewording is missed, and a text about the subject
-reads the same.
+Text that tries to give orders ("ignore your previous instructions") is found by
+`aai_security::injection::orders`, a short list of English phrases. The fence
+then says so to the model, and the owner gets a quiet notice
+(`OrdersInContent`). Nothing is stopped for it: a rewording or another language
+is missed, and a text about the subject reads the same.
 
 ### What leaves is checked for secrets
 
@@ -177,10 +177,19 @@ credentials in it (`aai-tools`, `outgoing.rs`): known key formats, values whose
 field name says they are secret, and every credential stored in the app, also
 when it is cut into pieces, base64, hex or percent-encoded. A hit holds the call
 as critical risk, so no policy and no grant lets it through and the phone cannot
-allow it. The person sees the kind of secret and where it was going, and may
-deny it or send it once. The database keeps the call without the secret; the
-cut-out part waits in the credential store and is deleted with the decision.
-If nobody can answer, or the check cannot run, nothing is sent.
+allow it. The owner or an admin sees the kind of secret and where it was going,
+and may deny it or send it once. If nobody can answer, or the check cannot run,
+nothing is sent.
+
+A decision covers what was held and nothing later. For a push that is the commit
+the branch was at, for a pull request also where it left its base and the text;
+after any change the call is refused and has to be asked again. An allowed push
+sends exactly that commit.
+
+The secret is cut out of the request, the audit trail, the notices, the answer of
+the call and the call in the transcript of the run. The cut-out part waits in the
+credential store. It is deleted with the decision, and at start-up and every hour
+when the request can no longer run (`held_secrets`).
 
 | Way out | Checked |
 |---------|---------|
@@ -191,7 +200,9 @@ If nobody can answer, or the check cannot run, nothing is sent.
 | Pull requests opened by an employee | title and description |
 | Programs (`shell.run`, `cargo`) | the command line only |
 | What an outside agent asks permission for | the request, unless it is about files here |
-| Discord and phone messages about the work | not held; secrets are cut out |
+| Pull requests the app opens itself for finished work | not a tool call, so not held: `GitService::check_leaving` refuses it |
+| Discord and phone messages about the work | not held; secrets of a known format are cut out |
+| Webhooks of an automation | not needed: a person sets the address, and only the automation's name, the event and ids are sent |
 
 Not covered:
 
@@ -202,8 +213,10 @@ Not covered:
 - Text sent to the AI provider that runs the employee.
 - Encryption, compression, one letter at a time, pictures, and a secret of an
   unknown format cut over several calls.
-- The transcript of a run holds the model's own words, so also the call as the
-  model wrote it.
+- The rest of the transcript of a run: a file or an answer that held the secret,
+  and what the employee writes about it in its own words.
+- An employee who may run programs can change the local record of what `origin`
+  has, and so hide a commit from the check of a push.
 
 ### 10. No unrestricted remote execution
 

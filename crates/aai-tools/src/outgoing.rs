@@ -47,6 +47,9 @@ pub struct Outgoing {
     pub kinds: Vec<String>,
     /// Part of what leaves could not be read.
     pub incomplete: bool,
+    /// Names exactly what leaves besides the arguments: a commit id, say. A
+    /// person's decision covers this state and no later one.
+    pub state: Option<String>,
 }
 
 /// Why a call was held by this check. Never holds the secret.
@@ -124,7 +127,17 @@ struct Cut {
 #[derive(Deserialize)]
 struct Sealed {
     cuts: Vec<Cut>,
+    #[serde(flatten)]
+    seen: Seen,
+}
+
+/// What the person who decides was told about.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Seen {
+    /// Of the kinds and secrets found, and of `state`.
     fingerprint: String,
+    /// [`Outgoing::state`] when the call was held.
+    pub state: Option<String>,
 }
 
 /// What the check found in one call. No `Debug`: it holds the secrets.
@@ -133,8 +146,8 @@ pub(crate) struct Found {
     /// The arguments without the secrets.
     pub masked: Value,
     cuts: Vec<Cut>,
-    /// Which secrets were found, to notice when others joined them.
-    fingerprint: String,
+    /// To notice when something else would be sent than what was held.
+    seen: Seen,
     /// The secrets, to keep them out of descriptions of the call.
     values: Vec<String>,
 }
@@ -143,13 +156,19 @@ impl Found {
     pub(crate) fn sealed(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(&serde_json::json!({
             "cuts": self.cuts,
-            "fingerprint": self.fingerprint,
+            "fingerprint": self.seen.fingerprint,
+            "state": self.seen.state,
         }))
     }
 
     /// `text` (a summary, possibly shortened) without the secrets, also
     /// without the beginning of one that was cut off.
     pub(crate) fn hide_in(&self, text: &str) -> String {
+        aai_security::redact(&self.cut_from(text))
+    }
+
+    /// The same, but leaving everything else in `text` as it is.
+    pub(crate) fn cut_from(&self, text: &str) -> String {
         let mut out = text.to_string();
         for word in self.values.iter().flat_map(|v| v.split_whitespace()) {
             // A shorter start (`ghp_`) says nothing yet.
@@ -167,18 +186,27 @@ impl Found {
                 from = at + REDACTED.len();
             }
         }
-        aai_security::redact(&out)
+        out
     }
 
-    /// Whether a person approved exactly these secrets.
-    pub(crate) fn same_as(&self, approved: &str) -> bool {
-        self.fingerprint == approved
+    /// Every text in `value`, like [`Self::cut_from`].
+    pub(crate) fn cut_from_value(&self, value: &mut Value) {
+        match value {
+            Value::String(s) => *s = self.cut_from(s),
+            Value::Array(items) => items.iter_mut().for_each(|v| self.cut_from_value(v)),
+            Value::Object(map) => map.values_mut().for_each(|v| self.cut_from_value(v)),
+            _ => {}
+        }
+    }
+
+    /// Whether a person approved exactly these secrets, in this state.
+    pub(crate) fn same_as(&self, approved: &Seen) -> bool {
+        self.seen.fingerprint == approved.fingerprint
     }
 }
 
-/// The exact arguments of a held call, and the fingerprint of the secrets the
-/// person was told about.
-pub(crate) fn restore(masked: &Value, sealed: &str) -> Result<(Value, String), String> {
+/// The exact arguments of a held call, and what the person was told about.
+pub(crate) fn restore(masked: &Value, sealed: &str) -> Result<(Value, Seen), String> {
     let sealed: Sealed = serde_json::from_str(sealed).map_err(|_| "it is damaged".to_string())?;
     let mut args = masked.clone();
     // Backwards, so that earlier positions stay right.
@@ -192,7 +220,7 @@ pub(crate) fn restore(masked: &Value, sealed: &str) -> Result<(Value, String), S
         }
         text.replace_range(cut.at..end, &cut.value);
     }
-    Ok((args, sealed.fingerprint))
+    Ok((args, sealed.seen))
 }
 
 /// One text of the arguments.
@@ -339,6 +367,9 @@ pub(crate) fn check(args: &Value, out: Outgoing, known: &KnownSecrets) -> Option
         // empty object, which does not match the digest.
         (Value::Object(serde_json::Map::new()), Vec::new())
     };
+    // Kinds that carry no value (a rule of the repository, content that could
+    // not be read) say nothing about what was found: the state does.
+    tally.hash.update(out.state.as_deref().unwrap_or_default());
     let digest = tally.hash.finalize();
     let mut found = Found {
         hold: OutgoingHold {
@@ -347,7 +378,10 @@ pub(crate) fn check(args: &Value, out: Outgoing, known: &KnownSecrets) -> Option
         },
         masked,
         cuts,
-        fingerprint: digest.iter().map(|b| format!("{b:02x}")).collect(),
+        seen: Seen {
+            fingerprint: digest.iter().map(|b| format!("{b:02x}")).collect(),
+            state: out.state,
+        },
         values: tally.values,
     };
     // Where it goes can itself hold the secret: a host name, a path.

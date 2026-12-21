@@ -110,6 +110,7 @@ impl<'a> Attempt<'a> {
             truncated: false,
             error,
             approval_id: self.approval_id,
+            masked_arguments: None,
             duration_ms: self.elapsed_ms(),
         }
     }

@@ -363,6 +363,7 @@ impl ToolRegistry {
         let widened = net_gate::approved_context(self, ctx, &request.tool, &arguments);
         let mut ctx = widened.unwrap_or_else(|| ctx.clone());
         ctx.secrets_allowed = seen_secrets.is_some();
+        ctx.allowed_state = seen_secrets.as_ref().and_then(|s| s.state.clone());
         let ctx = &ctx;
         let mut attempt = Attempt::new(ctx, &request.tool, &arguments);
         attempt.approval_id = Some(approval_id);
@@ -394,7 +395,7 @@ impl ToolRegistry {
             });
         }
         match self
-            .recheck_outgoing(ctx, &vetted, &arguments, seen_secrets.as_deref())
+            .recheck_outgoing(ctx, &vetted, &arguments, seen_secrets.as_ref())
             .await
         {
             Ok(found) => attempt.secrets = found,

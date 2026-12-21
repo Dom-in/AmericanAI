@@ -7,12 +7,13 @@
 //! references in the database, when the first call is checked.
 //!
 //! It also keeps what is cut out of a held call until a person decides. The
-//! database holds the call without it.
+//! database holds the call without it, and a list of what is kept, so that
+//! [`SecretVault::sweep`] finds what nobody can decide any more.
 
 use aai_gateway::SecretStore;
 use aai_gateway::secrets::{SecretError, delete_long, get_long, set_long};
 use aai_security::KnownSecrets;
-use aai_storage::sqlx::SqlitePool;
+use aai_storage::sqlx::{self, SqlitePool};
 use aai_tools::{ApprovalId, CredentialVault};
 use async_trait::async_trait;
 use std::collections::BTreeMap;
@@ -113,6 +114,37 @@ impl SecretVault {
         .await
     }
 
+    /// Delete the hidden part of every held call that was decided, or that
+    /// cannot run any more: its run has ended, or it is gone together with
+    /// its employee or company. Returns how many.
+    pub(crate) async fn sweep(&self) -> Result<usize, String> {
+        let now = aai_core::now();
+        // Not what is being held or allowed at this moment.
+        let recent = aai_storage::ts(now - chrono::Duration::minutes(10));
+        let done: Vec<(String,)> = sqlx::query_as(
+            "SELECT h.approval_id FROM held_secrets h
+             LEFT JOIN tool_approvals a ON a.id = h.approval_id
+             LEFT JOIN agent_runs r ON r.id = a.run_id
+             LEFT JOIN employees e ON e.id = a.employee_id
+             WHERE h.created_at < ?1 AND (
+                 a.id IS NULL OR e.id IS NULL OR e.status = 'retired'
+                 OR a.status IN ('rejected', 'executed')
+                 OR (a.status = 'approved' AND a.decided_at < ?1)
+                 OR r.finished_at IS NOT NULL)",
+        )
+        .bind(&recent)
+        .fetch_all(&self.db)
+        .await
+        .map_err(|e| e.to_string())?;
+        for (id,) in &done {
+            let id = id
+                .parse()
+                .map_err(|_| "a held call has a damaged id".to_string())?;
+            self.discard(id).await?;
+        }
+        Ok(done.len())
+    }
+
     /// The credential store of the system can take its time.
     async fn blocking<T: Send + 'static>(
         &self,
@@ -170,6 +202,12 @@ impl CredentialVault for SecretVault {
     }
 
     async fn seal(&self, id: ApprovalId, hidden: &str) -> Result<(), String> {
+        sqlx::query("INSERT OR REPLACE INTO held_secrets (approval_id, created_at) VALUES (?, ?)")
+            .bind(id.to_string())
+            .bind(aai_storage::ts(aai_core::now()))
+            .execute(&self.db)
+            .await
+            .map_err(|e| e.to_string())?;
         let hidden = Zeroizing::new(hidden.to_string());
         self.blocking(move |s| set_long(&*s.store, &held(id), &hidden))
             .await
@@ -181,7 +219,20 @@ impl CredentialVault for SecretVault {
 
     async fn discard(&self, id: ApprovalId) -> Result<(), String> {
         self.blocking(move |s| delete_long(&*s.store, &held(id)))
+            .await?;
+        sqlx::query("DELETE FROM held_secrets WHERE approval_id = ?")
+            .bind(id.to_string())
+            .execute(&self.db)
             .await
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl aai_git::StoredCredentials for SecretVault {
+    async fn stored(&self) -> Result<Arc<KnownSecrets>, String> {
+        self.known().await
     }
 }
 
@@ -232,5 +283,24 @@ mod tests {
         assert_eq!(again.open(id).await.unwrap(), Some("x9".repeat(3000)));
         again.discard(id).await.unwrap();
         assert_eq!(again.open(id).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn a_hidden_part_that_nobody_can_decide_is_swept() {
+        let db = aai_storage::Db::open_in_memory().await.unwrap();
+        let store = Arc::new(MemorySecretStore::default());
+        let vault = SecretVault::new(store, db.pool().clone());
+        let id = ApprovalId::new();
+        vault.seal(id, "x9").await.unwrap();
+        // It may only just have been held.
+        assert_eq!(vault.sweep().await.unwrap(), 0);
+        sqlx::query("UPDATE held_secrets SET created_at = '2026-01-01T00:00:00.000Z'")
+            .execute(db.pool())
+            .await
+            .unwrap();
+        // Its request went together with the company.
+        assert_eq!(vault.sweep().await.unwrap(), 1);
+        assert_eq!(vault.open(id).await.unwrap(), None);
+        assert_eq!(vault.sweep().await.unwrap(), 0);
     }
 }
