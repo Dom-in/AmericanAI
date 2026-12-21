@@ -255,3 +255,159 @@ async fn only_the_owner_speaks_and_the_emergency_stop_wins() {
     core.set_voice_settings(settings.clone()).await.unwrap();
     assert_eq!(core.voice_settings().await.unwrap(), settings);
 }
+
+/// Speak for half a second and end it as a voice message.
+async fn recorded(core: &AppCore, owner: &Actor) -> aai_app::attachments::RecordedVoice {
+    let id = core.voice_listen(owner).await.unwrap().unwrap();
+    core.voice_message_finish(owner, id).await.unwrap().unwrap()
+}
+
+#[tokio::test]
+async fn a_voice_message_stays_here_and_the_model_gets_its_words() {
+    use aai_app::{NewConversation, TurnRequest};
+    use aai_gateway::{ContentPart, MockProvider, ModelInfo, NewAccount, ProviderKind};
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let folder = dir.path().join("voice");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("a"), "").unwrap();
+    core.voice = VoiceService::with(Setup {
+        folder,
+        microphone: Arc::new(Room::default()),
+        ears: Arc::new(Hears),
+        mouths: Arc::new(Reads::default()),
+        loudspeaker: Arc::new(Hall),
+        packs: |_| &PACK,
+        http: reqwest::Client::new(),
+    });
+    let authority = core.security.take_session_authority().unwrap();
+    authority.bootstrap_owner("Owner", None).await.unwrap();
+    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let company = core
+        .org
+        .create_company(aai_org::NewCompany::named("Studio"))
+        .await
+        .unwrap();
+    let ada = aai_org::NewEmployee::new(
+        company.id,
+        "Ada",
+        "Developer",
+        aai_org::RoleKind::Specialist,
+    );
+    let ada = core.org.hire_employee(ada).await.unwrap().id;
+
+    // To an employee: the message is the words; the recording is put on it afterwards.
+    let done = recorded(&core, &owner).await;
+    assert_eq!(
+        done.listened.heard,
+        Heard::Text {
+            text: "Dzień dobry.".into()
+        }
+    );
+    let recording = done.recording.unwrap();
+    assert_eq!(recording.size_bytes, 44 + 16_000);
+    assert!(core.voice_messages(&owner, ada).await.unwrap().is_empty());
+    let sent = core
+        .team_chat_post(&owner, ada, "Dzień dobry.")
+        .await
+        .unwrap();
+    core.voice_message_attach(&owner, sent.id, recording.id)
+        .await
+        .unwrap();
+    let kept = core.voice_messages(&owner, ada).await.unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(
+        (kept[0].message_id, kept[0].attachment.id),
+        (sent.id, recording.id)
+    );
+    // One recording for one message, only on one's own, and only what was recorded.
+    let second = recorded(&core, &owner).await.recording.unwrap();
+    assert!(
+        core.voice_message_attach(&owner, sent.id, second.id)
+            .await
+            .is_err()
+    );
+    assert!(
+        core.voice_message_attach(&Actor::System, sent.id, second.id)
+            .await
+            .is_err()
+    );
+    // It is played here and its bytes are not handed out; another file is not played.
+    let mut events = core.voice.subscribe();
+    let played = core.voice_message_play(&owner, recording.id, 100).await;
+    let id = played.unwrap().unwrap();
+    loop {
+        if let VoiceEvent::Speaking { id: of, state } = events.recv().await.unwrap()
+            && state == SpeakState::Speaking
+        {
+            assert_eq!(of, id);
+            break;
+        }
+    }
+    assert!(core.attachment_open(&owner, recording.id).await.is_err());
+    core.voice.hush(Some(id));
+
+    // In Model chat: sent with the message like a file, but never to the model.
+    let account = core
+        .gateway
+        .add_account(NewAccount {
+            provider: ProviderKind::Mock,
+            display_name: "Work".into(),
+            base_url: None,
+            api_key: None,
+            account_group: None,
+            priority: None,
+            monthly_limit_usd: None,
+        })
+        .await
+        .unwrap()
+        .id;
+    let provider = MockProvider::with_models(vec![ModelInfo::basic("m")]);
+    core.gateway
+        .install_provider(account, Arc::new(provider.clone()));
+    core.gateway.discover_models(account).await.unwrap();
+    let chat = core.conversations().create(NewConversation::default());
+    let chat = chat.await.unwrap().id;
+    let check = core.attachments_check(&owner, &[second.id], account, "m", Some(chat));
+    assert!(!check.await.unwrap().blocked);
+    let turn = |text: &str, attachments| TurnRequest {
+        request_id: aai_core::id::MessageId::new().to_string(),
+        conversation_id: chat,
+        text: Some(text.into()),
+        account_id: account,
+        model_id: "m".into(),
+        attachments,
+        older_files_ok: false,
+    };
+    for (text, files) in [("Dzień dobry.", vec![second.id]), ("Dalej.", vec![])] {
+        core.run_turn_as(&owner, turn(text, files), |_| {})
+            .await
+            .unwrap();
+    }
+    let request = provider.requests().pop().unwrap();
+    let said: Vec<_> = request
+        .messages
+        .iter()
+        .flat_map(|m| &m.content)
+        .filter_map(|p| match p {
+            ContentPart::Text { text } => Some(text.as_str()),
+            _ => panic!("only text goes out"),
+        })
+        .collect();
+    assert_eq!(
+        (said.first(), said.last()),
+        (Some(&"Dzień dobry."), Some(&"Dalej."))
+    );
+    assert!(!said.iter().any(|t| t.contains("voice-message")));
+    let kept = core.conversation_attachments(&owner, chat).await.unwrap();
+    assert_eq!(kept.len(), 1);
+
+    // It goes with its conversation, row and file.
+    let files = || core.attachments.usage();
+    assert_eq!(files().await.unwrap().0, 2);
+    core.delete_conversation(chat).await.unwrap();
+    assert_eq!(files().await.unwrap().0, 1);
+}

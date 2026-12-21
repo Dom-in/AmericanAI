@@ -2,7 +2,7 @@
 
 use super::content::{AttachmentKind, MAX_WAITING_BYTES, MAX_WAITING_FILES, Refusal};
 use super::{Attachment, AttachmentId, AttachmentTarget};
-use aai_core::id::AccountId;
+use aai_core::id::{AccountId, MessageId};
 use aai_core::{CoreError, CoreResult};
 use aai_security::UserId;
 use aai_storage::sqlx::{self, Row, Sqlite, SqlitePool, Transaction, sqlite::SqliteRow};
@@ -122,8 +122,16 @@ impl AttachmentStore {
         }
     }
 
-    /// Every file on the messages of a conversation, in message order.
+    /// The files on the messages of a conversation that go to the model, in
+    /// message order: all but voice recordings.
     pub(super) async fn of_conversation(&self, conversation: &str) -> CoreResult<Vec<Stored>> {
+        let mut all = self.all_of_conversation(conversation).await?;
+        all.retain(|s| s.attachment.kind != AttachmentKind::Voice);
+        Ok(all)
+    }
+
+    /// Every file on the messages of a conversation, in message order.
+    pub(super) async fn all_of_conversation(&self, conversation: &str) -> CoreResult<Vec<Stored>> {
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "{SELECT} WHERE target_kind = 'conversation_message'
                AND target_id IN (SELECT id FROM conversation_messages WHERE conversation_id = ?)
@@ -137,6 +145,46 @@ impl AttachmentStore {
             .iter()
             .map(stored_from)
             .collect::<Result<_, StorageError>>()?)
+    }
+
+    /// The recordings on the messages of a direct conversation with an employee.
+    pub(super) async fn voice_of_channel(&self, channel: &str) -> CoreResult<Vec<Stored>> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "{SELECT} WHERE target_kind = 'employee_message' AND kind = 'voice'
+               AND target_id IN (SELECT id FROM comms_messages WHERE channel_id = ?)
+             ORDER BY target_id"
+        )))
+        .bind(channel)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(StorageError::from)?;
+        Ok(rows
+            .iter()
+            .map(stored_from)
+            .collect::<Result<_, StorageError>>()?)
+    }
+
+    /// Give a recording to an employee message that is already stored and has none.
+    pub(super) async fn link_voice(
+        &self,
+        id: AttachmentId,
+        message: MessageId,
+        by: UserId,
+    ) -> CoreResult<bool> {
+        Ok(sqlx::query(
+            "UPDATE attachments SET target_kind = 'employee_message', target_id = ?1
+             WHERE id = ?2 AND kind = 'voice' AND target_kind IS NULL AND added_by = ?3
+               AND NOT EXISTS (SELECT 1 FROM attachments
+                               WHERE target_kind = 'employee_message' AND target_id = ?1)",
+        )
+        .bind(message.to_string())
+        .bind(id.to_string())
+        .bind(by.to_string())
+        .execute(&self.pool)
+        .await
+        .map_err(StorageError::from)?
+        .rows_affected()
+            == 1)
     }
 
     /// Remove a file that was not sent yet. `false` when there is none.

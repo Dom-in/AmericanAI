@@ -5,18 +5,21 @@
  * Hold and let go, or press once to start and once more to end: a press
  * shorter than `TAP_MS` keeps the microphone open until the next one.
  */
-import type { EndReason, ListenId, Listened, VoiceAnswer, VoiceEvent, VoiceProblem } from "@/lib/api-voice";
+import type { Attachment } from "@/lib/api-attachments";
+import type { EndReason, ListenId, Listened, RecordedVoice, VoiceAnswer, VoiceEvent, VoiceProblem } from "@/lib/api-voice";
 
 export const TAP_MS = 350;
 export const TALK_KEYS = "Ctrl+Space";
 const METER_BARS = 24;
 
-export type TalkProblem = VoiceProblem | "nothing_heard" | "failed";
+export type TalkProblem = VoiceProblem | "nothing_heard" | "failed" | "not_kept";
 
 export interface TalkState {
   phase: "idle" | "opening" | "listening" | "writing";
   /** Open until the next press, instead of until the button is let go. */
   latched: boolean;
+  /** A voice message: the sound is kept too. */
+  recording: boolean;
   /** When listening began, in ms. */
   since: number;
   /** The last few loudness values, 0 to 1. */
@@ -27,13 +30,14 @@ export interface TalkState {
 export interface TalkBackend {
   start: () => Promise<VoiceAnswer<ListenId>>;
   finish: (id: ListenId) => Promise<VoiceAnswer<Listened>>;
+  finishMessage: (id: ListenId) => Promise<VoiceAnswer<RecordedVoice>>;
   cancel: (id: ListenId | null) => Promise<void>;
 }
 
 /** What to do with the words. `send` is false when the owner did not end the recording themselves. */
-export type OnWords = (text: string, how: { send: boolean }) => void;
+export type OnWords = (text: string, how: { send: boolean; recording: Attachment | null }) => void;
 
-const IDLE: TalkState = { phase: "idle", latched: false, since: 0, levels: [], problem: null };
+const IDLE: TalkState = { phase: "idle", latched: false, recording: false, since: 0, levels: [], problem: null };
 
 export class Talk {
   private state: TalkState = IDLE;
@@ -93,6 +97,14 @@ export class Talk {
     } else if (this.state.phase === "listening") void this.finish(true);
   }
 
+  /** Begin a voice message, or end it. */
+  record(): void {
+    if (this.state.phase === "idle") {
+      this.press();
+      this.set({ latched: true, recording: true });
+    } else if (this.state.recording && this.state.phase === "listening") void this.finish(true);
+  }
+
   /** Forget what was said. */
   cancel(): void {
     const { id } = this;
@@ -144,9 +156,9 @@ export class Talk {
     const { id, turn } = this;
     if (id === null) return;
     this.set({ phase: "writing", latched: false });
-    let answer: VoiceAnswer<Listened>;
+    let answer: VoiceAnswer<Listened | RecordedVoice>;
     try {
-      answer = await this.backend.finish(id);
+      answer = await (this.state.recording ? this.backend.finishMessage(id) : this.backend.finish(id));
     } catch {
       if (turn === this.turn) this.end("failed");
       return;
@@ -155,8 +167,10 @@ export class Talk {
     if (answer.outcome === "refused") return this.end(answer.problem);
     if (answer.value.heard.result === "nothing") return this.end(problem ?? "nothing_heard");
     const { text } = answer.value.heard;
-    this.end(problem);
-    this.onWords(text, { send });
+    const kept = "recording" in answer.value ? answer.value : null;
+    this.end(problem ?? (kept && !kept.recording ? "not_kept" : null));
+    // A voice message is listened to before it goes out.
+    this.onWords(text, { send: send && !kept, recording: kept?.recording ?? null });
   }
 }
 

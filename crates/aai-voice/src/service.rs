@@ -4,7 +4,7 @@ use crate::audio::{
     Loudspeaker, Microphone, OpenMicrophone, RATE, Resampler, SystemLoudspeaker, SystemMicrophone,
     level,
 };
-use crate::mouth::{OpenMouth, RealMouths, WindowsVoice};
+use crate::mouth::{OpenMouth, RealMouths, Sound, WindowsVoice};
 use crate::packs::{PackId, Source};
 use crate::speaker::{SpeakId, SpeakState, SpeakWith, Speaker};
 use crate::store::{DownloadProblem, Packs, VoiceFiles};
@@ -434,6 +434,14 @@ impl VoiceService {
 
     /// The owner let go: close the microphone and write down what was said.
     pub async fn finish(&self, id: ListenId) -> Result<Listened, VoiceProblem> {
+        Ok(self.finish_with_sound(id).await?.0)
+    }
+
+    /// The same, and the sound at [`RATE`], for a voice message.
+    pub async fn finish_with_sound(
+        &self,
+        id: ListenId,
+    ) -> Result<(Listened, Vec<f32>), VoiceProblem> {
         let halt = lock(&self.0.halt).clone();
         let mut current = {
             let mut listening = lock(&self.0.listening);
@@ -456,11 +464,9 @@ impl VoiceService {
         if recording.sound.is_empty() && recording.ended == Some(EndReason::MicrophoneLost) {
             return Err(VoiceProblem::MicrophoneLost);
         }
-        let text = self.transcribe(recording.sound, &halt).await?;
-        Ok(Listened {
-            heard: text.map_or(Heard::Nothing, |text| Heard::Text { text }),
-            seconds,
-        })
+        let text = self.transcribe(recording.sound.clone(), &halt).await?;
+        let heard = text.map_or(Heard::Nothing, |text| Heard::Text { text });
+        Ok((Listened { heard, seconds }, recording.sound))
     }
 
     /// Close the microphone and forget the sound. `None`: whatever is open.
@@ -498,6 +504,14 @@ impl VoiceService {
     /// There is no more text; what is there is still said.
     pub fn speak_end(&self, id: SpeakId) {
         self.0.speaker.end(id);
+    }
+
+    /// Play a recording. It is followed and stopped like something read out.
+    pub fn play(&self, sound: Sound) -> Result<SpeakId, VoiceProblem> {
+        if lock(&self.0.listening).is_some() {
+            return Err(VoiceProblem::AlreadyListening);
+        }
+        Ok(self.0.speaker.play(sound))
     }
 
     /// A new speed for what is being read out, from the next sentence on.

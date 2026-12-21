@@ -12,6 +12,8 @@ import { useT } from "@/lib/i18n";
 import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
 import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
+import { recordings, useVoiceMessages } from "@/features/voice/recordings";
+import type { Attachment } from "@/lib/api-attachments";
 import { useSpeakNew } from "@/features/voice/useSpeech";
 import { DraftBubble, EndedSilently, HeldNotice, ReplyLine } from "./Answers";
 import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
@@ -43,6 +45,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const [draft, setDraft] = useDraft(p.employee_id);
   const { outgoing, send, drop } = useSendMessage(p.employee_id);
   const messages = useMemo(() => messagesOf(pages.data?.pages), [pages.data]);
+  const voices = useVoiceMessages(p.employee_id);
   useSpeakNew(
     p.employee_id,
     useMemo(() => messages.filter((m) => m.author.type === "employee").map((m) => ({ id: m.id, at: m.created_at, text: shownBody(m.body, false) })), [messages]),
@@ -172,10 +175,10 @@ export function Conversation({ person: p, people }: { person: Person; people: re
     box.current?.focus();
   };
 
-  const submit = (text: string, withQuote: ChatQuote | null) => {
+  const submit = (text: string, withQuote: ChatQuote | null, recording: Attachment | null) => {
     clearStarter(p.employee_id);
     scroll.toEnd();
-    void send(text, withQuote);
+    void send(text, withQuote, recording);
   };
 
   return (
@@ -210,7 +213,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
                 <p className="thread-mark">{t("chat.newMessages")}</p>
               ) : (
                 <>
-                  <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} />
+                  <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} recording={voices.get(item.message.id) ?? null} />
                   {!p.retired && queued.has(item.message.id) && <QueuedLine employeeId={p.employee_id} name={p.name} item={queued.get(item.message.id)!} />}
                 </>
               )}
@@ -223,12 +226,13 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               message={m}
               onRetry={() => {
                 drop(m.key);
-                submit(m.text, m.quote);
+                submit(m.text, m.quote, m.recording);
               }}
               onPutBack={() => {
                 drop(m.key);
                 setDraft([m.text, draft].filter(Boolean).join("\n\n"));
                 if (m.quote) setQuote(m.quote);
+                if (m.recording) recordings.set(p.employee_id, m.recording);
               }}
             />
           ))}
@@ -255,13 +259,14 @@ export function Conversation({ person: p, people }: { person: Person; people: re
         <WaitingForReplies person={p} people={people} />
         {quote && !p.retired && <QuoteDraft quote={quote} author={quoted?.author.type === "owner" ? t("chatTools.you") : p.name} onRemove={() => setQuote(null)} />}
         <ChatComposer
+          conversationId={p.employee_id}
           boxRef={box}
           name={p.name}
           draft={draft}
           onDraft={setDraft}
           onSend={(text) => {
             // Sent at once also while they work: they read it at their next step or when free, and until then it can be changed.
-            submit(text, quote);
+            submit(text, quote, recordings.take(p.employee_id));
             setQuote(null);
           }}
           sendLabel={t("chat.send")}

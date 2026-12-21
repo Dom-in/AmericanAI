@@ -21,6 +21,7 @@ import { attachmentsApi } from "@/lib/api-attachments";
 import type { DraftFile } from "@/lib/attachments";
 import { useVoiceSettings } from "@/features/voice/data";
 import { dropKeptWords, joinWords, keepWords, keptWords } from "@/features/voice/talk";
+import { recordings } from "@/features/voice/recordings";
 import { useSpeakLive, useSpeakNew } from "@/features/voice/useSpeech";
 import { useTalk } from "@/features/voice/useTalk";
 import { MessageView, messageText } from "./MessageView";
@@ -123,18 +124,23 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
     const text = written.trim();
     if ((!text && attachments.ids.length === 0) || !canSend) return;
     setDraft("");
-    begin(
-      text,
-      attachments.files.filter((f) => f.attachment),
-    );
+    const voice = text ? recordings.take(conversationId) : null;
+    begin(text, [...attachments.files.filter((f) => f.attachment), ...(voice ? [{ key: voice.id, name: voice.name, size: voice.size_bytes, state: "ready" as const, attachment: voice }] : [])]);
     attachments.sent();
   };
 
   const checkFirst = useVoiceSettings().data?.check_before_sending ?? false;
   const speech = useTalk({
     // Words added to a message that was already begun are never sent by themselves.
-    onWords: (words, { send: wanted }) => (wanted && !checkFirst && draft.trim() === "" && canSend ? send(words) : setDraft(joinWords(draft, words))),
-    onLeft: (words) => keepWords(conversationId, words),
+    onWords: (words, { send: wanted, recording }) => {
+      if (recording) recordings.set(conversationId, recording);
+      if (wanted && !checkFirst && !recordings.get(conversationId) && draft.trim() === "" && canSend) send(words);
+      else setDraft(joinWords(draft, words));
+    },
+    onLeft: (words, recording) => {
+      if (recording) recordings.set(conversationId, recording);
+      keepWords(conversationId, words);
+    },
   });
 
   if (thread.isPending) return <Skeleton lines={5} />;
@@ -244,7 +250,9 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
                     size="sm"
                     onClick={() => {
                       setDraft(startFailure.text ?? "");
-                      attachments.restore(startFailure.files);
+                      const voice = startFailure.files.find((f) => f.attachment?.kind === "voice")?.attachment;
+                      if (voice) recordings.set(conversationId, voice);
+                      attachments.restore(startFailure.files.filter((f) => f.attachment?.kind !== "voice"));
                       clearTurnStartFailure(conversationId);
                     }}
                   >
@@ -277,7 +285,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
         )}
       </div>
 
-      <Composer
+      <Composer conversationId={conversationId}
         draft={draft}
         onDraft={setDraft}
         onSend={() => send()}

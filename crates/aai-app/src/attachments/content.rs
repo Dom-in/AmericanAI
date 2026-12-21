@@ -21,6 +21,9 @@ const MAX_NAME_CHARS: usize = 120;
 pub enum AttachmentKind {
     Image,
     Text,
+    /// A recorded voice message. Only the app itself makes one, and it is never
+    /// sent to anyone: the message's text is what was said in it.
+    Voice,
 }
 
 impl AttachmentKind {
@@ -28,10 +31,11 @@ impl AttachmentKind {
         match self {
             Self::Image => "image",
             Self::Text => "text",
+            Self::Voice => "voice",
         }
     }
     pub(super) fn parse(s: &str) -> Option<Self> {
-        [Self::Image, Self::Text]
+        [Self::Image, Self::Text, Self::Voice]
             .into_iter()
             .find(|k| k.as_str() == s)
     }

@@ -4,7 +4,8 @@
  * text and are sent with the ordinary chat commands. Reading out
  * gets text the screen already shows. Same mirroring rules as `api.ts`.
  */
-import { call } from "./api";
+import { call, type EmployeeId } from "./api";
+import type { Attachment, AttachmentRefusal, MessageAttachment } from "./api-attachments";
 
 export type VoicePackId = "hearing" | "speaking";
 /** Counts up from 1 in this run of the app. */
@@ -31,6 +32,13 @@ export type VoiceAnswer<T> = { outcome: "done"; value: T } | { outcome: "refused
 export interface Listened {
   heard: { result: "text"; text: string } | { result: "nothing" };
   seconds: number;
+}
+
+/** A voice message that was just recorded. */
+export interface RecordedVoice extends Listened {
+  /** Kept until the message is sent. */
+  recording: Attachment | null;
+  refusal: AttachmentRefusal | null;
 }
 
 export interface VoiceSource {
@@ -93,6 +101,10 @@ export const voiceApi = {
   openPage: (pack: VoicePackId, source: number, page: "source" | "licence") => call<void>("voice_open_page", { pack, source, page }),
   start: () => call<VoiceAnswer<ListenId>>("voice_listen_start"),
   finish: (id: ListenId) => call<VoiceAnswer<Listened>>("voice_listen_finish", { id }),
+  finishMessage: (id: ListenId) => call<VoiceAnswer<RecordedVoice>>("voice_message_finish", { id }),
+  attachMessage: (messageId: string, recordingId: string) => call<void>("voice_message_attach", { messageId, recordingId }),
+  messages: (employeeId: EmployeeId) => call<MessageAttachment[]>("voice_messages", { employeeId }),
+  playMessage: (id: string, fromMs: number) => call<VoiceAnswer<SpeakId>>("voice_message_play", { id, fromMs }),
   /** Without an id: whatever is open. */
   cancel: (id: ListenId | null) => call<void>("voice_listen_cancel", { id }),
   voices: () => call<Voices>("voice_voices"),

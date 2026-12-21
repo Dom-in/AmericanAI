@@ -20,12 +20,14 @@
 mod content;
 mod parts;
 mod store;
+mod voice;
 
 pub use content::{
     AttachmentKind, MAX_IMAGE_BYTES, MAX_PER_TARGET, MAX_TEXT_BYTES, MAX_WAITING_BYTES,
     MAX_WAITING_FILES, Refusal, recognise,
 };
 pub use store::{ATTACHMENTS_DIR_NAME, AttachmentStore};
+pub use voice::{RecordedVoice, VoiceRecording};
 
 use crate::AppCore;
 use crate::conversations::ConversationId;
@@ -79,17 +81,21 @@ pub struct Attachment {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AttachmentTarget {
     ConversationMessage(MessageId),
+    /// Only voice recordings; employees read their text in the message.
+    EmployeeMessage(MessageId),
 }
 
 impl AttachmentTarget {
     fn columns(&self) -> (&'static str, String) {
         match self {
             Self::ConversationMessage(id) => ("conversation_message", id.to_string()),
+            Self::EmployeeMessage(id) => ("employee_message", id.to_string()),
         }
     }
     fn from_columns(kind: &str, id: &str) -> Option<Self> {
         match kind {
             "conversation_message" => id.parse().ok().map(Self::ConversationMessage),
+            "employee_message" => id.parse().ok().map(Self::EmployeeMessage),
             _ => None,
         }
     }
@@ -207,6 +213,10 @@ impl AppCore {
             }
             // Conversations are open to every signed-in person.
             None | Some(AttachmentTarget::ConversationMessage(_)) => {}
+            // Played inside the app (see `voice_message_play`), never handed out.
+            Some(AttachmentTarget::EmployeeMessage(_)) => {
+                return Err(CoreError::not_found("attachment", id));
+            }
         }
         Ok(AttachmentContent {
             data: self.attachments.bytes(id).await?.map(|b| BASE64.encode(b)),
@@ -223,12 +233,14 @@ impl AppCore {
         person(actor)?;
         let stored = self
             .attachments
-            .of_conversation(&conversation.to_string())
+            .all_of_conversation(&conversation.to_string())
             .await?;
         Ok(stored
             .into_iter()
             .filter_map(|s| {
-                let AttachmentTarget::ConversationMessage(message_id) = s.target?;
+                let Some(AttachmentTarget::ConversationMessage(message_id)) = s.target else {
+                    return None;
+                };
                 Some(MessageAttachment {
                     message_id,
                     attachment: s.attachment,
@@ -278,10 +290,11 @@ impl AppCore {
 
     /// The files behind `ids`, all of them picked by `by` and not sent yet.
     async fn staged_by(&self, by: UserId, ids: &[AttachmentId]) -> CoreResult<Vec<Attachment>> {
-        if ids.len() > MAX_PER_TARGET {
-            return Err(CoreError::Invalid(format!(
-                "at most {MAX_PER_TARGET} files fit on one message"
-            )));
+        let too_many =
+            || CoreError::Invalid(format!("at most {MAX_PER_TARGET} files fit on one message"));
+        // One voice recording may come on top.
+        if ids.len() > MAX_PER_TARGET + 1 {
+            return Err(too_many());
         }
         let mut files = Vec::with_capacity(ids.len());
         for (i, id) in ids.iter().enumerate() {
@@ -296,6 +309,13 @@ impl AppCore {
                 return Err(CoreError::not_found("attachment", id));
             }
             files.push(stored.attachment);
+        }
+        let voices = files
+            .iter()
+            .filter(|f| f.kind == AttachmentKind::Voice)
+            .count();
+        if voices > 1 || files.len() - voices > MAX_PER_TARGET {
+            return Err(too_many());
         }
         Ok(files)
     }
@@ -341,7 +361,10 @@ impl AppCore {
 
     /// The files of a conversation that is about to be deleted.
     pub(crate) async fn files_of(&self, id: ConversationId) -> CoreResult<Vec<AttachmentId>> {
-        let stored = self.attachments.of_conversation(&id.to_string()).await?;
+        let stored = self
+            .attachments
+            .all_of_conversation(&id.to_string())
+            .await?;
         Ok(stored.into_iter().map(|s| s.attachment.id).collect())
     }
 
