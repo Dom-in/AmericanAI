@@ -8,8 +8,8 @@ use crate::model::{
 };
 use crate::repo::{DepartmentRepo, EmployeeRepo};
 use crate::rules::{CompanyContext, ensure_employed};
-use aai_core::EventKind;
 use aai_core::id::{DepartmentId, EmployeeId};
+use aai_core::{ApprovalPolicy, EventKind};
 use serde_json::json;
 use sqlx::SqliteConnection;
 
