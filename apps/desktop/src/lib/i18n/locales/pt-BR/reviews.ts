@@ -51,7 +51,6 @@ export default {
   noSummary: "O funcionário entregou isto sem resumo.",
   outsideSays: "O aplicativo de IA externo diz (palavras dele, não verificadas pelo AmericanAI):",
   outsideSaidNothing: "O aplicativo de IA externo terminou sem mensagem.",
-  outsideFiles: "Arquivos que ele alterou:",
   readFullRun: "Ver tudo o que o funcionário fez",
   noCriteria: "Esta tarefa não tem condições para marcar: ao aceitar, você aceita o trabalho como está.",
   hasEvidence: "Prova registrada",

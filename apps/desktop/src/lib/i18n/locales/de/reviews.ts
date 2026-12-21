@@ -51,7 +51,6 @@ export default {
   noSummary: "Der Mitarbeiter hat dies ohne Zusammenfassung abgegeben.",
   outsideSays: "Die externe KI-App schreibt (ihre eigenen Worte, von AmericanAI nicht geprüft):",
   outsideSaidNothing: "Die externe KI-App wurde ohne Nachricht fertig.",
-  outsideFiles: "Von ihr geänderte Dateien:",
   readFullRun: "Alles ansehen, was der Mitarbeiter getan hat",
   noCriteria: "Diese Aufgabe hat keine Bedingungen zum Abhaken. Sie nehmen die Arbeit so an, wie sie ist.",
   hasEvidence: "Nachweis vorhanden",
