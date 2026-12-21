@@ -81,7 +81,8 @@ function TodayBody() {
   if (b.companies.length === 0)
     return (
       <p className="today-empty">
-        {tt("home.noCompanyYet")} <Link to="/companies?new=1">{tt("ui.createCompany")}</Link> {tt("home.noCompanyYetRest")}
+        {tt("home.noCompanyYet")} <Link to="/companies?new=1">{tt("ui.createCompany")}</Link>
+        {tt("home.noCompanyYetRest")}
       </p>
     );
   const needs = needsYou(b);

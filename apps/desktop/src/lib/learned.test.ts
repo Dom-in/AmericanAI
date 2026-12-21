@@ -23,6 +23,8 @@ const item = (over: Partial<LearnedItem>): LearnedItem => ({
   times: 1,
   given_to: 0,
   measure: null,
+  shared_from: null,
+  share_with: [],
   can_undo: null,
   history: [],
   ...over,

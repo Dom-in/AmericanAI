@@ -79,6 +79,16 @@ impl SkillService {
         self.propose(by, source, ProposalOrigin::ReviewedTask).await
     }
 
+    /// Draft a skill from work the company has finished several times. The
+    /// same path; the draft waits for the owner.
+    pub async fn propose_from_repeated_work(
+        &self,
+        by: &Actor,
+        source: ProposalSource,
+    ) -> SkillResult<ProposeResult> {
+        self.propose(by, source, ProposalOrigin::RepeatedWork).await
+    }
+
     /// "Save this run as a skill": the same path, started by a person.
     pub async fn save_run_as_skill(
         &self,

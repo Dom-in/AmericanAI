@@ -1,8 +1,9 @@
 //! SQL of the Knowledge Base.
 
 use super::{
-    Audience, Checked, Document, DocumentId, DocumentInfo, DocumentParts, MAX_DOCUMENTS,
-    MAX_READ_CHARS, PassageHit, Reader, SaveRefusal, Shown, passages,
+    Audience, Checked, Document, DocumentId, DocumentInfo, DocumentParts, HandedOver,
+    MAX_DOCUMENTS, MAX_READ_CHARS, PassageHit, Reader, SaveRefusal, Shown, Source, SourceState,
+    Sources, passages,
 };
 use aai_core::id::CompanyId;
 use aai_storage::{StorageError, parse_ts, ts};
@@ -52,7 +53,7 @@ macro_rules! info_columns {
 macro_rules! search_sql {
     ($($rule:tt)*) => {
         concat!(
-            "SELECT d.id, d.title, d.updated_at, p.part, f.text,
+            "SELECT d.id, d.title, d.version, d.updated_at, p.part, f.text,
                 (SELECT COUNT(*) FROM knowledge_passages c WHERE c.document_seq = d.seq) AS parts
              FROM knowledge_fts f
              JOIN knowledge_passages p ON p.seq = f.rowid
@@ -297,9 +298,14 @@ pub(super) async fn get(
     .fetch_optional(pool)
     .await?;
     row.map(|r| {
+        let body: String = r.get("body");
         Ok(Document {
             info: info(&r)?,
-            body: r.get("body"),
+            part_chars: passages::split(&body)
+                .iter()
+                .map(|p| p.chars().count())
+                .collect(),
+            body,
         })
     })
     .transpose()
@@ -311,6 +317,7 @@ fn hit(r: &SqliteRow) -> Result<PassageHit> {
         title: r.get("title"),
         part: r.get("part"),
         parts: r.get("parts"),
+        version: r.get("version"),
         text: r.get("text"),
         updated_at: parse_ts(r.get("updated_at"))?,
     })
@@ -359,7 +366,7 @@ pub(super) async fn read_as(
 ) -> Result<Option<DocumentParts>> {
     // One statement, so the rule and the text are of the same moment.
     let rows = sqlx::query(concat!(
-        "SELECT d.title, d.updated_at, p.part, f.text,
+        "SELECT d.title, d.version, d.updated_at, p.part, f.text,
             (SELECT COUNT(*) FROM knowledge_passages c WHERE c.document_seq = d.seq) AS parts
          FROM knowledge_documents d
          JOIN knowledge_passages p ON p.document_seq = d.seq
@@ -382,6 +389,7 @@ pub(super) async fn read_as(
         first: first.get("part"),
         last: first.get("part"),
         parts: first.get("parts"),
+        version: first.get("version"),
         text: String::new(),
         updated_at: parse_ts(first.get("updated_at"))?,
     };
@@ -397,4 +405,107 @@ pub(super) async fn read_as(
         out.last = r.get("part");
     }
     Ok(Some(out))
+}
+
+pub(super) async fn record_handed_over(
+    pool: &SqlitePool,
+    company: CompanyId,
+    work: &str,
+    pieces: &[HandedOver],
+) -> Result<()> {
+    let now = ts(aai_core::now());
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    for p in pieces {
+        sqlx::query(
+            "INSERT INTO knowledge_handed_over
+                (company_id, work, document_id, title, version, first_part, last_part, at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (work, document_id, version, first_part, last_part) DO NOTHING",
+        )
+        .bind(company.to_string())
+        .bind(work)
+        .bind(p.document.to_string())
+        .bind(&p.title)
+        .bind(p.version)
+        .bind(p.first)
+        .bind(p.last)
+        .bind(&now)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+pub(super) async fn sources(
+    pool: &SqlitePool,
+    company: CompanyId,
+    work: &str,
+    shown: Shown,
+) -> Result<Sources> {
+    let rows = sqlx::query(
+        "SELECT h.document_id, h.title, h.version, h.first_part, h.last_part,
+            d.version AS now_version, d.updated_at, d.title AS now_title,
+            (?2 = 1 OR d.audience IS 'company') AS visible,
+            EXISTS (SELECT 1 FROM knowledge_documents o
+                WHERE o.company_id = h.company_id AND o.id <> h.document_id
+                  AND (?2 = 1 OR o.audience = 'company')
+                  AND o.title = CASE WHEN ?2 = 1 THEN h.title ELSE d.title END COLLATE NOCASE
+            ) AS same_name
+         FROM knowledge_handed_over h
+         LEFT JOIN knowledge_documents d ON d.id = h.document_id AND d.company_id = h.company_id
+         WHERE h.company_id = ?1 AND h.work = ?3
+         ORDER BY h.seq",
+    )
+    .bind(company.to_string())
+    .bind(all(shown))
+    .bind(work)
+    .fetch_all(pool)
+    .await?;
+    let mut out = Sources::default();
+    let mut hidden: Vec<String> = Vec::new();
+    for r in &rows {
+        let id: String = r.get("document_id");
+        if !r.get::<bool, _>("visible") {
+            if !hidden.contains(&id) {
+                hidden.push(id);
+            }
+            continue;
+        }
+        let document: DocumentId = stored(&id, "id")?;
+        let version: u32 = r.get("version");
+        let piece = (r.get("first_part"), r.get("last_part"));
+        // Another version is another entry: its parts are not these parts.
+        if let Some(known) = out
+            .documents
+            .iter_mut()
+            .find(|s| s.document == document && s.version == version)
+        {
+            known.parts.push(piece);
+            continue;
+        }
+        let now: Option<u32> = r.get("now_version");
+        out.documents.push(Source {
+            document,
+            // An earlier name may be from when the document was not for them.
+            title: match r.get::<Option<String>, _>("now_title") {
+                Some(now_title) if shown != Shown::All => now_title,
+                _ => r.get("title"),
+            },
+            version,
+            parts: vec![piece],
+            state: match now {
+                None => SourceState::Deleted,
+                Some(now) if now == version => SourceState::Unchanged,
+                Some(_) => SourceState::Changed,
+            },
+            saved_at: r
+                .get::<Option<&str>, _>("updated_at")
+                .map(parse_ts)
+                .transpose()?,
+            same_name: r.get("same_name"),
+        });
+    }
+    out.hidden = hidden.len();
+    Ok(out)
 }

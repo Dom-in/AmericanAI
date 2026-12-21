@@ -1,12 +1,12 @@
 import { GraduationCap } from "lucide-react";
 import { Link } from "react-router";
 import { Disclosure } from "@/components/Disclosure";
-import { EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
+import { EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { CompanyGate, CompanyPicker } from "@/components/work";
-import type { FailureItem, LearnedItem } from "@/lib/api-learned";
+import type { BestFor, FailureItem, LearnedItem, RepeatedWork } from "@/lib/api-learned";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { failureTool, groupLearned, reasonText } from "@/lib/learned";
+import { bestText, failureTool, groupLearned, reasonText, workKind } from "@/lib/learned";
 import { LearnedCard } from "./LearnedCard";
 import { useCompanyLearning } from "./useLearned";
 import "./learned.css";
@@ -33,14 +33,21 @@ function Learned({ companyId }: { companyId: string }) {
       </div>
     );
   }
-  const { items, failures, switched_off } = learning.data;
+  const { items, failures, repeated, best, switched_off } = learning.data;
   const { todo, inUse, out } = groupLearned(items);
   return (
     <div className="learned">
       {switched_off.length > 0 && <p className="muted">{t("learned.switchedOff", { names: switched_off.join(", ") })}</p>}
-      {todo.length > 0 && (
+      {(todo.length > 0 || repeated.length > 0) && (
         <Panel title={t("learned.todo")} flush>
-          <Cards items={todo} />
+          <ul className="learned-list">
+            {repeated.map((r) => (
+              <Repeated key={r.proposal_id} work={r} />
+            ))}
+            {todo.map((i) => (
+              <LearnedCard key={i.id} item={i} />
+            ))}
+          </ul>
         </Panel>
       )}
       <Panel title={t("learned.inUse")} flush>
@@ -61,6 +68,15 @@ function Learned({ companyId }: { companyId: string }) {
           </EmptyState>
         )}
       </Panel>
+      {best.length > 0 && (
+        <Disclosure title={t("learned.best.title")} summary={t("learned.best.summary")}>
+          <ul className="learned-list">
+            {best.map((b) => (
+              <Compared key={`${b.compared}:${b.work_kind}`} best={b} />
+            ))}
+          </ul>
+        </Disclosure>
+      )}
       {out.length > 0 && (
         <Disclosure title={t("learned.out", { count: out.length })} summary={t("learned.outSummary")}>
           <Cards items={out} />
@@ -86,6 +102,47 @@ function Cards({ items }: { items: LearnedItem[] }) {
         <LearnedCard key={i.id} item={i} />
       ))}
     </ul>
+  );
+}
+
+/** Repeated work the owner can turn into a skill. Deciding happens where every drafted skill is decided on. */
+export function Repeated({ work: r }: { work: RepeatedWork }) {
+  return (
+    <li className="learned-card">
+      <p className="learned-text">{t("learned.repeated", { count: r.times })}</p>
+      <p className="learned-meta">
+        {`${t("learned.latest")} `}
+        <Link to={`/tasks/${r.task_id}`}>{r.task_title}</Link>
+      </p>
+      <div className="learned-actions">
+        <Link className="btn btn-secondary btn-sm" to="/skills">
+          {t("learned.openSkill")}
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+/** The counts next to each other. Who gets the work stays the owner's choice. */
+export function Compared({ best: b }: { best: BestFor }) {
+  return (
+    <li className="learned-card">
+      <p className="learned-text">
+        <strong>{workKind(b.work_kind)}</strong>
+        {` · ${t(b.compared === "models" ? "learned.best.models" : "learned.best.employees")}`}
+      </p>
+      <p className="learned-result">
+        <Status tone={b.verdict === "first" ? "ok" : "neutral"}>{bestText(b)}</Status>
+      </p>
+      <ul className="learned-history">
+        {b.options.map((o) => (
+          <li key={o.id}>
+            {b.compared === "employees" ? <Link to={`/employees/${o.id}`}>{o.name}</Link> : o.name}
+            <span className="faint">{` · ${t("learned.best.count", { good: o.tally.tasks - o.tally.with_problem, tasks: o.tally.tasks })}`}</span>
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 }
 

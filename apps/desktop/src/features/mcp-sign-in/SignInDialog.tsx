@@ -35,7 +35,7 @@ export function SignInDialog({ serverId, serverName, onClose, onDone }: { server
           <Button variant="ghost" onClick={close}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="mcp-sign-in" busy={signIn.isPending} disabled={!ready}>
+          <Button variant="primary" type="submit" form="mcp-sign-in" busy={signIn.isPending} why={!ready && t("whyOff.missing")}>
             {t("mcpSignIn.open")}
           </Button>
         </>

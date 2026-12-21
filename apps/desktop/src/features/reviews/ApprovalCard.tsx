@@ -201,7 +201,7 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
             <Button onClick={() => setDenying(true)} disabled={decide.isPending}>
               {tt("reviews.deny")}
             </Button>
-            <Button variant="primary" onClick={() => decide.mutate(true)} busy={decide.isPending} disabled={draft.isBlank}>
+            <Button variant="primary" onClick={() => decide.mutate(true)} busy={decide.isPending} why={draft.isBlank && tt("whyOff.write")}>
               {r.outgoing ? tt("secretCheck.send") : draft.isChanged ? tt("draftCards.send") : tt("reviews.allowOnce")}
             </Button>
           </>

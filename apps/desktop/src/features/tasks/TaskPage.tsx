@@ -251,7 +251,7 @@ function TaskBody({ view }: { view: TaskView }) {
                 </Button>
               )
             )}
-            <Button icon={Pencil} onClick={() => setEditing(true)} disabled={!open}>
+            <Button icon={Pencil} onClick={() => setEditing(true)} why={!open && tt("whyOff.taskOver")}>
               {tt("common.edit")}
             </Button>
           </div>
@@ -434,10 +434,10 @@ function GiveTask({ people, busy, onGive, onAssign }: { people: readonly { id: s
           </option>
         ))}
       </select>
-      <Button variant="primary" type="submit" icon={Play} busy={busy} disabled={!who}>
+      <Button variant="primary" type="submit" icon={Play} busy={busy} why={!who && tt("whyOff.person")}>
         {tt("tasks.assignAndStart")}
       </Button>
-      <Button variant="ghost" onClick={() => onAssign(who)} disabled={!who || busy}>
+      <Button variant="ghost" onClick={() => onAssign(who)} why={!who && tt("whyOff.person")} disabled={busy}>
         {tt("tasks.onlyAssign")}
       </Button>
     </form>
@@ -495,7 +495,7 @@ function Dependencies({ view, disabled }: { view: TaskView; disabled: boolean })
               </option>
             ))}
           </select>
-          <Button size="sm" disabled={!adding} busy={change.isPending} onClick={() => change.mutate({ id: adding, add: true })}>
+          <Button size="sm" why={!adding && tt("whyOff.choose")} busy={change.isPending} onClick={() => change.mutate({ id: adding, add: true })}>
             {tt("tasks.addDependency")}
           </Button>
         </div>
