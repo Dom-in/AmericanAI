@@ -20,10 +20,12 @@
 
 pub mod catalogue;
 mod github;
+mod github_gate;
 mod model;
 pub mod tools;
 
 pub use github::{GITHUB_APP, GithubUse, GithubUseRepository};
+pub(crate) use github_gate::GithubGate;
 pub use model::*;
 
 use crate::AppCore;
@@ -220,7 +222,13 @@ impl AppCore {
         };
         let mut all = self.app_connections().await?;
         all.insert(app.id.clone(), record.clone());
-        self.save_app_connections(&all).await?;
+        if let Err(e) = self.save_app_connections(&all).await {
+            // Without its record a server on an account's token would not be
+            // checked (`github_gate`): take both back.
+            self.delete_secrets(&record.secret_refs);
+            self.mcp.remove_server(server_id).await?;
+            return Err(e);
+        }
         self.app_connection_view(&record).await
     }
 

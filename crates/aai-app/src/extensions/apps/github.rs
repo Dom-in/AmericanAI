@@ -5,7 +5,8 @@
 //! MCP servers may only read credentials under `mcp.` (see `McpSecrets`), so
 //! the app keeps its own entry in the credential store and this module keeps
 //! that entry in step: a replaced token is replaced there too, and
-//! disconnecting the account takes the tools away.
+//! disconnecting the account takes the tools away. What employees reach with
+//! that token is limited in `github_gate`.
 //!
 //! A tool connection made before this, with a token of its own, keeps working
 //! until the owner chooses the account's token for it.
@@ -104,13 +105,28 @@ impl AppCore {
             json!({ "app": GITHUB_APP, "git_account": id }),
         )
         .await?;
-        let stored = self.write_github_tools_token(record, &token).await;
-        self.audit_mcp_failure(actor, "github_tools_account", &stored)
-            .await;
-        stored?;
-        record.git_account = Some(id);
+        // The record first: from here on every call is checked against the
+        // company's repositories (`github_gate`), so the account's token is
+        // never in use without that check.
+        let before = record.git_account.replace(id);
         let record = record.clone();
         self.save_app_connections(&all).await?;
+        let stored = self.write_github_tools_token(&record, &token).await;
+        self.audit_mcp_failure(actor, "github_tools_account", &stored)
+            .await;
+        // Back to what it was, but only if the new token is certainly not in use.
+        let kept_old = record.secret_refs.iter().all(|r| {
+            self.secrets
+                .get(r)
+                .is_ok_and(|kept| kept.as_deref() != Some(token.as_str()))
+        });
+        if stored.is_err() && kept_old {
+            if let Some(r) = all.get_mut(GITHUB_APP) {
+                r.git_account = before;
+            }
+            self.save_app_connections(&all).await?;
+        }
+        stored?;
         self.app_connection_view(&record).await
     }
 

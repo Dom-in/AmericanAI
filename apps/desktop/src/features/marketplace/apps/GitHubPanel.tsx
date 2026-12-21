@@ -84,13 +84,20 @@ function EmployeeTools({ card, accounts }: { card: AppCard; accounts: Awaited<Re
     return (
       <>
         <ConnectionPanel app={app} connection={connection} words={words} />
-        {!connection.git_account && (
+        {connection.git_account ? (
+          <p className="muted">{t("githubApp.toolsReach")}</p>
+        ) : (
           <div className="stack">
-            <p className="muted">{t("githubApp.toolsOwn")}</p>
+            <p className="muted">
+              {t("githubApp.toolsOwn")} {t("githubApp.toolsOwnReach")}
+            </p>
+            {first && <p className="muted">{t("githubApp.toolsReach")}</p>}
             {first && (
-              <Button busy={join.isPending} onClick={() => join.mutate(first.id)}>
-                {t("githubApp.toolsJoin")}
-              </Button>
+              <div>
+                <Button busy={join.isPending} onClick={() => join.mutate(first.id)}>
+                  {t("githubApp.toolsJoin")}
+                </Button>
+              </div>
             )}
             {join.error && <ErrorState compact error={join.error} title={t("marketplaceApps.actionFailed")} />}
           </div>

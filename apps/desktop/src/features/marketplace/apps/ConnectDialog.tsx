@@ -10,11 +10,15 @@ import { useCompanies, useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { commandLine } from "./logic";
 
+/** The choice of a key of its own instead of a connected account. */
+const OWN_KEY = "own-key";
+
 /**
  * Connect an app: who it is for, and the credentials it needs. What is typed
  * is sent once, straight to the credential store, and cleared here whether
- * the connection works or not. GitHub's tools take no credential here: they
- * use a connected account (`gitAccounts`).
+ * the connection works or not. GitHub's tools use a connected account
+ * (`gitAccounts`), limited by the app to the company's repositories, or a
+ * separate key that the person limits themselves.
  */
 export function ConnectDialog({ app, gitAccounts, onClose }: { app: AppEntry | null; gitAccounts?: readonly GitAccount[]; onClose: () => void }) {
   useT();
@@ -24,10 +28,11 @@ export function ConnectDialog({ app, gitAccounts, onClose }: { app: AppEntry | n
   const [employeeId, setEmployeeId] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   const [chosenAccount, setAccount] = useState("");
-  const gitAccount = chosenAccount || gitAccounts?.[0]?.id;
+  const gitAccount = chosenAccount === OWN_KEY ? undefined : chosenAccount || gitAccounts?.[0]?.id;
   const org = useOrgView(companyId || null);
   const close = () => {
     setValues({});
+    setAccount("");
     onClose();
   };
   const connect = useMutation({
@@ -40,12 +45,12 @@ export function ConnectDialog({ app, gitAccounts, onClose }: { app: AppEntry | n
     },
   });
   if (!app) return null;
-  const needs = gitAccounts ? [] : app.needs.filter((n) => n.kind !== "oauth");
+  const needs = gitAccount ? [] : app.needs.filter((n) => n.kind !== "oauth");
   const ready = companyId !== "" && needs.every((n) => (values[n.id] ?? "").trim() !== "");
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const scope: AppScope = employeeId ? { kind: "employee", company_id: companyId, employee_id: employeeId } : { kind: "company", company_id: companyId };
-    connect.mutate({ app_id: app.id, scope, values, ...(gitAccounts && gitAccount ? { git_account: gitAccount } : {}) });
+    connect.mutate({ app_id: app.id, scope, values, ...(gitAccount ? { git_account: gitAccount } : {}) });
   };
   const command = commandLine(app);
   return (
@@ -98,20 +103,25 @@ export function ConnectDialog({ app, gitAccounts, onClose }: { app: AppEntry | n
             </select>
           )}
         </Field>
-        {gitAccounts && gitAccounts.length > 1 && (
-          <Field label={t("githubApp.toolsAccount")}>
+        {gitAccounts && (
+          <Field label={t("githubApp.toolsKey")}>
             {(p) => (
-              <select className="select" value={gitAccount} onChange={(e) => setAccount(e.target.value)} {...p}>
+              <select className="select" value={gitAccount ?? OWN_KEY}
+                onChange={(e) => {
+                  setAccount(e.target.value);
+                  setValues({});
+                }} {...p}>
                 {gitAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.display_name}
+                    {t("githubApp.toolsAccount")}: {a.display_name}
                   </option>
                 ))}
+                <option value={OWN_KEY}>{t("githubApp.toolsOwnKey")}</option>
               </select>
             )}
           </Field>
         )}
-        {gitAccounts && <p className="muted">{t("githubApp.toolsShared")}</p>}
+        {gitAccounts && <p>{t(gitAccount ? "githubApp.toolsReach" : "githubApp.toolsOwnReach")}</p>}
         {needs.map((n) => (
           <Field key={n.id} label={n.label} hint={n.hint ?? undefined}>
             {(p) => (

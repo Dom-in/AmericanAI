@@ -504,7 +504,14 @@ impl AppCore {
             Arc::new(extensions::McpSecrets(secrets.clone())),
             extensions::mcp_config(&db).await?,
         )
-        .with_token_store(secrets.clone());
+        .with_token_store(secrets.clone())
+        // GitHub's tools on the connected account stay in the caller's repositories.
+        .with_call_gate(Arc::new(extensions::apps::GithubGate {
+            db: db.clone(),
+            git: git.clone(),
+            org: org.clone(),
+            tasks: tasks.clone(),
+        }))?;
         let mcp_tools = McpToolset::new(mcp.clone());
         let mcp_registration = mcp_tools.register(&mut registry).await?;
         extensions::log_registration(&mcp_registration);
