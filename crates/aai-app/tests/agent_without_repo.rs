@@ -44,6 +44,12 @@ async fn a_task_without_a_repository_is_done_in_a_folder_and_reaches_the_owner()
     assert_eq!(state(&w, task).await, FolderState::Task);
     let told = std::fs::read_to_string(own.join("hello.txt")).unwrap();
     assert!(told.contains("no pull request to open"), "{told}");
+    // In the review once: from git, though the app keeps a copy for undo too.
+    let inbox = w.core.review_inbox(&w.owner, None).await.unwrap();
+    let files = &inbox.items[0].diff.files;
+    let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(paths, ["hello.txt"], "{files:?}");
+    assert!(files[0].diff.is_some(), "{files:?}");
 
     // Listed in Files, on the task.
     let files = w
