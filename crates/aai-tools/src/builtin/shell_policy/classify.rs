@@ -65,6 +65,14 @@ const LAUNCHERS: &[&str] = &[
     "flock",
     "stdbuf",
     "time",
+    "strace",
+    "chroot",
+    "unshare",
+    "nsenter",
+    "valgrind",
+    "firejail",
+    "bwrap",
+    "uvx",
 ];
 
 /// Interpreters that run code given inline with one of these flags, by base
@@ -92,6 +100,7 @@ const INLINE_INTERPRETERS: &[(&str, &[&str])] = &[
             "--command",
             "-ix",
             "--init-command",
+            "--args",
         ],
     ),
     ("rscript", &["-e"]),
@@ -201,6 +210,11 @@ fn code_arguments<'a>(program: &str, args: &'a [String]) -> Vec<&'a String> {
                     .any(|f| a.eq_ignore_ascii_case(f))
             }),
             "su" | "script" => has(&["-c", "--command"]),
+            // `pipx run x`, `uv run x`: the package or command named next runs.
+            "pipx" | "uv" => args
+                .iter()
+                .find(|a| !a.starts_with('-'))
+                .is_some_and(|a| a.eq_ignore_ascii_case("run")),
             "wmic" => {
                 let all = args.join(" ").to_lowercase();
                 all.contains("process") && all.contains("create")

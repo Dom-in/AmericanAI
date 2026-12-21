@@ -406,3 +406,40 @@ fn remaining_launchers_and_fewer_false_refusals() {
     // A bundle with -e still counts for perl.
     assert!(denied(&call("perl", &["-lne", "system('reboot')"])));
 }
+
+/// S155: wrappers that run the program named in their arguments.
+#[test]
+fn wrappers_pass_a_denied_name_to_the_deny_list() {
+    let policy = ShellPolicy::default();
+    let facts = ProjectFacts::default();
+    let call = |program: &str, args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+        policy.classify_direct(program, &args, &facts)
+    };
+    let denied = |c: &CommandClass| matches!(c, CommandClass::Denied { .. });
+    for (program, args) in [
+        ("strace", &["-f", "reboot"][..]),
+        ("chroot", &["/", "shutdown"][..]),
+        ("unshare", &["-r", "reboot"][..]),
+        ("nsenter", &["-t", "1", "-m", "diskpart"][..]),
+        ("valgrind", &["reboot"][..]),
+        ("firejail", &["shutdown"][..]),
+        ("bwrap", &["--bind", "/", "/", "reboot"][..]),
+        ("uvx", &["reboot"][..]),
+        ("pipx", &["run", "reboot"][..]),
+        ("uv", &["run", "shutdown"][..]),
+        ("uv", &["--quiet", "run", "reboot"][..]),
+        ("gdb", &["--args", "reboot", "now"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(denied(&class), "{program} {args:?}: {class:?}");
+    }
+    for (program, args) in [
+        ("pipx", &["list", "reboot"][..]),
+        ("uv", &["pip", "install", "reboot-tools"][..]),
+        ("gdb", &["./app", "core"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(!denied(&class), "{program} {args:?}: {class:?}");
+    }
+}
