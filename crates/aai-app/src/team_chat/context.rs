@@ -9,7 +9,7 @@
 use super::store::{ChatStore, Delivery};
 use aai_comms::{CommsService, Page, Participant};
 use aai_core::CoreResult;
-use aai_core::id::{EmployeeId, MessageId};
+use aai_core::id::{EmployeeId, MessageId, TaskId};
 use aai_runtime::{Run, RunStore};
 use aai_workforce::{RunPreparer, blocks};
 use async_trait::async_trait;
@@ -67,6 +67,24 @@ pub(super) async fn conversation(
     }
     out.reverse();
     Ok(out)
+}
+
+/// What the person wrote that the reply behind `task` answers; `None` when
+/// the task is no reply.
+pub(crate) async fn asked_in_chat(
+    comms: &CommsService,
+    db: &aai_storage::Db,
+    task: TaskId,
+) -> CoreResult<Option<String>> {
+    let store = ChatStore::new(db.pool().clone());
+    let Some(reply) = store.reply_of_task(task).await? else {
+        return Ok(None);
+    };
+    let mut asked = Vec::new();
+    for id in store.messages_of(&reply.id).await? {
+        asked.push(comms.get_message(id, reply.with).await?.body);
+    }
+    Ok(Some(asked.join("\n")))
 }
 
 /// One line of JSON between the markers, so no message can close the block

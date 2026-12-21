@@ -231,6 +231,7 @@ async fn app() -> App {
     let repo = ConnectedRepo {
         id: RepositoryId::new(),
         account_id: Some(account.id),
+        company_id: None,
         project_id: None,
         owner: "acme".into(),
         name: "widgets".into(),

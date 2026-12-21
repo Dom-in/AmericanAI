@@ -149,6 +149,7 @@ impl World {
             .git
             .connect_repository(NewConnectedRepo {
                 account_id: Some(account),
+                company_id: None,
                 project_id: None,
                 owner: "octo-owner".into(),
                 name: "shop".into(),

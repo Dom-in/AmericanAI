@@ -9,7 +9,7 @@ use aai_core::{CoreError, OverlapMode};
 use aai_gateway::*;
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_runtime::trailing_progress;
-use aai_tasks::overlap::WorkLeases;
+use aai_tasks::overlap::{OverlapNotice, OverlapNotices, WorkLeases};
 use aai_tasks::{NewTask, TaskStatus};
 use async_trait::async_trait;
 use serde_json::json;
@@ -358,4 +358,71 @@ async fn in_warn_mode_a_write_runs_with_a_warning_but_a_delete_never_does() {
             .unwrap()
             .is_empty()
     );
+}
+
+/// B waits for a task that has ended, and nobody started B: what is left when
+/// the database was locked at the end of A.
+async fn missed_waiter(w: &World, who: EmployeeId) -> (TaskId, TaskId) {
+    let a = w.task("Fix the pool in src/db.rs", who).await;
+    w.core.start_task_work(a).await.unwrap();
+    w.until_status(a, TaskStatus::Completed).await;
+    assert!(w.core.wait_for_idle(WAIT).await);
+    let b = w.task("Speed up src/db.rs queries", who).await;
+    let held = OverlapNotice {
+        company_id: w.company,
+        task_id: b,
+        other_task_id: a,
+        other_title: "Fix the pool in src/db.rs".into(),
+        kind: OverlapKind::Held,
+        files: vec!["src/db.rs".into()],
+        modules: vec![],
+        reason: "Waits for it. It starts when that work ends.".into(),
+        at: aai_core::now(),
+    };
+    OverlapNotices::new(&w.core.db)
+        .set_start(b, &[held])
+        .await
+        .unwrap();
+    (a, b)
+}
+
+#[tokio::test]
+async fn a_waiter_that_was_missed_is_started_by_the_next_look() {
+    let w = world(Duration::from_millis(300)).await;
+    let ada = w.employee("Ada").await;
+    let (_, b) = missed_waiter(&w, ada).await;
+
+    // Ada is busy: B keeps its place and says so.
+    let c = w.task("Write the news", ada).await;
+    w.core.start_task_work(c).await.unwrap();
+    assert!(w.core.start_ended_overlap_waits().await.unwrap().is_empty());
+    let board = w.core.work_overlaps(w.company).await.unwrap();
+    assert_eq!((board.len(), board[0].kind), (1, OverlapKind::Held));
+    assert!(board[0].reason.contains("has ended"), "{}", board[0].reason);
+
+    assert!(w.core.wait_for_idle(WAIT).await);
+    assert_eq!(w.core.start_ended_overlap_waits().await.unwrap(), vec![b]);
+    w.until_status(b, TaskStatus::Completed).await;
+    assert!(w.core.work_overlaps(w.company).await.unwrap().is_empty());
+    assert!(w.core.start_ended_overlap_waits().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn after_a_stop_a_waiter_is_for_the_owner_to_start_and_the_board_says_so() {
+    let w = world(Duration::from_millis(1)).await;
+    let ada = w.employee("Ada").await;
+    let (_, b) = missed_waiter(&w, ada).await;
+    let shown = async || w.core.work_overlaps(w.company).await.unwrap()[0].kind;
+
+    w.core.set_emergency_stop(true).await.unwrap();
+    assert!(w.core.start_ended_overlap_waits().await.unwrap().is_empty());
+    assert_eq!(shown().await, OverlapKind::OwnerStart);
+    w.core.set_emergency_stop(false).await.unwrap();
+    assert!(w.core.start_ended_overlap_waits().await.unwrap().is_empty());
+    assert_eq!(shown().await, OverlapKind::OwnerStart);
+    assert!(!w.core.is_task_running(b));
+
+    w.core.start_task_work(b).await.unwrap();
+    w.until_status(b, TaskStatus::Completed).await;
+    assert!(w.core.work_overlaps(w.company).await.unwrap().is_empty());
 }

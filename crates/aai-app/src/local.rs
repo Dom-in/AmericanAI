@@ -34,10 +34,7 @@ pub struct LocalProbe {
 pub fn local_server_kinds() -> Vec<ProviderKind> {
     ProviderKind::ALL
         .into_iter()
-        .filter(|k| {
-            let d = k.descriptor();
-            d.local && d.protocol != Protocol::Mock
-        })
+        .filter(|k| k.is_local_server())
         .collect()
 }
 
@@ -101,7 +98,7 @@ impl AppCore {
         base_url: Option<String>,
     ) -> CoreResult<LocalProbe> {
         let d = provider.descriptor();
-        if !d.local || d.protocol == Protocol::Mock {
+        if !provider.is_local_server() {
             return Err(CoreError::Invalid(format!(
                 "{} is not a local model server",
                 d.name

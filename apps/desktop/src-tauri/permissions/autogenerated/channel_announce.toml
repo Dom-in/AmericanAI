@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-channel-announce"
+description = "Enables the channel_announce command without any pre-configured scope."
+commands.allow = ["channel_announce"]
+
+[[permission]]
+identifier = "deny-channel-announce"
+description = "Denies the channel_announce command without any pre-configured scope."
+commands.deny = ["channel_announce"]

@@ -12,7 +12,13 @@ export function stageOf(v: VendorSignInView): Stage {
   return "ready";
 }
 
-export const names = (v: VendorSignInView) => ({ vendor: v.vendor, app: v.app, account: v.account_name });
+export const names = (v: VendorSignInView) => ({ vendor: v.vendor, app: v.app, account: v.account_name, name: v.name ?? v.account_name });
+
+/** Which account this is: the app, and for a further account what the owner called it. */
+export const accountTitle = (v: VendorSignInView) => (v.name === null ? v.app : `${v.app}: ${v.name}`);
+
+/** Belongs in the list of what is connected: in use, or added there by the owner. */
+export const isListed = (v: VendorSignInView) => v.account_of !== null || stageOf(v) === "connected";
 
 /** How the last try ended, when the rest of the card does not already say it. */
 export function resultText(v: VendorSignInView): { tone: "warn" | "muted"; text: string } | null {

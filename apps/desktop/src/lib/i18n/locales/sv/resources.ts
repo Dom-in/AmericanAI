@@ -95,6 +95,8 @@ export default {
   "access.open_endpoint.note": "En adress som används utan nyckel. Den som driver den avgör om den kostar något.",
   "access.local_server.label": "På den här datorn",
   "access.local_server.note": "Körs på den här datorn. Ingen kostnad per meddelande registreras.",
+  "access.paired_computer.label": "På en annan dator du har",
+  "access.paired_computer.note": "Körs på din egen dator. Ingen kostnad per meddelande registreras.",
   "access.demo.label": "Övningsläge (ingen AI)",
   "access.demo.note": "Inbyggt för att prova appen. Det svarar med färdig text och kontaktar aldrig någon.",
   "limitSource.configured_monthly_budget": "Månadsbudget som du har satt",

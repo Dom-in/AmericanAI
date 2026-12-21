@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (votre abonnement)",
+  apiKeyApp: "{app} (clé API)",
   title: "Applications IA sur ce PC",
   description: "Des applications IA comme Claude Code avec lesquelles vos employés peuvent travailler. Vous vous connectez vous-même dans l'application, ou vous utilisez une clé enregistrée.",
   checkAgain: "Vérifier à nouveau",
@@ -59,4 +61,6 @@ export default {
   usageSeen: "signalé {when}",
   companyStays: "Les règles de votre entreprise avaient déjà été modifiées et n'ont pas pu être rétablies : {reason}",
   quotaNotReported: "Non disponible : cette application n'a pas encore indiqué son utilisation pendant une exécution. AmericanAI n'affiche que ce que l'application indique elle-même et ne fait jamais d'estimation.",
+  oneAccount: "Un compte à la fois : l’éditeur de cette application ne décrit aucun moyen pour d’autres programmes d’en séparer plusieurs.",
+  manageAccount: "Gérer ce compte",
 };

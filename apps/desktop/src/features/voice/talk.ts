@@ -48,6 +48,8 @@ export class Talk {
   /** What happened while the microphone was still opening. */
   private early: "let_go" | "let_go_unsent" | null = null;
   private listeners = new Set<() => void>();
+  /** How many places show that the microphone is on. */
+  private signs = 0;
 
   constructor(
     private readonly backend: TalkBackend,
@@ -72,8 +74,21 @@ export class Talk {
     this.listeners.forEach((l) => l());
   }
 
+  /**
+   * The line that says the microphone is on is on the screen; call the answer when it goes.
+   * The microphone is never on without it.
+   */
+  showSign = (): (() => void) => {
+    this.signs += 1;
+    return () => {
+      this.signs -= 1;
+      if (this.signs === 0 && this.state.phase !== "writing") this.cancel();
+    };
+  };
+
   /** The button or the keys went down. */
   press(): void {
+    if (this.signs === 0) return;
     if (this.state.phase === "listening" && this.state.latched) return void this.finish(true);
     if (this.state.phase !== "idle") return;
     this.pressedAt = this.now();
@@ -91,6 +106,7 @@ export class Talk {
 
   /** Start or end with one press, for the keyboard and screen readers. */
   toggle(): void {
+    if (this.signs === 0) return;
     if (this.state.phase === "idle") {
       this.press();
       this.set({ latched: true });
@@ -99,6 +115,7 @@ export class Talk {
 
   /** Begin a voice message, or end it. */
   record(): void {
+    if (this.signs === 0) return;
     if (this.state.phase === "idle") {
       this.press();
       this.set({ latched: true, recording: true });

@@ -1,21 +1,21 @@
 # Bridge
 
-The Bridge is meant to let one AmericanAI installation (the hub, which owns
-the organisation database) use the hardware of other machines the owner
-controls (nodes): run leased tasks there, use their local models, read their
-resource reports. Nodes dial out to the hub; the hub never dials a node.
+The Bridge links computers the owner controls. In the application (page
+Bridge Network) it does one thing: the companies on one PC, the **main**
+computer (hub), use the AI models running on another PC (node). The node dials
+the hub; the hub never dials a node.
 
-**Status: In progress.** `aai-bridge` is uncommitted and was changing while
-this document was written (modules `hub`, `node` and `link` appeared during
-the day, 2026-12-17). It has unit tests inside the source files (about 36
-when counted) and an empty `tests/` directory. The node binary
-([src/bin/aai-bridge-node.rs](../../crates/aai-bridge/src/bin/aai-bridge-node.rs))
-is an empty `fn main(){}`. Nothing in `aai-app` or the desktop depends on the
-crate: **the application opens no listening port and cannot pair with
-anything.** The desktop's Bridge Network screen is a placeholder. This
-document did not run the crate's tests.
+**Status: built, off by default.** `aai_app::bridge` opens a listener only
+after the owner turned it on, on one address the owner chose. Tested with two
+application instances over loopback TCP
+(`crates/aai-app/tests/bridge.rs`). **Two physical computers, a real network
+and the question Windows asks were not tested.**
 
-Everything below describes code as read, not a feature a user has.
+The crate can do more than the application uses: leased tasks, file transfer
+and log reading exist in `aai-bridge` and stay off. The page cannot grant them
+and the application installs no handler for them. Remote tasks were left out on
+purpose: the executor would run on the accounts of the other PC, without the
+approvals of the owner there.
 
 ## Parts
 
@@ -24,8 +24,9 @@ Everything below describes code as read, not a feature a user has.
 | [identity.rs](../../crates/aai-bridge/src/identity.rs) | A device is a `DeviceId` plus a static key pair. The private key is held behind a `KeyStore` trait; the public half is in `bridge_local_device` |
 | [pairing.rs](../../crates/aai-bridge/src/pairing.rs) | One-time pairing tickets and the mutual proof exchange |
 | [transport/noise.rs](../../crates/aai-bridge/src/transport/noise.rs) | Encrypted TCP transport: the Noise XX pattern with X25519, ChaCha20-Poly1305 and BLAKE2s, through the `snow` crate |
+| [net.rs](../../crates/aai-bridge/src/net.rs) | Which addresses may be listened on or dialled: private IPv4 and loopback only |
 | [transport/memory.rs](../../crates/aai-bridge/src/transport/memory.rs) | In-memory transport used by tests |
-| [protocol.rs](../../crates/aai-bridge/src/protocol.rs) | Version 1 JSON frames; maximum frame size 1 MiB |
+| [protocol.rs](../../crates/aai-bridge/src/protocol.rs) | JSON frames, protocol versions 1 to 4; maximum frame size 1 MiB |
 | [grants.rs](../../crates/aai-bridge/src/grants.rs) | What a paired device is allowed to do |
 | [peers.rs](../../crates/aai-bridge/src/peers.rs) | Paired devices: pinned key, role, status (`Active`, `Revoked`), grants, last known models and resources |
 | [hub.rs](../../crates/aai-bridge/src/hub.rs), [node.rs](../../crates/aai-bridge/src/node.rs), [link.rs](../../crates/aai-bridge/src/link.rs) | The two roles and the shared session |
@@ -34,7 +35,10 @@ Everything below describes code as read, not a feature a user has.
 | [app.rs](../../crates/aai-bridge/src/app.rs) | Traits the application must implement: `TaskExecutor`, `InferenceBackend`, `LogSource` |
 | [audit.rs](../../crates/aai-bridge/src/audit.rs) | `bridge_audit` |
 
-Tables are in migration `0012_bridge.sql` (untracked).
+Tables are in migrations `0012_bridge.sql` and `0123_bridge_pairing.sql`. In the
+application the owner side is
+[aai-app/src/bridge](../../crates/aai-app/src/bridge/mod.rs), and a linked PC
+appears to the rest of the app as a gateway account of kind `paired_device`.
 
 ## Pairing
 
@@ -49,6 +53,12 @@ As implemented in `pairing.rs`:
 4. Both sides prove knowledge of the secret with HMAC-SHA-256 values bound to
    the encrypted channel, so a proof cannot be replayed on another connection.
 5. On success each side stores the other's public key as pinned.
+6. Both screens show a number computed from the two keys. Until the owner
+   confirmed it on a side, that side allows the other nothing. An unconfirmed
+   pairing is dropped after ten minutes.
+
+The text the owner copies is `ip:port/AAIB1-...`. Only a private address is
+accepted, so a code cannot make the app connect to a host on the internet.
 
 Ticket properties in the code: single use, expiring, invalidated after wrong
 proofs, attempts rate-limited, held in memory only (a hub restart cancels
@@ -99,22 +109,32 @@ These are statements about the code's intent as documented in its modules and
 unit tests. None has been tested across two real machines or a real network,
 and no adversarial testing has been done.
 
-## Not built
+## In the application
 
-- A hub listener or node runner in the application; the node binary.
-- Any UI for pairing, device lists, grants or revocation.
-- Integration tests (`tests/` is empty).
-- Implementations of `TaskExecutor` and `InferenceBackend` over the runtime
-  and gateway.
-- Discovery on the local network; NAT traversal; relays. A node must be able
-  to reach the hub's address directly.
-- Key rotation and recovery after a lost device beyond revoking its record.
-- An OS keystore-backed `KeyStore` was seen as a trait with a feature flag;
-  whether the keystore implementation is complete was not verified.
+- The private key is stored in the operating system's credential store, never in
+  the database. Pairing codes exist only in memory.
+- Using a model on another PC needs two switches: on the main PC "Use its AI
+  models here", on the other "Let ... use the AI models on this PC". Both start
+  off.
+- A node offers only models that run on that very PC: servers on a loopback
+  address, without models such a server forwards to a cloud. A model of a third
+  PC is never passed on.
+- Unlinking cuts the connection first and then updates the database.
+- The emergency stop closes the port and every connection on the PC where it is
+  engaged. They open again when it is released.
+- Every change needs the signed-in owner or an admin (`device.pair`,
+  `device.revoke`) and is written to the security log. Connections and refusals
+  are in `bridge_audit`.
+- AmericanAI adds no firewall rule. Windows may ask when the port opens for the
+  first time; private networks are enough.
 
-## Before this ships
+## Limits
 
-The security rule it must satisfy is rule 10 in
-[../architecture/SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md).
-Services behind the Bridge currently trust caller-stated identity; that has to
-change before a remote peer can reach them.
+- Home or office network only. No discovery, no NAT traversal, no relay.
+- The main PC is found by its address. When the router gives it another one, the
+  owner enters it on the other PC (the pinned key stays the same).
+- A laptop that gets the same private address in a foreign network listens there
+  too. Unknown devices are refused by their key, but the port is visible.
+- Answers arrive in one piece, not word by word.
+- No key rotation: "Start over" makes a new key and drops all pairings.
+- No adversarial testing by a third party has been done.

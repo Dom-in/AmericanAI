@@ -66,6 +66,8 @@ employee_hire
 employee_update
 employee_set_status
 employee_reinstate
+employee_comeback
+employee_bring_back
 employee_retire
 employee_change_manager
 employee_move_department
@@ -116,6 +118,12 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+knowledge_overview
+knowledge_document
+knowledge_search
+knowledge_save
+knowledge_delete
+knowledge_open_file
 outcome_jobs
 outcome_job_create
 outcome_job_start
@@ -146,6 +154,9 @@ attachment_open
 conversation_attachments
 attachments_check
 learning_set_enabled
+company_learning
+task_learned
+learned_decide
 automation_templates
 automations_list
 automation_create
@@ -299,6 +310,9 @@ vendor_sign_in
 vendor_sign_in_start
 vendor_sign_in_cancel
 vendor_sign_out
+vendor_accounts
+vendor_account_add
+vendor_account_remove
 vendor_set_default
 vendor_open_page
 # staffing
@@ -372,6 +386,7 @@ github_repositories
 github_disconnect
 github_open_page
 git_connect_repository
+git_repository_assign
 # repo sync
 repo_sync_list
 repo_sync_remote_branches
@@ -415,6 +430,12 @@ repo_action_run
 repo_action_run_get
 repo_action_run_stop
 repo_action_use_as_proof
+dev_workspaces
+dev_workspace
+dev_workspace_diff
+dev_workspace_open_folder
+dev_workspace_cleanup_preview
+dev_workspace_clean_up
 # prereqs
 prereqs_list_missing
 prereqs_request_install
@@ -589,6 +610,16 @@ team_chat_set_pinned
 team_chat_set_archived
 team_chat_mark_unread
 team_chat_reply
+# channels, announcements and the record of messages
+communication_list
+communication_page
+communication_search
+communication_mark_read
+channel_post
+channel_announce
+channel_create
+channel_update
+channel_set_archived
 # bundle
 bundle_export
 bundle_preview
@@ -613,6 +644,7 @@ notify_prefs_set
 notify_focus
 notify_digest_status
 notify_digest_now
+notify_test
 # ownerlink
 ownerlink_status
 ownerlink_setup
@@ -639,3 +671,14 @@ discord_bot_pause
 discord_bot_resume
 discord_bot_disable
 discord_bot_events
+bridge_status
+bridge_accept_computers
+bridge_set_on
+bridge_new_code
+bridge_cancel_code
+bridge_join
+bridge_confirm
+bridge_set_permission
+bridge_set_main_address
+bridge_remove
+bridge_start_over

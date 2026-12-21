@@ -4,6 +4,7 @@
  */
 import type { Completion, MilestoneStatus, ProjectStatus } from "./api-projects";
 import type { WorkTone } from "./work";
+import { fixed } from "./format";
 import { t as tt, localizeTable } from "@/lib/i18n";
 
 export const PROJECT_STATUS: Record<ProjectStatus, { label: string; tone: WorkTone; meaning: string }> = {
@@ -37,7 +38,7 @@ export const MILESTONE_STATUS: Record<MilestoneStatus, { label: string; tone: Wo
 export function describeCompletion(completion: Completion | null): string {
   if (!completion) return tt("projects.nothingToMeasure");
   if (completion.basis === "task_count") return tt("projects.tasksDone", { done: completion.done, count: completion.total });
-  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : fixed(n, 1));
   return tt("projects.effortDone", { done: fmt(completion.done), total: fmt(completion.total) });
 }
 

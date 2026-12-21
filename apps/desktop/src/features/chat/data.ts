@@ -8,6 +8,7 @@ import { chatToolsApi, type ChatQuote } from "@/lib/api-chat-tools";
 import { quotes } from "@/features/chat-tools";
 import { keepRecording, recordings } from "@/features/voice/recordings";
 import type { Attachment } from "@/lib/api-attachments";
+import { appName } from "@/features/external-agents/logic";
 import { extAgentsApi } from "@/lib/api-ext-agents";
 import { fallbackChainApi } from "@/lib/api-staffing";
 import { queryKeys } from "@/lib/events";
@@ -139,5 +140,5 @@ export function useAnswersThrough(employeeId: string): string | null | undefined
   const app = useQuery({ queryKey: [...queryKeys.extAgents, "name", id], queryFn: async () => (await extAgentsApi.status(id as string)).spec.display_name, enabled: id !== null, staleTime: Infinity });
   if (staffing.isError) return null;
   if (staffing.data === undefined) return undefined;
-  return id === null ? null : (app.data ?? (app.isError ? id : undefined));
+  return id === null ? null : ((app.data && appName(app.data)) ?? (app.isError ? id : undefined));
 }

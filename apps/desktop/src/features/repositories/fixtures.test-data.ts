@@ -34,6 +34,8 @@ export const settings = (over: Partial<RepoSyncSettings> = {}): RepoSyncSettings
 export const view = (over: Partial<RepoSyncView> = {}): RepoSyncView => ({
   repository_id: REPO_ID,
   full_name: "example/game-server",
+  company_id: "company-1",
+  project_id: null,
   default_branch: "main",
   work_branch: "dev",
   has_local_clone: true,
@@ -201,6 +203,8 @@ export const pendingApi: RepositoriesApi = {
   agentBranches: never,
   staleBranches: never,
   requestCleanup: never,
+  assignRepository: never,
+  listCompanies: never,
   previewSync: never,
   syncNow: never,
   syncHistory: never,

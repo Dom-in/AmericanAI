@@ -26,6 +26,8 @@ pub enum Protocol {
     Watsonx,
     /// OpenAI Responses API with a ChatGPT plan sign-in (`providers/chatgpt_plan`).
     ChatGptPlan,
+    /// Over the Bridge to another computer of the owner's (`gateway::PairedDevices`).
+    PairedDevice,
     /// Deterministic in-process provider for tests and offline demos.
     Mock,
 }
@@ -88,6 +90,9 @@ pub enum ProviderKind {
     /// The user's ChatGPT plan through "Sign in with ChatGPT" (`crate::chatgpt`).
     /// Not an OpenAI API key: the two are never exchanged for one another.
     ChatGptPlan,
+    /// Another computer of the owner's, paired over the Bridge. Added by
+    /// pairing it, never by hand.
+    PairedDevice,
 }
 
 /// One region or site of a provider. Keys usually do not cross regions.
@@ -241,7 +246,7 @@ impl ProviderDescriptor {
 }
 
 impl ProviderKind {
-    pub const ALL: [ProviderKind; 46] = [
+    pub const ALL: [ProviderKind; 47] = [
         Self::Anthropic,
         Self::OpenAi,
         Self::Gemini,
@@ -288,12 +293,24 @@ impl ProviderKind {
         Self::Jan,
         Self::Gpt4All,
         Self::ChatGptPlan,
+        Self::PairedDevice,
     ];
 
     /// A person's own consumer subscription, signed in to rather than keyed:
     /// only its owner may use it.
     pub fn is_personal_plan(self) -> bool {
         matches!(self, Self::ChatGptPlan)
+    }
+
+    /// The model runs on this very computer. A paired device's models are
+    /// local too (own hardware, no charge), but the text leaves this machine.
+    pub fn on_this_computer(self) -> bool {
+        self != Self::PairedDevice && self.descriptor().local
+    }
+
+    /// A model server reached at an address on this computer or network.
+    pub fn is_local_server(self) -> bool {
+        self.on_this_computer() && self != Self::Mock
     }
 
     pub fn descriptor(self) -> ProviderDescriptor {
@@ -313,7 +330,14 @@ mod tests {
         for k in ProviderKind::ALL {
             let d = k.descriptor();
             assert_eq!(d.kind, k);
-            if d.protocol != Protocol::Mock && k != ProviderKind::Custom {
+            // The last two have no address of their own.
+            if ![
+                ProviderKind::Custom,
+                ProviderKind::Mock,
+                ProviderKind::PairedDevice,
+            ]
+            .contains(&k)
+            {
                 assert!(
                     d.default_base_url.is_some()
                         || d.base_url_template.is_some()

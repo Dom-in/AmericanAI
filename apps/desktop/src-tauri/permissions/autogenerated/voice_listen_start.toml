@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-listen-start"
+description = "Enables the voice_listen_start command without any pre-configured scope."
+commands.allow = ["voice_listen_start"]
+
+[[permission]]
+identifier = "deny-voice-listen-start"
+description = "Denies the voice_listen_start command without any pre-configured scope."
+commands.deny = ["voice_listen_start"]

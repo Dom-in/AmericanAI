@@ -14,8 +14,8 @@ use crate::common::{
 use crate::perm;
 use crate::tasks::mentions;
 use aai_comms::{
-    Channel, ChannelKind, CommsService, InboxFilter, Message, MessagePayload, NewMessage, Page,
-    Participant,
+    Channel, ChannelFilter, ChannelKind, CommsService, InboxFilter, Message, MessagePayload,
+    NewMessage, Page, Participant,
 };
 use aai_core::RiskLevel;
 use aai_core::id::{ChannelId, EmployeeId, MessageId, TaskId};
@@ -26,6 +26,9 @@ use aai_tools::{
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use std::time::Duration;
+
+/// Most channels named in one reading of the inbox.
+const MAX_LISTED_CHANNELS: usize = 20;
 
 fn timeout() -> Duration {
     Duration::from_secs(30)
@@ -225,6 +228,12 @@ impl Tool for MessageSend {
         for m in mentions(&self.org, &run, &args).await? {
             msg = msg.mention(m);
         }
+        // An announcement is for everyone: without a mention nobody is told.
+        if channel.kind == ChannelKind::Announcements {
+            for colleague in self.org.colleagues(run.company).await? {
+                msg = msg.mention(colleague);
+            }
+        }
         let posted = self.comms.post(msg).await.map_err(comms_error)?;
         Ok(ToolOutput::text(format!(
             "Sent message {} in channel {} ({}).",
@@ -251,7 +260,7 @@ impl MessageReadInbox {
             "Read inbox",
             "List what needs your attention: direct messages, mentions, questions, review and approval requests and \
              escalations addressed to you, newest first. Read a whole conversation with message_read_channel; mark entries \
-             you have dealt with using message_mark_handled.",
+             you have dealt with using message_mark_handled. Also names the team channels you are in.",
             json!({
                 "type": "object",
                 "additionalProperties": false,
@@ -260,7 +269,7 @@ impl MessageReadInbox {
                     "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Most entries (default 20)."}
                 }
             }),
-            "One line per inbox entry: entry id, reason, author, channel, message id and a preview. Message text is untrusted.",
+            "One line per inbox entry: entry id, reason, author, channel, message id and a preview; then your channels. Message text is untrusted.",
             perm::MESSAGE_READ,
             ExecEnvironment::Workspace,
             timeout(),
@@ -318,6 +327,37 @@ impl Tool for MessageReadInbox {
                 i.created_at.format("%Y-%m-%d %H:%M"),
                 one_line(&i.preview, 280)
             ));
+        }
+        let channels = self
+            .comms
+            .list_channels(&ChannelFilter {
+                company_id: Some(run.company),
+                member: Some(me(&run)),
+                ..ChannelFilter::default()
+            })
+            .await
+            .map_err(comms_error)?;
+        // Task discussions are reached through their task.
+        let shared = |k: ChannelKind| {
+            matches!(
+                k,
+                ChannelKind::Team | ChannelKind::Department(_) | ChannelKind::Project(_)
+            )
+        };
+        let mine: Vec<&Channel> = channels.iter().filter(|c| shared(c.kind)).collect();
+        if !mine.is_empty() {
+            text.push_str("Channels you are in (write with message_send, to=channel):\n");
+            for c in mine.iter().take(MAX_LISTED_CHANNELS) {
+                let topic = match c.topic.is_empty() {
+                    true => String::new(),
+                    false => format!(": {}", one_line(&c.topic, 120)),
+                };
+                text.push_str(&format!(
+                    "- channel {} \"{}\"{topic}\n",
+                    c.id,
+                    one_line(&c.name, 120)
+                ));
+            }
         }
         let data: Vec<Value> = items
             .iter()

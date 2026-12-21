@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (twoja subskrypcja)",
+  apiKeyApp: "{app} (klucz API)",
   title: "Aplikacje AI na tym komputerze",
   description: "Aplikacje AI, takie jak Claude Code, przez które mogą pracować twoi pracownicy. Logujesz się w aplikacji samodzielnie albo używasz zapisanego klucza.",
   checkAgain: "Sprawdź ponownie",
@@ -59,4 +61,6 @@ export default {
   usageSeen: "zgłoszono {when}",
   companyStays: "Zasady firmy zostały już zmienione i nie udało się ich przywrócić: {reason}",
   quotaNotReported: "Niedostępne: ta aplikacja nie zgłosiła jeszcze swojego zużycia podczas pracy. AmericanAI pokazuje tylko to, co zgłasza sama aplikacja, i niczego nie szacuje.",
+  oneAccount: "Jedno konto naraz: twórca tej aplikacji nie opisuje sposobu, w jaki inne programy mogłyby rozdzielać kilka kont.",
+  manageAccount: "Zarządzaj tym kontem",
 };

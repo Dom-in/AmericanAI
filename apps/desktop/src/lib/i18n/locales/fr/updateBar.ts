@@ -33,5 +33,11 @@ export default {
   pauseFailed: "Le nouveau travail n'a pas pu être mis en pause",
   paused: "Le nouveau travail est en pause dans toutes les entreprises. Reprenez-le depuis la vue d'ensemble de chaque entreprise après le redémarrage.",
   workFinished: "Le travail en cours est terminé. Redémarrez pour terminer la mise à jour quand vous voulez.",
+  withdrawn: "v{version} n'est plus proposée. Son téléchargement a été supprimé et rien n'a été installé. Vous gardez votre version actuelle.",
+  replaced: "Votre téléchargement a été remplacé par v{version} et rien n'a été installé. Relancez la mise à jour pour l'obtenir.",
+  unconfirmedTitle: "Cette version n'a pas pu être vérifiée à nouveau",
+  unconfirmedBody: "AmericanAI n'a pas pu demander au serveur de mises à jour si v{version} est toujours proposée. Vérifiez votre connexion internet. Le téléchargement est conservé et sa signature a été vérifiée, mais la version a pu être retirée depuis. Vous pouvez l'installer maintenant ou réessayer plus tard.",
+  checkAgain: "Vérifier à nouveau",
+  installAnyway: "Installer quand même",
   connectionFailed: "le serveur de mises à jour est injoignable. Vérifiez la connexion et réessayez.",
 };
