@@ -3,7 +3,7 @@ export default {
   description: "Gdy praca się nie uda albo odeślesz ją do poprawy, pracownik dostaje krótką lekcję na kolejne zadania. Tu widzisz każdą z nich i to, czy pomogła.",
   loadFailed: "Nie udało się wczytać lekcji",
   switchedOff: "Uczenie jest wyłączone dla: {names}. Możesz je włączyć na stronie pracownika.",
-  todo: "Do zrobienia przez ciebie",
+  todo: "Do zrobienia",
   inUse: "Lekcje w użyciu",
   emptyTitle: "Na razie brak lekcji",
   emptyBody: "Odeślij pracę do poprawy i napisz, co było nie tak, a pracownik to zapamięta. Lekcje powstają też z pracy, która utknęła.",

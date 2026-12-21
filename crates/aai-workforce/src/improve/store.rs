@@ -19,6 +19,10 @@ use uuid::Uuid;
 /// The kind of work of task `t`: what it says it is, else its category.
 pub(super) const WORK_KIND: &str = "COALESCE(CASE WHEN json_valid(t.spec) THEN NULLIF(json_extract(t.spec, '$.kind'), '') END, t.category)";
 
+/// Whether failures of task `t` were being recorded from its start.
+pub(super) const RECORDED: &str = "(t.created_at >= (SELECT MAX(at) FROM learning_started) AND NOT EXISTS \
+    (SELECT 1 FROM employee_learning_settings s WHERE s.employee_id = t.assignee_id AND s.updated_at > t.created_at))";
+
 /// A new row of `learned_items`.
 #[derive(Debug, Clone)]
 pub(crate) struct NewItem<'a> {
@@ -214,12 +218,15 @@ impl ImproveStore {
         Ok((new, true))
     }
 
-    /// Give lessons recorded before this table existed their row.
+    /// Give lessons recorded before this table existed their row, and one whose
+    /// recording was cut short. A lesson of the last minute is left alone: its
+    /// own row, with the full reason, may be about to be written.
     pub(crate) async fn adopt(&self, company: CompanyId) -> CoreResult<()> {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT OR IGNORE INTO learned_items (id, company_id, employee_id, kind, rule, signature, work_kind, \
              task_id, state, decided_by, memory_id, created_at, in_use_since, updated_at) \
-             SELECT m.id, e.company_id, e.id, 'lesson', o.signal, \
+             SELECT m.id, e.company_id, e.id, 'lesson', \
+                    CASE o.signal WHEN 'failure' THEN 'unknown' ELSE o.signal END, \
                     CASE WHEN o.signal = 'sent_back' THEN 'sent_back' END, \
                     COALESCE({WORK_KIND}, 'other'), t.id, 'trying', 'system', m.id, m.created_at, m.created_at, m.updated_at \
              FROM memories m \
@@ -227,10 +234,11 @@ impl ImproveStore {
              JOIN memory_lesson_occurrences o ON o.seq = \
                   (SELECT MIN(x.seq) FROM memory_lesson_occurrences x WHERE x.memory_id = m.id) \
              LEFT JOIN tasks t ON t.id = o.task_id AND t.company_id = e.company_id \
-             WHERE m.kind = 'lesson' AND m.scope_level = 'employee' AND m.superseded_by IS NULL \
+             WHERE m.kind = 'lesson' AND m.scope_level = 'employee' AND m.superseded_by IS NULL AND m.created_at < ? \
                AND NOT EXISTS (SELECT 1 FROM learned_items l WHERE l.memory_id = m.id)"
         )))
         .bind(company.to_string())
+        .bind(ts(aai_core::now() - chrono::Duration::minutes(1)))
         .execute(&self.pool)
         .await
         .map_err(internal)?;

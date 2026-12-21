@@ -344,6 +344,21 @@ async fn a_tool_that_keeps_failing_is_named_as_the_cause() {
         ("tool_failing", Some("fs.read"))
     );
     assert!(!item.text.contains("missing-"), "no file name is learned");
+
+    // Corrected in the employee's memory: the words are the owner's from here.
+    assert!(!item.edited);
+    let memory = w.core.employee_lessons(ada).await.unwrap()[0].memory.id;
+    let edit = aai_app::employee_memory::MemoryEdit {
+        title: None,
+        content: Some("Ask first".into()),
+    };
+    w.core
+        .employee_memory_update(&w.owner, ada, memory, edit)
+        .await
+        .unwrap();
+    let item = w.only().await;
+    assert!(item.edited);
+    assert_eq!(item.text, "Ask first");
 }
 
 #[tokio::test]

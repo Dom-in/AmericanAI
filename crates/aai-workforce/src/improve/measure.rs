@@ -93,6 +93,8 @@ fn verdict(before: Tally, after: Tally, needed: u32) -> Verdict {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TaskRecord {
     pub work_kind: String,
+    /// Failures were recorded from its start, so none means none.
+    pub recorded: bool,
     /// Handed in or finished without a review.
     pub done: Vec<DateTime<Utc>>,
     pub accepted: Vec<DateTime<Utc>>,
@@ -115,7 +117,8 @@ impl TaskRecord {
             return (back || any(&self.accepted)).then_some(back);
         }
         let mut failed = self.failures.iter().filter(|(_, at)| within(at)).peekable();
-        let seen = failed.peek().is_some() || any(&self.done) || any(&self.accepted);
+        let seen =
+            failed.peek().is_some() || (self.recorded && (any(&self.done) || any(&self.accepted)));
         let same = failed.any(|(s, _)| s == signature);
         seen.then_some(same)
     }
@@ -201,6 +204,7 @@ mod tests {
         let at = |h| Utc.with_ymd_and_hms(2026, 12, 21, h, 0, 0).unwrap();
         let rec = |kind: &str, done: u32, failed: Option<u32>| TaskRecord {
             work_kind: kind.into(),
+            recorded: true,
             done: vec![at(done)],
             failures: failed
                 .map(|h| ("step_limit".to_string(), at(h)))
@@ -235,11 +239,15 @@ mod tests {
     #[test]
     fn work_nobody_reviewed_says_nothing_about_send_backs() {
         let now = aai_core::now();
-        let r = TaskRecord {
+        let mut r = TaskRecord {
+            recorded: true,
             done: vec![now],
             ..Default::default()
         };
         assert_eq!(r.problem(SENT_BACK, |_| true), None);
         assert_eq!(r.problem("step_limit", |_| true), Some(false));
+        // Done before failures were recorded: whether it had one is not known.
+        r.recorded = false;
+        assert_eq!(r.problem("step_limit", |_| true), None);
     }
 }

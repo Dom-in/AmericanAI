@@ -63,7 +63,7 @@ export function LearnedCard({ item }: { item: LearnedItem }) {
           </Button>
         )}
       </div>
-      {item.history.length > 0 && (
+      {item.history.length > 1 && (
         <Disclosure inline title={t("learned.history")}>
           <ol className="learned-history">
             {item.history.map((e, i) => (
