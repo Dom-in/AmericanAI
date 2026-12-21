@@ -69,7 +69,8 @@ too weak for a manager.
   Data Analyst. You see the duties, skills, tools, how good the AI must be, and when
   this employee asks you.
 - **By hand**: choose **Hire** on the **Employees** page and fill in a name and a job.
-  Someone hired this way starts without tools.
+  Someone hired this way starts without tools. Messages in channels and announcements
+  therefore do not reach them; write to them in **Chat** instead.
 
 **Manage jobs** in the hire window lets you copy a job profile and change it, or write
 your own.

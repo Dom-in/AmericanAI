@@ -110,6 +110,13 @@ Rules AmericanAI follows:
   assume ordinary personal use. For Antigravity, it hands over whole tasks, not
   single questions.
 
+**The first use asks you.** When an employee wants to start Claude Code or another AI
+app for the first time in a company, the work waits. You find the question under
+**Approvals**, on the task's page and on **AI apps on this PC**. Your yes counts for
+everyone in that company who works through this app. After a no, choose **Ask me
+again** on **AI apps on this PC** if you change your mind. Answers in the chat are asked
+about separately.
+
 **Changing files.** An employee may change files only after you allow it. The
 first time, their task stops and shows the button **Allow … to change files**.
 Claude Code then reads and changes files in the task's own folder and nowhere

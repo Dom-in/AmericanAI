@@ -133,6 +133,10 @@ Base, Communication, Bridge Network, Development and Testing.
   cannot run commands or use the web. When Claude Code was not allowed a change,
   the result says so (#409). *Tested against a stand-in program only, not the
   real Claude Code.*
+- **The first use of an AI app** by a company now asks you under Approvals and on the
+  task's page too, and says what the app may do. The work waits quietly until you
+  answer; before, the task kept going back and forth. After a no you can choose
+  **Ask me again**.
 - **Outside agents work without a repository**, in a plain folder that the app
   makes. Nothing there is sent anywhere (#387).
 - **Several Claude accounts**, for example one for work and one private. Work never

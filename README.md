@@ -435,9 +435,8 @@ front end. Start with [ARCHITECTURE.md](ARCHITECTURE.md),
 
 - [Owner's guide](docs/user/GETTING_STARTED.md): short pages without technical
   words
-- [User guide](docs/user-guide/index.md): every screen in more detail. Parts of it
-  still use screen names of v0.1.1; the [changelog](CHANGELOG.md) lists the new
-  ones.
+- [User guide](docs/user-guide/index.md): every screen in more detail.
+- [Roadmap](ROADMAP.md): what is there now and what is wished for later
 - [Marketplace apps and where each entry comes from](docs/integrations/APPS.md)
 - [Report a problem or ask for something](https://github.com/Dom-in/AmericanAI/issues),
   or use **Settings > About > Report a problem** in the app
