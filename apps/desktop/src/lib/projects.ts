@@ -2,6 +2,7 @@
  * Presentation logic for projects and milestones: labels, tones, the status
  * moves the task engine allows, and honest wording for progress. Pure, unit tested.
  */
+import type { TaskCounts } from "./api";
 import type { Completion, MilestoneStatus, ProjectStatus } from "./api-projects";
 import type { WorkTone } from "./work";
 import { fixed } from "./format";
@@ -52,3 +53,13 @@ export function parseObjectives(text: string): string[] {
 
 localizeTable(PROJECT_STATUS, "projects.status", ["label", "meaning"]);
 localizeTable(MILESTONE_STATUS, "projects.milestoneStatus", ["label"]);
+
+/**
+ * "In progress" counts only tasks somebody is working on (in progress, in
+ * review, being tested). Assigned tasks that have not started only wait, and
+ * are counted apart so the label and the number agree.
+ */
+export function inProgressSplit(c: Pick<TaskCounts, "by_status">): { working: number; waiting: number } {
+  const n = (s: keyof TaskCounts["by_status"]) => c.by_status[s] ?? 0;
+  return { working: n("in_progress") + n("reviewing") + n("testing"), waiting: n("assigned") };
+}

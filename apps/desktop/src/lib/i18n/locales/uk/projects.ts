@@ -45,6 +45,7 @@ export default {
   nUnassigned: "без виконавця: {count}",
   allAssigned: "усі призначено",
   inFlight: "У роботі",
+  waitingToStart: "Призначені, ще не розпочаті: {count}",
   blockedOrFailed: "Заблоковані або невдалі",
   overdue: "Прострочено",
   risksCount: "Ризики ({count})",

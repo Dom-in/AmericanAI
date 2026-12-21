@@ -45,6 +45,7 @@ export default {
   nUnassigned: "{count} ohne Zuständige",
   allAssigned: "alle zugewiesen",
   inFlight: "In Arbeit",
+  waitingToStart: "Zugewiesen, noch nicht begonnen: {count}",
   blockedOrFailed: "Blockiert oder fehlgeschlagen",
   overdue: "Überfällig",
   risksCount: "Risiken ({count})",
