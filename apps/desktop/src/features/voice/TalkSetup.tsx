@@ -50,6 +50,7 @@ export function TalkSetup({ pack, onClose }: { pack: VoicePack; onClose: () => v
           <>
             <p>{t("voice.setupWhat")}</p>
             <p>{t("voice.staysHere")}</p>
+            <p>{t("voice.whatIsKept")}</p>
             {pack.state === "missing" && <p>{t("voice.setupDownload", { size })}</p>}
           </>
         )}
