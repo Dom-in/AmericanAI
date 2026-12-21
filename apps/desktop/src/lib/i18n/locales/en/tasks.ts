@@ -201,4 +201,5 @@ export default {
   "place.state.task": "The files are in this task's own folder. When you accept the work, they are added to the project's folder.",
   "place.state.kept": "The files are in the project's folder. The next tasks start from them.",
   "place.state.apart": "These files were changed in the project's folder too, so nothing there was overwritten. This task's files are still in its own folder.",
+  "place.leftOut": "These were not added, because they lead to another place on this computer or their names are not allowed:",
 };

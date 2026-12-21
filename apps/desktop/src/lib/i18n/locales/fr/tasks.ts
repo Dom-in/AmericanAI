@@ -201,4 +201,5 @@ export default {
   "place.state.task": "Les fichiers sont dans le dossier de cette tâche. Quand vous acceptez le travail, ils sont ajoutés au dossier du projet.",
   "place.state.kept": "Les fichiers sont dans le dossier du projet. Les prochaines tâches partent de là.",
   "place.state.apart": "Ces fichiers ont aussi changé dans le dossier du projet, rien n'y a donc été remplacé. Les fichiers de cette tâche restent dans son propre dossier.",
+  "place.leftOut": "Ces éléments n’ont pas été ajoutés, car ils mènent à un autre endroit de cet ordinateur ou leurs noms ne sont pas autorisés :",
 };

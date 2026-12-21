@@ -201,4 +201,5 @@ export default {
   "place.state.task": "Los archivos están en la carpeta propia de esta tarea. Cuando aceptes el trabajo, se añadirán a la carpeta del proyecto.",
   "place.state.kept": "Los archivos están en la carpeta del proyecto. Las próximas tareas parten de ellos.",
   "place.state.apart": "Estos archivos también cambiaron en la carpeta del proyecto, así que allí no se sobrescribió nada. Los archivos de esta tarea siguen en su propia carpeta.",
+  "place.leftOut": "Estos no se añadieron, porque llevan a otro lugar de este equipo o sus nombres no están permitidos:",
 };

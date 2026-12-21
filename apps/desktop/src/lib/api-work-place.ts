@@ -13,6 +13,8 @@ export type PlaceChoice = { kind: "own_folder" } | { kind: "repository"; reposit
 export interface TaskFolder {
   path: string;
   state: { kind: "task" } | { kind: "kept" } | { kind: "apart"; files: string[] };
+  /** Accepted, but not added to the project's folder: links that lead out of it, and names that are not allowed. */
+  left_out: string[];
 }
 
 export interface TaskWorkPlace {
