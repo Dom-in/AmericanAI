@@ -56,6 +56,7 @@ export default {
   showUpdate: "Ver atualização",
   "route.itself": "{app} se atualiza sozinho.",
   "route.needs_admin": "{app} está instalado para todos neste computador de um jeito que o instalador do Windows não consegue atualizar. Atualize pela página do editor.",
+  "route.start_normally": "O AmericanAI foi iniciado como administrador, então o Windows não perguntaria antes de alterar {app}. Feche o AmericanAI e abra-o normalmente para atualizar {app} aqui.",
   "route.elsewhere": "{app} foi instalado de outra forma. Atualize da mesma forma.",
   "what.node": "Executa projetos em JavaScript e suas ferramentas.",
   "what.rust": "Instala e gerencia o compilador Rust. As versões do compilador que você já tem não mudam.",
@@ -75,4 +76,6 @@ export default {
   updatesAvailable: "Atualizações disponíveis: {apps}",
   showUpdates: "Ver atualizações",
   "why.another_install": "O Windows está instalando outra coisa. Tente de novo quando terminar.",
+  finishing: "A atualização de {app} foi parada, mas o instalador ainda pode estar trabalhando. As novas tarefas esperam até ele terminar.",
+  workWaits: "{app} está sendo atualizado. As novas tarefas esperam até terminar.",
 };

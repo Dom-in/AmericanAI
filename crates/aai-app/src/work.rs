@@ -292,6 +292,7 @@ impl AppCore {
     ///
     /// Returns once the worker is registered. Refused while the emergency stop
     /// is engaged, when the task already has a worker, when its assignee is
+    /// retired or suspended (see [`crate::left_assignee`]), when they are
     /// working on as many tasks as their wake rules allow (one by default) or
     /// held by an owner pause (see
     /// [`crate::safety::pauses`]), when the company is at its
@@ -316,6 +317,7 @@ impl AppCore {
                 task.title
             )));
         };
+        self.refuse_left_assignee(assignee).await?;
         let limit = self
             .org
             .get_company(task.company)
@@ -389,13 +391,21 @@ impl AppCore {
         Ok(work)
     }
 
+    async fn make_way(&self, task_id: TaskId) -> CoreResult<()> {
+        let task = self.tasks.get_task(task_id).await?;
+        self.close_run_left_behind(&task).await
+    }
+
     /// The worker: drive the task's run until it settles.
     async fn drive(&self, task_id: TaskId) {
         let guard = WorkerGuard {
             state: self.work.clone(),
             task: task_id,
         };
-        let ended = self.dispatcher.work_on(task_id).await;
+        let ended = match self.make_way(task_id).await {
+            Ok(()) => self.dispatcher.work_on(task_id).await,
+            Err(e) => Err(e),
+        };
         // A run that is over, or could not be driven, gives up its leases; one
         // left waiting (approval, a model, a pause) keeps them until they lapse.
         let release_leases = match &ended {
@@ -421,8 +431,10 @@ impl AppCore {
                         }
                     }
                 }
-                drop(guard);
+                // Before the worker is deregistered: work that starts next, and an
+                // orderly shutdown, find what was learned from this one.
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
+                drop(guard);
                 self.bus.publish(Event::new(
                     EventKind::TaskUpdated,
                     format!("Work on \"{}\" ended: task is {}", outcome.task.title, outcome.task.status),
@@ -523,16 +535,24 @@ impl AppCore {
     }
 
     /// Tell the router how the model's work on this task turned out.
+    /// Work that failed or got stuck is learned from, and finished work shows
+    /// whether what was learned before helped.
     async fn record_model_outcome(&self, task: &Task, run: &Run) {
+        match task.status {
+            TaskStatus::Failed | TaskStatus::Blocked => {
+                self.learn_from_review(aai_tasks::Actor::System, task.id, ReviewOutcome::Failed)
+                    .await;
+            }
+            TaskStatus::Completed | TaskStatus::Reviewing => {
+                self.remeasure_lessons(task.id).await;
+            }
+            _ => {}
+        }
         let verified = match task.status {
             TaskStatus::Completed => true,
             TaskStatus::Failed => false,
             _ => return,
         };
-        if !verified {
-            self.learn_from_review(aai_tasks::Actor::System, task.id, ReviewOutcome::Failed)
-                .await;
-        }
         self.record_task_outcome(task, run, verified).await;
     }
 
@@ -875,6 +895,8 @@ impl AppCore {
         employee: EmployeeId,
     ) -> CoreResult<ActiveWork> {
         self.ensure_running()?;
+        // Before anything about the task changes.
+        self.refuse_left_assignee(employee).await?;
         let tasks = self.owner_tasks();
         let task = tasks.get_task(task_id).await?;
         if matches!(task.status, TaskStatus::Backlog | TaskStatus::Planned) {

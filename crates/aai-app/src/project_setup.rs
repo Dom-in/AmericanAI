@@ -17,7 +17,7 @@ pub(crate) mod path_refresh;
 use crate::AppCore;
 use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult};
-use aai_git::{ConnectedRepo, GitCli, RepositoryId};
+use aai_git::{ConnectedRepo, RepositoryId};
 use aai_org::OrgService;
 use aai_projectkit::install::{DismissalBook, InstallService};
 use aai_projectkit::rules::DEFAULT_RULES_BUDGET;
@@ -196,7 +196,7 @@ impl AppCore {
     pub async fn project_setup_detect(&self, id: RepositoryId) -> CoreResult<ProjectSetupView> {
         let repo = self.git.get_repository(id).await?;
         let root = checkout(&repo)?;
-        let mut facts = read_git_facts(&GitCli::new(), &root).await?;
+        let mut facts = read_git_facts(self.git.cli(), &root).await?;
         facts
             .remote_default_branch
             .get_or_insert(repo.default_branch.clone());

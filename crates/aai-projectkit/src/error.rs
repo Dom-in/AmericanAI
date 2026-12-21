@@ -57,6 +57,7 @@ impl From<ProjectKitError> for aai_core::CoreError {
             ProjectKitError::Conflict(m) => CoreError::Conflict(m),
             ProjectKitError::NotAuthorised(m) => CoreError::PermissionDenied(m),
             ProjectKitError::Storage(e) => CoreError::Storage(e.to_string()),
+            ProjectKitError::Git(e @ aai_git::GitError::Updating) => e.into(),
             other => CoreError::Internal(other.to_string()),
         }
     }

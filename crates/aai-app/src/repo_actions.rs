@@ -33,7 +33,7 @@ use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, RiskLevel};
 use aai_git::worktree::WorktreeStatus;
-use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId, StartPoint, WorktreeManager};
+use aai_git::{ConnectedRepo, ManagedWorktree, RepositoryId, StartPoint, WorktreeManager};
 use aai_projectkit::actions::{
     ActionDraft, ActionKind, ActionRun, ChangedFile, MAX_ACTIONS, PinnedFile, RepoAction,
     RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, commit_of, folder_changes,
@@ -615,7 +615,7 @@ impl AppCore {
         let git = CompanyGit::new(
             self.db.clone(),
             self.git.clone(),
-            GitCli::new(),
+            self.git.cli().clone(),
             self.workspaces_dir(),
         );
         let managed_root = git.worktree_root(company)?;

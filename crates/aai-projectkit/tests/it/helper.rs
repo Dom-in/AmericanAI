@@ -9,6 +9,7 @@ use aai_tools::CancellationToken;
 use async_trait::async_trait;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -35,6 +36,10 @@ struct Pc {
     /// The `--scope` in which `winget list` finds the packages.
     known_as: Option<&'static str>,
     calls: Mutex<Vec<String>>,
+    /// AmericanAI was started as administrator.
+    elevated: AtomicBool,
+    /// How many looks still see an installer; the last one updates Git.
+    installer_looks: AtomicU32,
 }
 
 impl Pc {
@@ -58,6 +63,8 @@ impl Pc {
             published,
             known_as,
             calls: Mutex::default(),
+            elevated: AtomicBool::default(),
+            installer_looks: AtomicU32::default(),
         })
     }
 
@@ -139,6 +146,29 @@ impl HelperHost for Pc {
     }
 
     async fn refresh_path(&self) {}
+
+    // Not the real answer: GitHub's computers run tests as administrator.
+    fn elevated(&self) -> bool {
+        self.elevated.load(Ordering::SeqCst)
+    }
+
+    fn installer_running(&self, _package: &str) -> bool {
+        let left = self.installer_looks.load(Ordering::SeqCst);
+        if left == 1 {
+            // The installer ends, and Git is new.
+            let mut programs = self.programs.lock().unwrap();
+            if let Some(git) = programs.get_mut("git") {
+                git.1 = "git version 2.56.1.windows.2".into();
+            }
+        }
+        self.installer_looks
+            .store(left.saturating_sub(1), Ordering::SeqCst);
+        left > 0
+    }
+
+    fn unseen_installer_wait(&self) -> Duration {
+        Duration::from_millis(600)
+    }
 }
 
 async fn offer(svc: &HelperService, id: &str) -> HelperOffer {
@@ -368,6 +398,86 @@ async fn no_to_windows_is_a_cancelled_update_and_can_be_tried_again() {
     }
 }
 
+/// Start an update of Git for everyone, stop it, and return how it ended.
+async fn stopped_update(pc: Arc<Pc>) -> (HelperService, HelperJob) {
+    let svc = HelperService::new(pc);
+    svc.check_updates().await;
+    let pending = click(&svc, "git").await;
+    let id = pending.job().id;
+    let running = tokio::spawn({
+        let svc = svc.clone();
+        async move { svc.run(pending).await }
+    });
+    svc.cancel(id).unwrap();
+    while svc.job("git").unwrap().unwrap().state == HelperJobState::Running {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // winget is gone, the installer perhaps not: the update is not over.
+    let job = svc.job("git").unwrap().unwrap();
+    assert_eq!(job.state, HelperJobState::Finishing);
+    assert_eq!(svc.updating(), Some("Git"));
+    assert_eq!(svc.view("claude-code").await.unwrap().offer, None);
+    svc.stop_all(); // The emergency stop changes nothing here and does not wait.
+    let done = running.await.unwrap();
+    assert_eq!(svc.updating(), None);
+    (svc, done)
+}
+
+fn hanging_update() -> Arc<Pc> {
+    Pc::known(
+        &[WINGET, GIT_FOR_ALL],
+        Winget::Hangs,
+        GIT_PUBLISHED,
+        Some("machine"),
+    )
+}
+
+#[tokio::test]
+async fn after_stop_the_update_lasts_until_the_installer_is_gone() {
+    let pc = hanging_update();
+    pc.installer_looks.store(3, Ordering::SeqCst);
+    let (_, done) = stopped_update(pc.clone()).await;
+    assert_eq!(pc.installer_looks.load(Ordering::SeqCst), 0);
+    // Stopped is stopped, but the version tells that it finished anyway.
+    assert_eq!(done.state, HelperJobState::Cancelled);
+    assert_eq!(done.failure, None);
+    assert_eq!(done.version.as_deref(), Some("2.56.1.2"));
+}
+
+#[tokio::test]
+async fn an_installer_that_cannot_be_seen_is_waited_for_a_fixed_time() {
+    let start = std::time::Instant::now();
+    let (svc, done) = stopped_update(hanging_update()).await;
+    assert!(start.elapsed() >= Duration::from_millis(600));
+    assert_eq!(
+        (done.state, done.version),
+        (HelperJobState::Cancelled, None)
+    );
+    assert_eq!(offer(&svc, "git").await.scope, Scope::Everyone);
+}
+
+#[tokio::test]
+async fn as_administrator_nothing_is_updated_for_everyone() {
+    let pc = hanging_update();
+    pc.elevated.store(true, Ordering::SeqCst);
+    let svc = HelperService::new(pc.clone());
+    svc.check_updates().await;
+    let view = svc.view("git").await.unwrap();
+    assert_eq!(
+        view.installed.unwrap().update_route,
+        UpdateRoute::StartNormally
+    );
+    assert_eq!(view.offer, None);
+    let consent = helper_app("git")
+        .unwrap()
+        .consent(HelperAction::Update, Scope::Everyone);
+    let refused = svc
+        .begin(&human_owner().await, "git", HelperAction::Update, &consent)
+        .await;
+    assert!(matches!(refused, Err(ProjectKitError::Conflict(_))));
+    assert!(pc.installs().is_empty());
+}
+
 #[tokio::test]
 async fn project_tools_are_updated_but_not_installed_from_here() {
     let svc = HelperService::new(Pc::new(&[WINGET], Winget::Nothing, PUBLISHED));
@@ -589,6 +699,12 @@ async fn real_winget_says_which_versions_are_published() {
     impl HelperHost for Real {
         async fn refresh_path(&self) {}
     }
+    println!(
+        "winget: {:?}, elevated: {}",
+        Real.find("winget"),
+        Real.elevated()
+    );
+    assert!(!Real.installer_running("Git.Git"), "nothing is installing");
     for view in HelperService::new(Arc::new(Real)).check_updates().await {
         println!("{}: {:?}\n  {:?}", view.id, view.installed, view.update);
         if view.installed.is_some() {

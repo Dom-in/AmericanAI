@@ -1,0 +1,50 @@
+/** Wording of what was learned. Pure, so it is unit tested. */
+import type { FailureItem, LearnedItem, LearnedRule, Measure } from "./api-learned";
+import { t } from "./i18n";
+
+/** Lessons the app wrote itself: shown in the owner's language until the owner changes the words. */
+const OWN_WORDS: ReadonlySet<LearnedRule> = new Set(["step_limit", "loop_breaker", "tool_failing", "answer_cut_off"]);
+
+/** What was learned, in plain words. */
+export function lessonText(item: Pick<LearnedItem, "rule" | "tool" | "text" | "edited">): string {
+  if (item.edited || !OWN_WORDS.has(item.rule)) return item.text;
+  return t(`learned.lesson.${item.rule}`, { tool: item.tool ?? "" });
+}
+
+/** Why the work went wrong, or where a lesson came from. */
+export function reasonText(rule: LearnedRule, tool: string | null): string {
+  return t(`learned.reason.${rule}`, { tool: tool ?? "" });
+}
+
+/** The tool a failure was put down to. */
+export function failureTool(f: Pick<FailureItem, "rule" | "facts">): string | null {
+  return f.rule === "tool_failing" ? f.facts.worst_tool : null;
+}
+
+/** Whether it helped, in one sentence. Never more than the numbers say. */
+export function verdictText(m: Measure | null): string {
+  if (!m) return t("learned.notMeasured");
+  if (m.verdict === "not_enough_data") {
+    return m.after.tasks < m.needed ? t("learned.tooEarly", { done: m.after.tasks, needed: m.needed }) : t("learned.unclear");
+  }
+  return t(m.verdict === "helped" ? "learned.helped" : "learned.didNotHelp");
+}
+
+/** The numbers behind it, or `null` before there is any later work. */
+export function numbersText(m: Measure | null): string | null {
+  if (!m || m.after.tasks === 0) return null;
+  return t("learned.numbers", { before: m.before.with_problem, beforeAll: m.before.tasks, after: m.after.with_problem, afterAll: m.after.tasks });
+}
+
+export interface LearnedGroups {
+  /** Something only the owner can do, not done yet. */
+  todo: LearnedItem[];
+  inUse: LearnedItem[];
+  out: LearnedItem[];
+}
+
+export function groupLearned(items: readonly LearnedItem[]): LearnedGroups {
+  const used = (i: LearnedItem) => i.state === "trying" || i.state === "kept";
+  const todo = (i: LearnedItem) => i.kind === "advice" && i.state === "trying";
+  return { todo: items.filter(todo), inUse: items.filter((i) => used(i) && !todo(i)), out: items.filter((i) => !used(i)) };
+}

@@ -230,8 +230,8 @@ try {
     check(`long chat: ${steps.cards} previews, at most ${steps.most} frames at a time, longest pause ${steps.slowest} ms`, steps.cards === 200 && steps.most <= 14 && steps.slowest < 1000, JSON.stringify(steps));
 
     await open("heavy");
-    const pause = await page.run(`(async () => { let worst = 0, last = performance.now(); for (let i = 0; i < 300; i++) { document.querySelectorAll('[data-preview]')[Math.floor(i / 50)]?.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 30)); const now = performance.now(); worst = Math.max(worst, now - last - 30); last = now; } return Math.round(worst); })()`);
-    check(`heavy pages: the app's longest pause is ${pause} ms`, pause < 1000);
+    const pause = await page.run(`(async () => { let worst = 0, last = performance.now(); for (let i = 0; i < ${HEAVY.length * 50}; i++) { document.querySelectorAll('[data-preview]')[Math.floor(i / 50)]?.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 30)); const now = performance.now(); worst = Math.max(worst, now - last - 30); last = now; } return Math.round(worst); })()`);
+    check(`${HEAVY.length} heavy pages: the app's longest pause is ${pause} ms`, pause < 1000);
 
     await open("stream", "document.querySelector('.bubble')");
     await page.send("Page.navigate", { url: `${HARNESS}?show=stream&again=1&base=${BASE}` });

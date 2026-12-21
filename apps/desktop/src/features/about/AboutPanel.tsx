@@ -64,8 +64,12 @@ export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
               </dd>
               <dt>{t("settings.inThisBuild")}</dt>
               <dd>{areas("live")}</dd>
-              <dt>{t("settings.planned")}</dt>
-              <dd className="muted">{areas("planned")}</dd>
+              {areas("planned") && (
+                <>
+                  <dt>{t("settings.planned")}</dt>
+                  <dd className="muted">{areas("planned")}</dd>
+                </>
+              )}
             </dl>
           </Disclosure>
         )}

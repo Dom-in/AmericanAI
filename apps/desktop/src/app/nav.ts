@@ -21,6 +21,7 @@ import {
   Compass,
   Cpu,
   Gauge,
+  GraduationCap,
   FileBarChart,
   Files,
   FlaskConical,
@@ -30,7 +31,6 @@ import {
   HardDrive,
   Hash,
   Home,
-  Hourglass,
   KeyRound,
   ListChecks,
   MessagesSquare,
@@ -99,7 +99,7 @@ export type NavNeed = "code";
 /** What a person has, so areas that need it are worth listing. */
 export type NavNeeds = ReadonlySet<NavNeed>;
 
-export type HubId = "chat" | "home" | "company" | "work" | "resources" | "marketplace" | "insight" | "later" | "system";
+export type HubId = "chat" | "home" | "company" | "work" | "resources" | "marketplace" | "insight" | "system";
 
 export interface Hub {
   id: HubId;
@@ -108,8 +108,8 @@ export interface Hub {
 }
 
 /**
- * Every group, in the order the More panel and the full rail show them. "later" holds
- * areas with no screen yet; "system" sits at the foot of the rail.
+ * Every group, in the order the More panel and the full rail show them; "system"
+ * sits at the foot of the rail.
  */
 export const HUBS: readonly Hub[] = [
   { id: "chat", label: "Chat", icon: MessagesSquare },
@@ -119,7 +119,6 @@ export const HUBS: readonly Hub[] = [
   { id: "resources", label: "Your AI", icon: Cpu },
   { id: "marketplace", label: "Marketplace", icon: Store },
   { id: "insight", label: "Insight", icon: BarChart3 },
-  { id: "later", label: "Coming later", icon: Hourglass },
   { id: "system", label: "Settings", icon: Settings },
 ];
 
@@ -145,6 +144,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "The org chart and employee list: hire, suspend, retire and move people, and see what each one is doing.", keywords: "staff hire org chart organisation" },
   { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "company", status: "live", phase: 5,
     description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory notes wiki rules policy faq source" },
+  { id: "learned", path: "/learned", label: "What your team has learned", icon: GraduationCap, hub: "company", status: "live", phase: 5,
+    description: "What your employees learned from their work, from which task, and whether it helped. Keep, change or forget each lesson.", keywords: "learning lessons improvement mistakes memory self-learning" },
 
   { id: "tasks", path: "/tasks", label: "Tasks", icon: ListChecks, hub: "work", status: "live", phase: 3,
     description: "Every task as a sortable list: create, assign, start work and follow what happened.", keywords: "tasklist todo assign" },
@@ -332,7 +333,7 @@ export function railFor(opts: { showAll: boolean; current: NavArea | undefined; 
     return { key: `hub-${id}`, label: hub.label, icon: hub.icon, to: hubLanding(id, lastVisited?.get(id)).path, active: current?.hub === id, badge: id === "chat" ? badges.get("chat") : undefined };
   };
   const [chat, tasks, activity] = SIMPLE_AREAS.map((id) => ofArea(BY_ID.get(id)!)) as [RailItem, RailItem, RailItem];
-  const main = showAll ? HUBS.filter((h) => h.id !== "later" && h.id !== "system").map((h) => ofHub(h.id)) : [chat, tasks, ofHub("marketplace"), activity];
+  const main = showAll ? HUBS.filter((h) => h.id !== "system").map((h) => ofHub(h.id)) : [chat, tasks, ofHub("marketplace"), activity];
   const foot = showAll ? [ofHub("system")] : [ofArea(BY_ID.get("settings")!)];
 
   const shown = new Set([...main, ...foot].map((i) => i.key));
@@ -351,8 +352,7 @@ export function railFor(opts: { showAll: boolean; current: NavArea | undefined; 
 /** The groups in the More panel: everything that is not already one of the simple rail's buttons. */
 export function moreGroups(has: NavNeeds, current?: NavArea): { hub: Hub; areas: NavArea[] }[] {
   const onRail = new Set<string>([...SIMPLE_AREAS, "settings"]);
-  // What is not built yet goes last, under everything that works.
-  return [...HUBS.filter((h) => h.id !== "marketplace" && h.id !== "later"), hubById("later")]
+  return HUBS.filter((h) => h.id !== "marketplace")
     .map((hub) => ({ hub, areas: listedAreas(areasOfHub(hub.id), has, current).filter((a) => !onRail.has(a.id)) }))
     .filter((g) => g.areas.length > 0);
 }

@@ -92,6 +92,7 @@ async fn world() -> World {
         .git
         .connect_repository(NewConnectedRepo {
             account_id: None,
+            company_id: None,
             project_id: Some(project),
             owner: "acme".into(),
             name: "demo".into(),
@@ -454,6 +455,8 @@ async fn a_repository_connected_in_the_app_works_from_change_to_clean_up() {
                 name: "shop".into(),
                 local_path: w.dir.path().join("shop"),
                 clone_url: Some(w.clone.display().to_string()),
+                company_id: None,
+                project_id: None,
             },
         )
         .await

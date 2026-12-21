@@ -13,7 +13,8 @@ import { helperAppsApi, type HelperApp, type HelperAppId, type HelperJob } from 
 import { formatList, useT } from "@/lib/i18n";
 import { errorText } from "@/lib/i18n/errors";
 import { AsksWindows } from "./AsksWindows";
-import { isRunning, useHelperApps, useHelperJob } from "./useHelperApp";
+import { isRunning } from "./logic";
+import { useHelperApps, useHelperJob } from "./useHelperApp";
 import "./helper-apps.css";
 
 export interface HelperAppCardProps {
@@ -153,7 +154,7 @@ export function HelperAppCardView({ app, busy, error, onStart, onCancel, onOpenP
 
 function RunningJob({ job, names, busy, onCancel }: { job: HelperJob; names: { app: string }; busy: boolean; onCancel: (jobId: string) => void }) {
   const t = useT();
-  const text = job.state === "checking" ? "helperApps.checking" : job.action === "update" ? "helperApps.updating" : "helperApps.installing";
+  const text = job.state === "checking" ? "helperApps.checking" : job.state === "finishing" ? "helperApps.finishing" : job.action === "update" ? "helperApps.updating" : "helperApps.installing";
   return (
     <div className="helper-app-job" role="status">
       <Spinner label={t(text, names)} />
@@ -175,7 +176,8 @@ function RunningJob({ job, names, busy, onCancel }: { job: HelperJob; names: { a
 
 function EndedJob({ job, name, there }: { job: HelperJob; name: string; there: boolean }) {
   const t = useT();
-  if (job.state === "done") {
+  // Stopped, but the installer finished all the same.
+  if (job.state === "done" || (job.state === "cancelled" && job.version)) {
     return there ? (
       <p role="status">
         <Status tone="ok">{t("helperApps.done", { app: name, version: job.version ?? "" })}</Status>
