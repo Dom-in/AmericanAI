@@ -716,13 +716,16 @@ async fn others_do_not_see_the_text_or_the_folder() {
     assert!(!hidden.may_see_work);
     assert_eq!(hidden.work.as_ref().unwrap().folder, "");
     assert_eq!(hidden.requests.len(), 1);
+    assert_eq!(hidden.requests[0].title, "");
     assert_eq!(hidden.requests[0].body, "");
+    assert_eq!(hidden.requests[0].state, RequestState::Asking);
     let whole = serde_json::to_string(hidden).unwrap();
-    assert!(!whole.contains("Use the folder."));
+    assert!(!whole.contains("Use the folder.") && !whole.contains("Private"));
     for s in &seen[1..] {
         assert!(s.may_see_work);
         let folder = &s.work.as_ref().unwrap().folder;
         assert_eq!(Path::new(folder).file_name().unwrap(), "mine");
+        assert_eq!(s.requests[0].title, "Private");
         assert_eq!(s.requests[0].body, "Use the folder.");
     }
 }

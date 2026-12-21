@@ -61,7 +61,7 @@ export interface BridgeStatus {
   work: WorkSetup | null;
   /** Its tasks: open ones first, then the last ones that ended. */
   requests: WorkRequest[];
-  /** False: the tasks' text and the folder are left out for this person. */
+  /** False: the tasks' title and text and the folder are left out for this person. */
   may_see_work: boolean;
 }
 

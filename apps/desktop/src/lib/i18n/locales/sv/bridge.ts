@@ -103,6 +103,7 @@ export default {
   "work.forHours": "Fråga inte på {count} h",
   "work.change": "Ändra",
   "work.last": "Senaste uppgifterna från den andra datorn",
+  "work.hidden": "En uppgift från {name}",
   "work.asking": "{name} ber den här datorn göra en uppgift",
   "work.doing": "Den här datorn gör en uppgift åt {name}",
   "work.yes": "Ja, gör den",

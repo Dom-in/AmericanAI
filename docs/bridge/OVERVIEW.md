@@ -148,7 +148,7 @@ owner sets it up for the main PC:
 The main PC sends the task's title, text and acceptance criteria and the name
 and title of the employee who has it there; not the employee's instructions. On
 the PC that works, people who may not see the company that does the task see
-neither its text nor the folder.
+neither its title, its text nor the folder.
 
 The task then runs as an ordinary local task of an employee in a company made
 for this, with the local permission rules, approvals and spending limits. The

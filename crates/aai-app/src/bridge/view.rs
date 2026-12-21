@@ -89,7 +89,7 @@ pub struct BridgeStatus {
     /// Its tasks: open ones first, then the last ones that ended.
     pub requests: Vec<WorkRequest>,
     /// False: this person may not see the company that does them, so their
-    /// text, how they ended and the folder are left out.
+    /// title and text, how they ended and the folder are left out.
     pub may_see_work: bool,
 }
 
@@ -136,8 +136,10 @@ impl AppCore {
                 w.folder.clear();
             }
             for r in &mut requests {
+                r.title.clear();
                 r.body.clear();
                 r.detail = None;
+                r.task_id = None;
             }
         }
         let parts = self.bridge.parts();

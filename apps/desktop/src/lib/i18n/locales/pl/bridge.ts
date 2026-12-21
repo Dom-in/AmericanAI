@@ -103,6 +103,7 @@ export default {
   "work.forHours": "Nie pytaj przez {count} godz.",
   "work.change": "Zmień",
   "work.last": "Ostatnie zadania z drugiego komputera",
+  "work.hidden": "Zadanie z komputera {name}",
   "work.asking": "Prośba o wykonanie zadania. Komputer: {name}",
   "work.doing": "Ten komputer wykonuje zadanie. Zlecił je: {name}",
   "work.yes": "Tak, wykonaj",
