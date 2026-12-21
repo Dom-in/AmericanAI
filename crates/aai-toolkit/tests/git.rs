@@ -192,6 +192,20 @@ async fn start_commit_and_log_in_the_employees_own_worktree() {
         g.fx.call(
             &g.fx.alice(ALL_GIT),
             "git.commit",
+            json!({"message": "Add importer skeleton"}),
+        )
+        .await;
+    assert_eq!(code(&r), "invalid_arguments");
+    assert!(
+        message(&r).contains("pass all: true or paths"),
+        "{}",
+        message(&r)
+    );
+
+    let r =
+        g.fx.call(
+            &g.fx.alice(ALL_GIT),
+            "git.commit",
             json!({"message": "Add importer skeleton", "all": true}),
         )
         .await;
