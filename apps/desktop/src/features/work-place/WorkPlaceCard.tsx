@@ -10,6 +10,7 @@ import { CloneFolder } from "@/features/repositories/CloneFolder";
 import { validateClonePath } from "@/features/repositories/logic";
 import { api, type TaskCategory } from "@/lib/api";
 import { repositoriesApi } from "@/lib/api-repositories";
+import { appName } from "@/features/external-agents/logic";
 import { extAgentsApi } from "@/lib/api-ext-agents";
 import { workPlaceApi, type PlaceChoice, type PlaceRepo, type TaskFolder, type TaskWorkPlace, type TrustAsk } from "@/lib/api-work-place";
 import { queryKeys } from "@/lib/events";
@@ -128,7 +129,7 @@ export function PlaceQuestion({ repositories, busy, onChoose, onOpen }: { reposi
 /** The AI app loads settings from the repository: the owner says whether they trust it. */
 export function TrustQuestion({ ask, busy, onTrust }: { ask: TrustAsk; busy: boolean; onTrust: () => void }) {
   const t = useT();
-  const words = { app: ask.app, repo: ask.repository };
+  const words = { app: appName(ask.app), repo: ask.repository };
   return (
     <Panel title={t("prGuide.blocker.repository_not_trusted", words)}>
       <div className="stack">
