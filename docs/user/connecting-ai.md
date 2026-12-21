@@ -109,6 +109,16 @@ Rules AmericanAI follows, and will keep following:
   assume ordinary personal use. For Antigravity, it hands over whole tasks, not
   single questions.
 
+**Changing files.** An employee may change files only after you allow it. The
+first time, their task stops and shows the button **Allow … to change files**.
+Claude Code then reads and changes files in the task's own folder and nowhere
+else. It cannot run commands or tests, and it cannot use the web. If the work
+needed that, the result should say what was not run. This needs Claude Code
+2.1.314 or newer; an older one does not start, and the task asks you to update it.
+When Claude Code wanted to change a file and was not allowed, the task says which
+one. The page **AI apps on this PC** shows for every app what is known about it
+changing files.
+
 Providers where sign-in is **not** possible:
 
 - **Gemini**: Google ended subscription sign-in for its Gemini command-line

@@ -22,19 +22,27 @@ cannot hold it for approval. The only boundaries are:
    launch needs its own one-time approval. The emergency stop, a company or
    employee pause and a missing `external_agent.run` permission refuse the
    launch.
+   An employee without the permission to change files (`fs.write`) is held
+   before anything starts (`RunOutcome::FilesNotAllowed`).
 3. **The CLI's own permission controls.** Each known vendor CLI has an
    argument **allowlist** (`argcheck.rs`); anything else is refused. No
    auto-approve or permission-widening flag can be passed (`--yolo`, `-y`,
    `--dangerously-skip-permissions`, `--permission-mode acceptEdits` or
    `bypassPermissions`, `--allowedTools Bash`, `--mcp-config`, ...).
    Recommended per vendor (from MUST_SUPPORT.md):
-   - Claude Code: `--permission-mode dontAsk` plus specific `--allowedTools`
-     (for example `Read,Edit,Bash(cargo test)`); later
-     `--permission-prompt-tool` pointing at AmericanAI's approval queue.
-   - Gemini CLI: default approval mode; never `--yolo`.
-   - Antigravity: scoped `permissions.allow` rules in its own settings.
-   - Mistral Vibe: `--approval-policy accept-edits` or `ask`.
-   - Muse Code: default approvals with the sandbox on.
+   What each may do with files (`files.rs`, shown on "AI apps on this PC"):
+   - Claude Code: limited by this app. Every launch adds `--restricted
+     --strict-mcp-config --tools Read,Edit,Write,Glob,Grep --allowedTools
+     "Edit(./**)"` and a settings file that blocks reads and writes outside the
+     work folder, switches hooks off and denies agent configuration and `.git`.
+     Tool rules in a saved spec are ignored. A version older than 2.1.314, or
+     one that does not say its version, does not start (`RunOutcome::TooOld`).
+   - GitHub Copilot CLI: `--allow-tool=write` is added; its own path check stays on.
+   - Mistral Vibe: `--approval-policy accept-edits`, its own rules.
+   - Antigravity: edits in the workspace run by themselves, its own rules.
+   - Gemini CLI: refuses edits when nobody can confirm them. `auto_edit` is not
+     passed, because no limit to the folder is documented.
+   - Muse Code and programs the owner adds: not known.
 4. **The Job Object.** On Windows the whole process tree is in a kill-on-close
    job: cancel, timeout, a usage limit and the emergency stop kill it all.
    (Elsewhere the process group is killed.)

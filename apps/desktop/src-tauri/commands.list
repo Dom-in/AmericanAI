@@ -312,6 +312,7 @@ ext_agent_repos
 ext_agent_set_repo_trusted
 ext_agent_staffing
 ext_agent_set_staffing
+ext_agent_allow_files
 vendor_sign_ins
 vendor_sign_in
 vendor_sign_in_start

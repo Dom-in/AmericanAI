@@ -323,6 +323,7 @@
     "allow-ext-agent-set-repo-trusted",
     "allow-ext-agent-staffing",
     "allow-ext-agent-set-staffing",
+    "allow-ext-agent-allow-files",
     "allow-vendor-sign-ins",
     "allow-vendor-sign-in",
     "allow-vendor-sign-in-start",

@@ -23,6 +23,7 @@ import { RefusalStep, StepButton } from "@/components/Refusal";
 import { RELEASE_STOP } from "@/lib/refusals";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
+import { AllowFiles } from "../external-agents/AllowFiles";
 import { hints, nextLink, sentence, toneOf } from "./logic";
 import "./run-status.css";
 
@@ -87,6 +88,9 @@ export function RunStatusView({ line, noAi = false, busy = false, error = null, 
   if (noAi && line.reason === "no_model") return <NoAiLine line={line} />;
   const link = nextLink(line);
   const stopped = line.blocked_by === "emergency_stop";
+  // Allowing it also lets the held work go on: one button, not two.
+  const allowFiles = (line.reason === "files_not_allowed" || line.reason === "files_not_allowed_company") && !line.blocked_by;
+  const goOn = allowFiles ? null : line.keep_going;
   return (
     <div className="run-status">
       <div className="run-status-text">
@@ -105,7 +109,7 @@ export function RunStatusView({ line, noAi = false, busy = false, error = null, 
           </p>
         )}
       </div>
-      {(link || line.keep_going || stopped || error) && (
+      {(link || goOn || allowFiles || stopped || error) && (
         <div className="run-status-actions">
           {stopped ? <StepButton step={RELEASE_STOP} /> : <RefusalStep error={error} />}
           {link && (
@@ -113,9 +117,10 @@ export function RunStatusView({ line, noAi = false, busy = false, error = null, 
               <span>{link.label}</span>
             </Link>
           )}
-          {line.keep_going && (
+          {allowFiles && <AllowFiles employeeId={line.employee_id} name={line.employee_name} />}
+          {goOn && (
             <Button size="sm" variant="primary" icon={Play} busy={busy} onClick={onKeepGoing}>
-              {t(line.keep_going === "continue" ? "runStatus.keepGoing" : "runStatus.startAgain")}
+              {t(goOn === "continue" ? "runStatus.keepGoing" : "runStatus.startAgain")}
             </Button>
           )}
         </div>

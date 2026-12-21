@@ -203,6 +203,10 @@ pub fn diagnose(
             | StopCause::DownloadRepository
             | StopCause::AgentFiles
             | StopCause::GitMissing
+            | StopCause::FilesNotAllowed
+            | StopCause::AgentTooOld
+            | StopCause::ChangesDenied
+            | StopCause::NothingChanged
             | StopCause::Model { .. },
         ) => return None,
         // The service answered, only without content: "refused" would be wrong.
@@ -279,6 +283,10 @@ mod tests {
             StopCause::DownloadRepository,
             StopCause::AgentFiles,
             StopCause::GitMissing,
+            StopCause::FilesNotAllowed,
+            StopCause::AgentTooOld,
+            StopCause::ChangesDenied,
+            StopCause::NothingChanged,
             StopCause::NoRunLimit,
             StopCause::Rewound,
             StopCause::Model {

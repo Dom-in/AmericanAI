@@ -6,11 +6,15 @@
 //!   "authentication_failed",...,"resets_at":..}`: a limit (see [`limit_in`]).
 //! * `{"type":"rate_limit_event","rate_limit_info":{...}}`: a usage window
 //!   (see [`super::windows`]); `"status":"rejected"` with `resetsAt` is also a limit.
+//! * `{"type":"system","subtype":"permission_denied","tool_name":..,"tool_use_id":..}`:
+//!   a denied call, as it happens (the docs call it best-effort).
 //! * `{"type":"assistant","message":{"content":[...],"usage":{...}}}`:
 //!   `text` blocks and `tool_use` blocks.
 //! * `{"type":"user",...}`: tool results fed back to the model; ignored.
 //! * `{"type":"result","subtype":"success"|"error_*","is_error":bool,
-//!   "result":"...","total_cost_usd":n,"usage":{...}}`: the final result.
+//!   "result":"...","total_cost_usd":n,"usage":{...},"permission_denials":
+//!   [{"tool_name":..,"tool_use_id":..,"tool_input":{..}}]}`: the final result,
+//!   with the authoritative list of denied calls.
 
 use super::{
     AgentEvent, LimitNotice, MAX_MODELS, ModelTokens, Usage, brief, cut, merge_models, model_name,
@@ -30,6 +34,9 @@ pub(super) fn parse_line(v: &Value) -> Vec<AgentEvent> {
     match str_field(v, "type") {
         Some("assistant") => assistant(v),
         Some("result") => result(v),
+        Some("system") if str_field(v, "subtype") == Some("permission_denied") => {
+            denied(v).into_iter().collect()
+        }
         Some("system") => limit_in(v)
             .map(|notice| vec![AgentEvent::Limit(notice)])
             .unwrap_or_default(),
@@ -81,16 +88,40 @@ fn assistant(v: &Value) -> Vec<AgentEvent> {
     events
 }
 
+/// A file-writing tool, by name.
+pub(crate) fn writes_files(tool: &str) -> bool {
+    WRITING_TOOLS.iter().any(|(t, _)| *t == tool)
+}
+
+fn denied(v: &Value) -> Option<AgentEvent> {
+    let input = v.get("tool_input");
+    let target = ["file_path", "notebook_path", "path", "command", "url"]
+        .iter()
+        .find_map(|f| input.and_then(|i| str_field(i, f)));
+    Some(AgentEvent::Denied {
+        call: cut(str_field(v, "tool_use_id").unwrap_or_default()),
+        name: cut(str_field(v, "tool_name")?),
+        target: target.map(cut),
+    })
+}
+
 fn result(v: &Value) -> Vec<AgentEvent> {
     let is_error = v.get("is_error").and_then(Value::as_bool).unwrap_or(false)
         || str_field(v, "subtype").is_some_and(|s| s.starts_with("error"));
     let text = str_field(v, "result")
         .map(str::to_string)
         .unwrap_or_else(|| str_field(v, "subtype").unwrap_or("").to_string());
-    let mut events = vec![AgentEvent::FinalResult {
+    let mut events: Vec<AgentEvent> = v
+        .get("permission_denials")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(denied)
+        .collect();
+    events.push(AgentEvent::FinalResult {
         text: cut(&text),
         is_error,
-    }];
+    });
     let u = model_usage(v).unwrap_or_else(|| main_loop_usage(v));
     if u != Usage::default() {
         events.push(AgentEvent::Usage(u));

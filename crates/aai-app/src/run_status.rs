@@ -18,6 +18,7 @@ use crate::work::{
 };
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
+use aai_extagent::PERM_CHANGE_FILES;
 use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{Task, TaskStatus};
@@ -90,6 +91,21 @@ pub enum RunReason {
     DownloadRepository,
     /// It did not start: its folder holds agent settings nobody checked.
     AgentFiles,
+    /// It did not start: the owner has not allowed the employee to change
+    /// files.
+    FilesNotAllowed,
+    /// The same, and the company's rules forbid it too. Allowing it changes
+    /// those, which also reaches others who have the permission.
+    FilesNotAllowedCompany,
+    /// It did not start: the AI app is too old to be held to the folder.
+    AgentTooOld,
+    /// The AI app wanted to change files, was not allowed to, and changed
+    /// nothing. `detail` names them.
+    ChangesDenied,
+    /// The work is handed in, but some files could not be changed.
+    SomeChangesDenied,
+    /// The work is handed in, but no file was changed.
+    NothingChanged,
     /// It did not start: git is not installed.
     GitMissing,
     /// No AI was called: a token limit applies, and the account cannot be
@@ -189,7 +205,11 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
     use RunPhase::{Done, Stopped, Waiting};
     let cause = run.state.stop_cause.as_ref();
     match run.status {
-        AgentStatus::Completed => (Done, RunReason::Finished),
+        AgentStatus::Completed => match cause {
+            Some(StopCause::ChangesDenied) => (Waiting, RunReason::SomeChangesDenied),
+            Some(StopCause::NothingChanged) => (Waiting, RunReason::NothingChanged),
+            _ => (Done, RunReason::Finished),
+        },
         AgentStatus::WaitingForApproval => (Waiting, RunReason::Approval),
         AgentStatus::WaitingForResources => match cause {
             Some(StopCause::Model { code }) => model_reason(code),
@@ -207,6 +227,9 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
                 Some(StopCause::DownloadRepository) => RunReason::DownloadRepository,
                 Some(StopCause::AgentFiles) => RunReason::AgentFiles,
                 Some(StopCause::GitMissing) => RunReason::GitMissing,
+                Some(StopCause::FilesNotAllowed) => RunReason::FilesNotAllowed,
+                Some(StopCause::AgentTooOld) => RunReason::AgentTooOld,
+                Some(StopCause::ChangesDenied) => RunReason::ChangesDenied,
                 _ => RunReason::Blocker,
             },
         ),
@@ -261,6 +284,8 @@ fn shows_detail(reason: RunReason) -> bool {
         reason,
         RunReason::ModelLimit
             | RunReason::AgentFiles
+            | RunReason::ChangesDenied
+            | RunReason::SomeChangesDenied
             | RunReason::NoModel
             | RunReason::ModelSignIn
             | RunReason::ModelError
@@ -404,13 +429,27 @@ impl AppCore {
                 .as_ref()
                 .is_some_and(|t| matches!(t.status, TaskStatus::Reviewing | TaskStatus::Testing))
             {
-                line.reason = RunReason::InReview;
+                if line.reason == RunReason::Finished {
+                    line.reason = RunReason::InReview;
+                } else if shows_detail(line.reason) {
+                    line.detail.clone_from(&run.state.status_reason);
+                }
+            } else {
+                // Somebody looked at it since.
+                (line.phase, line.reason) = (RunPhase::Done, RunReason::Finished);
             }
             return Ok(line);
         }
         if task.as_ref().is_some_and(|t| t.status.is_terminal()) && !run.status.is_terminal() {
             (line.phase, line.reason) = (RunPhase::Stopped, RunReason::TaskClosed);
             return Ok(line);
+        }
+        if line.reason == RunReason::FilesNotAllowed {
+            let company = self.org.get_employee(run.employee_id).await?.company_id;
+            let rules = self.org.get_company(company).await?.policy;
+            if !rules.allows_tool(PERM_CHANGE_FILES) {
+                line.reason = RunReason::FilesNotAllowedCompany;
+            }
         }
         let undecided = line.reason == RunReason::Approval
             && match &task {

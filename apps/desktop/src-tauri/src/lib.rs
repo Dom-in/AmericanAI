@@ -549,6 +549,7 @@ pub fn run() {
             commands::ext_agents::ext_agent_set_repo_trusted,
             commands::ext_agents::ext_agent_staffing,
             commands::ext_agents::ext_agent_set_staffing,
+            commands::ext_agents::ext_agent_allow_files,
             commands::vendor_sign_in::vendor_sign_ins,
             commands::vendor_sign_in::vendor_sign_in,
             commands::vendor_sign_in::vendor_sign_in_start,

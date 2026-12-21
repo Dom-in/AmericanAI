@@ -18,7 +18,7 @@ use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
 use aai_memory::knowledge::Work;
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
-use aai_workforce::{ExternalOutcome, ExternalWork};
+use aai_workforce::{ExternalNotice, ExternalOutcome, ExternalWork};
 use async_trait::async_trait;
 use chrono::Utc;
 use std::sync::{Arc, OnceLock};
@@ -42,6 +42,24 @@ impl ExtWork {
     }
 }
 
+/// At most this many files are named to the owner.
+const NAMED_FILES: usize = 5;
+
+/// The files the agent was not allowed to change.
+fn not_allowed(report: &ExternalRunReport) -> String {
+    let named: Vec<&str> = report
+        .denials
+        .iter()
+        .filter(|d| d.writes)
+        .filter_map(|d| d.target.as_deref())
+        .collect();
+    let mut text = named[..named.len().min(NAMED_FILES)].join(", ");
+    if named.len() > NAMED_FILES {
+        text.push_str(", …");
+    }
+    text
+}
+
 fn finished(
     report: &ExternalRunReport,
     place: &WorkPlace,
@@ -54,6 +72,12 @@ fn finished(
         };
     }
     let success = report.succeeded();
+    if success && report.no_change_allowed {
+        return ExternalOutcome::Held {
+            reason: not_allowed(report),
+            cause: StopCause::ChangesDenied,
+        };
+    }
     let mut summary = report.fenced_summary.clone();
     summary.push_str("\n\n");
     summary.push_str(&place.changes_note(report.change_set.files.len(), published.as_deref()));
@@ -67,7 +91,24 @@ fn finished(
     for w in &report.warnings {
         summary.push_str(&format!("\nWarning: {w}"));
     }
-    ExternalOutcome::Finished { summary, success }
+    let notice = if report.denials.iter().any(|d| d.writes) {
+        Some(ExternalNotice {
+            cause: StopCause::ChangesDenied,
+            detail: not_allowed(report),
+        })
+    } else if report.change_set.files.is_empty() {
+        Some(ExternalNotice {
+            cause: StopCause::NothingChanged,
+            detail: String::new(),
+        })
+    } else {
+        None
+    };
+    ExternalOutcome::Finished {
+        summary,
+        success,
+        notice,
+    }
 }
 
 /// Keep what the CLI reported for the run's trace. A failure to keep it is
@@ -224,6 +265,17 @@ impl ExternalWork for ExtWork {
                 ),
             },
             RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
+            RunOutcome::FilesNotAllowed => ExternalOutcome::Held {
+                reason: "the owner has not allowed this employee to change files".into(),
+                cause: StopCause::FilesNotAllowed,
+            },
+            RunOutcome::TooOld { found } => ExternalOutcome::Held {
+                reason: format!(
+                    "{agent} on this computer is too old to keep its changes inside the work \
+                     folder (version: {found})"
+                ),
+                cause: StopCause::AgentTooOld,
+            },
             RunOutcome::AgentFiles { files } => ExternalOutcome::NoWorkPlace {
                 reason: format!("an earlier run left agent settings: {}", files.join(", ")),
                 cause: StopCause::AgentFiles,

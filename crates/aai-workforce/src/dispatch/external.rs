@@ -159,13 +159,19 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
         ExternalOutcome::Finished {
             summary,
             success: true,
+            notice,
         } => {
             run.status = AgentStatus::Completed;
             run.state.result = Some(summary);
+            if let Some(n) = notice {
+                run.state.stop_cause = Some(n.cause);
+                run.state.status_reason = Some(n.detail).filter(|d| !d.is_empty());
+            }
         }
         ExternalOutcome::Finished {
             summary,
             success: false,
+            ..
         } => {
             run.status = AgentStatus::Failed;
             run.state.status_reason = Some(summary);
@@ -207,7 +213,8 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
             run.state.status_reason = Some(reason);
             run.state.stop_cause = Some(StopCause::NoRunLimit);
         }
-        ExternalOutcome::NoWorkPlace { reason, cause } => {
+        ExternalOutcome::NoWorkPlace { reason, cause }
+        | ExternalOutcome::Held { reason, cause } => {
             run.status = AgentStatus::Blocked;
             run.state.status_reason = Some(reason);
             run.state.stop_cause = Some(cause);

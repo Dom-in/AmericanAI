@@ -25,9 +25,10 @@
 //!   window. Never installs anything; never reads vendor credential files.
 //!
 //! **Trust boundary.** The vendor CLI's internal tools (its file edits and
-//! shell commands) run outside AmericanAI's per-tool gatekeeper. The only
+//! shell commands) run outside AmericanAI's per-tool gatekeeper. The
 //! boundaries are the worktree as working directory, the owner's approval to
-//! launch, the Job Object, and review of the resulting diff. See README.md.
+//! launch, the CLI's own limits where it has them ([`files`]), the Job Object,
+//! and review of the resulting diff. See README.md.
 
 // A test-profile build changes where secrets go and what the app may find;
 // it is for debug builds only and must never reach a release.
@@ -44,6 +45,7 @@ pub mod diff;
 pub mod effort;
 pub mod env;
 pub mod error;
+pub mod files;
 mod job;
 pub mod launch;
 pub mod parse;
@@ -65,6 +67,7 @@ pub use diff::{
 };
 pub use env::{VENDOR_KEY_VARS, build_env};
 pub use error::{ExtAgentError, ExtResult};
+pub use files::{CLAUDE_MIN_VERSION, FileWork, PERM_CHANGE_FILES, file_work};
 pub use launch::{
     ExitKind, LaunchOutcome, LaunchPlan, LineWatch, StdinSource, launch, launch_watched,
 };
@@ -78,7 +81,7 @@ pub use policy::{
     SpendCheck, check_launch, run_token_ceiling,
 };
 pub use runner::{
-    EnvSource, ExternalAgentRunner, ExternalRunReport, Handover, RunOutcome, RunRequest,
+    Denial, EnvSource, ExternalAgentRunner, ExternalRunReport, Handover, RunOutcome, RunRequest,
 };
 pub use spec::{
     API_KEY_EXPOSURE_WARNING, CUSTOM_CLI_WARNING, ExternalAgentSpec, OutputFormat, PromptDelivery,
