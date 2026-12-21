@@ -637,6 +637,8 @@ pub fn run() {
             commands::helper_apps::helper_app_open_page,
             commands::budget::budget_caps,
             commands::budget::budget_status,
+            commands::budget::budget_spend_warnings,
+            commands::budget::budget_dismiss_spend_warning,
             commands::budget::budget_set_cap,
             commands::budget::budget_remove_cap,
             commands::budget::budget_set_allow_unpriced,

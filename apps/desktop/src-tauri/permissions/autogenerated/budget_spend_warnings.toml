@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-budget-spend-warnings"
+description = "Enables the budget_spend_warnings command without any pre-configured scope."
+commands.allow = ["budget_spend_warnings"]
+
+[[permission]]
+identifier = "deny-budget-spend-warnings"
+description = "Denies the budget_spend_warnings command without any pre-configured scope."
+commands.deny = ["budget_spend_warnings"]

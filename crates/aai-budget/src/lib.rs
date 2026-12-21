@@ -26,6 +26,10 @@
 //! and asks the owner once ([`BudgetGate::set_check_in_amount`]); off by
 //! default.
 //!
+//! When known spend reaches 70% and then 85% of a money cap, a
+//! [`SpendWarning`] is told once per threshold and period
+//! ([`BudgetGate::spend_warnings`], [`BudgetGate::spend_warnings_to_notify`]).
+//!
 //! When unattended work is warned or stopped, an [`Incident`] is recorded
 //! once per cap and period. A person resolves it (raise and resume, keep
 //! paused, dismiss). Every budget change takes an `aai_security::Actor` and
@@ -47,6 +51,7 @@ mod money;
 mod period;
 mod reservations;
 mod spend;
+mod spend_warning;
 mod store;
 
 pub use admin::{CapChange, CapRemoval, Resolved};
@@ -63,3 +68,4 @@ pub use money::{
 };
 pub use period::{Period, Span};
 pub use reservations::{Reservation, Settlement};
+pub use spend_warning::{SPEND_WARN_PCTS, SpendWarning};

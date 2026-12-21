@@ -6,7 +6,8 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
 use aai_budget::{
-    Cap, CapChange, CapReading, Incident, IncidentId, Limit, Metric, Period, Resolution, Scope,
+    Cap, CapChange, CapId, CapReading, Incident, IncidentId, Limit, Metric, Period, Resolution,
+    Scope, SpendWarning,
 };
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{Event, EventKind};
@@ -68,6 +69,38 @@ pub async fn budget_status(
         None => state.reading(Readable::Company(company_id)).await?,
     };
     Ok(core.budget.status(company_id, employee_id).await?)
+}
+
+/// Money caps whose known spend this period reached 70% or 85%, not closed
+/// yet, for one company or every company the person may view.
+#[tauri::command]
+pub async fn budget_spend_warnings(
+    state: State<'_, AppState>,
+    company_id: Option<CompanyId>,
+) -> ApiResult<Vec<SpendWarning>> {
+    let mut out = Vec::new();
+    for c in companies(&state, company_id).await? {
+        out.extend(state.core.budget.spend_warnings(c).await?);
+    }
+    Ok(out)
+}
+
+/// Close a spend warning's notice for this period. Changes no limit; the
+/// gate authorises the signed-in person (a manager or above of the company).
+#[tauri::command]
+pub async fn budget_dismiss_spend_warning(
+    state: State<'_, AppState>,
+    cap_id: CapId,
+    period_start: chrono::DateTime<chrono::Utc>,
+    threshold: u32,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    state
+        .core
+        .budget
+        .dismiss_spend_warning(cap_id, period_start, threshold, &actor)
+        .await?;
+    Ok(())
 }
 
 #[tauri::command]

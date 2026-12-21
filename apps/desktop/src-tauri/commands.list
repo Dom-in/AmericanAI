@@ -421,6 +421,8 @@ helper_app_open_page
 # budget
 budget_caps
 budget_status
+budget_spend_warnings
+budget_dismiss_spend_warning
 budget_set_cap
 budget_remove_cap
 budget_set_allow_unpriced

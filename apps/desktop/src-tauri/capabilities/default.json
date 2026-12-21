@@ -423,6 +423,8 @@
     "allow-helper-app-open-page",
     "allow-budget-caps",
     "allow-budget-status",
+    "allow-budget-spend-warnings",
+    "allow-budget-dismiss-spend-warning",
     "allow-budget-set-cap",
     "allow-budget-remove-cap",
     "allow-budget-set-allow-unpriced",
