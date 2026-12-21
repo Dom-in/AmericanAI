@@ -348,7 +348,7 @@ async fn stopping_the_company_ends_a_running_outside_agent() {
     assert_eq!(w.reason(task).await, "stopped_by_owner");
 
     w.core
-        .ext_agent_set_staffing(&w.owner, ada, Some("fake"))
+        .ext_agent_set_staffing(&w.owner, ada, Some("claude-code"))
         .await
         .unwrap();
     w.core.company_work_start(&w.owner, acme).await.unwrap();
