@@ -58,7 +58,20 @@ pub enum FailureClass {
 /// (GW-15) and the gateway re-checks the port before using the account again.
 pub const LOCAL_SERVER_DOWN: &str = "local server is not running";
 
+/// Start of the message of a [`ProviderError::Network`] raised because a
+/// paired device cannot be used right now. Like [`LOCAL_SERVER_DOWN`]:
+/// retrying does not help, another account does.
+pub const DEVICE_OFFLINE: &str = "paired computer is not available";
+
 impl ProviderError {
+    pub fn device_offline(detail: impl std::fmt::Display) -> Self {
+        Self::Network(format!("{DEVICE_OFFLINE}: {detail}"))
+    }
+
+    pub fn is_device_offline(&self) -> bool {
+        matches!(self, Self::Network(m) if m.starts_with(DEVICE_OFFLINE))
+    }
+
     /// A local model server on a loopback address refused the connection.
     pub fn local_server_down(detail: impl std::fmt::Display) -> Self {
         Self::Network(format!("{LOCAL_SERVER_DOWN}: {detail}"))
@@ -71,7 +84,7 @@ impl ProviderError {
     pub fn class(&self) -> FailureClass {
         use FailureClass::*;
         match self {
-            e if e.is_local_server_down() => AccountUnavailable,
+            e if e.is_local_server_down() || e.is_device_offline() => AccountUnavailable,
             Self::RateLimited { .. } | Self::Server { .. } | Self::Network(_) | Self::Timeout => {
                 Transient
             }

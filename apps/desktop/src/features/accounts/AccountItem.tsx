@@ -1,5 +1,6 @@
 import { ChevronDown, Pencil, PlugZap, RotateCcw, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
+import { Link } from "react-router";
 import { HealthDetail } from "@/components/domain";
 import { Badge, Button, Status, Switch, cx } from "@/components/ui";
 import type { ProviderAccount, ProviderDescriptor } from "@/lib/api";
@@ -135,12 +136,20 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
                   {t("accounts.clearError")}
                 </Button>
               )}
-              <Button size="sm" variant="ghost" icon={Pencil} onClick={onEdit}>
-                {t("connectAi.change")}
-              </Button>
-              <Button size="sm" variant="danger-quiet" icon={Trash2} onClick={onRemove}>
-                {t("accounts.removeAccount")}
-              </Button>
+              {place === "otherPc" ? (
+                <Link to="/bridge" className="link-btn">
+                  {t("connectAi.manageOtherPc")}
+                </Link>
+              ) : (
+                <>
+                  <Button size="sm" variant="ghost" icon={Pencil} onClick={onEdit}>
+                    {t("connectAi.change")}
+                  </Button>
+                  <Button size="sm" variant="danger-quiet" icon={Trash2} onClick={onRemove}>
+                    {t("accounts.removeAccount")}
+                  </Button>
+                </>
+              )}
             </div>
           </>
         )}

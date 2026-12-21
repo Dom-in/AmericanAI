@@ -4,7 +4,7 @@ import { useAppActions } from "@/app/actions";
 import { GapRow } from "@/components/GapRow";
 import { Disclosure } from "@/components/Disclosure";
 import { Badge, Button, EmptyState, ErrorState, Page, Skeleton, Status, Switch } from "@/components/ui";
-import type { Capabilities, CapabilityKey, ModelEntry, ProviderKind } from "@/lib/api";
+import { PAIRED_DEVICE, type Capabilities, type CapabilityKey, type ModelEntry, type ProviderKind } from "@/lib/api";
 import { PRICING_SOURCE_LABEL, formatPricing } from "@/lib/format";
 import { t as translate, useT } from "@/lib/i18n";
 import { CAPABILITIES, DEFAULT_MODEL_FILTER, filterModels, modelKey, type ModelFilter } from "@/lib/models";
@@ -218,7 +218,7 @@ export function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index
           <span className="truncate">{m.account_name}</span>
           <small>
             {m.provider_name}
-            {m.local && m.provider !== "mock" ? ` · ${t("models.localSuffix")}` : ""}
+            {m.local && m.provider !== "mock" && m.provider !== PAIRED_DEVICE ? ` · ${t("models.localSuffix")}` : ""}
           </small>
         </div>
       </td>
