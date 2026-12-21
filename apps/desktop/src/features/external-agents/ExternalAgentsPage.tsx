@@ -10,11 +10,17 @@ import { toast } from "@/lib/toast";
 import { mayManageAgents } from "./acp-spec";
 import { AddAcpAgent } from "./AddAcpAgent";
 import { CompanyPanels } from "./CompanyPanels";
-import { useLaunchQuestions } from "./waitingLaunches";
-import { LaunchQuestions } from "./LaunchQuestions";
+import { knownWarning, useLaunchQuestions, useRefusedLaunches } from "./waitingLaunches";
+import { LaunchQuestions, RefusedLaunches } from "./LaunchQuestions";
 import { Link } from "react-router";
 import { appName, canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
+
+/** A warning of the app's own, translated when it is one of ours. */
+function warningText(w: string): string {
+  const known = knownWarning(w);
+  return known ? t(`externalAgents.${known}`) : w;
+}
 
 function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolean }) {
   const client = useQueryClient();
@@ -68,8 +74,7 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
       </dl>
       {agent.warnings.map((w) => (
         <p key={w} className="ext-agent-warning">
-          {/* aai-extagent spec.rs API_KEY_EXPOSURE_WARNING */}
-          {w.startsWith("In API-key mode the key is in the CLI's environment.") ? t("externalAgents.keyExposure") : w}
+          {warningText(w)}
         </p>
       ))}
       {!d.installed && <p className="ext-agent-note">{t("externalAgents.installYourself")}</p>}
@@ -110,9 +115,11 @@ export function ExternalAgentsPage() {
   const client = useQueryClient();
   const agents = useQuery({ queryKey: queryKeys.extAgents, queryFn: extAgentsApi.list });
   const approvals = useLaunchQuestions();
+  const refused = useRefusedLaunches();
   const recheck = () => {
     void client.invalidateQueries({ queryKey: queryKeys.extAgents });
     void approvals.refetch();
+    void refused.refetch();
   };
   const canManage = mayManageAgents(useSessionState().data?.user?.role);
   return (
@@ -126,6 +133,7 @@ export function ExternalAgentsPage() {
       }
     >
       <LaunchQuestions questions={approvals.data ?? []} />
+      {canManage && <RefusedLaunches refused={refused.data ?? []} />}
       <Panel title={t("externalAgents.agents")}>
         {agents.isPending ? (
           <Skeleton />

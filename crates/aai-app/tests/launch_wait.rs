@@ -7,6 +7,7 @@ mod repository_world;
 use aai_core::id::{CompanyId, TaskId};
 use aai_extagent::ApprovalScope;
 use aai_org::{ApprovalPolicy, CompanyPatch};
+use aai_security::Actor;
 use aai_tasks::TaskStatus;
 use repository_world::{World, world};
 use serde_json::json;
@@ -107,6 +108,48 @@ async fn a_no_ends_the_wait_with_that_reason() {
     let before = kept(&w).await;
     left_alone(&w).await;
     assert_eq!(kept(&w).await, before);
+}
+
+#[tokio::test]
+async fn a_no_can_be_asked_about_again_by_the_owner_only() {
+    let Some(w) = world().await else { return };
+    let acme = w.company("Acme").await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    let task = w.task(acme, None, ada).await;
+    w.work(task).await;
+    answer(&w, false).await;
+    left_alone(&w).await;
+    let no = w.core.ext_agent_refusals().await.unwrap();
+    assert_eq!(no.len(), 1);
+    assert!(
+        w.core
+            .ext_agent_ask_again(&Actor::Employee(ada), &no[0].id)
+            .await
+            .is_err()
+    );
+    assert!(w.core.ext_agent_approvals().await.unwrap().is_empty());
+
+    // It is a question, not a yes: the work still may not start.
+    w.core
+        .ext_agent_ask_again(&w.owner, &no[0].id)
+        .await
+        .unwrap();
+    assert!(w.core.ext_agent_refusals().await.unwrap().is_empty());
+    assert_eq!(w.core.ext_agent_approvals().await.unwrap().len(), 1);
+    assert_eq!(w.work(task).await, TaskStatus::Waiting);
+    // The old no is used up.
+    let again = w.core.ext_agent_ask_again(&w.owner, &no[0].id).await;
+    assert!(again.is_err(), "{again:?}");
+
+    answer(&w, true).await;
+    left_alone(&w).await;
+    assert_eq!(status(&w, task).await, TaskStatus::Reviewing);
+    let kept: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM security_audit WHERE details LIKE '%ask_again%'")
+            .fetch_one(w.core.db.pool())
+            .await
+            .unwrap();
+    assert_eq!(kept, 1);
 }
 
 #[tokio::test]

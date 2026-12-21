@@ -545,6 +545,8 @@ pub fn run() {
             commands::ext_agents::ext_agent_open_login,
             commands::ext_agents::ext_agent_approvals,
             commands::ext_agents::ext_agent_decide,
+            commands::ext_agents::ext_agent_refusals,
+            commands::ext_agents::ext_agent_ask_again,
             commands::ext_agents::ext_agent_repos,
             commands::ext_agents::ext_agent_set_repo_trusted,
             commands::ext_agents::ext_agent_staffing,

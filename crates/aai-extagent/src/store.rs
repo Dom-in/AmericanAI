@@ -284,6 +284,21 @@ impl ExtAgentStore {
         rows.iter().map(approval_from_row).collect()
     }
 
+    /// First uses whose last answer was no.
+    pub async fn refused_first_uses(&self) -> ExtResult<Vec<ApprovalRecord>> {
+        const SQL: &str = concat!(
+            "SELECT ",
+            approval_columns!(),
+            " FROM external_agent_approvals a WHERE scope = 'spec' AND status = 'rejected' \
+             AND NOT EXISTS (SELECT 1 FROM external_agent_approvals b \
+             WHERE b.company_id = a.company_id AND b.spec_id = a.spec_id \
+             AND b.spec_digest = a.spec_digest AND b.scope = 'spec' AND b.launch_ref = a.launch_ref \
+             AND (b.created_at, b.id) > (a.created_at, a.id)) ORDER BY created_at"
+        );
+        let rows = sqlx::query(SQL).fetch_all(self.db.pool()).await?;
+        rows.iter().map(approval_from_row).collect()
+    }
+
     /// The owner's decision. Only a pending request can be decided.
     pub async fn decide(&self, id: &str, approve: bool) -> ExtResult<ApprovalRecord> {
         let done = sqlx::query(

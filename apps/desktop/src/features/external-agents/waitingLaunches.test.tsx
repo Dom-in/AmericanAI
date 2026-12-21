@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Task } from "@/lib/api";
@@ -5,8 +6,8 @@ import type { ExtApproval } from "@/lib/api-ext-agents";
 import { invalidationsFor } from "@/lib/events";
 import { backendText } from "@/lib/backendText";
 import { LOCALES, setLocale } from "@/lib/i18n";
-import { LaunchQuestion } from "./LaunchQuestions";
-import { LAUNCH_QUESTIONS_KEY, launchKind, questionsOf } from "./waitingLaunches";
+import { LaunchQuestion, RefusedLaunches } from "./LaunchQuestions";
+import { LAUNCH_QUESTIONS_KEY, launchKind, launchWarnings, questionsOf } from "./waitingLaunches";
 
 afterEach(() => void setLocale("en"));
 
@@ -43,6 +44,33 @@ describe("the question before an AI app starts", () => {
       expect(html.match(/<button/g)).toHaveLength(3);
       expect(backendText(waits).key).toBe("wait.approveApp");
     }
+  });
+
+  it("shows the warnings in the question itself, in every language", async () => {
+    const reason = `First use of external agent "Mine" (mine.exe). It runs the vendor's own CLI. The CLI's own tools (file edits, commands) run outside AmericanAI's per-tool approvals. WARNING: This is not a known vendor CLI: its arguments are checked. WARNING: In API-key mode the key is in the CLI's environment. The CLI's own shell tools inherit it.`;
+    expect(launchWarnings(question({ reason }))).toEqual(["launchOutside", "launchUnknown", "keyExposure"]);
+    const limited = "First use. It may read and change files in the task's folder only. Commands are switched off.";
+    expect(launchWarnings(question({ reason: limited }))).toEqual(["launchLimited"]);
+    // A single start's question says none of it: the app as it is set up does.
+    const app = { file_work: "own_rules" as const, warnings: ["This is not a known vendor CLI: its arguments"] };
+    expect(launchWarnings(question({ scope: "launch", reason: "Run it once" }), app)).toEqual(["launchOutside", "launchUnknown"]);
+    for (const l of LOCALES) {
+      await setLocale(l.code);
+      const html = renderToStaticMarkup(<LaunchQuestion question={question({ reason })} name="Ada" company="Acme" app="Mine" onAnswer={() => undefined} busy={null} />);
+      expect(html.match(/<p/g)).toHaveLength(4);
+      expect(html).not.toMatch(/WARNING|vendor CLI/);
+    }
+  });
+
+  it("offers a way back after a no", () => {
+    const show = (refused: ExtApproval[]) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <RefusedLaunches refused={refused} />
+        </QueryClientProvider>,
+      );
+    expect(show([question({ state: "rejected" })])).toContain("Ask me again");
+    expect(show([])).toBe("");
   });
 
   it("is read again when work ends, as other approvals are", () => {
