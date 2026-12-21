@@ -77,4 +77,7 @@ export default {
   sharedFrom: "partagée par {name}",
   "step.shared": "Partagée par vous",
   "done.share": "La leçon est partagée",
+  repeated: { one: "Votre équipe a fait le même travail {count} fois. Une compétence est ébauchée pour que chacun le fasse de la même façon. Lisez-la d'abord, puis décidez.", many: "Votre équipe a fait le même travail {count} de fois. Une compétence est ébauchée pour que chacun le fasse de la même façon. Lisez-la d'abord, puis décidez.", other: "Votre équipe a fait le même travail {count} fois. Une compétence est ébauchée pour que chacun le fasse de la même façon. Lisez-la d'abord, puis décidez." },
+  latest: "Dernière fois :",
+  openSkill: "Voir la compétence",
 };

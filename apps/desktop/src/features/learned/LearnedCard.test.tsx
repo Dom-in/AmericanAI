@@ -6,6 +6,7 @@ import type { LearnedItem } from "@/lib/api-learned";
 import { queryKeys } from "@/lib/events";
 import { LearnedCard } from "./LearnedCard";
 import { LearnedNote } from "./LearnedNote";
+import { Repeated } from "./LearnedPage";
 
 const lesson: LearnedItem = {
   id: "l1",
@@ -71,6 +72,15 @@ describe("LearnedCard", () => {
     expect(out).toContain("You can choose one on the employee’s page");
     expect(out).toContain("I did this");
     expect(out).not.toContain(">Change<");
+  });
+});
+
+describe("Repeated work", () => {
+  it("leads to the drafted skill and approves nothing itself", () => {
+    const out = html(<Repeated work={{ task_id: "t1", task_title: "Weekly report 3", times: 3, proposal_id: "p1", skill_name: "weekly-report" }} />);
+    expect(out).toContain("the same work 3 times");
+    expect(out).toContain('href="/skills"');
+    expect(out).not.toContain("<button");
   });
 });
 

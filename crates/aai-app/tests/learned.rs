@@ -518,3 +518,68 @@ async fn a_lesson_that_helped_is_passed_on_only_when_the_owner_says_so() {
     let items = w.items().await;
     assert!(items.iter().all(|i| i.share_with.is_empty()));
 }
+
+/// Three different tool calls and an answer.
+fn with_tools() -> Vec<MockStep> {
+    vec![
+        call(0, "fs_list", json!({})),
+        call(1, "fs_read", json!({ "path": "a.txt" })),
+        call(2, "fs_read", json!({ "path": "b.txt" })),
+        MockStep::Text("Done.".into()),
+    ]
+}
+
+#[tokio::test]
+async fn work_done_three_times_is_offered_as_a_skill_once_and_used_by_nobody_before_a_yes() {
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let page = || async { w.core.company_learning(&w.owner, w.company).await.unwrap() };
+    for week in 1..=2 {
+        let title = format!("Weekly report {week}");
+        w.work(ada, &title, &[], with_tools()).await;
+    }
+    w.work(ada, "Another thing", &[], with_tools()).await;
+    assert!(page().await.repeated.is_empty(), "twice is not yet repeated");
+
+    let t = w.work(ada, "Weekly report 3", &[], with_tools()).await;
+    let repeated = page().await.repeated;
+    assert_eq!(repeated.len(), 1);
+    assert_eq!((repeated[0].task_id, repeated[0].times), (t, 3));
+    let proposals = w.core.skills.skill_proposals(None).await.unwrap();
+    assert_eq!(proposals.len(), 1);
+    assert_eq!(proposals[0].id, repeated[0].proposal_id);
+    assert_eq!(proposals[0].state, aai_skills::ProposalState::Pending);
+    assert_eq!(
+        proposals[0].origin,
+        aai_skills::ProposalOrigin::RepeatedWork
+    );
+    assert_eq!(proposals[0].company_id, w.company.to_string());
+    let ceiling: Vec<&str> = proposals[0]
+        .ceiling
+        .tools
+        .iter()
+        .map(String::as_str)
+        .collect();
+    assert!(
+        ceiling.iter().all(|t| t.starts_with("fs.")),
+        "no more than the run could use: {ceiling:?}"
+    );
+
+    // Asked once, and nothing of it reaches a run while it waits.
+    w.work(ada, "Weekly report 4", &[], with_tools()).await;
+    assert_eq!(w.core.skills.skill_proposals(None).await.unwrap().len(), 1);
+    assert!(!w.prompt().contains(&proposals[0].skill_name));
+
+    // The learning switch turns this off as well.
+    w.core
+        .learning_set_enabled(&w.owner, ada, false)
+        .await
+        .unwrap();
+    for n in 1..=4 {
+        w.work(ada, &format!("Monthly report {n}"), &[], with_tools())
+            .await;
+    }
+    assert_eq!(w.core.skills.skill_proposals(None).await.unwrap().len(), 1);
+    // The model was asked for the work only.
+    assert_eq!(w.mock.requests().len(), 9 * 4);
+}

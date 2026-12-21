@@ -2,6 +2,7 @@
 
 use super::cause::FailureFacts;
 use super::measure::Measure;
+use super::repeat::RepeatedWork;
 use super::share::ShareTarget;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_memory::MemoryId;
@@ -182,6 +183,8 @@ pub struct CompanyLearning {
     pub items: Vec<LearnedItem>,
     /// Newest first, the latest only.
     pub failures: Vec<FailureItem>,
+    /// Repeated work with a drafted skill that waits for the owner.
+    pub repeated: Vec<RepeatedWork>,
     /// Names of employees whose learning is switched off.
     pub switched_off: Vec<String>,
 }

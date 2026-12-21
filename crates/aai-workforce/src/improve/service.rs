@@ -412,6 +412,7 @@ impl LessonRecorder {
             company_id: company,
             items,
             failures: self.improve.failures(company).await?,
+            repeated: self.improve.repeated(company).await?,
             switched_off: self.improve.switched_off(company).await?,
         })
     }

@@ -12,6 +12,9 @@
 //!   what the owner decides about its results, and `share` passes a lesson on
 //!   to colleagues when the owner says so.
 //!
+//! Work done again and again (`repeat`) becomes a drafted skill that waits
+//! for the owner.
+//!
 //! What an improvement can be is narrow on purpose. A *lesson* is reference
 //! text for one employee's later runs, in the fenced block of
 //! [`crate::LearningPreparer`]. *Advice* is a line on the owner's screen; the
@@ -28,6 +31,7 @@ pub mod measure;
 mod model;
 mod owner;
 mod read;
+mod repeat;
 mod screen;
 mod service;
 mod share;
@@ -40,6 +44,7 @@ pub use model::{
     LearnedState,
 };
 pub use owner::LESSON_MAX_CHARS;
+pub use repeat::{NewRepeat, REPEATED_TIMES, RepeatedWork};
 pub(crate) use screen::gives_orders;
 pub use share::ShareTarget;
 pub(crate) use store::ImproveStore;

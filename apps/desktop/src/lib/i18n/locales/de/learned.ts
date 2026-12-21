@@ -77,4 +77,7 @@ export default {
   sharedFrom: "weitergegeben von {name}",
   "step.shared": "Von Ihnen weitergegeben",
   "done.share": "Die Lektion ist weitergegeben",
+  repeated: { one: "Ihr Team hat dieselbe Arbeit {count}-mal erledigt. Ein Skill ist entworfen, damit alle sie gleich machen können. Lesen Sie ihn zuerst und entscheiden Sie dann.", other: "Ihr Team hat dieselbe Arbeit {count}-mal erledigt. Ein Skill ist entworfen, damit alle sie gleich machen können. Lesen Sie ihn zuerst und entscheiden Sie dann." },
+  latest: "Zuletzt:",
+  openSkill: "Skill ansehen",
 };

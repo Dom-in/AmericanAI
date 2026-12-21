@@ -77,4 +77,7 @@ export default {
   sharedFrom: "passed on from {name}",
   "step.shared": "Passed on by you",
   "done.share": "The lesson is passed on",
+  repeated: { one: "Your team has done the same work {count} time. A skill is drafted, so everyone can do it the same way. Read it first, then decide.", other: "Your team has done the same work {count} times. A skill is drafted, so everyone can do it the same way. Read it first, then decide." },
+  latest: "Latest:",
+  openSkill: "Look at the skill",
 };

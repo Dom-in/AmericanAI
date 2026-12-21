@@ -77,4 +77,7 @@ export default {
   sharedFrom: "compartida desde {name}",
   "step.shared": "Compartida por ti",
   "done.share": "La lección se ha compartido",
+  repeated: { one: "Tu equipo ha hecho el mismo trabajo {count} vez. Hay un borrador de habilidad para que todos lo hagan igual. Léelo primero y luego decide.", many: "Tu equipo ha hecho el mismo trabajo {count} de veces. Hay un borrador de habilidad para que todos lo hagan igual. Léelo primero y luego decide.", other: "Tu equipo ha hecho el mismo trabajo {count} veces. Hay un borrador de habilidad para que todos lo hagan igual. Léelo primero y luego decide." },
+  latest: "La última:",
+  openSkill: "Ver la habilidad",
 };
