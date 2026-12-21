@@ -11,7 +11,7 @@ example, you can have a Claude API key and a Claude Code sign-in side by side.
 | Way | What you need | Who bills you | Status |
 |---|---|---|---|
 | API key | A key from the provider's developer website | The provider, for every request | Available now |
-| Sign in with your account | The provider's own app, signed in by you | Your subscription with the provider | Coming soon (Claude Code and Antigravity only) |
+| Sign in with your account | The provider's own app, signed in by you | Your subscription with the provider | Available now (Claude, ChatGPT and a few more) |
 | Local model | A model server running on your computer | Nobody: it runs on your machine | Available now |
 
 ## 1. API key
@@ -56,23 +56,23 @@ Always check the provider's own pricing page. Prices and free tiers change.
 
 ## 2. Sign in with your account
 
-**Coming soon.** This is being built. It is not in the app yet.
+**Available now.** Open **Connect an AI** and choose **Continue with Claude** or
+**Continue with ChatGPT**. You sign in on the provider's website. What is
+connected is listed at the top of the page; **Add account** shows every way to
+add one more.
 
-Some people pay for a subscription and have no API key. Two providers allow
-their subscription to be used this way, through their own app:
+You can save several ChatGPT accounts. One is used at a time, and you choose
+which.
 
-| Product | How it will work | Cost |
+### How it works
+
+Some people pay for a subscription and have no API key. These two providers let
+it be used through their own app:
+
+| Product | How it works | Cost |
 |---|---|---|
 | **Claude Code** (Anthropic) | You install Claude Code from Anthropic. You sign in once, in Anthropic's own window, with your Claude plan. AmericanAI then hands whole tasks to Claude Code. | Your Claude plan. Pro, Max and higher plans are paid. Whether the Free plan includes Claude Code is not confirmed. |
 | **Antigravity** (Google) | You install Antigravity's command-line app from Google. You sign in once with your Google account. AmericanAI then hands whole tasks to it. | Google offers a personal plan with a weekly allowance that Google can change. Higher plans are paid. Google may use what you send to improve its products unless you turn that off in Antigravity's settings. |
-
-How it will look:
-
-1. In the Agents tab, choose **Add connection**, then **Sign in with your
-   account**.
-2. If the provider's app is missing, an **Install app** button helps you get it.
-3. Choose **Sign in**. The provider's own sign-in window opens.
-4. The connection shows **Signed in** when it is ready.
 
 Rules AmericanAI follows, and will keep following:
 
@@ -94,7 +94,6 @@ Providers where sign-in is **not** possible:
 - **Freebuff**: its terms require a person to be present in every session. AI
   employees cannot use it.
 - **Mistral**: use an API key from your Pro or Team plan.
-- **ChatGPT and Claude.ai chat**: a chat subscription is not API access.
 
 ## 3. Local model
 

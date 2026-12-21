@@ -7,7 +7,7 @@
 import { call, type AccountId, type IsoDateTime } from "./api";
 
 /** `aai_gateway::chatgpt::PlanState`: what OpenAI last answered. */
-export type ChatGptPlanState = "ready" | "plan_not_allowed" | "signed_out" | "not_eligible" | "limit_reached" | "problem";
+export type ChatGptPlanState = "ready" | "plan_not_allowed" | "signed_out" | "not_eligible" | "refused_here" | "limit_reached" | "problem";
 
 export interface ChatGptPlanAccount {
   account_id: AccountId;
