@@ -260,7 +260,7 @@ function TaskBody({ view }: { view: TaskView }) {
 
       <TaskApprovals task={task} pending={pendingApprovals} />
 
-      <WorkPlaceCard taskId={task.id} place={place} />
+      <WorkPlaceCard taskId={task.id} category={task.category} place={place} />
 
       <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />
 

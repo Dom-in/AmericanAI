@@ -379,6 +379,7 @@ repo_finish_choice_set
 repo_pull_requests
 task_pull_requests
 pull_request_open
+pull_request_guide
 git_repository_assign
 git_repository_download
 task_work_place

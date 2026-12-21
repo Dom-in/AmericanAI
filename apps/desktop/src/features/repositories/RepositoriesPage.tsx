@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui";
 import { GitHubDialog } from "@/features/github-account/GitHubDialog";
+import { GuideLink } from "@/features/pull-request-guide/GuideLink";
 import { gitAccountsKey, githubApi } from "@/lib/api-github-account";
 import { repositoriesApi } from "@/lib/api-repositories";
 import { queryKeys } from "@/lib/events";
@@ -46,6 +47,7 @@ export function RepositoriesPage() {
         )}
         reachable={githubApi.repositories}
         cloneBase={"C:\\Code"}
+        guide={<GuideLink intro={t("prGuide.offer")} />}
       />
       {adding && (
         <GitHubDialog

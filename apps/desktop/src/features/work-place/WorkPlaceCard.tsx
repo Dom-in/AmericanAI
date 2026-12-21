@@ -5,8 +5,9 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Button, Field, Panel } from "@/components/ui";
 import { HelperAppCard } from "@/features/helper-apps/HelperAppCard";
+import { GuideLink } from "@/features/pull-request-guide/GuideLink";
 import { suggestClonePath, validateClonePath } from "@/features/repositories/logic";
-import { api } from "@/lib/api";
+import { api, type TaskCategory } from "@/lib/api";
 import { workPlaceApi, type PlaceChoice, type PlaceRepo, type TaskFolder, type TaskWorkPlace } from "@/lib/api-work-place";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
@@ -15,10 +16,13 @@ import { toast } from "@/lib/toast";
 /** Where downloaded repositories go unless the owner says otherwise. */
 const CLONE_BASE = "C:\\Code";
 
+/** Work that is never about code. */
+const NO_CODE: readonly TaskCategory[] = ["research", "documentation"];
+
 /** `stamp` changes whenever the task does, so the card follows it. */
 export const useWorkPlace = (taskId: string, stamp: string) => useQuery({ queryKey: ["work-place", taskId, stamp], queryFn: () => workPlaceApi.get(taskId), placeholderData: (before) => before });
 
-export function WorkPlaceCard({ taskId, place }: { taskId: string; place: TaskWorkPlace | undefined }) {
+export function WorkPlaceCard({ taskId, category, place }: { taskId: string; category: TaskCategory; place: TaskWorkPlace | undefined }) {
   const t = useT();
   const client = useQueryClient();
   const act = useMutation({
@@ -41,7 +45,13 @@ export function WorkPlaceCard({ taskId, place }: { taskId: string; place: TaskWo
     );
   }
   if (place.choose) return <PlaceQuestion repositories={place.repositories} busy={act.isPending} onChoose={(choice, downloadTo) => act.mutate(downloadTo ? { choice, downloadTo } : { choice })} />;
-  return place.folder ? <FolderCard folder={place.folder} onOpen={() => void open()} /> : null;
+  if (!place.folder) return null;
+  return (
+    <>
+      <FolderCard folder={place.folder} onOpen={() => void open()} />
+      {!NO_CODE.includes(category) && <GuideLink intro={t("prGuide.offerTask")} />}
+    </>
+  );
 }
 
 export function PlaceQuestion({ repositories, busy, onChoose }: { repositories: readonly PlaceRepo[]; busy: boolean; onChoose: (choice: PlaceChoice, downloadTo?: string) => void }) {

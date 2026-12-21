@@ -601,6 +601,7 @@ pub fn run() {
             commands::git::task_pull_requests,
             commands::git::repo_pull_requests,
             commands::git::pull_request_open,
+            commands::git::pull_request_guide,
             commands::git::git_repository_assign,
             commands::git::git_repository_download,
             commands::work_place::task_work_place,

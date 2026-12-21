@@ -160,7 +160,8 @@ impl AppCore {
     ) -> CoreResult<ConnectedRepository> {
         self.require_repo_owner(actor).await?;
         let repo = self.git.get_repository(id).await?;
-        if repo.local_path.is_some() {
+        // A folder that was deleted or moved since is no copy.
+        if (repo.local_path.as_deref()).is_some_and(|p| p.join(".git").exists()) {
             return Err(CoreError::Conflict(format!(
                 "{} is already on this computer",
                 repo.full_name()

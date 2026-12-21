@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { Button, ErrorState } from "@/components/ui";
 import { GitHubAccounts } from "@/features/github-account/GitHubAccounts";
 import { refreshGithub } from "@/features/github-account/refresh";
+import { GuideLink } from "@/features/pull-request-guide/GuideLink";
 import type { AppCard } from "@/lib/api-apps";
 import { gitAccountsKey, githubApi } from "@/lib/api-github-account";
 import { repositoriesApi } from "@/lib/api-repositories";
@@ -33,6 +34,7 @@ export function GitHubPanel({ card }: { card: AppCard }) {
   return (
     <>
       <GitHubAccounts />
+      <GuideLink intro={t("prGuide.offer")} />
       <DetailSection title={t("githubApp.addsTitle")}>
         <ul className="gh-adds">
           <Added title={t("githubApp.reposTitle")} to={on ? "/repositories" : null} link={t("githubApp.reposOpen")}>

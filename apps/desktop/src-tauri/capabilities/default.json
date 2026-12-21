@@ -386,6 +386,7 @@
     "allow-repo-pull-requests",
     "allow-task-pull-requests",
     "allow-pull-request-open",
+    "allow-pull-request-guide",
     "allow-git-repository-assign",
     "allow-git-repository-download",
     "allow-task-work-place",

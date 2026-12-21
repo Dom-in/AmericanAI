@@ -4,8 +4,8 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
 use aai_app::repos::{
-    ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage, PullRequestView,
-    RepoFinishChoice, RepositoryAssignment,
+    ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage, GuideFor,
+    PullRequestGuide, PullRequestView, RepoFinishChoice, RepositoryAssignment,
 };
 use aai_core::id::{CompanyId, ProjectId, TaskId};
 use aai_git::service::AccountAccess;
@@ -129,6 +129,24 @@ pub async fn repo_finish_choice_set(
         .core
         .repo_set_finish_choice(&actor, &repository_id, opens_itself)
         .await?)
+}
+
+/// The checklist from "connect GitHub" to the first pull request, read from
+/// the app each time. Without a repository it follows the newest one that
+/// has no pull request yet; `another` starts at connecting one more.
+#[tauri::command]
+pub async fn pull_request_guide(
+    state: State<'_, AppState>,
+    repository_id: Option<RepositoryId>,
+    another: Option<bool>,
+) -> ApiResult<PullRequestGuide> {
+    let actor = state.owner.current().await?.actor();
+    let about = match repository_id {
+        _ if another == Some(true) => GuideFor::Another,
+        Some(id) => GuideFor::Repository(id),
+        None => GuideFor::Latest,
+    };
+    Ok(state.core.pull_request_guide(&actor, about).await?)
 }
 
 /// Pull requests prepared for a task.
