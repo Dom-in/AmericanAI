@@ -295,6 +295,7 @@ impl AppCore {
             .max_concurrent_working as usize;
         let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
         self.hold_if_paused(&task, assignee).await?;
+        self.admit_outcome(&task, assignee).await?;
         self.hold_if_review_backlog(&task).await?;
         self.apply_scripted_mock().await;
         // Predicted before the gate (it may index the workspace); decided

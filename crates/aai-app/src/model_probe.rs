@@ -10,8 +10,10 @@ use aai_core::id::AccountId;
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::ProbeRefusal;
 use aai_models::{
-    CatalogError, CatalogStore, ModelKey, ProbeConfig, ProbeReport, Scope, Verdict, run_probe,
+    CatalogError, CatalogStore, ModelKey, ProbeConfig, ProbeReport, Scope, ToolCheck, Verdict,
+    run_probe,
 };
+use aai_staffing::Support;
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -29,7 +31,7 @@ pub enum ProbeRun {
     },
 }
 
-fn catalog_err(e: CatalogError) -> CoreError {
+pub(crate) fn catalog_err(e: CatalogError) -> CoreError {
     match e {
         CatalogError::Invalid(m) => CoreError::Invalid(m),
         CatalogError::NotFound { model_id } => CoreError::NotFound {
@@ -113,16 +115,54 @@ impl AppCore {
     }
 }
 
-/// The latest probe of every probed model, keyed by account and model id,
-/// for `ModelFacts::probe` when the staffing pool is built.
-pub(crate) async fn probe_facts_of(
+/// What was measured of one model: the lab's latest probe, with tool use from
+/// the check a person asked for when that is newer or the only answer. A
+/// passed check never outweighs a provider that says "no tools": such a model
+/// is not sent tools at all.
+pub(crate) fn measured(
+    lab: Option<&ProbeReport>,
+    check: Option<&ToolCheck>,
+    listed: Support,
+) -> Option<aai_staffing::ProbeFacts> {
+    let facts = lab.map(staffing_facts);
+    let check = check
+        .filter(|c| !(c.passed && listed == Support::No))
+        .filter(|c| {
+            lab.is_none_or(|l| {
+                l.checks.tools.verdict == Verdict::Error || l.checks.finished_at < c.checked_at
+            })
+        });
+    match check {
+        Some(c) => Some(aai_staffing::ProbeFacts {
+            tools: Some(c.passed),
+            ..facts.unwrap_or_default()
+        }),
+        None => facts,
+    }
+}
+
+/// Every model's latest tool check, keyed by account and model id.
+pub(crate) async fn tool_checks_of(
     catalog: &CatalogStore,
-) -> CoreResult<HashMap<(AccountId, String), aai_staffing::ProbeFacts>> {
+) -> CoreResult<HashMap<(AccountId, String), ToolCheck>> {
+    Ok(catalog
+        .tool_checks()
+        .await
+        .map_err(catalog_err)?
+        .into_iter()
+        .map(|c| ((c.account_id, c.model_id.clone()), c))
+        .collect())
+}
+
+/// The latest probe of every probed model, keyed by account and model id.
+pub(crate) async fn probes_of(
+    catalog: &CatalogStore,
+) -> CoreResult<HashMap<(AccountId, String), ProbeReport>> {
     Ok(catalog
         .latest_probes()
         .await
         .map_err(catalog_err)?
-        .iter()
-        .map(|r| ((r.account_id, r.model_id.clone()), staffing_facts(r)))
+        .into_iter()
+        .map(|r| ((r.account_id, r.model_id.clone()), r))
         .collect())
 }

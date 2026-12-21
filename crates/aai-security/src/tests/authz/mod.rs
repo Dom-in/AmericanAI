@@ -44,6 +44,7 @@ files.restore                Y Y S N N
 run.note                     Y Y S N N
 employee.message             Y Y S N N
 run.compact                  Y Y S N N
+work.pause                   Y Y S S N
 approval.view                Y Y S S S
 approval.reject              Y Y S S N
 approval.approve_low         Y Y S S N
@@ -123,6 +124,7 @@ fn resource_for(action: Action, company: CompanyId) -> Resource {
         | EmployeeRetire
         | EmployeeGrantPermissions
         | EmployeeMessage
+        | WorkPause
         | AgentProposeRecruitment => Resource::Employee {
             company,
             employee: None,

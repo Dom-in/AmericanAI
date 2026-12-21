@@ -8,6 +8,9 @@
 //!   transcripts, task history, audit records, accounts, keys, secret
 //!   references or Bridge devices; local paths and secret-looking values
 //!   become placeholders the importer fills in.
+//! * **One employee's job** ([`BundleServices::employee_template`]): the job
+//!   without its holder or the company, for sharing as a template. Known
+//!   names, links, addresses, ids and long numbers are removed as well.
 //! * **Import** is two steps. [`BundleServices::preview`] validates the
 //!   untrusted bundle and returns an [`ImportPlan`] listing every item, the
 //!   state it will be created in, warnings and the values the owner must
@@ -36,18 +39,20 @@ pub mod scrub;
 mod services;
 
 pub use error::{BundleError, BundleResult};
-pub use export::ExportOutcome;
+pub use export::{
+    EmployeeTemplate, ExportOutcome, FoundPiece, KnownNames, Piece, PieceKind, Place,
+};
 pub use import::ImportReport;
 pub use limits::Limits;
 pub use model::{
-    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, Payload, Placeholder, PlaceholderKind,
+    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, OriginDef, Payload, Placeholder, PlaceholderKind,
 };
 pub use parse::{parse_bundle, validate_payload};
 pub use permissions::PermissionChange;
 pub use plan::{
     EmployeeInstructions, ImportPlan, InputRequest, ItemKind, PlanItem, PlannedAction, TextOrigin,
 };
-pub use services::BundleServices;
+pub use services::{BundleServices, EmployeeOrigins};
 
 /// Serialize a bundle as pretty JSON, the form written to a `.json` file.
 pub fn to_json(bundle: &Bundle) -> BundleResult<String> {

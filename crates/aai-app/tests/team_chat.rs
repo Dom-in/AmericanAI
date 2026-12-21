@@ -202,7 +202,15 @@ async fn a_post_is_the_owners_is_audited_and_is_not_unread_for_them() {
 
     let audit = w.audited(AuditOutcome::Allowed).await;
     assert_eq!(audit.len(), 1, "reading the list is not a change");
-    assert_eq!(audit[0].details["body"], json!("Use dev, please"));
+    // The audit keeps the length and a hash of the words, never the words.
+    let text = &audit[0].details["text"];
+    assert_eq!(text["chars"], json!(15));
+    assert_eq!(
+        text["sha256"],
+        json!(aai_mcp::hash::sha256_hex(b"Use dev, please"))
+    );
+    assert_eq!(audit[0].details["message_id"], json!(sent.id));
+    assert!(audit[0].details.get("body").is_none());
     assert_eq!(audit[0].details["from"], json!("owner"));
     assert_eq!(audit[0].company_id, Some(w.company.to_string()));
 
@@ -344,11 +352,9 @@ async fn an_admin_writes_as_themselves_and_never_as_the_owner() {
     let sent = core.team_chat_post(&admin, ada, "Hello Ada").await.unwrap();
     assert_eq!(sent.author, abe);
     let audit = w.audited(AuditOutcome::Allowed).await;
-    assert!(
-        audit
-            .iter()
-            .any(|a| a.details["from"] == json!(abe.key()) && a.details["body"] == "Hello Ada")
-    );
+    assert!(audit.iter().any(
+        |a| a.details["from"] == json!(abe.key()) && a.details["message_id"] == json!(sent.id)
+    ));
 
     // Ada answers Abe: unread for Abe, not for the owner.
     core.comms

@@ -164,6 +164,15 @@ latest probe to each entry); the desktop
 calls `model_probe_run` (session-checked, audited as `model.probe.run`) and
 `model_probe_results` from the Local AI screen.
 
+The hire step's "Check it now" is separate and works for cloud models too:
+after a person's click `AppCore::check_model_tools` (aai-app
+`jobs/tool_check.rs`, command `job_check_tools`) sends the first question of
+the tool round trip (`ToolQuestion`) once, through the gateway.
+`CatalogStore::record_tool_check` keeps the latest answer per account and
+model in `model_tool_checks` (migration 0112), apart from what the provider
+reports. The newer of this and the lab's tool check counts. A request that
+failed or was cut short is not stored.
+
 ## Family table
 
 `FamilyTable::default()` is the built-in list. To extend it at runtime

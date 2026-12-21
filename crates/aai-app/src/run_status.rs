@@ -163,7 +163,7 @@ pub struct RunStatusLine {
 }
 
 /// Why a run that nothing drives is where it is, from its record alone.
-fn reason_of(run: &Run) -> (RunPhase, RunReason) {
+pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
     use RunPhase::{Done, Stopped, Waiting};
     let cause = run.state.stop_cause.as_ref();
     match run.status {

@@ -32,9 +32,10 @@ const api = (): PhoneLinkApi => {
   return { status: vi.fn(never), setup: vi.fn(never), pair: vi.fn(never), cancelPairing: vi.fn(never), unpair: vi.fn(never), pause: vi.fn(never), resume: vi.fn(never), test: vi.fn(never), disable: vi.fn(never), events: vi.fn(never) };
 };
 
-function render(status: PhoneLinkStatus | null) {
+function render(status: PhoneLinkStatus | null, role?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   if (status) client.setQueryData(["phone-link"], status);
+  if (role) client.setQueryData(["session"], { mode: "locked", locked: false, user: { id: "u", display_name: "U", role }, candidates: [], idle_timeout_secs: 0, available: true });
   const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(PhoneLinkPanel, { api: api() })));
   return { html, text: html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim() };
 }
@@ -70,5 +71,18 @@ describe("PhoneLinkPanel", () => {
     const { text } = render({ ...OFF, status: "error", enabled: true, paired: true, last_error: "the bot token was refused" });
     expect(text).toContain("Last error: the bot token was refused");
     expect(text).toContain("Resume");
+  });
+
+  it("shows the set-up only to the owner, and lets anyone pause", () => {
+    const on = { ...OFF, status: "paired" as const, enabled: true, paired: true };
+    for (const role of ["admin", "manager", "member", "viewer"]) {
+      expect(render(OFF, role).text).not.toContain("Set up");
+      const { text } = render(on, role);
+      expect(text).toContain("Only the owner can set this up");
+      expect(text).toContain("Pause");
+      for (const hidden of ["Pair another phone", "Unpair", "Turn off", "Send test message"]) expect(text).not.toContain(hidden);
+    }
+    expect(render(on, "owner").text).toContain("Unpair");
+    expect(render(on, "owner").text).not.toContain("Only the owner");
   });
 });

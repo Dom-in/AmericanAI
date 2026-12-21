@@ -442,3 +442,89 @@ async fn refusals_and_warnings_come_before_sending() {
     }
     assert!(w.send(Some("x"), account, &many).await.is_err());
 }
+
+#[tokio::test]
+async fn one_person_cannot_fill_the_drive_with_unsent_files() {
+    use aai_app::attachments::{MAX_IMAGE_BYTES, MAX_WAITING_BYTES, MAX_WAITING_FILES};
+    let w = world().await;
+    let waiting = Refusal::TooManyWaiting {
+        limit_files: MAX_WAITING_FILES,
+        limit_bytes: MAX_WAITING_BYTES,
+    };
+    let add = async |actor: &Actor, bytes: &[u8]| {
+        w.core
+            .attachment_add(actor, "x", &BASE64.encode(bytes))
+            .await
+            .unwrap()
+    };
+
+    // By number.
+    let mut first = None;
+    for _ in 0..MAX_WAITING_FILES {
+        first.get_or_insert(w.add("a.txt", b"a").await.id);
+    }
+    let refused = add(&w.owner, b"one more").await;
+    assert_eq!(refused, AddedAttachment::Refused { refusal: waiting });
+    // Someone else still has room, and taking one back makes room.
+    let max = w.other_person().await;
+    assert!(matches!(
+        add(&max, b"b").await,
+        AddedAttachment::Added { .. }
+    ));
+    w.core
+        .attachment_remove(&w.owner, first.unwrap())
+        .await
+        .unwrap();
+    assert!(matches!(
+        add(&w.owner, b"c").await,
+        AddedAttachment::Added { .. }
+    ));
+
+    // By size, for a person with few files.
+    let mut big = PNG.to_vec();
+    big.resize(MAX_IMAGE_BYTES, 0);
+    let fit = MAX_WAITING_BYTES / MAX_IMAGE_BYTES;
+    for _ in 0..fit {
+        assert!(matches!(
+            add(&max, &big).await,
+            AddedAttachment::Added { .. }
+        ));
+    }
+    assert_eq!(
+        add(&max, &big).await,
+        AddedAttachment::Refused { refusal: waiting }
+    );
+    let files = std::fs::read_dir(w.dir.path().join("attachments")).unwrap();
+    assert_eq!(
+        files.count(),
+        MAX_WAITING_FILES + 1 + fit,
+        "no file of a refusal"
+    );
+}
+
+#[tokio::test]
+async fn files_never_sent_go_after_a_day_while_the_app_runs() {
+    let w = world().await;
+    let (old, fresh) = (
+        w.add("old.txt", b"old").await,
+        w.add("new.txt", b"new").await,
+    );
+    let age = |id: AttachmentId, hours: i64| {
+        let at = aai_storage::ts(aai_core::now() - chrono::Duration::hours(hours));
+        aai_storage::sqlx::query("UPDATE attachments SET created_at = ? WHERE id = ?")
+            .bind(at)
+            .bind(id.to_string())
+            .execute(w.core.db.pool())
+    };
+    age(old.id, 25).await.unwrap();
+    age(fresh.id, 23).await.unwrap();
+    assert_eq!(w.core.clean_unsent_attachments().await.unwrap(), 1);
+    assert!(!w.file(old.id).exists() && w.file(fresh.id).exists());
+    assert!(w.core.attachment_open(&w.owner, old.id).await.is_err());
+
+    // A new file also clears old ones first, so they never count against the cap.
+    age(fresh.id, 30).await.unwrap();
+    w.add("later.txt", b"later").await;
+    assert!(!w.file(fresh.id).exists());
+    assert_eq!(w.core.attachments.usage().await.unwrap().0, 1);
+}

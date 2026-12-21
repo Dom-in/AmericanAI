@@ -270,7 +270,9 @@ impl OwnerSession {
             aai_security::AuthStrength::Password => session.expires_at().timestamp_millis(),
             aai_security::AuthStrength::Unlocked => i64::MAX,
             // Never the desk session; listed so the match stays complete.
-            aai_security::AuthStrength::PairedChannel => session.expires_at().timestamp_millis(),
+            aai_security::AuthStrength::PairedChannel | aai_security::AuthStrength::PairedChat => {
+                session.expires_at().timestamp_millis()
+            }
         };
         self.lock_deadline_ms.store(deadline, Ordering::SeqCst);
     }
@@ -536,7 +538,22 @@ impl OwnerSession {
             .map_err(CoreError::from)?)
     }
 
-    /// End the session made by [`Self::owner_channel_actor`].
+    /// The owner writing from a paired Discord account: a short-lived session
+    /// that may read tasks, write to employees, create tasks and pause work.
+    pub async fn owner_chat_actor(
+        &self,
+        chat: &str,
+        sender_hash: &str,
+    ) -> ApiResult<aai_security::Actor> {
+        Ok(self
+            .authority()?
+            .owner_chat_actor(chat, sender_hash)
+            .await
+            .map_err(CoreError::from)?)
+    }
+
+    /// End the session made by [`Self::owner_channel_actor`] or
+    /// [`Self::owner_chat_actor`].
     pub async fn end_owner_channel_actor(&self, actor: &aai_security::Actor) -> ApiResult<()> {
         Ok(self
             .authority()?

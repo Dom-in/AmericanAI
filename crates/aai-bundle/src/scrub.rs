@@ -114,26 +114,33 @@ pub fn looks_like_local_path(s: &str) -> bool {
     .any(|needle| lower.contains(needle))
 }
 
-/// Free text with secrets and local paths replaced by visible notices.
-/// Returns the cleaned text and whether anything was removed.
-pub fn clean_text(text: &str) -> (String, bool) {
-    let mut changed = false;
+/// Free text with every credential replaced by a visible notice, and how
+/// many there were.
+pub(crate) fn strip_secrets(text: &str) -> (String, usize) {
     let findings: Vec<_> = find_secrets(text)
         .into_iter()
         .filter(|f| f.confidence >= Confidence::Medium)
         .collect();
-    let mut without_secrets = String::with_capacity(text.len());
-    let mut pos = 0;
+    let mut out = String::with_capacity(text.len());
+    let (mut pos, mut found) = (0, 0);
     for f in &findings {
         if f.start < pos || f.end > text.len() {
             continue;
         }
-        without_secrets.push_str(&text[pos..f.start]);
-        without_secrets.push_str(SECRET_REMOVED);
+        out.push_str(&text[pos..f.start]);
+        out.push_str(SECRET_REMOVED);
         pos = f.end;
-        changed = true;
+        found += 1;
     }
-    without_secrets.push_str(&text[pos..]);
+    out.push_str(&text[pos..]);
+    (out, found)
+}
+
+/// Free text with secrets and local paths replaced by visible notices.
+/// Returns the cleaned text and whether anything was removed.
+pub fn clean_text(text: &str) -> (String, bool) {
+    let (without_secrets, found) = strip_secrets(text);
+    let mut changed = found > 0;
 
     let mut out = String::with_capacity(without_secrets.len());
     for piece in without_secrets.split_inclusive(char::is_whitespace) {

@@ -46,6 +46,8 @@ export default {
   "area.projects.description": "Projekt med mål, milstolpar och uppgifter; framsteg räknas från uppgifterna själva.",
   "area.planning.label": "Planering",
   "area.planning.description": "Ge vd:n ett mål; granska, revidera och godkänn planen innan någon uppgift skapas.",
+  "area.outcomes.label": "Resultat",
+  "area.outcomes.description": "Ge en medarbetare ett resultat att nå, med tidsgräns, utgiftsgräns och bevis på vad som är klart.",
   "area.workflows.label": "Automatiseringar",
   "area.workflows.description": "Schemalagda och händelsestyrda automatiseringar från mallar: slå på eller av, kör nu, besluta om pausade steg och se varje körning.",
   "area.communication.label": "Kommunikation",

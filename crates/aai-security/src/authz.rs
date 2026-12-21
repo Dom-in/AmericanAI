@@ -72,6 +72,9 @@ pub enum Action {
     EmployeeMessage,
     /// Condense the older messages a run sends to its model.
     RunCompact,
+    /// Hold new work of an employee, a department or a company. Resuming is
+    /// not covered.
+    WorkPause,
     // Approval requests raised by AI employees.
     ApprovalView,
     ApprovalReject,
@@ -113,7 +116,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 49] = [
+    pub const ALL: [Action; 50] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
@@ -137,6 +140,7 @@ impl Action {
         Action::RunNote,
         Action::EmployeeMessage,
         Action::RunCompact,
+        Action::WorkPause,
         Action::ApprovalView,
         Action::ApprovalReject,
         Action::ApproveLow,
@@ -388,12 +392,21 @@ pub fn authorize(
     // 2b. The owner's paired phone decides held actions below Critical and
     //     nothing else. It cannot re-enter a password, so actions that need
     //     re-authentication stay at the desk.
-    let from_phone = human.auth() == AuthStrength::PairedChannel;
-    if from_phone && !paired_channel_may(action) {
-        return Decision::deny(format!(
-            "{} cannot be done from a paired phone; use the desk",
-            action.as_str()
-        ));
+    let off_desk = human.auth().is_remote();
+    match human.auth() {
+        AuthStrength::PairedChannel if !paired_channel_may(action) => {
+            return Decision::deny(format!(
+                "{} cannot be done from a paired phone; use the desk",
+                action.as_str()
+            ));
+        }
+        AuthStrength::PairedChat if !paired_chat_may(action) => {
+            return Decision::deny(format!(
+                "{} cannot be done from a chat service; use the desk",
+                action.as_str()
+            ));
+        }
+        _ => {}
     }
     // 3. Default deny.
     let Some(row) = action.row() else {
@@ -441,7 +454,7 @@ pub fn authorize(
     }
     // 5. Re-authentication. With no password configured (`AuthMode::Unlocked`)
     //    there is nothing to re-enter, so this step does not apply.
-    if (row.reauth || policy_reauth) && from_phone {
+    if (row.reauth || policy_reauth) && off_desk {
         return Decision::deny(format!("{} needs the password at the desk", row.name));
     }
     if (row.reauth || policy_reauth)
@@ -463,6 +476,16 @@ fn paired_channel_may(action: Action) -> bool {
             | Action::ApproveLow
             | Action::ApproveMedium
             | Action::ApproveHigh
+    )
+}
+
+/// What a [`AuthStrength::PairedChat`] actor may do: read tasks, write to
+/// employees, create tasks and pause work. No approval, grant, setting,
+/// resume or release. Stopping is handled before this is reached.
+fn paired_chat_may(action: Action) -> bool {
+    matches!(
+        action,
+        Action::TaskView | Action::TaskCreate | Action::EmployeeMessage | Action::WorkPause
     )
 }
 

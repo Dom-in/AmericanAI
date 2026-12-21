@@ -25,6 +25,21 @@ async fn writing(w: &World, ada: EmployeeId) -> [aai_comms::Message; 2] {
     [one, two]
 }
 
+/// What the audit has on record about changes to queued messages.
+async fn changes(w: &World) -> Vec<serde_json::Value> {
+    let q = AuditQuery {
+        action: Some("employee.message".into()),
+        outcome: Some(AuditOutcome::Allowed),
+        ..Default::default()
+    };
+    let audit = w.core.security.audit().query(&q).await.unwrap().entries;
+    audit
+        .into_iter()
+        .map(|a| a.details)
+        .filter(|d| d["change"] == "edit" || d["change"] == "remove")
+        .collect()
+}
+
 fn in_run(p: &ChatPage) -> bool {
     p.queue.iter().all(|q| q.state == MessageDelivery::NextStep)
 }
@@ -75,6 +90,46 @@ async fn follow_ups_go_out_in_order_and_can_be_changed_until_read() {
             "{r:?}"
         );
     }
+    // Only the edit that was made is on record, and without its words.
+    let changes = changes(&w).await;
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!(changes[0]["change"], "edit");
+    assert_eq!(changes[0]["message_id"], json!(one.id));
+    assert_eq!(changes[0]["text"]["chars"], json!(16));
+    assert!(changes[0].get("body").is_none());
+}
+
+#[tokio::test]
+async fn an_edit_the_conversation_refuses_leaves_the_run_the_old_text() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, _] = writing(&w, ada).await;
+    // The conversation refuses changes while it is archived.
+    w.core.comms.archive_channel(one.channel_id).await.unwrap();
+    let r = w
+        .core
+        .team_chat_edit(&w.owner, ada, one.id, "Changed meanwhile")
+        .await;
+    assert!(r.is_err(), "{r:?}");
+    w.core
+        .comms
+        .unarchive_channel(one.channel_id)
+        .await
+        .unwrap();
+    assert_eq!(w.page(ada).await.queue[0].body, "First follow-up");
+    assert!(
+        changes(&w).await.is_empty(),
+        "a refused edit is not on record"
+    );
+
+    w.open();
+    w.until(ada, |p| p.queue.is_empty()).await;
+    w.settle().await;
+    assert!(w.model_saw("First follow-up"));
+    assert!(
+        !w.model_saw("Changed meanwhile"),
+        "the run read what the conversation shows"
+    );
 }
 
 #[tokio::test]
@@ -94,16 +149,11 @@ async fn a_removed_message_is_never_read_and_the_change_is_audited() {
     w.settle().await;
     assert!(w.model_saw("Second follow-up") && !w.model_saw("First follow-up"));
 
-    let q = AuditQuery {
-        action: Some("employee.message".into()),
-        outcome: Some(AuditOutcome::Allowed),
-        ..Default::default()
-    };
-    let audit = w.core.security.audit().query(&q).await.unwrap().entries;
+    let changes = changes(&w).await;
     assert!(
-        audit
+        changes
             .iter()
-            .any(|a| a.details["change"] == "remove" && a.details["message_id"] == json!(one.id))
+            .any(|d| d["change"] == "remove" && d["message_id"] == json!(one.id))
     );
 }
 

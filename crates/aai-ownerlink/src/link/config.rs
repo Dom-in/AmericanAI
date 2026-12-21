@@ -51,5 +51,9 @@ pub fn integration_info(kind: ChannelKind) -> (&'static str, &'static str) {
             "AmericanAI phone app",
             "The upcoming AmericanAI phone app. Not available yet.",
         ),
+        ChannelKind::Discord => (
+            "Discord bot",
+            "Talk to your employees from Discord through your own bot. Off until you set it up.",
+        ),
     }
 }

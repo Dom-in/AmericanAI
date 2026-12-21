@@ -9,6 +9,7 @@ export default {
   fingerprint: "Phone fingerprint",
   pairedAt: "Paired",
   queued: "Messages waiting to send",
+  ownerOnly: "Only the owner can set this up, pair a phone or turn it off: the paired phone approves as the owner. You can pause it.",
   setUp: "Set up",
   pair: "Pair phone",
   repair: "Pair another phone",

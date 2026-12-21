@@ -13,6 +13,7 @@ export default {
   "refused.tooLarge": "Filen är för stor. Gränsen för den här typen är {limit}.",
   "refused.farTooLarge": "Filen är för stor.",
   "refused.notSupported": "Den här typen av fil kan inte skickas än. Bilder (PNG, JPEG, GIF, WebP) och textfiler fungerar.",
+  "refused.tooManyWaiting": "Du har redan {files} filer eller {size} som väntar på att skickas. Skicka ett meddelande eller ta bort en fil först. Filer som inte skickas inom ett dygn tas bort.",
   "note.cannotSee": "{model} kan inte se bilder. Välj en annan AI-modell eller ta bort bilden.",
   "note.maybeCannotSee": "Det är okänt om {model} kan se bilder. Den kan bortse från dem eller svara med ett fel.",
   "note.secret": "{name} verkar innehålla ett lösenord eller en åtkomstnyckel. Kontrollera filen innan du skickar.",

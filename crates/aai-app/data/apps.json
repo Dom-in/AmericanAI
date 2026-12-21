@@ -443,6 +443,39 @@
       "subscription_note": null
     },
     {
+      "id": "discord-bot",
+      "name": "Discord bot",
+      "publisher": "AmericanAI",
+      "provenance": "builtin",
+      "category": "communication",
+      "featured": true,
+      "version": "built in",
+      "summary": "Ask your employees questions and give them tasks from Discord, through your own bot.",
+      "description": "Built into AmericanAI. You create a Discord bot and connect it here. Then you can write to your employees in a direct message, or in channels you choose. Only people on your list are heard. Approvals stay in the app. Employees do not get Discord tools from it.",
+      "website": "https://discord.com",
+      "privacy_url": "https://discord.com/privacy",
+      "source_url": "https://github.com/Dom-in/AmericanAI/tree/main/crates/aai-ownerlink",
+      "docs_url": "https://docs.discord.com/developers/quick-start/getting-started",
+      "license": "Part of AmericanAI (AGPL-3.0-only)",
+      "connect": { "kind": "builtin", "settings_path": "/marketplace/apps/discord-bot" },
+      "needs": [
+        {
+          "id": "bot_token",
+          "kind": "bot_token",
+          "label": "Discord bot token",
+          "help_url": "https://docs.discord.com/developers/quick-start/getting-started",
+          "hint": "From your own app on Discord's developer page."
+        }
+      ],
+      "capabilities": [
+        { "group": "Answer status and task questions from people on your list", "access": "read" },
+        { "group": "Pass messages to employees, add tasks, pause, and the emergency stop", "access": "write" }
+      ],
+      "example_prompts": [],
+      "price_note": "AmericanAI does not charge for it. Work your employees do for a message uses your models as usual.",
+      "subscription_note": null
+    },
+    {
       "id": "microsoft-learn",
       "name": "Microsoft Learn docs",
       "publisher": "Microsoft",

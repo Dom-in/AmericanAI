@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-template-save"
+description = "Enables the employee_template_save command without any pre-configured scope."
+commands.allow = ["employee_template_save"]
+
+[[permission]]
+identifier = "deny-employee-template-save"
+description = "Denies the employee_template_save command without any pre-configured scope."
+commands.deny = ["employee_template_save"]

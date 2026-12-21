@@ -36,18 +36,22 @@ impl RunnerHandle {
 }
 
 #[derive(Debug, Default)]
-struct Backoff {
+pub(crate) struct Backoff {
     failures: u32,
 }
 
 impl Backoff {
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.failures = 0;
     }
-    fn after(&mut self, e: &LinkError) -> Duration {
+    pub(crate) fn after(&mut self, e: &LinkError) -> Duration {
         if let LinkError::Channel(ChannelError::RateLimited(secs)) = e {
             return Duration::from_secs((*secs).clamp(1, 3600));
         }
+        self.pause()
+    }
+    /// One more failure in a row.
+    pub(crate) fn pause(&mut self) -> Duration {
         self.failures = self.failures.saturating_add(1);
         let secs = 1u64 << self.failures.min(7).saturating_sub(1);
         Duration::from_secs(secs).min(MAX_BACKOFF)

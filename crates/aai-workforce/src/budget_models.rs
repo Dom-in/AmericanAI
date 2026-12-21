@@ -37,10 +37,35 @@ use std::time::Duration;
 pub const BUDGET_BLOCKED: &str = "budget_blocked";
 /// `ModelFailure::code` when the budget could not be checked (fails closed).
 pub const BUDGET_CHECK_FAILED: &str = "budget_check_failed";
+/// `ModelFailure::code` of a call a [`CallLimit`] refused. The run waits until
+/// someone changes the limit and continues it.
+pub const CALL_LIMITED: &str = "call_limited";
 /// How long a run waits after a failed budget check before trying again.
 pub const CHECK_RETRY: Duration = Duration::from_secs(60);
 /// Output reserve when the request sets no `max_tokens` (the router's default).
 const DEFAULT_OUTPUT_RESERVE: u32 = aai_router::request::DEFAULT_RESERVED_OUTPUT_TOKENS;
+
+/// A further limit on the model calls of particular work (an owner's "own
+/// this result" job), asked before the budget gate.
+#[async_trait]
+pub trait CallLimit: Send + Sync {
+    /// Why this call may not be made, or `None` when it may. An error means
+    /// the limit could not be checked: the call is not made.
+    async fn refuse(
+        &self,
+        ctx: &CallContext,
+        estimate: &Estimate,
+    ) -> Result<Option<String>, String>;
+}
+
+/// The answer for one call.
+enum Checked {
+    /// No cap can apply: neither the employee nor the task has a company.
+    NoCompany,
+    /// Refused by the [`CallLimit`].
+    Limited(String),
+    Budget(CompanyId, Decision),
+}
 
 #[derive(Clone)]
 pub struct BudgetedModels {
@@ -49,6 +74,7 @@ pub struct BudgetedModels {
     gateway: Gateway,
     pool: sqlx::SqlitePool,
     bus: Option<EventBus>,
+    limit: Option<Arc<dyn CallLimit>>,
 }
 
 impl BudgetedModels {
@@ -64,7 +90,15 @@ impl BudgetedModels {
             gateway,
             pool: db.pool().clone(),
             bus: None,
+            limit: None,
         }
+    }
+
+    /// Also ask `limit` before each call. It can only refuse: the budget
+    /// gate still decides every call it lets through.
+    pub fn with_call_limit(mut self, limit: Arc<dyn CallLimit>) -> Self {
+        self.limit = Some(limit);
+        self
     }
 
     /// Publish `BudgetWarning` / `BudgetBlocked` for newly opened incidents.
@@ -128,9 +162,9 @@ impl BudgetedModels {
         model: &ModelRef,
         req: &ChatRequest,
         ctx: &CallContext,
-    ) -> Result<Option<(CompanyId, Decision)>, String> {
+    ) -> Result<Checked, String> {
         let Some(company) = self.company_of(ctx).await? else {
-            return Ok(None);
+            return Ok(Checked::NoCompany);
         };
         // An employee from another company (or one deleted since) is not
         // passed on: the task's company is charged at company scope.
@@ -139,12 +173,17 @@ impl BudgetedModels {
             _ => None,
         };
         let estimate = self.estimate(model, req).await?;
+        if let Some(limit) = &self.limit
+            && let Some(reason) = limit.refuse(ctx, &estimate).await?
+        {
+            return Ok(Checked::Limited(reason));
+        }
         let decision = self
             .gate
             .check_task(company, employee, ctx.task_id, Origin::Unattended, estimate)
             .await
             .map_err(|e| e.to_string())?;
-        Ok(Some((company, decision)))
+        Ok(Checked::Budget(company, decision))
     }
 
     fn publish(
@@ -214,8 +253,15 @@ impl ModelClient for BudgetedModels {
                 )
                 .with_retry_after(Some(CHECK_RETRY)));
             }
-            Ok(None) | Ok(Some((_, Decision::Allow))) => {}
-            Ok(Some((company, Decision::Warn { pct, incidents, .. }))) => {
+            Ok(Checked::Limited(reason)) => {
+                return Err(ModelFailure::new(
+                    FailureKind::NoRoute,
+                    CALL_LIMITED,
+                    reason,
+                ));
+            }
+            Ok(Checked::NoCompany | Checked::Budget(_, Decision::Allow)) => {}
+            Ok(Checked::Budget(company, Decision::Warn { pct, incidents, .. })) => {
                 self.publish(
                     EventKind::BudgetWarning,
                     format!("A budget is {pct}% used"),
@@ -224,14 +270,14 @@ impl ModelClient for BudgetedModels {
                     &incidents,
                 );
             }
-            Ok(Some((
+            Ok(Checked::Budget(
                 company,
                 Decision::Block {
                     reason,
                     resumes_at,
                     incidents,
                 },
-            ))) => {
+            )) => {
                 let message = reason.message();
                 if let BlockReason::SpendCheckIn { newly_asked, .. } = &reason {
                     if *newly_asked {

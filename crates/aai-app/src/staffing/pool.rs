@@ -6,10 +6,11 @@
 //! Prices are never guessed: a model without a listed price is
 //! `Price::Unknown`. Capabilities are what the provider reported; the latest
 //! local capability probe (FG-08), when there is one, rides along so a model
-//! that failed the tool probe never fills a position that needs tools.
+//! that failed the tool probe never fills a position that needs tools, and so
+//! does the one tool check a person can ask for in the hire step.
 
 use super::draft::staffing_err;
-use crate::model_probe::probe_facts_of;
+use crate::model_probe::{measured, probes_of, tool_checks_of};
 use crate::{AppCore, ModelEntry};
 use aai_core::CoreResult;
 use aai_gateway::{Gateway, HealthStatus, ProviderKind};
@@ -42,7 +43,8 @@ pub(crate) async fn pool_of(
     staffing: &StaffingService,
     catalog: &CatalogStore,
 ) -> CoreResult<ConnectedPool> {
-    let probes = probe_facts_of(catalog).await?;
+    let probes = probes_of(catalog).await?;
+    let checks = tool_checks_of(catalog).await?;
     let accounts: HashMap<_, _> = gateway
         .accounts()
         .await?
@@ -68,6 +70,7 @@ pub(crate) async fn pool_of(
         })
         .map(|e| {
             let info = &e.model.info;
+            let id = (e.model.account_id, info.model_id.clone());
             let provider = serde_json::to_value(e.provider)
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_string))
@@ -112,9 +115,11 @@ pub(crate) async fn pool_of(
                     },
                     context_window: info.context_window,
                     price,
-                    probe: probes
-                        .get(&(e.model.account_id, info.model_id.clone()))
-                        .copied(),
+                    probe: measured(
+                        probes.get(&id),
+                        checks.get(&id),
+                        support(info.capabilities.tools),
+                    ),
                 },
                 status,
                 tier: Tier::Unrated,

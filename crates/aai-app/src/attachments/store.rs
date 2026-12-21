@@ -1,6 +1,6 @@
 //! Rows in `attachments` and files in `<data folder>/attachments`.
 
-use super::content::AttachmentKind;
+use super::content::{AttachmentKind, MAX_WAITING_BYTES, MAX_WAITING_FILES, Refusal};
 use super::{Attachment, AttachmentId, AttachmentTarget};
 use aai_core::id::AccountId;
 use aai_core::{CoreError, CoreResult};
@@ -16,6 +16,8 @@ use tokio::sync::Mutex;
 pub const ATTACHMENTS_DIR_NAME: &str = "attachments";
 /// A file that was picked but never sent is dropped after this long.
 const STAGED_KEPT_HOURS: i64 = 24;
+/// How often that is checked while the app runs.
+pub(super) const CLEAN_UNSENT_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 const SELECT: &str = "SELECT id, target_kind, target_id, name, kind, media_type, size_bytes, added_by, created_at FROM attachments";
 
@@ -55,8 +57,25 @@ impl AttachmentStore {
         attachment: &Attachment,
         bytes: &[u8],
         by: UserId,
-    ) -> CoreResult<()> {
+    ) -> CoreResult<Option<Refusal>> {
         let _guard = self.files.lock().await;
+        self.drop_stale().await?;
+        let (waiting, waiting_bytes): (i64, i64) = sqlx::query_as(
+            "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM attachments
+             WHERE target_kind IS NULL AND added_by = ?",
+        )
+        .bind(by.to_string())
+        .fetch_one(&self.pool)
+        .await
+        .map_err(StorageError::from)?;
+        if waiting as usize >= MAX_WAITING_FILES
+            || waiting_bytes as u64 + attachment.size_bytes > MAX_WAITING_BYTES as u64
+        {
+            return Ok(Some(Refusal::TooManyWaiting {
+                limit_files: MAX_WAITING_FILES,
+                limit_bytes: MAX_WAITING_BYTES,
+            }));
+        }
         tokio::fs::create_dir_all(&self.dir)
             .await
             .map_err(|e| file_error("create", &self.dir, &e))?;
@@ -80,7 +99,7 @@ impl AttachmentStore {
         .execute(&self.pool)
         .await
         .map_err(StorageError::from)?;
-        Ok(())
+        Ok(None)
     }
 
     pub(super) async fn get(&self, id: AttachmentId) -> CoreResult<Stored> {
@@ -238,6 +257,17 @@ impl AttachmentStore {
         tokio::fs::create_dir_all(&self.dir)
             .await
             .map_err(|e| file_error("create", &self.dir, &e))?;
+        self.clean_unsent().await.map(|_| ())
+    }
+
+    /// Drop rows and files picked long ago and never sent. Returns how many.
+    pub(super) async fn clean_unsent(&self) -> CoreResult<usize> {
+        let _guard = self.files.lock().await;
+        self.drop_stale().await
+    }
+
+    /// [`Self::clean_unsent`] for a caller that holds the lock.
+    async fn drop_stale(&self) -> CoreResult<usize> {
         let before = aai_core::now() - chrono::Duration::hours(STAGED_KEPT_HOURS);
         let stale: Vec<(String,)> = sqlx::query_as(
             "DELETE FROM attachments WHERE target_kind IS NULL AND created_at < ? RETURNING id",
@@ -246,8 +276,9 @@ impl AttachmentStore {
         .fetch_all(&self.pool)
         .await
         .map_err(StorageError::from)?;
-        self.delete_files(stale.iter().filter_map(|(id,)| id.parse().ok()))
-            .await
+        let ids: Vec<AttachmentId> = stale.iter().filter_map(|(id,)| id.parse().ok()).collect();
+        self.delete_files(ids).await?;
+        Ok(stale.len())
     }
 
     /// Delete the files no row refers to. Returns how many went. Only touches
