@@ -41,7 +41,7 @@ export default {
   claudeAgainTitle: "Weiteres Claude-Konto",
   claudeAgainBody: "Zum Beispiel eins für die Arbeit und ein privates. Jedes hat eine eigene Anmeldung, einen eigenen Plan und eigene Limits.",
   chatgptAgainTitle: "Weiteres ChatGPT-Konto",
-  chatgptAgainBody: "AmericanAI nutzt immer nur eins. Nutze sie für getrennte Zwecke, zum Beispiel Arbeit und Privates.",
+  chatgptAgainBody: "AmericanAI nutzt immer nur eins. Nutzen Sie sie für getrennte Zwecke, zum Beispiel Arbeit und Privates.",
   anotherAction: "Konto hinzufügen",
   addAndSignIn: "Hinzufügen und anmelden",
   accountName: "Name",

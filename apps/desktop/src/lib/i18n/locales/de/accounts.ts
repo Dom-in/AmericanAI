@@ -13,7 +13,7 @@ export default {
   noneTitle: "Keine Konten verbunden",
   useMock: "Übungsmodus testen (ohne KI)",
   noneBody: "Verbinden Sie einen KI-Dienst mit seinem Schlüssel oder ein Modell, das auf diesem Computer läuft. Schlüssel liegen im geschützten Passwortspeicher Ihres Computers und werden nach dem Speichern nie wieder angezeigt.",
-  subscriptionNote: "Die Anmeldung mit Claude oder ChatGPT nutzt deinen eigenen Tarif mit seinen Grenzen. Ein API-Schlüssel ist etwas anderes: Der Dienst rechnet ihn nach Nutzung ab.",
+  subscriptionNote: "Die Anmeldung mit Claude oder ChatGPT nutzt Ihren eigenen Tarif mit seinen Grenzen. Ein API-Schlüssel ist etwas anderes: Der Dienst rechnet ihn nach Nutzung ab.",
   nAccounts: {"one": "{count} Konto", "other": "{count} Konten"},
   tableLabel: "{name}-Konten",
   "col.account": "Konto",

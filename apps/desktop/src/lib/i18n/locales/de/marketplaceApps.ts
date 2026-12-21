@@ -56,7 +56,7 @@ export default {
   "access.unknown": "Nicht angegeben",
   capabilitiesNote: "Laut Dokumentation des Herausgebers. Die genauen Tools erscheinen nach dem Verbindungstest; bis Sie sie geprüft haben, ist jedes Tool deaktiviert und jeder Aufruf wartet auf Sie.",
   howToConnect: "So verbinden Sie",
-  stepOauth: "Diese App meldet dich im Browser an. Wir haben das mit dieser App noch nicht erprobt, deshalb kann sie nicht von hier aus verbunden werden.",
+  stepOauth: "Diese App meldet Sie im Browser an. Wir haben das mit dieser App noch nicht erprobt, deshalb kann sie nicht von hier aus verbunden werden.",
   stepBuiltin: "Richten Sie ihn auf seiner eigenen Seite in den Einstellungen ein.",
   "stepRuntime.node": "Installieren Sie Node.js, das npx bereitstellt, falls es nicht auf diesem Computer vorhanden ist.",
   "stepRuntime.uv": "Installieren Sie uv, das uvx bereitstellt, falls es nicht auf diesem Computer vorhanden ist.",

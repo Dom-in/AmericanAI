@@ -18,7 +18,7 @@ export default {
   stateInstalled: "Installiert",
   stateFailed: "Fehlgeschlagen",
   requestSent: "Anfrage an {who} gesendet. Warten auf die erste Rückmeldung.",
-  waitingFor: "Warte, bis {name} beginnt.",
+  waitingFor: "Warten, bis {name} beginnt.",
   isInstalling: "{name} installiert {tool}.",
   installedVersion: "{tool} {version} ist installiert.",
   installedNoVersion: "{tool} ist installiert. Die Version wurde nicht gemeldet.",

@@ -20,7 +20,7 @@ export default {
   automationsOff: "Diese Automatisierungen erwähnen das Unternehmen und werden ausgeschaltet:",
   stays: "Was bleibt",
   staysYours: "Ihre Projektordner, Repositorys und Branches, Ihre KI-Konten sowie Verbindungen und Fähigkeiten, die andere Unternehmen nutzen.",
-  staysRepositories: "Seine Repositorys bleiben verbunden, alles Automatische ist aus. Kein anderes Unternehmen bekommt sie, bis du eines auswählst.",
+  staysRepositories: "Seine Repositorys bleiben verbunden, alles Automatische ist aus. Kein anderes Unternehmen bekommt sie, bis Sie eines auswählen.",
   staysLog: "Das Prüfprotokoll und die erfasste KI-Nutzung, unter dem Namen des Unternehmens.",
   staysFolder: "Der Ordner des Unternehmens auf diesem Computer: {path}",
   worktrees: {"one": "{count} Ordner mit Änderungen, die vielleicht noch nicht zusammengeführt sind. Er bleibt auf der Festplatte:", "other": "{count} Ordner mit Änderungen, die vielleicht noch nicht zusammengeführt sind. Sie bleiben auf der Festplatte:"},
