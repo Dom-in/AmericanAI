@@ -1,6 +1,7 @@
 export default {
   notFound: "Sidan hittades inte",
   notFoundDetail: "Den här adressen matchar ingen del av appen.",
+  notFoundBack: "Öppna chatten",
   noBackendTitle: "Det här gränssnittet körs i AmericanAI-skrivbordsappen",
   noBackendStart: "Det har inga egna data. Starta appen med",
   noBackendFrom: "från",
