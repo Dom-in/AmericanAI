@@ -1,7 +1,6 @@
 export default {
   use: "Use your {account} account",
-  how: "You sign in on {vendor}'s website, through {vendor}'s {app} app.",
-  password: "AmericanAI never sees your password.",
+  how: "You sign in on {vendor}'s website. AmericanAI never sees your password.",
   notInstalled: "{vendor}'s {app} app is not on this computer yet. You need it to use your account here.",
   getApp: "Open the download page",
   checkAgain: "Check again",
@@ -46,4 +45,6 @@ export default {
   terms: "{vendor}'s terms",
   pageFailed: "Could not open the page",
   loadFailed: "Could not check {app}",
+  through: "Works through {vendor}'s {app} app on this PC.",
+  continue: "Continue with {account}",
 };

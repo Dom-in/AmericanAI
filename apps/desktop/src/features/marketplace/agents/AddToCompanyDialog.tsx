@@ -88,7 +88,7 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
         {open.length > 0 && (
           <Field label={t("marketplaceAgents.forCompany")}>
             {(p) => (
-              <select className="input" value={companyId} onChange={(e) => setPicked(e.target.value)} {...p}>
+              <select className="select" value={companyId} onChange={(e) => setPicked(e.target.value)} {...p}>
                 <option value="">{t("marketplaceAgents.pickCompany")}</option>
                 {open.map((c) => (
                   <option key={c.id} value={c.id}>

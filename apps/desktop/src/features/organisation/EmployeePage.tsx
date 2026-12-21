@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Files } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
@@ -23,6 +23,7 @@ import { t as tt } from "@/lib/i18n";
 import { EditEmployeeDialog } from "./EditEmployeeDialog";
 import { EmployeeAbilitiesPanel } from "./EmployeeAbilitiesPanel";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
+import { ThinkingControl } from "@/features/thinking/ThinkingControl";
 import { EmployeeDetailsPanel, EmployeeHero, type EmployeeAction } from "./EmployeeDetailsPanel";
 import { EmployeeHistoryPanels } from "./EmployeeHistoryPanels";
 import "./employee.css";
@@ -37,10 +38,18 @@ export function EmployeePage() {
       title={p ? p.employee.name : tt("org.employee")}
       description={p ? `${p.employee.title} · ${ROLE_LABEL[p.employee.role_kind]} at ${p.company_name}` : undefined}
       actions={
-        <Link to="/employees" className="btn btn-ghost">
-          <ArrowLeft size={14} aria-hidden />
-          <span>{tt("org.allEmployees")}</span>
-        </Link>
+        <>
+          {p && (
+            <Link to={`/files?employee=${p.employee.id}`} className="btn btn-ghost">
+              <Files size={14} aria-hidden />
+              <span>{tt("fileLibrary.title")}</span>
+            </Link>
+          )}
+          <Link to="/employees" className="btn btn-ghost">
+            <ArrowLeft size={14} aria-hidden />
+            <span>{tt("org.allEmployees")}</span>
+          </Link>
+        </>
       }
     >
       {profile.error && <ErrorState error={profile.error} title={tt("org.employeeLoadFailed")} onRetry={() => void profile.refetch()} />}
@@ -132,6 +141,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
           <FallbackChainEditor api={fallbackChainApi} employeeId={e.id} onSaved={() => void client.invalidateQueries({ queryKey: queryKeys.staffing })} />
         </Disclosure>
       )}
+      {!retired && <ThinkingControl scope={{ scope: "employee", id: e.id }} />}
       <Disclosure title={tt("planFirst.title")} summary={tt("companyScreens.planFirstHint")}>
         <PlanFirstSetting scope={{ scope: "employee", id: e.id }} />
       </Disclosure>

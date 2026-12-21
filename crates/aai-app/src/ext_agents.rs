@@ -31,8 +31,8 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
     API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
-    Detection, ExternalAgentSpec, RunOutcome, StoredSpec, Worktree, connection_status, detect,
-    open_login_window, presets,
+    Detection, ExternalAgentSpec, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
+    connection_status, detect, open_login_window, presets,
 };
 use aai_security::{Action, Actor, Resource};
 use serde::Serialize;
@@ -145,8 +145,32 @@ pub struct ExtRunInput {
 }
 
 impl AppCore {
+    /// Stop the external work in `company` whose employee may no longer use
+    /// the agent apps: the permission was taken back, the company stopped
+    /// allowing it, or the employee was suspended or retired. Call it after
+    /// such a change is saved: work is listed before the gate reads the
+    /// permission, so work that starts in between is either seen here or
+    /// refused there. Work whose permission cannot be read is stopped too.
+    pub(crate) async fn stop_ext_work_no_longer_allowed(&self, company: CompanyId) {
+        for (employee, cancel) in self.ext_agents.running_in(company) {
+            let allowed = match self.org.effective_tools(employee).await {
+                Ok(tools) => tools.iter().any(|t| t == PERM_EXTERNAL_AGENT),
+                Err(e) => {
+                    tracing::warn!(error = %e, "could not read an employee's permissions; stopping their outside-app work");
+                    false
+                }
+            };
+            if !allowed {
+                cancel.cancel();
+            }
+        }
+    }
+
     /// A saved spec, or else the preset with that id.
-    async fn ext_agent_spec(&self, id: &str) -> CoreResult<(ExternalAgentSpec, bool, bool)> {
+    pub(crate) async fn ext_agent_spec(
+        &self,
+        id: &str,
+    ) -> CoreResult<(ExternalAgentSpec, bool, bool)> {
         if let Some(s) = self.ext_agents.store.get_spec(id).await? {
             return Ok((s.spec, true, s.enabled));
         }

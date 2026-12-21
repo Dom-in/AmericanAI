@@ -13,6 +13,7 @@ pub mod accounts;
 pub mod cache;
 pub mod catalog;
 pub mod chatgpt;
+pub mod effort;
 pub mod error;
 pub mod gateway;
 mod http;
@@ -30,6 +31,7 @@ pub use cache::{BreakpointAt, CacheCapability, anthropic_min_cache_tokens, cache
 pub use catalog::{
     ChatFeatures, Discovery, Endpoint, KeyTest, Protocol, ProviderDescriptor, ProviderKind, Region,
 };
+pub use effort::{Effort, EffortSupport, EffortUse};
 pub use error::{FailureClass, ProviderError};
 pub use gateway::{
     AccountPatch, BACKGROUND_USE_NOT_ALLOWED, ConnectionTestOptions, ConnectionTestPlan,

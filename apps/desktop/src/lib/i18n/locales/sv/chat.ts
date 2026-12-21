@@ -215,4 +215,5 @@ export default {
   answerEmpty: "{name} blev klar utan att skriva något svar.",
   answerIncomplete: "Svaret är ofullständigt.",
   answerWork: "Arbete med ditt meddelande",
+  answersThrough: "{name} svarar via den här appen",
 };

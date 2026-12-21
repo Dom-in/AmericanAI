@@ -215,4 +215,5 @@ export default {
   answerEmpty: "{name}: роботу завершено без відповіді.",
   answerIncomplete: "Ця відповідь неповна.",
   answerWork: "Робота над вашим повідомленням",
+  answersThrough: "{name} відповідає через цей застосунок",
 };

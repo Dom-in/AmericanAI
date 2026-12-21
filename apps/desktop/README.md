@@ -40,6 +40,14 @@ Environment variables:
   Steps are consumed in order by any request to a Mock account, then the mock echoes as
   usual. It exists to exercise tool calls and approvals without a real model.
 
+Trying the app on a computer where the real one is installed: build with
+`pnpm tauri build --debug --no-bundle --features test-profile` and set
+`AMERICANAI_TEST_PROFILE` to an existing empty folder. `AMERICANAI_DATA_DIR` alone still
+shares the Windows credential entries and the browser profile with the installed app; this
+build shares nothing: data, logs and browser profile stay in the folder, secrets in memory,
+and it looks for no updates, Claude Code, Codex or Discord. It does not start without the
+folder, and a release build with the feature does not compile.
+
 Data lives in the data folder: `americanai.db` (SQLite) and `logs/americanai.<date>.log`
 (daily, 14 kept), plus `workspaces/<company id>/`, the folder a company's employees
 may read and write with their file tools. API keys are in Windows Credential Manager,

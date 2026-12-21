@@ -66,6 +66,11 @@ export default {
   trustLevel: "Niveau de confiance",
   trustSet: "Confiance définie sur {level}",
   trustNotChanged: "Le niveau de confiance n'a pas été modifié",
+  online: "Internet",
+  thisPcOnly: "Ce PC uniquement",
+  thisPcOnlySet: "{name} fonctionne sur ce PC uniquement",
+  thisPcOnlyCleared: "{name} peut aller sur internet",
+  thisPcOnlyHelp: "À activer seulement si ce serveur ne va jamais sur Internet. Un programme lancé avec npx y va souvent. Tant que c’est désactivé, « Me demander avant qu’il aille sur Internet » couvre chacun de ses outils.",
   launch: "Lancement",
   approved: "Approuvé",
   approvedAt: "Approuvé {when}",
@@ -288,4 +293,5 @@ export default {
   skillsRules: "Une compétence n'atteint un employé que lorsque son paquet est approuvé et activé, que la compétence lui est attribuée et que l'entreprise comme l'employé peuvent l'utiliser.",
   noPackagesBody: "Ajoutez des instructions écrites depuis cet ordinateur, lisez-les et choisissez qui les reçoit.",
   changeWho: "Choisir qui la reçoit",
+  withdrawnApps: "Le travail encore en cours y est arrêté.",
 };

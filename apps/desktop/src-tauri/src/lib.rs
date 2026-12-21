@@ -16,12 +16,13 @@ mod logging;
 mod recovery;
 mod startup;
 mod state;
+#[cfg(any(feature = "test-profile", test))]
+mod test_profile;
 mod updater;
 
 use aai_app::AppCore;
 use aai_app::recovery::starts::{StartMode, Starts};
 use state::AppState;
-use std::path::PathBuf;
 use tauri::Manager;
 
 /// Overrides the data directory (development and automated checks).
@@ -33,8 +34,14 @@ const MOCK_SCRIPT_ENV: &str = "AMERICANAI_MOCK_SCRIPT";
 const RESOURCE_WATCH: std::time::Duration = std::time::Duration::from_secs(30);
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let data_dir = match std::env::var_os(DATA_DIR_ENV).filter(|v| !v.is_empty()) {
-        Some(dir) => PathBuf::from(dir),
+    #[cfg(feature = "test-profile")]
+    let chosen = Some(test_profile::current().data.clone());
+    #[cfg(not(feature = "test-profile"))]
+    let chosen = std::env::var_os(DATA_DIR_ENV)
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from);
+    let data_dir = match chosen {
+        Some(dir) => dir,
         None => app.path().app_data_dir()?,
     };
     if let Err(e) = std::fs::create_dir_all(&data_dir) {
@@ -71,6 +78,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     };
+    // After a restore, before anything can write an audit entry.
+    let restore_checked =
+        tauri::async_runtime::block_on(state::StartupAudit::after_restore(&starts, &core));
     tauri::async_runtime::block_on(recovery::apply_layout_reset(&starts, &core));
     if core.is_stopped() {
         tracing::warn!(
@@ -154,14 +164,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             })
         });
     }
-    let owner = tauri::async_runtime::block_on(async {
-        let owner = state::OwnerSession::start(&core).await;
-        // Kept for the webview: a failed or incomplete trail is shown as a banner.
-        core.verify_audit_trail().await;
-        // After the check: its first entry would change what the check finds.
-        recovery::audit_restore(&starts, &core).await;
-        owner
-    });
+    let owner = tauri::async_runtime::block_on(state::OwnerSession::start(&core));
+    // The result is kept for the webview: a failed or incomplete trail is shown
+    // as a banner. The check reads every entry, so the window does not wait for
+    // it, except after a restore (above).
+    let startup_audit = restore_checked.unwrap_or_else(|| state::StartupAudit::spawn(core.clone()));
 
     owner.attach(app.handle().clone());
     let presence = commands::presence::start(&core, owner.is_locked());
@@ -178,6 +185,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         automation: tokio::sync::Mutex::new(automation),
         bundle_plans: tokio::sync::Mutex::default(),
         presence,
+        startup_audit,
     });
     commands::presence::spawn_presence_feed(app.handle().clone());
     commands::updates::spawn_startup_check(app.handle().clone());
@@ -193,6 +201,9 @@ pub fn run() {
     let context = tauri::generate_context!();
     // Before any window or database is opened: with a copy of the app already
     // running (perhaps behind its tray icon), show that one and end.
+    #[cfg(feature = "test-profile")]
+    let data = test_profile::start(&context.config().identifier);
+    #[cfg(not(feature = "test-profile"))]
     let data = std::env::var(DATA_DIR_ENV)
         .ok()
         .filter(|v| !v.is_empty())
@@ -647,6 +658,8 @@ pub fn run() {
             commands::plan_first::plan_first_set,
             commands::plan_first::task_plan_first,
             commands::plan_first::task_plan_edit,
+            commands::thinking::thinking_get,
+            commands::thinking::thinking_set,
             commands::pauses::org_pause,
             commands::pauses::org_resume,
             commands::pauses::org_active_pauses,

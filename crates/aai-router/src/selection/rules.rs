@@ -78,7 +78,12 @@ pub(super) fn check(
         }
     }
     match (
-        estimate_cost(info.pricing.as_ref(), requirements),
+        estimate_cost(
+            info.pricing.as_ref(),
+            requirements,
+            request,
+            account.provider,
+        ),
         prefs.max_cost_per_request_usd,
     ) {
         (Some(estimated_usd), Some(cap_usd)) if estimated_usd > cap_usd => {

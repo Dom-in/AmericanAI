@@ -35,6 +35,9 @@ pub struct RunRequest {
     /// The whole task: objective, acceptance checks, constraints.
     pub prompt: String,
     pub model: Option<String>,
+    /// How hard the CLI's model should think; passed on only where the
+    /// vendor documents a flag (see [`crate::effort`]).
+    pub effort: Option<aai_core::effort::Effort>,
     /// Branch point (e.g. `origin/dev`). Required for CLIs that load
     /// repository config: a launch is refused when the branch or the
     /// working tree changed `.claude/`, `.mcp.json`, `.gemini/`, ...
@@ -149,12 +152,14 @@ impl ExternalAgentRunner {
         {
             return Ok(RunOutcome::Denied { reason });
         }
-        let (plan, _prompt_guard, key) = self.prepare(spec, &req)?;
+        let (effort_args, effort_note) = crate::effort::args(spec, req.effort);
+        let (mut plan, _prompt_guard, key) = self.prepare(spec, &req)?;
+        plan.args.extend(effort_args);
         let cli_version = detect(spec).await.version;
         if let Some(id) = consume {
             self.store.consume(&id).await?;
         }
-        let (out, warnings) = if spec.output_format == OutputFormat::AgentClientProtocol {
+        let (out, mut warnings) = if spec.output_format == OutputFormat::AgentClientProtocol {
             acp::run(acp::AcpRun {
                 plan: &plan,
                 prompt: &req.prompt,
@@ -167,6 +172,7 @@ impl ExternalAgentRunner {
             let out = launch_watched(&plan, &req.cancel, limit_watch(spec)).await?;
             (out, Vec::new())
         };
+        warnings.extend(effort_note);
         let report = build_report(
             spec,
             &req.worktree,

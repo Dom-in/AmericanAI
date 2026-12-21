@@ -106,7 +106,7 @@ export function TaskStep({ progress: p }: { progress: OnboardingProgress }) {
       {list.length > 1 && (
         <Field label={t("onboarding.task.company")}>
           {(f) => (
-            <select className="input" value={company.id} onChange={(e) => setCompanyId(e.target.value)} {...f}>
+            <select className="select" value={company.id} onChange={(e) => setCompanyId(e.target.value)} {...f}>
               {list.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -174,7 +174,7 @@ function FirstTaskForm({ company }: { company: Company }) {
       <p className="muted">{t("onboarding.task.startSmall")}</p>
       <Field label={t("onboarding.task.who")} hint={t("onboarding.task.whoHint")}>
         {(f) => (
-          <select className="input" value={assignee?.id ?? ""} onChange={(e) => setEmployeeId(e.target.value)} {...f}>
+          <select className="select" value={assignee?.id ?? ""} onChange={(e) => setEmployeeId(e.target.value)} {...f}>
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}, {e.title}

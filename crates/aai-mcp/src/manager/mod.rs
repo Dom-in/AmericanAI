@@ -172,6 +172,7 @@ impl McpManager {
             scope: new.scope,
             trust: new.trust,
             tool_defaults: new.tool_defaults,
+            this_pc_only: false,
             created_at: now,
             updated_at: now,
             last_connected_at: None,
@@ -220,6 +221,9 @@ impl McpManager {
         if let Some(defaults) = patch.tool_defaults {
             server.tool_defaults = defaults;
         }
+        if let Some(this_pc_only) = patch.this_pc_only {
+            server.this_pc_only = this_pc_only;
+        }
         validate(&server.name, &server.transport)?;
         server.updated_at = aai_core::now();
         self.inner.store.update_server(&server).await?;
@@ -235,7 +239,11 @@ impl McpManager {
                 id,
                 "server_updated",
                 format!("MCP server {} updated", server.name),
-                json!({"transport_changed": transport_changed, "enabled": server.enabled}),
+                json!({
+                    "transport_changed": transport_changed,
+                    "enabled": server.enabled,
+                    "this_pc_only": server.this_pc_only,
+                }),
             )
             .await;
         Ok(server)

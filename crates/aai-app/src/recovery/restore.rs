@@ -18,21 +18,24 @@ use aai_core::{CoreError, CoreResult};
 use aai_gateway::SecretStore;
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub struct OfflineRestore {
     data_dir: PathBuf,
     manager: RestoreManager,
+    secrets: Arc<dyn SecretStore>,
 }
 
 impl OfflineRestore {
     /// Fails when the credential store cannot give the key that signs a
     /// staged restore: the next start would refuse it.
-    pub fn open(data_dir: &Path, secrets: &dyn SecretStore) -> CoreResult<Self> {
-        let key = marker::marker_key(secrets)?;
+    pub fn open(data_dir: &Path, secrets: Arc<dyn SecretStore>) -> CoreResult<Self> {
+        let key = marker::marker_key(secrets.as_ref())?;
         let config = BackupConfig::new(data_layout(data_dir), key)?;
         Ok(Self {
             data_dir: data_dir.to_path_buf(),
             manager: RestoreManager::new(config)?,
+            secrets,
         })
     }
 
@@ -65,7 +68,7 @@ impl OfflineRestore {
         allow_without_safety_backup: bool,
     ) -> CoreResult<StagedRestore> {
         let pass = given(passphrase);
-        Ok(self
+        let staged = self
             .manager
             .stage_restore(
                 confirmation_token,
@@ -76,7 +79,14 @@ impl OfflineRestore {
                 },
                 &Control::new(),
             )
-            .await?)
+            .await?;
+        if let Err(e) = marker::expect_restore(self.secrets.as_ref(), &staged.restore_id) {
+            if let Err(undo) = self.manager.cancel_staged_restore() {
+                tracing::error!(error = %undo, "the staged restore could not be removed again");
+            }
+            return Err(e);
+        }
+        Ok(staged)
     }
 }
 

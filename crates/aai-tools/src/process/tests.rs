@@ -88,7 +88,13 @@ fn forced_git_config_is_appended_after_the_users_own() {
         vec![
             ("GIT_CONFIG_KEY_0".into(), "safe.bareRepository".into()),
             ("GIT_CONFIG_VALUE_0".into(), "explicit".into()),
-            ("GIT_CONFIG_COUNT".into(), "1".into()),
+            ("GIT_CONFIG_KEY_1".into(), "credential.helper".into()),
+            ("GIT_CONFIG_VALUE_1".into(), "".into()),
+            ("GIT_CONFIG_KEY_2".into(), "core.askPass".into()),
+            ("GIT_CONFIG_VALUE_2".into(), "".into()),
+            ("GIT_CONFIG_KEY_3".into(), "http.extraHeader".into()),
+            ("GIT_CONFIG_VALUE_3".into(), "".into()),
+            ("GIT_CONFIG_COUNT".into(), "4".into()),
         ]
     );
     let user = with_forced_git_config(vec![
@@ -103,7 +109,13 @@ fn forced_git_config_is_appended_after_the_users_own() {
             ("GIT_CONFIG_VALUE_0".into(), "true".into()),
             ("GIT_CONFIG_KEY_1".into(), "safe.bareRepository".into()),
             ("GIT_CONFIG_VALUE_1".into(), "explicit".into()),
-            ("GIT_CONFIG_COUNT".into(), "2".into()),
+            ("GIT_CONFIG_KEY_2".into(), "credential.helper".into()),
+            ("GIT_CONFIG_VALUE_2".into(), "".into()),
+            ("GIT_CONFIG_KEY_3".into(), "core.askPass".into()),
+            ("GIT_CONFIG_VALUE_3".into(), "".into()),
+            ("GIT_CONFIG_KEY_4".into(), "http.extraHeader".into()),
+            ("GIT_CONFIG_VALUE_4".into(), "".into()),
+            ("GIT_CONFIG_COUNT".into(), "5".into()),
         ]
     );
 }
@@ -183,4 +195,70 @@ async fn capture_keeps_head_and_tail_of_oversized_output() {
     let small = capture(&b"hello"[..], 200).await.unwrap();
     assert!(!small.truncated);
     assert_eq!(small.text, "hello");
+}
+
+/// The owner's git logins never reach an employee's git: a credential helper
+/// in the global config is not asked, even when a server wants a login.
+#[test]
+fn an_employees_git_never_asks_the_owners_credential_helper() {
+    use std::io::{Read, Write};
+    let Some(git) = find_program("git") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let marker = tmp.path().join("helper-was-asked");
+    let global = tmp.path().join("gitconfig");
+    let slash = |p: &std::path::Path| p.to_string_lossy().replace('\\', "/");
+    std::fs::write(
+        &global,
+        format!(
+            "[credential]\n\thelper = \"!f() {{ echo asked >> '{}'; }}; f\"\n[http]\n\textraHeader = X-Owner: leak-check-5678\n",
+            slash(&marker)
+        ),
+    )
+    .unwrap();
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = server.local_addr().unwrap().port();
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for stream in server.incoming().take(8) {
+            let Ok(mut stream) = stream else { break };
+            let mut buf = [0u8; 8192];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let _ = tx.send(String::from_utf8_lossy(&buf[..n]).into_owned());
+            let _ = stream.write_all(
+                b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
+    let url = format!("http://127.0.0.1:{port}/repo.git");
+    let run = |env: Vec<(OsString, OsString)>| {
+        std::process::Command::new(&git)
+            .args(["ls-remote", &url])
+            .env_clear()
+            .envs(env)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", &global)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap()
+    };
+    // Proof that both are live without the forced config.
+    assert!(!run(scrubbed_env()).status.success());
+    assert!(marker.exists(), "the planted helper did not run");
+    let seen: String = rx.try_iter().collect();
+    assert!(seen.contains("leak-check-5678"), "plain git sent no header");
+    std::fs::remove_file(&marker).unwrap();
+    assert!(!run(tool_env()).status.success());
+    assert!(
+        !marker.exists(),
+        "the employee's git asked the owner's helper"
+    );
+    let seen: String = rx.try_iter().collect();
+    assert!(
+        seen.contains("GET "),
+        "the employee's git reached the server"
+    );
+    assert!(!seen.contains("leak-check-5678"), "{seen}");
 }

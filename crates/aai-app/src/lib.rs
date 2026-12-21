@@ -4,6 +4,11 @@
 //! service and integration tests all construct one of these; none of them
 //! reach into subsystems' internals.
 
+// A test-profile build changes where secrets go and what the app may find;
+// it is for debug builds only and must never reach a release.
+#[cfg(all(feature = "test-profile", not(debug_assertions)))]
+compile_error!("test-profile is for debug builds only; a release must never contain it");
+
 pub mod activity;
 mod adapters;
 pub mod admin;
@@ -86,6 +91,7 @@ pub mod simple_start;
 pub mod staffing;
 pub mod storage_health;
 pub mod task_cost;
+pub mod thinking;
 pub mod undo_hooks;
 pub mod update_posts;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
@@ -129,7 +135,7 @@ use aai_automation::AutomationService;
 use aai_browser::{BrowserConfig, BrowserService};
 use aai_comms::{CommsService, NotificationService};
 use aai_core::{CoreError, CoreResult, EventBus};
-use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
+use aai_gateway::{Gateway, MemorySecretStore, SecretStore};
 use aai_git::{DefaultProviderFactory, GitCli, GitService};
 use aai_mcp::McpManager;
 use aai_memory::MemoryService;
@@ -288,8 +294,18 @@ pub struct AppCore {
 }
 
 /// The operating system's credential store, under this application's name.
-pub fn credential_store() -> KeyringStore {
-    KeyringStore::new("AmericanAI")
+#[cfg(not(feature = "test-profile"))]
+pub fn credential_store() -> Arc<dyn SecretStore> {
+    Arc::new(aai_gateway::KeyringStore::new("AmericanAI"))
+}
+
+/// Secrets of a test profile: in memory, one store for the whole process, gone
+/// when it ends. The operating system's store is not reachable in this build.
+#[cfg(feature = "test-profile")]
+pub fn credential_store() -> Arc<dyn SecretStore> {
+    static STORE: std::sync::LazyLock<Arc<MemorySecretStore>> =
+        std::sync::LazyLock::new(Default::default);
+    STORE.clone()
 }
 
 impl AppCore {
@@ -300,7 +316,7 @@ impl AppCore {
     /// is kept (see [`backups::startup`]). An error here means the database
     /// was deliberately not opened; its message says why.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
-        Self::open_with_secrets(data_dir, Arc::new(credential_store())).await
+        Self::open_with_secrets(data_dir, credential_store()).await
     }
 
     /// [`AppCore::open`] with a given credential store (tests use an in-memory one).
@@ -310,12 +326,23 @@ impl AppCore {
     ) -> CoreResult<Self> {
         let layout = backups::data_layout(data_dir);
         let marker_key = backups::marker::marker_key(secrets.as_ref())?;
-        let startup = backups::startup::prepare_data_folder(
+        let expected = backups::marker::expected_restore(secrets.as_ref())?;
+        let mut startup = backups::startup::prepare_data_folder(
             &layout.db_path,
             &data_dir.join(backups::BACKUPS_DIR_NAME),
             &marker_key,
+            expected.as_deref(),
         )
         .await?;
+        // Applied, undone or dropped: the marker is gone, and a copy of it
+        // must not be accepted later.
+        if expected.is_some()
+            && !aai_backup::pending_marker_path(&layout.db_path).exists()
+            && let Err(e) = backups::marker::clear_expected_restore(secrets.as_ref())
+        {
+            tracing::error!(error = %e, "the finished restore could not be forgotten");
+            startup.notices.push(e.to_string());
+        }
         let restored = startup.restore_applied;
         let db = Db::open(&layout.db_path).await?;
         let mut core =
@@ -593,6 +620,11 @@ impl AppCore {
             notifications: notifications.clone(),
         }))
         .with_events(bus.clone());
+        // Outermost: how hard each employee's model thinks, if the owner chose.
+        let run_models = thinking::ThinkingModels::new(
+            run_models,
+            thinking::ThinkingStore::new(db.pool().clone()),
+        );
         let engine = Engine::new(
             &db,
             bus.clone(),
@@ -1001,6 +1033,21 @@ impl AppCore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Checked without the operating system's store: its type is not even
+    /// imported in this build.
+    #[cfg(feature = "test-profile")]
+    #[test]
+    fn a_test_profile_keeps_secrets_in_one_store_in_memory() {
+        credential_store().set("test.profile", "made-up").unwrap();
+        // The recovery window asks for the store again and must see the same.
+        let again = credential_store();
+        assert_eq!(
+            again.get("test.profile").unwrap().as_deref(),
+            Some("made-up")
+        );
+        again.delete("test.profile").unwrap();
+    }
 
     #[tokio::test]
     async fn emergency_stop_persists_and_is_logged() {

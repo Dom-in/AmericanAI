@@ -9,7 +9,7 @@ use std::path::Path;
 use super::remap::{is_uuid, remap_uuids};
 use super::{
     COMPANY_EXPORT_FORMAT, COMPANY_EXPORT_VERSION, COMPANY_TABLES, CompanyTable, EMPLOYEE_ORIGINS,
-    UNKNOWN_PACKAGE, find_table,
+    NO_PACKAGE, UNKNOWN_PACKAGE, find_table,
 };
 use crate::control::Control;
 use crate::dbfile::quote_ident;
@@ -246,6 +246,8 @@ pub async fn import_company(
 
     let mut inserted: BTreeMap<String, u64> = BTreeMap::new();
     let mut permissions_reset = false;
+    // Employees the origins table speaks for, by their id in the bundle.
+    let mut origin_said: HashSet<String> = HashSet::new();
     for spec in COMPANY_TABLES {
         let (Some(rows), Some((columns, _))) =
             (bundle.tables.get(spec.name), schema.get(spec.name))
@@ -260,6 +262,16 @@ pub async fn import_company(
             let Some(object) = row.as_object() else {
                 continue;
             };
+            if spec.name == EMPLOYEE_ORIGINS {
+                if let Some(id) = object.get("employee_id").and_then(Value::as_str) {
+                    origin_said.insert(id.to_ascii_lowercase());
+                }
+                // No row is how "hired without a package" is stored.
+                if object.get("package_id").and_then(Value::as_str) == Some(NO_PACKAGE) {
+                    count += 1;
+                    continue;
+                }
+            }
             let present: Vec<(&ColumnInfo, &Value)> = columns
                 .iter()
                 .filter(|c| Some(c.name.as_str()) != spec.serial_column)
@@ -327,6 +339,37 @@ pub async fn import_company(
         .execute(&mut *tx)
         .await?;
     }
+    // A bundle with the table must speak for every employee. One it leaves
+    // out gets the stricter limit, not "no package".
+    let mut not_said = Vec::new();
+    if bundle.tables.contains_key(EMPLOYEE_ORIGINS) && schema.contains_key(EMPLOYEE_ORIGINS) {
+        for row in bundle.tables.get("employees").into_iter().flatten() {
+            let Some(id) = row.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            let id = id.to_ascii_lowercase();
+            if origin_said.contains(&id) {
+                continue;
+            }
+            let Some(new_id) = id_map.get(&id) else {
+                continue;
+            };
+            sqlx::query(
+                "INSERT INTO employee_package_origins \
+                 (employee_id, package_id, package_version, content_path, content_hash, hired_at) \
+                 SELECT id, ?1, '', '', '', created_at FROM employees WHERE id = ?2",
+            )
+            .bind(UNKNOWN_PACKAGE)
+            .bind(new_id)
+            .execute(&mut *tx)
+            .await?;
+            let name = row
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("an employee");
+            not_said.push(name.to_string());
+        }
+    }
     tx.commit().await.map_err(|e| {
         BackupError::ImportInvalid(vec![format!("the bundle is not self-consistent: {e}")])
     })?;
@@ -346,6 +389,9 @@ pub async fn import_company(
     if origins_unknown {
         warnings.push(ORIGINS_UNKNOWN_WARNING.into());
     }
+    if !not_said.is_empty() {
+        warnings.push(format!("{ORIGIN_MISSING_WARNING}: {}", not_said.join(", ")));
+    }
     Ok(ImportReport {
         company_id: new_company_id,
         company_name,
@@ -362,6 +408,7 @@ pub async fn import_company(
 }
 
 pub(crate) const ORIGINS_UNKNOWN_WARNING: &str = "this bundle does not say which employees came from a marketplace package, so none of them may reach any website";
+pub(crate) const ORIGIN_MISSING_WARNING: &str = "this bundle does not say whether these employees came from a marketplace package, so they may not reach any website";
 pub(crate) const PERMISSIONS_RESET_WARNING: &str = "permissions were not imported: the company's approval policy, allowed tools and hiring approval, and each employee's tool permissions and decision authority, are back to the app's defaults; grant them again if you trust this bundle";
 
 /// Permission keys a bundle may not carry over (the bundle is untrusted).

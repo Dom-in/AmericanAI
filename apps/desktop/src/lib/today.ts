@@ -4,6 +4,7 @@
  */
 import type { Briefing, IsoDateTime } from "./api";
 import { AGENT_STATUS } from "./work";
+import { askText } from "./ask";
 import { t, localizeFields } from "@/lib/i18n";
 
 export type NeedKind = "approval" | "review" | "error" | "blocked" | "failed" | "waiting" | "interrupted";
@@ -34,7 +35,7 @@ localizeFields(NEED_LABEL, "lib.need", ["approval", "review", "error", "blocked"
 export function needsYou(b: Briefing): NeedItem[] {
   const items: NeedItem[] = [];
   for (const a of b.pending_approvals)
-    items.push({ key: `a-${a.request.id}`, kind: "approval", title: t("lib.wantsToUse", { name: a.employee_name ?? t("lib.anEmployee"), tool: a.request.tool }), detail: a.request.summary, to: "/reviews", dismissTask: null });
+    items.push({ key: `a-${a.request.id}`, kind: "approval", title: askText(a.request.tool, a.employee_name ?? t("lib.anEmployee")), detail: a.request.summary, to: "/reviews", dismissTask: null });
   // An employee that asked something waits like one held for approval, but needs an answer.
   for (const r of b.waiting_runs)
     if (r.question_id) items.push({ key: `q-${r.question_id}`, kind: "waiting", title: t("questions.needTitle", { name: r.employee_name }), detail: r.task_title, to: "/questions", dismissTask: null });

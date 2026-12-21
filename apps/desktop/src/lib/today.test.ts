@@ -26,6 +26,7 @@ describe("today panel", () => {
     expect(items.map((i) => i.kind)).toEqual(["approval", "review", "error", "blocked", "failed", "waiting", "interrupted"]);
     expect(items.map((i) => i.to)).toEqual(["/reviews", "/reviews", "/tasks/t1", "/tasks/b", "/tasks/f", "/agents/w2", "/agents/i"]);
     expect(items[2]!.dismissTask).toBe("t1");
+    expect(items[0]!.title).toBe("Bo wants to change files");
   });
 
   it("lists an employee's question with the decisions, linked to where it is answered", () => {

@@ -221,7 +221,14 @@ async fn saving_writes_the_previewed_files_once_and_is_audited() {
     // The audit trail says what kind of thing was removed, not what it was.
     let entry = format!("{:?}", audited[0]).to_lowercase();
     assert!(entry.contains("instructions: address"), "{entry}");
-    for private in ["bluebird", "tomasz", "10.0.0.5", "nowicki"] {
+    for private in [
+        "bluebird",
+        "tomasz",
+        "10.0.0.5",
+        "nowicki",
+        "order desk lead",
+        "order-desk-lead",
+    ] {
         assert!(!entry.contains(private), "{private}: {entry}");
     }
 
@@ -285,4 +292,81 @@ async fn our_own_job_texts_keep_their_licence() {
     let (license, text) = manifest_of(&w, "Baker", "Bake bread every morning.".into()).await;
     assert_eq!(license, None);
     assert!(text.contains("license = \"Not stated\""), "{text}");
+}
+
+/// A title can hold a piece that was only pointed out, not removed. The audit
+/// trail keeps kinds and places, never the title or a folder made from it.
+#[tokio::test]
+async fn the_audit_trail_never_holds_the_title() {
+    let w = world().await;
+    w.core
+        .org
+        .hire_employee(NewEmployee::new(
+            w.company,
+            "Tomasz Zieliński",
+            "Baker",
+            RoleKind::Specialist,
+        ))
+        .await
+        .unwrap();
+    let mut e = NewEmployee::new(
+        w.company,
+        "Wanda Kowalska",
+        "Desk Lead for Tomaszowi",
+        RoleKind::Specialist,
+    );
+    e.description = "Answer within one hour.".into();
+    let id = w.core.org.hire_employee(e).await.unwrap().id;
+    let p = w
+        .core
+        .employee_template_preview(&w.owner, id)
+        .await
+        .unwrap();
+    assert!(p.title.contains("Tomaszowi"), "{}", p.title);
+    assert!(
+        p.kept.iter().any(|k| k.piece.text == "Tomaszowi"),
+        "{:?}",
+        p.kept
+    );
+    let out = w.dir.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    w.core
+        .employee_template_save(&w.owner, id, &out, &p.files)
+        .await
+        .unwrap();
+    let audited = w
+        .core
+        .security
+        .audit()
+        .query(&AuditQuery {
+            action: Some("employee.template.export".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .entries;
+    let entry = format!("{:?}", audited[0]).to_lowercase();
+    assert!(entry.contains("title: person"), "{entry}");
+    assert!(!entry.contains("tomasz"), "{entry}");
+}
+
+/// An employee imported without saying where they came from may hold
+/// someone else's text. The refusal says so in plain words, not with the
+/// internal mark.
+#[tokio::test]
+async fn an_employee_of_unknown_origin_is_refused_in_plain_words() {
+    let w = world().await;
+    let id = leaky_employee(&w).await;
+    aai_jobs::HiringOptions::new(&w.core.db)
+        .record_unknown_source(id)
+        .await
+        .unwrap();
+    let err = w
+        .core
+        .employee_template_preview(&w.owner, id)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("imported without saying"), "{err}");
+    assert!(!err.contains(aai_jobs::UNKNOWN_PACKAGE), "{err}");
 }

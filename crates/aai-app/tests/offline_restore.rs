@@ -41,7 +41,7 @@ async fn a_backup_replaces_a_database_that_cannot_be_opened() {
     let backup = damaged(dir.path(), &secrets).await;
     assert!(open(dir.path(), &secrets).await.is_err());
 
-    let restore = OfflineRestore::open(dir.path(), secrets.as_ref()).unwrap();
+    let restore = OfflineRestore::open(dir.path(), secrets.clone()).unwrap();
     // The damaged file cannot be copied, so the first attempt stops and changes nothing.
     let plan = restore.plan(&backup, None).await.unwrap();
     assert!(
@@ -105,7 +105,7 @@ async fn only_listed_backups_are_read() {
     let elsewhere = tempfile::tempdir().unwrap();
     let copy = elsewhere.path().join(backup.file_name().unwrap());
     std::fs::copy(&backup, &copy).unwrap();
-    let restore = OfflineRestore::open(dir.path(), secrets.as_ref()).unwrap();
+    let restore = OfflineRestore::open(dir.path(), secrets.clone()).unwrap();
     let refused = restore.plan(&copy, None).await;
     assert!(
         matches!(refused, Err(CoreError::NotFound { .. })),

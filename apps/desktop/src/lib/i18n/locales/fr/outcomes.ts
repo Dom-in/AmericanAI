@@ -27,7 +27,7 @@ export default {
   "more": "Plus d’options",
   "field.planFirst": "Me montrer le plan avant de commencer",
   "field.ask": "Me demander avant qu’il",
-  "field.askHint": "Cela ajoute seulement des questions, jamais de nouvelles autorisations. Les commandes comptent comme « lance des programmes », quoi qu’elles fassent.",
+  "field.askHint": "Cela ajoute seulement des questions, jamais de nouvelles autorisations. Les commandes comptent comme « lance des programmes », quoi qu’elles fassent. Les outils des apps connectées comptent comme « aille sur Internet », sauf si l’app est marquée « Ce PC uniquement ».",
   "ask.write": "modifie des fichiers",
   "ask.delete": "supprime quelque chose",
   "ask.execute": "lance des programmes",

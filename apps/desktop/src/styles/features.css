@@ -1069,6 +1069,11 @@
   background: var(--bg-selected);
   color: var(--accent-text);
 }
+.settings-section {
+  display: grid;
+  gap: var(--s5);
+  min-width: 0;
+}
 .settings-sections {
   display: grid;
   gap: var(--s5);

@@ -9,7 +9,7 @@ export default {
   tooLong: "A nota deve ter menos de {max} caracteres",
   guidanceOnly: "Uma nota é uma orientação. Ela não muda o que o funcionário pode fazer.",
   hintWorking: "Lida na próxima etapa da execução, entre chamadas ao modelo. A execução continua.",
-  hintIdle: "Nenhuma execução está em andamento: a nota aguarda a próxima execução desta tarefa.",
+  hintIdle: "Ninguém está trabalhando nisso agora. A nota espera até o trabalho recomeçar.",
   deliveredAt: "Entregue na etapa {step}",
   notDelivered: "Não entregue (a execução terminou)",
   pendingStep: "Pendente: lida na próxima etapa",

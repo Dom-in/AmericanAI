@@ -45,6 +45,14 @@ const STDERR_CAP: usize = 64 * 1024;
 /// `GIT_ALLOW_PROTOCOL` overrides every `protocol.*.allow` setting.
 const ALLOWED_PROTOCOLS: &str = "file:git:http:https:ssh";
 
+/// The ssh that git runs. The app sets up no ssh key of its own, so ssh may
+/// only connect anonymously: no keys from the owner's `.ssh` folder, no
+/// ssh-agent, no `.ssh/config` and never a prompt. (A token is only ever
+/// offered over https; authenticated commands do not allow ssh at all.)
+const SSH_COMMAND: &str = "ssh -F none -o BatchMode=yes -o IdentitiesOnly=yes \
+     -o IdentityAgent=none -o PubkeyAuthentication=no -o PasswordAuthentication=no \
+     -o KbdInteractiveAuthentication=no";
+
 /// Every hook event git knows (githooks(5)). `hook.<event>.enabled=false`
 /// switches off both the hooks directory script and config-defined hooks
 /// (`hook.<name>.command`) for that event; `core.hooksPath` alone does not
@@ -113,6 +121,14 @@ pub(crate) fn hardening_args() -> Vec<OsString> {
         // Stable, unquoted paths in output; never open a password prompt.
         "core.quotepath=off",
         "core.askPass=",
+        // No credential helper from the machine or the user (Git Credential
+        // Manager and its stored logins), on every command: an unauthenticated
+        // fetch or clone must not borrow the owner's own login. An
+        // authenticated command adds its one-shot helper after this.
+        "credential.helper=",
+        // Nor a header from the owner's config (`http.extraHeader` can carry a
+        // token for every https URL): the empty value clears the list.
+        "http.extraHeader=",
         // `.gitmodules` is repository content: never follow it.
         "submodule.recurse=false",
         "fetch.recurseSubmodules=false",
@@ -407,12 +423,10 @@ impl GitCli {
         c.args(hardening_args());
         let mut allowed = ALLOWED_PROTOCOLS.to_string();
         if let Some(auth) = cmd.auth {
-            // Reset the helper chain (system credential managers and anything
-            // the repository config adds), then offer the token only to URLs
-            // under the prefix. Nothing secret is in the argument list.
+            // The helper chain was reset in `hardening_args`; offer the token
+            // only to URLs under the prefix. Nothing secret is in the argument list.
             let helper = credential
                 .ok_or_else(|| GitError::invalid("authenticated command without a credential"))?;
-            c.args(["-c", "credential.helper="]);
             c.arg("-c")
                 .arg(format!("credential.{}.helper={helper}", auth.url_prefix));
             // Only the credential's own transport, plus local repositories
@@ -440,6 +454,11 @@ impl GitCli {
         }
         // Set last so neither the inherited nor a caller-supplied environment widens it.
         c.env("GIT_ALLOW_PROTOCOL", &allowed);
+        // Outranks `core.sshCommand` and any inherited GIT_SSH_COMMAND.
+        c.env("GIT_SSH_COMMAND", SSH_COMMAND)
+            .env("GIT_SSH_VARIANT", "ssh")
+            .env_remove("GIT_SSH")
+            .env_remove("SSH_AUTH_SOCK");
         Ok(c)
     }
 
@@ -754,6 +773,224 @@ mod tests {
         ] {
             assert!(args.iter().any(|a| a == kv), "{kv}");
         }
+    }
+
+    /// Every command, with or without a token, starts with no credential
+    /// helper, so the one stored for the owner is never asked.
+    #[test]
+    fn every_command_resets_the_credential_helpers() {
+        let auth = GitAuth::token("https://github.com/", "ghp_HelperResetCheck0123456789");
+        let cli = GitCli::new();
+        for (cmd, helper) in [
+            (Cmd::new(["fetch", "origin"]), None),
+            (Cmd::new(["status"]), None),
+            (
+                Cmd::new(["push", "origin"]).auth(Some(&auth)),
+                Some("!true"),
+            ),
+        ] {
+            let c = cli.command(&cmd, helper).unwrap();
+            let args: Vec<String> = c
+                .as_std()
+                .get_args()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            let reset = args.iter().position(|a| a == "credential.helper=");
+            let reset = reset.expect("the helper chain is reset");
+            assert_eq!(args[reset - 1], "-c");
+            // A one-shot helper, if any, comes after the reset, or git would drop it.
+            if let Some(own) = args
+                .iter()
+                .position(|a| a.starts_with("credential.https://"))
+            {
+                assert!(own > reset, "{args:?}");
+            }
+        }
+    }
+
+    /// ssh never uses the owner's keys or agent, whatever the caller's
+    /// environment says.
+    #[test]
+    fn ssh_runs_without_the_owners_keys_or_agent() {
+        let cli = GitCli::new()
+            .with_env("GIT_SSH_COMMAND", "ssh -i owner_key")
+            .with_env("SSH_AUTH_SOCK", "agent.sock");
+        let c = cli.command(&Cmd::new(["fetch", "origin"]), None).unwrap();
+        let envs: Vec<(String, Option<String>)> = c
+            .as_std()
+            .get_envs()
+            .map(|(k, v)| {
+                (
+                    k.to_string_lossy().into_owned(),
+                    v.map(|v| v.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        let get = |name: &str| {
+            envs.iter()
+                .rev()
+                .find(|(k, _)| k == name)
+                .map(|(_, v)| v.clone())
+        };
+        let ssh = get("GIT_SSH_COMMAND").flatten().unwrap();
+        for option in [
+            "-F none",
+            "BatchMode=yes",
+            "IdentitiesOnly=yes",
+            "IdentityAgent=none",
+            "PubkeyAuthentication=no",
+        ] {
+            assert!(ssh.contains(option), "{option}: {ssh}");
+        }
+        assert!(!ssh.contains("owner_key"));
+        // Removed, not set.
+        assert_eq!(get("SSH_AUTH_SOCK"), Some(None));
+        assert_eq!(get("GIT_SSH"), Some(None));
+        let args: Vec<String> = c
+            .as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(args.iter().any(|a| a == "http.extraHeader="));
+    }
+
+    /// The ssh command line is one that ssh accepts: it gets as far as
+    /// connecting (to a closed port here).
+    #[tokio::test]
+    async fn the_ssh_command_is_accepted_by_ssh() {
+        let Ok(_) = GitCli::new().version().await else {
+            return;
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let out = GitCli::new()
+            .hermetic(tmp.path().join("gitconfig"))
+            .run(Cmd::new(["ls-remote", "ssh://git@127.0.0.1:1/repo.git"]).allow_failure())
+            .await
+            .unwrap();
+        assert!(!out.success());
+        let err = out.stderr.to_lowercase();
+        if err.contains("cannot run ssh") || err.contains("not found") {
+            return; // no ssh on this machine
+        }
+        assert!(
+            err.contains("connect to host") || err.contains("connection refused"),
+            "{err}"
+        );
+    }
+
+    /// A header from the owner's global config never reaches a server.
+    #[tokio::test]
+    async fn a_global_extra_header_is_never_sent() {
+        use std::io::{Read, Write};
+        let Ok(_) = GitCli::new().version().await else {
+            return; // no git on this machine
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let global = tmp.path().join("gitconfig");
+        std::fs::write(
+            &global,
+            "[http]\n\textraHeader = X-Owner-Token: leak-check-1234\n",
+        )
+        .unwrap();
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        std::thread::spawn(move || {
+            for stream in server.incoming().take(4) {
+                let Ok(mut stream) = stream else { break };
+                let mut buf = [0u8; 8192];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let _ = tx.send(String::from_utf8_lossy(&buf[..n]).into_owned());
+                let _ = stream.write_all(
+                    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+            }
+        });
+        let url = format!("http://127.0.0.1:{port}/repo.git");
+        // Proof that the header is live: plain git sends it.
+        let plain = std::process::Command::new("git")
+            .args(["ls-remote", &url])
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", &global)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(!plain.status.success());
+        let seen: String = rx.try_iter().collect();
+        assert!(seen.contains("leak-check-1234"), "plain git sent no header");
+        let out = GitCli::new()
+            .hermetic(&global)
+            .run(Cmd::new(["ls-remote", url.as_str()]).allow_failure())
+            .await
+            .unwrap();
+        assert!(!out.success());
+        let seen: String = rx.try_iter().collect();
+        assert!(seen.contains("GET "), "the app's git reached the server");
+        assert!(!seen.contains("leak-check-1234"), "{seen}");
+    }
+
+    /// A real git with a stored-login helper in its global config: an
+    /// unauthenticated command against a server that asks for a login must
+    /// not call it.
+    #[tokio::test]
+    async fn a_machine_credential_helper_is_never_asked() {
+        use std::io::{Read, Write};
+        let Ok(_) = GitCli::new().version().await else {
+            return; // no git on this machine
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let marker = tmp.path().join("helper-was-asked");
+        let global = tmp.path().join("gitconfig");
+        let slash = |p: &Path| p.to_string_lossy().replace('\\', "/");
+        std::fs::write(
+            &global,
+            format!(
+                "[credential]\n\thelper = \"!f() {{ echo asked >> '{}'; }}; f\"\n",
+                slash(&marker)
+            ),
+        )
+        .unwrap();
+        // A server that answers every request with "log in, please".
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in server.incoming().take(8) {
+                let Ok(mut stream) = stream else { break };
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+            }
+        });
+        let url = format!("http://127.0.0.1:{port}/repo.git");
+        let ls_remote = |cli: GitCli| {
+            let url = url.clone();
+            async move {
+                cli.run(Cmd::new(["ls-remote", url.as_str()]).allow_failure())
+                    .await
+                    .unwrap()
+            }
+        };
+        // Proof that the helper is live: plain git asks it.
+        let plain = std::process::Command::new("git")
+            .args(["ls-remote", &url])
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", &global)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(!plain.status.success());
+        assert!(
+            marker.exists(),
+            "the planted helper did not run in plain git"
+        );
+        std::fs::remove_file(&marker).unwrap();
+        let out = ls_remote(GitCli::new().hermetic(&global)).await;
+        assert!(!out.success());
+        assert!(!marker.exists(), "the app's git asked the owner's helper");
     }
 
     /// Neither the arguments nor the environment of the git process (which

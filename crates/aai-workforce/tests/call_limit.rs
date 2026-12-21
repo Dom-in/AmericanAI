@@ -3,7 +3,6 @@
 
 use aai_budget::{BudgetGate, Estimate, Limit, Period, Scope};
 use aai_core::EventBus;
-use aai_core::id::AccountId;
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, OrgService, RoleKind};
 use aai_runtime::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
@@ -85,6 +84,20 @@ async fn call(
             .await
             .unwrap();
     }
+    // The budget check reads the account to count what its adapter sends.
+    let account = gateway
+        .add_account(NewAccount {
+            provider: ProviderKind::Mock,
+            display_name: "Main".into(),
+            base_url: None,
+            api_key: None,
+            account_group: None,
+            priority: Some(1),
+            monthly_limit_usd: None,
+        })
+        .await
+        .unwrap()
+        .id;
     let model = Arc::new(Model::default());
     let limit = Arc::new(JobLimit {
         answer,
@@ -95,7 +108,7 @@ async fn call(
     let failure = models
         .call(
             &ModelRef {
-                account_id: AccountId::new(),
+                account_id: account,
                 model_id: "m".into(),
                 provider: "Mock".into(),
                 context_window: None,

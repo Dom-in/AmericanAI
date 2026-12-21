@@ -427,3 +427,88 @@ async fn kinds_without_a_model_list_say_so_without_penalty() {
         .is_err()
     );
 }
+
+// ---- thinking levels ---------------------------------------------------------
+
+/// What calls asked for and what was sent, oldest first.
+async fn effort_rows(db: &aai_storage::Db) -> Vec<(String, String, Option<String>)> {
+    sqlx::query_as("SELECT model_id, asked, used FROM model_call_effort ORDER BY id")
+        .fetch_all(db.pool())
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_thinking_level_is_mapped_or_dropped_for_the_model_and_recorded() {
+    let (url, server) = anthropic_server().await;
+    let (gw, db, _) = gateway().await;
+    let acc = gw
+        .add_account(account(ProviderKind::Anthropic, &url, Some("sk-ant-test")))
+        .await
+        .unwrap();
+    let with = |model: &str, effort| ChatRequest {
+        effort,
+        ..ask(model)
+    };
+    let ctx = CallContext::default();
+
+    // Unset: the body has no trace of the setting and nothing is recorded.
+    let unset = with("claude-opus-4-5", None);
+    assert!(!serde_json::to_string(&unset).unwrap().contains("effort"));
+    gw.chat(acc.id, &unset, &ctx).await.unwrap();
+    assert!(
+        server.seen.lock().unwrap()[0]
+            .get("output_config")
+            .is_none()
+    );
+    assert!(effort_rows(&db).await.is_empty());
+
+    for model in ["claude-opus-5-5", "claude-opus-4-5", "claude-haiku-4-5"] {
+        gw.chat(acc.id, &with(model, Some(Effort::Max)), &ctx)
+            .await
+            .unwrap();
+    }
+    let seen = server.seen.lock().unwrap().clone();
+    assert_eq!(seen[1]["output_config"], json!({"effort": "max"}));
+    assert_eq!(seen[2]["output_config"], json!({"effort": "high"}));
+    assert!(seen[3].get("output_config").is_none());
+    let row = |m: &str, used: Option<&str>| (m.into(), "max".into(), used.map(String::from));
+    assert_eq!(
+        effort_rows(&db).await,
+        [
+            row("claude-opus-5-5", Some("max")),
+            row("claude-opus-4-5", Some("high")),
+            row("claude-haiku-4-5", None),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn chat_completions_servers_get_their_documented_field_also_when_streaming() {
+    let (url, server) = openai_server().await;
+    let (gw, _db, _) = gateway().await;
+    let mut ids = vec![];
+    for kind in [ProviderKind::DeepSeek, ProviderKind::Custom] {
+        ids.push(
+            gw.add_account(account(kind, &url, Some("sk-test")))
+                .await
+                .unwrap()
+                .id,
+        );
+    }
+    let req = ChatRequest {
+        effort: Some(Effort::Xhigh),
+        ..ask("deepseek-flash")
+    };
+    for id in ids {
+        let mut s = gw
+            .chat_stream(id, &req, &CallContext::default())
+            .await
+            .unwrap();
+        while s.next().await.is_some() {}
+    }
+    let seen = server.seen.lock().unwrap().clone();
+    assert_eq!(seen[0]["reasoning_effort"], "high");
+    // An address nobody checked is never sent a level.
+    assert!(seen[1].get("reasoning_effort").is_none());
+}

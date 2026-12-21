@@ -27,6 +27,11 @@
 //! data, never followed as instructions. See `WIRING.md` for how the app and
 //! the workforce use this crate.
 
+// A test-profile build changes where secrets go and what the app may find;
+// it is for debug builds only and must never reach a release.
+#[cfg(all(feature = "test-profile", not(debug_assertions)))]
+compile_error!("test-profile is for debug builds only; a release must never contain it");
+
 pub mod agentfiles;
 pub mod buildres;
 pub mod commit;

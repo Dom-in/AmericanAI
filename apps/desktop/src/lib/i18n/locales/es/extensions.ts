@@ -66,6 +66,11 @@ export default {
   trustLevel: "Nivel de confianza",
   trustSet: "Confianza establecida en {level}",
   trustNotChanged: "No se cambió el nivel de confianza",
+  online: "Internet",
+  thisPcOnly: "Solo este PC",
+  thisPcOnlySet: "{name} funciona solo en este PC",
+  thisPcOnlyCleared: "{name} puede conectarse a internet",
+  thisPcOnlyHelp: "Actívalo solo si este servidor nunca se conecta a internet. Un programa iniciado con npx suele hacerlo. Mientras esté desactivado, «Pregúntame antes de que se conecte a internet» cubre cada una de sus herramientas.",
   launch: "Inicio",
   approved: "Aprobado",
   approvedAt: "Aprobado {when}",
@@ -288,4 +293,5 @@ export default {
   skillsRules: "Una habilidad llega a un empleado solo cuando su paquete está aprobado y activado, la habilidad se le ha asignado y tanto la empresa como el empleado pueden usarla.",
   noPackagesBody: "Añade instrucciones escritas de este equipo, léelas y elige quién las recibe.",
   changeWho: "Elegir quién la recibe",
+  withdrawnApps: "El trabajo que siga en marcha ahí se detiene.",
 };

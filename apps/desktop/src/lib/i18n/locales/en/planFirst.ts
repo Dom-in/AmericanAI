@@ -2,7 +2,7 @@ export default {
   title: "Plan before work",
   when: "When a plan must be approved first",
   whenHint: "The employee may only read and investigate until a person approves its plan.",
-  "choice.inherit": "Use the wider setting",
+  "choice.inherit": "As usual",
   "choice.off": "Never",
   "choice.always": "Every task",
   "choice.large": "Large or critical tasks",

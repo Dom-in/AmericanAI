@@ -48,7 +48,7 @@
 //! //    credential store), never from the data folder:
 //! let marker_key = aai_backup::MarkerKey::derive(secret.as_bytes())?;
 //! // 1. Before the database is opened:
-//! match aai_backup::apply_staged_at_startup(&db_path, &marker_key).await {
+//! match aai_backup::apply_staged_at_startup(&db_path, &marker_key, expected.as_deref()).await {
 //!     Ok(_) => {}
 //!     Err(BackupError::ApplyFailed { rolled_back: false, .. }) => { /* do not open the database; report and stop */ }
 //!     Err(BackupError::StagedRestoreUnusable(_)) => aai_backup::cancel_staged_restore(&db_path, &marker_key)?,
@@ -87,7 +87,7 @@ mod verify;
 
 pub use apply::{
     AppliedRestore, ApplyOutcome, PENDING_MARKER_NAME, PendingRestore, PendingState,
-    RESULT_FILE_NAME, SwapItem, apply_staged_at_startup, cancel_staged_restore,
+    RESULT_FILE_NAME, SetAside, SwapItem, apply_staged_at_startup, cancel_staged_restore,
     holds_replaced_data, pending_marker_path, read_pending, read_restore_result,
     remove_previous_state, result_file_path,
 };

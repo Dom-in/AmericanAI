@@ -9,7 +9,7 @@ export default {
   tooLong: "Notatka może mieć najwyżej {max} znaków",
   guidanceOnly: "Notatka to wskazówka. Nie zmienia tego, co pracownik może robić.",
   hintWorking: "Pracownik przeczyta ją w następnym kroku, między wywołaniami modelu. Praca trwa dalej.",
-  hintIdle: "Teraz nikt nie pracuje nad tym zadaniem: notatka czeka na następny raz.",
+  hintIdle: "Teraz nikt nad tym nie pracuje. Notatka czeka, aż praca ruszy dalej.",
   deliveredAt: "Dostarczona w kroku {step}",
   notDelivered: "Nie dostarczona (praca się zakończyła)",
   pendingStep: "Oczekuje: zostanie odczytana w następnym kroku",

@@ -181,11 +181,34 @@ pub(crate) struct JobGrants {
     pub store: OutcomeStore,
 }
 
+/// The app namespace of a connected app's tool, `mcp.<app>.<tool>`; the
+/// built-in `mcp.<tool>` helpers are not one.
+fn connected_app(tool: &str) -> Option<&str> {
+    let mut parts = tool.splitn(3, '.');
+    (parts.next()? == "mcp").then_some(())?;
+    let app = parts.next()?;
+    parts.next()?;
+    Some(app)
+}
+
+/// A connected app goes online, even one started on this PC (a program
+/// started with npx can reach anything), unless the owner marked it "this PC
+/// only". An app that is not set up counts as going online.
+async fn app_goes_online(store: &OutcomeStore, app: &str) -> Result<bool, String> {
+    let this_pc_only = store
+        .app_this_pc_only(app)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(this_pc_only != Some(true))
+}
+
 #[async_trait]
 impl GrantCheck for JobGrants {
     async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
         // Spares the job lookup when no list could hold the call.
-        if !asks_first(&ANY_KIND, &call.tool, call.action, call.goes_online) {
+        let app = connected_app(&call.tool);
+        let may_go_online = call.goes_online || app.is_some();
+        if !asks_first(&ANY_KIND, &call.tool, call.action, may_go_online) {
             return self.inner.check(call).await;
         }
         let job = self
@@ -193,11 +216,16 @@ impl GrantCheck for JobGrants {
             .of_run(call.run)
             .await
             .map_err(|e| e.to_string())?;
-        let Some(job) =
-            job.filter(|j| asks_first(&j.must_ask, &call.tool, call.action, call.goes_online))
-        else {
+        let Some(job) = job else {
             return self.inner.check(call).await;
         };
+        let goes_online = match app {
+            Some(app) if !call.goes_online => app_goes_online(&self.store, app).await?,
+            _ => call.goes_online,
+        };
+        if !asks_first(&job.must_ask, &call.tool, call.action, goes_online) {
+            return self.inner.check(call).await;
+        }
         if let Some(reason) = self.inner.hard_refusal(call) {
             return Ok(GrantAnswer::Refused {
                 kind: GrantRefusal::HardRefused,
@@ -321,6 +349,81 @@ mod tests {
             let local = asks_first(&[GrantAction::Network], tool, action, false);
             assert!(!local, "{tool} on this computer does not go online");
         }
+    }
+
+    /// A connected app started on this PC (the GitHub app through npx, say)
+    /// still goes online until the owner says it works on this PC only, and
+    /// saying so is the owner's audited decision.
+    #[tokio::test]
+    async fn a_connected_app_goes_online_unless_the_owner_marks_it_this_pc_only() {
+        use crate::extensions::mcp::NewServerInput;
+        let dir = tempfile::tempdir().unwrap();
+        let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+        let authority = core.security.take_session_authority().unwrap();
+        authority.bootstrap_owner("Owner", None).await.unwrap();
+        let (session, _) = authority.start_unlocked_session().await.unwrap();
+        let owner = session.actor();
+        let store = OutcomeStore::new(core.db.pool().clone());
+        let local = NewServerInput::Local {
+            name: "GitHub".into(),
+            command: "npx".into(),
+            args: vec!["-y".into(), "@modelcontextprotocol/server-github".into()],
+        };
+        let added = core.mcp_server_add(&owner, local).await.unwrap();
+        assert!(!added.server.this_pc_only, "off until the owner says so");
+        let app = added.server.slug.clone();
+        let tool = format!("mcp.{app}.add_issue_comment");
+        assert_eq!(connected_app(&tool), Some(app.as_str()));
+        assert_eq!(connected_app("mcp.describe_tool"), None);
+        assert_eq!(connected_app("fs.write"), None);
+
+        let held = async |store: &OutcomeStore| {
+            let online = app_goes_online(store, &app).await.unwrap();
+            asks_first(&[GrantAction::Network], &tool, GrantAction::Write, online)
+        };
+        assert!(held(&store).await, "an app on this PC can still go online");
+        assert!(app_goes_online(&store, "not_set_up").await.unwrap());
+
+        let system = aai_security::Actor::System;
+        let id = added.server.id;
+        assert!(
+            core.mcp_update_server(&system, id, None, None, Some(true))
+                .await
+                .is_err(),
+            "only a person decides"
+        );
+        assert!(held(&store).await);
+        let marked = core
+            .mcp_update_server(&owner, id, None, None, Some(true))
+            .await
+            .unwrap();
+        assert!(marked.server.this_pc_only);
+        assert!(!held(&store).await, "marked this PC only");
+        let written = asks_first(&[GrantAction::Write], &tool, GrantAction::Write, false);
+        assert!(written, "its own kind still asks");
+
+        let audited = core
+            .security
+            .audit()
+            .query(&aai_security::AuditQuery {
+                action: Some("mcp_server.install".into()),
+                outcome: Some(aai_security::AuditOutcome::Allowed),
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .entries;
+        assert!(
+            audited
+                .iter()
+                .any(|e| e.details["this_pc_only"] == serde_json::json!(true)),
+            "{audited:?}"
+        );
+
+        core.mcp_update_server(&owner, id, None, None, Some(false))
+            .await
+            .unwrap();
+        assert!(held(&store).await, "unmarked, it goes online again");
     }
 
     #[test]

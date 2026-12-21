@@ -9,7 +9,7 @@ export default {
   tooLong: "Die Notiz darf höchstens {max} Zeichen lang sein",
   guidanceOnly: "Eine Notiz ist ein Hinweis. Sie ändert nicht, was der Mitarbeiter darf.",
   hintWorking: "Wird beim nächsten Schritt des Laufs gelesen, zwischen Modellaufrufen. Der Lauf geht weiter.",
-  hintIdle: "Gerade arbeitet kein Lauf: Die Notiz wartet auf den nächsten Lauf dieser Aufgabe.",
+  hintIdle: "Gerade arbeitet niemand daran. Die Notiz wartet, bis die Arbeit wieder beginnt.",
   deliveredAt: "Zugestellt bei Schritt {step}",
   notDelivered: "Nicht zugestellt (Lauf beendet)",
   pendingStep: "Ausstehend: wird beim nächsten Schritt gelesen",

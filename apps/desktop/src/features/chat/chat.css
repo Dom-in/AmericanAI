@@ -1006,6 +1006,9 @@
   cursor: pointer;
   list-style: none;
 }
+.plan-card.is-on-hold > summary {
+  color: var(--text-muted);
+}
 .plan-card > summary::-webkit-details-marker {
   display: none;
 }

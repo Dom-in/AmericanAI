@@ -9,7 +9,7 @@ export default {
   tooLong: "Keep the note under {max} characters",
   guidanceOnly: "A note is guidance. It does not change what the employee may do.",
   hintWorking: "Read at the run's next step, between model calls. The run keeps going.",
-  hintIdle: "No run is working now: the note waits for the next run of this task.",
+  hintIdle: "Nobody is working on this now. The note waits until work starts again.",
   deliveredAt: "Delivered at step {step}",
   notDelivered: "Not delivered (run ended)",
   pendingStep: "Pending: read at the next step",

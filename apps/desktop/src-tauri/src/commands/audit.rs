@@ -13,9 +13,11 @@ pub async fn audit_list(state: State<'_, AppState>, query: AuditQuery) -> ApiRes
     Ok(state.core.audit_page(&actor, &query).await?)
 }
 
-/// The verification done at startup (or the latest re-check).
+/// The verification done at startup (or the latest re-check). Waits for the
+/// startup one, so the window never takes "still checking" for "no problem".
 #[tauri::command]
 pub async fn audit_integrity(state: State<'_, AppState>) -> ApiResult<Option<AuditIntegrity>> {
+    state.startup_audit.finished().await;
     Ok(state.core.audit_integrity())
 }
 
