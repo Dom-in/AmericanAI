@@ -11,6 +11,8 @@ export interface CompanyContents {
   chats: number;
   automations: number;
   knowledge: number;
+  /** Knowledge Base documents. */
+  documents: number;
   waiting: number;
 }
 

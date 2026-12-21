@@ -7,13 +7,13 @@ import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "@/lib/events
 import { drafts, openTabs } from "../chat/stored";
 import { contentLines, forgetCompany, nameMatches } from "./company-delete";
 
-const none: CompanyContents = { employees: 0, tasks: 0, open_tasks: 0, projects: 0, goals: 0, chats: 0, automations: 0, knowledge: 0, waiting: 0 };
+const none: CompanyContents = { employees: 0, tasks: 0, open_tasks: 0, projects: 0, goals: 0, chats: 0, automations: 0, knowledge: 0, documents: 0, waiting: 0 };
 
 describe("deleting a company", () => {
   it("lists what goes with its count and leaves out what there is none of", () => {
     expect(contentLines(none)).toEqual([]);
     expect(contentLines({ ...none, employees: 2, tasks: 5, open_tasks: 1, chats: 1 })).toEqual(["2 employees", "5 tasks (1 unfinished)", "1 chat"]);
-    expect(contentLines({ ...none, tasks: 1 })).toEqual(["1 task"]);
+    expect(contentLines({ ...none, tasks: 1, documents: 3 })).toEqual(["1 task", "3 documents"]);
   });
 
   it("wants the whole name, and nothing typed is never the name", () => {

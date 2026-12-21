@@ -6,6 +6,7 @@ mod chat_world;
 use aai_app::AppCore;
 use aai_app::company_delete::{CompanyDeletion, RunningKind};
 use aai_app::extensions::apps::{AppScope, ConnectAppInput};
+use aai_app::knowledge::{Audience, DocumentDraft, KnowledgeSave};
 use aai_automation::{Step, Trigger, WebhookResult, WorkflowSpec};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, EventKind, RiskLevel};
@@ -130,6 +131,19 @@ async fn it_goes_with_everything_of_its_own_and_another_company_is_untouched() {
     ] {
         w.core.db.settings().set(&key, &"x").await.unwrap();
     }
+    let document = KnowledgeSave {
+        replacing: None,
+        draft: DocumentDraft {
+            title: "Handbook".into(),
+            body: "The secret word is zanzibar.".into(),
+            file_name: None,
+            audience: Audience::Company,
+        },
+    };
+    w.core
+        .knowledge_save(&w.owner, w.company, document)
+        .await
+        .unwrap();
     w.core.company_work_stop(&w.owner, w.company).await.unwrap();
     let (other, bob) = neighbour(&w).await;
     w.core
@@ -153,6 +167,7 @@ async fn it_goes_with_everything_of_its_own_and_another_company_is_untouched() {
     assert_eq!(preview.contents.employees, 1);
     assert_eq!(preview.contents.tasks, w.tasks().await.len() as i64);
     assert_eq!(preview.contents.chats, 1);
+    assert_eq!(preview.contents.documents, 1);
     assert!(preview.recorded.requests >= 1, "{:?}", preview.recorded);
     assert!(preview.running.is_empty(), "{:?}", preview.running);
 
@@ -181,6 +196,9 @@ async fn it_goes_with_everything_of_its_own_and_another_company_is_untouched() {
     let allowed: BTreeSet<String> = RECORDS.iter().map(|t| t.to_string()).collect();
     let unexpected: Vec<_> = left.difference(&allowed).collect();
     assert!(unexpected.is_empty(), "still named in {unexpected:?}");
+
+    let indexed = "SELECT COUNT(*) FROM knowledge_fts WHERE knowledge_fts MATCH ?";
+    assert_eq!(count(&w.core, indexed, "zanzibar").await, 0);
 
     // What it used is still recorded, under its name.
     let gone = w.core.deleted_companies(&w.owner).await.unwrap();
