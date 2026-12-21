@@ -722,7 +722,7 @@ fn render_line(l: &Lesson, max_chars: usize) -> String {
 
 /// Text that cannot open or close the fence: no angle brackets at all, and
 /// no other spelling of one (entity, fullwidth) in front of a fence name.
-fn fence_safe(s: &str) -> String {
+pub(crate) fn fence_safe(s: &str) -> String {
     let plain = s.replace('<', "\u{2039}").replace('>', "\u{203a}");
     aai_tools::defuse_tags(
         &plain,
@@ -739,7 +739,7 @@ fn one_line(s: &str, max_chars: usize) -> String {
     cut(&flat, max_chars)
 }
 
-fn cut(s: &str, max_chars: usize) -> String {
+pub(crate) fn cut(s: &str, max_chars: usize) -> String {
     let s = s.trim();
     if s.chars().count() <= max_chars {
         return s.to_string();

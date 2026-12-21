@@ -17,7 +17,9 @@ use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
 use aai_memory::knowledge::Work;
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
-use aai_workforce::{ExternalNotice, ExternalOutcome, ExternalWork};
+use aai_workforce::{
+    EmployeeDirectory, ExternalNotice, ExternalOutcome, ExternalWork, OrgStaff, role_block,
+};
 use async_trait::async_trait;
 use chrono::Utc;
 use std::sync::{Arc, OnceLock};
@@ -184,6 +186,19 @@ impl ExternalWork for ExtWork {
                 &about,
             )
             .await;
+        // Who the employee is and how they work: the engine's employees have
+        // it as their role instructions. Read now, so a change made while the
+        // task waited counts.
+        let role = match OrgStaff::new(core.org.clone())
+            .profile(run.employee_id)
+            .await?
+        {
+            Some(profile) => {
+                let company = core.org.get_company(task.company).await?;
+                role_block(&profile, &company.name)
+            }
+            None => return Err(CoreError::not_found("employee", run.employee_id)),
+        };
         // What the employee learned from earlier work, as the engine's
         // employees are given it (`LearningPreparer`).
         let lessons = match core
@@ -213,6 +228,7 @@ impl ExternalWork for ExtWork {
                     worktree: place.open()?,
                     prompt: [
                         format!("{}{}", run.objective, place.briefing()).as_str(),
+                        &role,
                         &goal,
                         &known,
                         &lessons.block,
