@@ -365,3 +365,83 @@ async fn errors_are_redacted_when_stored_and_when_read_back() {
     let summary = serde_json::to_string(&f.svc.health_summary(None).await.unwrap()).unwrap();
     assert!(!summary.contains("PLANTED"), "{summary}");
 }
+
+#[tokio::test]
+async fn a_failed_steps_error_is_redacted_in_run_history_and_the_event() {
+    let f = Fx::new().await;
+    let wf = f
+        .create(manual("Fetch", vec![echo("fetch", json!({}))]))
+        .await;
+    let mut rx = f.bus.subscribe();
+    // A retryable failure first (kept on the step while it waits), then the
+    // final one.
+    f.exec.script(
+        "fetch",
+        vec![
+            fail(&format!("401: key {PLANTED_KEY} was refused"), true),
+            fail(&format!("401: key {PLANTED_KEY} was refused"), false),
+        ],
+    );
+    let run = run_once(&f, &wf).await;
+    for _ in 0..5 {
+        if f.status(run).await == RunStatus::Failed {
+            break;
+        }
+        f.advance(Duration::hours(1));
+        f.tick().await;
+    }
+    assert_eq!(f.status(run).await, RunStatus::Failed);
+
+    // Run history: the run and its step record.
+    let detail = f.svc.get_run(run).await.unwrap();
+    let error = detail.run.error.clone().unwrap();
+    assert!(!error.contains("PLANTED"), "{error}");
+    assert!(error.contains("[redacted]"), "{error}");
+    for step in &detail.steps {
+        let e = step.error.as_deref().unwrap_or("");
+        assert!(!e.contains("PLANTED"), "{e}");
+    }
+    let page = f
+        .svc
+        .list_runs(&RunFilter {
+            workflow: Some(wf.id),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(
+        !serde_json::to_string(&page.items)
+            .unwrap()
+            .contains("PLANTED")
+    );
+
+    // The WorkflowFailed event: payload and summary, as they are saved.
+    let failed: Vec<Event> = drain(&mut rx)
+        .into_iter()
+        .filter(|e| e.kind == EventKind::WorkflowFailed)
+        .collect();
+    assert_eq!(failed.len(), 1);
+    assert!(
+        !failed[0].summary.contains("PLANTED"),
+        "{}",
+        failed[0].summary
+    );
+    assert!(
+        failed[0].summary.contains("[redacted]"),
+        "{}",
+        failed[0].summary
+    );
+    assert!(!failed[0].payload.to_string().contains("PLANTED"));
+
+    // Never stored in the clear.
+    let raw: Vec<(Option<String>,)> = sqlx::query_as(
+        "SELECT error FROM automation_runs UNION ALL SELECT error FROM automation_step_runs",
+    )
+    .fetch_all(f.db.pool())
+    .await
+    .unwrap();
+    assert!(
+        raw.iter()
+            .all(|(e,)| !e.as_deref().unwrap_or("").contains("PLANTED"))
+    );
+}
