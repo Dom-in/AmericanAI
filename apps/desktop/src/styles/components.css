@@ -17,15 +17,20 @@
   transition: background-color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn:hover:not(:disabled) {
+  .btn:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--bg-hover);
   }
 }
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled, [aria-disabled="true"]) {
   transform: translateY(0.5px);
 }
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.5;
+}
+/* The focus ring fades with the button: keep it easy to see. */
+.btn[aria-disabled="true"]:focus-visible {
+  opacity: 0.8;
 }
 .btn:focus-visible {
   border-radius: var(--r-md);
@@ -42,7 +47,7 @@
   font-weight: var(--w-strong);
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn-primary:hover:not(:disabled) {
+  .btn-primary:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--accent-hover);
   }
 }
@@ -52,7 +57,7 @@
   color: var(--text-muted);
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn-ghost:hover:not(:disabled) {
+  .btn-ghost:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--text);
   }
 }
@@ -63,7 +68,7 @@
   font-weight: var(--w-strong);
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn-danger:hover:not(:disabled) {
+  .btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--danger-solid-hover);
   }
 }
@@ -73,7 +78,7 @@
   color: var(--danger);
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn-danger-quiet:hover:not(:disabled) {
+  .btn-danger-quiet:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--danger-soft);
   }
 }
@@ -91,7 +96,7 @@
   transition: background-color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .icon-btn:hover:not(:disabled) {
+  .icon-btn:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--bg-hover);
     color: var(--text);
   }

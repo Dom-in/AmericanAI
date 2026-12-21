@@ -33,5 +33,11 @@ export default {
   pauseFailed: "Nie udało się wstrzymać nowej pracy",
   paused: "Nowa praca jest wstrzymana we wszystkich firmach. Wznów ją z przeglądu każdej firmy po ponownym uruchomieniu.",
   workFinished: "Trwająca praca się zakończyła. Uruchom ponownie, aby dokończyć aktualizację, kiedy zechcesz.",
+  withdrawn: "Wersja v{version} nie jest już dostępna. Jej pobrany plik usunięto i nic nie zainstalowano. Zostaje wersja, którą masz.",
+  replaced: "Pobraną wersję zastąpiła v{version} i nic nie zainstalowano. Zaktualizuj ponownie, aby ją pobrać.",
+  unconfirmedTitle: "Nie udało się ponownie sprawdzić tej wersji",
+  unconfirmedBody: "AmericanAI nie może zapytać serwera aktualizacji, czy v{version} jest nadal dostępna. Sprawdź połączenie z internetem. Pobrany plik jest zachowany, a jego podpis sprawdzony, ale wersja mogła zostać od tego czasu wycofana. Możesz zainstalować ją teraz albo spróbować później.",
+  checkAgain: "Sprawdź ponownie",
+  installAnyway: "Zainstaluj mimo to",
   connectionFailed: "nie udało się połączyć z serwerem aktualizacji. Sprawdź połączenie i spróbuj ponownie.",
 };

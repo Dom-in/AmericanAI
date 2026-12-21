@@ -6,7 +6,7 @@ use crate::error::{ExtAgentError, ExtResult};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The only placeholders an argument template may contain.
 pub const PLACEHOLDER_PROMPT_FILE: &str = "{prompt_file}";
@@ -136,6 +136,15 @@ pub struct ExternalAgentSpec {
     /// this template uses and why.
     #[serde(default)]
     pub sandbox_notes: String,
+    /// A further account of the same vendor app ([`crate::accounts`]): the id
+    /// of the app's own entry. Left out of the JSON otherwise, so the digests
+    /// (and approvals) of existing specs stay as they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_of: Option<String>,
+    /// The settings folder of a further account. Filled in by the store from
+    /// the id, never stored and never accepted from a caller.
+    #[serde(skip)]
+    pub account_dir: Option<PathBuf>,
 }
 
 fn one() -> u32 {
@@ -252,6 +261,7 @@ impl ExternalAgentSpec {
             validate_model(m)?;
         }
         self.auth.validate(&self.env_passthrough)?;
+        crate::accounts::check(self)?;
         Ok(())
     }
 

@@ -240,7 +240,7 @@ component-level UI tests.
 | M-02 | Keyword and vector search, hybrid ranking | P0 | M-01 | aai-memory | built-not-wired | Engine | Score breakdown per result | `tests/it/search.rs` |
 | M-03 | Deduplication, consolidation, expiry | P1 | M-01 | aai-memory | built-not-wired | Engine | No duplicate memories; secrets rejected | `tests/it/dedupe.rs`, `maintenance.rs` |
 | M-04 | Context assembly within a token budget | P0 | M-02 | aai-memory | built-not-wired | Engine | Never exceeds budget; cites sources | `tests/it/context.rs` |
-| C-01 | Channels, messages, task discussions, inbox | P0 | F-04 | aai-comms | built-not-wired | Engine | Structured work messages; membership enforced | `crates/aai-comms/tests/it/` (`channels.rs`, `messages.rs`, `discussion.rs`, `inbox.rs`, `guard.rs`, `company.rs`); mentions `c70d426` |
+| C-01 | Channels, messages, task discussions, inbox | P0 | F-04 | aai-comms | done | App | Structured work messages; membership enforced | `crates/aai-comms/tests/it/` (`channels.rs`, `messages.rs`, `discussion.rs`, `inbox.rs`, `guard.rs`, `company.rs`), `crates/aai-app/tests/communication.rs`; mentions `c70d426` |
 | C-02 | Notifications and preferences | P1 | C-01 | aai-comms | done | App | Mapping from system events; dedupe; quiet hours | `tests/it/notifications.rs`, `mapping.rs`; readable titles `85b79a7`; bell in the app `ecd50ea` |
 | C-03 | Model-written memory extraction and summaries | P2 | M-01, C-01, A-11 | aai-app | planned | - | Uses a routed model through the summariser traits | Mock-provider test |
 

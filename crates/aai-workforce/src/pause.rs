@@ -136,6 +136,10 @@ impl RunControl for Combined {
             .should_pause(run)
             .or_else(|| self.board.should_pause(run))
     }
+
+    fn cut_off(&self, run: &Run) -> Option<aai_tools::CancellationToken> {
+        self.inner.cut_off(run)
+    }
 }
 
 /// The run was parked by an owner pause (not by a person's Stop or the

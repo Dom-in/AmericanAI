@@ -47,4 +47,8 @@ export default {
   restoreDone: "Restore finished",
   restoreFailed: "Could not restore",
   dismiss: "Dismiss",
+  changedTitle: "The files have just changed",
+  changedBody: "Nothing was restored. Look at the list again before you restore.",
+  goneTitle: "This work is no longer in the list",
+  goneBody: "The list shows the most recent work. Choose other work on the list to see its files.",
 };

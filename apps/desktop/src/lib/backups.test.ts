@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { setLocale } from "@/lib/i18n";
 import { BACKUP_KINDS, type RestorePlan } from "./api-backups";
 import { invalidateAllPrefixes, queryKeys } from "./events";
-import { BACKUP_KIND, archivePathProblem, describeCompatibility, folderPathProblem, passphraseProblem, replacedLabel, restoreConfirmed, restoreConsequences } from "./backups";
+import { BACKUP_KIND, archivePathProblem, describeCompatibility, folderName, folderPathProblem, passphraseProblem, replacedLabel, restoreConfirmed, restoreConsequences } from "./backups";
 
 const plan = (over: Partial<RestorePlan> = {}): RestorePlan => ({
   confirmation_token: "t",
@@ -42,6 +43,15 @@ describe("backups presentation", () => {
     expect(passphraseProblem("short", "short", 8)).toContain("8");
     expect(passphraseProblem("long enough", "long enougH", 8)).toContain("differ");
     expect(passphraseProblem("long enough", "long enough", 8)).toBeNull();
+  });
+
+  it("names the app's own folders, and leaves another folder as it is on disk", async () => {
+    expect(folderName("safety-backups")).toBe("Safety backups");
+    expect(replacedLabel("root:attachments")).toBe("the Attachments folder");
+    expect(folderName("something")).toBe("something");
+    await setLocale("pl");
+    expect(replacedLabel("root:attachments")).toBe("folder Załączniki");
+    await setLocale("en");
   });
 
   it("accepts full Windows paths only", () => {

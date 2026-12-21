@@ -1,6 +1,7 @@
 export default {
   "provider.custom": "Własny adres",
   "provider.mock": "Tryb próbny (bez AI)",
+  "provider.paired_device": "Inny twój komputer",
   unknownProvider: "Nieznana usługa AI",
   "capability.streaming": "Strumieniowanie",
   "capability.tools": "Narzędzia",

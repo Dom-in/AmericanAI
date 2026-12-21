@@ -64,4 +64,12 @@ export default {
   "how.apps": "Pracownicy, którzy działają przez aplikację taką jak Claude Code albo nie mają narzędzi, nie mogą szukać. Dostają najwyżej trzy fragmenty pasujące do zadania lub wiadomości.",
   "how.leaves": "To, co pracownik czyta, trafia do usługi AI, z której korzysta.",
   "how.repeat": "Pracownik, który przeczytał dokument, może powtórzyć jego treść innym. Poufne dokumenty udostępniaj niewielu pracownikom.",
+  "sources.given": "Z Bazy wiedzy przekazano ({name}):",
+  "sources.explain": "AmericanAI zapisuje, co przekazuje. To, czy {name} z tego korzysta, i źródła podane w tekście to już tylko słowa pracownika.",
+  "sources.hidden": { one: "{count} dokument, którego nie możesz zobaczyć", few: "{count} dokumenty, których nie możesz zobaczyć", many: "{count} dokumentów, których nie możesz zobaczyć", other: "{count} dokumentu, których nie możesz zobaczyć" },
+  "sources.claimed": "W tekście jako źródło podano „{title}”, ale do tej pracy nie przekazano dokumentu o takiej nazwie.",
+  "sources.savedAt": "zapisano {when}",
+  "sources.changed": "później zmieniony",
+  "sources.deleted": "później usunięty",
+  notShown: "Tekst z Bazy wiedzy. Widzą go tutaj tylko osoby, które zarządzają firmą.",
 };

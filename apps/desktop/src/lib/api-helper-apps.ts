@@ -10,8 +10,8 @@ export type HelperAppId = "claude-code" | "codex" | "git" | "node" | "rust" | "p
 export type HelperAction = "install" | "update";
 /** Whom a copy is for. "everyone": Windows asks for administrator permission after the click. */
 export type HelperScope = "user" | "everyone";
-/** Who can install an update: a button here, a button here and then Windows' question, the app itself, an administrator, or the way it was installed. */
-export type UpdateRoute = "here" | "here_asking_windows" | "itself" | "needs_admin" | "elsewhere";
+/** Who can install an update: a button here, a button here and then Windows' question, the app itself, an administrator, a button here once AmericanAI no longer runs as administrator, or the way it was installed. */
+export type UpdateRoute = "here" | "here_asking_windows" | "itself" | "needs_admin" | "start_normally" | "elsewhere";
 
 export interface InstalledApp {
   /** Null when the version could not be read; `problem` says why. */
@@ -49,7 +49,8 @@ export type HelperFailure =
   | "version_unchanged"
   | "other";
 
-export type HelperJobState = "running" | "checking" | "done" | "failed" | "cancelled";
+/** "finishing": stopped or timed out, but Windows' installer may still be replacing files, so new work waits. */
+export type HelperJobState = "running" | "checking" | "finishing" | "done" | "failed" | "cancelled";
 
 export interface HelperJob {
   id: string;
@@ -57,6 +58,7 @@ export interface HelperJob {
   action: HelperAction;
   scope: HelperScope;
   state: HelperJobState;
+  /** Also set on a cancelled job whose installer finished all the same. */
   version: string | null;
   /** Also set on a cancelled job when the owner said no to Windows' question. */
   failure: HelperFailure | null;

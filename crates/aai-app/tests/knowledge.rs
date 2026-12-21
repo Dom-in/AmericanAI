@@ -299,6 +299,14 @@ async fn the_first_employee_answers_from_a_document_until_it_is_deleted() {
     assert_eq!(told.matches("\n</knowledge-base>").count(), 1, "{told}");
     assert!(!told.contains("\n<company-handbook>"), "{told}");
 
+    // The chat shows the passages as handed over.
+    let page = core
+        .team_chat_page(&owner, ola, aai_comms::Page::default())
+        .await
+        .unwrap();
+    let sources = &page.replies.last().unwrap().sources.documents;
+    assert_eq!((sources.len(), sources[0].document), (1, doc.id));
+
     core.knowledge_delete(&owner, c, doc.id).await.unwrap();
     let told = ask().await;
     assert!(!told.contains("30 days"), "{told}");
