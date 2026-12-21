@@ -212,7 +212,9 @@ pub async fn voice_hands_free_start(
     state: State<'_, AppState>,
 ) -> ApiResult<VoiceAnswer<ListenId>> {
     let actor = state.owner.current().await?.actor();
-    Ok(state.core.voice_hands_free(&actor).await?.into())
+    let id = state.core.voice_hands_free(&actor).await?;
+    open_only_for_the_owner(&state).await?;
+    Ok(id.into())
 }
 
 /// Waits for the owner's next words. `not_listening`: it has ended.
