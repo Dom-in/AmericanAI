@@ -29,6 +29,7 @@ mod pause;
 mod plan_gate;
 mod project_notes;
 mod questions;
+mod role;
 mod run_context;
 mod skill_tools;
 mod tools;
@@ -108,6 +109,7 @@ pub use questions::{
     QUESTION_PREFIX, QuestionAnswer, QuestionChoice, QuestionStatus, QuestionStore, QuestionTools,
     answer_text, hold_id,
 };
+pub use role::{ROLE_BEGIN, ROLE_END, ROLE_MAX_CHARS, role_block};
 pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{
     EmployeePackages, IncludedSkill, RefusedSkill, SKILLS_BEGIN, SKILLS_END, SkillContext,
