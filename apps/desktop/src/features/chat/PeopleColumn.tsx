@@ -1,16 +1,16 @@
-/** The people column: search, filter, All / Unread, and everyone grouped by team. */
-import { ChevronDown, Ellipsis, ListFilter, MailOpen, PanelLeftClose, Pin, PinOff, Plus, Search, Users, X } from "lucide-react";
+/** The people column: search, filter, All / Unread, everyone grouped by team, and the archived conversations last. */
+import { Archive, ArchiveRestore, ChevronDown, Ellipsis, ListFilter, MailOpen, PanelLeftClose, Pin, PinOff, Plus, Search, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Link } from "react-router";
 import { AvatarStack } from "@/components/avatar";
 import { Button, EmptyState, IconButton, Skeleton, cx } from "@/components/ui";
-import { useChatPins, useMarkUnread, useSetPinned } from "@/features/chat-tools";
+import { useChatPins, useMarkUnread, useSetArchived, useSetPinned } from "@/features/chat-tools";
 import { LoadProblem } from "@/components/LoadProblem";
 import type { ChatList } from "@/lib/api-chat";
 import { debouncedAnnouncer } from "@/lib/announce";
 import { formatDateTime, formatInt } from "@/lib/format";
 import { useT } from "@/lib/i18n";
-import { NO_FILTER, groupPeople, presenceText, previewText, rowTime, unreadChats, type PeopleFilter, type PeopleGroup, type PeopleState, type Person } from "./people";
+import { NO_FILTER, archivedPeople, groupPeople, presenceText, previewText, rowTime, unreadChats, type PeopleFilter, type PeopleGroup, type PeopleState, type Person } from "./people";
 import { PersonAvatar } from "./PersonAvatar";
 import { Popover } from "./Popover";
 import { closedGroups, useStored } from "./stored";
@@ -34,7 +34,9 @@ export function PeopleColumn({ list, loading, error, onRetry, activeId, searchRe
   const [closed, setClosed] = useStored(closedGroups);
   const pins = useChatPins().data;
   const groups = useMemo(() => (list ? groupPeople(list, filter, pins) : []), [list, filter, pins]);
-  const shown = groups.reduce((n, g) => n + g.people.length, 0);
+  const archived = useMemo(() => (list ? archivedPeople(list, filter) : []), [list, filter]);
+  const [showArchived, setShowArchived] = useState(false);
+  const shown = groups.reduce((n, g) => n + g.people.length, archived.length);
   const unread = unreadChats(list);
   const narrowed = filter.text.trim() !== "" || filter.state !== "any" || filter.companyId !== null;
   const everyone = list?.companies.reduce((n, c) => n + c.employees.length, 0) ?? 0;
@@ -115,6 +117,18 @@ export function PeopleColumn({ list, loading, error, onRetry, activeId, searchRe
             onToggle={() => setClosed((c) => (c.includes(g.key) ? c.filter((k) => k !== g.key) : [...c, g.key]))}
           />
         ))}
+        {archived.length > 0 && (
+          <Group
+            group={{ key: "archived", title: t("chatTools.archived"), companyName: null, people: archived, unread: archived.reduce((n, p) => n + p.unread, 0) }}
+            hint={t("chatTools.archivedHint")}
+            toggleLabel={t(showArchived || narrowed ? "chatTools.hideArchived" : "chatTools.showArchived")}
+            activeId={activeId}
+            pins={pins}
+            // Closed until asked for; a search shows what it found in here too.
+            closed={!showArchived && !narrowed}
+            onToggle={() => setShowArchived((v) => !v)}
+          />
+        )}
         {list && shown === 0 && everyone > 0 && (
           <div className="people-none">
             <p>{t(narrowed ? "chat.nobodyFound" : "chat.allRead")}</p>
@@ -162,13 +176,27 @@ function FilterMenu({ filter, list, onChange }: { filter: PeopleFilter; list: Ch
   );
 }
 
-function Group({ group, activeId, pins, closed, onToggle }: { group: PeopleGroup; activeId: string | undefined; /** Undefined until they are known. */ pins: readonly string[] | undefined; closed: boolean; onToggle: () => void }) {
+interface GroupProps {
+  group: PeopleGroup;
+  activeId: string | undefined;
+  /** Undefined until they are known. */
+  pins: readonly string[] | undefined;
+  closed: boolean;
+  onToggle: () => void;
+  /** One line under the heading while the group is open. */
+  hint?: string;
+  /** What the heading button does, when its title alone does not say it. */
+  toggleLabel?: string;
+}
+
+function Group({ group, activeId, pins, closed, onToggle, hint, toggleLabel }: GroupProps) {
   const t = useT();
   const id = `people-${group.key}`;
   return (
     <section className={cx("people-group", closed && "is-closed")}>
       <h2>
-        <button type="button" data-stop aria-expanded={!closed} aria-controls={closed ? undefined : id} onClick={onToggle}>
+        <button type="button" data-stop aria-expanded={!closed} aria-controls={closed ? undefined : id} onClick={onToggle} title={toggleLabel}>
+          {group.key === "archived" && <Archive size={14} aria-hidden className="people-group-icon" />}
           <span className="truncate">{group.title}</span>
           {group.companyName && <span className="people-group-company truncate">{group.companyName}</span>}
           {closed && (
@@ -185,6 +213,7 @@ function Group({ group, activeId, pins, closed, onToggle }: { group: PeopleGroup
           <ChevronDown size={15} aria-hidden className="people-chevron" />
         </button>
       </h2>
+      {!closed && hint && <p className="people-group-hint">{hint}</p>}
       {!closed && (
         <ul id={id}>
           {group.people.map((p) => (
@@ -201,6 +230,7 @@ function RowMenu({ person: p, pinned, close }: { person: Person; pinned: boolean
   const t = useT();
   const pin = useSetPinned(p.employee_id);
   const unread = useMarkUnread(p.employee_id);
+  const archive = useSetArchived(p.employee_id, p.name);
   return (
     <div className="chat-menu">
       {pinned !== undefined && (
@@ -227,6 +257,16 @@ function RowMenu({ person: p, pinned, close }: { person: Person; pinned: boolean
           <span className="truncate">{t("chatTools.markUnread")}</span>
         </button>
       )}
+      <button
+        type="button"
+        onClick={() => {
+          archive.mutate(!p.archived);
+          close();
+        }}
+      >
+        {p.archived ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />}
+        <span className="truncate">{t(p.archived ? "chatTools.unarchive" : "chatTools.archive")}</span>
+      </button>
     </div>
   );
 }
@@ -256,11 +296,9 @@ function PersonRow({ person: p, active, pinned }: { person: Person; active: bool
           </span>
         </span>
       </Link>
-      {(pinned !== undefined || (p.last_message && p.unread === 0)) && (
-        <Popover label={t("chatTools.rowMenu", { name: p.name })} icon={Ellipsis}>
-          {(close) => <RowMenu person={p} pinned={pinned} close={close} />}
-        </Popover>
-      )}
+      <Popover label={t("chatTools.rowMenu", { name: p.name })} icon={Ellipsis}>
+        {(close) => <RowMenu person={p} pinned={pinned} close={close} />}
+      </Popover>
     </li>
   );
 }

@@ -75,11 +75,11 @@ function byRecency(a: Person, b: Person): number {
 
 /**
  * Pinned people, then teams in company order, people without a team first (usually the head of the company),
- * former employees last. Empty groups are left out.
+ * former employees last. Empty groups are left out, and so are archived conversations (see `archivedPeople`).
  */
 export function groupPeople(list: ChatList, filter: PeopleFilter, pins: readonly string[] = []): PeopleGroup[] {
   const { pinned, rest: people } = splitPinned(
-    peopleOf(list).filter((p) => matches(p, filter)),
+    peopleOf(list).filter((p) => !p.archived && matches(p, filter)),
     pins,
   );
   const many = list.companies.length > 1;
@@ -102,9 +102,16 @@ export function groupPeople(list: ChatList, filter: PeopleFilter, pins: readonly
   return groups;
 }
 
-/** How many conversations have something unread (not how many messages). */
+/** The archived conversations the filter lets through, newest first. */
+export function archivedPeople(list: ChatList, filter: PeopleFilter): Person[] {
+  return peopleOf(list)
+    .filter((p) => p.archived && matches(p, filter))
+    .sort(byRecency);
+}
+
+/** How many conversations in the list have something unread (not how many messages); archived ones do not count. */
 export function unreadChats(list: ChatList | undefined): number {
-  return list ? peopleOf(list).filter((p) => p.unread > 0).length : 0;
+  return list ? peopleOf(list).filter((p) => p.unread > 0 && !p.archived).length : 0;
 }
 
 const dayIndex = (d: Date) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);

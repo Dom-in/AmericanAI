@@ -16,4 +16,12 @@ export default {
   rowMenu: "More for {name}",
   you: "you",
   quotedNotLoaded: "That message is further up. Load older messages to see it.",
+  archive: "Archive",
+  unarchive: "Back to the list",
+  archiveFailed: "The conversation was not moved",
+  archived: "Archived",
+  showArchived: "Show archived conversations",
+  hideArchived: "Hide archived conversations",
+  archivedHint: "They come back by themselves when there is a new message or someone waits for you.",
+  archivedDone: "Archived {name}. A new message brings it back.",
 };

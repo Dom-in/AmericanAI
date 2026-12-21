@@ -130,6 +130,7 @@ export default {
   showAllFeaturesHint: "Place tous les groupes dans la barre de gauche.",
   navWaiting: "en attente de vous : {count}",
   navWorking: "en cours : {count}",
+  navUnread: "conversations non lues : {count}",
   search: "Rechercher",
   "shortcut.Ctrl+/.description": "Afficher les raccourcis clavier",
   "shortcut.?.description": "Afficher les raccourcis clavier (hors des champs de texte)",

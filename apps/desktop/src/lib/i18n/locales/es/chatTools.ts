@@ -16,4 +16,12 @@ export default {
   rowMenu: "Más sobre {name}",
   you: "ti",
   quotedNotLoaded: "Ese mensaje está más arriba. Carga los mensajes anteriores para verlo.",
+  archive: "Archivar",
+  unarchive: "Volver a la lista",
+  archiveFailed: "No se movió la conversación",
+  archived: "Archivadas",
+  showArchived: "Mostrar conversaciones archivadas",
+  hideArchived: "Ocultar conversaciones archivadas",
+  archivedHint: "Vuelven solas cuando llega un mensaje nuevo o alguien te espera.",
+  archivedDone: "{name} archivado. Un mensaje nuevo trae la conversación de vuelta.",
 };

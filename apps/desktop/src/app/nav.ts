@@ -269,13 +269,14 @@ export function hubLanding(id: HubId, lastVisited?: string): NavArea {
 /** A live count beside an area, from the work counts the backend reports. */
 export interface NavBadge {
   count: number;
-  /** "waiting" needs the user; "working" is information only. */
-  kind: "waiting" | "working";
+  /** "waiting" needs the user; "unread" counts conversations with unread messages; "working" is information only. */
+  kind: "waiting" | "unread" | "working";
 }
 
 /** Counts by area id. Only a real, non-zero count gets one; nothing shows before they load. */
-export function navBadges(counts: Pick<WorkCounts, "working" | "pending_approvals" | "reviewing_tasks"> | undefined): Map<string, NavBadge> {
+export function navBadges(counts: Pick<WorkCounts, "working" | "pending_approvals" | "reviewing_tasks"> | undefined, unreadChats = 0): Map<string, NavBadge> {
   const badges = new Map<string, NavBadge>();
+  if (unreadChats > 0) badges.set("chat", { count: unreadChats, kind: "unread" });
   if (!counts) return badges;
   const waiting = counts.pending_approvals + counts.reviewing_tasks;
   if (waiting > 0) badges.set("reviews", { count: waiting, kind: "waiting" });
@@ -312,7 +313,8 @@ export function railFor(opts: { showAll: boolean; current: NavArea | undefined; 
   const ofArea = (a: NavArea): RailItem => ({ key: a.id, label: a.label, icon: a.icon, to: a.path, active: current?.id === a.id, badge: badges.get(a.id) });
   const ofHub = (id: HubId): RailItem => {
     const hub = hubById(id);
-    return { key: `hub-${id}`, label: hub.label, icon: hub.icon, to: hubLanding(id, lastVisited?.get(id)).path, active: current?.hub === id };
+    // The chat hub is the chat: its unread count shows on it as on the simple rail.
+    return { key: `hub-${id}`, label: hub.label, icon: hub.icon, to: hubLanding(id, lastVisited?.get(id)).path, active: current?.hub === id, badge: id === "chat" ? badges.get("chat") : undefined };
   };
   const [chat, tasks, activity] = SIMPLE_AREAS.map((id) => ofArea(BY_ID.get(id)!)) as [RailItem, RailItem, RailItem];
   const main = showAll ? HUBS.filter((h) => h.id !== "later" && h.id !== "system").map((h) => ofHub(h.id)) : [chat, tasks, ofHub("marketplace"), activity];

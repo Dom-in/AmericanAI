@@ -537,6 +537,7 @@
     "allow-team-chat-set-wakes",
     "allow-team-chat-pins",
     "allow-team-chat-set-pinned",
+    "allow-team-chat-set-archived",
     "allow-team-chat-mark-unread",
     "allow-team-chat-reply",
     "allow-bundle-export",

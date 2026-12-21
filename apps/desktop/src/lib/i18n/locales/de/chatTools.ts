@@ -16,4 +16,12 @@ export default {
   rowMenu: "Mehr zu {name}",
   you: "dich",
   quotedNotLoaded: "Diese Nachricht steht weiter oben. Lade ältere Nachrichten, um sie zu sehen.",
+  archive: "Archivieren",
+  unarchive: "Zurück in die Liste",
+  archiveFailed: "Das Gespräch wurde nicht verschoben",
+  archived: "Archiviert",
+  showArchived: "Archivierte Gespräche zeigen",
+  hideArchived: "Archivierte Gespräche ausblenden",
+  archivedHint: "Sie kommen von selbst zurück, wenn eine neue Nachricht kommt oder jemand auf dich wartet.",
+  archivedDone: "{name} archiviert. Eine neue Nachricht holt das Gespräch zurück.",
 };

@@ -24,6 +24,19 @@ export function useSetPinned(employeeId: string) {
   });
 }
 
+/** Archive or bring back a conversation. The list and the pins both change. */
+export function useSetArchived(employeeId: string, name: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (archived: boolean) => chatToolsApi.setArchived(employeeId, archived),
+    onSuccess: (_, archived) => {
+      void client.invalidateQueries({ queryKey: queryKeys.teamChat });
+      if (archived) toast("info", t("chatTools.archivedDone", { name }));
+    },
+    onError: (e) => toast("error", t("chatTools.archiveFailed"), failText(e)),
+  });
+}
+
 /** Mark unread from a message on (`null`: their newest message) and keep it unread while it is open. */
 export function useMarkUnread(employeeId: string, onMarked?: () => void) {
   const client = useQueryClient();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatList, ChatRow } from "@/lib/api-chat";
-import { NO_FILTER, findPerson, foldText, groupPeople, peopleOf, plainPreview, previewText, rowTime, shownBody, unreadChats } from "./people";
+import { NO_FILTER, archivedPeople, findPerson, foldText, groupPeople, peopleOf, plainPreview, previewText, rowTime, shownBody, unreadChats } from "./people";
 
 const row = (id: string, name: string, over: Partial<ChatRow> = {}): ChatRow => ({
   employee_id: id,
@@ -12,6 +12,7 @@ const row = (id: string, name: string, over: Partial<ChatRow> = {}): ChatRow => 
   last_message: null,
   unread: 0,
   activity: { presence: "idle", reason: null, run_id: null, task_id: null },
+  archived: false,
   ...over,
 });
 const said = (at: string, preview = "Hi", type: "owner" | "employee" = "employee"): ChatRow["last_message"] => ({
@@ -120,5 +121,27 @@ describe("rows", () => {
   });
   it("folds accents and case", () => {
     expect(foldText(" Żółć ÅSA ")).toBe("zolc asa");
+  });
+});
+
+describe("archived conversations", () => {
+  const withArchived = (ids: string[]): ChatList => ({
+    ...list,
+    companies: list.companies.map((c) => ({ ...c, employees: c.employees.map((e) => ({ ...e, archived: ids.includes(e.employee_id) })) })),
+  });
+  it("leave the groups, the pins and the unread count, and nobody is lost", () => {
+    const archived = withArchived(["b", "z"]);
+    const shown = groupPeople(archived, NO_FILTER, ["b"]).flatMap((g) => g.people.map((p) => p.employee_id));
+    expect(shown).not.toContain("b");
+    expect(shown).not.toContain("z");
+    expect(groupPeople(archived, NO_FILTER, ["b"]).map((g) => g.key)).not.toContain("pinned");
+    expect(archivedPeople(archived, NO_FILTER).map((p) => p.employee_id)).toEqual(["b", "z"]);
+    expect([...shown, ...archivedPeople(archived, NO_FILTER).map((p) => p.employee_id)].sort()).toEqual(peopleOf(list).map((p) => p.employee_id).sort());
+    expect(unreadChats(archived)).toBe(1);
+  });
+  it("are found by a search, and only matching ones", () => {
+    const archived = withArchived(["b", "z"]);
+    expect(archivedPeople(archived, { ...NO_FILTER, text: "oskar" }).map((p) => p.name)).toEqual(["Oskar"]);
+    expect(archivedPeople(archived, { ...NO_FILTER, tab: "unread" }).map((p) => p.name)).toEqual(["Mira"]);
   });
 });

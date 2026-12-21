@@ -130,6 +130,7 @@ export default {
   showAllFeaturesHint: "Pone todos los grupos en la barra de la izquierda.",
   navWaiting: "esperándote: {count}",
   navWorking: "trabajando ahora: {count}",
+  navUnread: "conversaciones sin leer: {count}",
   search: "Buscar",
   "shortcut.Ctrl+/.description": "Mostrar atajos de teclado",
   "shortcut.?.description": "Mostrar atajos de teclado (fuera de los campos de texto)",

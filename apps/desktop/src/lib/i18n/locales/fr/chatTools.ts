@@ -16,4 +16,12 @@ export default {
   rowMenu: "Plus pour {name}",
   you: "vous-même",
   quotedNotLoaded: "Ce message est plus haut. Chargez les messages plus anciens pour le voir.",
+  archive: "Archiver",
+  unarchive: "Remettre dans la liste",
+  archiveFailed: "La conversation n'a pas été déplacée",
+  archived: "Archivées",
+  showArchived: "Afficher les conversations archivées",
+  hideArchived: "Masquer les conversations archivées",
+  archivedHint: "Elles reviennent d'elles-mêmes quand un nouveau message arrive ou que quelqu'un vous attend.",
+  archivedDone: "{name} archivé. Un nouveau message ramène la conversation.",
 };

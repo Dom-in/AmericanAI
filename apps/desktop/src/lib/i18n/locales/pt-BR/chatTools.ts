@@ -16,4 +16,12 @@ export default {
   rowMenu: "Mais sobre {name}",
   you: "você",
   quotedNotLoaded: "Essa mensagem está mais acima. Carregue as mensagens anteriores para vê-la.",
+  archive: "Arquivar",
+  unarchive: "Voltar para a lista",
+  archiveFailed: "A conversa não foi movida",
+  archived: "Arquivadas",
+  showArchived: "Mostrar conversas arquivadas",
+  hideArchived: "Ocultar conversas arquivadas",
+  archivedHint: "Elas voltam sozinhas quando chega uma mensagem nova ou alguém espera por você.",
+  archivedDone: "{name} arquivado. Uma mensagem nova traz a conversa de volta.",
 };
