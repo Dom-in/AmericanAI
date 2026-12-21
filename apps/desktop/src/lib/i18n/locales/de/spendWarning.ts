@@ -8,6 +8,6 @@ export default {
   "period.monthly": "monatlich",
   dismiss: "Verstanden",
   dismissFailed: "Der Hinweis konnte nicht geschlossen werden",
-  loadFailed: "Die Ausgaben konnten nicht mit deinen Limits verglichen werden",
+  loadFailed: "Die Ausgaben konnten nicht mit Ihren Limits verglichen werden",
   openBudgets: "Limits ansehen",
 };

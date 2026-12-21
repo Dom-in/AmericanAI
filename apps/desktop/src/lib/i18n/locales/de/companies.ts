@@ -80,6 +80,6 @@ export default {
   "overlap.warn": "Warnen und gleichzeitig ausführen",
   overlapHint: "Bevor Aufgaben parallel laufen, wird vorhergesagt, welche Dateien jede ändert. Während sie laufen, wird ein zweiter Schreiber einer Datei angehalten oder gewarnt und löscht nie die Dateien einer anderen Aufgabe.",
   reviewLimitLabel: "Neue Arbeit anhalten, wenn so viele Einträge auf meine Prüfung warten",
-  reviewLimitHint: "Leer lassen für kein Limit (Standard). Von 1 bis {max}. Solange deine Prüfliste (angehaltene Aktionen und abgegebene Arbeit) so viele Einträge hat, warten neue Aufgabenstarts; laufende Arbeit geht weiter. Angehaltene Aufgaben starten wieder, wenn die Liste kürzer wird.",
-  reviewLimitInvalid: "Gib eine ganze Zahl von 1 bis {max} ein oder lass das Feld leer.",
+  reviewLimitHint: "Leer lassen für kein Limit (Standard). Von 1 bis {max}. Solange Ihre Prüfliste (angehaltene Aktionen und abgegebene Arbeit) so viele Einträge hat, warten neue Aufgabenstarts; laufende Arbeit geht weiter. Angehaltene Aufgaben starten wieder, wenn die Liste kürzer wird.",
+  reviewLimitInvalid: "Geben Sie eine ganze Zahl von 1 bis {max} ein oder lassen Sie das Feld leer.",
 };

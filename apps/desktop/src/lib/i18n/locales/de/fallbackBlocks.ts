@@ -73,7 +73,7 @@ export default {
   loop: "Schleife: Block {n} versucht dieses Modell bereits mit einem beliebigen {provider}-Konto.",
   notAllowedRole: "Für die Rolle dieses Mitarbeiters nicht zulässig.",
   fixProblems: { one: "Beheben Sie vor dem Speichern {count} Problem.", other: "Beheben Sie vor dem Speichern {count} Probleme." },
-  checking: "Prüfe, welche Modelle diese Rolle nutzen darf.",
+  checking: "Es wird geprüft, welche Modelle diese Rolle nutzen darf.",
   unchecked: "Einige Blöcke konnten für diese Rolle nicht geprüft werden.",
   nothing: "nichts",
   attemptsChange: "Versuche {from} auf {to}",

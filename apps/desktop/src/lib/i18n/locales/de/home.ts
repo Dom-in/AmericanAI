@@ -63,6 +63,6 @@ export default {
   nSteps: {"one": "{count} Schritt", "other": "{count} Schritte"},
   gatewayAccounts: "Aktivierte KI-Konten: {count}",
   gatewayModels: "verfügbare Modelle: {count}",
-  noCompanyTitle: "Erstelle dein erstes Unternehmen",
-  noCompanyBody: "Ein Unternehmen bündelt deine KI-Mitarbeitenden und ihre Arbeit. Sobald es existiert, siehst du hier, was auf dich wartet und wer gerade arbeitet.",
+  noCompanyTitle: "Erstellen Sie Ihr erstes Unternehmen",
+  noCompanyBody: "Ein Unternehmen bündelt Ihre KI-Mitarbeitenden und ihre Arbeit. Sobald es existiert, sehen Sie hier, was auf Sie wartet und wer gerade arbeitet.",
 };
