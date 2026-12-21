@@ -158,12 +158,22 @@ fn resolve_existing_prefix(p: &Path) -> PathBuf {
     }
 }
 
+/// Where a repository lives on its host, from the app's own record of it
+/// (its provider account), never from a clone's git settings.
+#[async_trait::async_trait]
+pub trait HostAddress: Send + Sync {
+    /// The URL to fetch repository `id` from, and the credential for it;
+    /// `None` when the repository has no host account in the app.
+    async fn host_address(&self, id: RepositoryId) -> GitResult<Option<(String, Option<GitAuth>)>>;
+}
+
 #[derive(Clone)]
 pub struct WorktreeManager {
     pool: SqlitePool,
     cli: GitCli,
     root: PathBuf,
     templates: Templates,
+    hosts: Option<std::sync::Arc<dyn HostAddress>>,
 }
 
 const COLS: &str = "id, repository_id, repo_root, path, branch, base_ref, base_commit, employee_id, task_id, status, created_at, updated_at";
@@ -177,7 +187,16 @@ impl WorktreeManager {
             cli,
             root: managed_root.into(),
             templates: Templates::default(),
+            hosts: None,
         }
+    }
+
+    /// How to reach a repository's host, for the first start point of a
+    /// repository with a host account. Without it, such a repository gets
+    /// no new work folder until its start point was read.
+    pub fn with_hosts(mut self, hosts: std::sync::Arc<dyn HostAddress>) -> Self {
+        self.hosts = Some(hosts);
+        self
     }
 
     /// Use these templates (only `branch` matters here) for naming.
@@ -204,7 +223,8 @@ impl WorktreeManager {
         }
         let base_commit = match new.repository_id {
             Some(id) if !is_object_id(&new.base_ref) => {
-                self.start_from(&repo, id, &new.base_ref).await?
+                self.start_from(&repo, &new.repo_root, id, &new.base_ref)
+                    .await?
             }
             _ => repo.rev_parse(&new.base_ref).await?,
         };
@@ -264,7 +284,13 @@ impl WorktreeManager {
     /// app fetched from the remote is used as it is; one taken from the local
     /// branch must still match it, or nothing starts until the owner fetches
     /// again. Without a record, the branch as it is now becomes the record.
-    async fn start_from(&self, repo: &Repo, id: RepositoryId, branch: &str) -> GitResult<String> {
+    async fn start_from(
+        &self,
+        repo: &Repo,
+        repo_root: &Path,
+        id: RepositoryId,
+        branch: &str,
+    ) -> GitResult<String> {
         let local = repo.rev_parse(&full_ref(branch)).await;
         match self.start_point(id, branch).await? {
             Some(p) if p.fetched => Ok(p.commit),
@@ -282,12 +308,64 @@ impl WorktreeManager {
                     short(&local)
                 )))
             }
+            None => self.first_start_point(repo_root, id, branch, local).await,
+        }
+    }
+
+    /// The first start point of a repository. With a host account it is read
+    /// from the host, as "Read again" does: the local branch may already have
+    /// been moved by a work folder of an earlier version, so it is never used,
+    /// and nothing starts while the host cannot be reached. Without one, the
+    /// local branch as it is now (trust on first use; the screen says so).
+    async fn first_start_point(
+        &self,
+        repo_root: &Path,
+        id: RepositoryId,
+        branch: &str,
+        local: GitResult<String>,
+    ) -> GitResult<String> {
+        let unreachable = |why: String| {
+            GitError::Conflict(format!(
+                "No new work folder was made: where new work starts has not been read from the \
+                 repository's host yet, and the host could not be reached ({why}). The local \
+                 branch is not used instead, because a work folder could have moved it. Try \
+                 again when the host can be reached, or press \"Read again\" under \"Where new \
+                 work starts\" on the repository's Actions tab."
+            ))
+        };
+        let address = match &self.hosts {
+            Some(hosts) => hosts
+                .host_address(id)
+                .await
+                .map_err(|e| unreachable(e.to_string()))?,
+            None if self.has_host_account(id).await? => {
+                return Err(unreachable(
+                    "this part of the app does not reach hosts".into(),
+                ));
+            }
+            None => None,
+        };
+        match address {
+            Some((url, auth)) => Ok(self
+                .refresh_start_point(repo_root, id, branch, Some((&url, auth.as_ref())))
+                .await
+                .map_err(|e| unreachable(e.to_string()))?
+                .commit),
             None => {
                 let local = local?;
                 self.record_start_point(id, branch, &local, false).await?;
                 Ok(local)
             }
         }
+    }
+
+    async fn has_host_account(&self, id: RepositoryId) -> GitResult<bool> {
+        let row = sqlx::query("SELECT account_id FROM git_repositories WHERE id=?")
+            .bind(id.to_string())
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(StorageError::from)?;
+        Ok(row.is_some_and(|r| r.get::<Option<String>, _>("account_id").is_some()))
     }
 
     /// The app's record of where new work folders of repository `id` start

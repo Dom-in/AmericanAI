@@ -37,7 +37,7 @@ use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId, StartPoint, 
 use aai_projectkit::actions::{
     ActionDraft, ActionKind, ActionRun, ChangedFile, MAX_ACTIONS, PinnedFile, RepoAction,
     RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, commit_of, folder_changes,
-    pin_files, seal,
+    objects_git, pin_files, seal,
 };
 use aai_projectkit::{ProjectKitError, StepKind, StepShell};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource, Role};
@@ -124,6 +124,12 @@ pub struct RepoActionsView {
     /// The local default branch no longer matches a start point read from
     /// it: new work folders are refused until it is read again.
     pub branch_moved: bool,
+    /// The first line of the start point's commit message, so the owner can
+    /// tell which commit it is.
+    pub start_point_subject: Option<String>,
+    /// The repository has a host account: start points are read from the
+    /// host. Without one, the first is the local branch as it was then.
+    pub has_host: bool,
 }
 
 /// The guard's answer about one command in one folder.
@@ -336,30 +342,16 @@ impl AppCore {
             json!({ "repo_action": "start_point", "repository": id.to_string() }),
         )
         .await?;
-        // The address comes from the app's own record of the repository (its
-        // provider), never from the clone's git settings.
-        let url = match repo.account_id {
-            Some(_) => Some(
-                self.git
-                    .provider(&repo)
-                    .await?
-                    .get_repository(&repo.repo_ref())
-                    .await?
-                    .clone_url,
-            ),
-            None => None,
-        };
-        let auth = match url {
-            Some(_) => self.git.git_auth(&repo).await?,
-            None => None,
-        };
+        // From the app's own record of the repository (its provider account),
+        // never from the clone's git settings.
+        let host = self.git.host_address(&repo).await?;
         let point = self
             .repo_start_points()
             .refresh_start_point(
                 &clone,
                 id,
                 &repo.default_branch,
-                url.as_deref().map(|u| (u, auth.as_ref())),
+                host.as_ref().map(|(u, auth)| (u.as_str(), auth.as_ref())),
             )
             .await?;
         let resource = Resource::Approval {
@@ -386,6 +378,7 @@ impl AppCore {
             self.git.cli().clone(),
             self.workspaces_dir(),
         )
+        .with_hosts(std::sync::Arc::new(self.git.clone()))
     }
 
     /// The signed-in person, allowed to approve high-risk work here.
@@ -538,6 +531,15 @@ impl AppCore {
             }
             _ => false,
         };
+        let start_point_subject = match (&start_point, &root) {
+            (Some(p), Some(r)) => objects_git(r)?
+                .log(&p.commit, 1)
+                .await?
+                .into_iter()
+                .next()
+                .map(|c| c.subject),
+            _ => None,
+        };
         Ok(RepoActionsView {
             repository_id: id,
             actions: actions
@@ -560,6 +562,8 @@ impl AppCore {
             max_actions: MAX_ACTIONS,
             start_point,
             branch_moved,
+            start_point_subject,
+            has_host: repo.account_id.is_some(),
         })
     }
 

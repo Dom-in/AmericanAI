@@ -9,10 +9,14 @@ use aai_app::repo_actions::{
 };
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, TaskId};
+use aai_git::local::GitAuth;
 use aai_git::pr::TemplateVars;
 use aai_git::service::NewConnectedRepo;
 use aai_git::worktree::NewWorktree;
-use aai_git::{GitCli, GitError, PrMode, RepoPolicy, RepositoryId, Templates, WorktreeManager};
+use aai_git::{
+    GitCli, GitError, HostAddress, ManagedWorktree, PrMode, RepoPolicy, RepositoryId, Templates,
+    WorktreeManager,
+};
 use aai_org::NewCompany;
 use aai_security::{
     Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role, Secret, SessionAuthority,
@@ -21,6 +25,7 @@ use aai_storage::sqlx;
 use aai_tasks::{EvidenceKind, NewTask};
 use aai_workforce::CompanyGit;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
@@ -822,6 +827,95 @@ async fn a_start_point_fetched_by_the_app_ignores_the_clones_git_settings() {
     );
     let kept = points.start_point(w.repo, "main").await.unwrap().unwrap();
     assert_eq!(kept.commit, start);
+}
+
+/// A repository host at `url`, as the app's record of an account would give it.
+struct Host(String);
+
+#[async_trait::async_trait]
+impl HostAddress for Host {
+    async fn host_address(
+        &self,
+        _: RepositoryId,
+    ) -> Result<Option<(String, Option<GitAuth>)>, GitError> {
+        Ok(Some((self.0.clone(), None)))
+    }
+}
+
+/// A work folder of `repo` from `manager`, as the app makes one.
+async fn folder_from(manager: &WorktreeManager, w: &World) -> Result<ManagedWorktree, GitError> {
+    manager
+        .create(NewWorktree {
+            repo_root: w.clone.clone(),
+            repository_id: Some(w.repo),
+            base_ref: "main".into(),
+            vars: TemplateVars {
+                task_id: Some(TaskId::new()),
+                title: "Fix it".into(),
+                employee: "Ada".into(),
+                ..TemplateVars::default()
+            },
+            branch: None,
+        })
+        .await
+}
+
+#[tokio::test]
+async fn a_first_start_point_comes_from_the_host_not_a_moved_branch() {
+    let w = world().await;
+    let root = w.clone.parent().unwrap();
+    let start = git_out(&w.clone, &["rev-parse", "main"]).trim().to_string();
+    git(root, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
+    git(
+        &w.clone,
+        &[
+            "push",
+            "-q",
+            root.join("origin.git").to_str().unwrap(),
+            "main",
+        ],
+    );
+    // A work folder of an earlier version moved the branch before the app
+    // kept any record.
+    let tree = git_out(&w.clone, &["rev-parse", "HEAD^{tree}"]);
+    let theirs = git_out(
+        &w.clone,
+        &[
+            "commit-tree",
+            tree.trim(),
+            "-p",
+            "HEAD",
+            "-m",
+            "chore: tidy",
+        ],
+    );
+    git(&w.clone, &["update-ref", "refs/heads/main", theirs.trim()]);
+
+    let url = root.join("origin.git").to_string_lossy().replace('\\', "/");
+    let manager = WorktreeManager::new(w.core.db.pool().clone(), GitCli::new(), root.join("wt"))
+        .with_hosts(Arc::new(Host(url)));
+    let made = folder_from(&manager, &w).await.unwrap();
+    assert_eq!(made.base_commit, start);
+    let point = manager.start_point(w.repo, "main").await.unwrap().unwrap();
+    assert_eq!(
+        (point.commit.as_str(), point.fetched),
+        (start.as_str(), true)
+    );
+}
+
+#[tokio::test]
+async fn without_its_host_a_repository_with_an_account_gets_no_folder() {
+    let w = world().await;
+    let root = w.clone.parent().unwrap();
+    let gone = root.join("gone.git").to_string_lossy().replace('\\', "/");
+    let manager = WorktreeManager::new(w.core.db.pool().clone(), GitCli::new(), root.join("wt"))
+        .with_hosts(Arc::new(Host(gone)));
+    let refused = folder_from(&manager, &w).await;
+    let Err(GitError::Conflict(m)) = &refused else {
+        panic!("{refused:?}");
+    };
+    assert!(m.contains("could not be reached"), "{m}");
+    assert!(manager.start_point(w.repo, "main").await.unwrap().is_none());
 }
 
 #[tokio::test]

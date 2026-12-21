@@ -57,4 +57,4 @@ pub use untrusted::Untrusted;
 pub use watch::{
     IssueDisposition, IssuePickup, IssueSink, IssueWatch, IssueWatcher, WatchConfig, WatcherLoop,
 };
-pub use worktree::{ManagedWorktree, StartPoint, WorktreeManager};
+pub use worktree::{HostAddress, ManagedWorktree, StartPoint, WorktreeManager};
