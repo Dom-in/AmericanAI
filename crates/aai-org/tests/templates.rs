@@ -4,9 +4,7 @@ mod common;
 
 use aai_core::EventKind;
 use aai_core::id::{DepartmentId, EmployeeId};
-use aai_org::templates::{
-    self, AMERICASM_DEV, GAME_STUDIO, RESEARCH_LAB, SOFTWARE_STUDIO, SOLO_FOUNDER,
-};
+use aai_org::templates::{self, GAME_STUDIO, RESEARCH_LAB, SOFTWARE_STUDIO, SOLO_FOUNDER};
 use aai_org::{
     CompanyPolicy, CompanyTemplate, Department, Employee, EmploymentStatus, InstantiatedCompany,
     OrgError, RoleKind, TemplateOptions,
@@ -123,13 +121,9 @@ async fn assert_valid_org(h: &Harness, template: &CompanyTemplate, built: &Insta
 #[tokio::test]
 async fn every_builtin_template_builds_a_valid_organisation() {
     let h = Harness::new().await;
-    for id in [
-        SOFTWARE_STUDIO,
-        GAME_STUDIO,
-        RESEARCH_LAB,
-        SOLO_FOUNDER,
-        AMERICASM_DEV,
-    ] {
+    let ids: Vec<String> = templates::all().into_iter().map(|t| t.id).collect();
+    assert_eq!(ids.len(), 11);
+    for id in &ids {
         let template = templates::find(id).unwrap();
         let built = h
             .org
@@ -140,7 +134,7 @@ async fn every_builtin_template_builds_a_valid_organisation() {
         assert_eq!(built.company.mission, template.mission);
         assert_valid_org(&h, &template, &built).await;
     }
-    assert_eq!(h.org.list_companies().await.unwrap().len(), 5);
+    assert_eq!(h.org.list_companies().await.unwrap().len(), ids.len());
 }
 
 #[tokio::test]

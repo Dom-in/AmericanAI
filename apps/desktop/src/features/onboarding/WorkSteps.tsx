@@ -9,6 +9,7 @@ import { queryKeys } from "@/lib/events";
 import { plural, useT } from "@/lib/i18n";
 import { parseCriteria, pickFirstEmployee, suggestFirstTask, type OnboardingProgress } from "@/lib/onboarding";
 import { useCompanies, useCompanyTemplates, useOrgView } from "@/lib/queries";
+import { TemplateIcon } from "@/features/companies/TemplateIcon";
 import { useRoving } from "@/lib/roving";
 import { rich } from "@/components/RichText";
 import { toast } from "@/lib/toast";
@@ -58,7 +59,10 @@ export function CompanyStep({ progress: p }: { progress: OnboardingProgress }) {
       <div className="onboard-templates" role="radiogroup" aria-label={t("onboarding.company.template")}>
         {templateList.map((tpl, i) => (
           <button key={tpl.id} {...templateItem(i)} type="button" role="radio" aria-checked={tpl.id === chosenId} className={cx("template-option", tpl.id === chosenId && "is-selected")} onClick={() => setTemplateId(tpl.id)}>
-            <strong>{tpl.name}</strong>
+            <span className="template-option-name">
+              <TemplateIcon icon={tpl.icon} />
+              <strong>{tpl.name}</strong>
+            </span>
             <small>
               {plural("onboarding.company.nEmployees", tpl.headcount)} · {plural("onboarding.company.nDepartments", tpl.departments.length)}
             </small>

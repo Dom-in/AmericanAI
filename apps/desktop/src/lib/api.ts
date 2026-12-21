@@ -827,8 +827,12 @@ export interface DepartmentTemplate {
 export interface CompanyTemplate {
   id: string;
   name: string;
+  /** One plain word for the picker's picture (see features/companies/TemplateIcon); empty when unknown. */
+  icon?: string;
   description: string;
   mission: string;
+  /** First tasks the owner could give the new company. */
+  starter_tasks?: string[];
   ceo: RoleTemplate;
   departments: DepartmentTemplate[];
 }
@@ -836,7 +840,9 @@ export interface CompanyTemplate {
 export interface TemplateSummary {
   id: string;
   name: string;
+  icon?: string;
   description: string;
+  starter_tasks?: string[];
   headcount: number;
   departments: string[];
 }

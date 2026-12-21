@@ -79,6 +79,8 @@ export interface ConnectedPool {
 export interface WizardTemplate {
   id: string;
   name: string;
+  /** Icon word from the template (features/companies/TemplateIcon); absent for older adapters. */
+  icon?: string;
   description: string;
   mission: string | null;
   headcount: number;

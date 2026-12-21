@@ -214,6 +214,13 @@
   font-weight: var(--w-medium);
   overflow-wrap: anywhere;
 }
+.cw-option-title .template-icon {
+  margin-right: var(--s2);
+  vertical-align: -3px;
+}
+.cw-option.is-selected .cw-option-title .template-icon {
+  color: var(--accent);
+}
 .cw-option-meta {
   color: var(--text-muted);
   font-size: var(--t-12);

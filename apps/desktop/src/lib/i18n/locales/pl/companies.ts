@@ -56,6 +56,7 @@ export default {
   missionHint: "Do czego służy firma. Pracownicy widzą to jako kontekst.",
   createFailed: "Nie udało się utworzyć firmy",
   leadership: "Kierownictwo",
+  firstTasks: "Pierwsze zadania na start",
   updated: "Zaktualizowano firmę",
   name: "Nazwa",
   budgetLabel: "Budżet miesięczny (USD)",

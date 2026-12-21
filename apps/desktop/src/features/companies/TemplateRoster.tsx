@@ -52,6 +52,16 @@ export function TemplateRoster({ template }: { template: CompanyTemplate }) {
           <RosterDepartment key={d.name} department={d} />
         ))}
       </ul>
+      {(template.starter_tasks ?? []).length > 0 && (
+        <div className="roster-starters">
+          <div className="roster-dept">{tt("companies.firstTasks")}</div>
+          <ul>
+            {(template.starter_tasks ?? []).map((task) => (
+              <li key={task}>{task}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }

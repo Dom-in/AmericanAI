@@ -6,12 +6,18 @@
 //! serialisable so the UI can list them and users can later supply their own.
 
 pub mod americasm_dev;
+mod content_creator;
+mod freelance_dev;
 mod game_studio;
+mod local_business;
 mod names;
+mod online_shop;
 mod research_lab;
+mod research_team;
 mod software_studio;
 mod solo_founder;
 mod spec;
+mod study_helper;
 
 pub(crate) use names::persona_name;
 
@@ -27,6 +33,12 @@ pub const GAME_STUDIO: &str = "game_studio";
 pub const RESEARCH_LAB: &str = "research_lab";
 pub const SOLO_FOUNDER: &str = "solo_founder";
 pub const AMERICASM_DEV: &str = "americasm_dev";
+pub const ONLINE_SHOP: &str = "online_shop";
+pub const CONTENT_CREATOR: &str = "content_creator";
+pub const FREELANCE_DEV: &str = "freelance_dev";
+pub const STUDY_HELPER: &str = "study_helper";
+pub const LOCAL_BUSINESS: &str = "local_business";
+pub const RESEARCH_TEAM: &str = "research_team";
 
 /// One position in a template.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -87,8 +99,15 @@ pub struct CompanyTemplate {
     /// Stable identifier, e.g. `"software_studio"`.
     pub id: String,
     pub name: String,
+    /// One plain word the picker turns into a picture (`"store"`, `"code"`).
+    /// Empty for templates saved before icons existed.
+    #[serde(default)]
+    pub icon: String,
     pub description: String,
     pub mission: String,
+    /// First tasks the owner could give the new company, in plain words.
+    #[serde(default)]
+    pub starter_tasks: Vec<String>,
     pub ceo: RoleTemplate,
     pub departments: Vec<DepartmentTemplate>,
 }
@@ -207,7 +226,9 @@ impl CompanyTemplate {
         TemplateSummary {
             id: self.id.clone(),
             name: self.name.clone(),
+            icon: self.icon.clone(),
             description: self.description.clone(),
+            starter_tasks: self.starter_tasks.clone(),
             headcount: self.headcount(),
             departments: self
                 .all_departments()
@@ -223,7 +244,11 @@ impl CompanyTemplate {
 pub struct TemplateSummary {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub icon: String,
     pub description: String,
+    #[serde(default)]
+    pub starter_tasks: Vec<String>,
     pub headcount: usize,
     pub departments: Vec<String>,
 }
@@ -235,6 +260,12 @@ pub fn all() -> Vec<CompanyTemplate> {
         &game_studio::ORG,
         &research_lab::ORG,
         &solo_founder::ORG,
+        &online_shop::ORG,
+        &content_creator::ORG,
+        &freelance_dev::ORG,
+        &study_helper::ORG,
+        &local_business::ORG,
+        &research_team::ORG,
         &americasm_dev::ORG,
     ]
     .into_iter()
