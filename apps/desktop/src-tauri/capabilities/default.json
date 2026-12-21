@@ -319,6 +319,8 @@
     "allow-ext-agent-open-login",
     "allow-ext-agent-approvals",
     "allow-ext-agent-decide",
+    "allow-ext-agent-refusals",
+    "allow-ext-agent-ask-again",
     "allow-ext-agent-repos",
     "allow-ext-agent-set-repo-trusted",
     "allow-ext-agent-staffing",

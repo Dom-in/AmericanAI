@@ -23,6 +23,8 @@ import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { WorkPlaceCard, useWorkPlace } from "@/features/work-place/WorkPlaceCard";
+import { LaunchQuestions } from "@/features/external-agents/LaunchQuestions";
+import { questionsOf, useLaunchQuestions } from "@/features/external-agents/waitingLaunches";
 import { AnalysisFiles } from "@/features/analysis-files/AnalysisFiles";
 import { GoalReason } from "@/features/goals/GoalReason";
 import { LearnedNote } from "@/features/learned/LearnedNote";
@@ -91,6 +93,8 @@ function TaskBody({ view }: { view: TaskView }) {
   const startable = open || failed;
   const activeRun = view.runs.find((r) => r.executing) ?? null;
   const pendingApprovals = view.approvals.filter((a) => a.status === "pending");
+  // The AI app its employee works through may not start before the owner says so.
+  const launches = questionsOf(task, useLaunchQuestions().data);
   const navigate = useNavigate();
   // What still keeps it from starting: known before Start is pressed, and read again when the
   // owner comes back from putting one thing right, as there may be a second.
@@ -282,6 +286,7 @@ function TaskBody({ view }: { view: TaskView }) {
               </Button>
             ) : (
               startable &&
+              launches.length === 0 &&
               task.assignee &&
               !handOver.away &&
               !left &&
@@ -315,6 +320,7 @@ function TaskBody({ view }: { view: TaskView }) {
 
       <HandOverPanel task={task} last={handOver.last} computers={view.executing ? [] : handOver.computers} />
 
+      <LaunchQuestions questions={launches} />
       <TaskApprovals task={task} pending={pendingApprovals} />
 
       <WorkPlaceCard taskId={task.id} category={task.category} place={place} />

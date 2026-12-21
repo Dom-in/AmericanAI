@@ -29,6 +29,8 @@ export default {
   "wait.modelBecause": "Aguardando um modelo de IA livre. {reason}",
   "wait.approve": "Aguardando você aprovar {what}.",
   "wait.approveAction": "Aguardando você aprovar uma ação.",
+  "wait.approveApp": "Aguardando você permitir o início do aplicativo de IA com que este funcionário trabalha.",
+  "start.goesRound": "O trabalho foi reiniciado várias vezes e sempre voltou sem fazer nada. Agora está em espera. Inicie você mesmo para tentar mais uma vez.",
   "wait.answer": "Aguardando sua resposta.",
   "wait.paused": "Pausado.",
   "wait.verify": "O trabalho está pronto e espera uma verificação pelos critérios de aceitação.",

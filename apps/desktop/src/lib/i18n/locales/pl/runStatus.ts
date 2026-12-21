@@ -5,6 +5,7 @@ export default {
   "line.in_review": "Gotowe. Wynik czeka na Twoje sprawdzenie.",
   "line.approval": "Czeka na Twoją decyzję.",
   "line.decided": "Zatrzymano. Decyzja zapadła, ale praca jeszcze nie ruszyła dalej.",
+  "line.ask_again": "Zatrzymano. Ustawienia aplikacji AI się zmieniły, więc musi zapytać cię jeszcze raz. Wznów pracę, aby zobaczyć pytanie.",
   "line.model_limit": "Czeka: limit użycia AI został osiągnięty.",
   "line.no_model": "Czeka: żadna podłączona AI nie może teraz przyjąć tej pracy.",
   "line.model_sign_in": "Zatrzymano: AI odrzuciła logowanie lub klucz.",

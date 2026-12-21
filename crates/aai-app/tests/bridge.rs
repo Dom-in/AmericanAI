@@ -111,6 +111,12 @@ impl Pc {
         };
         let account = pc.core.gateway.add_account(account).await.unwrap();
         pc.core.discover_and_catalog(account.id).await.unwrap();
+        // Its server does not say whether it can use tools; the owner had it checked.
+        let checked = pc
+            .core
+            .catalog
+            .record_tool_check(account.id, "tiny-chat", true, "called it");
+        checked.await.unwrap();
         (pc, model)
     }
 

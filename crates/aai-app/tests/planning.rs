@@ -498,7 +498,11 @@ async fn the_emergency_stop_ends_the_request_of_a_plan_being_drafted() {
     })
     .await
     .expect("the stop must end the request");
-    let session = drafted.unwrap();
+    let said = drafted.unwrap_err().to_string();
+    assert!(said.contains("everything was stopped"), "{said}");
+    let mut kept = w.core.planning_sessions(w.company).await.unwrap();
+    assert_eq!(kept.len(), 1);
+    let session = kept.remove(0);
     assert_eq!(session.status, SessionStatus::Failed);
     let reason = session.failure_reason.clone().unwrap_or_default();
     assert!(reason.contains("everything was stopped"), "{reason}");

@@ -17,6 +17,7 @@ export const RUN_REASONS = [
   "in_review",
   "approval",
   "decided",
+  "ask_again",
   "model_limit",
   "no_model",
   "model_sign_in",

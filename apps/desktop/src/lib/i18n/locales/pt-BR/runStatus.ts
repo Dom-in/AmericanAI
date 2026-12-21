@@ -5,6 +5,7 @@ export default {
   "line.in_review": "Pronto. O resultado aguarda sua verificação.",
   "line.approval": "Aguardando sua decisão.",
   "line.decided": "Parado. A decisão foi tomada, mas o trabalho ainda não voltou a andar.",
+  "line.ask_again": "Parado. As configurações do aplicativo de IA mudaram, então ele precisa perguntar de novo. Continue o trabalho para ver a pergunta.",
   "line.model_limit": "Aguardando: o limite de uso da IA foi atingido.",
   "line.no_model": "Aguardando: nenhuma IA conectada pode assumir este trabalho agora.",
   "line.model_sign_in": "Parado: a IA recusou o login ou a chave.",

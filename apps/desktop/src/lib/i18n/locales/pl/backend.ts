@@ -29,6 +29,8 @@ export default {
   "wait.modelBecause": "Czeka na wolny model AI. {reason}",
   "wait.approve": "Czeka, aż zatwierdzisz {what}.",
   "wait.approveAction": "Czeka, aż zatwierdzisz działanie.",
+  "wait.approveApp": "Czeka, aż pozwolisz uruchomić aplikację AI, przez którą pracuje ten pracownik.",
+  "start.goesRound": "Praca była kilka razy uruchamiana od nowa i za każdym razem wracała, nic nie zrobiwszy. Teraz jest wstrzymana. Uruchom ją samodzielnie, aby spróbować jeszcze raz.",
   "wait.answer": "Czeka na Twoją odpowiedź.",
   "wait.paused": "Wstrzymane.",
   "wait.verify": "Praca jest skończona i czeka na sprawdzenie według kryteriów akceptacji.",

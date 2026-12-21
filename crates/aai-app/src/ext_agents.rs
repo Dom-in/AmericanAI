@@ -11,6 +11,7 @@
 mod accounts;
 mod files;
 mod gate;
+mod launch;
 mod own_folder;
 mod permission;
 mod place;
@@ -149,6 +150,20 @@ fn require_owner_for(actor: &Actor, spec: &ExternalAgentSpec) -> CoreResult<()> 
         require_owner(actor)?;
     }
     Ok(())
+}
+
+/// The right that allowing a launch of this program needs. Refused at once
+/// for anyone but the owner when it runs on the owner's own sign-in.
+fn right_to_allow(actor: &Actor, saved: Option<&StoredSpec>) -> CoreResult<Action> {
+    let Some(saved) = saved else {
+        return Ok(Action::ApproveCritical);
+    };
+    require_owner_for(actor, &saved.spec)?;
+    let known = aai_extagent::argcheck::is_known_vendor(&saved.spec.executable);
+    Ok(match known {
+        true => Action::ApproveMedium,
+        false => Action::ApproveCritical,
+    })
 }
 
 /// Whether a run of `spec` may end up on the owner's own sign-in. Always on
@@ -492,17 +507,8 @@ impl AppCore {
         require_human(actor, "decide an external agent launch")?;
         let request = self.ext_agents.store.get_approval(id).await?;
         let saved = self.ext_agents.store.get_spec(&request.spec_id).await?;
-        if approve && let Some(s) = &saved {
-            require_owner_for(actor, &s.spec)?;
-        }
-        let known = match &saved {
-            Some(s) => aai_extagent::argcheck::is_known_vendor(&s.spec.executable),
-            None => false,
-        };
-        let action = if approve && known {
-            Action::ApproveMedium
-        } else if approve {
-            Action::ApproveCritical
+        let action = if approve {
+            right_to_allow(actor, saved.as_ref())?
         } else {
             Action::ApprovalReject
         };
@@ -518,7 +524,9 @@ impl AppCore {
                         "employee_id": request.employee_id.to_string() }),
             )
             .await?;
-        Ok(self.ext_agents.store.decide(id, approve).await?)
+        let decided = self.ext_agents.store.decide(id, approve).await?;
+        self.go_on_after_launch_answer(&decided).await;
+        Ok(decided)
     }
 
     /// Run an external agent for an employee (for the workforce). The run is

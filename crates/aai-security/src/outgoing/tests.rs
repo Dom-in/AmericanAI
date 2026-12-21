@@ -146,6 +146,12 @@ fn named_values_count_only_when_they_look_like_secrets() {
         kinds("app.secret = \"b98df27ff69f74657b52d1cd6dd75e628899aaa3\""),
         ["named_value"]
     );
+    assert_eq!(
+        kinds("Credentials::DEFAULT = \"kT9vQ2mZx7Lp4W\""),
+        ["named_value"]
+    );
+    // A value may start with a colon; only `Type::Name` is a path.
+    assert_eq!(kinds("password: :kT9vQ2mZx7Lp4W"), ["named_value"]);
     // The type before it does not hide the value.
     let typed = "const API_KEY: X509PrivateKeyV12Text = \"kT9vQ2mZx7Lp4W\";";
     let found = find_outgoing_secrets(typed, &KnownSecrets::default());

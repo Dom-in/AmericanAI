@@ -14,6 +14,7 @@ use aai_org::{Employee, EmploymentStatus};
 use aai_runtime::{AgentStatus, Run};
 use aai_tasks::Task;
 use aai_tools::{ApprovalId, ApprovalRequest, ApprovalStatus};
+use aai_workforce::LaunchWait;
 use serde::Serialize;
 
 /// Why the employee of a task cannot work on it. The strings are stable:
@@ -134,7 +135,7 @@ impl AppCore {
             return Ok(());
         };
         if run.status == AgentStatus::WaitingForApproval
-            && !self.dispatcher.approval_decided(&run).await?
+            && self.dispatcher.launch_wait(&run).await? == LaunchWait::Unanswered
             && !self
                 .withdraw_approval_left_behind(&run, &before, left)
                 .await?

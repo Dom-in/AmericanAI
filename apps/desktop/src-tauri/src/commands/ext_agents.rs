@@ -81,6 +81,23 @@ pub async fn ext_agent_approvals(state: State<'_, AppState>) -> ApiResult<Vec<Ex
         .await?)
 }
 
+/// First uses the owner said no to that still hold.
+#[tauri::command]
+pub async fn ext_agent_refusals(state: State<'_, AppState>) -> ApiResult<Vec<ExtApproval>> {
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .ext_agent_refusals()
+        .await?)
+}
+
+/// Ask the question of a refused first use again. Allows nothing by itself.
+#[tauri::command]
+pub async fn ext_agent_ask_again(state: State<'_, AppState>, id: String) -> ApiResult<ExtApproval> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.ext_agent_ask_again(&actor, &id).await?)
+}
+
 #[tauri::command]
 pub async fn ext_agent_decide(
     state: State<'_, AppState>,

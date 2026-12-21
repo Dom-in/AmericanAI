@@ -92,6 +92,8 @@ export interface ExtApproval {
   company_id: string;
   spec_id: string;
   scope: "spec" | "launch";
+  /** The task of a single launch; empty for a first use. */
+  launch_ref: string;
   employee_id: string;
   state: "pending" | "approved" | "rejected";
   reason: string;
@@ -117,6 +119,10 @@ export const extAgentsApi = {
   remove: (id: string) => call<boolean>("ext_agent_remove", { id }),
   openLogin: (id: string) => call<LoginWindow>("ext_agent_open_login", { id }),
   approvals: () => call<ExtApproval[]>("ext_agent_approvals"),
+  /** First uses the owner said no to that still hold. */
+  refusals: () => call<ExtApproval[]>("ext_agent_refusals"),
+  /** Asks the refused question again; allows nothing by itself. */
+  askAgain: (id: string) => call<ExtApproval>("ext_agent_ask_again", { id }),
   decide: (id: string, approve: boolean) => call<ExtApproval>("ext_agent_decide", { id, approve }),
   repos: (companyId: string) => call<ExtAgentRepo[]>("ext_agent_repos", { companyId }),
   setRepoTrusted: (companyId: string, repositoryId: string, trusted: boolean) =>
