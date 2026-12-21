@@ -32,7 +32,7 @@ describe("ChatGptCard", () => {
 
   it("shows the plan in use, with employees off by default", () => {
     const out = inState("ready");
-    for (const text of ["one@example.com", "Using ChatGPT plan", "Manage usage", "Let employees use it when you are away"]) expect(out).toContain(text);
+    for (const text of ["one@example.com", "Using ChatGPT plan", "Manage usage", "Let your employees use it"]) expect(out).toContain(text);
     expect(out).toContain('aria-checked="false"');
     expect(out).not.toContain("Continue with ChatGPT");
   });
