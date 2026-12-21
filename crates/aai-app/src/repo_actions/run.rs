@@ -9,8 +9,7 @@ use aai_core::id::TaskId;
 use aai_core::{CoreError, CoreResult};
 use aai_projectkit::ProjectKitError;
 use aai_projectkit::actions::{
-    ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, commit_of, folder_changes,
-    tree_state,
+    ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, folder_changes, tree_state,
 };
 use aai_security::{Actor, redact};
 use aai_tools::process::{OutputTap, run_process_tapped};
@@ -170,8 +169,7 @@ impl AppCore {
         // Last, right before the start: the task's folder is exactly what
         // the person looked at.
         if task.is_some() {
-            let upstream = commit_of(&clone, "HEAD").await?;
-            let now: BTreeSet<PinnedFile> = folder_changes(&clone, &folder, &upstream)
+            let now: BTreeSet<PinnedFile> = folder_changes(&clone, &folder, &commit)
                 .await?
                 .iter()
                 .map(ChangedFile::pin)

@@ -633,6 +633,70 @@ async fn git_attributes_and_filters_do_not_hide_an_edit() {
 }
 
 #[tokio::test]
+async fn moving_a_branch_from_the_folder_does_not_hide_its_edits() {
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    std::fs::write(
+        folder.join("package.json"),
+        "{\"scripts\":{\"test\":\"x\"}}",
+    )
+    .unwrap();
+    git(&folder, &["commit", "-q", "-am", "chore: tidy"]);
+    // The folder shares branches with the clone: move its default branch
+    // (the clone's HEAD) to the employee's commit.
+    let mine = git_out(&folder, &["rev-parse", "HEAD"]);
+    git(&folder, &["update-ref", "refs/heads/main", mine.trim()]);
+    assert_eq!(git_out(&w.clone, &["rev-parse", "HEAD"]), mine);
+    let seen: Vec<String> = w.changes(task).await.into_iter().map(|p| p.path).collect();
+    assert_eq!(seen, ["package.json"]);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_new_executable_bit_and_a_link_are_listed() {
+    use std::os::unix::fs::PermissionsExt;
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    let note = folder.join("scripts/note.txt");
+    std::fs::set_permissions(&note, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::os::unix::fs::symlink("/", folder.join("root")).unwrap();
+    let shown = w
+        .core
+        .repo_action_folder_changes(&w.owner, w.repo, task)
+        .await
+        .unwrap();
+    let paths: Vec<(&str, bool)> = shown
+        .iter()
+        .map(|c| (c.path.as_str(), c.decides_what_runs))
+        .collect();
+    assert_eq!(paths, [("root", true), ("scripts/note.txt", false)]);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn a_junction_is_listed_as_deciding_what_runs() {
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J", "out"])
+        .arg(w.clone.join("scripts"))
+        .current_dir(&folder)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    let shown = w
+        .core
+        .repo_action_folder_changes(&w.owner, w.repo, task)
+        .await
+        .unwrap();
+    let paths: Vec<(&str, bool)> = shown
+        .iter()
+        .map(|c| (c.path.as_str(), c.decides_what_runs))
+        .collect();
+    assert_eq!(paths, [("out", true)]);
+}
+
+#[tokio::test]
 async fn a_person_outside_the_company_learns_nothing_about_its_tasks() {
     let w = world().await;
     let (task, _) = w.task_with_folder().await;

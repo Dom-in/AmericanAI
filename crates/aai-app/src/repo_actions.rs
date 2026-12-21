@@ -267,8 +267,17 @@ impl AppCore {
             .ok_or_else(|| {
                 CoreError::Invalid("this task has no work folder for this repository yet".into())
             })?;
-        let tip = commit_of(&clone, &format!("refs/heads/{}", w.branch)).await?;
-        Ok((w.path, Some(task.company), tip))
+        // The commit the app recorded when it made the folder, never a ref:
+        // the folder shares branches with the clone and can move any of
+        // them. A full object id names one commit for good.
+        let base = &w.base_commit;
+        if !(base.len() == 40 || base.len() == 64) || !base.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(CoreError::Invalid(
+                "the task's work folder has no recorded start commit".into(),
+            ));
+        }
+        let base = commit_of(&clone, base).await?;
+        Ok((w.path, Some(task.company), base))
     }
 
     /// Everything that differs in a task's work folder from where the task
@@ -285,10 +294,8 @@ impl AppCore {
         // Allowed first: a refusal must not tell whether the task exists.
         self.repo_action_require_view(actor, self.repo_company(&repo).await?)
             .await?;
-        let (folder, _, _) = self.repo_action_folder(actor, &repo, Some(task)).await?;
-        let clone = clone_of(&repo)?;
-        let upstream = commit_of(&clone, "HEAD").await?;
-        Ok(folder_changes(&clone, &folder, &upstream).await?)
+        let (folder, _, base) = self.repo_action_folder(actor, &repo, Some(task)).await?;
+        Ok(folder_changes(&clone_of(&repo)?, &folder, &base).await?)
     }
 
     /// The signed-in person, allowed to approve high-risk work here.

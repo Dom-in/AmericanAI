@@ -292,11 +292,14 @@ fn compare(root: &Path, clone: &Path, tree: Vec<TreeEntry>) -> std::io::Result<V
                 }
             }
             let suffix = if meta.is_dir() { "/" } else { "" };
-            out.push(changed(
+            let mut c = changed(
                 format!("{rel}{suffix}"),
                 content_hash(&path)?,
                 entry.is_some(),
-            ));
+            );
+            // A link (or a Windows junction) can lead anywhere.
+            c.decides_what_runs |= meta.file_type().is_symlink();
+            out.push(c);
         }
     }
     for path in tracked.keys() {
@@ -367,6 +370,13 @@ fn same_as_stored(
         // A submodule, a large file, or a different kind of entry now.
         _ => return Ok(false),
     };
+    // The executable bit, where there is one, is part of what is stored.
+    if meta.is_file()
+        && let Some(exec) = is_executable(meta)
+        && exec != (stored.mode == "100755")
+    {
+        return Ok(false);
+    }
     if blob_id(&bytes, &stored.id) == stored.id {
         return Ok(true);
     }
@@ -401,6 +411,21 @@ fn blob_id(bytes: &[u8], like: &str) -> String {
         h.update(header.as_bytes());
         h.update(bytes);
         hex(&h.finalize())
+    }
+}
+
+/// Whether a file may be run as a program; `None` where the file system
+/// has no such bit (Windows).
+fn is_executable(meta: &std::fs::Metadata) -> Option<bool> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        Some(meta.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = meta;
+        None
     }
 }
 
@@ -445,6 +470,9 @@ fn entry_hash(path: &Path, meta: &std::fs::Metadata, h: &mut Sha256) -> std::io:
         h.update(modified_nanos(meta)?.to_le_bytes());
     } else {
         h.update(b"file\0");
+        if is_executable(meta) == Some(true) {
+            h.update(b"exec\0");
+        }
         h.update(Sha256::digest(std::fs::read(path)?));
     }
     Ok(())
