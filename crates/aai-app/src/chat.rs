@@ -19,7 +19,7 @@ use aai_gateway::{
     ProviderError, Role, StreamEvent,
 };
 use aai_router::{ModelPreferences, RouterError, RoutingRequest};
-use aai_security::Actor;
+use aai_security::{Action, Actor, Resource};
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -241,20 +241,33 @@ fn text_parts(text: &str) -> Vec<ContentPart> {
 }
 
 impl AppCore {
-    /// Run one chat turn to its end, emitting progress through `sink`.
+    /// Run one chat turn to its end, emitting progress through `sink`, as the
+    /// application itself. Only the tests use it; people go through
+    /// [`Self::run_turn_as`].
     ///
     /// Returns the assistant message that was persisted, whatever the outcome:
     /// a completed reply, a classified provider failure (`error` set) or a
     /// stopped partial reply (`reply.cancelled`). `Err` is reserved for turns
     /// that could not start or could not be recorded.
-    pub async fn run_turn<F>(&self, req: TurnRequest, sink: F) -> CoreResult<ConversationMessage>
+    #[cfg(test)]
+    pub(crate) async fn run_turn<F>(
+        &self,
+        req: TurnRequest,
+        sink: F,
+    ) -> CoreResult<ConversationMessage>
     where
         F: FnMut(TurnEvent) + Send,
     {
         self.run_turn_as(&Actor::System, req, sink).await
     }
 
-    /// [`Self::run_turn`] for a signed-in person, who may also send files.
+    /// Run one chat turn for `actor`, who may also send files.
+    ///
+    /// Model chats are the owner's own and spend the owner's accounts, so a
+    /// person needs both `owner_data.view` and `settings.change` (owner and
+    /// admin); a refusal is audited before anything about the conversation
+    /// is looked up. Only the application itself (`Actor::System`, never
+    /// reachable from the webview) runs a turn without that check.
     pub async fn run_turn_as<F>(
         &self,
         actor: &Actor,
@@ -264,6 +277,11 @@ impl AppCore {
     where
         F: FnMut(TurnEvent) + Send,
     {
+        if !matches!(actor, Actor::System) {
+            for action in [Action::OwnerDataView, Action::SettingsChange] {
+                self.security.require(actor, action, &Resource::App).await?;
+            }
+        }
         self.ensure_running()?;
         let store = self.conversations();
         let conv_id = req.conversation_id;

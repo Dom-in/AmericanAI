@@ -122,7 +122,9 @@ pub async fn restore_discard_previous(state: State<'_, AppState>) -> ApiResult<(
 /// database opens. Refused when nothing is staged.
 #[tauri::command]
 pub async fn restore_restart(app: tauri::AppHandle, state: State<'_, AppState>) -> ApiResult<()> {
-    if !state.signed_in().await?.restore_pending()? {
+    // The same authority as staging the restore.
+    let core = state.app_action(Action::BackupRestore).await?;
+    if !core.restore_pending()? {
         return Err(ApiError::from(CoreError::Invalid(
             "no restore is staged; there is nothing to apply".into(),
         )));

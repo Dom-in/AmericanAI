@@ -368,3 +368,61 @@ async fn only_the_owner_and_admins_read_the_owners_own_data() {
         w.core.reading(actor, Readable::OwnerData).await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn only_the_owner_and_admins_send_into_the_owners_model_chats() {
+    let w = world().await;
+    let chat = w
+        .core
+        .conversations()
+        .create(aai_app::NewConversation::default())
+        .await
+        .unwrap();
+    let turn = || aai_app::TurnRequest {
+        request_id: uuid::Uuid::now_v7().to_string(),
+        conversation_id: chat.id,
+        text: Some("spend the owner's accounts".into()),
+        account_id: aai_core::id::AccountId::new(),
+        model_id: "m".into(),
+        attachments: Vec::new(),
+        older_files_ok: true,
+    };
+    let new = NewUser {
+        display_name: "Wide".into(),
+        role: Role::Viewer,
+        scope: CompanyScope::All,
+        credential: NewCredential::password(password("Wide")),
+    };
+    let user = w.core.security.create_user(&w.owner, new).await.unwrap();
+    let wide = w
+        .authority
+        .login(user.id, &Secret::new(password("Wide")))
+        .await
+        .unwrap()
+        .0
+        .actor();
+    let mut people = w.bank_people().await;
+    people.push(wide);
+    for person in &people {
+        let before = w.denied().await;
+        let err = w
+            .core
+            .run_turn_as(person, turn(), |_| {})
+            .await
+            .map(drop)
+            .unwrap_err();
+        assert!(matches!(err, CoreError::PermissionDenied(_)), "{err}");
+        assert_eq!(w.denied().await, before + 1, "the refusal is audited");
+    }
+    // Nothing reached the conversation.
+    let thread = w.core.conversation_thread(chat.id).await.unwrap();
+    assert!(thread.messages.is_empty());
+
+    // The owner gets past the check; this turn then stops at the unknown
+    // account, not at permissions.
+    let owner = w.core.run_turn_as(&w.owner, turn(), |_| {}).await;
+    assert!(
+        !matches!(owner, Err(CoreError::PermissionDenied(_))),
+        "{owner:?}"
+    );
+}

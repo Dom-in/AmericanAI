@@ -197,6 +197,25 @@ impl AppCore {
             .await?)
     }
 
+    /// [`AppCore::prereqs_install_status`] when `actor` may view the company
+    /// the request was made for. A refusal is audited and names neither.
+    pub async fn prereqs_install_status_for(
+        &self,
+        actor: &Actor,
+        request: &str,
+    ) -> CoreResult<InstallStatus> {
+        let id = request_id(request)?;
+        let rec = self.project_setup.install.record(id).await?;
+        self.security
+            .require(
+                actor,
+                Action::CompanyView,
+                &Resource::Company(rec.company_id),
+            )
+            .await?;
+        Ok(rec.status())
+    }
+
     /// The owner withdrew a request; it shows as failed, "cancelled by ...".
     pub async fn prereqs_cancel_install(
         &self,

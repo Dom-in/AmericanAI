@@ -34,10 +34,10 @@ pub async fn prereqs_install_status(
     state: State<'_, AppState>,
     request_id: String,
 ) -> ApiResult<InstallStatus> {
+    let actor = state.owner.current().await?.actor();
     Ok(state
-        .signed_in()
-        .await?
-        .prereqs_install_status(&request_id)
+        .core
+        .prereqs_install_status_for(&actor, &request_id)
         .await?)
 }
 
