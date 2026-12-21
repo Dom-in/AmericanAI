@@ -43,7 +43,6 @@ export default {
   devBuild: "(збірка для розробки)",
   runtime: "Технічні відомості",
   inThisBuild: "У цій збірці",
-  planned: "Заплановано",
   copyPath: "Копіювати шлях",
   pathCopied: "Шлях скопійовано",
   lockFailed: "Не вдалося заблокувати застосунок",

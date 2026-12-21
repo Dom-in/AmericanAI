@@ -43,7 +43,6 @@ export default {
   devBuild: "(utvecklingsversion)",
   runtime: "Tekniska detaljer",
   inThisBuild: "I den här versionen",
-  planned: "Planerat",
   copyPath: "Kopiera sökväg",
   pathCopied: "Sökvägen har kopierats",
   lockFailed: "Appen kunde inte låsas",

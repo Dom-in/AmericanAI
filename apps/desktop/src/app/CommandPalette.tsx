@@ -11,7 +11,7 @@ import { howToCommands, withHowTos } from "@/features/quick-search/howto";
 import { useQuickSearch } from "@/features/quick-search/useQuickSearch";
 import { useSearchCommands } from "@/features/search/useSearchCommands";
 import { useAppActions } from "./actions";
-import { NAV_AREAS, ROADMAP, hubById } from "./nav";
+import { NAV_AREAS, hubById } from "./nav";
 import { loadUsage, recentIds, recordUse, saveUsage, usageBoost, type Usage } from "./paletteUsage";
 import { useT } from "@/lib/i18n";
 
@@ -61,7 +61,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
       id: `go-${a.id}`,
       section: t("app.sectionGoTo"),
       title: a.label,
-      hint: a.status === "planned" ? t("app.plannedPhase", { phase: a.phase, name: ROADMAP[a.phase]?.name ?? "" }) : a.hub === "home" || a.hub === "system" ? undefined : hubById(a.hub).label,
+      hint: a.hub === "home" || a.hub === "system" ? undefined : hubById(a.hub).label,
       keywords: a.keywords,
       run: () => navigate(a.path),
     }));

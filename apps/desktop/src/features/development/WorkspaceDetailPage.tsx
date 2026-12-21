@@ -7,7 +7,6 @@ import { BackendReason } from "@/components/BackendReason";
 import { LoadProblem, failText } from "@/components/LoadProblem";
 import { Badge, Button, Page, Section, Skeleton, Status } from "@/components/ui";
 import { Avatar, CompanyGate } from "@/components/work";
-import { areaForPath } from "@/app/nav";
 import { ActionsPanel } from "@/features/repo-actions/ActionsPanel";
 import { api } from "@/lib/api";
 import { devWorkspacesApi, type DevWorkspace, type WorkspacePullRequest } from "@/lib/api-dev-workspaces";
@@ -153,7 +152,7 @@ function Summary({ workspace: w, onChanged }: { workspace: DevWorkspace; onChang
             <Link to="/reviews">{t("development.approvals")}</Link>
           )}
           <PullRequestLink pr={w.pull_request} />
-          {areaForPath("/testing")?.status === "live" && <Link to="/testing">{t("development.tests")}</Link>}
+          <Link to="/testing">{t("development.tests")}</Link>
         </nav>
         <p className="muted mono selectable dev-path">{w.folder}</p>
       </div>

@@ -1,6 +1,5 @@
 /**
- * Routes for areas that are live. Planned areas get their route from the
- * navigation registry (`nav.ts`) and render `PlannedPage`.
+ * The route of every area in the navigation registry (`nav.ts`).
  *
  * Only the chat, which the app opens in, is in the startup bundle. Every other page is
  * its own chunk, loaded the first time it is opened (from disk, so it is quick).
