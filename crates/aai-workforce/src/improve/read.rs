@@ -103,7 +103,7 @@ impl ImproveStore {
             _ => -1,
         };
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "SELECT l.*, e.name AS employee_name, t.title AS task_title, \
+            "SELECT l.*, e.name AS employee_name, t.title AS task_title, se.name AS shared_from_name, \
                     COALESCE(m.title, l.kept_title, '') AS title, COALESCE(m.content, l.kept_text, '') AS body, \
                     MAX((SELECT COUNT(*) FROM memory_lesson_occurrences o WHERE o.memory_id = l.memory_id), \
                         (SELECT COUNT(*) FROM work_failures f WHERE f.learned_id = l.id), 1) AS times, \
@@ -111,6 +111,7 @@ impl ImproveStore {
                       WHERE u.learned_id = l.id AND u.task_id IS NOT l.task_id) AS given_to \
              FROM learned_items l JOIN employees e ON e.id = l.employee_id \
              LEFT JOIN tasks t ON t.id = l.task_id LEFT JOIN memories m ON m.id = l.memory_id \
+             LEFT JOIN learned_items s ON s.id = l.shared_from LEFT JOIN employees se ON se.id = s.employee_id \
              WHERE {which} ORDER BY l.created_at DESC, l.id DESC LIMIT {limit}"
         )))
         .bind(&bind)
@@ -152,6 +153,8 @@ impl ImproveStore {
                     times: count(r, "times")?,
                     given_to: count(r, "given_to")?,
                     measure: None,
+                    shared_from: maybe(r, "shared_from_name")?,
+                    share_with: Vec::new(),
                     can_undo: undoable(&history).map(|e| e.action),
                     history,
                     work_kind: text(r, "work_kind")?,

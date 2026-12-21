@@ -10,9 +10,10 @@ use crate::work::{ActiveWork, RecoveryReport, WorkError};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::Message;
+use aai_memory::knowledge::{Sources, Work};
 use aai_org::{Company, CompanyStats, Department, Employee, EmployeeSummary, OrgChart};
 use aai_runtime::{AgentStatus, HandoverReport, ModelRef, ProgressNotes, Run, ToolExecution};
-use aai_security::Actor;
+use aai_security::{Action, Actor};
 use aai_tasks::{
     CompanyTaskStats, EmployeeWorkload, Priority, StatusReason, Task, TaskDetail, TaskFilter,
     TaskStatus, TimelineEntry,
@@ -213,6 +214,8 @@ pub struct RunDetail {
     pub trace: crate::run_trace::RunTrace,
     /// Steps whose answer stopped at its output limit.
     pub cut_offs: Vec<aai_runtime::CutOff>,
+    /// Knowledge Base documents the app gave the employee for this work.
+    pub sources: Sources,
 }
 
 const WORKING: &[AgentStatus] = &[
@@ -805,9 +808,26 @@ impl AppCore {
     }
 
     pub async fn run_detail(&self, actor: &Actor, id: RunId) -> CoreResult<RunDetail> {
-        self.require_run_view(actor, id).await?;
         let store = self.engine.store();
         let run = store.get(id).await?;
+        let company = self
+            .require_run(actor, Action::RunView, run.id, run.employee_id)
+            .await?;
+        let mut transcript = store.messages(id).await?;
+        let mut executions = store.executions(id).await?;
+        let mut sources = Sources::default();
+        if let Some(c) = company {
+            let work = Work::Run(id);
+            sources = self
+                .knowledge_sources(actor, c, std::slice::from_ref(&work))
+                .await?
+                .remove(&work)
+                .unwrap_or_default();
+        }
+        if let Some(concealed) = self.concealed_for(actor, id, company).await? {
+            concealed.conceal(&mut transcript);
+            concealed.conceal_executions(&mut executions);
+        }
         let mut titles = HashMap::new();
         if let Some(task) = run.task_id
             && let Ok(t) = self.tasks.get_task(task).await
@@ -820,8 +840,9 @@ impl AppCore {
             notes: run.state.notes.clone(),
             result: run.state.result.clone(),
             cut_offs: run.state.cut_offs.clone(),
-            transcript: store.messages(id).await?,
-            executions: store.executions(id).await?,
+            transcript,
+            executions,
+            sources,
             handovers: store.handovers(id).await?,
             tool_calls: self.tools.audit().for_run(id).await?,
             project_notes: aai_workforce::ProjectNotesStore::new(self.db.pool().clone())

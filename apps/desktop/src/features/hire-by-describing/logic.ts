@@ -4,6 +4,7 @@ import type { HireOrg, MinTier, ModelRef } from "@/features/hire-from-profile/ty
 import type { OrgView } from "@/lib/api";
 import type { AiPart, DraftedJob } from "@/lib/api-jobs";
 import { t } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 
 /** `aai_jobs::describe::MAX_DESCRIPTION`. */
 export const MAX_DESCRIPTION = 2000;
@@ -57,7 +58,7 @@ export function hireOrg(companyId: string, org: OrgView): HireOrg {
   return {
     company_id: companyId,
     company_name: org.chart.company_name,
-    departments: org.departments.map((d) => ({ id: d.id, name: d.name })),
+    departments: org.departments.map((d) => ({ id: d.id, name: templateText(d.name) })),
     managers: org.employees
       .map((r) => r.employee)
       .filter((e) => e.role_kind !== "specialist" && e.status !== "retired")

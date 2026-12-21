@@ -7,6 +7,7 @@ import { LESSON_MAX_CHARS, type LearnedEvent, type LearnedItem } from "@/lib/api
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { lessonText, numbersText, reasonText, verdictText } from "@/lib/learned";
+import { ShareDialog } from "./ShareDialog";
 import { useDecide } from "./useLearned";
 
 function tone(item: LearnedItem): Tone {
@@ -18,6 +19,7 @@ function tone(item: LearnedItem): Tone {
 export function LearnedCard({ item }: { item: LearnedItem }) {
   const decide = useDecide(item);
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const advice = item.kind === "advice";
   const inUse = item.state === "trying" || item.state === "kept";
   const numbers = numbersText(item.measure);
@@ -27,6 +29,7 @@ export function LearnedCard({ item }: { item: LearnedItem }) {
       <p className="learned-meta">
         <Link to={`/employees/${item.employee_id}`}>{item.employee_name}</Link>
         {` · ${reasonText(item.rule, item.tool)}`}
+        {item.shared_from && ` · ${t("learned.sharedFrom", { name: item.shared_from })}`}
         {item.times > 1 && ` · ${t("learned.times", { count: item.times })}`}
         {item.task_id && item.task_title && (
           <>
@@ -52,6 +55,11 @@ export function LearnedCard({ item }: { item: LearnedItem }) {
             {t("learned.change")}
           </Button>
         )}
+        {item.share_with.length > 0 && (
+          <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => setSharing(true)}>
+            {t("learned.share")}
+          </Button>
+        )}
         {inUse && (
           <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate({ decision: "forget" })}>
             {advice ? t("learned.notNeeded") : t("learned.forget")}
@@ -73,6 +81,7 @@ export function LearnedCard({ item }: { item: LearnedItem }) {
         </Disclosure>
       )}
       {editing && <ChangeDialog item={item} onClose={() => setEditing(false)} />}
+      {sharing && <ShareDialog item={item} onClose={() => setSharing(false)} />}
     </li>
   );
 }

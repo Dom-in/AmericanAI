@@ -93,12 +93,12 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
               </>
             )}
             {mode === "changes" && (
-              <Button variant="primary" busy={busy} disabled={!note.trim()} onClick={() => onRequestChanges(note.trim())}>
+              <Button variant="primary" busy={busy} why={!note.trim() && t("whyOff.write")} onClick={() => onRequestChanges(note.trim())}>
                 {t("planFirst.sendChanges")}
               </Button>
             )}
             {mode === "edit" && (
-              <Button variant="primary" icon={Check} busy={busy} disabled={!draft.trim()} onClick={() => onApprove(draft.trim())}>
+              <Button variant="primary" icon={Check} busy={busy} why={!draft.trim() && t("whyOff.write")} onClick={() => onApprove(draft.trim())}>
                 {t("planFirst.approveEdited")}
               </Button>
             )}

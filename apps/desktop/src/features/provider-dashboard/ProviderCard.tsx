@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ExternalL
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Disclosure } from "@/components/Disclosure";
 import { Badge, Button, IconButton, Status, cx } from "@/components/ui";
+import { plansNotFor } from "@/lib/providerNotes";
 import { announce } from "@/lib/announce";
 import { usageLines } from "@/lib/ext-usage";
 import { Link } from "react-router";
@@ -103,7 +104,7 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
         <div className="pd-warning" role="note">
           <AlertTriangle size={14} aria-hidden />
           <p>
-            <strong>{t("providerDashboard.doNotUse")}</strong> {provider.plans_not_to_use}
+            <strong>{t("providerDashboard.doNotUse")}</strong> {plansNotFor(provider)}
           </p>
         </div>
       )}

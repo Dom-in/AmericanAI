@@ -41,10 +41,16 @@ export const ACTOR_KIND_LABEL: Record<AuditActor["kind"], string> = {
   device: "Device",
 };
 
-/** An action code in words: "approval.approve_high" reads "Approval: approve high". */
+/**
+ * An action code in words: "approval.approve_high" reads "Approval: approve high risk". The codes come from
+ * aai-security authz/matrix.rs and the crates that record their own; one with no words here is shown in English.
+ */
 export function actionLabel(action: string): string {
   const [area = "", ...rest] = action.split(".");
-  return rest.length === 0 ? humanize(area) : `${humanize(area)}: ${rest.join(" ").replace(/_/g, " ")}`;
+  const act = rest.join(".");
+  if (!act) return tr(`audit.area.${area}`, humanize(area));
+  if (area === "event") return tr(`audit.event.${act}`, humanize(act));
+  return `${tr(`audit.area.${area}`, humanize(area))}: ${tr(`audit.act.${act}`, act.replace(/[._]/g, " "))}`;
 }
 
 /** How many filters are set besides the outcome, which is always in view. */

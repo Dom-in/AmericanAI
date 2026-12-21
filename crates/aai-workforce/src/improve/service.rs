@@ -401,8 +401,10 @@ impl LessonRecorder {
         self.improve.adopt(company).await?;
         let mut items = self.improve.items(Pick::Company(company)).await?;
         let records = self.improve.task_records(company, None).await?;
+        let mut share = self.improve.share_targets(company).await?;
         let nothing = HashMap::new();
         for item in &mut items {
+            item.share_with = share.remove(&item.id).unwrap_or_default();
             let tasks = records.get(&item.employee_id).unwrap_or(&nothing);
             item.measure = self.measured(item, tasks).await?;
         }
@@ -410,6 +412,8 @@ impl LessonRecorder {
             company_id: company,
             items,
             failures: self.improve.failures(company).await?,
+            repeated: self.improve.repeated(company).await?,
+            best: self.who_does_best(company).await?,
             switched_off: self.improve.switched_off(company).await?,
         })
     }
