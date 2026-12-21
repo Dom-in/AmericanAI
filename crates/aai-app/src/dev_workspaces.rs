@@ -166,14 +166,15 @@ impl AppCore {
     ) -> CoreResult<Vec<DevWorkspace>> {
         self.may_see_files(actor, company).await?;
         let around = self.around_workspaces(company).await?;
-        stream::iter(&around.worktrees)
+        // Made before the stream: a closure over `&w` inside it keeps the
+        // Tauri command's future from being `Send`.
+        let rows: Vec<_> = around
+            .worktrees
+            .iter()
             .map(|w| self.dev_workspace_row(&around, w))
-            .buffered(READ_AT_ONCE)
-            .map(|r| r.map(|(row, _)| row))
-            .collect::<Vec<_>>()
-            .await
-            .into_iter()
-            .collect()
+            .collect();
+        let rows: Vec<_> = stream::iter(rows).buffered(READ_AT_ONCE).collect().await;
+        rows.into_iter().map(|r| r.map(|(row, _)| row)).collect()
     }
 
     /// One workspace with its changed files.
