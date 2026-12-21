@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dev-workspace-cleanup-preview"
+description = "Enables the dev_workspace_cleanup_preview command without any pre-configured scope."
+commands.allow = ["dev_workspace_cleanup_preview"]
+
+[[permission]]
+identifier = "deny-dev-workspace-cleanup-preview"
+description = "Denies the dev_workspace_cleanup_preview command without any pre-configured scope."
+commands.deny = ["dev_workspace_cleanup_preview"]

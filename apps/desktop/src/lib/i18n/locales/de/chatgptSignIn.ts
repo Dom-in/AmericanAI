@@ -46,4 +46,5 @@ export default {
   instead: "Das geht stattdessen: ein kostenloser Schlüssel, eine KI auf diesem PC, ein anderes ChatGPT-Konto oder Claude.",
   insteadFreeKey: "Kostenlosen Schlüssel holen",
   insteadLocal: "KI auf diesem PC nutzen",
+  noSwitchAtLimit: "OpenAI erlaubt nicht, das Konto zu wechseln, um ein Limit zu umgehen.",
 };

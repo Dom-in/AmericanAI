@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } f
 import { Dialog } from "@/components/Dialog";
 import { ProviderMark } from "@/components/domain";
 import { Button, Field, cx } from "@/components/ui";
+import { providerNote } from "@/lib/providerNotes";
 import { PAIRED_DEVICE, api, type AccountPatch, type ModelEntry, type NewAccount, type ProviderAccount, type ProviderDescriptor, type ProviderKind } from "@/lib/api";
 import { listingTestBilling, testBillingText } from "@/lib/api-connection";
 import { debouncedAnnouncer, resultCountText } from "@/lib/announce";
@@ -126,7 +127,7 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded, sign
   };
 
   // These have no key and no address: a ChatGPT plan is connected by signing in, another PC by linking it.
-  const visible = catalog.filter((d) => d.kind !== CHATGPT_PLAN && d.kind !== PAIRED_DEVICE && `${d.name} ${d.notes}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  const visible = catalog.filter((d) => d.kind !== CHATGPT_PLAN && d.kind !== PAIRED_DEVICE && `${d.name} ${providerNote(d)}`.toLowerCase().includes(filter.trim().toLowerCase()));
   const groups: { label: string; items: ProviderDescriptor[] }[] = [
     { label: tt("accounts.group.cloud"), items: visible.filter((d) => !d.local && d.kind !== "custom") },
     { label: tt("accounts.group.local"), items: visible.filter((d) => d.local && d.kind !== "mock") },
@@ -255,7 +256,7 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded, sign
               </div>
               <p className="note note-accent">
                 <Info size={13} aria-hidden />
-                <span>{descriptor.notes}</span>
+                <span>{providerNote(descriptor)}</span>
               </p>
             </div>
 

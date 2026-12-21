@@ -3,7 +3,7 @@
 use aai_core::id::{EmployeeId, RunId};
 use aai_security::ActorRef;
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Defaults: 64 MiB per file.
@@ -44,7 +44,7 @@ pub struct Snapshot {
 }
 
 /// What the run left behind, as recorded after its writes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum AfterState {
     /// `record_after_write` / `finish_run` was never called for this file.
@@ -53,6 +53,13 @@ pub enum AfterState {
     Present {
         hash: String,
     },
+}
+
+/// A file of a run as a person saw it when they decided to restore the run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeenFile {
+    pub path: PathBuf,
+    pub after: AfterState,
 }
 
 /// One file a run touched.

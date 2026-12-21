@@ -30,6 +30,7 @@
 //! never GPG/SSH-signed (`gpg.program` is repository-configurable), and
 //! signatures are never verified while reading history.
 
+use super::gate::GitGate;
 use crate::error::{GitError, GitResult};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -270,6 +271,7 @@ pub struct GitCli {
     program: OsString,
     timeout: Duration,
     env: Vec<(OsString, OsString)>,
+    gate: GitGate,
 }
 
 impl Default for GitCli {
@@ -376,6 +378,7 @@ impl GitCli {
             program: "git".into(),
             timeout: Duration::from_secs(120),
             env: Vec::new(),
+            gate: GitGate::default(),
         }
     }
 
@@ -462,7 +465,13 @@ impl GitCli {
         Ok(c)
     }
 
+    /// What an update of Git holds; the clones of this handle share it.
+    pub fn gate(&self) -> &GitGate {
+        &self.gate
+    }
+
     pub(crate) async fn run(&self, cmd: Cmd<'_>) -> GitResult<Output> {
+        let _running = self.gate.enter()?;
         let secrets = cmd.auth.map(GitAuth::secrets).unwrap_or_default();
         let description = redact(&describe(&cmd.args), &secrets);
 

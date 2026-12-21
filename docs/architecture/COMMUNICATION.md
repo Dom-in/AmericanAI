@@ -4,13 +4,47 @@
 typed messages, per-task discussion, inboxes, search, and a separate service
 that turns system events into owner notifications.
 
-**Status: Built and tested; not wired.** Tests are in
-[crates/aai-comms/tests/it/](../../crates/aai-comms/tests/it/): `channels.rs`
-(11), `messages.rs` (7), `inbox.rs` (8), `discussion.rs` (4), `guard.rs` (5),
-`notifications.rs` (6), `mapping.rs` (11), `search.rs` (6), `payloads.rs` (3),
-`read_state.rs` (3), `summaries.rs` (3), `presence.rs` (1). Nothing constructs
-`CommsService` or `NotificationService` outside those tests: agents do not
-post messages, and the desktop's Communication screen is a placeholder.
+**Status: Built, tested and in the app.** `AppCore` builds `CommsService` with
+the organisation as its `Directory`
+([adapters.rs](../../crates/aai-app/src/adapters.rs)) and runs
+`NotificationService::forward_bus_events`. Crate tests are in
+[crates/aai-comms/tests/it/](../../crates/aai-comms/tests/it/); the app's own are
+`team_chat*.rs` and `communication.rs` in
+[crates/aai-app/tests/](../../crates/aai-app/tests/).
+
+## Two screens, one store
+
+| Screen | For |
+|--------|-----|
+| **Chat** (`/chat`) | The person and one employee. A message there can wake the employee ([team_chat/](../../crates/aai-app/src/team_chat/)) |
+| **Communication** (`/communication`) | Channels with chosen members, announcements to a company, and the record of what employees wrote to each other and about tasks, with search and filters by company, person and kind |
+
+Communication is not a second chat. The person's own conversations with
+employees are listed there to be found, and go on in Chat. Conversations between
+employees and task discussions can only be read there.
+
+### Who sees what
+
+- Every call needs the `employee.message` permission: the owner and admins have it,
+  managers for their companies; approvers and viewers do not. Asking for another
+  company is refused and audited.
+- The company scope is part of every query
+  ([service/record.rs](../../crates/aai-comms/src/service/record.rs)), so a
+  conversation outside it reads like one that does not exist.
+- What an employee and *another person* wrote to each other is left out for
+  everybody else, the owner included.
+- Creating, changing and archiving a channel and every message sent are audited, without the words.
+
+### Channels and announcements start no work
+
+A message in a channel or an announcement goes to its readers' inboxes. The next time
+such an employee works, one line in their instructions says how many wait
+([team_chat/news.rs](../../crates/aai-app/src/team_chat/news.rs)), and they read them
+with `message_read_inbox`. Nothing wakes, so two employees cannot keep each other busy
+through a channel. For the same reason these messages are not on the event bus, where
+an automation could answer its own post; the window gets the empty Tauri event
+`aai://communication-changed` instead. The rate guard, pauses and the emergency stop
+apply to what employees write, as everywhere.
 
 ## Model
 
@@ -39,6 +73,7 @@ Tables are prefixed `comms_` plus `notifications` (migration `0009`).
 | Escalation | `escalate` posts in the task discussion to the manager, or to the owner when there is no manager, and publishes `agent_requested_help` |
 | Read state, presence | Unread counts per channel, last seen |
 | Search | FTS5, with a `LIKE` fallback when the index is unavailable |
+| Record | `record`, `record_messages`, `record_search`: what a person may look back on across companies; `channel_news`: how many channel messages wait for an employee |
 | Summaries | Deterministic extraction of decisions, blockers and completions; an application `Summariser` can replace it |
 
 `NotificationService::new(db, bus)`
@@ -63,12 +98,16 @@ bus.
 | An agent chatter loop is cut off by the rate guard | `guard.rs`: `an_agent_chatter_loop_is_cut_off` |
 | Search treats hostile query text as text | `search.rs`: `hostile_query_text_is_safe_with_fts5`, `hostile_query_text_is_safe_with_like` |
 | A flapping account does not produce a notification storm | `notifications.rs`: `a_flapping_account_does_not_spam` |
+| The record stays inside the person's companies and leaves other people's talks out | aai-app `communication.rs`: `the_record_stays_inside_the_companies_and_leaves_other_peoples_talks_out` |
+| A channel message starts no work | aai-app `communication.rs`: `a_channel_message_starts_no_work_and_the_next_run_is_told_of_it` |
 | Malformed event payloads never panic the mapper | `mapping.rs`: `malformed_payloads_never_panic_and_still_read_sensibly` |
 
 ## Known gaps
 
-- Not connected to the runtime, the dispatcher or the desktop.
-- No `Directory` implementation over `aai-org` exists.
+- Employees who work through an outside AI app (Claude Code and the like), or who may
+  use no tools, are not told of channel messages. The app says so beside the message box.
+- An employee who mentions a colleague in a team channel adds that colleague to it.
+- Unread channel messages are counted on the page, not on the rail.
 - **The notification mapper was written against payload shapes that the
   publishers do not send** in several cases (model names as strings, approval
   flags, display names). See [EVENTS.md](EVENTS.md), inconsistencies 1 to 4.

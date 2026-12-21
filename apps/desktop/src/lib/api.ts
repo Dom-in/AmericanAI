@@ -5,6 +5,7 @@
  * Rust field names; enums are serde `snake_case`). The Rust source of each type
  * is named beside it. Nothing else in the app calls `invoke` directly.
  */
+import type { AnswerSources } from "./api-knowledge";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { ActivityNames } from "./activity";
 
@@ -503,6 +504,7 @@ export const EVENT_KINDS = [
   "agent_model_switched",
   "agent_recovered",
   "agent_loop_detected",
+  "orders_in_content",
   "manager_reassigned",
   "task_updated",
   "task_commented",
@@ -628,7 +630,7 @@ export interface ReviewWait {
 
 export type OverlapMode = "serialize" | "warn";
 
-export type OverlapKind = "held" | "warned" | "running_together" | "write_held" | "write_warned" | "delete_refused";
+export type OverlapKind = "held" | "owner_start" | "warned" | "running_together" | "write_held" | "write_warned" | "delete_refused";
 
 /** Two tasks expected (or found) to change the same files or modules. */
 export interface OverlapNotice {
@@ -1478,6 +1480,8 @@ export interface TaskView {
   approvals: ApprovalRequest[];
   executing: boolean;
   last_error: WorkError | null;
+  /** aai-app `LeftAssignee`: its employee is retired or suspended, so the task does not start. */
+  left_assignee?: "task_employee_retired" | "task_employee_suspended" | null;
 }
 
 export interface RunDetail {
@@ -1495,6 +1499,8 @@ export interface RunDetail {
   trace: RunTrace;
   /** Steps whose answer stopped at its output limit (aai-runtime RunState.cut_offs). */
   cut_offs: CutOff[];
+  /** Knowledge Base documents the app gave the employee for this work. */
+  sources: AnswerSources;
 }
 
 /** A step whose answer was cut off at its output limit. `output_tokens`: as the provider reported, `null` if it did not. */

@@ -28,6 +28,7 @@ mod service;
 /// exposed for query-plan tests.
 pub use repo::SELECT_PAUSE_FOR_EMPLOYEE as IS_PAUSED_SQL;
 pub use service::MAX_PAUSE_HISTORY;
+pub(crate) use service::hold_in;
 
 use crate::error::{OrgError, OrgResult};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId};

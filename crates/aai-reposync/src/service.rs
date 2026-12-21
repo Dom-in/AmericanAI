@@ -146,6 +146,8 @@ impl RepoSync {
             out.push(RepoSyncView {
                 repository_id: repo.id,
                 full_name: repo.full_name(),
+                company_id: repo.company_id,
+                project_id: repo.project_id,
                 default_branch: repo.default_branch.clone(),
                 work_branch: settings.effective_work_branch(&repo),
                 has_local_clone: repo.local_path.is_some(),

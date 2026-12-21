@@ -121,7 +121,7 @@ async fn decision_authority_is_only_lowered_and_only_by_a_person() {
 }
 
 #[tokio::test]
-async fn screens_navigate_and_missing_commands_say_so() {
+async fn screens_navigate_and_a_fix_for_something_unknown_says_so() {
     let (core, owner, _dir) = world().await;
     let open = FixAction::OpenScreen {
         route: "/settings".into(),
@@ -130,14 +130,12 @@ async fn screens_navigate_and_missing_commands_say_so() {
         FixOutcome::Navigate { route } => assert_eq!(route, "/settings"),
         other => panic!("{other:?}"),
     }
-    let unpair = FixAction::RevokeBridgePeer {
-        device_id: "d".into(),
-    };
-    let r = core.checkup_apply_fix(&owner, &unpair).await;
-    assert!(
-        matches!(&r, Err(CoreError::Invalid(m)) if m.contains("not available")),
-        "{r:?}"
-    );
+    let unpair = |device_id: String| FixAction::RevokeBridgePeer { device_id };
+    let r = core.checkup_apply_fix(&owner, &unpair("d".into())).await;
+    assert!(matches!(r, Err(CoreError::Invalid(_))), "{r:?}");
+    let unknown = aai_core::id::DeviceId::new().to_string();
+    let r = core.checkup_apply_fix(&owner, &unpair(unknown)).await;
+    assert!(matches!(r, Err(CoreError::NotFound { .. })), "{r:?}");
     let bad = FixAction::RequireRecruitmentApproval {
         company_id: "not-an-id".into(),
     };

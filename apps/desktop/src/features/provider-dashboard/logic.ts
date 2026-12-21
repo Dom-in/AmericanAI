@@ -3,6 +3,7 @@
  * status wording, billing and limit text, priority reordering, form
  * validation and payload building. No React, no I/O.
  */
+import { providerNote } from "@/lib/providerNotes";
 import { PAIRED_DEVICE } from "@/lib/api";
 import { testBillingText } from "@/lib/api-connection";
 import { formatLatency, formatUsd, formatUntil } from "@/lib/format";
@@ -184,9 +185,12 @@ export function subscriptionWarning(notes: string): string | null {
  * The banner on a vendor whose subscription cannot be used through an API
  * key. When the vendor's own app allows sign-in, it points there instead.
  */
-export function subscriptionBanner(provider: Pick<ProviderInfo, "name" | "notes" | "vendor_login">): string | null {
-  const warning = subscriptionWarning(provider.notes);
-  if (!warning) return null;
+export function subscriptionBanner(provider: Pick<ProviderInfo, "kind" | "name" | "notes" | "vendor_login">): string | null {
+  const english = subscriptionWarning(provider.notes);
+  if (!english) return null;
+  const note = providerNote(provider);
+  // In a translated note the first sentence says what the key is; the rest is the warning.
+  const warning = note === provider.notes ? english : note.split(/(?<=[.!?])\s+/).slice(1).join(" ");
   const login = provider.vendor_login;
   if (login?.allowed) return t("providerDashboard.useSubscription", { warning, app: login.app_name });
   return warning;

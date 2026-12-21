@@ -184,6 +184,7 @@ async fn world() -> World {
         .git
         .connect_repository(NewConnectedRepo {
             account_id: Some(account.id),
+            company_id: None,
             project_id: Some(project),
             owner: "acme".into(),
             name: "widgets".into(),

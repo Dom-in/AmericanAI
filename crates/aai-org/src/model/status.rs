@@ -25,7 +25,8 @@ pub enum EmploymentStatus {
     Suspended,
     /// Not running (app closed, or switched off by the owner).
     Offline,
-    /// No longer employed. Terminal; the record is kept for history.
+    /// No longer employed. The record is kept for history; the only way back is
+    /// `OrgService::bring_back_employee`.
     Retired,
 }
 
@@ -35,7 +36,7 @@ pub enum EmploymentStatus {
 pub enum TransitionDenied {
     /// Source and target are the same status.
     NoChange,
-    /// Retired employees never change status again.
+    /// A retired employee has no ordinary status change left.
     Terminal,
     /// A suspended employee only returns through an explicit reinstatement.
     RequiresReinstate,
@@ -103,7 +104,8 @@ impl EmploymentStatus {
 
     /// The transition table.
     ///
-    /// * `Retired` is terminal.
+    /// * `Retired` is terminal here; the owner can bring someone back, which is
+    ///   its own operation with its own checks.
     /// * `Suspended` can only go to `Retired`; returning to work happens through
     ///   the dedicated reinstate operation, never through an ordinary status change.
     /// * `OnBreak` and `Offline` must pass through `Available` before any engaged status.

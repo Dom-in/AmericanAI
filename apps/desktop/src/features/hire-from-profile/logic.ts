@@ -6,6 +6,7 @@
  */
 import { formatDate, formatUsd } from "@/lib/format";
 import { localizeFields, plural, t, tr } from "@/lib/i18n";
+import { modelReason } from "@/lib/modelReasons";
 import {
   KNOWN_TOOLS,
   LIMITS,
@@ -197,7 +198,7 @@ export function modelChoice(model: EligibleModel, spec: Pick<JobSpec, "min_tier"
       : { model, selectable: false, unrated: false, check: "unknown", reason: t("hireFromProfile.toolsUnknown") };
   }
   // The backend's refusal is the explanation; the local checks only catch what it let through.
-  if (!model.eligible) return { model, selectable: false, unrated: false, check: null, reason: model.reason ?? t("hireFromProfile.notEligible") };
+  if (!model.eligible) return { model, selectable: false, unrated: false, check: null, reason: model.reason ? modelReason(model.reason) : t("hireFromProfile.notEligible") };
   const reasons: string[] = [];
   if (!tierAtLeast(model.tier, spec.min_tier)) {
     reasons.push(

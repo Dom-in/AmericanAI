@@ -2,6 +2,7 @@ import { Check, CircleAlert, Copy, Hand, Layers, Loader, Minus, type LucideIcon 
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { IconButton } from "@/components/ui";
+import { toolText } from "@/lib/api-knowledge";
 import { copyText } from "@/lib/clipboard";
 import { formatLatency } from "@/lib/format";
 import { plural, t } from "@/lib/i18n";
@@ -41,7 +42,7 @@ export function ToolBlock({ tool, density = "normal" }: { tool: ToolItem; densit
           )}
           <IoView label={t("runView.input")} copyLabel={t("runView.copyInput")} text={prettyArguments(tool.arguments)} />
           {tool.result ? (
-            <IoView label={tool.result.is_error ? t("runView.error") : t("runView.output")} copyLabel={t("runView.copyOutput")} text={tool.result.content} danger={tool.result.is_error} />
+            <IoView label={tool.result.is_error ? t("runView.error") : t("runView.output")} copyLabel={t("runView.copyOutput")} text={toolText(tool.result.content)} danger={tool.result.is_error} />
           ) : (
             <p className="faint">{t("runView.noOutput")}</p>
           )}

@@ -1,5 +1,4 @@
 export default {
-  installFailed: "La mise à jour n'a pas pu être installée",
   title: "Mises à jour",
   statusFailed: "L'état des mises à jour n'a pas pu être lu",
   installedVersion: "Version installée",
@@ -7,10 +6,7 @@ export default {
   source: "Source des mises à jour",
   sourceHint: "Chaque mise à jour est vérifiée avec la clé de signature intégrée à cette version avant d'être conservée. Une mise à jour qui ne correspond pas est supprimée.",
   check: "Rechercher des mises à jour",
-  checkFailed: "La recherche de mises à jour a échoué",
-  upToDate: "À jour",
   newest: "{version} est la version la plus récente proposée.",
-  downloadFailed: "La mise à jour n'a pas pu être téléchargée",
   signatureFailed: "La vérification de la signature a échoué",
   signatureBody: "Le téléchargement de la version {version} ne correspond pas à la clé de signature intégrée à cette application. Il a été supprimé et rien n'a été installé.",
   signatureWhy: "Cela se produit si le fichier a été modifié ou corrompu en route, ou si la version a été signée avec une autre clé. Ne l'installez pas manuellement.",

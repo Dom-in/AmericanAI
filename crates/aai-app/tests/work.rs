@@ -506,7 +506,8 @@ async fn emergency_stop_is_one_switch_for_chat_work_runs_and_tools() {
     let ada = w.employee("Ada", &["fs.read", "fs.write"]).await;
     let task = w.task("Write notes", ada, &[]).await;
 
-    // Engaged while a run is in flight: the model's next tool call never executes.
+    // Engaged while the model is asked for the first time: that request is
+    // cut off, so its answer, a tool call, never executes.
     let (acc, _) = (w.core.gateway.accounts().await.unwrap().remove(0), ());
     let scripted = MockProvider::new(&["m"]);
     scripted
@@ -516,13 +517,19 @@ async fn emergency_stop_is_one_switch_for_chat_work_runs_and_tools() {
         ))
         .push(MockStep::Text("Done.".into()));
     let core = w.core.clone();
+    let first = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let slow = Slow {
         inner: scripted,
         delay: Duration::ZERO,
         calls: Arc::default(),
         on_call: Some(Arc::new(move || {
             let core = core.clone();
-            Box::pin(async move { core.set_emergency_stop(true).await.unwrap() })
+            let engage = first.swap(false, Ordering::SeqCst);
+            Box::pin(async move {
+                if engage {
+                    core.set_emergency_stop(true).await.unwrap();
+                }
+            })
         })),
     };
     w.core.gateway.install_provider(acc.id, Arc::new(slow));
@@ -572,7 +579,7 @@ async fn emergency_stop_is_one_switch_for_chat_work_runs_and_tools() {
         .await;
     assert_eq!(denied.status, ToolStatus::Denied, "{denied:?}");
 
-    // Released: the same run continues and the tool call now executes.
+    // Released: the same run asks again and the tool call now executes.
     w.core.set_emergency_stop(false).await.unwrap();
     w.core.start_task_work(task).await.unwrap();
     w.idle().await;
@@ -848,7 +855,7 @@ async fn an_employee_works_one_task_at_a_time_and_a_run_can_be_stopped_and_conti
         "{busy:?}"
     );
 
-    // Stop it: the run pauses after the step in flight and the task waits.
+    // Stop it: the step in flight is cut off and the task waits.
     w.core.stop_task_work(first, WAIT).await.unwrap();
     let view = w.core.task_view(first).await.unwrap();
     assert_eq!(view.runs[0].status, AgentStatus::Paused);
@@ -874,6 +881,54 @@ async fn an_employee_works_one_task_at_a_time_and_a_run_can_be_stopped_and_conti
         (1, AgentStatus::Completed)
     );
     assert_eq!(view.detail.task.status, TaskStatus::Completed);
+}
+
+/// A model that never answers must not hold a stopped employee: the request
+/// ends (its connection is closed) and the run can be continued later.
+#[tokio::test]
+async fn both_stops_cut_off_a_model_request_that_is_running() {
+    let w = world().await;
+    let ada = w.employee("Ada", &[]).await;
+    let acc = w.core.gateway.accounts().await.unwrap().remove(0);
+    for emergency in [true, false] {
+        let task = w.task("Wait for ever", ada, &[]).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        w.core.gateway.install_provider(
+            acc.id,
+            Arc::new(Slow {
+                inner: MockProvider::new(&["m"]),
+                delay: Duration::from_secs(600),
+                calls: calls.clone(),
+                on_call: None,
+            }),
+        );
+        w.core.start_task_work(task).await.unwrap();
+        let deadline = tokio::time::Instant::now() + WAIT;
+        while calls.load(Ordering::SeqCst) == 0 {
+            assert!(tokio::time::Instant::now() < deadline, "never asked");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+
+        let reason = if emergency {
+            w.core.set_emergency_stop(true).await.unwrap();
+            "emergency stop is engaged"
+        } else {
+            w.core.stop_task_work(task, WAIT).await.unwrap();
+            "stopped by the owner"
+        };
+        w.idle().await;
+        let run = w.core.task_view(task).await.unwrap().runs.remove(0);
+        assert_eq!(run.status, AgentStatus::Paused);
+        assert_eq!(run.status_reason.as_deref(), Some(reason));
+
+        w.core.set_emergency_stop(false).await.unwrap();
+        let answers = MockProvider::new(&["m"]);
+        answers.push(MockStep::Text("Done.".into()));
+        w.core.gateway.install_provider(acc.id, Arc::new(answers));
+        w.core.start_task_work(task).await.unwrap();
+        w.idle().await;
+        assert_eq!(w.status(task).await, TaskStatus::Completed);
+    }
 }
 
 #[tokio::test]

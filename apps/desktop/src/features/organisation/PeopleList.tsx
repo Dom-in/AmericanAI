@@ -10,6 +10,7 @@ import { EMPLOYMENT, ROLE_LABEL } from "@/lib/work";
 import { NO_FILTER, activeFilters, filterPeople, groupPeople, type PeopleFilter, type PeopleGroup } from "./people";
 import "./people.css";
 import { taskTitle } from "@/lib/backendText";
+import { templateText } from "@/lib/templateText";
 
 /** Everyone in the company as a contact list: one card per department, one row per person. */
 export function PeopleList({ org, includeRetired, onIncludeRetired }: { org: OrgView; includeRetired: boolean; onIncludeRetired: (v: boolean) => void }) {
@@ -44,7 +45,7 @@ export function PeopleList({ org, includeRetired, onIncludeRetired }: { org: Org
           <option value="">{t("org.allDepartments")}</option>
           {org.departments.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.name}
+              {templateText(d.name)}
             </option>
           ))}
           <option value="none">{t("org.noDepartment")}</option>
@@ -93,7 +94,7 @@ export function PeopleList({ org, includeRetired, onIncludeRetired }: { org: Org
 function Group({ group, onlyOne, company }: { group: PeopleGroup; onlyOne: boolean; company: string }) {
   const [open, setOpen] = useState(true);
   const id = useId();
-  const name = group.department?.name ?? (onlyOne ? company : t("companyScreens.wholeCompany"));
+  const name = (group.department && templateText(group.department.name)) ?? (onlyOne ? company : t("companyScreens.wholeCompany"));
   return (
     <section className="team-group">
       <h2 className="team-group-head">
@@ -132,7 +133,7 @@ function Person({ row }: { row: EmployeeRow }) {
       trailing={
         <>
           {row.open_tasks > 0 && <span>{t("org.nOpenTasks", { count: row.open_tasks })}</span>}
-          <EmployeePausedMark employee={e} names={{ departments: row.department_name && e.department_id ? new Map([[e.department_id, row.department_name]]) : undefined }} />
+          <EmployeePausedMark employee={e} names={{ departments: row.department_name && e.department_id ? new Map([[e.department_id, templateText(row.department_name)]]) : undefined }} />
           {row.run ? <AgentStatusMark status={row.run.status} /> : <EmploymentMark status={e.status} />}
         </>
       }

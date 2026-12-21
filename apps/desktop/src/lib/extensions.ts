@@ -1,5 +1,6 @@
 /** Presentation of MCP servers, skills and grants. Pure, so it is unit tested. */
 import type { FindingSeverity, McpServerView, PackageStatus, SkillInfo, SkillPermissions, SkillScope, ToolApproval, TrustLevel, VersionState } from "./api-extensions";
+import { fixed } from "./format";
 import { localizeTable, tr } from "./i18n";
 import type { WorkTone as Tone } from "./work";
 
@@ -121,6 +122,6 @@ export function skillsRefusedFor(skills: readonly SkillInfo[], grantedTools: rea
 
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n < 1024 * 1024) return `${fixed(n / 1024, 1)} KB`;
+  return `${fixed(n / (1024 * 1024), 1)} MB`;
 }
