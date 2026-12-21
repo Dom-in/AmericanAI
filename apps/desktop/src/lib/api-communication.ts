@@ -30,6 +30,8 @@ export interface RecordPerson {
   retired: boolean;
   /** False when channel messages do not reach them. */
   reads_channels: boolean;
+  /** They do not only because they were given nothing: the owner can change that. */
+  could_read: boolean;
 }
 
 /** aai-app `RecordCompany`. */

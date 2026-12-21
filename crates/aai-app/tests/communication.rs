@@ -7,6 +7,7 @@ mod chat_world;
 use aai_app::team_chat::{
     ChannelDraft, RecordConversation, RecordKind, RecordList, RecordQuery, RecordThread,
 };
+use aai_app::unasked::{Ability, Answer};
 use aai_comms::{
     Channel, CommsConfig, CommsError, CommsResult, CommsService, Directory, InboxFilter, Message,
     NewMessage, Participant, RecordFilter, RecordPage, RecordScope,
@@ -539,4 +540,115 @@ async fn a_task_discussion_is_in_the_record_of_its_company_only() {
         ..RecordQuery::default()
     };
     assert!(ids(&list(&w, &w.owner, there).await).is_empty());
+}
+
+/// Whether channels reach them, and whether the owner can change that.
+async fn reach(w: &World, who: EmployeeId) -> (bool, bool) {
+    let l = list(w, &w.owner, RecordQuery::default()).await;
+    let people = l.companies.into_iter().flat_map(|c| c.people);
+    let p = people.into_iter().find(|p| p.id == who).unwrap();
+    (p.reads_channels, p.could_read)
+}
+
+async fn messages(w: &World, by: &Actor, who: EmployeeId, on: bool) -> CoreResult<()> {
+    w.core.unasked_set(by, who, Ability::SendMessages, on).await
+}
+
+/// What the Permissions screen says about writing to a colleague.
+async fn page_says(w: &World, who: EmployeeId) -> (Answer, bool) {
+    let v = w.core.unasked_view(who).await.unwrap();
+    let mut lines = v.groups.iter().flat_map(|g| &g.lines);
+    let line = lines.find(|l| l.key == "message_colleague").unwrap();
+    (line.answer, v.uses_tools)
+}
+
+/// As the first-run screen makes them (simple_start.rs).
+async fn first_employee(w: &World) -> EmployeeId {
+    let mut new = NewEmployee::new(w.company, "Alex", "Assistant", RoleKind::Specialist);
+    new.profile.model_policy.requires_tools = false;
+    w.core.org.hire_employee(new).await.unwrap().id
+}
+
+async fn offered(w: &World, who: EmployeeId) -> Vec<String> {
+    w.busy_task(who).await;
+    let last = w.mock.requests().pop().unwrap();
+    w.open();
+    w.settle().await;
+    last.tools.into_iter().map(|t| t.name).collect()
+}
+
+#[tokio::test]
+async fn an_employee_with_nothing_reads_channels_once_the_owner_lets_them() {
+    let w = world().await;
+    for (name, first) in [("plain Hire dialog", false), ("first employee", true)] {
+        let who = if first {
+            first_employee(&w).await
+        } else {
+            hire_in(&w, w.company, "Ada").await
+        };
+        channel(&w, name, &[who]).await;
+        assert_eq!(reach(&w, who).await, (false, true), "{name}");
+        assert_eq!(page_says(&w, who).await, (Answer::Never, false), "{name}");
+
+        for by in [&Actor::Employee(who), &Actor::System] {
+            denied(messages(&w, by, who, true).await);
+        }
+        assert_eq!(reach(&w, who).await, (false, true), "{name}");
+
+        messages(&w, &w.owner, who, true).await.unwrap();
+        assert_eq!(reach(&w, who).await, (true, false), "{name}");
+        assert_eq!(page_says(&w, who).await, (Answer::Alone, true), "{name}");
+        let tools = offered(&w, who).await;
+        for tool in ["message_read_inbox", "message_send"] {
+            assert!(tools.iter().any(|t| t == tool), "{name}: {tool}");
+        }
+        for tool in ["fs_read", "fs_write", "shell_run", "web_search"] {
+            assert!(!tools.iter().any(|t| t == tool), "{name}: {tool}");
+        }
+
+        // One of two taken back leaves the other in effect.
+        let read = async |on| {
+            let set = w.core.unasked_set(&w.owner, who, Ability::ReadFiles, on);
+            set.await.unwrap()
+        };
+        read(true).await;
+        messages(&w, &w.owner, who, false).await.unwrap();
+        assert!(offered(&w, who).await.iter().any(|t| t == "fs_read"));
+        read(false).await;
+        assert_eq!(reach(&w, who).await, (false, true), "{name}");
+        assert_eq!(page_says(&w, who).await, (Answer::Never, false), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn what_the_first_employee_held_without_effect_is_shown_as_such() {
+    let w = world().await;
+    let alex = first_employee(&w).await;
+    let mut profile = w.core.org.get_employee(alex).await.unwrap().profile;
+    profile.tool_permissions = vec!["fs.read".into()];
+    w.core.org.update_profile(alex, profile).await.unwrap();
+    // Nobody is changed until the owner does something, and nothing pretends.
+    assert!(offered(&w, alex).await.is_empty());
+    assert_eq!(reach(&w, alex).await, (false, true));
+    let v = w.core.unasked_view(alex).await.unwrap();
+    let on = v.groups.iter().flat_map(|g| &g.abilities).any(|a| a.on);
+    assert!(!on && !v.uses_tools);
+
+    // Taking another one back does not put it into effect either.
+    messages(&w, &w.owner, alex, false).await.unwrap();
+    assert!(!w.core.unasked_view(alex).await.unwrap().uses_tools);
+
+    // Giving a skill or an app on their page counts too.
+    let tool = "skill.americanai.starter-skills";
+    let grants = w.core.extension_grants(w.company, Some(alex)).await;
+    let grants = grants.unwrap();
+    let skill = grants.iter().find(|g| g.tool.starts_with(tool)).unwrap();
+    for employee in [None, Some(alex)] {
+        w.core
+            .extension_grant_set(&w.owner, w.company, employee, &skill.tool, true)
+            .await
+            .unwrap();
+    }
+    assert!(!offered(&w, alex).await.is_empty());
+    assert_eq!(reach(&w, alex).await, (true, false));
 }

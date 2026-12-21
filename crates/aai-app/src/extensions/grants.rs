@@ -6,7 +6,7 @@ use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::PERM_EXTERNAL_AGENT;
-use aai_org::CompanyPatch;
+use aai_org::{CompanyPatch, EmployeeProfile};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
 use serde::Serialize;
 use serde_json::json;
@@ -43,6 +43,18 @@ fn kind_of(tool: &str) -> Option<ExtensionKind> {
     } else {
         None
     }
+}
+
+/// After the owner gave or took tools. A run offers tools only to work that
+/// uses them, and the first employee is set up without (simple_start.rs), so
+/// what is given would otherwise do nothing. The vendor app does not count:
+/// it brings its own tools. Taking one back never puts others into effect;
+/// with the last one gone, no AI that can use tools is needed any more.
+pub(crate) fn match_tool_use(profile: &mut EmployeeProfile, given: bool) {
+    let mut tools = profile.tool_permissions.iter();
+    let holds = tools.any(|t| t != PERM_EXTERNAL_AGENT);
+    let uses = &mut profile.model_policy.requires_tools;
+    *uses = holds && (given || *uses);
 }
 
 impl AppCore {
@@ -210,6 +222,9 @@ impl AppCore {
                 }
                 let mut profile = current.profile;
                 set(&mut profile.tool_permissions);
+                if tool != PERM_EXTERNAL_AGENT {
+                    match_tool_use(&mut profile, granted);
+                }
                 self.org.update_profile(e, profile).await?;
             }
         }

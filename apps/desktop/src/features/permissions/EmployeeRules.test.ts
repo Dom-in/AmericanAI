@@ -9,7 +9,9 @@ import type { UnaskedView } from "@/lib/api-unasked";
 import { queryKeys } from "@/lib/events";
 import { GRANTS_KEY } from "@/lib/grants";
 import { EmployeeRules } from "./EmployeeRules";
+import { ToolUse } from "./ChangeAbilitiesDialog";
 import { GrantChoices } from "./GrantChoices";
+import { RulesLinks } from "./RulesLink";
 
 const view = (over: Partial<UnaskedView> = {}): UnaskedView => ({
   employee: "e1",
@@ -21,6 +23,8 @@ const view = (over: Partial<UnaskedView> = {}): UnaskedView => ({
   stopped: false,
   outside_agent: null,
   plan_first: null,
+  uses_tools: true,
+  first_ai: null,
   groups: [
     {
       group: "files_change",
@@ -79,6 +83,30 @@ describe("the rules of one employee", () => {
 
   it("offers to hire when nobody works here", () => {
     expect(page(null)).toContain('href="/employees"');
+  });
+});
+
+describe("giving the first thing", () => {
+  const said = (over: Partial<UnaskedView>) => renderToStaticMarkup(createElement(ToolUse, { view: view(over) }));
+
+  it("says once what comes with it and that the AI must be able to use tools", () => {
+    expect(said({ uses_tools: false })).toContain("needs an AI that can use tools");
+    expect(said({ uses_tools: true })).toBe("");
+    expect(said({ uses_tools: false, outside_agent: { id: "claude-code", name: "Claude Code" } })).toBe("");
+  });
+
+  it("names the AI when it cannot, or when nobody knows", () => {
+    expect(said({ first_ai: { name: "Tiny 1B", tools: "no" } })).toContain("Ada uses Tiny 1B now, and it cannot use tools");
+    expect(said({ first_ai: { name: "Tiny 1B", tools: "unknown" } })).toContain("nobody has checked yet");
+    expect(said({ first_ai: { name: "Tiny 1B", tools: "yes" } })).toBe("");
+  });
+
+  it("is reached from a channel, for each person it is about", () => {
+    const links = (people: { id: string; name: string }[]) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RulesLinks, { companyId: "c1", people })));
+    const html = links([{ id: "e1", name: "Ada" }, { id: "e2", name: "Ben" }]);
+    expect(html).toContain('href="/permissions?employee=e1&amp;change=messages"');
+    expect(html).toContain("Choose what Ben may do");
+    expect(links([])).toBe("");
   });
 });
 

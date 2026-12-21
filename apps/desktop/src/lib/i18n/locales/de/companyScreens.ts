@@ -4,7 +4,7 @@ export default {
   clearFilters: "Filter zurücksetzen",
   wholeCompany: "Ganze Firma",
   reportsTo: "Berichtet an {name}",
-  hireLede: "Gib einen Namen und eine Aufgabe an. Alles lässt sich später ändern.",
+  hireLede: "Gib einen Namen und eine Aufgabe an. Beides lässt sich später ändern. Was sonst noch erlaubt ist, wählst du auf der Mitarbeiterseite.",
   moreChoices: "Weitere Optionen",
   moreChoicesHint: "Ebene, Abteilung, Vorgesetzte und Fähigkeiten. Das kann so bleiben.",
   otherWays: "Andere Wege zum Start:",

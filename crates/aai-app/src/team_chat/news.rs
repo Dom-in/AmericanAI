@@ -52,7 +52,10 @@ impl NewsPreparer {
     async fn tell(&self, run: &Run) -> CoreResult<()> {
         let waiting = self.comms.channel_news(run.employee_id.into()).await?;
         // Without any tool there is no way to read them.
-        let can_read = waiting > 0 && !self.org.effective_tools(run.employee_id).await?.is_empty();
+        let can_read = waiting > 0 && {
+            let e = self.org.get_employee(run.employee_id).await?;
+            super::runs_with_tools(&self.org, &e).await?
+        };
         let mut stored = self.runs.get(run.id).await?;
         let before = &stored.state.identity.instructions;
         let mut now = blocks::strip_block(before, BEGIN, END);

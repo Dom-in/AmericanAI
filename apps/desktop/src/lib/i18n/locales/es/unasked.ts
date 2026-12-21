@@ -20,6 +20,13 @@ export default {
   changeFailed: "No se pudo cambiar",
   changed: "Guardado",
   close: "Cerrar",
+  // aiCannot, aiUnknown: {ai} is the name of a model.
+  choose: "Elegir lo que puede hacer {name}",
+  messagesHint: "Lee los anuncios y los canales en los que está, y escribe a sus compañeros.",
+  basics: "Incluye lo básico: ver sus propias tareas y mensajes, informar de su trabajo y tomar notas. No se permite nada más.",
+  aiNeedsTools: "Desde entonces su trabajo necesita una IA que sepa usar herramientas. Otra ya no servirá.",
+  aiCannot: "{name} usa ahora {ai}, y esa IA no puede usar herramientas. Elige otra IA para {name} o su trabajo se quedará en espera.",
+  aiUnknown: "{name} usa ahora {ai}. Nadie ha comprobado aún si esa IA puede usar herramientas. Si no puede, su trabajo esperará hasta que elijas otra.",
   companyOffHint: "Esta empresa no lo permite, así que no se puede activar.",
   apps: "Abrir aplicaciones conectadas",
   budgets: "Abrir presupuestos",

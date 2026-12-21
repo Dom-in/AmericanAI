@@ -28,6 +28,7 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_org::EmploymentStatus;
 use aai_security::{Action, Actor};
+use aai_staffing::{ChainStep, ConnectionStatus, Support, TryTarget};
 use aai_tools::{AskReason, Preview, PreviewAnswer, ToolContext, Workspace};
 use aai_workforce::PlanFirstMode;
 use serde::Serialize;
@@ -140,9 +141,22 @@ pub struct UnaskedView {
     pub outside_agent: Option<OutsideAgent>,
     /// When a task needs an approved plan before anything is changed.
     pub plan_first: Option<PlanFirstMode>,
+    /// False while they hold nothing: their work then needs no AI that can
+    /// use tools.
+    pub uses_tools: bool,
+    /// The AI they ask first, if it is connected.
+    pub first_ai: Option<FirstAi>,
     pub groups: Vec<GroupAnswer>,
     /// Refused for every employee.
     pub for_everyone: Vec<LineAnswer>,
+}
+
+/// The AI an employee asks first.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FirstAi {
+    pub name: String,
+    /// Whether it can use tools, as far as this app knows.
+    pub tools: Support,
 }
 
 /// All of them the same, or it depends.
@@ -248,7 +262,13 @@ impl AppCore {
     pub async fn unasked_view(&self, employee: EmployeeId) -> CoreResult<UnaskedView> {
         let e = self.org.get_employee(employee).await?;
         let company = self.org.get_company(e.company_id).await?;
-        let effective = self.org.effective_tools(employee).await?;
+        // Runs of work set up without tools are offered none, whatever is held.
+        let uses_tools = crate::team_chat::runs_with_tools(&self.org, &e).await?;
+        let effective = if uses_tools {
+            self.org.effective_tools(employee).await?
+        } else {
+            Vec::new()
+        };
         let allowed = &company.policy.allowed_tools;
         let company_policy = company.policy.approval_policy;
         let policy = self.org.approval_policy_of(employee).await?;
@@ -257,10 +277,13 @@ impl AppCore {
         } else {
             Reason::OwnRule
         };
-        let ctx = self
+        let mut ctx = self
             .run_rules
             .look_context(employee, company.id, self.example_workspace()?)
             .await?;
+        if !uses_tools {
+            ctx.permissions = Default::default();
+        }
         let apps = self.mcp_slugs().await?;
         let descriptors = self.tools.descriptors();
         let by_itself = self.pull_requests_by_itself(company.id).await?;
@@ -354,9 +377,47 @@ impl AppCore {
                 .load(std::sync::atomic::Ordering::SeqCst),
             outside_agent,
             plan_first: plan_first.filter(|m| *m != PlanFirstMode::Off),
+            uses_tools,
+            first_ai: self.first_ai(employee).await?,
             groups,
             for_everyone,
         })
+    }
+
+    /// The first model of the employee's chain, when it is connected.
+    async fn first_ai(&self, employee: EmployeeId) -> CoreResult<Option<FirstAi>> {
+        let chain = self
+            .staffing
+            .chain(employee)
+            .await
+            .map_err(|e| CoreError::Storage(e.to_string()))?;
+        let Some(target) = chain
+            .as_ref()
+            .and_then(|c| c.chain.steps.iter().find_map(ChainStep::as_try))
+            .map(|t| &t.target)
+        else {
+            return Ok(None);
+        };
+        Ok(self
+            .connected_pool()
+            .await?
+            .entries
+            .iter()
+            .find(|e| {
+                let here = match target {
+                    TryTarget::Provider { provider, .. } => {
+                        e.status == ConnectionStatus::Ready && e.facts.key.provider == *provider
+                    }
+                    TryTarget::Account { account_id, .. } | TryTarget::Local { account_id, .. } => {
+                        e.connection_id == *account_id
+                    }
+                };
+                here && e.facts.key.model_id == target.model_id()
+            })
+            .map(|e| FirstAi {
+                name: e.facts.display_name.clone(),
+                tools: e.facts.tools(),
+            }))
     }
 
     /// Give `employee` an ability or take it back. A signed-in person only;
@@ -383,6 +444,7 @@ impl AppCore {
             let policy = self.org.get_company(e.company_id).await?.policy;
             let mut profile = e.profile;
             ability.apply(&mut profile.tool_permissions, &policy.allowed_tools, on)?;
+            crate::extensions::grants::match_tool_use(&mut profile, on);
             self.org.update_profile(employee, profile).await?;
             Ok(())
         };

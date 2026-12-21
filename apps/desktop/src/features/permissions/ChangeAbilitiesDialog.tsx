@@ -7,6 +7,23 @@ import { queryKeys } from "@/lib/events";
 import { GRANTS_KEY } from "@/lib/grants";
 import { t } from "@/lib/i18n";
 
+/** The first thing given makes their work use tools: what comes with it, and whether their AI can. */
+export function ToolUse({ view: v }: { view: UnaskedView }) {
+  // An outside program brings its own tools.
+  if (v.outside_agent || v.standing !== "employed") return null;
+  const warning = v.first_ai && v.first_ai.tools !== "yes" ? t(v.first_ai.tools === "no" ? "unasked.aiCannot" : "unasked.aiUnknown", { ai: v.first_ai.name, name: v.name }) : null;
+  return (
+    <>
+      {!v.uses_tools && (
+        <p>
+          {t("unasked.basics")} {t("unasked.aiNeedsTools")}
+        </p>
+      )}
+      {warning && <p className="note note-warn">{warning}</p>}
+    </>
+  );
+}
+
 /** Give an employee the abilities of one group or take them back. Each switch counts at once. */
 export function ChangeAbilitiesDialog({ view, group, onClose }: { view: UnaskedView; group: GroupAnswer; onClose: () => void }) {
   const client = useQueryClient();
@@ -34,6 +51,8 @@ export function ChangeAbilitiesDialog({ view, group, onClose }: { view: UnaskedV
             {!a.company_allows && <p className="faint">{t("unasked.companyOffHint")}</p>}
           </div>
         ))}
+        {group.group === "messages" && <p>{t("unasked.messagesHint")}</p>}
+        <ToolUse view={view} />
         <p className="muted">{t("unasked.changeBody")}</p>
         {set.error && <LoadProblem compact error={set.error} title={t("unasked.changeFailed")} />}
       </div>

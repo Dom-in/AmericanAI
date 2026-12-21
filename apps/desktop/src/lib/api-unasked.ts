@@ -45,6 +45,10 @@ export interface UnaskedView {
   /** An outside program does this employee's work and does not ask the gatekeeper. */
   outside_agent: { id: string; name: string } | null;
   plan_first: { mode: "always" } | { mode: "large"; min_effort: number | null } | null;
+  /** False while they hold nothing: their work then needs no AI that can use tools. */
+  uses_tools: boolean;
+  /** The AI they ask first, if it is connected, and whether it can use tools. */
+  first_ai: { name: string; tools: "yes" | "no" | "unknown" } | null;
   groups: GroupAnswer[];
   for_everyone: LineAnswer[];
 }

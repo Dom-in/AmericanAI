@@ -20,6 +20,13 @@ export default {
   changeFailed: "Could not change this",
   changed: "Saved",
   close: "Close",
+  // aiCannot, aiUnknown: {ai} is the name of a model.
+  choose: "Choose what {name} may do",
+  messagesHint: "Reads the channels they are in and announcements, and writes to colleagues.",
+  basics: "The basics come with it: seeing their own tasks and messages, reporting on their work and keeping notes. Nothing else is allowed.",
+  aiNeedsTools: "From then on their work needs an AI that can use tools. One that cannot is no longer suitable.",
+  aiCannot: "{name} uses {ai} now, and it cannot use tools. Choose another AI for {name}, or their work will wait.",
+  aiUnknown: "{name} uses {ai} now, and nobody has checked yet whether it can use tools. If it cannot, their work will wait until you choose another AI.",
   companyOffHint: "Not allowed in this company, so it cannot be switched on.",
   apps: "Open connected apps",
   budgets: "Open budgets",
