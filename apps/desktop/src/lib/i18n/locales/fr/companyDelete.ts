@@ -35,8 +35,6 @@ export default {
   "kind.chat_answer": "Écrit dans la discussion : {title}",
   "kind.automation": "Automatisation : {title}",
   "kind.repository_action": "Action sur le dépôt : {title}",
-  "kind.installation": "Installation : {title}",
-  "kind.other_device": "Sur un autre appareil : {title}",
   stopAll: "Tout arrêter",
   stopping: "Arrêt en cours. Cela peut prendre un moment.",
   stopFailed: "Le travail n'a pas été arrêté",

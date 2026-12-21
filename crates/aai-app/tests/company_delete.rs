@@ -721,7 +721,25 @@ const RECORDS: &[&str] = &[
 ];
 
 /// Tables whose rows stay but which this file's worlds do not fill.
-const STAY: &[&str] = &[];
+const STAY: &[&str] = &[
+    // The trail of what was done and what was asked for.
+    "browser_audit",
+    "mcp_calls",
+    "model_call_effort",
+    "tool_audit",
+    // The history of the owner's repositories; goes with the repository.
+    // `run_id` is a GitHub run in the first, a check run in the second.
+    "ci_watch_flaky",
+    "project_check_results",
+    "repo_action_runs",
+    "repo_sync_outcomes",
+    // This device's work for another installation; `task_id` is that one's.
+    "bridge_held_leases",
+    // The trigger takes the company's people and projects off them.
+    "git_repositories",
+    "git_trace",
+    "git_worktrees",
+];
 
 /// A table that names a company, an employee, a task or a project must go
 /// with the company, be cleaned by a trigger, or be listed as staying.
@@ -740,8 +758,26 @@ async fn every_table_is_accounted_for() {
     ];
     let w = world().await;
     let all = tables(&w.core).await;
-    // Follows the company through ON DELETE CASCADE.
-    let mut goes: BTreeSet<String> = ["companies".to_string()].into();
+    // What a trigger deletes, and what follows through ON DELETE CASCADE.
+    let triggers: Vec<String> = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%DELETE ON %'",
+    )
+    .fetch_all(w.core.db.pool())
+    .await
+    .unwrap();
+    let emptied: BTreeSet<&str> = triggers
+        .iter()
+        .flat_map(|t| {
+            let w: Vec<&str> = t.split_whitespace().collect();
+            w.windows(3)
+                .filter(|p| p[0] == "DELETE" && p[1] == "FROM")
+                .map(|p| p[2])
+                .collect::<Vec<_>>()
+        })
+        .map(|t| t.trim_end_matches(';'))
+        .collect();
+    let mut goes: BTreeSet<String> = emptied.iter().map(|t| t.to_string()).collect();
+    goes.insert("companies".to_string());
     loop {
         let before = goes.len();
         for table in &all {
@@ -763,26 +799,6 @@ async fn every_table_is_accounted_for() {
             break;
         }
     }
-    let triggers: Vec<String> = sqlx::query_scalar(
-        "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%DELETE ON %'",
-    )
-    .fetch_all(w.core.db.pool())
-    .await
-    .unwrap();
-    let words: BTreeSet<&str> = triggers
-        .iter()
-        .flat_map(|t| {
-            let w: Vec<&str> = t.split_whitespace().collect();
-            w.windows(3)
-                .filter_map(|p| match (p[0], p[1]) {
-                    ("DELETE", "FROM") => Some(p[2]),
-                    ("UPDATE", table) => Some(table),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-        })
-        .map(|t| t.trim_end_matches(';'))
-        .collect();
     let mut missing = Vec::new();
     for table in &all {
         let named: Vec<String> = columns(&w.core, table)
@@ -791,7 +807,6 @@ async fn every_table_is_accounted_for() {
             .filter(|c| NAMES.contains(&c.as_str()))
             .collect();
         let known = goes.contains(table)
-            || words.contains(table.as_str())
             || RECORDS.contains(&table.as_str())
             || STAY.contains(&table.as_str());
         if !named.is_empty() && !known {

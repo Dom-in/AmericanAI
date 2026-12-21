@@ -92,7 +92,7 @@ impl LiveRuns {
 impl AppCore {
     /// Runs still recorded as running that this app does not run: it closed
     /// meanwhile, and their processes ended with it.
-    pub(super) async fn settle_interrupted_actions(&self) -> CoreResult<()> {
+    pub(crate) async fn settle_interrupted_actions(&self) -> CoreResult<()> {
         let store = self.repo_action_store();
         for id in store.running().await? {
             if self.repo_action_runs.lock().contains_key(&id) {

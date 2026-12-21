@@ -35,8 +35,6 @@ export default {
   "kind.chat_answer": "Skriver i chatten: {title}",
   "kind.automation": "Automatisering: {title}",
   "kind.repository_action": "Repoåtgärd: {title}",
-  "kind.installation": "Installerar: {title}",
-  "kind.other_device": "På en annan enhet: {title}",
   stopAll: "Stoppa allt",
   stopping: "Stoppar. Det kan ta en stund.",
   stopFailed: "Arbetet stoppades inte",

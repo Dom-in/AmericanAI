@@ -70,9 +70,6 @@ pub enum RunningKind {
     ChatAnswer,
     Automation,
     RepositoryAction,
-    Installation,
-    /// A task handed to another device.
-    OtherDevice,
 }
 
 /// Something that has to end before the company can go.
@@ -169,18 +166,14 @@ const NAMED_BY: &str = "SELECT name FROM automation_workflows w
             OR EXISTS (SELECT 1 FROM tasks x WHERE x.company_id = ?1 AND instr(w.definition, x.id) > 0))
      ORDER BY w.name";
 
+/// An installation has no line of its own: an employee's work runs it, and
+/// that is looked for in memory.
 const RUNNING: &str = "SELECT 'automation' AS kind, w.name AS title
        FROM automation_runs r JOIN automation_workflows w ON w.id = r.workflow_id
       WHERE w.company_id = ?1 AND r.status = 'running'
      UNION ALL
      SELECT 'repository_action', a.name FROM repo_action_runs a JOIN tasks t ON t.id = a.task_id
-      WHERE t.company_id = ?1 AND a.status = 'running'
-     UNION ALL
-     SELECT 'installation', i.package FROM project_install_requests i
-      WHERE i.company_id = ?1 AND i.state = 'installing'
-     UNION ALL
-     SELECT 'other_device', t.title FROM bridge_offloads o JOIN tasks t ON t.id = o.task_id
-      WHERE t.company_id = ?1 AND o.state = 'running'";
+      WHERE t.company_id = ?1 AND a.status = 'running'";
 
 fn ids<T: FromStr>(what: &str, rows: Vec<String>) -> CoreResult<Vec<T>> {
     rows.into_iter()
@@ -219,6 +212,22 @@ pub(super) async fn unfinished_automation_runs(
     ids("automation run", rows)
 }
 
+/// Repository actions running in the work folder of one of its tasks.
+pub(super) async fn repository_actions(
+    pool: &SqlitePool,
+    company: CompanyId,
+) -> CoreResult<Vec<uuid::Uuid>> {
+    let rows = sqlx::query_scalar(
+        "SELECT a.id FROM repo_action_runs a JOIN tasks t ON t.id = a.task_id
+         WHERE t.company_id = ? AND a.status = 'running'",
+    )
+    .bind(company.to_string())
+    .fetch_all(pool)
+    .await
+    .map_err(storage)?;
+    ids("repository action run", rows)
+}
+
 /// Its employees and tasks.
 pub(super) async fn members(
     conn: &mut SqliteConnection,
@@ -252,9 +261,7 @@ pub(super) async fn running_on_record(
         .map(|(kind, title)| RunningPiece {
             kind: match kind.as_str() {
                 "automation" => RunningKind::Automation,
-                "repository_action" => RunningKind::RepositoryAction,
-                "installation" => RunningKind::Installation,
-                _ => RunningKind::OtherDevice,
+                _ => RunningKind::RepositoryAction,
             },
             title,
         })
@@ -345,6 +352,8 @@ impl AppCore {
     }
 
     pub(super) async fn running_now(&self, company: CompanyId) -> CoreResult<Vec<RunningPiece>> {
+        // A repository action the app closed under is over, not running.
+        self.settle_interrupted_actions().await?;
         let mut out = self.running_in_memory(company).await?;
         let mut conn = self.db.pool().acquire().await.map_err(storage)?;
         out.extend(running_on_record(&mut conn, company).await?);

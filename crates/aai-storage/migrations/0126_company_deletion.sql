@@ -126,6 +126,12 @@ BEGIN
     UPDATE discord_people SET talking_to = NULL
     WHERE talking_to IN (SELECT id FROM employees WHERE company_id = OLD.id);
 
+    -- Work handed to another device carries the task's text. A device that
+    -- still reports on it finds no lease and is refused.
+    DELETE FROM bridge_tasks WHERE task_id IN (SELECT bridge_task_id FROM bridge_offloads
+        WHERE task_id IN (SELECT id FROM tasks WHERE company_id = OLD.id));
+    DELETE FROM bridge_offloads WHERE task_id IN (SELECT id FROM tasks WHERE company_id = OLD.id);
+
     -- Repositories are the owner's and stay connected. What the company's
     -- people had going on them ends: no failing check, comment or conflict
     -- of theirs is looked at again. One that belonged to a project of the

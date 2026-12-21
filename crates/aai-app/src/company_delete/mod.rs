@@ -93,7 +93,8 @@ impl AppCore {
 
     /// Stop everything of the company that is running: its work (the team
     /// map's Stop, so nothing new starts either), its automations' unfinished
-    /// runs and the chat answers being written. Returns what has not ended
+    /// runs, repository actions in its work folders and the chat answers being
+    /// written. Returns what has not ended
     /// yet. Not deleting afterwards leaves the company stopped until Start.
     pub async fn company_delete_stop(
         &self,
@@ -111,6 +112,9 @@ impl AppCore {
                 // Ended on its own in between: nothing left to stop.
                 tracing::debug!(run = %run, error = %e, "an automation run was not cancelled");
             }
+        }
+        for run in facts::repository_actions(self.db.pool(), company).await? {
+            self.repo_action_run_stop(actor, run).await?;
         }
         for employee in facts::employees(self.db.pool(), company).await? {
             self.chat_stop_writing(employee);

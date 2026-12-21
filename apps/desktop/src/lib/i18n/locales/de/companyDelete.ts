@@ -35,8 +35,6 @@ export default {
   "kind.chat_answer": "Schreibt im Chat: {title}",
   "kind.automation": "Automatisierung: {title}",
   "kind.repository_action": "Repository-Aktion: {title}",
-  "kind.installation": "Installation: {title}",
-  "kind.other_device": "Auf einem anderen Gerät: {title}",
   stopAll: "Alles stoppen",
   stopping: "Wird gestoppt. Das kann einen Moment dauern.",
   stopFailed: "Die Arbeit wurde nicht gestoppt",

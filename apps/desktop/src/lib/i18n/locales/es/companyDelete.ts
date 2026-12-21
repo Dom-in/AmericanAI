@@ -35,8 +35,6 @@ export default {
   "kind.chat_answer": "Escribiendo en el chat: {title}",
   "kind.automation": "Automatización: {title}",
   "kind.repository_action": "Acción de repositorio: {title}",
-  "kind.installation": "Instalando: {title}",
-  "kind.other_device": "En otro dispositivo: {title}",
   stopAll: "Detener todo",
   stopping: "Deteniendo. Puede tardar un momento.",
   stopFailed: "No se detuvo el trabajo",

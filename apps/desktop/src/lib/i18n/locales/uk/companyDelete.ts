@@ -35,8 +35,6 @@ export default {
   "kind.chat_answer": "Пише в чаті: {title}",
   "kind.automation": "Автоматизація: {title}",
   "kind.repository_action": "Дія з репозиторієм: {title}",
-  "kind.installation": "Встановлення: {title}",
-  "kind.other_device": "На іншому пристрої: {title}",
   stopAll: "Зупинити все",
   stopping: "Зупиняється. Це може тривати якийсь час.",
   stopFailed: "Роботу не зупинено",

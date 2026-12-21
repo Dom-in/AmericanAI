@@ -29,7 +29,7 @@ export interface RecordedUse {
   app_estimate_usd: number | null;
 }
 
-export type RunningKind = "task" | "chat_answer" | "automation" | "repository_action" | "installation" | "other_device";
+export type RunningKind = "task" | "chat_answer" | "automation" | "repository_action";
 
 export interface RunningPiece {
   kind: RunningKind;
