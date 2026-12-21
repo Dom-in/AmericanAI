@@ -28,6 +28,7 @@ pub mod extensions;
 pub mod file_library;
 pub mod goals;
 pub mod handbook;
+pub mod knowledge;
 pub mod learning;
 pub mod lifecycle;
 pub mod merged_done;

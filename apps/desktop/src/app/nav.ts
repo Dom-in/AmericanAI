@@ -87,7 +87,16 @@ export interface NavArea {
   description: string;
   /** Extra words the command palette should match. */
   keywords?: string;
+  /**
+   * Listed only once there is a use for it: "code" is a connected git account or a repository
+   * (`useNavNeeds`). Links, pins and Quick search always reach the area.
+   */
+  needs?: NavNeed;
 }
+
+export type NavNeed = "code";
+/** What a person has, so areas that need it are worth listing. */
+export type NavNeeds = ReadonlySet<NavNeed>;
 
 export type HubId = "chat" | "home" | "company" | "work" | "resources" | "marketplace" | "insight" | "later" | "system";
 
@@ -133,6 +142,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "How each company is divided, who heads each department and how many people work in it." },
   { id: "employees", path: "/employees", label: "Employees", icon: Users, hub: "company", status: "live", phase: 2,
     description: "The org chart and employee list: hire, suspend, retire and move people, and see what each one is doing.", keywords: "staff hire org chart organisation" },
+  { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "company", status: "live", phase: 5,
+    description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory notes wiki rules policy faq source" },
 
   { id: "tasks", path: "/tasks", label: "Tasks", icon: ListChecks, hub: "work", status: "live", phase: 3,
     description: "Every task as a sortable list: create, assign, start work and follow what happened.", keywords: "tasklist todo assign" },
@@ -179,15 +190,13 @@ export const NAV_AREAS: readonly NavArea[] = [
   { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "later", status: "planned", phase: 6,
     description: "Link your own devices so a company can use models and tools running on another machine you control.", keywords: "devices remote" },
 
-  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4,
+  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4, needs: "code",
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },
   { id: "development", path: "/development", label: "Development", icon: Code2, hub: "later", status: "planned", phase: 4,
     description: "Sandboxed development workspaces where employees edit, build and run code under your approval policy." },
   { id: "testing", path: "/testing", label: "Testing", icon: FlaskConical, hub: "later", status: "planned", phase: 4,
     description: "Test runs started by employees, with results attached to the task as completion evidence.", keywords: "qa" },
 
-  { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "later", status: "planned", phase: 5,
-    description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory" },
   { id: "skills", path: "/skills", label: "Skills", icon: HardDrive, hub: "resources", status: "live", phase: 5,
     description: "Installed skill packages: instructions employees can be given, with their approval, on/off state and assignments.", keywords: "skills packages instructions grants" },
 
@@ -250,6 +259,11 @@ export function hubById(id: HubId): Hub {
 
 export function areasOfHub(id: HubId): NavArea[] {
   return NAV_AREAS.filter((a) => a.hub === id);
+}
+
+/** The areas worth listing: without those whose need is not met, except the open one. */
+export function listedAreas(areas: readonly NavArea[], has: NavNeeds, current?: NavArea): NavArea[] {
+  return areas.filter((a) => !a.needs || has.has(a.needs) || a.id === current?.id);
 }
 
 /** A hub is planned only when nothing in it is built yet. */
@@ -334,11 +348,11 @@ export function railFor(opts: { showAll: boolean; current: NavArea | undefined; 
 }
 
 /** The groups in the More panel: everything that is not already one of the simple rail's buttons. */
-export function moreGroups(): { hub: Hub; areas: NavArea[] }[] {
+export function moreGroups(has: NavNeeds, current?: NavArea): { hub: Hub; areas: NavArea[] }[] {
   const onRail = new Set<string>([...SIMPLE_AREAS, "settings"]);
   // What is not built yet goes last, under everything that works.
   return [...HUBS.filter((h) => h.id !== "marketplace" && h.id !== "later"), hubById("later")]
-    .map((hub) => ({ hub, areas: areasOfHub(hub.id).filter((a) => !onRail.has(a.id)) }))
+    .map((hub) => ({ hub, areas: listedAreas(areasOfHub(hub.id), has, current).filter((a) => !onRail.has(a.id)) }))
     .filter((g) => g.areas.length > 0);
 }
 

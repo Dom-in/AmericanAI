@@ -10,7 +10,7 @@ function status(patch: Partial<UpdateStatus> = {}): UpdateStatus {
 }
 const run = (events: UpdateEvent[], from: UpdateState = initialUpdateState) => events.reduce(reduceUpdate, from);
 const checksOn: UpdateEvent = { type: "checksOn", on: true };
-const found: UpdateEvent = { type: "checkFinished", result: { current_version: "0.1.1", update: v012 }, ownerAsked: false, now: NOW };
+const found: UpdateEvent = { type: "checkFinished", result: { current_version: "0.1.1", update: v012, downloaded: false }, ownerAsked: false, now: NOW };
 
 describe("update machine: available", () => {
   it("a background check that finds a version shows the banner when checks are on", () => {
@@ -26,7 +26,7 @@ describe("update machine: available", () => {
     expect(s.currentVersion).toBe("0.1.1");
   });
   it("a check that finds nothing records up to date only when the owner asked", () => {
-    const none = { current_version: "0.1.1", update: null };
+    const none = { current_version: "0.1.1", update: null, downloaded: false };
     expect(run([{ type: "checkFinished", result: none, ownerAsked: true, now: NOW }]).upToDateAt).toBe(NOW);
     expect(run([{ type: "checkFinished", result: none, ownerAsked: false, now: NOW }]).upToDateAt).toBeNull();
   });
@@ -59,11 +59,27 @@ describe("update machine: dismissed", () => {
   });
   it("a newer version is shown even while an older one is dismissed", () => {
     const v013 = { ...v012, version: "0.1.3" };
-    const s = run([checksOn, found, { type: "dismiss", now: NOW }, { ...found, result: { current_version: "0.1.1", update: v013 } }]);
+    const s = run([checksOn, found, { type: "dismiss", now: NOW }, { ...found, result: { current_version: "0.1.1", update: v013, downloaded: false } }]);
     expect(bannerPhase(s, NOW + 1000)?.kind).toBe("available");
   });
   it("starts empty, so a restart shows the banner again", () => {
     expect(initialUpdateState.dismissed).toBeNull();
+  });
+});
+
+describe("update machine: a check while a download waits for the restart", () => {
+  const ready = run([checksOn, found, { type: "downloadStarted" }, { type: "downloadFinished", outcome: { status: "ready", version: "0.1.2", size_bytes: 1 } }, { type: "waitForWork", on: true }]);
+  it("keeps the same version ready, and the restart that was asked for", () => {
+    const s = run([{ type: "checkStarted", ownerAsked: false }, { ...found, result: { current_version: "0.1.1", update: v012, downloaded: true } }], ready);
+    expect(s.phase).toEqual({ kind: "ready", update: v012 });
+    expect(s.waitingForWork).toBe(true);
+    expect(versionMode(s)).toBe("ready");
+  });
+  it("offers a newer version as a new download, with no restart waiting for it", () => {
+    const v013 = { ...v012, version: "0.1.3" };
+    const s = run([{ ...found, result: { current_version: "0.1.1", update: v013, downloaded: false } }], ready);
+    expect(s.phase).toEqual({ kind: "available", update: v013 });
+    expect(s.waitingForWork).toBe(false);
   });
 });
 

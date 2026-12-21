@@ -24,7 +24,7 @@ mod store;
 pub(crate) use content::clean_name;
 pub use content::{
     AttachmentKind, MAX_IMAGE_BYTES, MAX_PER_TARGET, MAX_TEXT_BYTES, MAX_WAITING_BYTES,
-    MAX_WAITING_FILES, Refusal, recognise,
+    MAX_WAITING_FILES, Refusal, clean_name, recognise,
 };
 pub use store::{ATTACHMENTS_DIR_NAME, AttachmentStore};
 

@@ -49,7 +49,6 @@ export default {
   notEnabled: "{name} (niewłączony)",
   repos: "Zaufane repozytoria",
   reposNote: "Niektóre aplikacje czytają ustawienia z repozytorium. Działają tylko w repozytorium, któremu tu ufasz, i nigdy, gdy gałąź zmieniła te ustawienia.",
-  noRepos: "Ta firma nie ma połączonych repozytoriów.",
   noClone: "Brak lokalnej kopii",
   trustConfig: "Ufaj jego konfiguracji",
   trustFailed: "Nie udało się zmienić zaufania dla {name}",

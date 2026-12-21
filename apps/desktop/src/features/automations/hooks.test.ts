@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { t } from "@/lib/i18n";
-import { emptyHookForm, HOOK_ACTIONS, hookProblems, OWNER_EVENTS, toHookSpec, webhookUrlOk, type HookForm } from "./hooks";
+import { emptyHookForm, HOOK_ACTIONS, hookProblems, OWNER_EVENTS, ownerEvents, toHookSpec, webhookUrlOk, type HookForm } from "./hooks";
 
 const form = (over: Partial<HookForm>): HookForm => ({ ...emptyHookForm(), name: "Ping", title: "Done", ...over });
 
@@ -32,5 +32,12 @@ describe("on-event hooks form", () => {
     for (const ev of OWNER_EVENTS) expect(t(`automationHooks.event.${ev}`)).not.toBe(`automationHooks.event.${ev}`);
     for (const a of HOOK_ACTIONS) expect(t(`automationHooks.action.${a}`)).not.toBe(`automationHooks.action.${a}`);
     for (const k of ["needName", "needTitle", "needTarget", "needUrl", "needSecretPrefix", "needPerHour"]) expect(t(`automationHooks.${k}`)).not.toBe(`automationHooks.${k}`);
+  });
+});
+
+describe("events of repositories", () => {
+  it("are offered only to someone who works with code", () => {
+    expect(ownerEvents(true)).toEqual([...OWNER_EVENTS]);
+    expect(ownerEvents(false)).toEqual(["task_done", "budget_warning", "run_needs_attention"]);
   });
 });
