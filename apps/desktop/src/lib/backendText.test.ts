@@ -53,7 +53,7 @@ describe("backend text", () => {
   it("translates what the bell says about models, accounts and automations", async () => {
     await setLocale("pl");
     const lines: [string, string][] = [
-      ["Ola switching model: provider unavailable", "Ola przechodzi na inny model AI"],
+      ["Ola switching model: provider unavailable", "Ola potrzebuje innego modelu AI"],
       ["Ola resumed work: Raport", "Ola wraca do pracy: Raport"],
       ["Account unavailable", "Konto AI nie działa"],
       ['account "atrapa" is now unavailable', "Konta „atrapa” nie można teraz używać."],
@@ -132,6 +132,7 @@ describe("notifications in the bell", () => {
     expect(backendLine("Task completed")).toBe("Zadanie ukończone");
     expect(backendLine("Task completed: Answer a message in the chat")).toBe("Zadanie ukończone: Odpowiedz na wiadomość na czacie");
     expect(backendLine("Approval needed: Alex")).toBe("Potrzebna zgoda: Alex");
+    expect(backendText('provider overloaded or server error (500): {"error":"x"}')).toMatchObject({ text: expect.stringContaining("ma awarię"), detail: expect.stringContaining("500") });
     expect(backendLine("Emergency stop released")).toBe("Wyłączono zatrzymanie awaryjne");
     expect(backendText("Alex completed: Napisz odpowiedź\n\nThe owner is talking with you")).toMatchObject({ text: "Alex ma gotowe: Napisz odpowiedź", key: "notify.finished" });
   });
