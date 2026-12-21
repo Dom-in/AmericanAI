@@ -18,7 +18,7 @@ export function ComfortSettings() {
       </dd>
       <dt>{t("app.textSize")}</dt>
       <dd>
-        <Segmented label={t("app.textSize")} value={String(comfort.textScale)} options={TEXT_SCALES.map((s) => ({ value: String(s), label: `${s}%` }))} onChange={(v) => setComfort({ textScale: Number(v) as TextScale })} />
+        <Segmented label={t("app.textSize")} value={String(comfort.textScale)} options={TEXT_SCALES.map((s) => ({ value: String(s), label: t(`app.textScale.${s}`) }))} onChange={(v) => setComfort({ textScale: Number(v) as TextScale })} />
         <p className="field-hint">{t("app.textSizeHint")}</p>
       </dd>
       <dt>{t("app.density")}</dt>
