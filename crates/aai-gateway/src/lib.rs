@@ -37,7 +37,7 @@ pub use gateway::{
     NewAccount, PAID_TEST_NEEDS_CONSENT, ProbeRefusal, TestBilling, probe_allowed,
 };
 pub use provider::{EventStream, ModelProvider, ProviderResult};
-pub use providers::{MockProvider, MockStep};
+pub use providers::{MockProvider, MockStep, TRIAL_REPLY};
 pub use registry::RegisteredModel;
 pub use secrets::{KeyringStore, MemorySecretStore, SecretError, SecretStore};
 pub use types::*;

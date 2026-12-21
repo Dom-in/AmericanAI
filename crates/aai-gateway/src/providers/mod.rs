@@ -8,6 +8,6 @@ pub mod openai_compat;
 pub use anthropic::AnthropicProvider;
 pub use bedrock::{BedrockCredentials, BedrockProvider};
 pub use chatgpt_plan::ChatGptPlanProvider;
-pub use mock::{MockProvider, MockStep};
+pub use mock::{MockProvider, MockStep, TRIAL_REPLY};
 pub use ollama::OllamaProvider;
 pub use openai_compat::OpenAiCompatProvider;
