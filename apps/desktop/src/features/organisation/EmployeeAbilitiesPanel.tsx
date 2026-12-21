@@ -1,4 +1,5 @@
 import { RiskMark } from "@/components/work";
+import { TIER_LABEL, tierFromRating } from "@/features/fallback-blocks/logic";
 import type { EmployeeProfileView } from "@/lib/api";
 import { t as tt } from "@/lib/i18n";
 
@@ -59,7 +60,7 @@ export function EmployeeAbilitiesPanel({ view }: { view: EmployeeProfileView }) 
           </dd>
           <dt>{tt("org.modelPolicy")}</dt>
           <dd>
-            {tt("org.tierPreferred", { tier: e.profile.model_policy.preferred_tier })}
+            {tt("org.tierPreferred", { tier: TIER_LABEL[tierFromRating(e.profile.model_policy.preferred_tier)] })}
             {e.profile.model_policy.requires_tools ? ` · ${tt("org.needsTools")}` : ""}
             {e.profile.model_policy.requires_vision ? ` · ${tt("org.needsVision")}` : ""}
             {e.profile.model_policy.allow_local_only ? ` · ${tt("org.localOnly")}` : ""}
