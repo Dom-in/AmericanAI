@@ -1604,6 +1604,8 @@ export interface Preferences {
   show_all_features: boolean;
   /** Check for a signed release once at startup. null: never chosen (first-run setup). */
   auto_check_updates: boolean | null;
+  /** The version whose "What's new" was last closed, or the one a new install started on. null: never stored. */
+  last_seen_version: string | null;
 }
 
 export interface EmergencyStopState {

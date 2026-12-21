@@ -114,15 +114,16 @@ pub fn open_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Erro
 
 /// Put the saved appearance and navigation choices back to the defaults when
 /// the owner asked for it in the recovery window. The choice about update
-/// checks is not layout and stays.
+/// checks and the last version seen in "What's new" are not layout and stay.
 pub async fn apply_layout_reset(starts: &Starts, core: &aai_app::AppCore) {
     if !starts.layout_reset_asked() {
         return;
     }
     let reset = async {
-        let kept = core.preferences().await?.auto_check_updates;
+        let kept = core.preferences().await?;
         core.set_preferences(aai_app::Preferences {
-            auto_check_updates: kept,
+            auto_check_updates: kept.auto_check_updates,
+            last_seen_version: kept.last_seen_version,
             ..Default::default()
         })
         .await
