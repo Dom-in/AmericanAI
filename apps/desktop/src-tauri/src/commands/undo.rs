@@ -38,14 +38,14 @@ pub async fn undo_restore_run(
     force: bool,
 ) -> ApiResult<Vec<RestoreRecord>> {
     let actor = state.owner.current().await?.actor();
-    Ok(state
+    state
         .core
         .restore_seen_run_files(&actor, run_id, &seen, RestoreOptions { force })
         .await
         .map_err(|e| match e {
             CoreError::Conflict(_) => ApiError::keyed(e, "undo.files_changed"),
             e => e.into(),
-        })?)
+        })
 }
 
 #[tauri::command]
