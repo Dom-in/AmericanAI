@@ -23,6 +23,7 @@ export default {
   "cost.local": "Körs på den här datorn, utan avgift per meddelande.",
   "cost.listed_free": "Tjänsten anger att denna AI är utan avgift. Den har gränser som kan ändras.",
   "cost.metered": "Tjänsten tar betalt av dig för varje användning.",
+  "cost.may_charge": "En server på en adress du angav. AI-tjänsten där kan ta betalt för varje användning.",
   "cost.test_only": "Ingen riktig AI: den svarar inte på dina meddelanden. Kostar inget.",
   "key.label": "Din API-nyckel",
   "key.hint": "Den sparas i datorns skyddade nyckellager och visas aldrig igen.",

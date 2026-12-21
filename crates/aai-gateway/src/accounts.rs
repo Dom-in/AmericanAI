@@ -72,6 +72,17 @@ impl ProviderAccount {
         })
     }
 
+    /// The AI runs on this computer: a provider that always does, or any
+    /// server whose address is this computer (such as a custom one at
+    /// 127.0.0.1). Nobody charges per request for those.
+    pub fn on_this_computer(&self) -> bool {
+        self.provider.descriptor().local
+            || self
+                .effective_base_url()
+                .and_then(|u| reqwest::Url::parse(&u).ok())
+                .is_some_and(|u| crate::error::is_loopback(&u))
+    }
+
     pub fn secret_ref(&self) -> String {
         secret_ref(self.id)
     }
@@ -209,4 +220,40 @@ fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<ProviderAccount, StorageError
         created_at: parse_ts(r.get("created_at"))?,
         updated_at: parse_ts(r.get("updated_at"))?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn account(provider: ProviderKind, base_url: Option<&str>) -> ProviderAccount {
+        ProviderAccount {
+            id: AccountId::new(),
+            provider,
+            display_name: "a".into(),
+            auth_method: AuthMethod::None,
+            base_url: base_url.map(str::to_string),
+            has_secret: false,
+            account_group: None,
+            priority: 0,
+            enabled: true,
+            monthly_limit_usd: None,
+            default_model: None,
+            health: AccountHealth::default(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn a_server_at_this_computers_address_runs_on_this_computer() {
+        let custom = |url| account(ProviderKind::Custom, Some(url)).on_this_computer();
+        assert!(custom("http://127.0.0.1:8080/v1"));
+        assert!(custom("http://localhost:1234/v1"));
+        assert!(custom("http://[::1]:8080/v1"));
+        assert!(!custom("https://api.example.com/v1"));
+        assert!(!custom("http://192.168.1.20:8080/v1"));
+        assert!(account(ProviderKind::Ollama, None).on_this_computer());
+        assert!(!account(ProviderKind::OpenAi, None).on_this_computer());
+    }
 }

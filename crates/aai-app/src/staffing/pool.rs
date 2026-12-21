@@ -72,7 +72,7 @@ pub(crate) async fn pool_of(
                 account_name: a.display_name.clone(),
                 provider: a.provider,
                 provider_name: d.name.to_string(),
-                local: d.local,
+                local: a.on_this_computer(),
                 account_enabled: a.enabled,
             })
         })

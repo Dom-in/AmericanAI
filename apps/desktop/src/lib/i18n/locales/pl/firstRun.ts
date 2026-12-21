@@ -23,6 +23,7 @@ export default {
   "cost.local": "Działa na tym komputerze, bez opłat za wiadomości.",
   "cost.listed_free": "Serwis podaje, że ta AI jest bez opłat. Ma limity, które mogą się zmienić.",
   "cost.metered": "Serwis pobiera od Ciebie opłatę za każde użycie.",
+  "cost.may_charge": "Serwer pod podanym przez Ciebie adresem. Usługa AI pod tym adresem może pobierać opłatę za każde użycie.",
   "cost.test_only": "To nie jest prawdziwa AI: nie odpowiada na Twoje wiadomości. Nic nie kosztuje.",
   "key.label": "Twój klucz API",
   "key.hint": "Trafia do chronionego magazynu kluczy tego komputera i nie będzie więcej pokazywany.",

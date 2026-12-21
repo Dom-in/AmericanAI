@@ -23,6 +23,7 @@ export default {
   "cost.local": "Runs on this computer, with no charge per message.",
   "cost.listed_free": "The service lists this AI at no charge. It has limits that can change.",
   "cost.metered": "The service charges you for each use.",
+  "cost.may_charge": "A server at an address you gave. The AI service there may charge for each use.",
   "cost.test_only": "Not a real AI: it doesn't answer your messages. Costs nothing.",
   "key.label": "Your API key",
   "key.hint": "It's stored in the protected key store of this computer and never shown again.",

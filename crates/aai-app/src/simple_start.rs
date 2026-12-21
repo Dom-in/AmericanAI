@@ -42,6 +42,8 @@ use std::collections::HashMap;
 
 /// Provider id of the built-in test provider, whose replies are scripted.
 const MOCK: &str = "mock";
+/// Provider id of a server at an address the owner gives.
+const CUSTOM: &str = "custom";
 /// The only vendor app that can answer in the chat (`crate::cli_chat`).
 const CHAT_AGENT: &str = "claude-code";
 /// Most models offered: a newcomer picks from a short list.
@@ -59,6 +61,9 @@ pub enum StartCost {
     Plan,
     /// The provider charges for use, or does not say what it charges.
     Metered,
+    /// A server at an address the owner gave, not on this computer, with no
+    /// known price: its provider may charge for use.
+    MayCharge,
     /// The built-in test provider: not a real AI.
     TestOnly,
 }
@@ -159,6 +164,7 @@ fn cost_of(m: &AvailableModel) -> StartCost {
         Price::Local => StartCost::Local,
         Price::FreeTier => StartCost::ListedFree,
         Price::Subscription => StartCost::Plan,
+        Price::Unknown if m.facts.key.provider == CUSTOM => StartCost::MayCharge,
         _ => StartCost::Metered,
     }
 }
@@ -705,5 +711,25 @@ mod tests {
         };
         assert_eq!(cost_of(&priced(Price::Subscription)), StartCost::Plan);
         assert_eq!(cost_of(&priced(Price::Unknown)), StartCost::Metered);
+    }
+
+    #[test]
+    fn a_custom_server_is_free_here_and_may_charge_elsewhere() {
+        let custom = |price| AvailableModel {
+            account_id: AccountId::new(),
+            account_name: "a".into(),
+            provider_name: "a".into(),
+            facts: aai_staffing::ModelFacts {
+                price,
+                ..aai_staffing::ModelFacts::bare(aai_staffing::ModelKey {
+                    provider: CUSTOM.into(),
+                    model_id: "m".into(),
+                })
+            },
+        };
+        // On this computer (the pool marks it local, so its price is Local).
+        assert_eq!(cost_of(&custom(Price::Local)), StartCost::Local);
+        // Elsewhere, with no price known: never "free", never a certain charge.
+        assert_eq!(cost_of(&custom(Price::Unknown)), StartCost::MayCharge);
     }
 }
