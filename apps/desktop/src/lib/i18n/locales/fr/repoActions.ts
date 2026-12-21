@@ -62,7 +62,7 @@ export default {
   power: "Elle s’exécute avec vos droits, avec accès à vos fichiers et à Internet. Les programmes qu’elle lance peuvent faire plus que ce que vous voyez ici, par exemple les tests du projet. Les employés ne peuvent ni exécuter ni modifier les actions.",
   taskFiles: "Dans le dossier d’une tâche, elle exécute tout ce que l’employé y a laissé : son code et ses tests, des fichiers comme les scripts de package.json, build.rs ou conftest.py, et les paquets installés. Avant qu’elle s’y exécute, vous voyez chaque fichier qui diffère de l’état au début de la tâche.",
   confirmTitle: "Exécuter « {name} » avec ces modifications ?",
-  confirmBody: "Dans le dossier de « {task} », ces éléments diffèrent de l’état au début de la tâche. Exécuter là les exécute avec vos droits, et l’employé les a écrits ou modifiés. Si quelque chose change après que vous avez regardé, rien ne s’exécute.",
+  confirmBody: "Dans le dossier de « {task} », ces éléments diffèrent de l’état au début de la tâche. Exécuter là les exécute avec vos droits, et l’employé les a écrits ou modifiés. Si le contenu d’un fichier change après que vous avez regardé, rien ne s’exécute. Les dossiers comme node_modules et les fichiers de plus de 64 Mo ne sont comparés que par nom, taille et date : une modification habile peut y passer inaperçue.",
   confirmRun: "Exécuter quand même",
   groupRuns: "Décident de ce qui s’exécute",
   groupOther: "Autres modifications",

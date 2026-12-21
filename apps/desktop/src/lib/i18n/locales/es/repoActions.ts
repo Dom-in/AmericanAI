@@ -62,7 +62,7 @@ export default {
   power: "Se ejecuta con tus permisos, con acceso a tus archivos y a internet. Los programas que inicia pueden hacer más de lo que ves aquí, por ejemplo las pruebas del propio proyecto. Los empleados no pueden ejecutar ni cambiar acciones.",
   taskFiles: "En la carpeta de una tarea ejecuta todo lo que el empleado dejó allí: su código y sus pruebas, archivos como los scripts de package.json, build.rs o conftest.py, y los paquetes instalados. Antes de ejecutarla allí, ves cada archivo que difiere de cómo estaba al empezar la tarea.",
   confirmTitle: "¿Ejecutar «{name}» con estos cambios?",
-  confirmBody: "En la carpeta de «{task}», esto difiere de cómo estaba al empezar la tarea. Ejecutar allí lo ejecuta con tus permisos, y lo escribió o cambió el empleado. Si algo cambia después de que lo mires, no se ejecuta.",
+  confirmBody: "En la carpeta de «{task}», esto difiere de cómo estaba al empezar la tarea. Ejecutar allí lo ejecuta con tus permisos, y lo escribió o cambió el empleado. Si el contenido de un archivo cambia después de que lo mires, no se ejecuta. Las carpetas como node_modules y los archivos de más de 64 MB solo se comparan por nombre, tamaño y hora, así que un cambio cuidadoso allí puede pasar desapercibido.",
   confirmRun: "Ejecutar de todos modos",
   groupRuns: "Deciden qué se ejecuta",
   groupOther: "Otros cambios",

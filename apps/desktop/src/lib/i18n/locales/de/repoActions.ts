@@ -62,7 +62,7 @@ export default {
   power: "Er läuft mit Ihren Rechten und hat Zugriff auf Ihre Dateien und das Internet. Programme, die er startet, können mehr tun, als Sie hier sehen, zum Beispiel die eigenen Tests des Projekts. Mitarbeiter können Aktionen weder ausführen noch ändern.",
   taskFiles: "Im Ordner einer Aufgabe führt es alles aus, was der Mitarbeiter dort hinterlassen hat: seinen Code und seine Tests, Dateien wie die Skripte in package.json, build.rs oder conftest.py und installierte Pakete. Bevor es dort läuft, sehen Sie jede Datei, die sich vom Stand zu Beginn der Aufgabe unterscheidet.",
   confirmTitle: "„{name}“ mit diesen Änderungen ausführen?",
-  confirmBody: "Im Ordner von „{task}“ unterscheiden sich diese vom Stand zu Beginn der Aufgabe. Ein Lauf dort führt sie mit Ihren Rechten aus, und der Mitarbeiter hat sie geschrieben oder geändert. Ändert sich etwas, nachdem Sie hingesehen haben, läuft es nicht.",
+  confirmBody: "Im Ordner von „{task}“ unterscheiden sich diese vom Stand zu Beginn der Aufgabe. Ein Lauf dort führt sie mit Ihren Rechten aus, und der Mitarbeiter hat sie geschrieben oder geändert. Ändert sich der Inhalt einer Datei, nachdem Sie hingesehen haben, läuft es nicht. Ordner wie node_modules und Dateien über 64 MB werden nur nach Name, Größe und Zeit verglichen; eine geschickte Änderung dort kann unbemerkt bleiben.",
   confirmRun: "Trotzdem ausführen",
   groupRuns: "Bestimmen, was läuft",
   groupOther: "Andere Änderungen",

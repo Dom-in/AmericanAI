@@ -62,7 +62,7 @@ export default {
   power: "Działa z Twoimi uprawnieniami, z dostępem do Twoich plików i internetu. Uruchomione przez nie programy mogą robić więcej, niż tu widać, na przykład testy projektu. Pracownicy nie mogą uruchamiać ani zmieniać akcji.",
   taskFiles: "Uruchomiona w folderze zadania wykonuje wszystko, co zostawił tam pracownik: jego kod i testy, pliki takie jak skrypty w package.json, build.rs czy conftest.py oraz zainstalowane pakiety. Zanim się tam uruchomi, zobaczysz każdy plik, który różni się od stanu na początku zadania.",
   confirmTitle: "Uruchomić „{name}” z tymi zmianami?",
-  confirmBody: "W folderze zadania „{task}” te pliki różnią się od stanu na początku zadania. Uruchomienie tam wykona je z Twoimi uprawnieniami, a napisał je lub zmienił pracownik. Jeśli coś się zmieni, gdy już je obejrzysz, akcja się nie uruchomi.",
+  confirmBody: "W folderze zadania „{task}” te pliki różnią się od stanu na początku zadania. Uruchomienie tam wykona je z Twoimi uprawnieniami, a napisał je lub zmienił pracownik. Jeśli treść pliku zmieni się, gdy już go obejrzysz, akcja się nie uruchomi. Foldery takie jak node_modules i pliki większe niż 64 MB są porównywane tylko po nazwie, rozmiarze i czasie, więc staranna zmiana może tam przejść niezauważona.",
   confirmRun: "Uruchom mimo to",
   groupRuns: "Decydują, co się uruchomi",
   groupOther: "Inne zmiany",

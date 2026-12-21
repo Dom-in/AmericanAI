@@ -62,7 +62,7 @@ export default {
   power: "Det körs som du, med tillgång till dina filer och internet. Program som det startar kan göra mer än du ser här, till exempel projektets egna tester. Anställda kan inte köra eller ändra åtgärder.",
   taskFiles: "Körs det i en uppgifts mapp kör det allt som den anställda lämnat där: deras kod och tester, filer som skripten i package.json, build.rs eller conftest.py, och installerade paket. Innan det körs där ser du varje fil som skiljer sig från hur det var när uppgiften började.",
   confirmTitle: "Kör ”{name}” med de här ändringarna?",
-  confirmBody: "I mappen för ”{task}” skiljer sig de här från hur det var när uppgiften började. Att köra där kör dem som du, och den anställda har skrivit eller ändrat dem. Ändras något efter att du tittat körs det inte.",
+  confirmBody: "I mappen för ”{task}” skiljer sig de här från hur det var när uppgiften började. Att köra där kör dem som du, och den anställda har skrivit eller ändrat dem. Ändras en fils innehåll efter att du tittat körs det inte. Mappar som node_modules och filer över 64 MB jämförs bara på namn, storlek och tid, så en noggrann ändring där kan gå obemärkt förbi.",
   confirmRun: "Kör ändå",
   groupRuns: "Avgör vad som körs",
   groupOther: "Andra ändringar",
