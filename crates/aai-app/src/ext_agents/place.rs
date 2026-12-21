@@ -339,7 +339,13 @@ impl AppCore {
             ..self.place_record(id).await?
         };
         self.db.settings().set(&place_key(id), &place).await?;
-        self.start_task_work(id).await?;
+        match task.assignee {
+            // Never started: it has to become ready first.
+            Some(a) if matches!(task.status, TaskStatus::Backlog | TaskStatus::Planned) => {
+                self.assign_and_start(id, a).await?
+            }
+            _ => self.start_task_work(id).await?,
+        };
         Ok(())
     }
 

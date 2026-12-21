@@ -37,7 +37,7 @@ export interface GuideStep {
   problem: GuideProblem | null;
 }
 
-export type GuideBlocker = "paused" | "no_ai" | "no_code_tools" | "app_not_allowed" | "app_missing" | "app_signed_out" | "app_off" | "repository_not_trusted";
+export type GuideBlocker = "paused" | "no_ai" | "no_code_tools" | "app_not_allowed" | "files_not_allowed" | "app_missing" | "app_signed_out" | "app_off" | "repository_not_trusted";
 
 export interface GuideEmployee {
   id: string;

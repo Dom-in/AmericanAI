@@ -308,6 +308,12 @@ impl World {
         }
     }
 
+    /// "Allow Ada to change files".
+    async fn allow_files(&self, who: EmployeeId) {
+        let going_on = self.core.ext_agent_allow_files(&self.owner, who).await;
+        going_on.unwrap();
+    }
+
     async fn trust(&self, company: CompanyId, repo: &str) {
         self.core
             .ext_agent_set_repo_trusted(&self.owner, company, repo, true)
@@ -354,10 +360,18 @@ impl World {
         started
     }
 
+    /// Where a task stands, for a test that fails.
+    async fn why(&self, id: TaskId) -> String {
+        let task = self.core.tasks.get_task(id).await.unwrap();
+        let runs = self.core.engine.store().list_for_task(id).await.unwrap();
+        let causes: Vec<_> = runs.iter().map(|r| &r.state.stop_cause).collect();
+        format!("{} {:?} {causes:?}", task.status, task.status_reason)
+    }
+
     /// The first use of an agent waits for the owner.
     async fn approve(&self, id: TaskId) {
         let asked = self.core.ext_agent_approvals().await.unwrap();
-        assert_eq!(asked.len(), 1);
+        assert_eq!(asked.len(), 1, "{}", self.why(id).await);
         self.core
             .ext_agent_decide(&self.owner, &asked[0].id, true)
             .await
@@ -386,6 +400,7 @@ async fn ready() -> Ready {
     let repo = w.connect(account, "widgets", Some(false)).await;
     w.works_through_the_agent(ada).await;
     w.allow_agent(company, ada).await;
+    w.allow_files(ada).await;
     w.trust(company, &repo).await;
     w.open_to_employees(&repo, true).await;
     w.at(GuideStepId::Task, GuideProblem::NoTask).await;
@@ -430,6 +445,8 @@ async fn a_fresh_profile_is_led_to_its_first_pull_request() {
     w.works_through_the_agent(ada).await;
     assert_eq!(w.blocker().await, Some(GuideBlocker::AppNotAllowed));
     w.allow_agent(company, ada).await;
+    assert_eq!(w.blocker().await, Some(GuideBlocker::FilesNotAllowed));
+    w.allow_files(ada).await;
     assert_eq!(w.blocker().await, Some(GuideBlocker::RepositoryNotTrusted));
     w.trust(company, &repo).await;
     w.at(GuideStepId::Employee, GuideProblem::ClosedToEmployees)
@@ -561,6 +578,7 @@ async fn a_company_and_the_way_back_are_asked_when_nobody_chose() {
     let ada = w.hire(studio, "Ada").await;
     w.works_through_the_agent(ada).await;
     w.allow_agent(studio, ada).await;
+    w.allow_files(ada).await;
     w.trust(studio, &repo).await;
     w.open_to_employees(&repo, true).await;
     w.at(GuideStepId::Finish, GuideProblem::NotChosen).await;
@@ -606,8 +624,12 @@ async fn an_employee_who_no_longer_can_is_named_with_the_reason() {
     r.w.allow_agent(r.company, r.ada).await;
 
     let mut gone = agent(&r.w.dir.path().join("script.json"));
+    gone.id = "gone".into();
     gone.executable = "aai-no-such-program".into();
     core.ext_agent_save(&r.w.owner, gone).await.unwrap();
+    core.ext_agent_set_staffing(&r.w.owner, r.ada, Some("gone"))
+        .await
+        .unwrap();
     assert_eq!(r.w.blocker().await, Some(GuideBlocker::AppMissing));
 
     // Somebody on the app's own engine, with the tools but without an AI.
