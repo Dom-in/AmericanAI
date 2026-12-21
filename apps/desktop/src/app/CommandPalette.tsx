@@ -7,6 +7,7 @@ import { debouncedAnnouncer, resultCountText } from "@/lib/announce";
 import { captureFocus } from "@/lib/focusReturn";
 import { cycleIndex, filterCommands, groupBySection, paletteKey, type PaletteCommand } from "@/lib/palette";
 import { usePreferenceState, useWorkCounts } from "@/lib/queries";
+import { howToCommands, withHowTos } from "@/features/quick-search/howto";
 import { useQuickSearch } from "@/features/quick-search/useQuickSearch";
 import { useSearchCommands } from "@/features/search/useSearchCommands";
 import { useAppActions } from "./actions";
@@ -70,13 +71,14 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
   }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, onShowShortcuts, open]);
 
   // Records come first: chats, then what the backend search found, then Marketplace apps and
-  // skills, then the matching commands and areas.
+  // skills, then the matching commands and areas. "How do I…?" answers join them (howto.ts).
   const search = useSearchCommands(query, open);
   const quick = useQuickSearch(query, open);
   const results = useMemo(() => {
     const now = Date.now();
     if (query.trim() !== "") {
-      const matched = [...quick.chats, ...search.commands, ...quick.market, ...filterCommands(commands, query, (c) => usageBoost(usage[c.id], now))];
+      const found = [...quick.chats, ...search.commands, ...quick.market, ...filterCommands(commands, query, (c) => usageBoost(usage[c.id], now))];
+      const matched = withHowTos(found, howToCommands(query, (to) => void navigate(to)), query);
       if (matched.length > 0) return matched;
       // Nothing matched: offer to ask the main assistant instead of a dead end.
       const question = query.trim();
@@ -207,7 +209,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
                     aria-selected={index === active}
                     aria-labelledby={`palette-${c.id}-title`}
                     aria-describedby={c.hint ? `palette-${c.id}-hint` : undefined}
-                    className={cx("palette-item", index === active && "is-active")}
+                    className={cx("palette-item", c.long && "is-long", index === active && "is-active")}
                     onMouseMove={() => index !== active && setActive(index)}
                     onClick={() => runCommand(c)}
                   >
