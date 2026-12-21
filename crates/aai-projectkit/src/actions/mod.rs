@@ -6,6 +6,10 @@
 //! It runs nothing: the application takes an approved action through the same
 //! shell guard as `shell.run` (see `aai-app` `repo_actions`).
 //!
+//! The hash says what was approved; the seal (an HMAC of it with a key the
+//! app keeps in the OS credential store) says the app stored it after a
+//! person approved it. Writing the database alone cannot make a command run.
+//!
 //! What the hash does and does not promise: it fixes the command text and
 //! the content of files in the repository that the command names. It cannot
 //! fix what those files or tools start in turn (`npm test` runs whatever
@@ -13,10 +17,12 @@
 //! says so next to the approve button.
 
 mod pins;
+mod project_files;
 mod store;
 mod tree;
 
 pub use pins::{PinnedFile, changed_pins, pin_files};
+pub use project_files::{changed_project_files, is_project_file};
 pub use store::RepoActionStore;
 pub use tree::{TreeState, tree_state};
 
@@ -195,6 +201,9 @@ pub struct RepoAction {
     pub draft: ActionDraft,
     pub pinned_files: Vec<PinnedFile>,
     pub sha256: String,
+    /// [`seal`] of this action; never sent to the screen.
+    #[serde(skip)]
+    pub seal: String,
     pub approved_by: String,
     pub approved_at: DateTime<Utc>,
 }
@@ -210,6 +219,59 @@ impl RepoAction {
         }
         Ok(())
     }
+
+    /// [`Self::verify`], and that the app sealed it with `key`.
+    pub fn verify_sealed(&self, key: &[u8]) -> KitResult<()> {
+        self.verify()?;
+        use hmac::Mac;
+        let mac = seal_mac(key, self.id, self.repository_id, &self.sha256)?;
+        let given = unhex(&self.seal).unwrap_or_default();
+        // Constant-time comparison.
+        if mac.verify_slice(&given).is_err() {
+            return Err(ProjectKitError::Conflict(format!(
+                "\"{}\" was not approved in this app on this computer; look at it and approve it again",
+                self.draft.name
+            )));
+        }
+        Ok(())
+    }
+}
+
+type HmacSha256 = hmac::Hmac<Sha256>;
+
+fn seal_mac(key: &[u8], id: Uuid, repository: RepositoryId, sha256: &str) -> KitResult<HmacSha256> {
+    use hmac::{KeyInit, Mac};
+    let mut mac = HmacSha256::new_from_slice(key)
+        .map_err(|e| ProjectKitError::Invalid(format!("unusable seal key: {e}")))?;
+    for part in [
+        "repo-action-seal/1".as_bytes(),
+        id.as_bytes(),
+        repository.to_string().as_bytes(),
+        sha256.as_bytes(),
+    ] {
+        mac.update(&(part.len() as u64).to_le_bytes());
+        mac.update(part);
+    }
+    Ok(mac)
+}
+
+/// The seal of an approved action: HMAC-SHA256 with the app's key over its
+/// id, repository and hash.
+pub fn seal(key: &[u8], id: Uuid, repository: RepositoryId, sha256: &str) -> KitResult<String> {
+    use hmac::Mac;
+    Ok(hex(&seal_mac(key, id, repository, sha256)?
+        .finalize()
+        .into_bytes()))
+}
+
+fn unhex(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok())
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

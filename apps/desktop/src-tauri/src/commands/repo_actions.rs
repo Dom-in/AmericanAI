@@ -68,11 +68,12 @@ pub async fn repo_action_run(
     action_id: RepoActionId,
     sha256: String,
     task_id: Option<TaskId>,
+    confirmed_files: Vec<String>,
 ) -> ApiResult<RepoActionRun> {
     let actor = state.owner.current().await?.actor();
     Ok(state
         .core
-        .repo_action_run(&actor, action_id, &sha256, task_id)
+        .repo_action_run(&actor, action_id, &sha256, task_id, &confirmed_files)
         .await?)
 }
 

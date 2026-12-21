@@ -37,6 +37,7 @@ globset = { version = "0.4", default-features = false }
 sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
 # Binding an install pre-approval to the exact command (already in the tree via sqlx).
 sha2 = "0.11"
+hmac = "0.13"
 
 [dev-dependencies]
 tempfile.workspace = true

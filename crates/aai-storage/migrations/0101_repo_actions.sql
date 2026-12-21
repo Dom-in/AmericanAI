@@ -6,8 +6,9 @@
 -- Only approved commands are stored: editing one is approving a new text.
 -- `sha256` covers everything that decides what runs (command, folder, time
 -- limit and the content of the files the command names). It is recomputed
--- from the row before every run, so a row changed behind the app's back does
--- not run.
+-- from the row before every run. `seal` is an HMAC of the id, repository and
+-- `sha256` with a key kept in the OS credential store, not in this database:
+-- something that can write this file cannot store a command that runs.
 CREATE TABLE repo_actions (
     id                TEXT PRIMARY KEY NOT NULL,
     repository_id     TEXT NOT NULL REFERENCES git_repositories(id) ON DELETE CASCADE,
@@ -21,6 +22,7 @@ CREATE TABLE repo_actions (
     -- JSON array of {path, sha256}.
     pinned_files      TEXT NOT NULL,
     sha256            TEXT NOT NULL,
+    seal              TEXT NOT NULL,
     approved_by       TEXT NOT NULL,
     approved_at       TEXT NOT NULL,
     UNIQUE (repository_id, name)

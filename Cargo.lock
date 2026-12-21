@@ -643,6 +643,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "globset",
+ "hmac",
  "regex",
  "serde",
  "serde_json",

@@ -49,6 +49,7 @@ fn action(r: &SqliteRow) -> KitResult<RepoAction> {
         pinned_files: serde_json::from_str::<Vec<PinnedFile>>(&pins)
             .map_err(|e| corrupt(format!("files: {e}")))?,
         sha256: r.try_get("sha256")?,
+        seal: r.try_get("seal")?,
         approved_by: r.try_get("approved_by")?,
         approved_at: parse_ts(&r.try_get::<String, _>("approved_at")?)?,
     })
@@ -154,8 +155,8 @@ impl RepoActionStore {
             }
         }
         let done = match replaces {
-            None => sqlx::query("INSERT INTO repo_actions (kind, name, command, working_directory, timeout_secs, pinned_files, sha256, approved_by, approved_at, id, repository_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)"),
-            Some(_) => sqlx::query("UPDATE repo_actions SET kind=?, name=?, command=?, working_directory=?, timeout_secs=?, pinned_files=?, sha256=?, approved_by=?, approved_at=? WHERE id=? AND repository_id=? AND sha256=?"),
+            None => sqlx::query("INSERT INTO repo_actions (kind, name, command, working_directory, timeout_secs, pinned_files, sha256, seal, approved_by, approved_at, id, repository_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"),
+            Some(_) => sqlx::query("UPDATE repo_actions SET kind=?, name=?, command=?, working_directory=?, timeout_secs=?, pinned_files=?, sha256=?, seal=?, approved_by=?, approved_at=? WHERE id=? AND repository_id=? AND sha256=?"),
         }
         .bind(a.draft.kind.as_str())
         .bind(&a.draft.name)
@@ -164,6 +165,7 @@ impl RepoActionStore {
         .bind(timeout)
         .bind(serde_json::to_string(&a.pinned_files)?)
         .bind(&a.sha256)
+        .bind(&a.seal)
         .bind(&a.approved_by)
         .bind(ts(a.approved_at))
         .bind(a.id.to_string())

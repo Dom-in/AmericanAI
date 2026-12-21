@@ -20,6 +20,7 @@ fn approved(repo: aai_git::RepositoryId, draft: ActionDraft) -> RepoAction {
         id: Uuid::now_v7(),
         repository_id: repo,
         sha256: draft.digest(repo, &[]).unwrap(),
+        seal: String::new(),
         draft,
         pinned_files: vec![],
         approved_by: "owner".into(),

@@ -7,8 +7,11 @@ use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use aai_core::id::TaskId;
 use aai_core::{CoreError, CoreResult};
+use aai_git::GitCli;
 use aai_projectkit::ProjectKitError;
-use aai_projectkit::actions::{ActionRun, RunEnd, RunStatus, TreeState, tree_state};
+use aai_projectkit::actions::{
+    ActionRun, RunEnd, RunStatus, TreeState, changed_project_files, tree_state,
+};
 use aai_security::{Actor, redact};
 use aai_tools::process::{OutputTap, run_process_tapped};
 use aai_tools::{CancellationToken, ToolError};
@@ -110,14 +113,17 @@ impl AppCore {
 
     /// Run an approved action in the repository's own folder, or in the
     /// folder of one of its tasks. `sha256` is the hash on the button that
-    /// was clicked. Returns as soon as the run is recorded; it goes on in
-    /// the background.
+    /// was clicked. `confirmed`: the changed project files of the task's
+    /// folder the person was shown and accepted (see
+    /// [`super::RepoWorkFolder::changed_project_files`]). Returns as soon as
+    /// the run is recorded; it goes on in the background.
     pub async fn repo_action_run(
         &self,
         actor: &Actor,
         action_id: Uuid,
         sha256: &str,
         task: Option<TaskId>,
+        confirmed: &[String],
     ) -> CoreResult<ActionRun> {
         let store = self.repo_action_store();
         let action = store.get(action_id).await?;
@@ -146,6 +152,17 @@ impl AppCore {
                     })?
             }
         };
+        let unconfirmed: Vec<String> = match task {
+            None => Vec::new(),
+            Some(_) => {
+                let base = GitCli::new().at(&clone_of(&repo)?).head_commit().await?;
+                changed_project_files(&folder, &base)
+                    .await?
+                    .into_iter()
+                    .filter(|f| !confirmed.contains(f))
+                    .collect()
+            }
+        };
         let by = self
             .repo_action_authorise(
                 actor,
@@ -158,15 +175,23 @@ impl AppCore {
                     "command": action.draft.command,
                     "sha256": action.sha256,
                     "task_id": task.map(|t| t.to_string()),
+                    "confirmed_files": confirmed,
                 }),
             )
             .await?;
+        if !unconfirmed.is_empty() {
+            return Err(CoreError::Conflict(format!(
+                "in this task's folder, {} changed and can change what \"{}\" runs; look at the change and confirm it before running",
+                unconfirmed.join(", "),
+                action.draft.name
+            )));
+        }
         if action.sha256 != sha256 {
             return Err(CoreError::Conflict(
                 "this action was changed since you opened this screen; look at it again".into(),
             ));
         }
-        approval_problem(&folder, &action)?;
+        approval_problem(&folder, &action, &self.repo_action_seal_key()?)?;
         // Asked again for this folder: project files and the owner's own
         // "always ask" patterns may differ from when it was approved.
         let guarded = self.repo_action_guard(company, &folder, &action.draft)?;

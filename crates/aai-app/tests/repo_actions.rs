@@ -13,7 +13,9 @@ use aai_git::service::NewConnectedRepo;
 use aai_git::worktree::NewWorktree;
 use aai_git::{GitCli, PrMode, RepoPolicy, RepositoryId, Templates};
 use aai_org::NewCompany;
-use aai_security::{Actor, AuditQuery};
+use aai_security::{
+    Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role, Secret, SessionAuthority,
+};
 use aai_storage::sqlx;
 use aai_tasks::{EvidenceKind, NewTask};
 use aai_workforce::CompanyGit;
@@ -44,6 +46,7 @@ struct World {
     company: CompanyId,
     repo: RepositoryId,
     clone: PathBuf,
+    authority: SessionAuthority,
     _dir: tempfile::TempDir,
 }
 
@@ -53,8 +56,20 @@ async fn world() -> World {
         .await
         .unwrap();
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Owner", None).await.unwrap();
-    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let password = Secret::new("Owner-long-Passw0rd".to_string());
+    let boot = authority
+        .bootstrap_owner(
+            "Owner",
+            Some(NewCredential::password("Owner-long-Passw0rd".to_string())),
+        )
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &password)
+        .await
+        .unwrap()
+        .0
+        .actor();
     let company = core
         .org
         .create_company(NewCompany::named("Studio"))
@@ -91,6 +106,7 @@ async fn world() -> World {
         company,
         repo,
         clone,
+        authority,
         _dir: dir,
     }
 }
@@ -125,8 +141,37 @@ impl World {
         task: Option<TaskId>,
     ) -> Result<RepoActionRun, CoreError> {
         self.core
-            .repo_action_run(&self.owner, a.id, &a.sha256, task)
+            .repo_action_run(&self.owner, a.id, &a.sha256, task, &[])
             .await
+    }
+
+    /// A signed-in person with `role` in the company.
+    async fn person(&self, name: &str, role: Role) -> Actor {
+        let password = format!("{name}-long-Passw0rd");
+        let user = self
+            .core
+            .security
+            .create_user(
+                &self.owner,
+                NewUser {
+                    display_name: name.into(),
+                    role,
+                    scope: if role.is_installation_wide() {
+                        CompanyScope::All
+                    } else {
+                        CompanyScope::only([self.company])
+                    },
+                    credential: NewCredential::password(password.clone()),
+                },
+            )
+            .await
+            .unwrap();
+        self.authority
+            .login(user.id, &Secret::new(password))
+            .await
+            .unwrap()
+            .0
+            .actor()
     }
 
     async fn until(&self, id: Uuid, what: impl Fn(&RepoActionRun) -> bool) -> RepoActionRun {
@@ -265,13 +310,13 @@ async fn only_a_person_approves_and_only_the_text_they_saw() {
     let a = w.approve(d.clone()).await;
     assert!(matches!(
         w.core
-            .repo_action_run(&Actor::System, a.id, &a.sha256, None)
+            .repo_action_run(&Actor::System, a.id, &a.sha256, None, &[])
             .await,
         Err(CoreError::PermissionDenied(_))
     ));
     assert!(matches!(
         w.core
-            .repo_action_run(&w.owner, a.id, &check.sha256[1..], None)
+            .repo_action_run(&w.owner, a.id, &check.sha256[1..], None, &[])
             .await,
         Err(CoreError::Conflict(_))
     ));
@@ -291,15 +336,103 @@ async fn only_a_person_approves_and_only_the_text_they_saw() {
     assert_eq!(again.id, a.id);
     w.ended(w.run(&again, None).await.unwrap().id).await;
 
-    // A row changed behind the app's back does not run.
-    sqlx::query("UPDATE repo_actions SET command='git --version'")
+    // A row changed behind the app's back does not run, not even with the
+    // matching hash written next to it: that needs the app's key.
+    let forged = RepoActionDraft {
+        command: "git --version".into(),
+        ..again.draft.clone()
+    };
+    let forged_hash = forged.digest(w.repo, &again.pinned_files).unwrap();
+    sqlx::query("UPDATE repo_actions SET command=?, sha256=?")
+        .bind(&forged.command)
+        .bind(&forged_hash)
         .execute(w.core.db.pool())
         .await
         .unwrap();
-    assert!(matches!(
-        w.run(&again, None).await,
-        Err(CoreError::Conflict(_))
-    ));
+    let refused = w
+        .core
+        .repo_action_run(&w.owner, again.id, &forged_hash, None, &[])
+        .await;
+    assert!(
+        matches!(refused, Err(CoreError::Conflict(_))),
+        "{refused:?}"
+    );
+    let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
+    assert!(view.actions[0].needs_approval.is_some());
+}
+
+#[tokio::test]
+async fn only_the_owner_or_an_admin_approves() {
+    let w = world().await;
+    let d = draft(RepoActionKind::Test, "Version", "git --version");
+    let check = w
+        .core
+        .repo_action_check(&w.owner, w.repo, d.clone())
+        .await
+        .unwrap();
+    let manager = w.person("Max", Role::Manager).await;
+    let refused = w
+        .core
+        .repo_action_approve(&manager, w.repo, d.clone(), &check.sha256, None)
+        .await;
+    assert!(
+        matches!(&refused, Err(CoreError::PermissionDenied(m)) if m.contains("manager")),
+        "{refused:?}"
+    );
+    assert!(
+        w.core
+            .repo_actions(&w.owner, w.repo)
+            .await
+            .unwrap()
+            .actions
+            .is_empty()
+    );
+
+    let admin = w.person("Ada", Role::Admin).await;
+    w.core
+        .repo_action_approve(&admin, w.repo, d, &check.sha256, None)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn changed_project_files_in_a_task_folder_are_confirmed_before_a_run() {
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    let a = w
+        .approve(draft(RepoActionKind::Test, "Version", "git --version"))
+        .await;
+    // Nothing changed yet: it runs.
+    w.ended(w.run(&a, Some(task)).await.unwrap().id).await;
+
+    // The employee adds test scripts and a conftest.py; plain source is fine.
+    std::fs::write(folder.join("package.json"), "{\"scripts\":{}}").unwrap();
+    std::fs::create_dir_all(folder.join("tests")).unwrap();
+    std::fs::write(folder.join("tests/conftest.py"), "").unwrap();
+    std::fs::write(folder.join("main.py"), "").unwrap();
+    let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
+    let changed = view.work_folders[0].changed_project_files.clone();
+    assert_eq!(changed, ["package.json", "tests/conftest.py"]);
+
+    let e = w.run(&a, Some(task)).await.unwrap_err();
+    assert!(
+        matches!(&e, CoreError::Conflict(m) if m.contains("package.json")),
+        "{e}"
+    );
+    // Confirming only part of it is not enough.
+    let part = w
+        .core
+        .repo_action_run(&w.owner, a.id, &a.sha256, Some(task), &changed[..1])
+        .await;
+    assert!(matches!(part, Err(CoreError::Conflict(_))), "{part:?}");
+    let run = w
+        .core
+        .repo_action_run(&w.owner, a.id, &a.sha256, Some(task), &changed)
+        .await
+        .unwrap();
+    assert_eq!(w.ended(run.id).await.status, RepoActionRunStatus::Passed);
+    // The repository's own folder is not affected.
+    w.ended(w.run(&a, None).await.unwrap().id).await;
 }
 
 #[tokio::test]

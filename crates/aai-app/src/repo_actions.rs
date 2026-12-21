@@ -2,9 +2,16 @@
 //! the dev server) per connected repository, that the owner approves once,
 //! word for word, and then runs with one click.
 //!
-//! - **Approving** ([`AppCore::repo_action_approve`]) needs the right to
-//!   approve high-risk work. The owner sees the checked text and its hash;
-//!   the hash they send back must be the one of what is stored.
+//! - **Approving** ([`AppCore::repo_action_approve`]) is for the owner or an
+//!   admin: an action runs as the Windows user of this computer, again and
+//!   again. They see the checked text and its hash; the hash they send back
+//!   must be the one of what is stored. The app seals it (HMAC, key in the
+//!   OS credential store) and checks the seal before every run, so a command
+//!   written straight into the database does not run.
+//! - In a **task's folder**, files that decide what runs without being named
+//!   (`package.json` scripts, `build.rs`, `conftest.py`, ...) may have been
+//!   changed by the employee. A run there needs the owner to confirm each
+//!   changed one (see [`changed_project_files`]).
 //! - **Running** (see [`run`]) goes through the same guard as an employee's
 //!   `shell.run`: the command policy, the hard-refused list, the
 //!   destructive-command guard, a scrubbed environment, a time limit and the
@@ -26,10 +33,10 @@ use aai_git::worktree::WorktreeStatus;
 use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId};
 use aai_projectkit::actions::{
     ActionDraft, ActionKind, ActionRun, MAX_ACTIONS, PinnedFile, RepoAction, RepoActionStore,
-    SERVER_LIMIT_SECS, changed_pins, pin_files,
+    SERVER_LIMIT_SECS, changed_pins, changed_project_files, pin_files, seal,
 };
 use aai_projectkit::{ProjectKitError, StepKind, StepShell};
-use aai_security::{Action, Actor, Resource};
+use aai_security::{Action, Actor, Resource, Role};
 use aai_tools::builtin::shell::ShellRun;
 use aai_tools::{
     GrantAction, GrantCall, ShellPolicy, Tool, ToolContext, ToolError, Workspace, perm,
@@ -47,6 +54,11 @@ pub use aai_projectkit::actions::{
 pub use run::LiveRuns;
 /// Id of an action or of one of its runs.
 pub use uuid::Uuid as RepoActionId;
+
+/// Credential store entry holding the key that seals approved actions.
+pub const SEAL_SECRET_NAME: &str = "repo-actions.seal-key";
+/// Random bytes in a new key (stored as hex).
+const SEAL_KEY_BYTES: usize = 32;
 
 /// Recent runs shown with the actions.
 const RECENT_RUNS: u32 = 20;
@@ -83,6 +95,9 @@ pub struct RepoWorkFolder {
     pub branch: String,
     /// The task's acceptance criteria, for using a run as proof.
     pub criteria: Vec<String>,
+    /// Files that decide what runs and that differ here from the
+    /// repository's own folder. The owner confirms them before a run here.
+    pub changed_project_files: Vec<String>,
 }
 
 /// Everything the Actions section shows.
@@ -113,6 +128,42 @@ struct Guarded {
 impl AppCore {
     fn repo_action_store(&self) -> RepoActionStore {
         RepoActionStore::new(&self.db)
+    }
+
+    /// The key that seals approved actions, made at random on first use. It
+    /// lives in the credential store, never in the database, and is never
+    /// logged.
+    pub(crate) fn repo_action_seal_key(&self) -> CoreResult<Vec<u8>> {
+        let read = self.secrets.get(SEAL_SECRET_NAME).map_err(|e| {
+            CoreError::Storage(format!(
+                "the key for repository actions could not be read from the credential store: {e}"
+            ))
+        })?;
+        let hex = match read {
+            Some(hex) => hex,
+            None => {
+                let mut bytes = [0u8; SEAL_KEY_BYTES];
+                getrandom::fill(&mut bytes)
+                    .map_err(|e| CoreError::Internal(format!("random source: {e}")))?;
+                let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+                self.secrets.set(SEAL_SECRET_NAME, &hex).map_err(|e| {
+                    CoreError::Storage(format!(
+                        "the key for repository actions could not be saved in the credential store: {e}"
+                    ))
+                })?;
+                hex
+            }
+        };
+        let key: Option<Vec<u8>> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
+            .collect();
+        match key {
+            Some(k) if hex.len() == SEAL_KEY_BYTES * 2 && k.len() == SEAL_KEY_BYTES => Ok(k),
+            _ => Err(CoreError::Storage(format!(
+                "the stored key for repository actions is unusable; remove the {SEAL_SECRET_NAME} entry from the credential store and approve the actions again"
+            ))),
+        }
     }
 
     /// The signed-in person, allowed to approve high-risk work here.
@@ -252,6 +303,7 @@ impl AppCore {
         let store = self.repo_action_store();
         let root = repo.local_path.clone().filter(|p| p.is_dir());
         let actions = store.list(id).await?;
+        let key = self.repo_action_seal_key()?;
         let suggestions = self.repo_action_suggestions(id, &actions).await?;
         Ok(RepoActionsView {
             repository_id: id,
@@ -260,7 +312,7 @@ impl AppCore {
                 .map(|action| RepoActionView {
                     needs_approval: root
                         .as_deref()
-                        .and_then(|r| approval_problem(r, &action).err())
+                        .and_then(|r| approval_problem(r, &action, &key).err())
                         .map(|e| e.to_string()),
                     action,
                 })
@@ -282,6 +334,7 @@ impl AppCore {
         company: CompanyId,
     ) -> CoreResult<Vec<RepoWorkFolder>> {
         let mut out = Vec::new();
+        let base = GitCli::new().at(&clone_of(repo)?).head_commit().await?;
         for w in self.repo_action_worktrees(repo, company).await? {
             let Some(task_id) = w.task_id else { continue };
             let task = match self.tasks.get_task(task_id).await {
@@ -297,6 +350,7 @@ impl AppCore {
                 task_title: task.title,
                 branch: w.branch,
                 criteria: task.spec.acceptance_criteria,
+                changed_project_files: changed_project_files(&w.path, &base).await?,
             });
         }
         Ok(out)
@@ -395,6 +449,7 @@ impl AppCore {
     ) -> CoreResult<RepoAction> {
         let repo = self.git.get_repository(id).await?;
         let company = self.repo_company(&repo).await?;
+        owner_or_admin(actor)?;
         let store = self.repo_action_store();
         let old = match replaces {
             Some(old) => Some(
@@ -438,6 +493,7 @@ impl AppCore {
             repository_id: id,
             draft: check.draft,
             pinned_files: check.pinned_files,
+            seal: seal(&self.repo_action_seal_key()?, action_id, id, &check.sha256)?,
             sha256: check.sha256,
             approved_by: by,
             approved_at: aai_core::now(),
@@ -482,9 +538,25 @@ fn clone_of(repo: &ConnectedRepo) -> CoreResult<PathBuf> {
         })
 }
 
+/// Approving is for the owner or an admin: what they approve runs as the
+/// Windows user of this computer, every time someone presses Run.
+fn owner_or_admin(actor: &Actor) -> CoreResult<()> {
+    let role = actor.human().map(|h| h.role());
+    if matches!(role, Some(Role::Owner | Role::Admin)) {
+        return Ok(());
+    }
+    Err(CoreError::PermissionDenied(match role {
+        Some(r) => format!(
+            "a {} cannot approve repository actions; ask the owner or an admin",
+            r.as_str()
+        ),
+        None => "repository actions are approved by a signed-in person".into(),
+    }))
+}
+
 /// Whether what would run in `root` is what was approved.
-fn approval_problem(root: &Path, action: &RepoAction) -> CoreResult<()> {
-    action.verify()?;
+pub(crate) fn approval_problem(root: &Path, action: &RepoAction, key: &[u8]) -> CoreResult<()> {
+    action.verify_sealed(key)?;
     let changed = changed_pins(
         root,
         action.draft.working_directory.as_deref(),
