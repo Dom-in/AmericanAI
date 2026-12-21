@@ -23,7 +23,7 @@ import {
   type DelegationView,
   type Proposal,
 } from "@/lib/api-assistant";
-import { assistantText } from "@/lib/assistantReports";
+import { assistantDetail, assistantReason, assistantText } from "@/lib/assistantReports";
 import {
   assistantUnavailableText,
   delegationKindLabel,
@@ -55,7 +55,7 @@ import { mergeDraft } from "@/app/paletteUsage";
 import { t } from "@/lib/i18n";
 import { AssistantInbox } from "./AssistantInbox";
 import "./assistant.css";
-import { backendLine, taskTitle } from "@/lib/backendText";
+import { taskTitle } from "@/lib/backendText";
 import { BackendReason } from "@/components/BackendReason";
 
 /**
@@ -186,7 +186,7 @@ function AssistantSidebar({ status, delegations }: { status: ReturnType<typeof a
                 const target = delegationTarget({ ...d, state: look.state });
                 return (
                   <li key={d.id} className="conv-row">
-                    <Link to={target.to} className="conv-item" title={`${taskTitle(d.title)}: ${backendLine(d.status_detail) || look.label}`}>
+                    <Link to={target.to} className="conv-item" title={`${taskTitle(d.title)}: ${assistantDetail(d.status_detail) || look.label}`}>
                       <span className="truncate conv-title">{taskTitle(d.title)}</span>
                       <span className="conv-meta truncate">
                         <Status tone={look.tone}>
@@ -492,7 +492,7 @@ function DelegationCard({ delegation: d }: { delegation: DelegationView }) {
         <Status tone={look.tone}>{look.label}</Status>
       </div>
       <div className="assistant-card-title">{taskTitle(d.title)}</div>
-      {d.status_detail && <div className="assistant-card-detail faint"><BackendReason text={d.status_detail} /></div>}
+      {d.status_detail && <div className="assistant-card-detail faint">{assistantReason(d.status_detail) ? <BackendReason text={assistantReason(d.status_detail)} /> : assistantDetail(d.status_detail)}</div>}
       <div className="assistant-card-foot">
         <span className="faint">{d.closed_at ? t("assistant.closed", { time: formatRelative(d.closed_at) }) : t("assistant.updated", { time: formatRelative(d.updated_at) })}</span>
         <Link to={target.to} className="assistant-link">

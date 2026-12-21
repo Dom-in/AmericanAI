@@ -1,6 +1,6 @@
 /**
  * What the main assistant says by itself: the fixed English sentences of crates/aai-assistant
- * (service/delegate.rs when it sent something, follow.rs when it reports back), in the chosen
+ * (service/ when it sent something or could not, follow.rs when it reports back), in the chosen
  * language. Titles, names and what an employee wrote stay as they are. Text that is not one of
  * these sentences is shown as it came.
  */
@@ -9,7 +9,7 @@ import { backendLine } from "./backendText";
 import { t } from "./i18n";
 
 const TITLE = "\u201c([\\s\\S]+?)\u201d";
-type Rule = [pattern: string, key: string, params: readonly ("company" | "title" | "reason" | "count" | "name" | "role")[]];
+type Rule = [pattern: string, key: string, params: readonly ("company" | "title" | "reason" | "cause" | "count" | "name" | "role")[]];
 
 const RULES: readonly Rule[] = [
   [`(.+?) couldn't start planning ${TITLE}: ([\\s\\S]+)`, "noStart", ["company", "title", "reason"]],
@@ -31,6 +31,17 @@ const RULES: readonly Rule[] = [
   [`Asked (.+?): ${TITLE} (.+) \\((.+)\\) has it\\. I'll tell you when the answer comes\\.`, "asked", ["company", "title", "name", "role"]],
   [`Asked (.+?): ${TITLE} Nobody leads .+ yet, so it waits on their board as ready work\\. I'll tell you when the answer comes\\.`, "askedNobody", ["company", "title"]],
   [`Asked (.+?) to plan: ${TITLE}\\. Their CEO is drafting a plan; I'll tell you when it's ready for your approval\\.`, "askedPlan", ["company", "title"]],
+  // service/turn.rs, delegate.rs, action.rs, state.rs: notices, the refusal and answers with nothing to list
+  ["I couldn't work out what to do with that, so I haven't sent anything\\.(?: Could you say it another way, and name the company if it's for one\\?)?", "lost", []],
+  ["I couldn't reach a model to read that, so nothing was sent anywhere\\. \\(([\\s\\S]+)\\)", "noModel", ["cause"]],
+  ["I couldn't send that: (.+) no longer exists\\.", "noSuchCompany", ["company"]],
+  ["I couldn't send that to (.+?): ([\\s\\S]+)", "notSent", ["company", "cause"]],
+  ["That's yours to do, not something I hand to a company: [\\s\\S]+", "ownerOnly", []],
+  ["Nobody is working on anything right now\\.", "nobodyWorks", []],
+  ["Nothing is waiting for you\\.", "nothingWaits", []],
+  ["Nothing has been finished today yet\\.", "nothingDone", []],
+  ["You have no requests in flight\\.", "noRequests", []],
+  ["You don't have a company yet\\. Create one and I can send it work\\.", "noCompany", []],
 ];
 const COMPILED = RULES.map(([pattern, key, params]) => [new RegExp(`^${pattern}$`), key, params] as const);
 const FINISHED = new RegExp(`^(.+?) finished ${TITLE}\\.([\\s\\S]*)$`);
@@ -45,8 +56,9 @@ function sentence(text: string): string | null {
     const params: Record<string, string> = {};
     names.forEach((name, i) => {
       const value = m[i + 1] ?? "";
-      // The sentence around the reason has its own full stop.
-      params[name] = name === "reason" ? backendLine(value).replace(/\.$/, "") : value;
+      // The sentence around a reason has its own full stop; a cause ends the text.
+      if (name === "cause") params.reason = backendLine(value);
+      else params[name] = name === "reason" ? backendLine(value).replace(/\.$/, "") : value;
     });
     return say(key, params);
   }
@@ -63,6 +75,7 @@ function headings(rest: string): string {
 
 /** The words to show for a message of the main assistant. Never throws. */
 export function assistantText({ kind, body }: Pick<AssistantMessage, "kind" | "body">): string {
+  if (kind === "notice" || kind === "refusal" || kind === "answer") return sentence(body) ?? body;
   if (kind !== "report" && kind !== "confirmation") return body;
   const finished = FINISHED.exec(body);
   const m = finished ?? ANSWERED.exec(body);
@@ -72,4 +85,46 @@ export function assistantText({ kind, body }: Pick<AssistantMessage, "kind" | "b
   const said = sentence(at < 0 ? body : body.slice(0, at));
   if (said === null) return body;
   return at < 0 ? said : `${said}\n${say("why", { reason: body.slice(at + "\nWhy there: ".length) })}`;
+}
+
+/** state.rs: the short line under a piece of work. "in progress" and the like repeat the status mark. */
+const DETAILS: readonly [RegExp, string, ("name" | "count")?][] = [
+  [/^(.+) is on it, /, "working", "name"],
+  [/^(.+) is working on it$/, "working", "name"],
+  [/^(.+) is reviewing it$/, "reviewing", "name"],
+  [/^(.+) is testing it$/, "testing", "name"],
+  [/^(.+) has it, not started yet$/, "has", "name"],
+  [/^assigned, not started yet$/, "assigned"],
+  [/^nobody assigned, /, "nobody"],
+  [/^done by (.+)$/, "doneBy", "name"],
+  [/^(\d+) questions? for you$/, "questions", "count"],
+  [/^plan (?:waiting for your OK|ready for your approval)$/, "planOk"],
+  [/^waiting for your OK to send$/, "sendOk"],
+  [/^no longer on the board$/, "gone"],
+  [/^waiting for someone to pick it up$/, "pickUp"],
+  [/^answered$/, "answeredShort"],
+  [/^on hold$/, "hold"],
+  [/^planning did not start$/, "planNot"],
+  [/^planning is starting$/, "planStarting"],
+  [/^planning session removed$/, "planGone"],
+  [/^the CEO is drafting a plan$/, "drafting"],
+  [/^approved, being set up$/, "settingUp"],
+];
+const STATES: Record<string, string> = { done: "done", cancelled: "cancelled", rejected: "plan_rejected", "approved and set up": "plan_applied", "in progress": "in_progress" };
+
+/** Why work waits, is blocked or failed: the reason after "waiting: ", or null when the line is something else. */
+export function assistantReason(detail: string): string | null {
+  return /^(?:waiting|blocked|failed|planning failed): ([\s\S]+)$/.exec(detail)?.[1] ?? null;
+}
+
+/** The short line in one piece, in the chosen language. */
+export function assistantDetail(detail: string): string {
+  const reason = assistantReason(detail);
+  if (reason !== null) return backendLine(reason);
+  if (Object.hasOwn(STATES, detail)) return t(`assistant.state.${STATES[detail]}`);
+  for (const [re, key, param] of DETAILS) {
+    const m = re.exec(detail);
+    if (m) return say(key, param ? { [param]: m[1] ?? "" } : undefined);
+  }
+  return backendLine(detail);
 }

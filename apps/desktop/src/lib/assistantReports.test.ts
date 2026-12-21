@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import delegate from "../../../../crates/aai-assistant/src/service/delegate.rs?raw";
+import action from "../../../../crates/aai-assistant/src/action.rs?raw";
+import state from "../../../../crates/aai-assistant/src/state.rs?raw";
+import turn from "../../../../crates/aai-assistant/src/service/turn.rs?raw";
 import follow from "../../../../crates/aai-assistant/src/follow.rs?raw";
-import { assistantText } from "./assistantReports";
+import { assistantDetail, assistantText } from "./assistantReports";
 import { backendText } from "./backendText";
 import { setLocale } from "./i18n";
 
@@ -30,10 +33,30 @@ describe("what the main assistant says by itself", () => {
     expect(sent("Asked Acme: \u201cIle?\u201d Ada (CEO) has it. I'll tell you when the answer comes.")).toContain("Zapytano firmę Acme");
   });
 
+  it("says that nothing was sent, and why", async () => {
+    await setLocale("pl");
+    const notice = (body: string) => assistantText({ kind: "notice", body });
+    expect(notice("I couldn't work out what to do with that, so I haven't sent anything. Could you say it another way, and name the company if it's for one?")).toMatch(/^Nie wiem, co z tym zrobić/);
+    expect(notice("I couldn't reach a model to read that, so nothing was sent anywhere. (all options exhausted: no models are registered (connect an account and discover its models))")).toBe(
+      "Żaden model AI nie mógł tego przeczytać, więc nic nie zostało wysłane. Nie ma jeszcze żadnych modeli AI. Połącz usługę AI i wyszukaj jej modele.",
+    );
+    expect(assistantText({ kind: "answer", body: "Nothing is waiting for you." })).toBe("Nic na Ciebie nie czeka.");
+  });
+
   it("leaves other messages and unknown text alone", async () => {
     await setLocale("pl");
     expect(assistantText({ kind: "answer", body: "Acme finished \u201cx\u201d." })).toBe("Acme finished \u201cx\u201d.");
     expect(report("Something new.")).toBe("Something new.");
+  });
+
+  it("says the short line under a piece of work", async () => {
+    await setLocale("pl");
+    expect(assistantDetail("done by Ada")).toBe("Wykonanie: Ada");
+    expect(assistantDetail("Ada is on it, in progress")).toBe("Pracuje nad tym: Ada");
+    expect(assistantDetail("2 questions for you")).toBe("Pytania do Ciebie: 2");
+    expect(assistantDetail("waiting: Waiting for an available model: the employee's daily money cap cannot be checked: some usage has no known price")).toMatch(/^Czeka na wolny model AI\. Nie da się sprawdzić limitu/);
+    expect(assistantDetail("done")).toBe("Gotowe");
+    expect(assistantDetail("Someone wrote this")).toBe("Someone wrote this");
   });
 
   it("the program still writes these sentences", () => {
@@ -43,6 +66,15 @@ describe("what the main assistant says by itself", () => {
       " was rejected, so I've stopped following it.", " failed: {}. You can try again from the plan.", "{company} finished ", "{company} answered your question ", "What changed:", "They suggest following up on:", "Delivered: {}.",
     ]) expect(follow, words).toContain(words);
     for (const words of ["{} ({}) has it.", "Nobody leads {} yet, so it waits on their board as ready work.", "I'll tell you when the answer comes.", "I'll tell you when it's done.", "Their CEO is drafting a plan; I'll tell you when it's ready for your approval.", "Why there: {}"]) expect(delegate, words).toContain(words);
+    for (const words of ["I couldn't send that: {} no longer exists.", "I couldn't send that to {}: {other}"]) expect(delegate, words).toContain(words);
+    for (const words of ["I couldn't work out what to do with that, so I haven't sent anything.", "Could you say it another way, and name the company if it's for one?", "I couldn't reach a model to read that, so nothing was sent anywhere. ({e})"]) expect(turn, words).toContain(words);
+    expect(action).toContain("That's yours to do, not something I hand to a company: ");
+    for (const words of [
+      "Nobody is working on anything right now.", "Nothing is waiting for you.", "Nothing has been finished today yet.", "You have no requests in flight.", "You don't have a company yet. Create one and I can send it work.",
+      "waiting: {}", "blocked: {}", "failed: {}", "planning failed: {}", "{} is on it", "nobody assigned", "done by {}", "plan waiting for your OK", "{} question{} for you", "waiting for your OK to send", "no longer on the board",
+      "waiting for someone to pick it up", "{n} has it, not started yet", "assigned, not started yet", "reviewing it", "testing it", "working on it", "on hold", "planning did not start", "planning is starting", "planning session removed",
+      "the CEO is drafting a plan", "plan ready for your approval", "approved, being set up", "approved and set up",
+    ]) expect(state, words).toContain(words);
   });
 });
 
