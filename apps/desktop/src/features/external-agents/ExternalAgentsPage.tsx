@@ -19,7 +19,7 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
   const name = appName(agent.spec.display_name);
-  const fail = (title: string) => (e: Error) => toast("error", title, e.message);
+  const fail = (title: string) => (e: Error) => toast("error", title, e);
   const add = useMutation({ mutationFn: () => extAgentsApi.save(agent.spec), onSuccess: refresh, onError: fail(t("externalAgents.addFailed", { name })) });
   const enable = useMutation({ mutationFn: (on: boolean) => extAgentsApi.setEnabled(agent.spec.id, on), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });
   const remove = useMutation({ mutationFn: () => extAgentsApi.remove(agent.spec.id), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });
@@ -108,7 +108,7 @@ function ApprovalRow({ approval }: { approval: ExtApproval }) {
   const decide = useMutation({
     mutationFn: (approve: boolean) => extAgentsApi.decide(approval.id, approve),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.extAgents }),
-    onError: (e: Error) => toast("error", t("externalAgents.decideFailed"), e.message),
+    onError: (e: Error) => toast("error", t("externalAgents.decideFailed"), e),
   });
   return (
     <li className="ext-agent">

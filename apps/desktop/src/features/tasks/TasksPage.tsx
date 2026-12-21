@@ -288,7 +288,7 @@ function Proposals({ companyId, tasks, nameOf }: { companyId: string; tasks: rea
       void client.invalidateQueries({ queryKey: queryKeys.work });
       toast("success", start ? tt("tasks.assignedStarted") : tt("tasks.assigned"));
     },
-    onError: (e) => toast("error", tt("tasks.assignRefused"), e.message),
+    onError: (e) => toast("error", tt("tasks.assignRefused"), e),
   });
   const list = proposals.data ?? [];
   if (list.length === 0) return null;

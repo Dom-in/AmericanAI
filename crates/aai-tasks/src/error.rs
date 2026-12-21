@@ -4,8 +4,8 @@ use crate::graph::GraphError;
 use crate::merge_gate::TaskPullRequest;
 use crate::status::{ProjectStatus, TaskStatus};
 use crate::verification::UnverifiedCriterion;
-use aai_core::CoreError;
 use aai_core::id::{EmployeeId, TaskId};
+use aai_core::{CoreError, Refusal, RefusalCode};
 use aai_storage::StorageError;
 use thiserror::Error;
 
@@ -151,6 +151,28 @@ impl From<GraphError> for TaskError {
 
 impl From<TaskError> for CoreError {
     fn from(e: TaskError) -> Self {
+        let coded = |code, task: &TaskId, count: usize| {
+            Refusal::new(code, e.to_string())
+                .fact("count", count)
+                .about("task", task)
+                .into()
+        };
+        match &e {
+            TaskError::DependenciesIncomplete { task, blocking, .. } => {
+                return coded(RefusalCode::TaskWaits, task, blocking.len());
+            }
+            TaskError::UnverifiedCriteria { task, unverified } => {
+                return coded(RefusalCode::TaskUnproven, task, unverified.len());
+            }
+            TaskError::OpenSubtasks { task, open } => {
+                return coded(RefusalCode::SubtasksOpen, task, open.len());
+            }
+            TaskError::PullRequestNotMerged {
+                task,
+                pull_requests,
+            } => return coded(RefusalCode::PullRequestOpen, task, pull_requests.len()),
+            _ => {}
+        }
         match e {
             TaskError::NotFound { entity, id } => CoreError::NotFound { entity, id },
             TaskError::Invalid(_) | TaskError::CrossCompany(_) => CoreError::Invalid(e.to_string()),

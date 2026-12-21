@@ -22,6 +22,7 @@ export function CompaniesPage() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Company | null>(null);
+  const [atLimits, setAtLimits] = useState(false);
   const [importing, setImporting] = useState(false);
   const navigate = useNavigate();
 
@@ -29,8 +30,12 @@ export function CompaniesPage() {
     if (params.get("new") === "1") {
       setCreating(true);
       setParams({}, { replace: true });
+    } else if (params.get("edit") === "limits" && company) {
+      setEditing(company);
+      setAtLimits(true);
+      setParams({}, { replace: true });
     }
-  }, [params, setParams]);
+  }, [params, setParams, company]);
 
   const briefOf = (id: string) => briefing.data?.companies.find((c) => c.id === id);
 
@@ -87,7 +92,10 @@ export function CompaniesPage() {
               );
             })}
           </ul>}
-          {company && <CompanyOverviewPanel key={company.id} company={company} onEdit={() => setEditing(company)} />}
+          {company && <CompanyOverviewPanel key={company.id} company={company} onEdit={() => {
+            setAtLimits(false);
+            setEditing(company);
+          }} />}
         </div>
       )}
 
@@ -112,7 +120,7 @@ export function CompaniesPage() {
           }}
         />
       )}
-      {editing && <EditCompanyDialog company={editing} onClose={() => setEditing(null)} />}
+      {editing && <EditCompanyDialog company={editing} atLimits={atLimits} onClose={() => setEditing(null)} />}
       {importing && (
         <ImportSetupDialog
           onClose={() => setImporting(false)}

@@ -5,6 +5,7 @@
  */
 import type { ChatDelivery, ChatHoldCause, ChatMessage, ChatPage, ChatQueued, ChatReply, ChatReplyUsage } from "@/lib/api-chat";
 import type { RunSummary } from "@/lib/api";
+import { RELEASE_STOP, placeStep, type PlaceName, type Step } from "@/lib/refusals";
 
 /** Pages come newest first; what a newer page says about a message or reply wins. */
 export function repliesOf(pages: readonly ChatPage[] | undefined): ChatReply[] {
@@ -78,6 +79,27 @@ const CAUSES: ReadonlySet<string> = new Set<ChatHoldCause>([
  */
 export function causeKey(cause: string | null): { key: string; known: boolean } {
   return cause !== null && CAUSES.has(cause) ? { key: `chat.cause.${cause}`, known: true } : { key: "chat.cause.other", known: false };
+}
+
+const CAUSE_PLACES: Partial<Record<string, PlaceName>> = {
+  paused: "employee",
+  company_stopped: "teamMap",
+  left: "people",
+  wakes_off: "atOnce",
+  busy: "employee",
+  company_limit: "companyLimits",
+  budget: "budgets",
+  usage_limit: "aiAccounts",
+  no_model: "aiAccounts",
+  approval: "decide",
+  question: "answer",
+};
+
+/** The button for what an answer waits for; null when nothing can be opened that helps. */
+export function stepForCause(cause: string | null, employeeId: string): Step | null {
+  if (cause === "emergency_stop") return RELEASE_STOP;
+  const place = cause ? CAUSE_PLACES[cause] : undefined;
+  return place ? placeStep(place, { employee: employeeId }) : null;
 }
 
 /** The answer still under way, writing or waiting, if there is one. */

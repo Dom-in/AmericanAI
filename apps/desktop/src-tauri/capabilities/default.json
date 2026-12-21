@@ -114,6 +114,7 @@
     "allow-run-status",
     "allow-employee-run-status",
     "allow-run-keep-going",
+    "allow-task-hold",
     "allow-briefing",
     "allow-approvals-pending",
     "allow-approvals-decided",

@@ -119,12 +119,12 @@ function ClarificationCard({ clarification: c }: { clarification: Clarification 
   const pick = useMutation({
     mutationFn: (company: CompanyId) => assistantStaffApi.chooseCompany(c.id, company),
     onSettled: () => refreshInbox(client),
-    onError: (e) => toast("error", t("assistant.questionFailed"), e.message),
+    onError: (e) => toast("error", t("assistant.questionFailed"), e),
   });
   const dismiss = useMutation({
     mutationFn: () => assistantStaffApi.dismissClarification(c.id),
     onSettled: () => refreshInbox(client),
-    onError: (e) => toast("error", t("assistant.questionFailed"), e.message),
+    onError: (e) => toast("error", t("assistant.questionFailed"), e),
   });
   const busy = pick.isPending || dismiss.isPending;
   return (
@@ -185,7 +185,7 @@ function StaffProposalCard({ proposal: p, companyName }: { proposal: StaffPropos
       if (done.apply_result === "failed") toast("error", t("assistant.staffFailed"), done.apply_note ?? "");
     },
     onSettled: () => refreshInbox(client),
-    onError: (e) => toast("error", t("assistant.staffDecideFailed"), e.message),
+    onError: (e) => toast("error", t("assistant.staffDecideFailed"), e),
   });
   const outcome = staffOutcome(p);
   const pending = p.status === "pending";
@@ -234,7 +234,7 @@ export function ReviewCompany({ companies }: { companies: InboxCompany[] }) {
       toast("success", t("assistant.reviewDone", { count: r.drafted.length }), r.skipped.join(" "));
     },
     onSettled: () => refreshInbox(client),
-    onError: (e) => toast("error", t("assistant.reviewFailed"), e.message),
+    onError: (e) => toast("error", t("assistant.reviewFailed"), e),
   });
   if (companies.length === 0) return null;
   const chosen = company || companies[0]!.id;

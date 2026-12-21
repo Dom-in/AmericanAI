@@ -99,6 +99,7 @@ mod secret_vault;
 // v0.1.2: from one connected AI to the first chat.
 pub mod simple_start;
 pub mod staffing;
+mod start_check;
 pub mod storage_health;
 pub mod task_cost;
 pub mod test_runs;
@@ -146,7 +147,7 @@ pub use work::{
 use aai_automation::AutomationService;
 use aai_browser::{BrowserConfig, BrowserService};
 use aai_comms::{CommsService, NotificationService};
-use aai_core::{CoreError, CoreResult, EventBus};
+use aai_core::{CoreError, CoreResult, EventBus, Refusal, RefusalCode};
 use aai_gateway::{Gateway, MemorySecretStore, SecretStore};
 use aai_git::{DefaultProviderFactory, GitCli, GitService};
 use aai_mcp::McpManager;
@@ -1160,12 +1161,15 @@ impl AppCore {
     /// Guard for anything that would start model or tool activity.
     pub fn ensure_running(&self) -> CoreResult<()> {
         if self.is_stopped() {
-            return Err(CoreError::PermissionDenied(
-                "emergency stop is engaged".into(),
-            ));
+            return Err(stop_refusal("emergency stop is engaged"));
         }
         Ok(())
     }
+}
+
+/// Refused because the emergency stop is on.
+pub(crate) fn stop_refusal(message: &str) -> CoreError {
+    Refusal::new(RefusalCode::EmergencyStop, message).into()
 }
 
 #[cfg(test)]

@@ -125,7 +125,7 @@ pub fn sync_err(e: SyncError) -> CoreError {
         SyncError::Invalid(m) => CoreError::Invalid(m),
         SyncError::NotFound { entity, id } => CoreError::NotFound { entity, id },
         SyncError::NotAuthorised(m) => CoreError::PermissionDenied(m),
-        SyncError::EmergencyStop => CoreError::PermissionDenied("emergency stop is engaged".into()),
+        SyncError::EmergencyStop => crate::stop_refusal("emergency stop is engaged"),
         SyncError::Busy(m) => CoreError::Conflict(m),
         SyncError::App(m) => CoreError::Internal(m),
     }

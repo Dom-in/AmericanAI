@@ -1,13 +1,17 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CircleHelp, Files, Pencil, Play, Square, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Avatar, PriorityMark, RunRow, TaskStatusMark } from "@/components/work";
 import { ApplySelect, Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Spinner, Status } from "@/components/ui";
 import { TASK_STATUSES, api, type TaskResult, type TaskStatus, type TaskSummary, type TaskView } from "@/lib/api";
+import { runStatusApi } from "@/lib/api-run-status";
 import { queryKeys } from "@/lib/events";
+import { fromBackend, refusedBy } from "@/lib/refusals";
+import { RefusalNotice } from "@/components/Refusal";
+import { Spot } from "@/components/Spot";
 import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
-import { useOrgView, useTask, useTasks } from "@/lib/queries";
+import { useEmergencyStop, useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
 import { LeftAssignee } from "./LeftAssignee";
 import { TaskDialog } from "./TaskDialog";
@@ -77,6 +81,19 @@ function TaskBody({ view }: { view: TaskView }) {
   const activeRun = view.runs.find((r) => r.executing) ?? null;
   const pendingApprovals = view.approvals.filter((a) => a.status === "pending");
   const navigate = useNavigate();
+  // What still keeps it from starting: known before Start is pressed, and read again when the
+  // owner comes back from putting one thing right, as there may be a second.
+  const stop = useEmergencyStop();
+  const hold = useQuery({
+    queryKey: [...queryKeys.tasks, "hold", task.id, stop.data?.engaged ?? false],
+    queryFn: () => runStatusApi.taskHold(task.id),
+    enabled: open && Boolean(task.assignee) && !view.executing && pendingApprovals.length === 0,
+    staleTime: 0,
+    refetchInterval: (q) => (q.state.data ? 10_000 : false),
+  });
+  const held = hold.data ? fromBackend(hold.data) : null;
+  // The answer to a press already says it.
+  const heldShown = held !== null && refusedBy(held)?.code !== refusedBy(failure?.error)?.code;
   // Handed in and waiting for the owner: checking it comes before more work on it.
   const toCheck = task.status === "reviewing" && !view.executing && pendingApprovals.length === 0;
   const ungiven = open && !task.assignee && !view.executing && pendingApprovals.length === 0;
@@ -203,7 +220,9 @@ function TaskBody({ view }: { view: TaskView }) {
           <X size={16} aria-hidden />
           <div className="board-refusal-body">
             <strong>{tt("tasks.lastAttemptFailed")}</strong>
-            <p className="selectable">{view.last_error.message}</p>
+            <p className="selectable">
+              <BackendReason text={view.last_error.message} />
+            </p>
             <p className="muted">
               {formatDateTime(view.last_error.at)} · <span className="mono">{view.last_error.code}</span>
             </p>
@@ -213,6 +232,8 @@ function TaskBody({ view }: { view: TaskView }) {
           </Button>
         </div>
       )}
+
+      {heldShown && <RefusalNotice error={held} title={tt("refusals.taskHeld")} />}
 
       <SpendCheckIns companyId={task.company} taskId={task.id} />
 
@@ -226,7 +247,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words. */}
-            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
+            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !held && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
@@ -276,7 +297,9 @@ function TaskBody({ view }: { view: TaskView }) {
 
       {!done && result}
 
-      <MergeStatusCard taskId={task.id} />
+      <Spot id="task-pull-request">
+        <MergeStatusCard taskId={task.id} />
+      </Spot>
 
       <LearnedNote taskId={task.id} />
 
@@ -286,6 +309,7 @@ function TaskBody({ view }: { view: TaskView }) {
 
       <div className="profile-grid">
         <Panel title={tt("tasks.fieldDescription")}>{task.description ? <p className="prose selectable">{task.description}</p> : <p className="muted">{tt("tasks.noDescription")}</p>}</Panel>
+        <Spot id="task-conditions">
         <Panel title={tt("tasks.criteria")}>
           {task.spec.acceptance_criteria.length === 0 ? (
             <p className="muted">{tt("tasks.noCriteria")}</p>
@@ -320,6 +344,7 @@ function TaskBody({ view }: { view: TaskView }) {
             </ul>
           )}
         </Panel>
+        </Spot>
       </div>
 
       <TaskTests companyId={task.company} taskId={task.id} />
@@ -356,7 +381,9 @@ function TaskBody({ view }: { view: TaskView }) {
           </div>
         </section>
 
-        <Dependencies view={view} disabled={!open} />
+        <Spot id="task-parts">
+          <Dependencies view={view} disabled={!open} />
+        </Spot>
 
         {open && (
           <Panel title={tt("planFirst.title")}>

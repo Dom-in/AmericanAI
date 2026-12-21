@@ -13,7 +13,7 @@
 use crate::AppCore;
 use crate::learning::ReviewOutcome;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_core::{CoreError, CoreResult, Event, EventKind, Refusal, RefusalCode};
 use aai_gateway::{
     ChatResponse, ContentPart, Message, MockProvider, MockStep, ProviderKind, Role, StopReason,
     Usage,
@@ -120,6 +120,32 @@ struct Inner {
     last_ended: HashMap<EmployeeId, DateTime<Utc>>,
     /// When each employee's wake timer last fired.
     timer_wakes: HashMap<EmployeeId, DateTime<Utc>>,
+}
+
+impl Inner {
+    /// The employee or the company has as much under way as allowed.
+    fn no_room(
+        &self,
+        task: &Task,
+        assignee: EmployeeId,
+        at_once: usize,
+        company_limit: usize,
+    ) -> Option<CoreError> {
+        let mine: Vec<&ActiveWork> = self
+            .running
+            .values()
+            .filter(|w| w.employee_id == Some(assignee))
+            .collect();
+        if mine.len() >= at_once {
+            return Some(employee_occupied(assignee, &mine));
+        }
+        let in_company = self
+            .running
+            .values()
+            .filter(|w| w.company_id == task.company)
+            .count();
+        (in_company >= company_limit).then(|| company_full(task.company, company_limit, in_company))
+    }
 }
 
 /// Shared, in-memory state of the work layer. Never held across an await.
@@ -285,6 +311,68 @@ pub fn mock_script_from_json(json_text: &str) -> CoreResult<Vec<MockStep>> {
         .collect())
 }
 
+fn task_closed(task: &Task) -> CoreError {
+    Refusal::new(
+        RefusalCode::TaskClosed,
+        format!("task \"{}\" is already {}", task.title, task.status),
+    )
+    .fact("task", task.title.clone())
+    .about("task", task.id)
+    .into()
+}
+
+fn task_unassigned(task: &Task) -> CoreError {
+    Refusal::new(
+        RefusalCode::TaskUnassigned,
+        format!(
+            "task \"{}\" has no assignee; assign it before starting work",
+            task.title
+        ),
+    )
+    .fact("task", task.title.clone())
+    .about("task", task.id)
+    .into()
+}
+
+/// The employee has as many tasks as they may have; `mine` is not empty.
+fn employee_occupied(employee: EmployeeId, mine: &[&ActiveWork]) -> CoreError {
+    if let [only] = mine {
+        return Refusal::new(
+            RefusalCode::EmployeeBusy,
+            format!(
+                "the assignee is already working on \"{}\"; an employee works on one task at a time",
+                only.task_title
+            ),
+        )
+        .fact("task", only.task_title.clone())
+        .about("task", only.task_id)
+        .about("employee", employee)
+        .into();
+    }
+    Refusal::new(
+        RefusalCode::EmployeeFull,
+        format!(
+            "the assignee is already working on {} tasks, the most their wake rules allow at once",
+            mine.len()
+        ),
+    )
+    .fact("count", mine.len())
+    .about("employee", employee)
+    .into()
+}
+
+fn company_full(company: CompanyId, limit: usize, working: usize) -> CoreError {
+    Refusal::new(
+        RefusalCode::CompanyFull,
+        format!(
+            "the company's policy allows {limit} employee(s) working at once and {working} already are"
+        ),
+    )
+    .fact("limit", limit)
+    .about("company", company)
+    .into()
+}
+
 impl AppCore {
     // ---- starting and stopping -----------------------------------------
 
@@ -306,25 +394,13 @@ impl AppCore {
         let task = self.tasks.get_task(task_id).await?;
         self.ensure_company_running(task.company).await?;
         if task.status.is_terminal() {
-            return Err(CoreError::Conflict(format!(
-                "task \"{}\" is already {}",
-                task.title, task.status
-            )));
+            return Err(task_closed(&task));
         }
         let Some(assignee) = task.assignee else {
-            return Err(CoreError::Invalid(format!(
-                "task \"{}\" has no assignee; assign it before starting work",
-                task.title
-            )));
+            return Err(task_unassigned(&task));
         };
         self.refuse_left_assignee(assignee).await?;
-        let limit = self
-            .org
-            .get_company(task.company)
-            .await?
-            .policy
-            .max_concurrent_working as usize;
-        let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
+        let (at_once, limit) = self.work_limits(&task, assignee).await?;
         self.hold_if_paused(&task, assignee).await?;
         self.admit_outcome(&task, assignee).await?;
         self.hold_if_review_backlog(&task).await?;
@@ -352,33 +428,8 @@ impl AppCore {
                     task.title
                 )));
             }
-            let mine: Vec<&ActiveWork> = inner
-                .running
-                .values()
-                .filter(|w| w.employee_id == Some(assignee))
-                .collect();
-            if mine.len() >= at_once {
-                return Err(CoreError::Conflict(if at_once == 1 {
-                    format!(
-                        "the assignee is already working on \"{}\"; an employee works on one task at a time",
-                        mine[0].task_title
-                    )
-                } else {
-                    format!(
-                        "the assignee is already working on {} tasks, the most their wake rules allow at once",
-                        mine.len()
-                    )
-                }));
-            }
-            let in_company = inner
-                .running
-                .values()
-                .filter(|w| w.company_id == task.company)
-                .count();
-            if in_company >= limit {
-                return Err(CoreError::Conflict(format!(
-                    "the company's policy allows {limit} employee(s) working at once and {in_company} already are"
-                )));
+            if let Some(no_room) = inner.no_room(&task, assignee, at_once, limit) {
+                return Err(no_room);
             }
             inner.errors.remove(&task_id);
             inner.running.insert(task_id, work.clone());
@@ -389,6 +440,23 @@ impl AppCore {
         tokio::spawn(async move { core.drive(task_id).await });
         self.spawn_lease_renewal(task_id);
         Ok(work)
+    }
+
+    /// How many tasks the assignee and the company may have under way at once.
+    async fn work_limits(&self, task: &Task, assignee: EmployeeId) -> CoreResult<(usize, usize)> {
+        let company = self.org.get_company(task.company).await?;
+        let employee = self.org.wake_rules(assignee).await?;
+        Ok((
+            employee.max_concurrent_runs as usize,
+            company.policy.max_concurrent_working as usize,
+        ))
+    }
+
+    /// Refused when the assignee or the company has no room for `task` now.
+    pub(crate) async fn check_room(&self, task: &Task, assignee: EmployeeId) -> CoreResult<()> {
+        let (at_once, limit) = self.work_limits(task, assignee).await?;
+        let no_room = self.work.lock().no_room(task, assignee, at_once, limit);
+        no_room.map_or(Ok(()), Err)
     }
 
     async fn make_way(&self, task_id: TaskId) -> CoreResult<()> {
@@ -525,8 +593,10 @@ impl AppCore {
             match self.start_task_work(task).await {
                 Ok(_) => (true, None),
                 // Started by a concurrent decision or by the ending worker: it is being driven.
-                Err(CoreError::Conflict(m)) if self.work.lock().running.contains_key(&task) => {
-                    tracing::debug!(task = %task, reason = %m, "run already continued");
+                Err(e)
+                    if e.code() == "conflict" && self.work.lock().running.contains_key(&task) =>
+                {
+                    tracing::debug!(task = %task, reason = %e, "run already continued");
                     (true, None)
                 }
                 Err(e) => (false, Some(e.to_string())),
@@ -701,8 +771,7 @@ impl AppCore {
                     // The employee or the company was busy: try again soon. A
                     // pause, an overlap and a full review queue start what
                     // they hold again themselves.
-                    if matches!(e, CoreError::Conflict(_))
-                        && !self.waits_elsewhere(run.company_id, task).await?
+                    if e.code() == "conflict" && !self.waits_elsewhere(run.company_id, task).await?
                     {
                         self.work.lock().waited_under.remove(&run.id);
                     }

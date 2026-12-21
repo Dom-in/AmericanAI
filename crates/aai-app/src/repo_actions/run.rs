@@ -252,8 +252,8 @@ impl AppCore {
         // Looked at after the run is on the list: a stop engaged from here
         // on cancels it, one engaged before is seen now.
         if self.is_stopped() {
-            return Err(CoreError::Conflict(
-                "the emergency stop is on; nothing runs until you release it".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is on; nothing runs until you release it",
             ));
         }
         self.require_no_program_update()?;

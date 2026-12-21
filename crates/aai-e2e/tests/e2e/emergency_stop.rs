@@ -3,7 +3,7 @@
 
 use crate::support::*;
 use aai_app::AppCore;
-use aai_core::{CoreError, EventKind};
+use aai_core::{EventKind, RefusalCode};
 use aai_gateway::{MemorySecretStore, MockProvider, MockStep, SecretStore};
 use aai_org::NewCompany;
 use aai_runtime::AgentStatus;
@@ -96,10 +96,11 @@ async fn the_emergency_stop_halts_a_run_and_survives_a_restart_until_released() 
         TaskStatus::Waiting
     );
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
-    assert!(matches!(
-        core.start_task_work(task).await,
-        Err(CoreError::PermissionDenied(_))
-    ));
+    let refused = core.start_task_work(task).await.unwrap_err();
+    assert!(
+        refused.is_refused_for(RefusalCode::EmergencyStop),
+        "{refused}"
+    );
     let events = log.snapshot().await;
     assert!(events.iter().any(|e| e.kind == EventKind::EmergencyStop));
 
@@ -119,14 +120,16 @@ async fn the_emergency_stop_halts_a_run_and_survives_a_restart_until_released() 
         report.interrupted.iter().all(|r| !r.resumed),
         "nothing resumes while stopped: {report:?}"
     );
-    assert!(matches!(
-        restarted.start_task_work(task).await,
-        Err(CoreError::PermissionDenied(_))
-    ));
-    assert!(matches!(
-        restarted.resume_waiting().await,
-        Err(CoreError::PermissionDenied(_))
-    ));
+    let refused = restarted.start_task_work(task).await.unwrap_err();
+    assert!(
+        refused.is_refused_for(RefusalCode::EmergencyStop),
+        "{refused}"
+    );
+    let refused = restarted.resume_waiting().await.unwrap_err();
+    assert!(
+        refused.is_refused_for(RefusalCode::EmergencyStop),
+        "{refused}"
+    );
     assert!(restarted.wait_for_idle(WAIT).await);
     assert!(restarted.work_running().is_empty());
     assert!(

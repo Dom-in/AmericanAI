@@ -1,7 +1,10 @@
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import type { FocusEvent } from "react";
 import { dismissToast, pauseToasts, resumeToasts, useToasts, type Toast } from "@/lib/toast";
-import { BackendReason } from "./BackendReason";
+import { refusedBy } from "@/lib/refusals";
+import { BackendReason, RawDetail } from "./BackendReason";
+import { failText } from "./LoadProblem";
+import { RefusalStep } from "./Refusal";
 import { cx } from "./ui";
 import { t as tt } from "@/lib/i18n";
 
@@ -9,12 +12,19 @@ const ICON = { info: Info, success: CircleCheck, error: CircleAlert } as const;
 
 function ToastItem({ t }: { t: Toast }) {
   const Icon = ICON[t.tone];
+  const refused = refusedBy(t.error);
   return (
     <div className={cx("toast", `toast-${t.tone}`)}>
       <Icon size={15} aria-hidden className="toast-icon" />
       <div className="toast-text selectable">
         <strong>{t.title}</strong>
-        {t.detail && <p>{t.tone === "error" ? <BackendReason text={t.detail} /> : t.detail}</p>}
+        {t.error ? (
+          <p>
+            {failText(t.error)}
+            <RawDetail detail={refused?.detail} />
+          </p>
+        ) : t.detail && <p>{t.tone === "error" ? <BackendReason text={t.detail} /> : t.detail}</p>}
+        <RefusalStep error={t.error} onGo={() => dismissToast(t.id)} />
       </div>
       <button type="button" className="icon-btn" aria-label={tt("ui.dismissToast", { title: t.title })} title={tt("ui.dismiss")} onClick={() => dismissToast(t.id)}>
         <X size={13} aria-hidden />

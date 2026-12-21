@@ -249,10 +249,21 @@ impl AppCore {
             self.publish_overlap(task, &message, held);
         }
         match decision {
-            Admission::Hold(_) => Err(aai_core::CoreError::Conflict(format!(
-                "\"{}\" was not started because it overlaps with work under way. {message} (Company setting: run overlapping tasks one after the other.)",
-                task.title
-            ))),
+            Admission::Hold(_) => {
+                let mut r = aai_core::Refusal::new(
+                    aai_core::RefusalCode::TaskOverlaps,
+                    format!(
+                        "\"{}\" was not started because it overlaps with work under way. {message} (Company setting: run overlapping tasks one after the other.)",
+                        task.title
+                    ),
+                );
+                if let Some(first) = notices.first() {
+                    r = r
+                        .fact("other", first.other_title.clone())
+                        .about("task", first.other_task_id);
+                }
+                Err(r.into())
+            }
             _ => Ok(()),
         }
     }

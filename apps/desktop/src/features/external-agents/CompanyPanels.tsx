@@ -18,7 +18,7 @@ function RepoRow({ companyId, repo }: { companyId: string; repo: ExtAgentRepo })
   const trust = useMutation({
     mutationFn: (on: boolean) => extAgentsApi.setRepoTrusted(companyId, repo.repository_id, on),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.extAgents }),
-    onError: (e: Error) => toast("error", t("externalAgents.trustFailed", { name: repo.name }), e.message),
+    onError: (e: Error) => toast("error", t("externalAgents.trustFailed", { name: repo.name }), e),
   });
   return (
     <li className="ext-agent">
@@ -41,13 +41,13 @@ function StaffRow({ row, agents, companyAllows }: { row: EmployeeRow; agents: Ex
   const set = useMutation({
     mutationFn: (agent: string) => extAgentsApi.setStaffing(id, agent === ENGINE ? null : agent),
     onSuccess: () => void client.invalidateQueries({ queryKey: key }),
-    onError: (e: Error) => toast("error", t("externalAgents.staffFailed", { name: row.employee.name }), e.message),
+    onError: (e: Error) => toast("error", t("externalAgents.staffFailed", { name: row.employee.name }), e),
   });
   const value = current.data ?? ENGINE;
   const allowed = companyAllows && row.employee.profile.tool_permissions.includes(AGENT_APPS);
   const allow = useMutation({
     mutationFn: () => allowAgentApps(row.employee.company_id, id),
-    onError: (e: Error) => toast("error", t("extensions.grantFailed"), e.message),
+    onError: (e: Error) => toast("error", t("extensions.grantFailed"), e),
     onSettled: () => {
       for (const queryKey of [queryKeys.org, queryKeys.extensions, queryKeys.extAgents]) void client.invalidateQueries({ queryKey });
     },
