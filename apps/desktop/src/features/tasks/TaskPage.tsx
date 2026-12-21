@@ -22,6 +22,7 @@ import { pendingPlan } from "@/features/plan-first/logic";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
+import { BackendReason } from "@/components/BackendReason";
 import { taskTitle } from "@/lib/backendText";
 import { shownBody } from "@/features/chat/people";
 import { SaveAsButton } from "@/features/save-as/SaveAs";
@@ -218,7 +219,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words. */}
-            {task.status_reason && pendingApprovals.length === 0 && <span className="muted selectable">{task.status_reason.message}</span>}
+            {task.status_reason && pendingApprovals.length === 0 && <span className="muted selectable"><BackendReason text={task.status_reason.message} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
