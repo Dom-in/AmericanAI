@@ -145,8 +145,9 @@ async fn only_the_owner_speaks_and_the_emergency_stop_wins() {
     core.voice_install(&owner, PackId::Hearing).await.unwrap();
     let mut seen = Vec::new();
     for _ in 0..500 {
-        let audit = core.security.query_audit(&owner, &AuditQuery::default());
-        seen = audit
+        seen = core
+            .security
+            .query_audit(&owner, &AuditQuery::default())
             .await
             .unwrap()
             .entries
