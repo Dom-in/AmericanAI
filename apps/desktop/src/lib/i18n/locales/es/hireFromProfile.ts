@@ -156,7 +156,7 @@ export default {
   hireFailed: "La contratación no se completó",
   nameHint: "Déjalo vacío para generar un nombre.",
   loadModelsError: "No se pudieron cargar los modelos",
-  noModels: "Aún no hay modelos configurados. Añade primero una cuenta en Cuentas de IA.",
+  noModels: "Aún no hay ninguna IA conectada, así que aquí no se puede contratar a nadie. Al ir a conectarla, esta ventana se cierra y lo que has escrito no se guarda. Ábrela de nuevo después.",
   onThisComputer: "en este equipo",
   notAvailable: "No disponible:",
   needs: "Necesita",

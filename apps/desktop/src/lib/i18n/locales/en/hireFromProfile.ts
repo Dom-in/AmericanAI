@@ -156,7 +156,7 @@ export default {
   hireFailed: "The hire did not go through",
   nameHint: "Leave blank for a generated name.",
   loadModelsError: "Could not load models",
-  noModels: "No models are set up yet. Add an account under AI accounts first.",
+  noModels: "No AI is connected yet, so nobody can be hired here. When you go to connect one, this window closes and what you filled in is not kept. Open it again afterwards.",
   onThisComputer: "on this computer",
   notAvailable: "Not available:",
   needs: "Needs",

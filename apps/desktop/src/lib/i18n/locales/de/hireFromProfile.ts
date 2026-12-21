@@ -156,7 +156,7 @@ export default {
   hireFailed: "Die Einstellung ist nicht durchgegangen",
   nameHint: "Leer lassen für einen generierten Namen.",
   loadModelsError: "Modelle konnten nicht geladen werden",
-  noModels: "Noch keine Modelle eingerichtet. Fügen Sie zuerst unter „KI-Konten“ ein Konto hinzu.",
+  noModels: "Noch ist keine KI verbunden, deshalb kann hier niemand eingestellt werden. Beim Wechsel zum Verbinden schließt sich dieses Fenster, und die Eingaben gehen verloren. Danach einfach wieder öffnen.",
   onThisComputer: "auf diesem Computer",
   notAvailable: "Nicht verfügbar:",
   needs: "Braucht",

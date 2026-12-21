@@ -7,6 +7,7 @@
  */
 import { ArrowRight, Search, Settings2, UserPlus } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { useAnnounce } from "@/components/Announcer";
 import { Dialog } from "@/components/Dialog";
 import { Button, EmptyState, ErrorState, Field, Skeleton, Status, cx } from "@/components/ui";
@@ -419,7 +420,9 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
               ))}
             </ul>
           )}
-          {!chosen?.selectable && (
+          {!chosen?.selectable && models.status === "ready" && models.models.length === 0 ? (
+            <NoModels />
+          ) : !chosen?.selectable && (
             <Button size="sm" variant="ghost" onClick={() => setStep("details")}>
               {t("hireFromProfile.changeDetails")}
             </Button>
@@ -495,6 +498,21 @@ interface ModelPickerProps {
   onRetry: () => void;
 }
 
+/** Without an AI nobody can be hired here: the way to connect one, and that this dialog does not wait. */
+export function NoModels() {
+  const t = useT();
+  return (
+    <div className="stack">
+      <p>{t("hireFromProfile.noModels")}</p>
+      <div className="row-actions">
+        <Link to="/accounts?add=1" className="btn btn-secondary btn-sm">
+          <span>{t("aiResources.connect")}</span>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, onCheck, onChoose, onRetry }: ModelPickerProps) {
   const t = useT();
   const id = useId();
@@ -506,7 +524,7 @@ function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, on
       ) : models.status !== "ready" || models.key !== wantKey ? (
         <Skeleton lines={3} />
       ) : choices.length === 0 ? (
-        <p className="hfp-faint">{t("hireFromProfile.noModels")}</p>
+        <NoModels />
       ) : (
         <div role="radiogroup" aria-label={t("hireFromProfile.model")} className="hfp-model-list">
           {choices.map((c, i) => {

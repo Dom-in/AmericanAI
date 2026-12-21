@@ -156,7 +156,7 @@ export default {
   hireFailed: "Zatrudnienie się nie powiodło",
   nameHint: "Zostaw puste, aby wygenerować imię.",
   loadModelsError: "Nie udało się wczytać modeli",
-  noModels: "Nie skonfigurowano jeszcze modeli. Najpierw dodaj konto w sekcji Konta AI.",
+  noModels: "Nie podłączono jeszcze żadnej AI, więc nie da się tu nikogo zatrudnić. Gdy przejdziesz do podłączania, to okno się zamknie, a wpisane dane przepadną. Potem otwórz je ponownie.",
   onThisComputer: "na tym komputerze",
   notAvailable: "Niedostępny:",
   needs: "Wymaga",

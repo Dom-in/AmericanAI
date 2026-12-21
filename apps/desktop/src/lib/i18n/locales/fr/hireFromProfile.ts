@@ -156,7 +156,7 @@ export default {
   hireFailed: "L'embauche n'a pas abouti",
   nameHint: "Laissez vide pour un nom généré.",
   loadModelsError: "Impossible de charger les modèles",
-  noModels: "Aucun modèle n'est configuré. Ajoutez d'abord un compte dans Comptes IA.",
+  noModels: "Aucune IA n'est encore connectée, donc personne ne peut être embauché ici. Quand vous irez en connecter une, cette fenêtre se fermera et votre saisie ne sera pas gardée. Rouvrez-la ensuite.",
   onThisComputer: "sur cet ordinateur",
   notAvailable: "Non disponible :",
   needs: "Nécessite",

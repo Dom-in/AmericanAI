@@ -4,6 +4,7 @@
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { HireDialog, HireFlow, type HireFlowProps } from "./HireDialog";
@@ -16,7 +17,7 @@ const noop = () => {};
 const ordered = orderProfiles(PROFILES);
 
 function flow(over: Partial<HireFlowProps> = {}) {
-  return renderToStaticMarkup(createElement(HireFlow, { api: pendingApi, org: ORG, profiles: ordered, onClose: noop, ...over }));
+  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(HireFlow, { api: pendingApi, org: ORG, profiles: ordered, onClose: noop, ...over })));
 }
 
 /** The opening tag of the button whose visible text is `label`. */
@@ -248,6 +249,14 @@ describe("Job profiles manager", () => {
 
 describe("hire from profile in Polish", () => {
   afterEach(() => setLocale("en"));
+
+  it("shows the way to connect an AI when there is none, and says that it closes", () => {
+    for (const step of ["details", "confirm"] as const) {
+      const html = flow({ initial: { profileId: QA.id, departmentId: null, step }, initialModels: [] });
+      expect(html, step).toContain('href="/accounts?add=1"');
+      expect(html, step).toContain("this window closes and what you filled in is not kept");
+    }
+  });
 
   it("renders translated text with no missing keys", async () => {
     const render = () => [
