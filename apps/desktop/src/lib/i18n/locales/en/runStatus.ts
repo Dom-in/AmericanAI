@@ -19,6 +19,7 @@ export default {
   "line.loop_breaker": "Stopped: the same step kept repeating.",
   "line.blocker": "Stopped: {name} reports a problem and needs your help.",
   "line.launch_refused": "Stopped: the outside AI app was not allowed to start.",
+  "line.no_run_limit": "Stopped: a token limit applies, and this outside AI app has no documented way to keep a whole run within a number of tokens, so it did not start.",
   "line.rewound": "Stopped: this work was taken back to an earlier step.",
   "line.work_error": "Stopped: the work could not go on.",
   "line.task_closed": "Stopped: this task is closed.",

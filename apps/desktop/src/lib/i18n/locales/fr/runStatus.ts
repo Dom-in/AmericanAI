@@ -19,6 +19,7 @@ export default {
   "line.loop_breaker": "Arrêté : la même étape se répétait sans cesse.",
   "line.blocker": "Arrêté : {name} signale un problème et a besoin de votre aide.",
   "line.launch_refused": "Arrêté : l'application d'IA externe n'a pas été autorisée à démarrer.",
+  "line.no_run_limit": "Arrêté : une limite de jetons s'applique, et cette application d'IA externe n'a aucun moyen documenté de tenir tout un travail dans un nombre de jetons, elle n'a donc pas démarré.",
   "line.rewound": "Arrêté : ce travail est revenu à une étape précédente.",
   "line.work_error": "Arrêté : le travail n'a pas pu continuer.",
   "line.task_closed": "Arrêté : cette tâche est fermée.",

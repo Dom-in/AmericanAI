@@ -44,6 +44,7 @@ impl ExtAgents {
     pub(crate) fn new(
         db: &Db,
         org: OrgService,
+        budget: aai_budget::BudgetGate,
         emergency_stop: Arc<AtomicBool>,
         secrets: Arc<dyn SecretStore>,
         waiting: Waiting,
@@ -52,6 +53,7 @@ impl ExtAgents {
         let gate = gate::AppLaunchGate {
             db: db.clone(),
             org,
+            budget,
             emergency_stop,
         };
         Self {

@@ -73,6 +73,9 @@ pub enum RunReason {
     /// The employee reported that it cannot go on.
     Blocker,
     LaunchRefused,
+    /// An external agent did not start: a token limit applies and it has
+    /// no documented way to hold a run to a number of tokens.
+    NoRunLimit,
     Rewound,
     /// Work could not be driven; see `detail`.
     WorkError,
@@ -179,6 +182,7 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
             match cause {
                 Some(StopCause::LoopBreaker) => RunReason::LoopBreaker,
                 Some(StopCause::LaunchRefused) => RunReason::LaunchRefused,
+                Some(StopCause::NoRunLimit) => RunReason::NoRunLimit,
                 _ => RunReason::Blocker,
             },
         ),

@@ -341,3 +341,57 @@ async fn a_thinking_level_the_cli_has_no_flag_for_is_left_out_and_said() {
         report.warnings
     );
 }
+
+/// The spending limits are asked before anything else: over a limit, or
+/// under a token limit no CLI can be held to, nothing starts and the owner
+/// is not asked to approve a run that could not go ahead.
+#[tokio::test]
+async fn a_spending_limit_stops_the_run_before_the_cli_starts() {
+    let store = store().await;
+    let gate = Arc::new(Gate::default());
+    let (runner, _) = runner(&store, gate.clone());
+    let (_tmp, _root, wt) = worktree();
+    store
+        .save_spec(&spec(
+            "fake",
+            &["claude", "{prompt_file}"],
+            OutputFormat::ClaudeStreamJson,
+        ))
+        .await
+        .unwrap();
+    *gate.spend.lock().unwrap() = SpendCheck::OverBudget {
+        reason: "the monthly limit is reached".into(),
+        resumes_at: None,
+        unchecked: false,
+    };
+    match runner.run(request("fake", &wt, "add hello")).await.unwrap() {
+        RunOutcome::OverBudget { reason, .. } => assert!(reason.contains("monthly")),
+        other => panic!("expected a spending stop, got {other:?}"),
+    }
+    *gate.spend.lock().unwrap() = SpendCheck::NoRunLimit {
+        reason: "no token limit".into(),
+    };
+    assert!(matches!(
+        runner.run(request("fake", &wt, "add hello")).await.unwrap(),
+        RunOutcome::NoRunLimit { .. }
+    ));
+    assert!(
+        store.latest_for_launch("run-1").await.unwrap().is_none(),
+        "the owner was not asked"
+    );
+    assert!(!wt.path().join("hello.txt").exists(), "the CLI never ran");
+
+    // Within the limits it goes on as before.
+    *gate.spend.lock().unwrap() = SpendCheck::Allowed;
+    let first = runner.run(request("fake", &wt, "add hello")).await.unwrap();
+    approve(&store, &first).await;
+    finished(runner.run(request("fake", &wt, "add hello")).await.unwrap());
+    assert!(wt.path().join("hello.txt").exists());
+}
+
+#[test]
+fn no_cli_documents_a_whole_run_token_limit() {
+    for p in presets::all() {
+        assert_eq!(run_token_ceiling(&p), None, "{}", p.id);
+    }
+}

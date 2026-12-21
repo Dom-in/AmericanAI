@@ -1,13 +1,16 @@
 //! [`LaunchGate`] over the app's own state: the emergency-stop flag, company
 //! and employee pauses, the employee's permission set and the company's
-//! approval policy. Nothing here is decided by a model.
+//! approval policy, and the company's and the employee's spending limits.
+//! Nothing here is decided by a model.
 
+use aai_budget::{BudgetGate, Decision, Estimate, Metric, Origin};
 use aai_core::ApprovalPolicy;
-use aai_core::id::{CompanyId, EmployeeId};
-use aai_extagent::{ExtAgentError, ExtResult, LaunchGate};
+use aai_core::id::{CompanyId, EmployeeId, TaskId};
+use aai_extagent::{ExtAgentError, ExtResult, LaunchGate, SpendCheck};
 use aai_org::{OrgService, PauseScope};
 use aai_storage::Db;
 use async_trait::async_trait;
+use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -36,8 +39,14 @@ fn org_err(e: aai_org::OrgError) -> ExtAgentError {
 pub(crate) struct AppLaunchGate {
     pub db: Db,
     pub org: OrgService,
+    pub budget: BudgetGate,
     pub emergency_stop: Arc<AtomicBool>,
 }
+
+/// Why a run cannot start under a token limit, in the application's words
+/// (the screen has its own, in every language: `runStatus.line.no_run_limit`).
+pub(crate) const NO_RUN_LIMIT: &str = "a token limit applies, and this program has no documented way \
+     to hold a whole run to a number of tokens, so it does not start under that limit";
 
 #[async_trait]
 impl LaunchGate for AppLaunchGate {
@@ -98,5 +107,64 @@ impl LaunchGate for AppLaunchGate {
             .get::<bool>(&repo_trusted_key(company, repository))
             .await?
             .unwrap_or(false))
+    }
+
+    /// The caps that apply are the company's own and this employee's. The
+    /// cost of a run is never known in advance, so the money limits' own
+    /// rule for unknown cost decides; a token limit needs the run's
+    /// documented ceiling. A check that fails stops the run (fails closed).
+    async fn spending(
+        &self,
+        company: CompanyId,
+        employee: EmployeeId,
+        launch_ref: &str,
+        run_tokens: Option<u64>,
+    ) -> ExtResult<SpendCheck> {
+        let unchecked = |e: aai_budget::BudgetError| {
+            tracing::error!(error = %e, "spending limits could not be checked; the run does not start");
+            SpendCheck::OverBudget {
+                reason: format!(
+                    "the spending limits could not be checked, so it did not start: {e}"
+                ),
+                resumes_at: None,
+                unchecked: true,
+            }
+        };
+        let caps = match self.budget.caps(company).await {
+            Ok(caps) => caps,
+            Err(e) => return Ok(unchecked(e)),
+        };
+        let applies: Vec<_> = caps
+            .iter()
+            .filter(|c| c.scope.employee.is_none() || c.scope.employee == Some(employee))
+            .collect();
+        if applies.is_empty() {
+            return Ok(SpendCheck::Allowed);
+        }
+        if run_tokens.is_none() && applies.iter().any(|c| c.limit.metric() == Metric::Tokens) {
+            return Ok(SpendCheck::NoRunLimit {
+                reason: NO_RUN_LIMIT.into(),
+            });
+        }
+        let estimate = Estimate {
+            cost_micros: None,
+            tokens: run_tokens.unwrap_or(0),
+        };
+        let task = TaskId::from_str(launch_ref).ok();
+        match self
+            .budget
+            .check_task(company, Some(employee), task, Origin::Unattended, estimate)
+            .await
+        {
+            Err(e) => Ok(unchecked(e)),
+            Ok(Decision::Block {
+                reason, resumes_at, ..
+            }) => Ok(SpendCheck::OverBudget {
+                reason: reason.message(),
+                resumes_at,
+                unchecked: false,
+            }),
+            Ok(Decision::Allow | Decision::Warn { .. }) => Ok(SpendCheck::Allowed),
+        }
     }
 }

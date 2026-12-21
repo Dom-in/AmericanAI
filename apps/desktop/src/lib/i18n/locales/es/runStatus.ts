@@ -19,6 +19,7 @@ export default {
   "line.loop_breaker": "Detenido: se repetía siempre el mismo paso.",
   "line.blocker": "Detenido: {name} informa de un problema y necesita tu ayuda.",
   "line.launch_refused": "Detenido: no se permitió abrir la aplicación de IA externa.",
+  "line.no_run_limit": "Detenido: hay un límite de tokens y esta aplicación de IA externa no tiene una forma documentada de mantener todo un trabajo dentro de un número de tokens, así que no se inició.",
   "line.rewound": "Detenido: este trabajo volvió a un paso anterior.",
   "line.work_error": "Detenido: el trabajo no pudo continuar.",
   "line.task_closed": "Detenido: esta tarea está cerrada.",

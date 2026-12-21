@@ -123,6 +123,9 @@ pub enum StopCause {
     RequestRejected { code: String },
     /// An external agent's launch was refused.
     LaunchRefused,
+    /// An external agent was not started: a token limit applies and it has
+    /// no documented way to hold a whole run to a number of tokens.
+    NoRunLimit,
     /// A person rewound it.
     Rewound,
     /// Written by a newer version of the application.
