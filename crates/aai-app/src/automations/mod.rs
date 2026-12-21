@@ -13,8 +13,10 @@
 
 mod ask;
 pub mod calendar;
+mod checks;
 pub mod github;
 mod hooks;
+mod model;
 pub mod plain;
 mod run_options;
 pub mod skill_schedule;
@@ -24,7 +26,14 @@ mod wiring;
 pub use aai_automation::ask::{AskStep, Unanswered};
 pub use aai_automation::hooks::{HookAction, HookSpec, OwnerEvent};
 pub(crate) use calendar::RunCostFromHistory;
+pub(crate) use checks::{CHECK_TIMEOUT, LateChecks};
+pub use checks::{
+    CheckChoices, CheckFile, CheckProblem, CheckRepository, CheckResult, CheckRunView, CheckSource,
+    CheckView,
+};
 pub(crate) use hooks::{HookActions, LateEngine, hook_catalog};
+pub(crate) use model::Turn;
+pub use model::{AutomationModels, ModelPick, ModelState, ModelView};
 pub use run_options::{RunAfterView, SourceState};
 pub(crate) use wiring::{AutomationSecrets, LateWorkStarter};
 
@@ -78,6 +87,14 @@ pub struct AutomationView {
     pub run_options: RunOptions,
     /// The automation it runs after, instead of on its own trigger.
     pub run_after: Option<RunAfterView>,
+    /// What it looks at before it starts its work, when it does.
+    pub check: Option<CheckView>,
+    /// The model its work uses instead of the employee's usual one.
+    pub model: Option<ModelView>,
+    /// It gives an employee a task, so a model can be chosen for it.
+    pub can_choose_model: bool,
+    /// It gives an employee a task on a schedule, so it can look first.
+    pub can_check: bool,
 }
 
 /// A run with the name of its automation.
@@ -85,6 +102,8 @@ pub struct AutomationView {
 pub struct AutomationRunView {
     pub run: WorkflowRun,
     pub workflow_name: String,
+    /// What the look before the work came to, for a run that had one.
+    pub check: Option<CheckRunView>,
 }
 
 /// What "Run now" did.
@@ -181,6 +200,10 @@ impl AppCore {
                     Some(source) => Some(self.run_after_view(source).await?),
                     None => None,
                 },
+                check: self.check_view(&wf).await?,
+                model: self.model_view(&wf).await?,
+                can_choose_model: checks::task_for(&wf.spec).is_some(),
+                can_check: wf.spec.company.is_some() && checks::assignee(&wf.spec).is_some(),
                 workflow: wf,
             });
         }
@@ -319,7 +342,13 @@ impl AppCore {
                 json!({ "automation": "delete", "workflow_id": id.to_string(), "name": wf.spec.name }),
             )
             .await?;
-        let outcome = self.automation.delete(id).await.map_err(CoreError::from);
+        let outcome = match self.automation.delete(id).await {
+            Ok(()) => match self.forget_looks(id).await {
+                Ok(()) => self.automation_models().clear(id).await,
+                Err(e) => Err(e),
+            },
+            Err(e) => Err(e.into()),
+        };
         self.audit_automation_failure(actor, company, "delete", &outcome)
             .await;
         outcome
@@ -387,6 +416,14 @@ impl AppCore {
             offset: 0,
         };
         let runs = self.automation.list_runs(&filter).await?.items;
+        let ids: Vec<WorkflowRunId> = runs.iter().map(|r| r.id).collect();
+        let mut looks: HashMap<WorkflowRunId, CheckRunView> = self
+            .automation
+            .pre_checks_of(&ids)
+            .await?
+            .iter()
+            .filter_map(|s| Some((s.run_id, checks::run_view(s)?)))
+            .collect();
         let mut names: HashMap<(WorkflowId, u32), String> = HashMap::new();
         let mut out = Vec::with_capacity(runs.len());
         for run in runs {
@@ -411,6 +448,7 @@ impl AppCore {
                 }
             };
             out.push(AutomationRunView {
+                check: looks.remove(&run.id),
                 run,
                 workflow_name: name,
             });

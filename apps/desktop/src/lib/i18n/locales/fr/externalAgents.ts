@@ -61,6 +61,7 @@ export default {
   usageSeen: "signalé {when}",
   companyStays: "Les règles de votre entreprise avaient déjà été modifiées et n'ont pas pu être rétablies : {reason}",
   quotaNotReported: "Non disponible : cette application n'a pas encore indiqué son utilisation pendant une exécution. AmericanAI n'affiche que ce que l'application indique elle-même et ne fait jamais d'estimation.",
+  "keyExposure": "Avec une clé API, l’application reçoit la clé sur cet ordinateur ; l’IA qui y travaille pourrait donc la lire. AmericanAI cherche la clé dans les résultats et les modifications, mais ne peut pas empêcher son envoi ailleurs. Utilisez une clé avec une limite de dépenses, réservée à cette application, et remplacez-la si un rapport signale une fuite.",
   oneAccount: "Un compte à la fois : l’éditeur de cette application ne décrit aucun moyen pour d’autres programmes d’en séparer plusieurs.",
   manageAccount: "Gérer ce compte",
 };

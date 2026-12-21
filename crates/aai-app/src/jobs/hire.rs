@@ -145,7 +145,10 @@ pub(super) fn hiring_human(actor: &Actor, company: CompanyId) -> CoreResult<()> 
 fn to_recruitment(proposal: &HireProposal) -> CoreResult<RecruitmentRequest> {
     let json = serde_json::to_value(&proposal.request)
         .map_err(|e| CoreError::Internal(format!("hire request: {e}")))?;
-    serde_json::from_value(json).map_err(|e| CoreError::Internal(format!("hire request: {e}")))
+    let mut request: RecruitmentRequest = serde_json::from_value(json)
+        .map_err(|e| CoreError::Internal(format!("hire request: {e}")))?;
+    request.approval_policy = Some(proposal.approval_policy);
+    Ok(request)
 }
 
 fn check_purpose(profile: &JobProfile, purpose: Option<&StatedPurpose>) -> CoreResult<()> {

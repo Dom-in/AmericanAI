@@ -117,6 +117,14 @@ pub(crate) fn evaluate_in(
         tool_permissions: request.tool_permissions.clone(),
         model_policy: request.model_policy.clone(),
         decision_authority: request.decision_authority,
+        // Whoever hires cannot make an employee who asks less than they do.
+        approval_policy: match (
+            request.approval_policy,
+            requester.and_then(|r| r.profile.approval_policy),
+        ) {
+            (Some(job), Some(boss)) => Some(job.stricter(boss)),
+            (job, boss) => job.or(boss),
+        },
         dotted_line_departments: Vec::new(),
         avatar: String::new(),
     }

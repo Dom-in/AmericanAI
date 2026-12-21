@@ -89,14 +89,8 @@ impl LaunchGate for AppLaunchGate {
         Ok(tools.iter().any(|p| p == perm))
     }
 
-    async fn approval_policy(&self, company: CompanyId) -> ExtResult<ApprovalPolicy> {
-        Ok(self
-            .org
-            .get_company(company)
-            .await
-            .map_err(org_err)?
-            .policy
-            .approval_policy)
+    async fn approval_policy(&self, employee: EmployeeId) -> ExtResult<ApprovalPolicy> {
+        self.org.approval_policy_of(employee).await.map_err(org_err)
     }
 
     /// Only a repository the owner marked trusted; unmarked means no.

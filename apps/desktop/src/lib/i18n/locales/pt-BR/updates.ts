@@ -1,5 +1,4 @@
 export default {
-  installFailed: "Não foi possível instalar a atualização",
   title: "Atualizações",
   statusFailed: "Não foi possível ler o status das atualizações",
   installedVersion: "Versão instalada",
@@ -7,10 +6,7 @@ export default {
   source: "Origem das atualizações",
   sourceHint: "Cada atualização é verificada com a chave de assinatura incluída nesta versão antes de ser mantida. Uma atualização que não corresponde é descartada.",
   check: "Verificar atualizações",
-  checkFailed: "A verificação de atualizações falhou",
-  upToDate: "Atualizado",
   newest: "{version} é a versão mais recente oferecida.",
-  downloadFailed: "Não foi possível baixar a atualização",
   signatureFailed: "A verificação da assinatura falhou",
   signatureBody: "O download da versão {version} não corresponde à chave de assinatura incluída neste aplicativo. Ele foi descartado e nada foi instalado.",
   signatureWhy: "Isso acontece se o arquivo foi alterado ou corrompido no caminho, ou se a versão foi assinada com outra chave. Não a instale manualmente.",

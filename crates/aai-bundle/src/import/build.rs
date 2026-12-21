@@ -85,6 +85,8 @@ pub(crate) fn new_employee(
                 allow_local_only: h.allow_local_only,
             },
             decision_authority: permissions::decision_authority(&e.key, e.decision_authority, ok),
+            // Can only make the company's policy stricter, so nobody has to agree.
+            approval_policy: e.approval_policy,
             dotted_line_departments: e
                 .dotted_line_departments
                 .iter()

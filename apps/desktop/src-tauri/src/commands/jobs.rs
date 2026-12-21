@@ -13,7 +13,7 @@ use aai_app::Readable;
 use aai_app::change_audit::ChangeRecord;
 use aai_app::jobs::{
     DraftRequest, DraftedJob, HireDecision, HireModelOption, HireOutcome, HirePreview, ProfileHire,
-    SuggestedHire, ToolCheckRequest, ToolCheckRun,
+    SuggestedHire, ToolCheckRequest, ToolCheckRun, UnclearRule,
 };
 use aai_core::id::{CompanyId, DepartmentId, TaskId};
 use aai_jobs::{AnalysisAuthorisation, AnalysisPurpose, JobProfile, JobSpec, PolicyFlag};
@@ -258,6 +258,13 @@ pub async fn job_hire_confirm(
     )
     .await;
     Ok(outcome)
+}
+
+/// Employees whose job is gone, for the owner to decide when they ask.
+#[tauri::command]
+pub async fn job_rules_unclear(state: State<'_, AppState>) -> ApiResult<Vec<UnclearRule>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.job_rules_unclear(&actor).await?)
 }
 
 #[tauri::command]

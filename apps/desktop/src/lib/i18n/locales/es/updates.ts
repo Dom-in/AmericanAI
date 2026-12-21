@@ -1,5 +1,4 @@
 export default {
-  installFailed: "No se pudo instalar la actualización",
   title: "Actualizaciones",
   statusFailed: "No se pudo leer el estado de las actualizaciones",
   installedVersion: "Versión instalada",
@@ -7,10 +6,7 @@ export default {
   source: "Origen de las actualizaciones",
   sourceHint: "Cada actualización se comprueba con la clave de firma integrada en esta versión antes de conservarla. Una actualización que no coincide se descarta.",
   check: "Buscar actualizaciones",
-  checkFailed: "La búsqueda de actualizaciones falló",
-  upToDate: "Actualizado",
   newest: "{version} es la versión más reciente disponible.",
-  downloadFailed: "No se pudo descargar la actualización",
   signatureFailed: "La comprobación de la firma falló",
   signatureBody: "La descarga de la versión {version} no coincide con la clave de firma integrada en esta aplicación. Se descartó y no se instaló nada.",
   signatureWhy: "Esto ocurre si el archivo se alteró o dañó por el camino, o si la versión se firmó con otra clave. No la instales a mano.",

@@ -9,7 +9,11 @@ import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { audienceLabel, type Names } from "@/lib/knowledge";
+import { markParts } from "@/lib/knowledge-sources";
 import { toast } from "@/lib/toast";
+
+const firstMark = (doc: KnowledgeDocument, marked: readonly (readonly [number, number])[]) => markParts(doc.body, doc.part_chars, marked).findIndex((p) => p.marked);
+const showMark = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
 
 /** One document as it is stored, as plain text: it may come from anywhere, so it is never rendered as markup. */
 export function DocumentDialog({
@@ -17,6 +21,7 @@ export function DocumentDialog({
   id,
   names,
   canEdit,
+  marked = [],
   onClose,
   onEdit,
 }: {
@@ -24,6 +29,8 @@ export function DocumentDialog({
   id: DocumentId;
   names: Names | undefined;
   canEdit: boolean;
+  /** Parts to point out: what an employee was given. */
+  marked?: readonly (readonly [number, number])[];
   onClose: () => void;
   onEdit: (doc: KnowledgeDocument) => void;
 }) {
@@ -81,7 +88,17 @@ export function DocumentDialog({
             {t("knowledge.whoReads")} {audienceLabel(doc.data.info.audience, names).text}
           </p>
           <pre className="knowledge-text selectable" tabIndex={0} aria-label={t("knowledge.text")}>
-            {doc.data.body}
+            {marked.length === 0
+              ? doc.data.body
+              : markParts(doc.data.body, doc.data.part_chars, marked).map((piece, i) =>
+                  piece.marked ? (
+                    <mark key={i} ref={i === firstMark(doc.data, marked) ? showMark : undefined}>
+                      {piece.text}
+                    </mark>
+                  ) : (
+                    piece.text
+                  ),
+                )}
           </pre>
         </>
       )}

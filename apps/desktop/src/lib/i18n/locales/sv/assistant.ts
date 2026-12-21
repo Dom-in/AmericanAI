@@ -96,7 +96,7 @@ export default {
   "state.failed": "Misslyckades",
   "state.cancelled": "Avbrutet",
   "state.closed": "Stängt",
-  "state.plan_applied": "Planen har genomförts",
+  "state.plan_applied": "Projektet är skapat",
   "state.plan_rejected": "Planen avvisades",
   "state.removed": "Borttaget",
   "open.reviewPlan": "Granska planen",

@@ -15,21 +15,24 @@
 //! The text is stored in the database, so backups hold it.
 
 pub(crate) mod handover;
+pub(crate) mod in_records;
 
 use crate::AppCore;
 use crate::attachments::{AttachmentKind, MAX_TEXT_BYTES, Refusal, clean_name, recognise};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
-use aai_memory::knowledge::{MAX_BODY_CHARS, MAX_TITLE_CHARS, Reader, Shown};
+use aai_memory::knowledge::{MAX_BODY_CHARS, MAX_TITLE_CHARS, Reader, Shown, Work};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Decision, Resource};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub use in_records::NOT_SHOWN;
+
 pub use aai_memory::knowledge::{
     Audience, Document, DocumentDraft, DocumentId, DocumentInfo, KnowledgeBase, PassageHit,
-    SaveOutcome, SaveRefusal,
+    SaveOutcome, SaveRefusal, Source, SourceState, Sources,
 };
 
 /// Documents a search on the screen shows.
@@ -298,8 +301,9 @@ impl AppCore {
         &self,
         company: CompanyId,
         employee: EmployeeId,
+        work: Option<&Work>,
         about: &str,
     ) -> String {
-        handover::passages(&self.knowledge(), Reader { company, employee }, about).await
+        handover::passages(&self.knowledge(), Reader { company, employee }, work, about).await
     }
 }

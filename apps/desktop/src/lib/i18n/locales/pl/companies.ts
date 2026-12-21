@@ -16,7 +16,7 @@ export default {
   approvals: "Zatwierdzenia",
   "policy.always_ask": "Każda czynność, która coś zmienia, najpierw wymaga twojej zgody",
   "policy.ask_for_high_risk": "Czynności wysokiego ryzyka najpierw wymagają twojej zgody",
-  "policy.allow_within_limits": "Czynności w zakresie uprawnień pracownika są wykonywane bez pytania",
+  "policy.allow_within_limits": "Tylko czynności krytyczne lub niszczące najpierw wymagają twojej zgody",
   overviewFailed: "Nie udało się wczytać przeglądu",
   atAGlance: "Firma w skrócie",
   employees: "Pracownicy",

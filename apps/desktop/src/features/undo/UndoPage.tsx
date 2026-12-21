@@ -24,7 +24,9 @@ export function UndoPage() {
   const work = useQuery({ queryKey: [...queryKeys.work, "undo", RECENT], queryFn: () => api.agentRuns(null, RECENT) });
   const byRun = useMemo(() => new Map((work.data ?? []).map((r) => [r.id, r])), [work.data]);
   const newest = runs.data?.[0]?.run_id ?? null;
-  const current = runs.data?.some((r) => r.run_id === selected) ? selected : newest;
+  const current = selected ?? newest;
+  /** The chosen work dropped off the list. Say so; never put other work under the same button. */
+  const gone = !!selected && !!runs.data && !runs.data.some((r) => r.run_id === selected);
   // Stay on what is on screen: newer work joining the list must not move the owner to other files.
   useEffect(() => {
     if (!selected && newest && !runs.isFetching) setSelected(newest);
@@ -61,7 +63,14 @@ export function UndoPage() {
               ))}
             </ul>
           </Panel>
-          {current && <RunChangesPanel key={current} runId={current} summary={byRun.get(current)} />}
+          {gone && (
+            <Panel>
+              <EmptyState icon={History} title={t("undo.goneTitle")}>
+                <p>{t("undo.goneBody")}</p>
+              </EmptyState>
+            </Panel>
+          )}
+          {current && !gone && <RunChangesPanel key={current} runId={current} summary={byRun.get(current)} />}
         </div>
       )}
       <p className="muted">

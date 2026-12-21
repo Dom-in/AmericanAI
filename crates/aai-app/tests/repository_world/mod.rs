@@ -24,7 +24,7 @@ use std::time::Duration;
 const FAKE: &str = env!("CARGO_BIN_EXE_aai-app-fake-cli");
 const WAIT: Duration = Duration::from_secs(60);
 
-fn spec() -> ExternalAgentSpec {
+pub fn spec() -> ExternalAgentSpec {
     ExternalAgentSpec {
         id: "fake".into(),
         display_name: "Fake agent".into(),
@@ -215,7 +215,18 @@ impl World {
         project: Option<ProjectId>,
         who: EmployeeId,
     ) -> TaskId {
-        let mut new = NewTask::new(company, "Greet the visitors");
+        self.task_named("Greet the visitors", company, project, who)
+            .await
+    }
+
+    pub async fn task_named(
+        &self,
+        title: &str,
+        company: CompanyId,
+        project: Option<ProjectId>,
+        who: EmployeeId,
+    ) -> TaskId {
+        let mut new = NewTask::new(company, title);
         new.project = project;
         new.status = Some(TaskStatus::Ready);
         let t = self.core.owner_tasks().create_task(new).await.unwrap();

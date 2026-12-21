@@ -231,9 +231,16 @@ impl AutomationService {
                 }));
             }
         }
-        if wf.spec.concurrency == ConcurrencyPolicy::SkipIfRunning
-            && self.store().count_unfinished(wf.id).await? > 0
-        {
+        let one_at_a_time = match wf.spec.concurrency {
+            ConcurrencyPolicy::SkipIfRunning => true,
+            // Until the first run is done, a second look finds the same change
+            // again. An event is never dropped for that: it brings its own news.
+            ConcurrencyPolicy::Allow => {
+                wf.spec.pre_check.is_some() && trigger.kind == TriggerKind::Schedule
+            }
+            _ => false,
+        };
+        if one_at_a_time && self.store().count_unfinished(wf.id).await? > 0 {
             return Ok(TriggerOutcome::Skipped(SkipReason::AlreadyRunning));
         }
 

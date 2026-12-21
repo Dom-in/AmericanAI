@@ -93,6 +93,20 @@ pub async fn git_connect_repository(
     Ok(state.core.connect_repository(&actor, input).await?)
 }
 
+/// Download a connected repository that has no copy on this computer.
+#[tauri::command]
+pub async fn git_repository_download(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+    folder: std::path::PathBuf,
+) -> ApiResult<ConnectedRepository> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repository_download(&actor, repository_id, folder)
+        .await?)
+}
+
 /// Give a repository to a company and, optionally, one of its projects.
 /// Nothing changes while another company's work in it is unfinished; the
 /// answer names that work.

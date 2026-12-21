@@ -114,6 +114,8 @@ pub use restore::{
     DatabaseReplacement, RestoreDescription, RootReplacement, StagedRestore, describe_restore,
 };
 pub use schema::{SchemaCompatibility, build_migrations, compare_schema, compatibility_with_build};
-pub use secrets::{SecretFinding, SecretInspection, SecretReference, looks_like_secret};
+pub use secrets::{
+    SecretFinding, SecretInspection, SecretReference, looks_like_secret, secret_references,
+};
 pub use service::{BackupEvent, BackupService, PruneReport};
 pub use verify::{VerifyReport, verify_archive};

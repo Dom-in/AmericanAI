@@ -4,6 +4,9 @@
 //! the model names, and [`KnowledgeBase`] applies the read rule itself on
 //! every call: what a search returned earlier opens nothing by itself.
 //!
+//! What is returned is recorded first (names and part numbers), so that the
+//! app can show an answer's real sources next to the ones it claims.
+//!
 //! Employees only read here. Everything returned is untrusted (the owner may
 //! have pasted text from anywhere), so the gatekeeper fences it; how to name
 //! the source is said in the tool descriptions, outside the fence.
@@ -13,7 +16,7 @@ use crate::common::{
 };
 use crate::perm;
 use aai_core::RiskLevel;
-use aai_memory::knowledge::{DocumentId, KnowledgeBase, Reader};
+use aai_memory::knowledge::{DocumentId, HandedOver, KnowledgeBase, Reader, Work};
 use aai_tools::{
     CallAssessment, Effect, ExecEnvironment, Tool, ToolContext, ToolDescriptor, ToolError,
     ToolOutput,
@@ -91,6 +94,11 @@ impl Tool for KnowledgeSearch {
                     .with_data(json!({ "hits": [] })),
             );
         }
+        let given: Vec<HandedOver> = hits.iter().map(HandedOver::from).collect();
+        self.knowledge
+            .record_handed_over(reader.company, &Work::Run(ctx.run_id), &given)
+            .await
+            .map_err(memory_error)?;
         let text: Vec<String> = hits
             .iter()
             .map(|h| {
@@ -181,6 +189,11 @@ impl Tool for KnowledgeRead {
                 entity: "Knowledge Base document or part",
                 id: id.to_string(),
             })?;
+        let given = [HandedOver::read(id, &read)];
+        self.knowledge
+            .record_handed_over(reader.company, &Work::Run(ctx.run_id), &given)
+            .await
+            .map_err(memory_error)?;
         let more = if read.last < read.parts {
             format!(
                 "\n\n(Parts {} to {} of {}. Continue with from_part {}.)",

@@ -63,11 +63,11 @@ pub(crate) fn args(
         Some(u) if u == asked => None,
         Some(u) => Some(format!(
             "{} has no thinking level \"{asked}\"; it ran with \"{u}\"",
-            spec.display_name
+            spec.app_name()
         )),
         None => Some(format!(
             "the thinking level \"{asked}\" was not passed on: {} has no known setting for it",
-            spec.display_name
+            spec.app_name()
         )),
     };
     // Each in the form its vendor documents.

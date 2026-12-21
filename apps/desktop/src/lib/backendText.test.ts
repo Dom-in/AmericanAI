@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { backendLine, backendText, eventText, taskTitle } from "./backendText";
 import { integrityProblems } from "./audit";
 import type { AuditIntegrity } from "./api-audit";
-import { LOCALES, loadLocale, messagesOf, setLocale } from "@/lib/i18n";
+import { LOCALES, loadLocale, messagesOf, setLocale, t } from "@/lib/i18n";
 
 afterEach(() => setLocale("en"));
 
@@ -133,6 +133,7 @@ describe("notifications in the bell", () => {
     expect(backendLine("Task completed: Answer a message in the chat")).toBe("Zadanie ukończone: Odpowiedz na wiadomość na czacie");
     expect(backendLine("Approval needed: Alex")).toBe("Potrzebna zgoda: Alex");
     expect(backendLine("Emergency stop released")).toBe("Wyłączono zatrzymanie awaryjne");
+    expect(backendLine("permission denied: everything was stopped, so the request to the model was ended")).toContain("Włączono zatrzymanie awaryjne");
     expect(backendText("Alex completed: Napisz odpowiedź\n\nThe owner is talking with you")).toMatchObject({ text: "Alex ma gotowe: Napisz odpowiedź", key: "notify.finished" });
   });
 
@@ -270,6 +271,14 @@ describe("backend messages", () => {
   });
 });
 
+describe("why a backup could not be copied or read", () => {
+  it("says what is wrong with the path", () => {
+    expect(backendText("invalid input: D:\\none is not an existing folder").key).toBe("backup.noFolder");
+    expect(backendText("conflict: D:\\x\\a.aaibak already exists; nothing was overwritten").key).toBe("backup.exists");
+    expect(backendText("invalid input: D:\\x\\a.aaibak is not a backup file").key).toBe("backup.notFound");
+  });
+});
+
 describe("why a plan could not be drafted", () => {
   afterEach(() => setLocale("en"));
   it("is translated through every prefix, with the AI's own words kept as the detail", async () => {
@@ -277,6 +286,33 @@ describe("why a plan could not be drafted", () => {
     expect(backendLine("planner model failed: provider error: no model can serve this request: no models are registered (connect an account and discover its models)")).toContain("Nie ma jeszcze żadnych modeli AI");
     const bad = "the model produced no valid output in 3 attempt(s); errors of the last attempt: missing field `tasks`";
     expect(backendText(bad)).toMatchObject({ key: "plan.noValidOutput", detail: bad });
-    expect(backendText("no model can serve this request: every account is off")).toMatchObject({ key: "router.exhausted" });
+  });
+
+  it("names the owner's own rules as the reason, not a fault, and says what to change", () => {
+    const none = (list: string) => backendText(`planner model failed: provider error: no model can serve this request: ${list}`);
+    const rules = none("2 models excluded: not in the employee's fallback chain; 1 excluded: a ChatGPT plan and an OpenAI API key never replace each other by themselves; choose this account to use it; 1 excluded: estimated cost above the $0.5 per-request cap; 1 excluded: account disabled");
+    expect(rules.key).toBe("router.noFit");
+    expect(rules.text).toBe([t("backend.router.noFit"), t("backend.router.why.chain"), t("backend.router.why.choose"), t("backend.router.why.cost")].join(" "));
+    expect(rules.text).not.toMatch(/failed|over its limit/);
+    expect(rules.detail).toContain("account disabled");
+    const why = (reason: string) => none(`1 model excluded: ${reason}`).text.replace(`${t("backend.router.noFit")} `, "");
+    for (const [reason, key] of [
+      ["account excluded by preferences", "off"],
+      ["provider OpenAI excluded by preferences", "off"],
+      ["account reached its $20 monthly spend limit", "limit"],
+      ["account in cooldown until 14:32 UTC", "paused"],
+      ["account paused after rate limit until 14:32 UTC", "paused"],
+      ["account paused after sign-in failure: needs the owner's attention", "attention"],
+      ["not eligible for this employee: too weak; too slow", "notAllowed"],
+      ["pricing unknown (known pricing required)", "cost"],
+      ["no vision support", "ability"],
+      ["context window too small (about 9000 tokens needed)", "size"],
+      ["already failed for this work", "failed"],
+      ["model no longer offered by its account", "gone"],
+      ["not a local model (local only requested)", "rule"],
+    ] as const)
+      expect(why(reason), reason).toBe(t(`backend.router.why.${key}`));
+    // A reason this version does not know: nothing is guessed, the English stays behind Details.
+    expect(none("1 model excluded: something new")).toMatchObject({ text: t("backend.router.noFit"), key: "router.noFit" });
   });
 });

@@ -101,11 +101,11 @@ pub fn open_login_window(
     ensure_may_open(emergency_stopped)?;
     spec.validate()?;
     spec.auth
-        .ensure_allowed(AuthMode::VendorLogin, &spec.display_name)?;
+        .ensure_allowed(AuthMode::VendorLogin, spec.app_name())?;
     let login = spec.auth.login.as_ref().ok_or_else(|| {
         ExtAgentError::AuthNotReady(format!(
             "{} has no login command configured",
-            spec.display_name
+            spec.app_name()
         ))
     })?;
     let exe = locate_cli(&spec.executable, path_var().as_deref(), &process_env)?;
@@ -128,8 +128,7 @@ pub fn open_in_terminal(
 ) -> ExtResult<TerminalHandle> {
     ensure_may_open(emergency_stopped)?;
     spec.validate()?;
-    spec.auth
-        .ensure_allowed(spec.auth.mode, &spec.display_name)?;
+    spec.auth.ensure_allowed(spec.auth.mode, spec.app_name())?;
     if spec
         .args
         .iter()
