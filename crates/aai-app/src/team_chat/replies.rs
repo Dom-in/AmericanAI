@@ -82,6 +82,26 @@ pub(crate) struct ChatState {
     turns: Arc<Mutex<HashMap<EmployeeId, Arc<tokio::sync::Mutex<()>>>>>,
     /// Answers of external agent programs under way.
     pub(super) cli: super::cli::CliReplies,
+    /// Tasks whose work ended and whose reply and messages are not settled yet.
+    settling: Arc<Mutex<HashMap<TaskId, usize>>>,
+}
+
+/// Work on a task ended and its reply is being settled, until this is dropped.
+pub(crate) struct Settling {
+    tasks: Arc<Mutex<HashMap<TaskId, usize>>>,
+    task: TaskId,
+}
+
+impl Drop for Settling {
+    fn drop(&mut self) {
+        let mut tasks = self.tasks.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(n) = tasks.get_mut(&self.task) {
+            *n -= 1;
+            if *n == 0 {
+                tasks.remove(&self.task);
+            }
+        }
+    }
 }
 
 impl ChatState {
@@ -113,6 +133,27 @@ pub(super) fn state_of_run(run: &RunRow, executing: bool) -> (ReplyState, Option
 }
 
 impl AppCore {
+    pub(crate) fn chat_settling(&self, task: TaskId) -> Settling {
+        let tasks = self.chat.settling.clone();
+        *tasks
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .entry(task)
+            .or_default() += 1;
+        Settling { tasks, task }
+    }
+
+    /// Whether the reply of `task` still changes: its work runs, or ended and
+    /// what was not read is being put back.
+    pub(super) fn reply_moving(&self, task: TaskId) -> bool {
+        let settling = &self.chat.settling;
+        self.is_task_running(task)
+            || settling
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .contains_key(&task)
+    }
+
     pub(super) fn chat_store(&self) -> ChatStore {
         ChatStore::new(self.db.pool().clone())
     }
@@ -588,6 +629,7 @@ impl AppCore {
         &self,
         task: TaskId,
         employee: Option<EmployeeId>,
+        settling: Settling,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(async move {
             if let Some(employee) = employee {
@@ -596,6 +638,7 @@ impl AppCore {
                 if let Err(e) = self.chat_settle(task).await {
                     tracing::error!(task = %task, error = %e, "a chat reply could not be settled");
                 }
+                drop(settling);
                 self.chat_changed(employee);
             }
             self.chat_pump_waiting().await;
@@ -647,6 +690,25 @@ impl AppCore {
             .as_ref()
             .map(|text| Why::new(cause_of_run(&run), text.clone()));
         let why = why.as_ref();
+        // First the messages, then the reply: whoever sees it ended sees
+        // what became of them.
+        let messages = match run.status {
+            // They are read when the run goes on: after the decision, or
+            // when a model is available again.
+            AgentStatus::WaitingForApproval | AgentStatus::WaitingForResources => {
+                let reply = reply.as_ref().map(|r| r.id.as_str());
+                store.still_in_run(task, reply, why).await
+            }
+            // Sent just as the run finished: they get a reply of their own.
+            AgentStatus::Completed => self.chat_reclaim(task, Delivery::Waiting, None).await,
+            // Stopped or paused by a person: nothing goes out by itself.
+            AgentStatus::Paused => {
+                let with = reply.as_ref().map(|r| r.with);
+                self.chat_hold_all(task, run.employee_id, with, why).await
+            }
+            // Sending them on by itself could repeat the failure without end.
+            _ => self.chat_reclaim(task, Delivery::Held, why).await,
+        };
         if let Some(r) = &reply
             && (r.state.is_open() || (state == ReplyState::Done && r.message_id.is_none()))
         {
@@ -662,29 +724,26 @@ impl AppCore {
                 .set_reply(&r.id, state, reason.as_deref(), message)
                 .await?;
         }
-        match run.status {
-            // They are read when the run goes on: after the decision, or
-            // when a model is available again.
-            AgentStatus::WaitingForApproval | AgentStatus::WaitingForResources => {
-                let reply = reply.as_ref().map(|r| r.id.as_str());
-                store.still_in_run(task, reply, why).await
-            }
-            // Sent just as the run finished: they get a reply of their own.
-            AgentStatus::Completed => self.chat_reclaim(task, Delivery::Waiting, None).await,
-            // Stopped or paused by a person: nothing goes out by itself.
-            AgentStatus::Paused => {
-                self.chat_reclaim(task, Delivery::Held, why).await?;
-                let mut waiting = store.pending(run.employee_id, Delivery::Waiting).await?;
-                if let Some(r) = &reply {
-                    waiting.retain(|m| m.author == r.with);
-                }
-                store
-                    .put_back(&waiting, Delivery::Waiting, Delivery::Held, why)
-                    .await
-            }
-            // Sending them on by itself could repeat the failure without end.
-            _ => self.chat_reclaim(task, Delivery::Held, why).await,
+        messages
+    }
+
+    /// Hold what a stopped run did not read, and what waits behind it.
+    async fn chat_hold_all(
+        &self,
+        task: TaskId,
+        employee: EmployeeId,
+        with: Option<Participant>,
+        why: Option<&Why>,
+    ) -> CoreResult<()> {
+        let store = self.chat_store();
+        self.chat_reclaim(task, Delivery::Held, why).await?;
+        let mut waiting = store.pending(employee, Delivery::Waiting).await?;
+        if let Some(with) = with {
+            waiting.retain(|m| m.author == with);
         }
+        store
+            .put_back(&waiting, Delivery::Waiting, Delivery::Held, why)
+            .await
     }
 
     fn chat_work_error(&self, task: TaskId) -> String {
