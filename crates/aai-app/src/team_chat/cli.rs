@@ -161,7 +161,7 @@ impl AppCore {
         let store = self.chat_store();
         if let Some(why) = self.cli_must_wait(e).await? {
             return store
-                .put_back(&waiting, Delivery::Waiting, Some(&why))
+                .put_back(&waiting, Delivery::Waiting, Delivery::Waiting, Some(&why))
                 .await;
         }
         let new: Vec<_> = waiting.iter().map(|m| m.message_id).collect();
@@ -189,7 +189,10 @@ impl AppCore {
         let reply = store
             .add_reply(e.id, e.company_id, with, ReplyPath::Cli, None)
             .await?;
-        store.answering(&waiting, &reply).await?;
+        if let Err(e) = store.answering(&waiting, &reply).await {
+            store.drop_reply(&reply).await?;
+            return Err(e);
+        }
         self.chat.cli.lock().insert(
             e.id,
             Active {
@@ -315,7 +318,7 @@ impl AppCore {
                 store
                     .set_reply(reply, ReplyState::Stopped, Some(&why.detail), None)
                     .await?;
-                return store.hold(messages, &why).await;
+                return store.hold(messages, Delivery::Answering, &why).await;
             }
         };
         // Whatever the end: what was used was used.
@@ -338,7 +341,7 @@ impl AppCore {
             // What waited behind it does not go out by itself either.
             let mut waiting = store.pending(e.id, Delivery::Waiting).await?;
             waiting.retain(|m| m.author == with);
-            store.hold(&waiting, why).await?;
+            store.hold(&waiting, Delivery::Waiting, why).await?;
         }
         let Some(why) = why else {
             let (missing, posted) = match text.is_empty() {
@@ -354,7 +357,7 @@ impl AppCore {
             CliChatEnd::Busy { .. } => {
                 store.drop_reply(reply).await?;
                 store
-                    .put_back(messages, Delivery::Waiting, Some(&why))
+                    .put_back(messages, Delivery::Answering, Delivery::Waiting, Some(&why))
                     .await
             }
             // Part of an answer is kept and shown as what it is.
@@ -370,7 +373,7 @@ impl AppCore {
                 store
                     .set_reply(reply, ReplyState::Stopped, Some(&why.detail), None)
                     .await?;
-                store.hold(messages, &why).await
+                store.hold(messages, Delivery::Answering, &why).await
             }
         }
     }
