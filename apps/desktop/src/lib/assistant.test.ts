@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "./i18n";
 import { AppError, toAppError, type Briefing, type RunSummary, type TaskBrief } from "./api";
 import { ASSISTANT_COMMANDS, type AssistantMessage, type DelegationView, type Proposal } from "./api-assistant";
 import {
+  delegationKindLabel,
+  proposalReason,
   assistantStatus,
   companyConversations,
   countDelegations,
@@ -229,5 +232,19 @@ describe("sidebar statuses", () => {
     expect(assistantStatus({ ...base, thinking: true }).label).toBe("Replying");
     expect(assistantStatus({ ...base, counts: { open: 1, needsOwner: 0 } }).label).toBe("1 request in progress");
     expect(assistantStatus({ ...base, counts: { open: 3, needsOwner: 2 } })).toMatchObject({ key: "needs_you", label: "2 need you" });
+  });
+});
+
+describe("the assistant in another language", () => {
+  afterEach(() => setLocale("en"));
+  it("leaves no English in statuses, badges and links", async () => {
+    await setLocale("pl");
+    expect(delegationLook({ status: "in_progress", outcome: null, closed_at: null }).label).toBe("W toku");
+    expect(outcomeLook("applied").label).toBe("Plan wdrożony");
+    expect(messageKindLook("report", outcomeLook("completed")).label).toBe("Raport: gotowe");
+    expect(proposalReason("split")).toContain("Potwierdź");
+    expect(proposalReason("from_a_newer_app")).toBeNull();
+    expect(delegationKindLabel("question")).toBe("pytanie");
+    expect(assistantStatus({ available: true, paused: false, thinking: false, counts: { open: 3, needsOwner: 0 } }).label).toBe("3 prośby w toku");
   });
 });
