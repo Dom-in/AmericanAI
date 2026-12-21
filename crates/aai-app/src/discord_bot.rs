@@ -195,7 +195,19 @@ impl Relay {
                 self.link.close(ask).await?;
                 continue;
             };
-            let (news, reply) = self.news(employee, message).await?;
+            // One question that cannot be looked up holds up no other: it is
+            // passed over this time and looked at again on the next pass.
+            let (news, reply) = match self.news(employee, message).await {
+                Ok(found) => found,
+                Err(e) => {
+                    tracing::warn!(
+                        error = %e,
+                        message = %ask.message_id,
+                        "the answer to a Discord question could not be looked up; passing over it"
+                    );
+                    continue;
+                }
+            };
             match news {
                 News::Nothing => {}
                 News::Waits(why) => self.link.waiting(ask, &why, silent).await?,
