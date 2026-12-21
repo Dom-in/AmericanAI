@@ -52,6 +52,7 @@ export default {
   "bundle.human_only": "En import måste tillämpas av en inloggad person.",
   "digest.bad_date": "\"{date}\" är inget datum (ÅÅÅÅ-MM-DD).",
   "planning.human_only": "Planeringsbeslut fattas av en inloggad person.",
+  "ext_agent.owners_own": "Bara ägaren kan göra det här. Agentappen använder ägarens eget konto och abonnemang, så fråga ägaren.",
   "update.not_configured": "Uppdateringar är inte konfigurerade i den här versionen. Installera nya versioner manuellt.",
   "update.bad_public_key": "Uppdateringsnyckeln i den här versionen är ogiltig, så uppdateringar är avstängda.",
   "update.insecure_endpoint": "Uppdateringsadressen {url} använder inte HTTPS, så uppdateringar är avstängda.",

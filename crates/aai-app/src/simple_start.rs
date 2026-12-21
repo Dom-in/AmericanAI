@@ -180,6 +180,15 @@ fn listed_created(details: &serde_json::Value) -> Option<i64> {
     })
 }
 
+/// An agent app answers on the owner's own account and plan: only the owner
+/// may start an employee on it.
+fn owner_for_agent(actor: &Actor, ai: &StartAi) -> CoreResult<()> {
+    match ai {
+        StartAi::Agent { .. } => crate::ext_agents::require_owner(actor),
+        _ => Ok(()),
+    }
+}
+
 impl AppCore {
     /// Connected models a first employee could use, best first: the staffing
     /// rules decide which are allowed and in what order, a tier nobody set is
@@ -273,6 +282,7 @@ impl AppCore {
         if req.company_id.is_none() && company_name.is_empty() {
             return Err(CoreError::Invalid("the company needs a name".into()));
         }
+        owner_for_agent(actor, &req.ai)?;
         let ai = self.ready_ai(&req.ai).await?;
 
         let company = self.start_company(actor, req, &ai, name, title).await?;
@@ -304,6 +314,8 @@ impl AppCore {
         employee: EmployeeId,
         ai: &StartAi,
     ) -> CoreResult<()> {
+        // First, so the reason given is the one that holds for every role.
+        owner_for_agent(actor, ai)?;
         let e = self.org.get_employee(employee).await?;
         self.may_hire_into(actor, e.company_id).await?;
         if matches!(ai, StartAi::Later) {

@@ -52,6 +52,7 @@ export default {
   "bundle.human_only": "Import musi zastosować zalogowana osoba.",
   "digest.bad_date": "„{date}” nie jest datą (RRRR-MM-DD).",
   "planning.human_only": "Decyzje planistyczne podejmuje zalogowana osoba.",
+  "ext_agent.owners_own": "Tylko właściciel może to zrobić. Aplikacja agenta działa na własnym koncie i planie właściciela, więc poproś właściciela.",
   "update.not_configured": "Aktualizacje nie są skonfigurowane w tej wersji. Instaluj nowe wersje ręcznie.",
   "update.bad_public_key": "Klucz aktualizacji w tej wersji jest nieprawidłowy, więc aktualizacje są wyłączone.",
   "update.insecure_endpoint": "Adres aktualizacji {url} nie używa HTTPS, więc aktualizacje są wyłączone.",

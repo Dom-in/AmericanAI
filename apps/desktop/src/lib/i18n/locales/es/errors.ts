@@ -52,6 +52,7 @@ export default {
   "bundle.human_only": "Una importación debe aplicarla una persona con sesión iniciada.",
   "digest.bad_date": "«{date}» no es una fecha (AAAA-MM-DD).",
   "planning.human_only": "Las decisiones de planificación las toma una persona con sesión iniciada.",
+  "ext_agent.owners_own": "Solo el propietario puede hacer esto. La app del agente funciona con la cuenta y el plan propios del propietario, así que pídeselo al propietario.",
   "update.not_configured": "Las actualizaciones no están configuradas en esta compilación. Instala las versiones nuevas a mano.",
   "update.bad_public_key": "La clave de actualización de esta compilación no es válida, así que las actualizaciones están desactivadas.",
   "update.insecure_endpoint": "La dirección de actualización {url} no usa HTTPS, así que las actualizaciones están desactivadas.",

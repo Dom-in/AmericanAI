@@ -34,7 +34,7 @@ use aai_extagent::{
     Detection, ExternalAgentSpec, RunOutcome, StoredSpec, Worktree, connection_status, detect,
     open_login_window, presets,
 };
-use aai_security::{Action, Actor, Resource};
+use aai_security::{Action, Actor, Resource, Role};
 use serde::Serialize;
 use serde_json::json;
 use std::sync::Arc;
@@ -102,6 +102,29 @@ fn runs_the_same(old: &ExternalAgentSpec, new: &ExternalAgentSpec) -> bool {
     same.display_name.clone_from(&old.display_name);
     same.auth.mode = old.auth.mode;
     &same == old
+}
+
+/// Refusal when someone other than the owner would put an agent app that
+/// works on the owner's own sign-in (their account and plan) to work.
+/// Shown as is; the app translates it.
+pub const OWNERS_OWN_ACCOUNT: &str = "only the owner can do this: the agent app works on the owner's own account and plan, so ask the owner";
+
+/// The owner, signed in: no admin, manager or member may connect, switch
+/// on, approve or allow an agent app that runs on the owner's own sign-in.
+pub(crate) fn require_owner(actor: &Actor) -> CoreResult<()> {
+    match actor.human() {
+        Some(h) if h.role() == Role::Owner => Ok(()),
+        _ => Err(CoreError::PermissionDenied(OWNERS_OWN_ACCOUNT.into())),
+    }
+}
+
+/// [`require_owner`] when `spec` works on the vendor's sign-in rather than
+/// an API key.
+fn require_owner_for(actor: &Actor, spec: &ExternalAgentSpec) -> CoreResult<()> {
+    if spec.auth.mode == AuthMode::VendorLogin {
+        require_owner(actor)?;
+    }
+    Ok(())
 }
 
 fn require_human(actor: &Actor, what: &str) -> CoreResult<()> {
@@ -233,6 +256,7 @@ impl AppCore {
         spec: ExternalAgentSpec,
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "add or change an external agent")?;
+        require_owner_for(actor, &spec)?;
         spec.validate()?;
         let existing = self.ext_agents.store.get_spec(&spec.id).await?;
         let change = match &existing {
@@ -262,6 +286,10 @@ impl AppCore {
         enabled: bool,
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "turn an external agent on or off")?;
+        if enabled {
+            let (spec, _, _) = self.ext_agent_spec(id).await?;
+            require_owner_for(actor, &spec)?;
+        }
         self.ext_agent_audit(
             actor,
             json!({ "external_agent": id, "change": "set_enabled", "enabled": enabled }),
@@ -295,6 +323,7 @@ impl AppCore {
         let human = actor.human().ok_or_else(|| {
             CoreError::PermissionDenied("only the signed-in owner can sign in to an agent".into())
         })?;
+        require_owner(actor)?;
         let (spec, _, _) = self.ext_agent_spec(id).await?;
         self.ext_agent_audit(
             actor,
@@ -352,7 +381,8 @@ impl AppCore {
     /// Approve or reject a launch request. Launching a known vendor CLI is a
     /// medium-risk action, so approving needs the medium approval right. Any
     /// other program (or one no longer saved) needs the critical right: the
-    /// owner or an admin.
+    /// owner or an admin. Approving one that works on the owner's own
+    /// sign-in is for the owner only. Anyone with the right may say no.
     pub async fn ext_agent_decide(
         &self,
         actor: &Actor,
@@ -361,7 +391,11 @@ impl AppCore {
     ) -> CoreResult<ApprovalRecord> {
         require_human(actor, "decide an external agent launch")?;
         let request = self.ext_agents.store.get_approval(id).await?;
-        let known = match self.ext_agents.store.get_spec(&request.spec_id).await? {
+        let saved = self.ext_agents.store.get_spec(&request.spec_id).await?;
+        if approve && let Some(s) = &saved {
+            require_owner_for(actor, &s.spec)?;
+        }
+        let known = match &saved {
             Some(s) => aai_extagent::argcheck::is_known_vendor(&s.spec.executable),
             None => false,
         };

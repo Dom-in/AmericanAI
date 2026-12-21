@@ -6,7 +6,7 @@
 //! Only a verified person starts, cancels or signs out, and each is audited.
 //! Neither the audit entry nor any log line holds output of the vendor's app.
 
-use super::{require_human, staffing};
+use super::{require_human, require_owner, staffing};
 use crate::AppCore;
 use aai_core::event::{Event, EventKind};
 use aai_core::{CoreError, CoreResult};
@@ -231,6 +231,8 @@ impl AppCore {
         options: SignInOptions,
     ) -> CoreResult<VendorSignInView> {
         require_human(actor, "sign in to an agent app")?;
+        // The app then works on this account and plan: the owner's own.
+        require_owner(actor)?;
         let profile = known(id)?;
         if self.is_stopped() {
             return Err(CoreError::PermissionDenied(
@@ -356,6 +358,8 @@ impl AppCore {
     pub async fn vendor_set_default(&self, actor: &Actor, id: Option<&str>) -> CoreResult<()> {
         require_human(actor, "choose how new employees work")?;
         if let Some(id) = id {
+            // New hires would then work on the owner's own account.
+            require_owner(actor)?;
             known(id)?;
             let (_, saved, enabled) = self.ext_agent_spec(id).await?;
             if !(saved && enabled) {

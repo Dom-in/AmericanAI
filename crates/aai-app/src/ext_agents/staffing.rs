@@ -2,7 +2,7 @@
 //! repositories the owner trusts for CLIs that load repository
 //! configuration. Both are set only by a verified person and audited.
 
-use super::{gate, require_human};
+use super::{gate, require_human, require_owner_for};
 use crate::AppCore;
 use aai_core::CoreResult;
 use aai_core::event::EventBus;
@@ -103,7 +103,9 @@ impl AppCore {
         let e = self.org.get_employee(employee).await?;
         if let Some(agent) = agent {
             // A saved spec or a preset; the launch gate checks it is enabled.
-            self.ext_agent_spec(agent).await?;
+            let (spec, _, _) = self.ext_agent_spec(agent).await?;
+            // On the owner's own sign-in: their account and plan.
+            require_owner_for(actor, &spec)?;
         }
         self.security
             .require_and_record(

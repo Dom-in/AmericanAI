@@ -521,3 +521,86 @@ async fn the_owners_claude_account_connected_later_answers_in_the_chat() {
 
     answered(&core, &owner, made.employee_id).await;
 }
+
+/// The vendor app answers on the owner's own account and plan: nobody else
+/// may start or connect an employee on it, from any path (S123).
+#[tokio::test]
+async fn only_the_owner_starts_an_employee_on_their_own_claude_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let authority = core.security.take_session_authority().unwrap();
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(password("Owner"))))
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &Secret::new(password("Owner")))
+        .await
+        .unwrap()
+        .0
+        .actor();
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let req = claude(&core, &owner, dir.path()).await;
+    let by_id = SimpleStartRequest {
+        company_id: Some(made.company_id),
+        ..req.clone()
+    };
+    for role in [UserRole::Admin, UserRole::Manager, UserRole::Member] {
+        let name = format!("{role:?}");
+        let new = NewUser {
+            display_name: name.clone(),
+            role,
+            // An admin is for every company.
+            scope: if role == UserRole::Admin {
+                CompanyScope::All
+            } else {
+                CompanyScope::only([made.company_id])
+            },
+            credential: NewCredential::password(password(&name)),
+        };
+        let user = core.security.create_user(&owner, new).await.unwrap();
+        let secret = Secret::new(password(&name));
+        let p = authority.login(user.id, &secret).await.unwrap().0.actor();
+        for r in [
+            core.simple_start_connect(&p, made.employee_id, &req.ai)
+                .await
+                .map(|_| ()),
+            core.simple_start_begin(&p, &by_id).await.map(|_| ()),
+        ] {
+            match r {
+                Err(CoreError::PermissionDenied(why)) => {
+                    assert_eq!(why, aai_app::ext_agents::OWNERS_OWN_ACCOUNT, "{role:?}")
+                }
+                other => panic!("{role:?} was not refused: {other:?}"),
+            }
+        }
+    }
+    // Nothing was half set up for them.
+    let e = core.org.get_employee(made.employee_id).await.unwrap();
+    assert!(e.profile.tool_permissions.is_empty());
+    assert_eq!(
+        core.ext_agent_staffing(made.employee_id).await.unwrap(),
+        None
+    );
+    assert_eq!(
+        core.org
+            .list_employees(made.company_id, true)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+
+    core.simple_start_connect(&owner, made.employee_id, &req.ai)
+        .await
+        .unwrap();
+    assert_eq!(
+        core.ext_agent_staffing(made.employee_id)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("claude-code")
+    );
+}
