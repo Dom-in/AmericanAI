@@ -18,8 +18,7 @@ computer.
 
 *All pictures on this page show sample data, not real people or real work.*
 
-<!-- TODO(R1 release): set the release date here and in CHANGELOG.md. -->
-This page describes **v0.1.2**. AmericanAI is in early development, so expect
+This page describes **v0.1.2**, released on 21 December 2026. AmericanAI is in early development, so expect
 rough edges. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 **On this page:** [Start in 3 steps](#start-in-3-steps) ·

@@ -1,7 +1,6 @@
 # Changelog
 
-<!-- TODO(C1 release): change to v0.1.2. -->
-The latest release is **v0.1.1**. Numbers like (#40) are pull requests.
+The latest release is **v0.1.2**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
@@ -9,9 +8,7 @@ Words used below:
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
 
-## v0.1.2 (unreleased)
-
-<!-- TODO(C1 release): set the date, the line at the top of this file, and the date note in README.md. -->
+## v0.1.2 (21 December 2026)
 
 The app is now simple first. It opens in a chat with your employees, looks and
 works like a messenger, and the first start takes three short steps. You can use
