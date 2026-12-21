@@ -135,6 +135,9 @@ employee's later tasks, when:
 
 - you send work back with feedback;
 - you accept work with every criterion checked;
+- you correct finished work in the chat and press **Remember this as a lesson?**
+  at your message. You see the words first and can change them; without that
+  press nothing is learned from the chat;
 - work goes wrong. AmericanAI looks at what was recorded (steps used, tool
   errors, answers cut off, a refused request) and picks the likely reason by
   fixed rules. No AI model is asked, so this costs nothing.

@@ -90,4 +90,7 @@ export default {
   "feature.staffing_pool": "Elegir los modelos de los empleados entre tus cuentas conectadas",
   "feature.skill_from_run": "Guardar una ejecución como habilidad",
   "undo.files_changed": "Los archivos de este trabajo cambiaron después de que lo abrieras, así que no se restauró nada. Vuelve a mirar la lista.",
+  "learned.orders": "Esto parece una orden para saltarse aprobaciones o reglas, así que no se guarda como lección. Cambia el texto e inténtalo de nuevo.",
+  "learned.off": "El aprendizaje está desactivado para esta persona.",
+  "learned.known": "Este mensaje ya está guardado como lección.",
 };

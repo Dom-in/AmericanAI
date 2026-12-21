@@ -807,6 +807,8 @@ pub fn run() {
             commands::chat_tools::team_chat_set_archived,
             commands::chat_tools::team_chat_mark_unread,
             commands::chat_tools::team_chat_reply,
+            commands::chat_tools::chat_lessons,
+            commands::chat_tools::chat_lesson_add,
             commands::communication::communication_list,
             commands::communication::communication_page,
             commands::communication::communication_search,

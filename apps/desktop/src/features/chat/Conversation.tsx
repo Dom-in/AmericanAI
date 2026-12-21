@@ -1,12 +1,12 @@
 /** One conversation: messages, the way back to the end, and the message box. */
 import { ArrowDown, MessageCircle } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { Button, EmptyState, Skeleton, Spinner, cx } from "@/components/ui";
 import { LoadProblem, failText } from "@/components/LoadProblem";
 import { useAnnounce } from "@/components/Announcer";
 import { api } from "@/lib/api";
-import { chatApi, type ChatPage } from "@/lib/api-chat";
+import { chatApi, type ChatMessage, type ChatPage } from "@/lib/api-chat";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
@@ -16,6 +16,8 @@ import { DraftBubble, EndedSilently, HeldNotice, ReplyLine } from "./Answers";
 import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
 import { FirstJobs } from "@/features/first-run/FirstJobs";
 import { clearStarter, starterFor } from "@/lib/starter";
+import { RememberDialog, RememberLine, useChatLessons } from "@/features/learned/RememberMessage";
+import { rememberable, workBefore } from "@/lib/remember";
 import { RunStatus } from "@/features/run-status/RunStatus";
 import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { QuoteDraft, QuoteSelection, heldUnread, useQuote } from "@/features/chat-tools";
@@ -162,6 +164,10 @@ export function Conversation({ person: p, people }: { person: Person; people: re
     [scroller, t],
   );
   const quoted = quote ? messages.find((m) => m.id === quote.message_id) : undefined;
+  // The owner's own messages about finished work can become a lesson, only by pressing the button.
+  const lessons = useChatLessons(p.employee_id, !p.retired).data;
+  const remember = useMemo(() => rememberable(lessons, messages), [lessons, messages]);
+  const [remembering, setRemembering] = useState<ChatMessage | null>(null);
   // Set by the guided start: a welcome from the app and three first jobs.
   const starter = useMemo(() => starterFor(p.employee_id), [p.employee_id]);
   // Everyone else gets three first messages that suit their job, while they can work.
@@ -212,7 +218,8 @@ export function Conversation({ person: p, people }: { person: Person; people: re
                 <p className="thread-mark">{t("chat.newMessages")}</p>
               ) : (
                 <>
-                  <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} companyId={p.companyId} />
+                  <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} companyId={p.companyId} onRemember={!p.retired && remember.get(item.message.id) === "offer" ? setRemembering : null} />
+                  {!p.retired && (remember.get(item.message.id) === "ask" || remember.get(item.message.id) === "done") && !queued.has(item.message.id) && <RememberLine done={remember.get(item.message.id) === "done"} onRemember={() => setRemembering(item.message)} />}
                   {!p.retired && queued.has(item.message.id) && <QueuedLine employeeId={p.employee_id} name={p.name} item={queued.get(item.message.id)!} />}
                 </>
               )}
@@ -246,6 +253,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
         </div>
       </div>
 
+      {remembering && <RememberDialog key={remembering.id} message={remembering} work={workBefore(lessons, remembering)} employeeId={p.employee_id} name={p.name} onClose={() => setRemembering(null)} />}
       {!p.retired && <QuoteSelection container={scroller} onQuote={quoteThis} />}
 
       <div className="conversation-foot">

@@ -7,8 +7,9 @@ export const SIGNAL_LABEL: Record<LessonSignal, string> = {
   accepted: "From accepted work",
   repeated_failure: "From repeated failures",
   failure: "From work that went wrong",
+  corrected: "From your message in the chat",
 };
-localizeFields(SIGNAL_LABEL, "lib.signal", ["sent_back", "accepted", "repeated_failure", "failure"]);
+localizeFields(SIGNAL_LABEL, "lib.signal", ["sent_back", "accepted", "repeated_failure", "failure", "corrected"]);
 
 export function reviewerLabel(r: LessonReviewer, names: ReadonlyMap<string, string> = new Map()): string {
   switch (r.kind) {

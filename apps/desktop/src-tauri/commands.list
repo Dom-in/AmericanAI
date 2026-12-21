@@ -590,6 +590,8 @@ team_chat_set_pinned
 team_chat_set_archived
 team_chat_mark_unread
 team_chat_reply
+chat_lessons
+chat_lesson_add
 # channels, announcements and the record of messages
 communication_list
 communication_page

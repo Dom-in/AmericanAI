@@ -88,4 +88,12 @@ export default {
   "best.noDifference": "Sin diferencia clara",
   "best.notEnough": "Aún no hay datos suficientes: cada uno necesita {needed} tareas de este tipo",
   "best.count": "{good} de {tasks} tareas sin problemas",
+  "chat.ask": "¿Recordar esto como lección?",
+  "chat.remember": "Recordar",
+  "chat.about": "Sobre este trabajo",
+  "chat.saved": "Lección guardada. {name} la recibirá en tareas futuras.",
+  "chat.failed": "No se pudo recordar",
+  "chat.done": "Recordado como lección.",
+  notMeasuredChat: "Lo pediste tú. No hay nada que comparar.",
+  "reason.corrected": "lo escribiste en el chat",
 };

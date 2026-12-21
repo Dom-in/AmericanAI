@@ -33,6 +33,8 @@ pub(crate) struct NewItem<'a> {
     pub signature: Option<&'a str>,
     pub task: TaskId,
     pub memory: Option<MemoryId>,
+    /// The owner wrote it: it stays until the owner says otherwise.
+    pub by_owner: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -192,7 +194,7 @@ impl ImproveStore {
         let r = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO learned_items (id, company_id, employee_id, kind, rule, tool, signature, work_kind, \
              task_id, state, decided_by, memory_id, created_at, in_use_since, updated_at) \
-             SELECT ?, e.company_id, e.id, ?, ?, ?, ?, {WORK_KIND}, t.id, 'trying', 'system', ?, ?, ?, ? \
+             SELECT ?, e.company_id, e.id, ?, ?, ?, ?, {WORK_KIND}, t.id, ?, ?, ?, ?, ?, ? \
              FROM employees e JOIN tasks t ON t.company_id = e.company_id WHERE e.id = ? AND t.id = ?"
         )))
         .bind(new.to_string())
@@ -200,6 +202,12 @@ impl ImproveStore {
         .bind(n.rule)
         .bind(n.tool)
         .bind(n.signature)
+        .bind(if n.by_owner {
+            LearnedState::Kept.as_str()
+        } else {
+            LearnedState::Trying.as_str()
+        })
+        .bind(who(n.by_owner))
         .bind(n.memory.map(|m| m.to_string()))
         .bind(&now)
         .bind(&now)
@@ -212,7 +220,11 @@ impl ImproveStore {
         if r.rows_affected() == 0 {
             return Err(internal("the task is not of the employee's company"));
         }
-        let learned = Step::system(LearnedAction::Learned, json!({}));
+        let learned = Step {
+            by_owner: n.by_owner,
+            action: LearnedAction::Learned,
+            detail: json!({}),
+        };
         add_event(&mut tx, new, &learned).await?;
         tx.commit().await.map_err(internal)?;
         Ok((new, true))

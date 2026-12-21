@@ -23,8 +23,8 @@ export function failureTool(f: Pick<FailureItem, "rule" | "facts">): string | nu
 }
 
 /** Whether it helped, in one sentence. Never more than the numbers say. */
-export function verdictText(m: Measure | null): string {
-  if (!m) return t("learned.notMeasured");
+export function verdictText(m: Measure | null, rule?: LearnedRule): string {
+  if (!m) return t(rule === "corrected" ? "learned.notMeasuredChat" : "learned.notMeasured");
   if (m.verdict === "not_enough_data") {
     return m.after.tasks < m.needed ? t("learned.tooEarly", { done: m.after.tasks, needed: m.needed }) : t("learned.unclear");
   }

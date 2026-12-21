@@ -42,6 +42,8 @@ pub enum LessonSignal {
     RepeatedFailure,
     /// The work failed or stopped, and the records show the likely cause.
     Failure,
+    /// The owner corrected finished work in the chat and had it remembered.
+    Corrected,
 }
 
 impl LessonSignal {
@@ -51,6 +53,7 @@ impl LessonSignal {
             Self::Accepted => "accepted",
             Self::RepeatedFailure => "repeated_failure",
             Self::Failure => "failure",
+            Self::Corrected => "corrected",
         }
     }
 
@@ -60,6 +63,7 @@ impl LessonSignal {
             Self::Accepted,
             Self::RepeatedFailure,
             Self::Failure,
+            Self::Corrected,
         ]
         .into_iter()
         .find(|k| k.as_str() == s)

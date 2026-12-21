@@ -576,6 +576,8 @@
     "allow-team-chat-set-archived",
     "allow-team-chat-mark-unread",
     "allow-team-chat-reply",
+    "allow-chat-lessons",
+    "allow-chat-lesson-add",
     "allow-communication-list",
     "allow-communication-page",
     "allow-communication-search",
