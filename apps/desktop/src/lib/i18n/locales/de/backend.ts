@@ -153,4 +153,8 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "Ein Text wollte Anweisungen geben",
   "orders.body": "{name} hat einen Text gelesen, der KI-Mitarbeitern Anweisungen geben will. {name} soll sie nicht befolgen und arbeitet weiter. Sie müssen nichts tun.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "Ein Ausgabenlimit ist erreicht. Erhöhen Sie es unter „{page}“ oder warten Sie, bis es neu beginnt.",
+  "budget.unpriced": "Ein Ausgabenlimit lässt sich nicht prüfen, weil der Preis eines Teils der Nutzung nicht bekannt ist. Tragen Sie den Preis unter „{models}“ ein oder erlauben Sie unter „{page}“ Nutzung ohne bekannten Preis.",
+  "budget.checkIn": "Diese Aufgabe hat den Betrag ausgegeben, ab dem Sie gefragt werden wollten. Entscheiden Sie, ob sie weitergeht.",
 };

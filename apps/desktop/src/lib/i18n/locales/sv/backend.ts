@@ -153,4 +153,8 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "En text försökte ge order",
   "orders.body": "{name} läste en text som försöker ge AI-medarbetare order. {name} har fått veta att inte följa dem och arbetar vidare. Du behöver inte göra något.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "En utgiftsgräns är nådd. Höj den på sidan {page} eller vänta tills den börjar om.",
+  "budget.unpriced": "En utgiftsgräns kan inte kontrolleras eftersom priset på en del av användningen är okänt. Ange priset på sidan {models} eller tillåt användning utan känt pris på sidan {page}.",
+  "budget.checkIn": "Uppgiften har kostat det belopp då du ville bli tillfrågad. Bestäm om den ska fortsätta.",
 };

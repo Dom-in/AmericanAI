@@ -190,12 +190,29 @@ const RULES: Rule[] = [
 ];
 
 /** "Waiting for an available model: <why>" (aai-workforce dispatch.rs). */
+/**
+ * aai-budget model.rs BlockReason. Not in RULES: an employee can write the same words as the reason
+ * it is blocked or failed, so these are used only where the caller knows that the app wrote the text.
+ */
+const SPENDING: Rule[] = [
+  [/^(?:the employee's|the company's) \w+ cap of .+ is reached: /, () => ({ key: "budget.reached", params: { page: t("nav.area.budgets.label") }, detail: true })],
+  [/^(?:the employee's|the company's) \w+ money cap cannot be checked: /, () => ({ key: "budget.unpriced", params: { page: t("nav.area.budgets.label"), models: t("nav.area.models.label") }, detail: true })],
+  [/^this task has spent .+; you asked to be told at /, () => ({ key: "budget.checkIn", detail: true })],
+];
+
+/**
+ * Who holds the work, when the caller knows it from the state: `"task"` for a task that waits (the
+ * app's reason starts with "Waiting for an available model: "; anything else may be the employee's
+ * question), `"run"` for a run that waits for resources. Leave it out for blocked or failed work.
+ */
+export type Waits = "task" | "run";
+
 const WAITING_FOR_MODEL = /^Waiting for an available model(?::\s*(.*))?$/s;
 
-function translate(text: string): { key: string; text: string; detail: boolean } | null {
+function translate(text: string, rules: readonly Rule[] = RULES): { key: string; text: string; detail: boolean } | null {
   let body = text;
   while (PREFIX.test(body)) body = body.replace(PREFIX, "");
-  for (const [re, pick] of RULES) {
+  for (const [re, pick] of rules) {
     const m = re.exec(body);
     if (m) {
       const r = pick(m);
@@ -207,27 +224,31 @@ function translate(text: string): { key: string; text: string; detail: boolean }
 }
 
 /** The text to show for a reason, error line or status the backend wrote. Never throws. */
-export function backendText(raw: string | null | undefined): BackendText {
+export function backendText(raw: string | null | undefined, waits?: Waits): BackendText {
   const text = (raw ?? "").trim();
   if (!text) return { text: "", detail: null, key: null };
   const waiting = WAITING_FOR_MODEL.exec(text);
   if (waiting) {
     const why = (waiting[1] ?? "").trim();
-    const inner = why ? translate(why) : null;
+    const inner = why ? (waits && translate(why, SPENDING)) || translate(why) : null;
     if (inner) {
       return { text: t("backend.wait.modelBecause", { reason: inner.text }), detail: text, key: "wait.modelBecause" };
     }
     return { text: t("backend.wait.model"), detail: why ? text : null, key: "wait.model" };
   }
-  const hit = translate(text);
+  const hit = (waits === "run" && translate(text, SPENDING)) || translate(text);
   if (!hit) return { text, detail: null, key: null };
   return { text: hit.text, detail: hit.detail ? text : null, key: hit.key };
 }
 
 /** Shorthand: only the text to show. */
-export function backendLine(raw: string | null | undefined): string {
-  return backendText(raw).text;
+export function backendLine(raw: string | null | undefined, waits?: Waits): string {
+  return backendText(raw, waits).text;
 }
+
+/** The `waits` of a task or a run, from its status. */
+export const taskWaits = (status: string): Waits | undefined => (status === "waiting" ? "task" : undefined);
+export const runWaits = (status: string): Waits | undefined => (status === "waiting_for_resources" ? "run" : undefined);
 
 /** Titles of tasks the app creates itself (aai-app team_chat/replies.rs), by their stored English. */
 const TASK_TITLES: Record<string, string> = {

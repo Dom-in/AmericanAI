@@ -153,4 +153,8 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "Un texto intentó dar órdenes",
   "orders.body": "{name} leyó un texto que intenta dar órdenes a los empleados de IA. Se le indicó que no las siga y continúa trabajando. No tienes que hacer nada.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "Se alcanzó un límite de gasto. Auméntalo en {page} o espera a que empiece de nuevo.",
+  "budget.unpriced": "No se puede comprobar un límite de gasto porque no se conoce el precio de parte del uso. Escribe el precio en {models} o permite el uso sin precio conocido en {page}.",
+  "budget.checkIn": "Esta tarea ha gastado la cantidad a partir de la cual querías que se te preguntara. Decide si continúa.",
 };

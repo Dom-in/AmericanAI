@@ -153,4 +153,8 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "A text tried to give orders",
   "orders.body": "{name} read a text that tries to give AI employees orders. {name} was told not to follow it and goes on working. There is nothing you have to do.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "A spending limit is reached. Raise it in {page}, or wait until it starts again.",
+  "budget.unpriced": "A spending limit cannot be checked, because the price of some use is not known. Enter the price in {models}, or allow use without a known price in {page}.",
+  "budget.checkIn": "This task has spent the amount after which you wanted to be asked. Say whether it goes on.",
 };
