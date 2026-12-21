@@ -149,8 +149,8 @@ passphrase. Your passphrase and recovery code are deleted.
   decision: [Automations](automations.md).
 - Nobody can be asked while an employee works on a task an automation created, or
   on a part of such a task. They may read, list and search ordinary files in the
-  company's work folder. Anything else is refused, unless you gave a permission
-  for it. An employee who always has to ask, who got the work from another
+  company's work folder. What can wipe work waits for you. Anything else is
+  refused, unless you gave a permission for it. An employee who always has to ask, who got the work from another
   employee, or who may read files with passwords reads nothing by themselves.
 - With the app lock on, restoring a backup asks for your passphrase again:
   [Backups](backups.md).
