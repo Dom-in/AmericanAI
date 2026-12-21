@@ -17,6 +17,7 @@ mod service;
 mod store;
 
 pub use dismiss::{DismissalBook, MAX_DISMISS_DAYS};
+pub(crate) use recipes::{DOTNET_SDK_8, GIT, NODE_LTS, PWSH, RUST};
 pub use recipes::{InstallRecipe, RECIPES, recipe_for};
 pub use service::{
     AssigneeDirectory, InstallNotifier, InstallService, InstallTaskSink, PREAPPROVAL_MINUTES,

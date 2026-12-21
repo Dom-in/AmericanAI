@@ -87,7 +87,16 @@ export interface NavArea {
   description: string;
   /** Extra words the command palette should match. */
   keywords?: string;
+  /**
+   * Listed only once there is a use for it: "code" is a connected git account or a repository
+   * (`useNavNeeds`). Links, pins and Quick search always reach the area.
+   */
+  needs?: NavNeed;
 }
+
+export type NavNeed = "code";
+/** What a person has, so areas that need it are worth listing. */
+export type NavNeeds = ReadonlySet<NavNeed>;
 
 export type HubId = "chat" | "home" | "company" | "work" | "resources" | "marketplace" | "insight" | "later" | "system";
 
@@ -173,13 +182,13 @@ export const NAV_AREAS: readonly NavArea[] = [
   { id: "local", path: "/local", label: "Local AI", icon: Cpu, hub: "resources", status: "live", phase: 1,
     description: "Model servers on this machine: Ollama, LM Studio, llama.cpp, LocalAI and vLLM.", keywords: "ollama lm studio llama.cpp offline" },
   { id: "externalAgents", path: "/external-agents", label: "AI apps on this PC", icon: TerminalSquare, hub: "resources", status: "live", phase: 3,
-    description: "Coding apps from other companies (Claude Code, Gemini CLI, Copilot CLI): whether they are installed and signed in, and your approval to start them.", keywords: "claude code gemini cli copilot codex subscription sign in external agent cli" },
+    description: "Coding apps from other companies (Claude Code, Gemini CLI, Copilot CLI): whether they are installed and signed in, and your approval to start them.", keywords: "claude code gemini cli copilot subscription sign in external agent cli" },
   { id: "mcp", path: "/mcp", label: "Outside tools (MCP)", icon: Plug, hub: "resources", status: "live", phase: 5,
     description: "Third-party tool servers: add, approve each step, and decide whether AI employees may use them.", keywords: "mcp model context protocol tools servers plugins" },
   { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "later", status: "planned", phase: 6,
     description: "Link your own devices so a company can use models and tools running on another machine you control.", keywords: "devices remote" },
 
-  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4,
+  { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4, needs: "code",
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },
   { id: "development", path: "/development", label: "Development", icon: Code2, hub: "later", status: "planned", phase: 4,
     description: "Sandboxed development workspaces where employees edit, build and run code under your approval policy." },
@@ -250,6 +259,11 @@ export function hubById(id: HubId): Hub {
 
 export function areasOfHub(id: HubId): NavArea[] {
   return NAV_AREAS.filter((a) => a.hub === id);
+}
+
+/** The areas worth listing: without those whose need is not met, except the open one. */
+export function listedAreas(areas: readonly NavArea[], has: NavNeeds, current?: NavArea): NavArea[] {
+  return areas.filter((a) => !a.needs || has.has(a.needs) || a.id === current?.id);
 }
 
 /** A hub is planned only when nothing in it is built yet. */
@@ -334,11 +348,11 @@ export function railFor(opts: { showAll: boolean; current: NavArea | undefined; 
 }
 
 /** The groups in the More panel: everything that is not already one of the simple rail's buttons. */
-export function moreGroups(): { hub: Hub; areas: NavArea[] }[] {
+export function moreGroups(has: NavNeeds, current?: NavArea): { hub: Hub; areas: NavArea[] }[] {
   const onRail = new Set<string>([...SIMPLE_AREAS, "settings"]);
   // What is not built yet goes last, under everything that works.
   return [...HUBS.filter((h) => h.id !== "marketplace" && h.id !== "later"), hubById("later")]
-    .map((hub) => ({ hub, areas: areasOfHub(hub.id).filter((a) => !onRail.has(a.id)) }))
+    .map((hub) => ({ hub, areas: listedAreas(areasOfHub(hub.id), has, current).filter((a) => !onRail.has(a.id)) }))
     .filter((g) => g.areas.length > 0);
 }
 

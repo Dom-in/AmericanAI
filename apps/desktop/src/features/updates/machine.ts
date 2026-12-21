@@ -118,8 +118,9 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
       const next = { ...state, checking: false, currentVersion: event.result.current_version, upToDateAt: event.ownerAsked && !found ? event.now : state.upToDateAt };
       if (busy(phase)) return next;
       if (!found) return { ...next, phase: { kind: "idle" } };
-      // The backend replaced its pending update with this one, so any earlier download is gone.
-      return { ...next, phase: { kind: "available", update: found }, upToDateAt: null };
+      // The backend keeps an earlier download only when the release still offers exactly that package.
+      if (event.result.downloaded) return { ...next, phase: { kind: "ready", update: found }, upToDateAt: null };
+      return { ...next, phase: { kind: "available", update: found }, upToDateAt: null, waitingForWork: false, restartOpen: false };
     }
     case "checkFailed": {
       const next = { ...state, checking: false };

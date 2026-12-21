@@ -103,6 +103,17 @@ impl ExtAgents {
         }
     }
 
+    /// Whether external work or a chat answer is in flight.
+    pub(crate) fn any_running(&self) -> bool {
+        match self.runs.lock() {
+            Ok(runs) => !runs.is_empty(),
+            Err(_) => {
+                tracing::error!("external run list poisoned; assuming something runs");
+                true
+            }
+        }
+    }
+
     /// Keep a window until it closes; drop the ones already closed.
     pub(super) fn keep_window(&self, handle: TerminalHandle) -> CoreResult<()> {
         let mut t = self

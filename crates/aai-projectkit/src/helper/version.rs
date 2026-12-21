@@ -1,7 +1,7 @@
 //! Reading versions and telling how a helper app was installed.
 
 use super::InstalledVia;
-use crate::prereq::version_in;
+use crate::prereq::{at_least, version_in};
 use std::path::Path;
 
 /// The version in `--version` output, written the way winget writes it.
@@ -17,6 +17,16 @@ pub(super) fn installed_version(text: &str) -> Option<String> {
         Some(n) => format!("{base}.{n}"),
         None => base,
     })
+}
+
+/// The newest version in `dotnet --list-sdks` that starts with `line`.
+/// `None`: there is no such SDK.
+pub(super) fn sdk_version(text: &str, line: &str) -> Option<String> {
+    text.lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .filter(|v| v.starts_with(line) && v.chars().all(|c| c.is_ascii_digit() || c == '.'))
+        .reduce(|best, v| if at_least(best, v) { best } else { v })
+        .map(str::to_string)
 }
 
 /// The newest version in `winget show --versions`: the first line under the
@@ -45,6 +55,11 @@ pub(super) fn installed_via(app_id: &str, path: &Path) -> InstalledVia {
     } else if app_id == "claude-code" && p.contains("/.local/bin/") {
         InstalledVia::Publisher
     } else if app_id == "git" && p.contains("/appdata/local/programs/git/") {
+        InstalledVia::User
+    } else if app_id == "rust" && p.ends_with("cargo/bin/rustup.exe") {
+        // rustup is per user wherever CARGO_HOME points.
+        InstalledVia::User
+    } else if app_id == "pwsh" && p.contains("/appdata/local/microsoft/windowsapps/") {
         InstalledVia::User
     } else if p.contains("/program files") {
         InstalledVia::AllUsers
@@ -89,6 +104,14 @@ mod tests {
     }
 
     #[test]
+    fn the_newest_sdk_of_the_line_counts() {
+        let text = "6.0.428 [C:\\d\\sdk]\n8.0.99 [C:\\d\\sdk]\n8.0.428 [C:\\d\\sdk]\n10.0.100 [C:\\d\\sdk]\n";
+        assert_eq!(sdk_version(text, "8.").as_deref(), Some("8.0.428"));
+        assert_eq!(sdk_version("10.0.100 [x]", "8."), None);
+        assert_eq!(sdk_version("", "8."), None);
+    }
+
+    #[test]
     fn the_folder_tells_how_it_was_installed() {
         use InstalledVia::*;
         for (app, path, want) in [
@@ -110,6 +133,15 @@ mod tests {
                 User,
             ),
             ("codex", r"D:\tools\codex.exe", Other),
+            ("rust", r"D:\Rust\cargo\bin\rustup.exe", User),
+            ("rust", r"C:\Users\a\.cargo\bin\rustup.exe", User),
+            ("rust", r"C:\Users\a\scoop\shims\rustup.exe", Other),
+            ("node", r"C:\Program Files\nodejs\node.exe", AllUsers),
+            (
+                "pwsh",
+                r"C:\Users\a\AppData\Local\Microsoft\WindowsApps\pwsh.exe",
+                User,
+            ),
         ] {
             assert_eq!(installed_via(app, Path::new(path)), want, "{path}");
         }

@@ -18,6 +18,9 @@ pub const PRICE: PriceSpec = PriceSpec {
 };
 
 pub const NOT_ELIGIBLE: &str = "subscription_sharing_user_not_eligible";
+/// Start of the message when OpenAI refuses the plan for another reason: the
+/// country, a workspace rule or this app. Signing in again changes nothing.
+pub const REFUSED_HERE: &str = "OpenAI does not allow the ChatGPT plan here";
 pub const LIMIT_REACHED: &str = "subscription_sharing_usage_limit_exceeded";
 
 /// The error for one of OpenAI's documented codes.
@@ -46,9 +49,7 @@ pub fn by_code(code: &str, param: Option<&str>) -> Option<ProviderError> {
             "OpenAI did not accept the ChatGPT sign-in; try signing in again ({code})"
         )),
         "chatpass_v2_scope_not_authorized" | "chatpass_v2_invalid_authorization_context" => {
-            ProviderError::Auth(format!(
-                "OpenAI says this app may not use the ChatGPT plan ({code})"
-            ))
+            ProviderError::Auth(format!("{REFUSED_HERE}: this app may not use it ({code})"))
         }
         _ => return None,
     })
@@ -69,9 +70,7 @@ pub fn classify(status: u16, body: &str, _retry_after: Option<Duration>) -> Opti
         401 => ProviderError::Auth(format!(
             "OpenAI did not accept the ChatGPT sign-in: {detail}"
         )),
-        403 => ProviderError::Auth(format!(
-            "OpenAI does not allow the ChatGPT plan here: {detail}"
-        )),
+        403 => ProviderError::Auth(format!("{REFUSED_HERE}: {detail}")),
         _ => return None,
     })
 }
