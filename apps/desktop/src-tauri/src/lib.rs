@@ -658,6 +658,8 @@ pub fn run() {
             commands::plan_first::plan_first_set,
             commands::plan_first::task_plan_first,
             commands::plan_first::task_plan_edit,
+            commands::thinking::thinking_get,
+            commands::thinking::thinking_set,
             commands::pauses::org_pause,
             commands::pauses::org_resume,
             commands::pauses::org_active_pauses,

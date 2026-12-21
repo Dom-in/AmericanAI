@@ -3,6 +3,7 @@
 //! the cancellation of external runs in flight.
 
 use super::{ExtRunInput, Waiting, gate};
+use crate::thinking::{ThinkingScope, ThinkingStore};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::chat::{ChatOutcome, ChatRequest, TextSink};
@@ -129,6 +130,9 @@ impl ExtAgents {
         self.track_run(&input.launch_ref, input.company, input.employee, &cancel)?;
         let launch_ref = input.launch_ref.clone();
         let agent = input.spec_id.clone();
+        let effort = ThinkingStore::new(self.db.pool().clone())
+            .get(ThinkingScope::Employee(input.employee))
+            .await?;
         let permissions = input.permissions;
         let outcome = self
             .runner
@@ -143,6 +147,7 @@ impl ExtAgents {
                 worktree: input.worktree,
                 prompt: input.prompt,
                 model: None,
+                effort,
                 base_ref: input.base_ref,
                 cancel,
                 permissions: permissions.clone().map(|p| p as Arc<dyn PermissionBroker>),

@@ -167,7 +167,10 @@ impl AppCore {
     }
 
     /// A saved spec, or else the preset with that id.
-    async fn ext_agent_spec(&self, id: &str) -> CoreResult<(ExternalAgentSpec, bool, bool)> {
+    pub(crate) async fn ext_agent_spec(
+        &self,
+        id: &str,
+    ) -> CoreResult<(ExternalAgentSpec, bool, bool)> {
         if let Some(s) = self.ext_agents.store.get_spec(id).await? {
             return Ok((s.spec, true, s.enabled));
         }

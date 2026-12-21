@@ -40,6 +40,7 @@ pub mod auth;
 pub mod chat;
 pub mod connect;
 pub mod diff;
+pub mod effort;
 pub mod env;
 pub mod error;
 mod job;

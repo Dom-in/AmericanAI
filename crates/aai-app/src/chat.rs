@@ -12,6 +12,7 @@ use crate::conversations::{
     Conversation, ConversationId, ConversationMessage, DEFAULT_TITLE, ReplyMeta, TurnError,
     title_from,
 };
+use crate::thinking::ThinkingScope;
 use aai_core::id::AccountId;
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::{
@@ -358,7 +359,11 @@ impl AppCore {
             )
             .await;
         }
-        let chat_req = build_request(&conversation, &history, &model_id);
+        let mut chat_req = build_request(&conversation, &history, &model_id);
+        chat_req.effort = self
+            .thinking()
+            .get(ThinkingScope::Conversation(conv_id))
+            .await?;
         sink(TurnEvent::Started {
             conversation,
             user_message,

@@ -447,6 +447,8 @@ plan_first_get
 plan_first_set
 task_plan_first
 task_plan_edit
+thinking_get
+thinking_set
 # pauses
 org_pause
 org_resume
