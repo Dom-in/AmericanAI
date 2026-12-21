@@ -148,6 +148,11 @@ describe("step 2, what is needed", () => {
     expect(html.match(/class="start-example"/g)).toHaveLength(4);
     expect(textOf(html)).toContain("Nothing is sent yet");
   });
+
+  it("does not show the question twice: the box's label is read out, not shown", () => {
+    const html = render({ initialProgress: at("goal") });
+    expect(html).toMatch(/<label class="sr-only" for="[^"]+">What you want help with<\/label>/);
+  });
 });
 
 describe("step 3, the employee", () => {

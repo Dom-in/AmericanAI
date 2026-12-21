@@ -149,18 +149,20 @@ interface FieldProps {
   hint?: ReactNode;
   error?: string | null;
   optional?: boolean;
+  /** Read out but not shown, where a heading right above already says the same. */
+  labelHidden?: boolean;
   children: (props: { id: string; "aria-describedby": string | undefined; "aria-invalid": boolean | undefined }) => ReactNode;
 }
 
 /** Label, control, hint and error wired together for assistive technology. */
-export function Field({ label, hint, error, optional, children }: FieldProps) {
+export function Field({ label, hint, error, optional, labelHidden, children }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
-      <label className="field-label" htmlFor={id}>
+      <label className={labelHidden ? "sr-only" : "field-label"} htmlFor={id}>
         {label}
         {optional && <span className="field-optional">{t("ui.optional")}</span>}
       </label>
