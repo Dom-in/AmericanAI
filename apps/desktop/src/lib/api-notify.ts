@@ -49,6 +49,8 @@ export interface NotifyPrefs {
   digest_every_mins: number;
   /** Hours a decision waits before a reminder; `null` turns reminders off. */
   remind_after_hours: number | null;
+  /** A sound with notifications that need the owner or tell of a failure; never in quiet hours. */
+  sound: boolean;
 }
 
 /** `DigestStatus`: what the next digest holds. `parts` is `[kind, count]` pairs. */
@@ -70,4 +72,6 @@ export const notifyApi = {
   digestStatus: () => call<DigestStatus>("notify_digest_status"),
   /** Sends the waiting digest now; false when nothing was waiting. */
   digestNow: () => call<boolean>("notify_digest_now"),
+  /** Shows one test notification under the saved settings; true when it was sent with a sound. */
+  test: (title: string, body: string) => call<boolean>("notify_test", { title, body }),
 };

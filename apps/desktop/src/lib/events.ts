@@ -32,6 +32,10 @@ export const queryKeys = {
   companyList: ["companies", "list"] as const,
   companyOverview: (id: string) => ["companies", "overview", id] as const,
   companyHandbook: (id: string) => ["companies", "handbook", id] as const,
+  // The list of documents; its searches and opened documents sit under it.
+  knowledge: (companyId: string) => ["knowledge", companyId] as const,
+  knowledgeSearch: (companyId: string, query: string) => ["knowledge", companyId, "search", query] as const,
+  knowledgeDocument: (companyId: string, id: string) => ["knowledge", companyId, "document", id] as const,
   companyTemplates: ["company-templates"] as const,
   companyTemplate: (id: string) => ["company-templates", id] as const,
   org: ["org"] as const,
@@ -132,8 +136,8 @@ const K = queryKeys;
 const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList];
 // A task change can alter the board, a review queue, an employee's open work and the briefing.
 const TASK_CHANGE: QueryKeyPrefix[] = [K.tasks, K.reviews, K.work, K.companies, K.org, K.teamChatList];
-// A run changing state shows on the task, the employee and the agents screen.
-const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies, K.teamChatList];
+// A run changing state shows on the task, the employee and the agents screen; the files it changed on Undo changes.
+const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies, K.teamChatList, K.undo];
 
 const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   company_created: [K.companies, K.work],
