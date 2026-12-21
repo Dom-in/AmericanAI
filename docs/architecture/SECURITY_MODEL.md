@@ -170,6 +170,41 @@ says so to the model, and the owner gets a quiet notice (`OrdersInContent`).
 Nothing is stopped for it: a rewording is missed, and a text about the subject
 reads the same.
 
+### What leaves is checked for secrets
+
+Before a tool call that can reach outside runs, the gatekeeper looks for
+credentials in it (`aai-tools`, `outgoing.rs`): known key formats, values whose
+field name says they are secret, and every credential stored in the app, also
+when it is cut into pieces, base64, hex or percent-encoded. A hit holds the call
+as critical risk, so no policy and no grant lets it through and the phone cannot
+allow it. The person sees the kind of secret and where it was going, and may
+deny it or send it once. The database keeps the call without the secret; the
+cut-out part waits in the credential store and is deleted with the decision.
+If nobody can answer, or the check cannot run, nothing is sent.
+
+| Way out | Checked |
+|---------|---------|
+| Web requests and searches, research | the address and the words |
+| MCP servers and Marketplace apps | every argument |
+| `git.commit` | the message; the repository's rules refuse a secret in the files |
+| `git.push` | every commit `origin` does not have: messages, file names, added lines, also of files marked binary |
+| Pull requests opened by an employee | title and description |
+| Programs (`shell.run`, `cargo`) | the command line only |
+| What an outside agent asks permission for | the request, unless it is about files here |
+| Discord and phone messages about the work | not held; secrets are cut out |
+
+Not covered:
+
+- What a program does once it runs, including what it reads from files.
+- What an outside agent (Claude Code, Codex) does with its own tools and
+  network without asking. Its files are checked when they are committed or
+  published through the app.
+- Text sent to the AI provider that runs the employee.
+- Encryption, compression, one letter at a time, pictures, and a secret of an
+  unknown format cut over several calls.
+- The transcript of a run holds the model's own words, so also the call as the
+  model wrote it.
+
 ### 10. No unrestricted remote execution
 
 Marked planned in SECURITY.md. `aai-bridge` (in progress) implements pairing

@@ -15,6 +15,8 @@ import { t as tt } from "@/lib/i18n";
 import { GrantChoices } from "@/features/permissions/GrantChoices";
 import { DraftText } from "@/features/draft-cards/DraftText";
 import { withTexts } from "@/features/draft-cards/logic";
+import { SecretHold } from "@/features/secret-check/SecretHold";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { useDraftCard } from "@/features/draft-cards/useDraftCard";
 import { draftCardsApi } from "@/lib/api-draft-cards";
 import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
@@ -95,6 +97,22 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
     e.preventDefault();
   };
 
+  const details = (
+    <div className="approval-action">
+      <div className="approval-action-head">
+        <span>{tt("reviews.exactlyWhat")}</span>
+        <span className="faint">{r.effect === "read" ? tt("reviews.effectRead") : r.effect === "write" ? tt("reviews.effectWrite") : tt("reviews.effectNetwork")}</span>
+      </div>
+      <pre className="code-plain selectable">{prettyArguments(withTexts(r.arguments, draft.changed))}</pre>
+      <div className="approval-cwd">
+        <span className="faint">{tt("reviews.technicalName")}</span> <span className="mono selectable">{r.tool}</span>
+      </div>
+      <div className="approval-cwd">
+        <span className="faint">{tt("reviews.workingFolder")}</span> <span className="mono selectable">{r.workspace_root || tt("reviews.noneLower")}</span>
+      </div>
+    </div>
+  );
+
   return (
     <article ref={cardRef} className="approval-card" data-approval tabIndex={0} aria-keyshortcuts="Alt+A D J K" onKeyDown={onKeyDown} aria-label={tt("reviews.requestFrom", { name: view.employee_name ?? tt("reviews.anEmployee"), summary: r.summary })}>
       <header className="approval-who">
@@ -128,27 +146,27 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
         <RiskMark risk={r.risk} />
       </header>
 
-      <p className="approval-summary selectable">{r.summary}</p>
-      <DraftText draft={draft} tool={r.tool} disabled={decide.isPending} />
-      <div className="approval-action">
-        <div className="approval-action-head">
-          <span>{tt("reviews.exactlyWhat")}</span>
-          <span className="faint">{r.effect === "read" ? tt("reviews.effectRead") : r.effect === "write" ? tt("reviews.effectWrite") : tt("reviews.effectNetwork")}</span>
-        </div>
-        <pre className="code-plain selectable">{prettyArguments(withTexts(r.arguments, draft.changed))}</pre>
-        <div className="approval-cwd">
-          <span className="faint">{tt("reviews.technicalName")}</span> <span className="mono selectable">{r.tool}</span>
-        </div>
-        <div className="approval-cwd">
-          <span className="faint">{tt("reviews.workingFolder")}</span> <span className="mono selectable">{r.workspace_root || tt("reviews.noneLower")}</span>
-        </div>
-      </div>
-      <p className="muted approval-why">
-        {tt(view.policy === "always_ask" ? "reviews.why.always_ask" : view.policy === "ask_for_high_risk" ? "reviews.why.ask_for_high_risk" : "reviews.why.authority")}{" "}
-        {tt("reviews.allowingRunsOnce")}
-      </p>
-
-      {!denying && !draft.isChanged && <GrantChoices approvalId={r.id} disabled={decide.isPending} />}
+      {r.outgoing ? (
+        <>
+          <SecretHold hold={r.outgoing} tool={r.tool} name={view.employee_name} />
+          <MoreOptions label={tt("secretCheck.details")}>
+            <p className="approval-summary selectable">{r.summary}</p>
+            {details}
+          </MoreOptions>
+          <p className="muted approval-why">{tt("secretCheck.onceHint")}</p>
+        </>
+      ) : (
+        <>
+          <p className="approval-summary selectable">{r.summary}</p>
+          <DraftText draft={draft} tool={r.tool} disabled={decide.isPending} />
+          {details}
+          <p className="muted approval-why">
+            {tt(view.policy === "always_ask" ? "reviews.why.always_ask" : view.policy === "ask_for_high_risk" ? "reviews.why.ask_for_high_risk" : "reviews.why.authority")}{" "}
+            {tt("reviews.allowingRunsOnce")}
+          </p>
+          {!denying && !draft.isChanged && <GrantChoices approvalId={r.id} disabled={decide.isPending} />}
+        </>
+      )}
       {decide.error && <ErrorState compact error={decide.error} title={tt("reviews.decisionFailed")} />}
       {denying && (
         <label className="approval-reason">
@@ -184,7 +202,7 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
               {tt("reviews.deny")}
             </Button>
             <Button variant="primary" onClick={() => decide.mutate(true)} busy={decide.isPending} disabled={draft.isBlank}>
-              {draft.isChanged ? tt("draftCards.send") : tt("reviews.allowOnce")}
+              {r.outgoing ? tt("secretCheck.send") : draft.isChanged ? tt("draftCards.send") : tt("reviews.allowOnce")}
             </Button>
           </>
         )}

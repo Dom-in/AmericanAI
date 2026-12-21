@@ -44,6 +44,9 @@ pub struct ToolContext {
     /// The network allowlist of the run's third-party package content.
     /// `None`: the run carries none, and no package limit applies.
     pub network_scope: Option<Arc<NetworkScope>>,
+    /// A person allowed this one call to send the secrets found in it. Set
+    /// by [`crate::ToolRegistry::invoke_approved`] only.
+    pub(crate) secrets_allowed: bool,
 }
 
 impl std::fmt::Debug for ToolContext {
@@ -85,6 +88,7 @@ impl ToolContext {
             attendance: Attendance::Attended,
             delegated_by: Vec::new(),
             network_scope: None,
+            secrets_allowed: false,
         }
     }
 
@@ -145,6 +149,12 @@ impl ToolContext {
     pub fn with_network_scope(mut self, scope: Arc<NetworkScope>) -> Self {
         self.network_scope = Some(scope);
         self
+    }
+
+    /// Whether a person allowed the secrets found in this very call. A tool
+    /// with rules of its own against secrets lets them pass then.
+    pub fn secrets_allowed(&self) -> bool {
+        self.secrets_allowed
     }
 
     pub fn emergency_stopped(&self) -> bool {

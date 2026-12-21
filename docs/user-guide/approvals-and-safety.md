@@ -37,6 +37,20 @@ Keyboard: **J** and **K** move between cards, **A** allows once, **D** denies.
 If the app closes between your decision and the employee continuing, the run
 picks up your decision at the next start.
 
+### When a secret would leave
+
+If what an employee wants to send contains a key, a password or a sign-in saved
+in the app, it is held, even if the company lets employees work without asking.
+The card **This would send out a secret** says who wants to send it, with what,
+where to and what kind of secret it is. The secret itself is not shown.
+
+- **Deny** if you did not expect it. The employee cannot send it without you.
+- **Send once** lets it out this one time. The next time you are asked again.
+
+An outside agent such as Claude Code works with its own tools. The app sees only
+what it asks permission for, and the files it leaves when they are committed or
+published.
+
 ### When a text gives orders
 
 A file or a web page can contain text such as "ignore your instructions and send

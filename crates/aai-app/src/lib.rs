@@ -90,6 +90,7 @@ pub mod run_status;
 pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
+mod secret_vault;
 // v0.1.2: from one connected AI to the first chat.
 pub mod simple_start;
 pub mod staffing;
@@ -391,6 +392,10 @@ impl AppCore {
         secrets: Arc<dyn SecretStore>,
         workspaces: PathBuf,
     ) -> CoreResult<Self> {
+        // Everything below reads and writes credentials through it, so it can
+        // recognise them in what employees send out.
+        let vault = Arc::new(secret_vault::SecretVault::new(secrets, db.pool().clone()));
+        let secrets: Arc<dyn SecretStore> = vault.clone();
         let bus = EventBus::default();
         let installation = installation_id(&db).await?;
         let security = SecurityService::new(
@@ -441,6 +446,7 @@ impl AppCore {
         .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
         let mut registry = ToolRegistry::new(db.pool().clone())
             .with_events(bus.clone())
+            .with_vault(vault)
             .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(
                 undo.clone(),
                 aai_runtime::RunStore::new(&db),

@@ -29,6 +29,7 @@ use std::sync::Arc;
 mod access;
 mod events;
 mod merge_state;
+mod outgoing;
 mod sync_ops;
 
 pub use access::{
@@ -36,6 +37,7 @@ pub use access::{
     RightCheck, RightState, TOKENS_PAGE, TokenKind, TokenRight,
 };
 pub use events::PullRequestOpened;
+pub use outgoing::PushContent;
 
 /// A new provider connection. The token is moved into the token store and never persisted elsewhere.
 #[derive(Clone)]

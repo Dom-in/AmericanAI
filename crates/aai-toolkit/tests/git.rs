@@ -12,7 +12,7 @@ use aai_git::{
     Templates, WorktreeManager,
 };
 use aai_toolkit::{GitTools, perm};
-use aai_tools::ToolStatus;
+use aai_tools::{ApprovalId, ToolContext, ToolResult, ToolStatus};
 use common::{Extra, Fx, code, message, ok};
 use serde_json::json;
 use std::path::PathBuf;
@@ -480,4 +480,117 @@ async fn there_is_no_merge_tool() {
         g.fx.call(&g.fx.alice(ALL_GIT), "git.merge", json!({}))
             .await;
     assert_ne!(r.status, ToolStatus::Success);
+}
+
+// ---- secrets in what leaves ----------------------------------------------------------
+
+/// Assembled at run time: no secret scanner should flag this file.
+fn fake_key() -> String {
+    ["ghp_", "aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zC1dEf"].concat()
+}
+
+impl GitFx {
+    /// Commit outside the tools, as a program an employee started could.
+    async fn commit_file(&self, name: &str, text: &str, message: &str) {
+        let git = self.cli.open(&self.alice_worktree().await).await.unwrap();
+        std::fs::write(git.dir().join(name), text).unwrap();
+        git.add_all().await.unwrap();
+        let who = Identity::new("Alice", "alice@example.invalid");
+        git.commit(message, &who).await.unwrap();
+    }
+
+    fn held(&self, r: &ToolResult) -> ApprovalId {
+        assert_eq!(r.status, ToolStatus::ApprovalPending, "{r:?}");
+        r.approval_id.unwrap()
+    }
+
+    async fn send_once(&self, ctx: &ToolContext, id: ApprovalId) -> ToolResult {
+        let registry = &self.fx.registry;
+        let store = registry.approvals();
+        store.approve(id, "owner", None).await.unwrap();
+        registry.invoke_approved(ctx, id).await
+    }
+
+    async fn on_origin(&self, branch: &str) -> bool {
+        let git = self.cli.open(&self.alice_worktree().await).await.unwrap();
+        git.ls_remote_branch(&self.origin.to_string_lossy(), branch, None)
+            .await
+            .unwrap()
+            .is_some()
+    }
+}
+
+#[tokio::test]
+async fn a_push_with_a_secret_is_held_and_sent_once() {
+    let g = git_fx().await;
+    let branch = g.start().await;
+    let ctx = g.fx.alice(ALL_GIT);
+    g.commit_file("a.rs", &format!("let t = \"{}\";\n", fake_key()), "Add a")
+        .await;
+    let id = g.held(&g.fx.call(&ctx, "git.push", json!({})).await);
+    assert!(!g.on_origin(&branch).await);
+    let request = g.fx.registry.approvals().get(id).await.unwrap().unwrap();
+    let why = request.outgoing.clone().unwrap();
+    assert!(why.kinds.contains(&"github_token".into()), "{why:?}");
+    assert_eq!(why.destination.as_deref(), Some("acme/widgets"));
+    assert!(!format!("{request:?}").contains(&fake_key()[..12]));
+
+    // The repository's own rule does not refuse what a person allowed.
+    ok(&g.send_once(&ctx, id).await);
+    assert!(g.on_origin(&branch).await);
+}
+
+#[tokio::test]
+async fn a_secret_that_a_later_commit_removes_is_still_found() {
+    let g = git_fx().await;
+    g.start().await;
+    g.commit_file("a.txt", &format!("key {}\n", fake_key()), "Add a")
+        .await;
+    g.commit_file("a.txt", "no key\n", "Remove it").await;
+    let r = g.fx.call(&g.fx.alice(ALL_GIT), "git.push", json!({})).await;
+    g.held(&r);
+}
+
+#[tokio::test]
+async fn a_secret_in_a_commit_message_a_binary_file_or_utf16_is_found() {
+    let wide: String = fake_key().chars().flat_map(|c| [c, '\0']).collect();
+    for (name, text, message) in [
+        ("a.txt", "x\n".to_string(), format!("Use {}", fake_key())),
+        ("notes.md", wide, "Add notes".into()),
+        (
+            "b.dat",
+            format!("\0\u{1}{}\0", fake_key()),
+            "Add data".into(),
+        ),
+    ] {
+        let g = git_fx().await;
+        g.start().await;
+        // The employee marks everything as binary.
+        g.commit_file(".gitattributes", "* -diff\n", "Attributes")
+            .await;
+        g.commit_file(name, &text, &message).await;
+        let r = g.fx.call(&g.fx.alice(ALL_GIT), "git.push", json!({})).await;
+        g.held(&r);
+    }
+}
+
+#[tokio::test]
+async fn commit_messages_and_pull_request_texts_are_checked() {
+    let g = git_fx().await;
+    g.start().await;
+    let ctx = g.fx.alice(ALL_GIT);
+    let wt = g.alice_worktree().await;
+    std::fs::write(wt.join("a.rs"), "pub fn a() {}\n").unwrap();
+    let message = format!("Sign in with {}", fake_key());
+    let args = json!({"message": message, "all": true});
+    g.held(&g.fx.call(&ctx, "git.commit", args).await);
+
+    let args = json!({"message": "Add a", "all": true});
+    ok(&g.fx.call(&ctx, "git.commit", args).await);
+    ok(&g.fx.call(&ctx, "git.push", json!({})).await);
+    let summary = format!("Adds a. Test it with {}", fake_key());
+    let args = json!({ "summary": summary });
+    g.held(&g.fx.call(&ctx, "git.open_pull_request", args).await);
+    let args = json!({"summary": "Adds a, tested by hand."});
+    ok(&g.fx.call(&ctx, "git.open_pull_request", args).await);
 }

@@ -11,6 +11,7 @@ mod destructive_gate;
 mod edited;
 mod exec;
 mod grant_gate;
+mod leave_gate;
 mod net_gate;
 mod orders;
 
@@ -22,6 +23,7 @@ use crate::context::ToolContext;
 use crate::descriptor::{PermissionSet, ToolDescriptor};
 use crate::destructive::{Destructive, UndoSnapshot};
 use crate::error::ToolError;
+use crate::outgoing::CredentialVault;
 use crate::output::{ToolResult, ToolStatus};
 use crate::schema;
 use crate::tool::{CallAssessment, Tool};
@@ -78,8 +80,6 @@ impl ToolRegistry {
         self
     }
 
-    /// Register a tool. Fails on a malformed descriptor, an input schema that
-    /// uses unsupported keywords, or an id/model-name collision.
     /// Snapshot the files an approved destructive call touches before it
     /// runs (see [`crate::destructive`]).
     pub fn with_undo_snapshots(mut self, snapshots: Arc<dyn UndoSnapshot>) -> Self {
@@ -87,6 +87,15 @@ impl ToolRegistry {
         self
     }
 
+    /// Recognise the credentials stored in the app in outgoing calls, and
+    /// keep what is cut out of a held call there (see [`crate::outgoing`]).
+    pub fn with_vault(mut self, vault: Arc<dyn CredentialVault>) -> Self {
+        self.approvals.set_vault(vault);
+        self
+    }
+
+    /// Register a tool. Fails on a malformed descriptor, an input schema that
+    /// uses unsupported keywords, or an id/model-name collision.
     pub fn register(&mut self, tool: impl Tool) -> Result<(), ToolError> {
         self.register_arc(Arc::new(tool))
     }
@@ -181,7 +190,9 @@ impl ToolRegistry {
     /// its permission; the arguments must satisfy its schema; the tool's own
     /// assessment may raise the risk or demand further permissions; then the
     /// company's approval policy decides between deny (always, under emergency
-    /// stop), hold for approval, or run with a timeout. A call to a host outside
+    /// stop), hold for approval, or run with a timeout. A call that would send
+    /// a credential off this computer is held for a person whatever the policy
+    /// and the grants say (see [`crate::outgoing`]). A call to a host outside
     /// the network allowlist of the run's third-party packages (see
     /// [`crate::NetworkScope`]) is then held for a person, or refused when
     /// nobody can answer; grants never cover it. When the policy does
@@ -223,6 +234,18 @@ impl ToolRegistry {
                 .await;
         }
 
+        // What leaves this computer must not carry a credential unseen,
+        // whatever the policy, the guard and the grants say.
+        match self.check_outgoing(ctx, &vetted, &args).await {
+            Ok(None) => {}
+            Ok(Some(found)) => return self.hold_secret(attempt, vetted, found, args).await,
+            Err(error) => {
+                return self
+                    .refuse(attempt, AuditDecision::DeniedPolicy, error)
+                    .await;
+            }
+        }
+
         // Destructive calls always wait for a person, before the network
         // allowlist and before grants or install pre-approvals are asked: no
         // grant can let one run unseen.
@@ -246,6 +269,7 @@ impl ToolRegistry {
                     risk,
                     note: Some(error.to_string()),
                     destructive: false,
+                    outgoing: None,
                 };
                 return self.hold_for_approval(attempt, held, args).await;
             }
@@ -288,6 +312,7 @@ impl ToolRegistry {
                 risk,
                 note,
                 destructive: false,
+                outgoing: None,
             };
             self.hold_for_approval(attempt, held, args).await
         } else {
@@ -321,12 +346,25 @@ impl ToolRegistry {
             }
         };
 
+        let (arguments, seen_secrets) = match self.unseal(&request).await {
+            Ok(exact) => exact,
+            Err(error) => {
+                let mut attempt = Attempt::new(ctx, &request.tool, &request.arguments);
+                attempt.approval_id = Some(approval_id);
+                return self
+                    .refuse(attempt, AuditDecision::DeniedApproval, error)
+                    .await;
+            }
+        };
+
         // A person approved this exact call: the hosts it names join the run's
         // network allowlist for this execution only, so its redirect hops are
         // still checked against the allowlist plus those hosts.
-        let widened = net_gate::approved_context(self, ctx, &request.tool, &request.arguments);
-        let ctx = widened.as_ref().unwrap_or(ctx);
-        let mut attempt = Attempt::new(ctx, &request.tool, &request.arguments);
+        let widened = net_gate::approved_context(self, ctx, &request.tool, &arguments);
+        let mut ctx = widened.unwrap_or_else(|| ctx.clone());
+        ctx.secrets_allowed = seen_secrets.is_some();
+        let ctx = &ctx;
+        let mut attempt = Attempt::new(ctx, &request.tool, &arguments);
         attempt.approval_id = Some(approval_id);
 
         if let Err(error) = check_approval_usable(ctx, &request) {
@@ -343,12 +381,32 @@ impl ToolRegistry {
                 .refuse(attempt, AuditDecision::DeniedPolicy, error)
                 .await;
         }
-        let vetted = match self.vet(ctx, &request.tool, &request.arguments, &mut attempt) {
+        let vetted = match self.vet(ctx, &request.tool, &arguments, &mut attempt) {
             Ok(v) => v,
             Err((decision, error)) => return self.refuse(attempt, decision, error).await,
         };
+        if request.outgoing.is_some() {
+            // The stored description is the one without the secret.
+            attempt.assessment = Some(CallAssessment {
+                summary: request.summary.clone(),
+                risk: request.risk,
+                ..vetted.assessment.clone()
+            });
+        }
+        match self
+            .recheck_outgoing(ctx, &vetted, &arguments, seen_secrets.as_deref())
+            .await
+        {
+            Ok(found) => attempt.secrets = found,
+            // Refused before the claim, like everything below.
+            Err(error) => {
+                return self
+                    .refuse(attempt, AuditDecision::DeniedPolicy, error)
+                    .await;
+            }
+        }
         let risk = vetted.assessment.risk.max(vetted.tool.descriptor().risk);
-        if let Some(error) = grant_gate::hard_refused(ctx, &vetted, risk, &request.arguments) {
+        if let Some(error) = grant_gate::hard_refused(ctx, &vetted, risk, &arguments) {
             // Refused before the claim: the approval stays unused.
             return self
                 .refuse(attempt, AuditDecision::DeniedPolicy, error)
@@ -362,7 +420,7 @@ impl ToolRegistry {
         }
 
         match self.approvals.claim(approval_id).await {
-            Ok(true) => {}
+            Ok(true) => self.approvals.discard_hidden(&request).await,
             Ok(false) => {
                 let error = ToolError::ApprovalState(format!(
                     "approval {approval_id} is no longer available (already used or withdrawn)"
@@ -375,12 +433,7 @@ impl ToolRegistry {
         }
 
         let result = self
-            .run(
-                attempt,
-                vetted.tool,
-                request.arguments.clone(),
-                AuditDecision::Approved,
-            )
+            .run(attempt, vetted.tool, arguments, AuditDecision::Approved)
             .await;
         let outcome = match result.status {
             ToolStatus::Success => "success".to_string(),
