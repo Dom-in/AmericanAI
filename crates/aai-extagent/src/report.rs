@@ -153,7 +153,14 @@ pub(crate) async fn build_report(
         ExitKind::TimedOut => (None, true),
         ExitKind::Stopped { .. } | ExitKind::TurnEnded => (None, false),
     };
-    let summary = summary(&final_text, &changes, timed_out, handover.as_ref());
+    let summary = summary(
+        &final_text,
+        &changes,
+        timed_out,
+        handover.as_ref(),
+        &spec.display_name,
+        &denials,
+    );
     Ok(ExternalRunReport {
         agent_id: spec.id.clone(),
         cli_version,
@@ -246,11 +253,16 @@ pub(crate) fn limit_watch(spec: &ExternalAgentSpec) -> Option<LineWatch> {
     }))
 }
 
+/// At most this many denied calls are named in a summary.
+const NAMED_DENIALS: usize = 5;
+
 fn summary(
     final_text: &Option<String>,
     changes: &ChangeSet,
     timed_out: bool,
     handover: Option<&Handover>,
+    name: &str,
+    denials: &[Denial],
 ) -> String {
     let mut s = String::new();
     if timed_out {
@@ -258,6 +270,22 @@ fn summary(
     }
     if let Some(h) = handover {
         s.push_str(&format!("Stopped and handed over: {}.\n", h.message));
+    }
+    // Before the message, which can be long enough to be cut. The agent chose
+    // these names, so they stay in the fence too.
+    for d in &denials[..denials.len().min(NAMED_DENIALS)] {
+        let what = d.target.as_deref().unwrap_or("something it did not name");
+        s.push_str(&if d.writes {
+            format!("{name} wanted to change {what} but was not allowed.\n")
+        } else {
+            format!(
+                "{name} wanted to use {} on {what} but was not allowed.\n",
+                d.tool
+            )
+        });
+    }
+    if denials.len() > NAMED_DENIALS {
+        s.push_str("More was not allowed.\n");
     }
     s.push_str("Final message (reported by the external agent):\n");
     s.push_str(final_text.as_deref().unwrap_or("(none)"));

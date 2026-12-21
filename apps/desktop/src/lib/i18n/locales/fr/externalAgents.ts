@@ -47,6 +47,7 @@ export default {
   notYetAllowedCompany: "{name} ne peut pas encore utiliser les applications de ce PC : ses tâches seraient refusées. L'autoriser modifie aussi les règles de votre entreprise, pour que d'autres employés puissent l'être aussi.",
   allow: "Autoriser {name}",
   filesNotAllowed: "{name} ne peut pas encore modifier de fichiers : ses tâches attendent. Si vous l'autorisez, {name} pourra lire et modifier les fichiers dans les dossiers de ses tâches.",
+  filesNotAllowedCompany: "{name} ne peut pas encore modifier de fichiers : ses tâches attendent. Si vous l'autorisez, {name} pourra lire et modifier les fichiers dans les dossiers de ses tâches. Cela modifie aussi les règles de votre entreprise : les autres employés qui ont déjà cette autorisation pourront eux aussi modifier des fichiers.",
   allowFiles: "Autoriser {name} à modifier des fichiers",
   allowFilesFailed: "L'autorisation n'a pas pu être donnée",
   files: "Modifier des fichiers",

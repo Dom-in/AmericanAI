@@ -86,7 +86,7 @@ export function RunStatusView({ line, noAi = false, busy = false, error = null, 
   if (noAi && line.reason === "no_model") return <NoAiLine line={line} />;
   const link = nextLink(line);
   // Allowing it also lets the held work go on: one button, not two.
-  const allowFiles = line.reason === "files_not_allowed" && !line.blocked_by;
+  const allowFiles = (line.reason === "files_not_allowed" || line.reason === "files_not_allowed_company") && !line.blocked_by;
   const goOn = allowFiles ? null : line.keep_going;
   return (
     <div className="run-status">

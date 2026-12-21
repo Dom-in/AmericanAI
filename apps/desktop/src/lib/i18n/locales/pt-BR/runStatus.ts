@@ -25,6 +25,7 @@ export default {
   "line.download_repository": "Parado: o repositório não foi baixado neste computador.",
   "line.agent_files": "Parado: um trabalho anterior deixou configurações para o aplicativo de IA na pasta. Confira estes arquivos e apague-os se não precisar deles.",
   "line.files_not_allowed": "Parado: {name} ainda não pode alterar arquivos. Se você permitir, {name} poderá ler e alterar arquivos nas pastas das próprias tarefas.",
+  "line.files_not_allowed_company": "Parado: {name} ainda não pode alterar arquivos. Se você permitir, {name} poderá ler e alterar arquivos nas pastas das próprias tarefas. Isso também muda as regras da sua empresa: outros funcionários que já têm essa permissão também poderão alterar arquivos.",
   "line.agent_too_old": "Parado: o Claude Code neste computador é antigo demais para ficar restrito à pasta de trabalho. Atualize o Claude Code e depois clique em Continuar.",
   "line.changes_denied": "Parado: o aplicativo de IA quis alterar estes arquivos, mas não tinha permissão, então nada foi alterado:",
   "line.some_changes_denied": "Entregue, mas o aplicativo de IA não tinha permissão para alterar alguns arquivos:",

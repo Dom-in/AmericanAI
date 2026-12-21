@@ -47,6 +47,7 @@ export default {
   notYetAllowedCompany: "{name} får inte använda appar på den här datorn än, så uppgifterna skulle nekas. Att tillåta det ändrar också företagets regler, så att fler medarbetare kan få tillåtelse.",
   allow: "Tillåt {name}",
   filesNotAllowed: "{name} får inte ändra filer än, så uppgifterna väntar. Om du tillåter det kan {name} läsa och ändra filer i mapparna för sina uppgifter.",
+  filesNotAllowedCompany: "{name} får inte ändra filer än, så uppgifterna väntar. Om du tillåter det kan {name} läsa och ändra filer i mapparna för sina uppgifter. Det ändrar också företagets regler: andra medarbetare som redan har tillåtelsen kan då också ändra filer.",
   allowFiles: "Låt {name} ändra filer",
   allowFilesFailed: "Det gick inte att tillåta",
   files: "Ändra filer",

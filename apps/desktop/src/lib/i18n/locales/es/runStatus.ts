@@ -25,6 +25,7 @@ export default {
   "line.download_repository": "Detenido: el repositorio no se descargó en este equipo.",
   "line.agent_files": "Detenido: un trabajo anterior dejó ajustes para la aplicación de IA en la carpeta. Revisa estos archivos y bórralos si no los necesitas.",
   "line.files_not_allowed": "Detenido: {name} aún no puede cambiar archivos. Si lo permites, {name} podrá leer y cambiar archivos en las carpetas de sus tareas.",
+  "line.files_not_allowed_company": "Detenido: {name} aún no puede cambiar archivos. Si lo permites, {name} podrá leer y cambiar archivos en las carpetas de sus tareas. Esto también cambia las reglas de tu empresa: otros empleados que ya tienen este permiso también podrán cambiar archivos.",
   "line.agent_too_old": "Detenido: Claude Code en este ordenador es demasiado antiguo para mantenerse dentro de la carpeta de trabajo. Actualiza Claude Code y luego pulsa Continuar.",
   "line.changes_denied": "Detenido: la aplicación de IA quiso cambiar estos archivos, pero no tenía permiso, así que no se cambió nada:",
   "line.some_changes_denied": "Entregado, pero la aplicación de IA no tenía permiso para cambiar algunos archivos:",

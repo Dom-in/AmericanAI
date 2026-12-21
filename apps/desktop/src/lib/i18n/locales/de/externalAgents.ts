@@ -47,6 +47,7 @@ export default {
   notYetAllowedCompany: "{name} darf Apps auf diesem PC noch nicht nutzen, Aufgaben würden also abgelehnt. Die Erlaubnis ändert auch die Regeln deiner Firma, sodass sie auch anderen Mitarbeitern erteilt werden kann.",
   allow: "{name} erlauben",
   filesNotAllowed: "{name} darf noch keine Dateien ändern, die Aufgaben warten also. Wenn du es erlaubst, kann {name} Dateien in den Ordnern der eigenen Aufgaben lesen und ändern.",
+  filesNotAllowedCompany: "{name} darf noch keine Dateien ändern, die Aufgaben warten also. Wenn du es erlaubst, kann {name} Dateien in den Ordnern der eigenen Aufgaben lesen und ändern. Das ändert auch die Regeln deiner Firma: Andere Mitarbeiter, die diese Erlaubnis schon haben, können dann auch Dateien ändern.",
   allowFiles: "{name} das Ändern von Dateien erlauben",
   allowFilesFailed: "Das konnte nicht erlaubt werden",
   files: "Dateien ändern",
