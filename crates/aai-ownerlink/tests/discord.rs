@@ -22,11 +22,14 @@ struct App {
     commands: Mutex<Vec<(ChatCaller, ChatCommand)>>,
     stops: Mutex<Vec<StopRequest>>,
     audit: Mutex<Vec<LinkEvent>>,
+    /// Held by a test to keep commands from finishing.
+    gate: tokio::sync::RwLock<()>,
 }
 
 #[async_trait]
 impl ChatCommands for App {
     async fn run(&self, caller: &ChatCaller, command: ChatCommand) -> ChatReply {
+        let _open = self.gate.read().await;
         self.commands
             .lock()
             .unwrap()
@@ -396,6 +399,35 @@ async fn late_future_and_too_many_messages_do_nothing() {
     let helped = w.events().await;
     let helped = helped.iter().filter(|(_, d)| d.contains("\"help\""));
     assert!(helped.count() <= 20);
+}
+
+/// When so many commands wait that one more cannot, it is not dropped
+/// silently: whoever wrote it is told to send it again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_that_finds_too_many_waiting_is_answered() {
+    let w = World::paired().await;
+    w.link.add_person(&w.owner, FRIEND, "Friend").await.unwrap();
+    w.pair(FRIEND, FRIEND_DM).await;
+    let held = w.app.gate.write().await;
+    // 17 each stays under the limit per person and minute; 34 are more
+    // than the one carried out (and held) and the 32 that may wait.
+    for _ in 0..17 {
+        w.dm("tasks");
+    }
+    for _ in 0..17 {
+        w.fake.say(w.millis(), FRIEND, FRIEND_DM, None, "tasks");
+    }
+    w.fake.until_posted(FRIEND_DM, "still waiting").await;
+    assert!(
+        w.logged(
+            "ownerlink.command_refused",
+            "too many commands were waiting"
+        )
+        .await
+    );
+    // Released, what waited is carried out, and later commands too.
+    drop(held);
+    w.settled().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

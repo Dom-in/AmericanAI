@@ -39,6 +39,7 @@ const PAIRED_ALREADY: &str = "This account is paired already. Write **help** to 
 const STOPPED: &str =
     "The emergency stop is on. All work is halted. Release it in the app on your PC.";
 const LATE: &str = "That message reached me late, so I did nothing with it. Please send it again.";
+const BUSY: &str = "Too many of your commands are still waiting, so I did nothing with that one. Please send it again in a minute.";
 
 /// A command from a paired person, to be carried out in order.
 #[derive(Debug)]
@@ -267,6 +268,28 @@ impl DiscordLink {
             )
             .await;
         self.say(place, STOPPED, false).await
+    }
+
+    /// An admitted command that found too many others waiting: it is not
+    /// carried out, and whoever wrote it is told so.
+    pub(crate) async fn busy(&self, a: Admitted) -> LinkResult<()> {
+        let person = self.store.person(&a.user_id).await?;
+        let Some(person) = person.filter(|p| p.paired_at.is_some()) else {
+            return Ok(());
+        };
+        self.base
+            .log(
+                "ownerlink.command_refused",
+                Some(&person.sender_hash),
+                None,
+                format!("{:?}: too many commands were waiting", a.command.name()),
+            )
+            .await;
+        let place = Place {
+            person,
+            channel_id: a.channel_id,
+        };
+        self.say(&place, BUSY, false).await
     }
 
     /// Carry out an admitted command and queue what there is to say.
