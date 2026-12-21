@@ -120,6 +120,20 @@
   padding: 0;
   list-style: none;
 }
+/* A file with what happened to it, and its button at the end. */
+.file-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+}
+.file-line > .mono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-line > .btn {
+  margin-inline-start: auto;
+}
 .prose {
   margin: 0;
   max-width: 72ch;

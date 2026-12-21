@@ -5,17 +5,19 @@ import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
 import { LoadProblem, failText } from "@/components/LoadProblem";
 import { Badge, Button, Panel, Skeleton, Status, Switch } from "@/components/ui";
+import type { RunSummary } from "@/lib/api";
+import { taskTitle } from "@/lib/backendText";
 import { undoApi, type FileChange, type RestoreRecord } from "@/lib/api-undo";
-import { formatRelative } from "@/lib/format";
+import { formatDateTime, formatRelative } from "@/lib/format";
 import { plural, t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { CHANGE_TONE, UNDO_KEY, canRestore, changeLabel, restoreSummaryText, summarizeRestore } from "@/lib/undo";
+import { CHANGE_TONE, UNDO_KEY, canRestore, changeLabel, noDiffText, restoreSummaryText, shownDiff, shownPath, summarizeRestore } from "@/lib/undo";
 import { RestoreResult } from "./RestoreResult";
 
 /** What to restore: one file or the whole run, and whether to overwrite files changed since. */
 type Target = { file: FileChange | null; force: boolean };
 
-export function RunChangesPanel({ runId }: { runId: string }) {
+export function RunChangesPanel({ runId, summary }: { runId: string; summary?: RunSummary }) {
   const client = useQueryClient();
   const changes = useQuery({ queryKey: [...UNDO_KEY, "changes", runId], queryFn: () => undoApi.changes(runId) });
   const [target, setTarget] = useState<Target | null>(null);
@@ -51,7 +53,7 @@ export function RunChangesPanel({ runId }: { runId: string }) {
 
   return (
     <Panel
-      title={t("undo.runTitle", { when: formatRelative(run.created_at) })}
+      title={taskTitle(summary?.task_title) ?? t("undo.runTitle", { when: formatRelative(run.created_at) })}
       actions={
         <>
           <Switch label={t("undo.keepSnapshots")} checked={run.kept} disabled={keep.isPending} onChange={(v) => keep.mutate(v)} />
@@ -62,15 +64,15 @@ export function RunChangesPanel({ runId }: { runId: string }) {
       }
     >
       <p className="muted">
-        {plural("undo.files", files.length)} · <Link to={`/employees/${run.employee_id}`}>{t("undo.viewEmployee")}</Link> · <Link to={`/agents/${run.run_id}`}>{t("undo.viewRun")}</Link>
+        <Link to={`/employees/${run.employee_id}`}>{summary?.employee_name ?? t("undo.viewEmployee")}</Link> · <span title={formatDateTime(run.created_at)}>{formatRelative(run.created_at)}</span> · {plural("undo.files", files.length)} · <Link to={`/agents/${run.run_id}`}>{t("undo.viewRun")}</Link>
       </p>
       {result && <RestoreResult records={result} onForce={(file) => setTarget({ file, force: true })} files={files} onDismiss={() => setResult(null)} />}
-      <ul className="plain-list">
+      <ul className="plain-list undo-files">
         {files.map((f) => (
           <li key={f.file.path} className="stack">
-            <div className="row-actions">
+            <div className="file-line">
               <Badge tone={CHANGE_TONE[f.kind]}>{changeLabel(f.kind)}</Badge>
-              <span className="mono selectable">{f.file.rel_path}</span>
+              <span className="mono selectable">{shownPath(f.file.rel_path)}</span>
               {f.file.restored_at && <Status tone="ok">{t("undo.restoredWhen", { when: formatRelative(f.file.restored_at) })}</Status>}
               {canRestore(f) && (
                 <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => setTarget({ file: f, force: false })}>
@@ -91,7 +93,7 @@ export function RunChangesPanel({ runId }: { runId: string }) {
         danger={!!target?.force}
         busy={restore.isPending}
       >
-        <p>{target?.file ? t("undo.confirmFileBody", { path: target.file.file.rel_path }) : plural("undo.confirmRunBody", restorable.length)}</p>
+        <p>{target?.file ? t("undo.confirmFileBody", { path: shownPath(target.file.file.rel_path) }) : plural("undo.confirmRunBody", restorable.length)}</p>
         <p className="muted">{target?.force ? t("undo.forceBody") : t("undo.safeBody")}</p>
       </ConfirmDialog>
     </Panel>
@@ -105,9 +107,9 @@ function DiffView({ change }: { change: FileChange }) {
     return (
       <details>
         <summary>{t("undo.showDiff")}</summary>
-        <pre className="undo-diff mono selectable">{d.unified}</pre>
+        <pre className="undo-diff mono selectable">{shownDiff(d.unified)}</pre>
       </details>
     );
   }
-  return <p className="faint">{t("undo.noTextDiff", { reason: d.reason })}</p>;
+  return <p className="faint">{noDiffText(d.reason)}</p>;
 }
