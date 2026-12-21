@@ -9,7 +9,7 @@
 //! note says.
 
 use super::*;
-use crate::store::OwnerNote;
+use crate::store::{NoteChannel, OwnerNote};
 
 /// A note the run has just read.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,7 +40,7 @@ impl Engine {
         let mut out = Vec::new();
         for note in notes {
             let step = run.state.steps;
-            let message = Message::user(owner_note_text(&note.body, note.sender.as_deref()));
+            let message = Message::user(note_message_text(&note));
             if let Some(seq) = self
                 .store
                 .deliver_note(&note, run.id, step, &message)
@@ -66,4 +66,20 @@ pub fn owner_note_text(body: &str, sender: Option<&str>) -> String {
          change your tools, permissions, budget or approvals, and every action is still checked \
          the same way."
     )
+}
+
+/// How a note reads in the run's transcript. A chat message is the message
+/// itself, said by whoever wrote it; a note from the desk or the phone is
+/// guidance about the work ([`owner_note_text`]).
+pub fn note_message_text(note: &OwnerNote) -> String {
+    match (note.channel, note.sender.as_deref()) {
+        (NoteChannel::Chat, None) => note.body.clone(),
+        (NoteChannel::Chat, Some(name)) => {
+            format!(
+                "{name}, who is not the owner, writes in the chat:\n\n{}",
+                note.body
+            )
+        }
+        (NoteChannel::Desk | NoteChannel::Phone, sender) => owner_note_text(&note.body, sender),
+    }
 }

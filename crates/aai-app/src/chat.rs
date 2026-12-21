@@ -643,7 +643,10 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(reply.text(), "[mock:mock-fast] hello there world");
+        assert_eq!(
+            reply.text(),
+            format!("[mock:mock-fast] {}", aai_gateway::TRIAL_REPLY)
+        );
         let meta = reply.reply.clone().unwrap();
         assert_eq!(meta.provider, ProviderKind::Mock);
         assert_eq!(meta.output_tokens, Some(8));
@@ -710,9 +713,9 @@ mod tests {
         assert_eq!(
             texts,
             vec![
-                "question one",
-                "[mock:mock-fast] question one",
-                "question two"
+                "question one".to_string(),
+                format!("[mock:mock-fast] {}", aai_gateway::TRIAL_REPLY),
+                "question two".to_string()
             ]
         );
         assert_eq!(sent.model, "mock-smart");

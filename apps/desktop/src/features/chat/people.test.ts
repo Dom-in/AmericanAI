@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatList, ChatRow } from "@/lib/api-chat";
-import { NO_FILTER, findPerson, foldText, groupPeople, peopleOf, plainPreview, previewText, rowTime, unreadChats } from "./people";
+import { NO_FILTER, findPerson, foldText, groupPeople, peopleOf, plainPreview, previewText, rowTime, shownBody, unreadChats } from "./people";
 
 const row = (id: string, name: string, over: Partial<ChatRow> = {}): ChatRow => ({
   employee_id: id,
@@ -95,6 +95,16 @@ describe("rows", () => {
     expect(plainPreview("Here:\n\n| Name | Why |\n| --- | :---: |\n| A | b |")).toBe("Here: Name Why A b");
     expect(previewText(null)).toBe("No messages yet");
     expect(previewText(said("2026-12-20T10:00:00Z", "**Do** it", "owner"))).toBe("You: Do it");
+  });
+  it("shows a practice-mode line as one plain sentence, never the app's own words", () => {
+    const line = "[mock:mock-fast] Practice mode: this is not a real AI. Nothing read your message, so this is not an answer.";
+    const plain = "Practice mode: this is not a real AI, so nothing read your message and this is not an answer. Connect an AI to get real answers.";
+    expect(shownBody(line, false)).toBe(plain);
+    expect(previewText(said("2026-12-20T10:00:00Z", line))).toBe(plain);
+    expect(previewText(said("2026-12-20T10:00:00Z", line))).not.toContain("mock");
+    // The owner's own words, and an employee's ordinary text, stay as written.
+    expect(shownBody(line, true)).toBe(line);
+    expect(shownBody("See [mock:x] below", false)).toBe("See [mock:x] below");
   });
   it("keeps markup in an employee's text as text", () => {
     expect(plainPreview('<img src=x onerror="alert(1)">')).toBe('<img src=x onerror="alert(1)">');

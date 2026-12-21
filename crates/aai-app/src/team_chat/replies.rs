@@ -429,7 +429,7 @@ impl AppCore {
                     body,
                     sent_by: m.sent_by.clone(),
                     sender: m.sender.clone(),
-                    channel: NoteChannel::Desk,
+                    channel: NoteChannel::Chat,
                 })
                 .await?;
             store
