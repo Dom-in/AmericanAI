@@ -577,7 +577,11 @@ async fn automations_feeding_each_other_stop_at_the_chain_limit() {
             .await
             .unwrap()
             .items;
-        runs.iter().all(|r| r.status.is_terminal())
+        // Each of the 7 tasks starts one run per automation: 14 in all. Waiting
+        // for the count too stops a run queued by the last task from landing
+        // after this check.
+        runs.len() == 14
+            && runs.iter().all(|r| r.status.is_terminal())
             && runs
                 .iter()
                 .filter_map(|r| r.error.as_deref())
