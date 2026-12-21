@@ -83,7 +83,8 @@ export default {
   "audit.lostSome": "Niektórych wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny.",
   "audit.restored": "Przy starcie aplikacji przywrócono kopię zapasową z {when}. Wpisów dziennika powstałych po tej kopii nie ma w przywróconych danych i to właśnie zgłasza ta kontrola.",
   "backup.notArchive": "Ten plik nie jest kopią zapasową AmericanAI.",
-  "backup.damaged": "Ten plik kopii jest uszkodzony lub niekompletny. Użyj innej kopii.",
+  "backup.damaged": "Ten plik kopii jest uszkodzony, niekompletny albo ktoś go zmienił. Użyj innej kopii.",
+  "plan.noValidOutput": "AI odpowiedziała, ale nie był to plan, którego aplikacja może użyć. Spróbuj ponownie albo wybierz mocniejszy model.",
   "backup.wrong": "To hasło nie otwiera tej kopii.",
   "backup.needs": "Ta kopia jest zaszyfrowana. Podaj jej hasło.",
   "backup.newer": "Tę kopię utworzyła nowsza wersja AmericanAI. Najpierw zaktualizuj aplikację, a potem przywróć kopię.",
@@ -93,4 +94,7 @@ export default {
   "backup.unusable": "Przygotowane przywracanie nie zostało wykonane, bo przygotowanym danym nie można było zaufać. Twoje dane się nie zmieniły.",
   "backup.undone": "Przygotowane przywracanie nie powiodło się i zostało cofnięte. Twoje dane są takie jak wcześniej.",
   "backup.failed": "Przygotowane przywracanie nie powiodło się. Twoje dane się nie zmieniły.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Pewien tekst próbował wydawać polecenia",
+  "orders.body": "{name}: w przeczytanym tekście były polecenia dla pracowników AI. Pracownik ma ich nie wykonywać i pracuje dalej. Nie musisz nic robić.",
 };

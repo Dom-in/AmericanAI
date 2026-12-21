@@ -83,7 +83,8 @@ export default {
   "audit.lostSome": "Vissa poster kunde inte skrivas till loggen, så den är ofullständig där.",
   "audit.restored": "En säkerhetskopia från {when} återställdes när appen startade. Loggposter som gjordes efter den säkerhetskopian finns inte i de återställda uppgifterna; det är det kontrollen visar.",
   "backup.notArchive": "Den här filen är ingen säkerhetskopia från AmericanAI.",
-  "backup.damaged": "Säkerhetskopian är skadad eller ofullständig. Använd en annan kopia.",
+  "backup.damaged": "Säkerhetskopian är skadad, ofullständig eller ändrad av någon. Använd en annan kopia.",
+  "plan.noValidOutput": "AI:n svarade, men inte med en plan som appen kan använda. Försök igen eller välj en starkare modell.",
   "backup.wrong": "Lösenfrasen öppnar inte säkerhetskopian.",
   "backup.needs": "Säkerhetskopian är krypterad. Ange dess lösenfras.",
   "backup.newer": "En nyare version av AmericanAI gjorde den här säkerhetskopian. Uppdatera appen först och återställ sedan.",
@@ -93,4 +94,7 @@ export default {
   "backup.unusable": "Återställningen du förberedde genomfördes inte, eftersom de förberedda uppgifterna inte gick att lita på. Dina data ändrades inte.",
   "backup.undone": "Återställningen du förberedde misslyckades och ångrades. Dina data är som förut.",
   "backup.failed": "Återställningen du förberedde misslyckades. Dina data ändrades inte.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "En text försökte ge order",
+  "orders.body": "{name} läste en text som försöker ge AI-medarbetare order. {name} har fått veta att inte följa dem och arbetar vidare. Du behöver inte göra något.",
 };

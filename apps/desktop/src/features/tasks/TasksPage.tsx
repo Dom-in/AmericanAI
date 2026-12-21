@@ -8,6 +8,7 @@ import { Button, EmptyState, ErrorState, Page, Section, Segmented, Skeleton, Swi
 import { PRIORITIES, TASK_STATUSES, api, type Priority, type ProposedAssignment, type Task, type TaskStatus } from "@/lib/api";
 import { useCurrentCompany } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
+import { backendLine, taskTitle } from "@/lib/backendText";
 import { formatRelative } from "@/lib/format";
 import { useAssignmentProposals, useOrgView, useTasks } from "@/lib/queries";
 import { toast } from "@/lib/toast";
@@ -234,9 +235,9 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
                       <td>
                         <div className="cell-stack">
                           <Link to={`/tasks/${t.id}`} className="strong-link truncate" onClick={(e) => e.stopPropagation()}>
-                            {t.title}
+                            {taskTitle(t.title)}
                           </Link>
-                          {t.status_reason && <small className="truncate">{t.status_reason.message}</small>}
+                          {t.status_reason && <small className="truncate" title={backendLine(t.status_reason.message)}>{backendLine(t.status_reason.message)}</small>}
                         </div>
                       </td>
                       <td>

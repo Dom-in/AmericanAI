@@ -6,10 +6,12 @@
  * commands take the signed-in session.
  */
 import { api, call } from "./api";
+import { projectsApi } from "./api-projects";
 import type {
   CheckPlan,
   CiWatchSettings,
   CleanupRequest,
+  CompanyRef,
   ConnectRepositoryInput,
   ConnectedRepo,
   EmployeeRef,
@@ -22,6 +24,7 @@ import type {
   RepoApprovalOutcome,
   RepoSyncView,
   RepositoriesApi,
+  RepositoryAssignment,
   RetargetConfirmation,
   SettingsChange,
   SettingsPatch,
@@ -45,6 +48,14 @@ async function listEmployees(): Promise<EmployeeRef[]> {
   const companies = await api.companiesList();
   const views = await Promise.all(companies.map((c) => api.orgView(c.id, false)));
   return views.flatMap((v) => v.employees.map((row) => ({ id: row.employee.id, name: row.employee.name })));
+}
+
+/** The companies to choose from, with the projects of each. */
+async function listCompanies(): Promise<CompanyRef[]> {
+  const companies = await api.companiesList();
+  return Promise.all(
+    companies.map(async (c) => ({ id: c.id, name: c.name, projects: (await projectsApi.projectsList(c.id)).map((r) => ({ id: r.project.id, name: r.project.name })) })),
+  );
 }
 
 export const repositoriesApi: RepositoriesApi = {
@@ -73,5 +84,7 @@ export const repositoriesApi: RepositoriesApi = {
   saveBuildSettings: (repositoryId, build: BuildSettings) => call<BuildSettings>("project_build_settings_set", { repositoryId, settings: build }),
   listAccounts: () => call<GitAccount[]>("git_accounts_list"),
   connectRepository: async (input: ConnectRepositoryInput) => (await call<ConnectedRepository>("git_connect_repository", { input })).repository,
+  assignRepository: (repositoryId, companyId, projectId) => call<RepositoryAssignment>("git_repository_assign", { repositoryId, companyId, projectId }),
+  listCompanies,
   listEmployees,
 };

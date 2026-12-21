@@ -17,7 +17,7 @@ use crate::clock::Clock;
 use crate::error::{BridgeError, BridgeResult};
 use crate::files::{FileReceipt, IncomingFile, hash_file};
 use crate::grants::{Capability, GrantSet};
-use crate::peers::{PeerRepo, PeerStatus};
+use crate::peers::PeerRepo;
 use crate::protocol::{
     CloseReason, FILE_CHUNK_BYTES, HALT_ACK_VERSION, LeaseId, Message, RevokeReason,
 };
@@ -52,6 +52,8 @@ const DRAIN_GRACE: Duration = Duration::from_secs(2);
 /// How long a cancelled inference backend may take to stop on its own before
 /// its work is dropped.
 const CANCEL_GRACE: Duration = Duration::from_secs(1);
+/// How long a session cut by [`Link::cut`] may take to say why.
+const CUT_GRACE: Duration = Duration::from_secs(1);
 const MAX_INCOMING_FILES: usize = 4;
 const MAX_LOG_LINES: u32 = 1000;
 const MAX_LOG_LINE_CHARS: usize = 4096;
@@ -114,6 +116,8 @@ pub(crate) struct Link {
     closed: watch::Sender<bool>,
     /// Set when this side ended the session; then nothing more is read.
     closed_locally: AtomicBool,
+    /// Set by [`Link::cut`]: the writer drops what is queued and ends.
+    cut: watch::Sender<Option<CloseReason>>,
     last_seen: Mutex<DateTime<Utc>>,
     send_timeout: Duration,
     inference_calls: Mutex<HashMap<Uuid, InferenceCall>>,
@@ -160,6 +164,7 @@ impl Link {
             out,
             closed,
             closed_locally: AtomicBool::new(false),
+            cut: watch::channel(None).0,
             last_seen: Mutex::new(now),
             send_timeout: params.send_timeout,
             inference_calls: Mutex::new(HashMap::new()),
@@ -173,13 +178,28 @@ impl Link {
         });
 
         let writer_link = link.clone();
+        let mut cut = link.cut.subscribe();
         tokio::spawn(async move {
-            while let Some(item) = out_rx.recv().await {
-                let Outbound::Message(message) = item else {
+            loop {
+                let item = tokio::select! {
+                    biased;
+                    reason = cut_reason(&mut cut) => {
+                        say_goodbye(&mut sink, reason).await;
+                        break;
+                    }
+                    item = out_rx.recv() => item,
+                };
+                let Some(Outbound::Message(message)) = item else {
                     break;
                 };
-                let result = match message.encode() {
-                    Ok(frame) => sink.send(&frame).await,
+                let result = match encode_or_explain(&message) {
+                    // Half a frame may be out when a cut comes: then there is
+                    // no way left to say goodbye, the connection just ends.
+                    Ok(frame) => tokio::select! {
+                        biased;
+                        _ = cut_reason(&mut cut) => break,
+                        sent = sink.send(&frame) => sent,
+                    },
                     Err(e) => Err(e),
                 };
                 if let Err(e) = result {
@@ -324,6 +344,24 @@ impl Link {
         self.mark_closed();
     }
 
+    /// End the session now, whatever the peer or the queue is doing: nothing
+    /// queued is sent any more, nothing further is read, and inference stops
+    /// in both directions. The peer is told why if it is reading. Never waits.
+    pub(crate) fn cut(&self, reason: CloseReason) {
+        self.closed_locally.store(true, Ordering::SeqCst);
+        self.cut.send_if_modified(|cut| {
+            let first = cut.is_none();
+            if first {
+                *cut = Some(reason);
+            }
+            first
+        });
+        self.mark_closed();
+        // Also on a session that was closed already: a request could have been
+        // registered in between.
+        self.stop_inference("disconnected");
+    }
+
     /// Send the emergency stop; returns its number on this session.
     pub(crate) async fn send_halt(&self, reason: String) -> BridgeResult<u64> {
         let slot = self.reserve().await?;
@@ -396,14 +434,13 @@ impl Link {
     /// their consumer; requests this side was serving are cancelled locally.
     /// Returns how many were stopped. Used by the emergency stop.
     pub(crate) fn stop_inference(&self, reason: &str) -> usize {
+        self.stop_calls(reason) + self.stop_serving()
+    }
+
+    /// The half of [`Self::stop_inference`] this side asked for.
+    pub(crate) fn stop_calls(&self, reason: &str) -> usize {
         let calls: Vec<(Uuid, InferenceCall)> = self.inference_calls.lock().drain().collect();
-        let serving: Vec<CancelHandle> = self
-            .inference_serving
-            .lock()
-            .drain()
-            .map(|(_, c)| c)
-            .collect();
-        let stopped = calls.len() + serving.len();
+        let stopped = calls.len();
         for (request_id, call) in calls {
             let cancel = Outbound::Message(Box::new(Message::InferenceCancel { request_id }));
             if self.out.try_send(cancel).is_err() {
@@ -417,10 +454,21 @@ impl Link {
                 tracing::trace!(%request_id, "inference consumer gone");
             }
         }
-        for cancel in serving {
+        stopped
+    }
+
+    /// The half of [`Self::stop_inference`] the peer asked for.
+    pub(crate) fn stop_serving(&self) -> usize {
+        let serving: Vec<CancelHandle> = self
+            .inference_serving
+            .lock()
+            .drain()
+            .map(|(_, c)| c)
+            .collect();
+        for cancel in &serving {
             cancel.cancel();
         }
-        stopped
+        serving.len()
     }
 
     /// Cancel one request this side is serving. False if it is not running.
@@ -457,6 +505,45 @@ impl Link {
         self.log_waiters.lock().clear();
         // Dropping the handles keeps the partial files for a later resume.
         self.incoming_files.lock().await.clear();
+    }
+}
+
+/// Resolves once the session was cut.
+async fn cut_reason(cut: &mut watch::Receiver<Option<CloseReason>>) -> CloseReason {
+    let reason = cut.wait_for(Option::is_some).await.ok().and_then(|r| *r);
+    match reason {
+        Some(reason) => reason,
+        // The link went away without a cut.
+        None => std::future::pending().await,
+    }
+}
+
+async fn say_goodbye(sink: &mut Box<dyn FrameSink>, reason: CloseReason) {
+    let Ok(frame) = (Message::Goodbye { reason }).encode() else {
+        return;
+    };
+    match tokio::time::timeout(CUT_GRACE, sink.send(&frame)).await {
+        Ok(Ok(())) => {}
+        _ => tracing::debug!("a cut bridge session did not take the goodbye"),
+    }
+}
+
+/// Encode a message. An answer that is too large for one frame is replaced by
+/// an error the requester sees; only for other messages does it end the session.
+fn encode_or_explain(message: &Message) -> BridgeResult<Vec<u8>> {
+    let encoded = message.encode();
+    match (&encoded, message) {
+        (
+            Err(BridgeError::FrameTooLarge { .. }),
+            Message::InferenceEnd { request_id, .. } | Message::InferenceChunk { request_id, .. },
+        ) => Message::InferenceEnd {
+            request_id: *request_id,
+            response: None,
+            usage: None,
+            error: Some("the answer is too large to send to another device".into()),
+        }
+        .encode(),
+        _ => encoded,
     }
 }
 
@@ -615,11 +702,11 @@ pub(crate) struct Services {
 }
 
 impl Services {
-    /// What this installation currently allows `peer`. A revoked or unknown
-    /// peer is allowed nothing.
+    /// What this installation currently allows `peer`. A revoked, unknown or
+    /// not yet confirmed peer is allowed nothing.
     pub(crate) async fn grants(&self, peer: DeviceId) -> BridgeResult<GrantSet> {
         Ok(match self.peers.get(peer).await? {
-            Some(record) if record.status == PeerStatus::Active => record.grants,
+            Some(record) if record.is_trusted() => record.grants,
             _ => GrantSet::none(),
         })
     }
@@ -982,22 +1069,8 @@ impl Services {
             usage: None,
             error: Some(error),
         };
-        if !self
-            .check(link, self.inference_capability, "inference_request")
-            .await?
-        {
-            link.send(end(Self::not_granted(self.inference_capability)))
-                .await?;
-            return Ok(CommonOutcome::Refused {
-                capability: self.inference_capability,
-                what: "inference_request",
-            });
-        }
-        let Some(backend) = self.inference.clone() else {
-            link.send(end("no inference backend on this device".into()))
-                .await?;
-            return Ok(CommonOutcome::Handled);
-        };
+        // Registered before the grant is read: a grant removed from here on
+        // finds the request and cancels it.
         let (cancel, signal) = CancelHandle::new();
         let reserved = {
             let mut serving = link.inference_serving.lock();
@@ -1013,6 +1086,24 @@ impl Services {
                 .await?;
             return Ok(CommonOutcome::Handled);
         }
+        if !self
+            .check(link, self.inference_capability, "inference_request")
+            .await?
+        {
+            link.cancel_serving(request_id);
+            link.send(end(Self::not_granted(self.inference_capability)))
+                .await?;
+            return Ok(CommonOutcome::Refused {
+                capability: self.inference_capability,
+                what: "inference_request",
+            });
+        }
+        let Some(backend) = self.inference.clone() else {
+            link.cancel_serving(request_id);
+            link.send(end("no inference backend on this device".into()))
+                .await?;
+            return Ok(CommonOutcome::Handled);
+        };
         let link = link.clone();
         tokio::spawn(async move {
             let request = InferenceRequest {
@@ -1083,6 +1174,14 @@ impl Services {
         payload: Value,
     ) -> BridgeResult<InferenceStream> {
         let request_id = Uuid::now_v7();
+        let request = Message::InferenceRequest {
+            request_id,
+            model: model.to_string(),
+            payload,
+        };
+        // Found here it is this call's error; found by the writer it would
+        // end the session.
+        request.encode()?;
         let (events, rx) = mpsc::channel(INFERENCE_BUFFER);
         link.inference_calls.lock().insert(
             request_id,
@@ -1103,11 +1202,7 @@ impl Services {
         if link.is_closed() {
             return Err(BridgeError::Closed);
         }
-        slot.send(Message::InferenceRequest {
-            request_id,
-            model: model.to_string(),
-            payload,
-        });
+        slot.send(request);
         Ok(stream)
     }
 

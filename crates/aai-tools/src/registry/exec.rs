@@ -328,6 +328,7 @@ impl ToolRegistry {
             }
         };
 
+        self.notice_orders(ctx, &record.summary, &result);
         record.duration_ms = result.duration_ms;
         if let Err(e) = self.audit.finish(&record).await {
             // The row stays `started`, which itself marks the record as incomplete.

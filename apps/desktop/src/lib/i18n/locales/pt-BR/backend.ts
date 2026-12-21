@@ -83,7 +83,8 @@ export default {
   "audit.lostSome": "Algumas entradas não puderam ser gravadas no registro, então ele está incompleto ali.",
   "audit.restored": "Um backup de {when} foi restaurado quando o aplicativo iniciou. As entradas do registro feitas depois desse backup não estão nos dados restaurados; é isso que esta verificação aponta.",
   "backup.notArchive": "Este arquivo não é um backup do AmericanAI.",
-  "backup.damaged": "Este arquivo de backup está danificado ou incompleto. Use outra cópia.",
+  "backup.damaged": "Este arquivo de backup está danificado, incompleto ou foi alterado por alguém. Use outra cópia.",
+  "plan.noValidOutput": "A IA respondeu, mas não com um plano que o aplicativo possa usar. Tente de novo ou escolha um modelo mais forte.",
   "backup.wrong": "Essa frase secreta não abre este backup.",
   "backup.needs": "Este backup está criptografado. Digite a frase secreta dele.",
   "backup.newer": "Uma versão mais nova do AmericanAI fez este backup. Atualize o aplicativo primeiro e depois restaure.",
@@ -93,4 +94,7 @@ export default {
   "backup.unusable": "A restauração que você preparou não foi feita, porque os dados preparados não eram confiáveis. Seus dados não mudaram.",
   "backup.undone": "A restauração que você preparou falhou e foi desfeita. Seus dados estão como antes.",
   "backup.failed": "A restauração que você preparou falhou. Seus dados não mudaram.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Um texto tentou dar ordens",
+  "orders.body": "{name} leu um texto que tenta dar ordens aos funcionários de IA. A instrução é não seguir essas ordens, e o trabalho continua. Você não precisa fazer nada.",
 };

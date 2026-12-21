@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } f
 import { Dialog } from "@/components/Dialog";
 import { ProviderMark } from "@/components/domain";
 import { Button, Field, cx } from "@/components/ui";
-import { api, type AccountPatch, type ModelEntry, type NewAccount, type ProviderAccount, type ProviderDescriptor, type ProviderKind } from "@/lib/api";
+import { PAIRED_DEVICE, api, type AccountPatch, type ModelEntry, type NewAccount, type ProviderAccount, type ProviderDescriptor, type ProviderKind } from "@/lib/api";
 import { listingTestBilling, testBillingText } from "@/lib/api-connection";
 import { debouncedAnnouncer, resultCountText } from "@/lib/announce";
 import { parseOptionalNumber } from "@/lib/models";
@@ -125,8 +125,8 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded, sign
     setForm((f) => ({ ...f, displayName: f.displayName || d.name.replace(/\s*\(.*\)$/, ""), baseUrl: "" }));
   };
 
-  // A ChatGPT plan has no key and no address: it is connected by signing in, never from this list.
-  const visible = catalog.filter((d) => d.kind !== CHATGPT_PLAN && `${d.name} ${d.notes}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  // These have no key and no address: a ChatGPT plan is connected by signing in, another PC by linking it.
+  const visible = catalog.filter((d) => d.kind !== CHATGPT_PLAN && d.kind !== PAIRED_DEVICE && `${d.name} ${d.notes}`.toLowerCase().includes(filter.trim().toLowerCase()));
   const groups: { label: string; items: ProviderDescriptor[] }[] = [
     { label: tt("accounts.group.cloud"), items: visible.filter((d) => !d.local && d.kind !== "custom") },
     { label: tt("accounts.group.local"), items: visible.filter((d) => d.local && d.kind !== "mock") },

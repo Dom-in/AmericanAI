@@ -282,6 +282,17 @@ impl Org {
             })
     }
 
+    /// Everyone who works in the company now, in hiring order.
+    pub async fn colleagues(&self, company: CompanyId) -> Result<Vec<EmployeeId>, ToolError> {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT id FROM employees WHERE company_id = ? AND status <> 'retired' ORDER BY rowid",
+        )
+        .bind(company.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(|(id,)| stored_id(id, "employee")).collect()
+    }
+
     /// Resolve and verify the run's company, employee and task.
     pub async fn run(&self, ctx: &ToolContext) -> Result<RunInfo, ToolError> {
         let company = ctx.company_id.ok_or_else(|| {

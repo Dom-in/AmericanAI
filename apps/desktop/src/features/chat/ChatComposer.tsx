@@ -3,13 +3,15 @@ import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { Spinner, cx } from "@/components/ui";
-import { useT } from "@/lib/i18n";
+import { t, useT } from "@/lib/i18n";
 
 const MAX_HEIGHT = 220;
 
 interface Props {
   boxRef: RefObject<HTMLTextAreaElement | null>;
   name: string;
+  /** What the empty box says, when it is not "Message {name}". */
+  placeholder?: string;
   draft: string;
   onDraft: (text: string) => void;
   onSend: (text: string) => void;
@@ -24,8 +26,8 @@ interface Props {
   stopping: boolean;
 }
 
-export function ChatComposer({ boxRef: ref, name, draft, onDraft, onSend, sendLabel, closed, note, onStop, stopping }: Props) {
-  const t = useT();
+export function ChatComposer({ boxRef: ref, name, placeholder = t("chat.messageTo", { name }), draft, onDraft, onSend, sendLabel, closed, note, onStop, stopping }: Props) {
+  useT();
   const text = draft.trim();
 
   useLayoutEffect(() => {
@@ -68,7 +70,7 @@ export function ChatComposer({ boxRef: ref, name, draft, onDraft, onSend, sendLa
         </p>
       )}
       <div className="chat-box">
-        <textarea ref={ref} rows={1} value={draft} placeholder={t("chat.messageTo", { name })} aria-label={t("chat.messageTo", { name })} onChange={(e) => onDraft(e.target.value)} onKeyDown={onKeyDown} />
+        <textarea ref={ref} rows={1} value={draft} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onDraft(e.target.value)} onKeyDown={onKeyDown} />
         {stops ? (
           <button type="button" className="chat-go is-stop" onClick={onStop} disabled={stopping} aria-label={t("chat.stopPerson", { name })} title={t("chat.stopPerson", { name })}>
             {stopping ? <Spinner label="" /> : <Square size={13} fill="currentColor" aria-hidden />}

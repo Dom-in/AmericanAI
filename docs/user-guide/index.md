@@ -44,9 +44,14 @@ restart, until you release it.
 
 The rail on the left groups the screens: Home, Company, Work, Chat, AI Resources,
 Build, Knowledge, Marketplace, Insight and Settings. Press **Ctrl+K** to search for any screen
-or command. The bell in the title bar shows notifications (completed tasks,
+or command. Type a question there, such as *how do I hire someone*, for a short answer that
+opens the right screen. The bell in the title bar shows notifications (completed tasks,
 blocked or failed work, approval requests). The status bar at the bottom shows
 how many employees are working and how many items are waiting for you.
+
+Windows notifications play a sound when someone needs you or something failed. **Settings >
+Alerts and phone** turns the sound off and sends a test notification. Quiet hours are always
+silent.
 
 **Home** lists what needs you first (approvals, work that could not continue,
 work interrupted when the app closed), then what is in progress.
@@ -63,12 +68,13 @@ work interrupted when the app closed), then what is in progress.
 | [Planning](planning.md) | Asking the CEO for a plan |
 | [Backups](backups.md) | Backing up, copying and restoring |
 | [Automations](automations.md) | Scheduled and event-driven work |
+| [Knowledge Base](knowledge-base.md) | Documents for your employees, and who may read them |
 | [Extensions](extensions.md) | MCP servers and skills |
 | [Troubleshooting](troubleshooting.md) | Common messages and what to do |
 
 ## Coming soon
 
 These screens appear in the navigation marked as planned and do nothing yet:
-Communication, Bridge Network, Development, Testing, Knowledge Base and the
+Development, Testing and the
 Marketplace **Agents** tab. The Marketplace **Skills** and **Apps**
 tabs work; the root [README](../../README.md#marketplace) describes them.

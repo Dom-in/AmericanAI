@@ -7,6 +7,7 @@ use aai_comms::{CommsConfig, CommsResult, CommsService, Directory, GuardConfig};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId, ProjectId, RunId, TaskId};
 use aai_core::{ApprovalPolicy, EventBus};
 use aai_memory::MemoryService;
+use aai_memory::knowledge::KnowledgeBase;
 use aai_storage::Db;
 use aai_tasks::{NewProject, NewTask, TaskService};
 use aai_toolkit::{GitTools, ToolkitServices, register_toolkit};
@@ -66,6 +67,7 @@ pub struct Fx {
     pub tasks: TaskService,
     pub comms: CommsService,
     pub memory: MemoryService,
+    pub knowledge: KnowledgeBase,
     pub git: Option<GitTools>,
     pub browser: Option<BrowserService>,
     pub dir: tempfile::TempDir,
@@ -192,7 +194,7 @@ impl Fx {
         let extra = extra(&db, dir.path());
         let directory = std::sync::Arc::new(SqlDirectory {
             pool: db.pool().clone(),
-            announcers: Vec::new(),
+            announcers: vec![manager],
         });
         let comms = CommsService::builder(db.clone(), bus.clone(), directory)
             .config(CommsConfig {
@@ -201,6 +203,7 @@ impl Fx {
             })
             .build();
         let memory = MemoryService::new(&db);
+        let knowledge = KnowledgeBase::new(&db);
 
         let mut registry = ToolRegistry::new(db.pool().clone());
         let registered = register_toolkit(
@@ -210,6 +213,7 @@ impl Fx {
                 git: extra.git.clone(),
                 browser: extra.browser.clone(),
                 memory: Some(memory.clone()),
+                knowledge: Some(knowledge.clone()),
                 tasks: Some(tasks.clone()),
                 comms: Some(comms.clone()),
                 test_runs: None,
@@ -224,6 +228,7 @@ impl Fx {
             tasks,
             comms,
             memory,
+            knowledge,
             git: extra.git,
             browser: extra.browser,
             dir,

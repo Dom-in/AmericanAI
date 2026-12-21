@@ -8,6 +8,7 @@
 //! never reports a quota the CLI does not expose. Every change here needs a
 //! verified human and is audited.
 
+mod accounts;
 mod gate;
 mod permission;
 mod service;
@@ -79,6 +80,9 @@ pub struct ExtAgentView {
     /// A run may use the owner's own sign-in, account and plan (S138): only
     /// the owner sets it up, and the screens say so (S139).
     pub owners_sign_in: bool,
+    /// The owner signs in to it, and its maker documents no way to keep
+    /// several accounts apart: the screen says that there is one.
+    pub one_account: bool,
     pub detection: Detection,
     pub connection: ConnectionStatus,
     /// The usage windows the CLI last reported in a run, and when; null
@@ -259,6 +263,9 @@ impl AppCore {
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
             owners_sign_in: may_use_owners_sign_in(&spec),
+            one_account: spec.auth.mode == AuthMode::VendorLogin
+                && aai_extagent::accounts::profile_of(&spec)
+                    .is_some_and(|p| p.account_folders.is_none()),
             spec,
             saved,
             enabled,
@@ -314,8 +321,9 @@ impl AppCore {
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "add or change an external agent")?;
         require_owner_for(actor, &spec)?;
-        spec.validate()?;
         let existing = self.ext_agents.store.get_spec(&spec.id).await?;
+        let spec = accounts::with_known_folder(spec, existing.as_ref())?;
+        spec.validate()?;
         let change = match &existing {
             None => "save",
             Some(old) if runs_the_same(&old.spec, &spec) => "save",
@@ -363,6 +371,13 @@ impl AppCore {
     /// Remove a saved agent. Returns whether there was one.
     pub async fn ext_agent_remove(&self, actor: &Actor, id: &str) -> CoreResult<bool> {
         require_human(actor, "remove an external agent")?;
+        if let Some(s) = self.ext_agents.store.get_spec(id).await?
+            && s.spec.account_of.is_some()
+        {
+            return Err(CoreError::Invalid(
+                "remove this account under Connect an AI: it is signed out there first".into(),
+            ));
+        }
         self.ext_agent_audit(actor, json!({ "external_agent": id, "change": "remove" }))
             .await?;
         Ok(self.ext_agents.store.delete_spec(id).await?)
@@ -382,6 +397,14 @@ impl AppCore {
         })?;
         require_owner(actor)?;
         let (spec, _, _) = self.ext_agent_spec(id).await?;
+        // This window is not followed, so an account could be removed while
+        // it is open and get its login afterwards.
+        if spec.account_of.is_some() {
+            return Err(CoreError::Invalid(
+                "sign in to this account under Connect an AI".into(),
+            ));
+        }
+        self.require_no_program_update()?;
         self.ext_agent_audit(
             actor,
             json!({ "external_agent": id, "change": "open_login" }),

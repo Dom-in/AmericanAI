@@ -1,0 +1,15 @@
+export default {
+  play: "Spela ett ljud",
+  hint: "När någon behöver dig eller något misslyckades. Färdigt arbete är tyst, och det är också tysta timmar.",
+  test: "Skicka en testavisering",
+  saveFirst: "Spara ändringarna först.",
+  turnOnFirst: "Slå på Windows-aviseringar först.",
+  testTitle: "Testavisering",
+  testBody: "Så här säger AmericanAI till när någon behöver dig.",
+  sent: "Testaviseringen skickades",
+  sentWithSound: "Den skickades med Windows aviseringsljud. Om du inte hörde något, kontrollera volymen och aviseringsinställningarna i Windows.",
+  sentSoundOff: "Utan ljud, eftersom ljudet är av.",
+  sentQuiet: "Utan ljud, eftersom det är tysta timmar.",
+  sentSilent: "Utan ljud.",
+  failed: "Testaviseringen kunde inte visas",
+};

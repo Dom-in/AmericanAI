@@ -275,6 +275,7 @@
   padding-top: var(--s2);
 }
 .rail-btn {
+  text-decoration: none;
   position: relative;
   display: grid;
   place-items: center;
@@ -589,6 +590,21 @@
 }
 .palette-item.is-active {
   background: var(--row-selected);
+}
+/* A sentence as hint: under the title, wrapped instead of cut off. */
+.palette-item.is-long {
+  flex-wrap: wrap;
+  gap: 0 var(--s3);
+  height: auto;
+  padding-block: var(--s1);
+}
+.palette-item.is-long .palette-title {
+  flex: 1;
+}
+.palette-item.is-long .palette-hint {
+  order: 1;
+  flex: 0 0 100%;
+  white-space: normal;
 }
 @media (forced-colors: active) {
   .palette-item.is-active {

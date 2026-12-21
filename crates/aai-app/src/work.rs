@@ -22,7 +22,7 @@ use aai_runtime::{AgentStatus, ApprovalResolution, Run, RunControl, RuntimeError
 use aai_security::{ApproverRequirement, HeldAction, Verdict};
 use aai_tasks::{Actor, ColumnKey, MoveOutcome, ProposedAssignment, Task, TaskStatus, Transition};
 use aai_tools::{ApprovalId, ApprovalRequest, ApprovalStatus, ToolContext, ToolResult, Workspace};
-use aai_workforce::{permissions_for, tool_output};
+use aai_workforce::{RunCancellation, permissions_for, tool_output};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -36,6 +36,7 @@ use std::time::Duration;
 pub(crate) const EMERGENCY_STOPPED: &str = "emergency stop is engaged";
 pub(crate) const STOPPED_BY_OWNER: &str = "stopped by the owner";
 pub(crate) const CALL_CANCELLED: &str = aai_runtime::CALL_CANCELLED;
+pub(crate) const REQUEST_CUT_OFF: &str = aai_runtime::REQUEST_CUT_OFF;
 
 /// A task that has a background worker right now.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -185,18 +186,40 @@ impl WorkState {
     }
 
     /// The engine's pause switch: the global emergency stop, or an owner's stop of this run.
-    pub(crate) fn control(&self, emergency_stop: Arc<AtomicBool>) -> Arc<dyn RunControl> {
-        let state = self.clone();
-        Arc::new(move |run: &Run| -> Option<String> {
-            if emergency_stop.load(Ordering::SeqCst) {
-                return Some(EMERGENCY_STOPPED.to_string());
-            }
-            state
-                .lock()
-                .stops
-                .contains(&run.id)
-                .then(|| STOPPED_BY_OWNER.to_string())
+    pub(crate) fn control(
+        &self,
+        emergency_stop: Arc<AtomicBool>,
+        cancellation: RunCancellation,
+    ) -> Arc<dyn RunControl> {
+        Arc::new(StopSwitch {
+            state: self.clone(),
+            emergency_stop,
+            cancellation,
         })
+    }
+}
+
+struct StopSwitch {
+    state: WorkState,
+    emergency_stop: Arc<AtomicBool>,
+    cancellation: RunCancellation,
+}
+
+impl RunControl for StopSwitch {
+    fn should_pause(&self, run: &Run) -> Option<String> {
+        if self.emergency_stop.load(Ordering::SeqCst) {
+            return Some(EMERGENCY_STOPPED.to_string());
+        }
+        self.state
+            .lock()
+            .stops
+            .contains(&run.id)
+            .then(|| STOPPED_BY_OWNER.to_string())
+    }
+
+    /// The same token the run's tool calls get.
+    fn cut_off(&self, run: &Run) -> Option<aai_tools::CancellationToken> {
+        Some(self.cancellation.run_token(run.id))
     }
 }
 
@@ -518,8 +541,8 @@ impl AppCore {
         }
     }
 
-    /// Ask a run that is executing to stop. It pauses after the step in flight;
-    /// the task then waits and can be started again later.
+    /// Ask a run that is executing to stop. Its model request or tool call in
+    /// flight is cut off; the task then waits and can be started again later.
     pub async fn stop_run(&self, run_id: RunId) -> CoreResult<()> {
         let run = self.engine.store().get(run_id).await?;
         let Some(task) = run.task_id else {
@@ -532,7 +555,7 @@ impl AppCore {
             Some(work) => {
                 work.stop_requested = true;
                 inner.stops.insert(run_id);
-                // A tool call running now is cancelled, not waited for.
+                // A model request or tool call running now is cut off.
                 self.cancellation.cancel_run(run_id);
                 Ok(())
             }

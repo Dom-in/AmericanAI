@@ -83,7 +83,8 @@ export default {
   "audit.lostSome": "Certaines entrées n’ont pas pu être écrites dans le journal, qui est donc incomplet à cet endroit.",
   "audit.restored": "Une sauvegarde du {when} a été restaurée au démarrage de l’application. Les entrées du journal faites après cette sauvegarde ne sont pas dans les données restaurées ; c’est ce que signale cette vérification.",
   "backup.notArchive": "Ce fichier n’est pas une sauvegarde AmericanAI.",
-  "backup.damaged": "Ce fichier de sauvegarde est endommagé ou incomplet. Utilisez une autre copie.",
+  "backup.damaged": "Ce fichier de sauvegarde est endommagé, incomplet ou modifié par quelqu'un. Utilisez une autre copie.",
+  "plan.noValidOutput": "L'IA a répondu, mais pas avec un plan utilisable par l'application. Réessayez ou choisissez un modèle plus puissant.",
   "backup.wrong": "Cette phrase secrète n’ouvre pas cette sauvegarde.",
   "backup.needs": "Cette sauvegarde est chiffrée. Saisissez sa phrase secrète.",
   "backup.newer": "Cette sauvegarde vient d’une version plus récente d’AmericanAI. Mettez d’abord l’application à jour, puis restaurez-la.",
@@ -93,4 +94,7 @@ export default {
   "backup.unusable": "La restauration préparée n’a pas été effectuée, car les données préparées n’étaient pas fiables. Vos données n’ont pas changé.",
   "backup.undone": "La restauration préparée a échoué et a été annulée. Vos données sont comme avant.",
   "backup.failed": "La restauration préparée a échoué. Vos données n’ont pas changé.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Un texte a essayé de donner des ordres",
+  "orders.body": "{name} a lu un texte qui essaie de donner des ordres aux employés IA. La consigne est de ne pas les suivre, et le travail continue. Vous n'avez rien à faire.",
 };

@@ -83,7 +83,8 @@ export default {
   "audit.lostSome": "Einige Einträge konnten nicht ins Protokoll geschrieben werden; dort ist es unvollständig.",
   "audit.restored": "Beim Start der App wurde eine Sicherung vom {when} wiederhergestellt. Protokolleinträge nach dieser Sicherung sind nicht in den wiederhergestellten Daten; genau das meldet diese Prüfung.",
   "backup.notArchive": "Diese Datei ist keine Sicherung von AmericanAI.",
-  "backup.damaged": "Diese Sicherungsdatei ist beschädigt oder unvollständig. Verwenden Sie eine andere Kopie.",
+  "backup.damaged": "Diese Sicherungsdatei ist beschädigt, unvollständig oder wurde von jemandem verändert. Verwenden Sie eine andere Kopie.",
+  "plan.noValidOutput": "Die KI hat geantwortet, aber nicht mit einem brauchbaren Plan. Versuchen Sie es erneut oder wählen Sie ein stärkeres Modell.",
   "backup.wrong": "Diese Passphrase öffnet die Sicherung nicht.",
   "backup.needs": "Diese Sicherung ist verschlüsselt. Geben Sie ihre Passphrase ein.",
   "backup.newer": "Diese Sicherung stammt von einer neueren Version von AmericanAI. Aktualisieren Sie zuerst die App und stellen Sie sie dann wieder her.",
@@ -93,4 +94,7 @@ export default {
   "backup.unusable": "Die vorbereitete Wiederherstellung wurde nicht ausgeführt, weil den vorbereiteten Daten nicht zu trauen war. Ihre Daten wurden nicht geändert.",
   "backup.undone": "Die vorbereitete Wiederherstellung ist gescheitert und wurde rückgängig gemacht. Ihre Daten sind wie zuvor.",
   "backup.failed": "Die vorbereitete Wiederherstellung ist gescheitert. Ihre Daten wurden nicht geändert.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Ein Text wollte Anweisungen geben",
+  "orders.body": "{name} hat einen Text gelesen, der KI-Mitarbeitern Anweisungen geben will. {name} soll sie nicht befolgen und arbeitet weiter. Sie müssen nichts tun.",
 };

@@ -190,6 +190,15 @@ describe("audit trail problems", () => {
   });
 });
 
+describe("the notice about planted orders", () => {
+  it("is in plain words and keeps the name", () => {
+    expect(backendText("A text tried to give orders").key).toBe("orders.title");
+    const body = backendText("Ada read something that tries to give AI employees orders (read file NOTES.md). Ada was told not to follow it.");
+    expect(body.key).toBe("orders.body");
+    expect(body.text).toContain("Ada read a text");
+  });
+});
+
 describe("backend messages", () => {
   it("has every key in every language", async () => {
     await Promise.all(LOCALES.map((l) => loadLocale(l.code)));
@@ -199,5 +208,16 @@ describe("backend messages", () => {
       const keys = new Set([...messagesOf(code).keys()].filter((k) => k.startsWith("backend.")));
       expect(english.filter((k) => !keys.has(k)), code).toEqual([]);
     }
+  });
+});
+
+describe("why a plan could not be drafted", () => {
+  afterEach(() => setLocale("en"));
+  it("is translated through every prefix, with the AI's own words kept as the detail", async () => {
+    await setLocale("pl");
+    expect(backendLine("planner model failed: provider error: no model can serve this request: no models are registered (connect an account and discover its models)")).toContain("Nie ma jeszcze żadnych modeli AI");
+    const bad = "the model produced no valid output in 3 attempt(s); errors of the last attempt: missing field `tasks`";
+    expect(backendText(bad)).toMatchObject({ key: "plan.noValidOutput", detail: bad });
+    expect(backendText("no model can serve this request: every account is off")).toMatchObject({ key: "router.exhausted" });
   });
 });

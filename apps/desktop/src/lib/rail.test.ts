@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CHAT_PATH, HUBS, NAV_AREAS, areaForPath, areasOfHub, hubIsPlanned, moreGroups, navBadges, railFor } from "@/app/nav";
+import { CHAT_PATH, HUBS, NAV_AREAS, areaForPath, areasOfHub, hubIsPlanned, listedAreas, moreGroups, navBadges, railFor, type NavNeed } from "@/app/nav";
+import { usesCode } from "@/app/navNeeds";
+import paletteSource from "@/app/CommandPalette.tsx?raw";
 import routesSource from "@/app/routes.tsx?raw";
 import appSource from "@/app/App.tsx?raw";
 
 const none = navBadges(undefined);
+const nothing: ReadonlySet<NavNeed> = new Set();
+const code: ReadonlySet<NavNeed> = new Set(["code"]);
 const rail = (path: string, o: Partial<Parameters<typeof railFor>[0]> = {}) => railFor({ showAll: false, current: areaForPath(path), pinned: [], badges: none, ...o });
 const keys = (items: { key: string }[]) => items.map((i) => i.key);
 
@@ -24,7 +28,7 @@ describe("the rail a new user sees", () => {
 
   it("keeps the chat with a model under its old links and pins, beside the chat with employees", () => {
     expect(rail("/workspace/abc").extra).toMatchObject([{ key: "workspace", to: "/workspace", active: true }]);
-    expect(moreGroups().find((g) => g.hub.id === "chat")?.areas.map((a) => a.id)).toEqual(["workspace"]);
+    expect(moreGroups(nothing).find((g) => g.hub.id === "chat")?.areas.map((a) => a.id)).toEqual(["workspace", "communication"]);
     expect(rail("/chat", { showAll: true }).main[0]).toMatchObject({ key: "hub-chat", to: CHAT_PATH, active: true });
   });
 
@@ -59,7 +63,7 @@ describe("show all features", () => {
 
 describe("More", () => {
   it("together with the rail reaches every screen, so nothing is removed", () => {
-    const reachable = new Set([...moreGroups().flatMap((g) => g.areas.map((a) => a.id)), "chat", "tasks", "activity", "settings", ...areasOfHub("marketplace").map((a) => a.id)]);
+    const reachable = new Set([...moreGroups(code).flatMap((g) => g.areas.map((a) => a.id)), "chat", "tasks", "activity", "settings", ...areasOfHub("marketplace").map((a) => a.id)]);
     for (const a of NAV_AREAS) expect(reachable, a.id).toContain(a.id);
   });
 
@@ -69,6 +73,44 @@ describe("More", () => {
       else expect(a.hub).not.toBe("later");
     }
     expect(hubIsPlanned("later")).toBe(true);
+  });
+});
+
+describe("Repositories in the navigation", () => {
+  const inMore = (has: ReadonlySet<NavNeed>, path = "/chat") => moreGroups(has, areaForPath(path)).flatMap((g) => g.areas.map((a) => a.id)).includes("repositories");
+  const beside = (has: ReadonlySet<NavNeed>, path = "/tasks") => listedAreas(areasOfHub("work"), has, areaForPath(path)).map((a) => a.id).includes("repositories");
+  const list = (n: number) => ({ data: Array.from({ length: n }), isError: false });
+  const loading = { data: undefined, isError: false };
+  const failed = { data: undefined, isError: true };
+
+  it("is left out for a new user, and only that page is", () => {
+    expect(usesCode(list(0), list(0))).toBe(false);
+    expect(inMore(nothing)).toBe(false);
+    expect(beside(nothing)).toBe(false);
+    expect(listedAreas(NAV_AREAS, nothing)).toHaveLength(NAV_AREAS.length - 1);
+  });
+
+  it("is there with a git account, with a repository alone, and with both", () => {
+    // A local repository has no account; an account of another service counts like GitHub.
+    for (const [accounts, repositories] of [[1, 0], [0, 1], [2, 3]] as const) expect(usesCode(list(accounts), list(repositories))).toBe(true);
+    expect(inMore(code)).toBe(true);
+    expect(beside(code)).toBe(true);
+  });
+
+  it("does not disappear when the question fails, and waits while it is open", () => {
+    expect(usesCode(failed, list(0))).toBe(true);
+    expect(usesCode(list(0), failed)).toBe(true);
+    expect(usesCode(loading, list(0))).toBe(false);
+    expect(usesCode(loading, list(1))).toBe(true);
+  });
+
+  it("stays reachable without either: by link, pin and Quick search", () => {
+    expect(rail("/repositories").extra).toMatchObject([{ key: "repositories", active: true }]);
+    expect(rail("/chat", { pinned: ["repositories"] }).extra).toMatchObject([{ key: "repositories", to: "/repositories" }]);
+    expect(beside(nothing, "/repositories")).toBe(true);
+    expect(inMore(nothing, "/repositories")).toBe(true);
+    // Quick search lists every area.
+    expect(paletteSource).toContain("NAV_AREAS.map(");
   });
 });
 

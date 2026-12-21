@@ -3,6 +3,7 @@ import { CalendarClock, GitBranch, History, LayoutTemplate, MessageCircleQuestio
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Segmented, Skeleton, Switch } from "@/components/ui";
+import { useUsesCode } from "@/app/navNeeds";
 import { GitHubTriggerDialog } from "@/features/github-triggers/GitHubTriggerDialog";
 import { GitHubTriggerStatus } from "@/features/github-triggers/GitHubTriggerStatus";
 import { automationsApi, type AutomationHealth, type AutomationView } from "@/lib/api-automations";
@@ -37,6 +38,7 @@ export function AutomationsPage() {
   const [hooking, setHooking] = useState(false);
   const [fromGitHub, setFromGitHub] = useState(false);
   const [history, setHistory] = useState<AutomationView | null>(null);
+  const code = useUsesCode();
   const [tab, setTab] = useState<"list" | "calendar">("list");
 
   // Every way to make an automation is one line here, so the page keeps a single button.
@@ -44,7 +46,8 @@ export function AutomationsPage() {
     { key: "schedule", icon: CalendarClock, title: t("records.auto.start.schedule"), hint: t("records.auto.start.scheduleHint"), open: () => setDescribing(true) },
     { key: "starter", icon: LayoutTemplate, title: t("records.auto.start.starter"), hint: t("records.auto.start.starterHint"), open: () => setCreating(true) },
     { key: "event", icon: Zap, title: t("records.auto.start.event"), hint: t("records.auto.start.eventHint"), open: () => setHooking(true) },
-    { key: "github", icon: GitBranch, title: t("records.auto.start.github"), hint: t("records.auto.start.githubHint"), open: () => setFromGitHub(true) },
+    // GitHub is an app people add when they want it: offered once there is code to watch.
+    ...(code ? [{ key: "github", icon: GitBranch, title: t("records.auto.start.github"), hint: t("records.auto.start.githubHint"), open: () => setFromGitHub(true) }] : []),
   ];
 
   return (
@@ -101,7 +104,7 @@ export function AutomationsPage() {
       <StartDialog open={choosing} ways={ways} onClose={() => setChoosing(false)} />
       <PlainScheduleDialog open={describing} onClose={() => setDescribing(false)} />
       <TemplateDialog open={creating} onClose={() => setCreating(false)} />
-      <HookDialog open={hooking} onClose={() => setHooking(false)} />
+      <HookDialog open={hooking} code={code} onClose={() => setHooking(false)} />
       <GitHubTriggerDialog open={fromGitHub} onClose={() => setFromGitHub(false)} />
     </Page>
   );

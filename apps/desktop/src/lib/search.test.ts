@@ -9,6 +9,7 @@ describe("global search", () => {
     expect(searchHref({ screen: "conversation", id: "c" })).toBe("/workspace/c");
     expect(searchHref({ screen: "company", id: "c" })).toBe("/companies");
     expect(searchHref({ screen: "departments", company_id: "c" })).toBe("/departments");
+    expect(searchHref({ screen: "channel", id: "c" })).toBe("/communication/c");
     expect(searchHref({ screen: "none" })).toBeNull();
   });
   it("switches to the result's company first", () => {

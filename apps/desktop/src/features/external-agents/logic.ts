@@ -26,9 +26,9 @@ export function connectionText(c: ConnectionStatus): { tone: Tone; label: string
   }
 }
 
-/** Sign-in is offered only for the vendor's own login, where the terms allow it and the CLI is there. */
+/** Sign-in is offered only for the vendor's own login, where the terms allow it and the CLI is there. A further account signs in under Connect an AI. */
 export function canSignIn(a: ExtAgentView): boolean {
-  return a.spec.auth.mode === "vendor_login" && a.spec.auth.vendor_login.status === "allowed" && a.detection.installed && a.spec.auth.login !== null;
+  return !a.spec.account_of && a.spec.auth.mode === "vendor_login" && a.spec.auth.vendor_login.status === "allowed" && a.detection.installed && a.spec.auth.login !== null;
 }
 
 /**

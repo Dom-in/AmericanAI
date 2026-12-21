@@ -82,8 +82,9 @@ impl AppCore {
     /// Stop everything, whatever state the database is in.
     ///
     /// While engaged: chat turns in flight are cancelled and new ones refused;
-    /// task work cannot start; employee runs in flight pause after the step
-    /// they are on; and the tool gatekeeper denies every call.
+    /// task work cannot start; the model requests and tool calls of employee
+    /// runs in flight are cut off and the runs pause; and the tool gatekeeper
+    /// denies every call.
     pub async fn engage_emergency_stop(&self) -> StopEngaged {
         self.halt_everything();
         // On its own task: a caller that goes away must not cancel the save.
@@ -122,14 +123,16 @@ impl AppCore {
         let mut engaged = self.stop.engaged();
         *engaged += 1;
         self.emergency_stop.store(true, Ordering::SeqCst);
-        // Tool calls already running are cancelled too (their process trees
-        // are killed), not left to run to their time limit.
+        // Model requests and tool calls already running are cut off too (the
+        // process trees are killed), not left to run to their time limit.
         self.cancellation.stop_all();
         // External agent CLIs and their visible windows are killed too.
         self.ext_agents.stop_all();
         self.helper_apps.stop_all();
         // Approved repository actions that are running (see `repo_actions`).
         self.repo_action_runs.stop_all();
+        // The port and the connections of the Bridge Network.
+        self.bridge_stop_now();
         let halted = self.turns.cancel_all(CancelReason::EmergencyStop);
         if halted > 0 {
             tracing::warn!(halted, "emergency stop halted running chat turns");
