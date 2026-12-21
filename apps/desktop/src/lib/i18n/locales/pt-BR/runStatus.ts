@@ -19,6 +19,7 @@ export default {
   "line.loop_breaker": "Parado: a mesma etapa se repetia sem parar.",
   "line.blocker": "Parado: {name} relata um problema e precisa da sua ajuda.",
   "line.launch_refused": "Parado: o aplicativo de IA externo não teve permissão para iniciar.",
+  "line.no_run_limit": "Parado: há um limite de tokens, e este aplicativo de IA externo não tem uma forma documentada de manter um trabalho inteiro dentro de um número de tokens, então não foi iniciado.",
   "line.rewound": "Parado: este trabalho voltou para uma etapa anterior.",
   "line.work_error": "Parado: o trabalho não pôde continuar.",
   "line.task_closed": "Parado: esta tarefa está fechada.",
