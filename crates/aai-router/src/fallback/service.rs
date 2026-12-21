@@ -306,7 +306,8 @@ impl Router {
     /// The breakers, brought in line with the accounts' health first. The
     /// gateway decides whether an account works: when a request to it (a
     /// connection test, a chat) succeeded after its breaker opened and nothing
-    /// failed since, the breaker is out of date.
+    /// failed since, the breaker is out of date. An account whose failure the
+    /// gateway did not see says nothing here.
     pub(crate) async fn current_breakers(
         &self,
         accounts: &[ProviderAccount],
@@ -319,7 +320,7 @@ impl Router {
                 .filter(|a| b.account_id == Some(a.id) && a.health.status == HealthStatus::Healthy)
                 .filter_map(|a| {
                     let at = a.health.last_success_at?;
-                    a.health.last_error_at.is_none_or(|e| e < at).then_some(at)
+                    a.health.last_error_at.is_some_and(|e| e < at).then_some(at)
                 })
                 .any(|at| at > b.updated_at);
             if worked && b.after_account_success() != AfterSuccess::Keep {
