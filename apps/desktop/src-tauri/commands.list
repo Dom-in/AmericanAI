@@ -449,9 +449,14 @@ task_spend_meter
 # save as
 save_as_conversation
 save_as_task
+# what each employee may do without asking
+unasked_view
+unasked_set
+unasked_save
 # grants
 grants_list
 grant_allow_for_run
+grant_allow_for_day
 grant_create_standing
 grant_revoke
 grant_set_forbid_standing

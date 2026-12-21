@@ -33,3 +33,75 @@
 .grant .list-row-title {
   white-space: normal;
 }
+
+/* EmployeeRules.tsx: one row per group of permissions. */
+.rule-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rule {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--border);
+}
+.rule-icon {
+  flex: none;
+  width: 16px;
+  margin-top: 3px;
+  color: var(--text-faint);
+}
+.rule-main {
+  display: grid;
+  flex: 1;
+  gap: var(--s1);
+  min-width: 0;
+}
+.rule-main p {
+  margin: 0;
+}
+.rule-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+}
+.rule-head h3,
+.rule-ask h3,
+.rule-outside h3 {
+  margin: 0;
+  font-size: inherit;
+}
+.rule-why,
+.rule-notes {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-left: var(--s4);
+}
+.rule > .btn {
+  flex: none;
+}
+.rule-outside {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+}
+.rule-outside p {
+  margin: 0;
+}
+.rule-ask {
+  display: grid;
+  justify-items: start;
+  gap: var(--s1);
+}
+.rule-ask p,
+.rule-switch p {
+  margin: 0;
+}

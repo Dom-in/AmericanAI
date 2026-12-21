@@ -62,7 +62,7 @@ pub use fence::{UNTRUSTED_TAG, defuse_tags, fence_untrusted};
 pub use grants::{Attendance, GrantAction, GrantAnswer, GrantCall, GrantCheck, GrantRefusal};
 pub use netscope::{NetTargets, NetworkScope, url_host};
 pub use output::{InvocationId, ToolFailure, ToolOutput, ToolResult, ToolStatus};
-pub use registry::{HELD_BY_GUARD, ToolRegistry};
+pub use registry::{AskReason, HELD_BY_GUARD, Preview, PreviewAnswer, ToolRegistry};
 pub use tokio_util::sync::CancellationToken;
 pub use tool::{CallAssessment, Tool};
 pub use workspace::{Access, ResolvedPath, Workspace};

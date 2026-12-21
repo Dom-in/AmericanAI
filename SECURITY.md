@@ -67,6 +67,8 @@ an install, releasing the emergency stop.
 
 `aai-security::grants` adds "Allow for this run" and "Always allow" for one
 exact tool call (matched by fingerprint). Migration `0034_standing_grants.sql`.
+"Allow for 24 hours" (`GrantKind::Day`, migration `0135_timed_grants.sql`) is a
+standing grant that ends after 24 hours of real time.
 **Being connected** (`aai-tools` gets a `GrantCheck` trait; `aai-app`
 implements it).
 
@@ -74,6 +76,14 @@ implements it).
 - Destructive and Critical actions never get a grant. A fixed hard-refused
   list is refused at every autonomy level, whatever form the command takes.
 - Standing grants expire. Run grants end with the run.
+- 24-hour grants end at once, audited, when the clock is set back
+  (`grants/timekeeper.rs`). The latest time seen is stored, so this holds
+  across a restart. Not noticed: a clock set back while the app is closed that
+  still shows a later time than the last one seen. 30-day grants keep their
+  date.
+- The Permissions screen asks the gatekeeper (`ToolRegistry::preview`), which
+  shares its decision code with `invoke`. `aai-app/src/unasked/tests.rs`
+  compares both for every tool.
 - Every grant use is audited before the call runs; if the audit write fails,
   the call does not run.
 - The emergency stop beats every grant.

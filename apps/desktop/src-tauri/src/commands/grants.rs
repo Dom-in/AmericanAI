@@ -2,7 +2,7 @@
 //! and audits every change itself from the signed-in session's actor.
 //!
 //! A grant is made from a held tool call on the Reviews card ("Allow for this
-//! run", "Always allow"): the call is approved and run once, then the grant is
+//! run", "Allow for 24 hours", "Always allow"): the call is approved and run once, then the grant is
 //! created for exactly that call (aai-app `grant_choices`).
 
 use crate::error::ApiResult;
@@ -56,6 +56,21 @@ pub async fn grant_allow_for_run(
     Ok(state
         .core
         .grant_allow_for_run(&actor, approval_id, note)
+        .await?)
+}
+
+/// "Allow for 24 hours": approve and run the held call once, then allow
+/// exactly this call again without asking until the grant's end time.
+#[tauri::command]
+pub async fn grant_allow_for_day(
+    state: State<'_, AppState>,
+    approval_id: ApprovalId,
+    note: Option<String>,
+) -> ApiResult<GrantDecision> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .grant_allow_for_day(&actor, approval_id, note)
         .await?)
 }
 

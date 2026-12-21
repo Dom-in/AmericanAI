@@ -129,7 +129,8 @@ export type QueryKeyPrefix = readonly string[];
 const K = queryKeys;
 
 // A company's overview counts people and tasks, the briefing lists companies.
-const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList];
+// What an employee may do without asking (under "grants") follows its tools, its status and the company's rules.
+const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList, K.grants];
 // A task change can alter the board, a review queue, an employee's open work and the briefing.
 const TASK_CHANGE: QueryKeyPrefix[] = [K.tasks, K.reviews, K.work, K.companies, K.org, K.teamChatList];
 // A run changing state shows on the task, the employee and the agents screen.
@@ -137,7 +138,7 @@ const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies, K.tea
 
 const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   company_created: [K.companies, K.work],
-  company_updated: [K.companies, K.work, K.org],
+  company_updated: [K.companies, K.work, K.org, K.grants],
   company_deleted: [K.companies, K.work, K.org, K.tasks, K.approvals, K.reviews],
   department_created: ORG_CHANGE,
   department_deleted: ORG_CHANGE,
@@ -193,8 +194,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   workflow_needs_approval: [K.automations, K.digest, K.work],
   notification_created: [K.notifications],
   // Stopping pauses runs in flight; releasing lets waiting ones continue.
-  emergency_stop: [K.emergencyStop, K.work, K.tasks],
-  emergency_resume: [K.emergencyStop, K.work, K.tasks],
+  emergency_stop: [K.emergencyStop, K.work, K.tasks, K.grants],
+  emergency_resume: [K.emergencyStop, K.work, K.tasks, K.grants],
   // Arrives as a notification as well.
   device_stop_incomplete: [K.notifications],
   // Integration kinds (INTEGRATION_PLAN.md §4). "home" is the digest and the

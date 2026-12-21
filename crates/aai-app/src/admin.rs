@@ -73,7 +73,7 @@ impl AppCore {
         Resource::Employee { company, employee }
     }
 
-    async fn employee_change<T, F>(
+    pub(crate) async fn employee_change<T, F>(
         &self,
         actor: &Actor,
         id: EmployeeId,

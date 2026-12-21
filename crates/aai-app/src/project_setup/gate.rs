@@ -106,6 +106,12 @@ impl GrantCheck for InstallGrants {
         })
     }
 
+    /// An unused install pre-approval is not told: it stands for one exact
+    /// command, once, and asking for it would use it up.
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.inner.look(call).await
+    }
+
     fn hard_refusal(&self, call: &GrantCall) -> Option<String> {
         self.inner.hard_refusal(call)
     }

@@ -9,6 +9,7 @@ import { companySettingsApi } from "@/lib/api-company-settings";
 import { grantsApi } from "@/lib/api-grants";
 import { GRANTS_KEY } from "@/lib/grants";
 import { t, tr } from "@/lib/i18n";
+import { EmployeeRules } from "./EmployeeRules";
 import { ForbidStandingDialog } from "./ForbidStandingDialog";
 import { GrantsPanel } from "./GrantsPanel";
 import { GuardPanel } from "./GuardPanel";
@@ -21,6 +22,7 @@ export function PermissionsPage() {
       <CompanyGate>
         {(companyId) => (
           <>
+            <EmployeeRules companyId={companyId} />
             <GrantsPanel companyId={companyId} />
             <StandingPolicy companyId={companyId} />
           </>

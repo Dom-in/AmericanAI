@@ -91,6 +91,9 @@ When unsure, pick the more dangerous kind: the one-time-only kinds
   ..."). Never apply it automatically.
 * **Allow for this run**: `decide_approval` for the held call, then
   `GrantPolicy::allow_for_run(&actor, &call, run, ArgScope::Exact, note)`.
+* **Allow for 24 hours** (hidden in the same cases as Always allow):
+  `allow_for_day(&actor, &call, ArgScope::Exact, note)`. Call `keep_time()`
+  every minute, so a clock that is set back is noticed while nobody works.
 * **Always allow** (hidden for one-time-only kinds, critical risk, and when
   `forbids_standing(company)`): `create_standing(&actor, &call, scope,
   Some(days), note)`. Offer `ArgScope::ReadPattern` only for read-only, low-
