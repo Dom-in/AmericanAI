@@ -6,7 +6,7 @@ use super::KnowledgeBase;
 use crate::team_chat;
 use aai_comms::CommsService;
 use aai_core::CoreResult;
-use aai_memory::knowledge::Reader;
+use aai_memory::knowledge::{HandedOver, Reader, Work};
 use aai_org::OrgService;
 use aai_runtime::{Run, RunStore};
 use aai_tools::fence_untrusted;
@@ -23,10 +23,27 @@ const END: &str = "</knowledge-base>";
 
 /// What `reader` may read that fits `about`: fenced, one line of JSON so
 /// that no document can open or close a block of the instructions. Empty
-/// when nothing fits. A failure is logged and the work goes on without it:
-/// the documents are help, not a condition.
-pub(super) async fn passages(knowledge: &KnowledgeBase, reader: Reader, about: &str) -> String {
-    let hits = match knowledge.suggest_as(reader, about, HANDED_OVER).await {
+/// when nothing fits. They are recorded as handed over for `work` first
+/// (`None`: work that is not kept, so there is nothing to show them on). A
+/// failure is logged and the work goes on without them: the documents are
+/// help, not a condition.
+pub(super) async fn passages(
+    knowledge: &KnowledgeBase,
+    reader: Reader,
+    work: Option<&Work>,
+    about: &str,
+) -> String {
+    let found = async {
+        let hits = knowledge.suggest_as(reader, about, HANDED_OVER).await?;
+        let given: Vec<HandedOver> = hits.iter().map(HandedOver::from).collect();
+        if let Some(work) = work {
+            knowledge
+                .record_handed_over(reader.company, work, &given)
+                .await?;
+        }
+        aai_memory::MemoryResult::Ok(hits)
+    };
+    let hits = match found.await {
         Ok(hits) => hits,
         Err(e) => {
             tracing::warn!(error = %e, employee = %reader.employee, "the Knowledge Base could not be searched; continuing without it");
@@ -95,7 +112,7 @@ impl KnowledgePreparer {
             company,
             employee: run.employee_id,
         };
-        let found = passages(&self.knowledge, reader, about).await;
+        let found = passages(&self.knowledge, reader, Some(&Work::Run(run.id)), about).await;
         Ok(if found.is_empty() {
             found
         } else {

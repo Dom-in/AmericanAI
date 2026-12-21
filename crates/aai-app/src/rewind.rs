@@ -294,12 +294,17 @@ impl AppCore {
 
     /// The archived branches of a run, oldest first.
     pub async fn run_rewinds(&self, actor: &Actor, run_id: RunId) -> CoreResult<Vec<RewindBranch>> {
-        self.require_run_view(actor, run_id).await?;
-        Ok(self
-            .engine
-            .store()
-            .rewinds(run_id)
-            .await?
+        let run = self.engine.store().get(run_id).await?;
+        let company = self
+            .require_run(actor, Action::RunView, run.id, run.employee_id)
+            .await?;
+        let mut rewinds = self.engine.store().rewinds(run_id).await?;
+        if let Some(concealed) = self.concealed_for(actor, run_id, company).await? {
+            for r in &mut rewinds {
+                concealed.conceal(r.archived.messages.iter_mut().map(|m| &mut m.message));
+            }
+        }
+        Ok(rewinds
             .into_iter()
             .map(|r| RewindBranch {
                 not_undone: self.not_undone(&r.archived.executions),

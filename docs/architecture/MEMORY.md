@@ -88,6 +88,8 @@ another, and has readers instead of a scope.
 | Only a signed-in person with `company.update` adds, changes or deletes; every change, and one that fails, is on the audit trail | [aai-app/src/knowledge.rs](../../crates/aai-app/src/knowledge.rs) |
 | People with only `company.view` see the documents for the whole company, not the narrower ones | same |
 | Text with a recognised credential is refused; a probable one is replaced by `[redacted]` and the person is told | `find_secret`, `redact_probable_counted` |
+| Passages are recorded as handed over (`knowledge_handed_over`: names and part numbers, no text) before an employee gets them. Sources are shown from that record; what an answer names is only compared with it | [sources.rs](../../crates/aai-memory/src/knowledge/sources.rs), migration `0137` |
+| People without `company.update` get no result of a `knowledge.*` call, nor of a fetch of one, in a run's record or its rewound steps | [in_records.rs](../../crates/aai-app/src/knowledge/in_records.rs) |
 | Deleting removes the text, its passages and the search index entry (`secure-delete`) | migration `0119`, `KnowledgeBase::delete` |
 | Document text reaches a model only fenced as untrusted content | `aai-tools` `fence_untrusted` |
 
@@ -109,7 +111,8 @@ an employee has already used stays in that work's record, and a deleted
 document stays in backups made before.
 
 Tests: `aai-memory` `tests/it/knowledge.rs`, `aai-toolkit` `tests/knowledge.rs`,
-`aai-app` `tests/knowledge.rs` and `tests/cli_chat.rs`.
+`aai-app` `tests/knowledge.rs`, `tests/knowledge_sources.rs`, `tests/cli_chat.rs`
+and `tests/team_chat_cli.rs`.
 
 ## Invariants and tests
 
