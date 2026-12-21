@@ -43,7 +43,8 @@ fn main() {
         }
         // Does what a JSON file says, read afresh at every start: `files` to
         // write, `commit` to commit them itself as a private person, `say`,
-        // the exit code `exit`, and `denied`: files it was refused to write.
+        // the exit code `exit`, `denied`: files it was refused to write, and
+        // `denied_command`: a command it was refused to run.
         "script" => {
             let text = std::fs::read_to_string(&args[1]).expect("script file");
             let script: serde_json::Value = serde_json::from_str(&text).expect("script");
@@ -92,6 +93,12 @@ fn main() {
                         })
                     })
                     .collect();
+            }
+            if let Some(command) = script["denied_command"].as_str() {
+                result["permission_denials"] = serde_json::json!([{
+                    "tool_name": "Bash", "tool_use_id": "bash-1",
+                    "tool_input": {"command": command},
+                }]);
             }
             println!("{result}");
             std::process::exit(script["exit"].as_i64().unwrap_or(0) as i32);
