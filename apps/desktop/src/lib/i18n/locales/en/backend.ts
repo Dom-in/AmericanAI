@@ -10,6 +10,8 @@ export default {
   "wait.paused": "Paused.",
   "wait.verify": "The work is finished and waits for a check against its acceptance criteria.",
   "wait.finishedBut": "The work is finished, but it needs your decision.",
+  "start.retired": "{name} is retired, so this work does not start. Give it to someone else or bring them back.",
+  "start.suspended": "{name} is suspended, so this work does not start. Give it to someone else or bring them back.",
   "run.failed": "The work stopped with an error.",
   "run.blocker": "The employee hit something that blocks the work.",
   "reply.notStarted": "The answer did not start.",

@@ -175,6 +175,7 @@ export type ChatHoldCause =
   | "paused"
   | "company_stopped"
   | "left"
+  | "suspended"
   | "wakes_off"
   | "busy"
   | "company_limit"

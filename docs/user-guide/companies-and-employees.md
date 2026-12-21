@@ -93,6 +93,10 @@ On the profile:
 - **Retire**: they stop taking work and leave the org chart. Their history stays,
   and you can reinstate them later.
 
+Their open tasks stay where they are, with their history, but do not start while
+the employee is suspended or retired. The task says so and offers **Assign
+someone else** and **Bring them back**. Messages you send them are held.
+
 ## Grant MCP servers and skills
 
 MCP servers and skills reach an employee only when **both** the company and the

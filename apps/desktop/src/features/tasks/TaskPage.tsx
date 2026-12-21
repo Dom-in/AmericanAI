@@ -9,6 +9,7 @@ import { queryKeys } from "@/lib/events";
 import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
+import { LeftAssignee } from "./LeftAssignee";
 import { TaskDialog } from "./TaskDialog";
 import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
 import { MoreOptions } from "./MoreOptions";
@@ -75,6 +76,8 @@ function TaskBody({ view }: { view: TaskView }) {
   const toCheck = task.status === "reviewing" && !view.executing && pendingApprovals.length === 0;
   const ungiven = open && !task.assignee && !view.executing && pendingApprovals.length === 0;
   const people = (org.data?.employees ?? []).map((r) => r.employee).filter((e) => e.status !== "retired" || e.id === task.assignee);
+  // Its employee is retired or suspended: the backend does not start it.
+  const left = !view.executing && view.assignee && view.left_assignee ? { code: view.left_assignee, who: view.assignee } : null;
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -239,7 +242,8 @@ function TaskBody({ view }: { view: TaskView }) {
               </Button>
             ) : (
               open &&
-              task.assignee && (
+              task.assignee &&
+              !left && (
                 <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
                   {view.runs.length > 0 ? tt("tasks.continueWork") : tt("tasks.startWork")}
                 </Button>
@@ -251,6 +255,11 @@ function TaskBody({ view }: { view: TaskView }) {
           </div>
         </div>
         {ungiven && <GiveTask people={people} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />}
+        {left && (
+          <LeftAssignee code={left.code} name={left.who.name} id={left.who.id} canGive={pendingApprovals.length === 0}>
+            <GiveTask people={people.filter((e) => e.status !== "retired" && e.status !== "suspended")} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />
+          </LeftAssignee>
+        )}
         {!done && facts}
       </section>
 

@@ -79,6 +79,7 @@ pub mod ext_agents;
 pub mod guard_settings;
 pub mod helper_apps;
 pub mod jobs;
+pub mod left_assignee;
 pub mod plan_first;
 pub mod project_setup;
 pub mod recovery;
