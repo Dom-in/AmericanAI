@@ -262,3 +262,45 @@ fn an_employees_git_never_asks_the_owners_credential_helper() {
     );
     assert!(!seen.contains("leak-check-5678"), "{seen}");
 }
+
+/// An employee's git never gets the owner's ssh keys or agent.
+#[test]
+fn an_employees_ssh_is_anonymous() {
+    let env = with_anonymous_ssh(vec![
+        ("PATH".into(), "x".into()),
+        ("GIT_SSH".into(), "plink.exe".into()),
+        ("git_ssh_command".into(), "ssh -i owner_key".into()),
+        ("SSH_AUTH_SOCK".into(), "agent.sock".into()),
+    ]);
+    let names: Vec<String> = env
+        .iter()
+        .map(|(k, _)| k.to_string_lossy().into_owned())
+        .collect();
+    assert!(!names.iter().any(|n| n.eq_ignore_ascii_case("GIT_SSH")));
+    assert!(
+        !names
+            .iter()
+            .any(|n| n.eq_ignore_ascii_case("SSH_AUTH_SOCK"))
+    );
+    let ssh: Vec<String> = env
+        .iter()
+        .filter(|(k, _)| k.to_string_lossy().eq_ignore_ascii_case("GIT_SSH_COMMAND"))
+        .map(|(_, v)| v.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(ssh.len(), 1, "{ssh:?}");
+    for option in [
+        "-F none",
+        "BatchMode=yes",
+        "IdentitiesOnly=yes",
+        "IdentityAgent=none",
+        "PubkeyAuthentication=no",
+    ] {
+        assert!(ssh[0].contains(option), "{option}");
+    }
+    // tool_env applies it.
+    assert!(
+        tool_env()
+            .iter()
+            .any(|(k, v)| k == "GIT_SSH_COMMAND" && v.to_string_lossy() == ssh[0])
+    );
+}

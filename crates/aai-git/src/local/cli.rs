@@ -649,6 +649,48 @@ pub(crate) fn validate_remote_url(url: &str) -> GitResult<()> {
     Ok(())
 }
 
+/// An ssh address, by git's own rule (`connect.c`): a URL whose scheme is
+/// `ssh`, `git+ssh` or `ssh+git`; otherwise anything with a colon before the
+/// first slash that is not a Windows drive (`C:...`) is the short
+/// `[user@]host:path` form, whatever follows (`github.com:a://b`, `[::1]:r`).
+/// The desktop app has the same check; both read `ssh_addresses.json`.
+pub fn is_ssh_remote(url: &str) -> bool {
+    let url = url.trim();
+    // git's `is_url`: a scheme of letters, digits, '+', '-' and '.' (not first).
+    if let Some((scheme, _)) = url.split_once("://")
+        && let Some(first) = scheme.chars().next()
+        && first.is_ascii_alphanumeric()
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    {
+        let scheme = scheme.to_ascii_lowercase();
+        return matches!(scheme.as_str(), "ssh" | "git+ssh" | "ssh+git");
+    }
+    // git's `url_is_local_not_ssh`, with Windows' directory separators.
+    let Some(colon) = url.find(':') else {
+        return false;
+    };
+    let slash = url.find(['/', '\\']);
+    let bytes = url.as_bytes();
+    let drive = colon == 1 && bytes[0].is_ascii_alphabetic();
+    !(slash.is_some_and(|s| s < colon) || drive)
+}
+
+/// The app reaches repositories over https with a token, or in a local
+/// folder; it holds no ssh key, and ssh never uses the owner's (see
+/// `SSH_COMMAND`). An ssh address would only fail later with ssh's own errors.
+pub(crate) fn refuse_ssh_remote(url: &str) -> GitResult<()> {
+    if is_ssh_remote(url) {
+        return Err(GitError::invalid(SSH_REMOTE_REFUSED));
+    }
+    Ok(())
+}
+
+/// The message for an ssh address; the desktop app shows its own words for it.
+pub const SSH_REMOTE_REFUSED: &str =
+    "ssh addresses are not supported: use the repository's https address and a token";
+
 /// Reject values that git would parse as an option when used as a positional argument.
 pub(crate) fn check_ref(name: &str, what: &str) -> GitResult<()> {
     if name.is_empty()
@@ -777,6 +819,25 @@ mod tests {
 
     /// Every command, with or without a token, starts with no credential
     /// helper, so the one stored for the owner is never asked.
+    /// The cases the desktop app's check is tested against too.
+    #[test]
+    fn ssh_addresses_are_recognised() {
+        #[derive(serde::Deserialize)]
+        struct Cases {
+            ssh: Vec<String>,
+            not_ssh: Vec<String>,
+        }
+        let cases: Cases = serde_json::from_str(include_str!("ssh_addresses.json")).unwrap();
+        assert!(cases.ssh.len() > 10 && cases.not_ssh.len() > 10);
+        for url in &cases.ssh {
+            assert!(is_ssh_remote(url), "{url}");
+            assert!(refuse_ssh_remote(url).is_err(), "{url}");
+        }
+        for url in &cases.not_ssh {
+            assert!(!is_ssh_remote(url), "{url}");
+        }
+    }
+
     #[test]
     fn every_command_resets_the_credential_helpers() {
         let auth = GitAuth::token("https://github.com/", "ghp_HelperResetCheck0123456789");
