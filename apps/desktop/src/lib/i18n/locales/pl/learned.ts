@@ -80,4 +80,12 @@ export default {
   repeated: { one: "Zespół wykonał tę samą pracę {count} raz. Gotowy jest szkic umiejętności, dzięki której każdy zrobi to tak samo. Przeczytaj go i zdecyduj.", few: "Zespół wykonał tę samą pracę {count} razy. Gotowy jest szkic umiejętności, dzięki której każdy zrobi to tak samo. Przeczytaj go i zdecyduj.", many: "Zespół wykonał tę samą pracę {count} razy. Gotowy jest szkic umiejętności, dzięki której każdy zrobi to tak samo. Przeczytaj go i zdecyduj.", other: "Zespół wykonał tę samą pracę {count} raza. Gotowy jest szkic umiejętności, dzięki której każdy zrobi to tak samo. Przeczytaj go i zdecyduj." },
   latest: "Ostatnio:",
   openSkill: "Zobacz umiejętność",
+  "best.title": "Kto robi co najlepiej",
+  "best.summary": "Pracownicy i modele AI obok siebie przy tym samym rodzaju pracy. Nic nie zmienia się samo.",
+  "best.employees": "pracownicy",
+  "best.models": "modele AI",
+  "best.first": "Wyraźnie mniej problemów przy tej pracy: {name}",
+  "best.noDifference": "Bez wyraźnej różnicy",
+  "best.notEnough": "Za mało danych: potrzeba po {needed} zadań tego rodzaju",
+  "best.count": "zadania bez problemów: {good} z {tasks}",
 };

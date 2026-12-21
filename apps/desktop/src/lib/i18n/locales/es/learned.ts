@@ -80,4 +80,12 @@ export default {
   repeated: { one: "Tu equipo ha hecho el mismo trabajo {count} vez. Hay un borrador de habilidad para que todos lo hagan igual. Léelo primero y luego decide.", many: "Tu equipo ha hecho el mismo trabajo {count} de veces. Hay un borrador de habilidad para que todos lo hagan igual. Léelo primero y luego decide.", other: "Tu equipo ha hecho el mismo trabajo {count} veces. Hay un borrador de habilidad para que todos lo hagan igual. Léelo primero y luego decide." },
   latest: "La última:",
   openSkill: "Ver la habilidad",
+  "best.title": "Quién hace mejor cada cosa",
+  "best.summary": "Empleados y modelos de IA lado a lado en el mismo tipo de trabajo. Nada cambia por sí solo.",
+  "best.employees": "empleados",
+  "best.models": "modelos de IA",
+  "best.first": "{name} tuvo claramente menos problemas con este trabajo",
+  "best.noDifference": "Sin diferencia clara",
+  "best.notEnough": "Aún no hay datos suficientes: cada uno necesita {needed} tareas de este tipo",
+  "best.count": "{good} de {tasks} tareas sin problemas",
 };

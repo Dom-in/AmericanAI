@@ -80,4 +80,12 @@ export default {
   repeated: { one: "Your team has done the same work {count} time. A skill is drafted, so everyone can do it the same way. Read it first, then decide.", other: "Your team has done the same work {count} times. A skill is drafted, so everyone can do it the same way. Read it first, then decide." },
   latest: "Latest:",
   openSkill: "Look at the skill",
+  "best.title": "Who does what best",
+  "best.summary": "Employees and AI models side by side for the same kind of work. Nothing is changed by itself.",
+  "best.employees": "employees",
+  "best.models": "AI models",
+  "best.first": "{name} had clearly fewer problems with this work",
+  "best.noDifference": "No clear difference",
+  "best.notEnough": "Not enough data yet: each needs {needed} tasks of this kind",
+  "best.count": "{good} of {tasks} tasks without problems",
 };

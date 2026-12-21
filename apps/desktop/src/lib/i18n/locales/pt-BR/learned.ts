@@ -80,4 +80,12 @@ export default {
   repeated: { one: "Sua equipe fez o mesmo trabalho {count} vez. Há um rascunho de habilidade para que todos façam do mesmo jeito. Leia primeiro e depois decida.", many: "Sua equipe fez o mesmo trabalho {count} de vezes. Há um rascunho de habilidade para que todos façam do mesmo jeito. Leia primeiro e depois decida.", other: "Sua equipe fez o mesmo trabalho {count} vezes. Há um rascunho de habilidade para que todos façam do mesmo jeito. Leia primeiro e depois decida." },
   latest: "Última vez:",
   openSkill: "Ver a habilidade",
+  "best.title": "Quem faz melhor o quê",
+  "best.summary": "Funcionários e modelos de IA lado a lado no mesmo tipo de trabalho. Nada muda sozinho.",
+  "best.employees": "funcionários",
+  "best.models": "modelos de IA",
+  "best.first": "{name} teve claramente menos problemas com este trabalho",
+  "best.noDifference": "Sem diferença clara",
+  "best.notEnough": "Ainda faltam dados: cada um precisa de {needed} tarefas deste tipo",
+  "best.count": "{good} de {tasks} tarefas sem problemas",
 };

@@ -80,4 +80,12 @@ export default {
   repeated: { one: "Ditt team har gjort samma arbete {count} gång. Ett utkast till en färdighet finns, så att alla kan göra det likadant. Läs den först och bestäm sedan.", other: "Ditt team har gjort samma arbete {count} gånger. Ett utkast till en färdighet finns, så att alla kan göra det likadant. Läs den först och bestäm sedan." },
   latest: "Senast:",
   openSkill: "Titta på färdigheten",
+  "best.title": "Vem gör vad bäst",
+  "best.summary": "Medarbetare och AI-modeller sida vid sida för samma sorts arbete. Inget ändras av sig självt.",
+  "best.employees": "medarbetare",
+  "best.models": "AI-modeller",
+  "best.first": "{name} hade klart färre problem med det här arbetet",
+  "best.noDifference": "Ingen tydlig skillnad",
+  "best.notEnough": "För lite data ännu: var och en behöver {needed} uppgifter av den här sorten",
+  "best.count": "{good} av {tasks} uppgifter utan problem",
 };

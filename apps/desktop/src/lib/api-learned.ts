@@ -95,6 +95,18 @@ export interface RepeatedWork {
   skill_name: string;
 }
 
+/** Employees or models side by side for one kind of work. */
+export interface BestFor {
+  /** A task category, or the word a plan used. */
+  work_kind: string;
+  compared: "employees" | "models";
+  /** Best first; those with too little work last. */
+  options: { id: string; name: string; tally: Tally }[];
+  verdict: "not_enough_data" | "no_clear_difference" | "first";
+  /** Tasks each needs before anything is said. */
+  needed: number;
+}
+
 export interface CompanyLearning {
   company_id: CompanyId;
   /** Newest first. */
@@ -102,6 +114,7 @@ export interface CompanyLearning {
   /** The latest, newest first. */
   failures: FailureItem[];
   repeated: RepeatedWork[];
+  best: BestFor[];
   /** Names of employees whose learning is switched off. */
   switched_off: string[];
 }

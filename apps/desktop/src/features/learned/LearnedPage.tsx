@@ -1,12 +1,12 @@
 import { GraduationCap } from "lucide-react";
 import { Link } from "react-router";
 import { Disclosure } from "@/components/Disclosure";
-import { EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
+import { EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@/components/ui";
 import { CompanyGate, CompanyPicker } from "@/components/work";
-import type { FailureItem, LearnedItem, RepeatedWork } from "@/lib/api-learned";
+import type { BestFor, FailureItem, LearnedItem, RepeatedWork } from "@/lib/api-learned";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { failureTool, groupLearned, reasonText } from "@/lib/learned";
+import { bestText, failureTool, groupLearned, reasonText, workKind } from "@/lib/learned";
 import { LearnedCard } from "./LearnedCard";
 import { useCompanyLearning } from "./useLearned";
 import "./learned.css";
@@ -33,7 +33,7 @@ function Learned({ companyId }: { companyId: string }) {
       </div>
     );
   }
-  const { items, failures, repeated, switched_off } = learning.data;
+  const { items, failures, repeated, best, switched_off } = learning.data;
   const { todo, inUse, out } = groupLearned(items);
   return (
     <div className="learned">
@@ -68,6 +68,15 @@ function Learned({ companyId }: { companyId: string }) {
           </EmptyState>
         )}
       </Panel>
+      {best.length > 0 && (
+        <Disclosure title={t("learned.best.title")} summary={t("learned.best.summary")}>
+          <ul className="learned-list">
+            {best.map((b) => (
+              <Compared key={`${b.compared}:${b.work_kind}`} best={b} />
+            ))}
+          </ul>
+        </Disclosure>
+      )}
       {out.length > 0 && (
         <Disclosure title={t("learned.out", { count: out.length })} summary={t("learned.outSummary")}>
           <Cards items={out} />
@@ -110,6 +119,29 @@ export function Repeated({ work: r }: { work: RepeatedWork }) {
           {t("learned.openSkill")}
         </Link>
       </div>
+    </li>
+  );
+}
+
+/** The counts next to each other. Who gets the work stays the owner's choice. */
+export function Compared({ best: b }: { best: BestFor }) {
+  return (
+    <li className="learned-card">
+      <p className="learned-text">
+        <strong>{workKind(b.work_kind)}</strong>
+        {` · ${t(b.compared === "models" ? "learned.best.models" : "learned.best.employees")}`}
+      </p>
+      <p className="learned-result">
+        <Status tone={b.verdict === "first" ? "ok" : "neutral"}>{bestText(b)}</Status>
+      </p>
+      <ul className="learned-history">
+        {b.options.map((o) => (
+          <li key={o.id}>
+            {b.compared === "employees" ? <Link to={`/employees/${o.id}`}>{o.name}</Link> : o.name}
+            <span className="faint">{` · ${t("learned.best.count", { good: o.tally.tasks - o.tally.with_problem, tasks: o.tally.tasks })}`}</span>
+          </li>
+        ))}
+      </ul>
     </li>
   );
 }

@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import type { LearnedItem } from "@/lib/api-learned";
+import type { BestFor, LearnedItem } from "@/lib/api-learned";
 import { queryKeys } from "@/lib/events";
 import { LearnedCard } from "./LearnedCard";
 import { LearnedNote } from "./LearnedNote";
-import { Repeated } from "./LearnedPage";
+import { Compared, Repeated } from "./LearnedPage";
 
 const lesson: LearnedItem = {
   id: "l1",
@@ -81,6 +81,19 @@ describe("Repeated work", () => {
     expect(out).toContain("the same work 3 times");
     expect(out).toContain('href="/skills"');
     expect(out).not.toContain("<button");
+  });
+});
+
+describe("Who does what best", () => {
+  const best: BestFor = { work_kind: "bug", compared: "employees", options: [{ id: "e1", name: "Ada", tally: { with_problem: 1, tasks: 10 } }, { id: "e2", name: "Bob", tally: { with_problem: 5, tasks: 10 } }], verdict: "first", needed: 10 };
+  it("names someone only when the counts say so, and shows the counts", () => {
+    const out = html(<Compared best={best} />);
+    expect(out).toContain("Ada had clearly fewer problems");
+    expect(out).toContain("9 of 10 tasks without problems");
+    expect(out).toContain("5 of 10 tasks without problems");
+    const early = html(<Compared best={{ ...best, verdict: "not_enough_data" }} />);
+    expect(early).toContain("Not enough data yet");
+    expect(early).not.toContain("fewer problems");
   });
 });
 

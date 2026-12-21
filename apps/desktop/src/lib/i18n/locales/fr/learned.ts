@@ -80,4 +80,12 @@ export default {
   repeated: { one: "Votre équipe a fait le même travail {count} fois. Une compétence est ébauchée pour que chacun le fasse de la même façon. Lisez-la d'abord, puis décidez.", many: "Votre équipe a fait le même travail {count} de fois. Une compétence est ébauchée pour que chacun le fasse de la même façon. Lisez-la d'abord, puis décidez.", other: "Votre équipe a fait le même travail {count} fois. Une compétence est ébauchée pour que chacun le fasse de la même façon. Lisez-la d'abord, puis décidez." },
   latest: "Dernière fois :",
   openSkill: "Voir la compétence",
+  "best.title": "Qui fait quoi le mieux",
+  "best.summary": "Employés et modèles d'IA côte à côte pour le même type de travail. Rien ne change tout seul.",
+  "best.employees": "employés",
+  "best.models": "modèles d'IA",
+  "best.first": "{name} a eu nettement moins de problèmes avec ce travail",
+  "best.noDifference": "Pas de différence nette",
+  "best.notEnough": "Pas encore assez de données : il faut {needed} tâches de ce type chacun",
+  "best.count": "{good} tâches sur {tasks} sans problème",
 };
