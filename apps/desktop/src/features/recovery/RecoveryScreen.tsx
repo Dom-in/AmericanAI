@@ -230,10 +230,12 @@ function UnfinishedRestoreSection() {
   const undo = async () => {
     setBusy(true);
     try {
-      await recoveryApi.undoUnfinishedRestore(unfinished.restore_id);
+      await recoveryApi.undoUnfinishedRestore(unfinished.confirmation_token);
       setDone(true);
     } catch (e) {
       toast("error", t("recovery.undoFailed"), message(e));
+      // The token is used up by every attempt: fetch a new one.
+      reload();
     } finally {
       setBusy(false);
       setConfirming(false);

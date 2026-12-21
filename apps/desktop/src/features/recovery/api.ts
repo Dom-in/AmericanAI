@@ -18,6 +18,8 @@ export interface UnfinishedRestore {
   staged_at: string;
   backup_created_at: string;
   replacing: string[];
+  /** Undoing needs it; it works once. */
+  confirmation_token: string;
 }
 
 export interface LogTail {
@@ -38,7 +40,7 @@ export const recoveryApi = {
   restoreStage: (confirmationToken: string, passphrase: string | null, allowWithoutSafetyBackup: boolean) =>
     call<StagedRestore>("recovery_restore_stage", { confirmationToken, passphrase, allowWithoutSafetyBackup }),
   unfinishedRestore: () => call<UnfinishedRestore | null>("recovery_unfinished_restore"),
-  undoUnfinishedRestore: (restoreId: string) => call<unknown>("recovery_undo_unfinished_restore", { restoreId }),
+  undoUnfinishedRestore: (confirmationToken: string) => call<unknown>("recovery_undo_unfinished_restore", { confirmationToken }),
 } as const;
 
 /** Only the app's own window may call these. */

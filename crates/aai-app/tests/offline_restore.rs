@@ -120,10 +120,18 @@ async fn an_undone_restore_is_recorded_and_a_clean_folder_has_none() {
     let core = open(dir.path(), &secrets).await.unwrap();
     let restore = OfflineRestore::open(dir.path(), secrets.clone()).unwrap();
     assert!(restore.unfinished_restore().unwrap().is_none());
-    assert!(
-        restore.undo_unfinished_restore("r9").is_err(),
-        "nothing to undo"
-    );
+    // A refused undo never notes anything for the audit trail.
+    let noted = std::cell::Cell::new(false);
+    for token in ["", "made-up"] {
+        let refused = restore.undo_unfinished_restore(token, |_| {
+            noted.set(true);
+            Ok(())
+        });
+        assert!(refused.is_err(), "nothing was shown, nothing to undo");
+    }
+    assert!(!noted.get());
+
+    // A note whose undo did not finish is not reported as an undo.
 
     core.audit_offline_undo("r9").await.unwrap();
     let authority = core.security.take_session_authority().unwrap();
@@ -140,7 +148,17 @@ async fn an_undone_restore_is_recorded_and_a_clean_folder_has_none() {
         .await
         .unwrap();
     assert_eq!(page.entries.len(), 1, "{:?}", page.entries);
-    assert_eq!(page.entries[0].details["undone_unexpected_restore"], "r9");
+    let entry = &page.entries[0];
+    assert_eq!(entry.details["undo_of_unexpected_restore"], "r9");
+    assert_eq!(entry.details["undo_finished"], false);
+    assert_eq!(entry.outcome, aai_security::AuditOutcome::Failed);
+    assert!(
+        entry
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("no record that it finished")
+    );
     assert!(core.verify_audit_trail().await.problems.is_empty());
     core.db.close().await;
 }

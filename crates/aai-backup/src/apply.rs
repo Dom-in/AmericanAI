@@ -341,6 +341,28 @@ pub fn undo_unexpected_swap(
     })
 }
 
+/// Whether an undo of `restore_id` finished: its marker was kept as
+/// `restore-undone-*.json` by [`undo_unexpected_swap`] and still verifies.
+pub fn undone_swap_recorded(db_path: &Path, key: &MarkerKey, restore_id: &str) -> bool {
+    let Some(Ok(entries)) = db_path.parent().map(fs::read_dir) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        name.starts_with("restore-undone-")
+            && name.ends_with(".json")
+            && fs::read(e.path())
+                .ok()
+                .and_then(|b| serde_json::from_slice::<SignedMarker>(&b).ok())
+                .and_then(|s| {
+                    s.open(key)
+                        .and_then(|p| serde_json::from_str::<PendingRestore>(p).ok())
+                })
+                .is_some_and(|m| m.restore_id == restore_id)
+    })
+}
+
 /// Keep `marker` (already verified, not expected) where it is never acted
 /// on, and remove its staged copies of the data. Data a restore replaced
 /// (its `previous` folders) is never removed here.
@@ -1314,7 +1336,15 @@ mod tests {
             assert_eq!(shown.restore_id, "r1");
             assert!(undo_unexpected_swap(&f.db, &key(), None, "another").is_err());
 
+            assert!(!undone_swap_recorded(&f.db, &key(), "r1"));
             let undone = undo_unexpected_swap(&f.db, &key(), None, "r1").unwrap();
+            assert!(undone_swap_recorded(&f.db, &key(), "r1"));
+            assert!(!undone_swap_recorded(&f.db, &key(), "another"));
+            let other = MarkerKey::derive(b"some other installation secret").unwrap();
+            assert!(
+                !undone_swap_recorded(&f.db, &other, "r1"),
+                "only a signed record counts"
+            );
             assert_old_state(&f);
             assert!(!exists(&pending_marker_path(&f.db)), "{step}");
             assert!(fs::read_to_string(&undone.kept_as).unwrap().contains("r1"));

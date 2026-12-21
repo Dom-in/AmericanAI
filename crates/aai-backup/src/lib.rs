@@ -90,7 +90,7 @@ pub use apply::{
     RESULT_FILE_NAME, SetAside, SwapItem, UndoneSwap, UnexpectedSwap, apply_staged_at_startup,
     cancel_staged_restore, holds_replaced_data, pending_marker_path, read_pending,
     read_restore_result, remove_previous_state, result_file_path, undo_unexpected_swap,
-    unexpected_swap,
+    undone_swap_recorded, unexpected_swap,
 };
 pub use archive_read::Limits;
 pub use backup::{
