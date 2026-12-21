@@ -10,7 +10,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_git::local::CloneOptions;
 use aai_git::provider::MergeStrategy;
 use aai_git::service::NewConnectedRepo;
-use aai_git::{ConnectedRepo, GitAccountId, PrMode, RepoPolicy, Templates};
+use aai_git::{ConnectedRepo, GitAccountId, PrMode, RepoPolicy, RepositoryId, Templates};
 use aai_security::{Action, Actor, Resource};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -31,6 +31,12 @@ pub struct ConnectRepositoryInput {
     /// Clone from here instead of the host's clone URL (local-only repositories).
     #[serde(default)]
     pub clone_url: Option<String>,
+    /// What to do with finished work: `true` opens the pull request by
+    /// itself (the owner's standing permission, see `finish`), `false`
+    /// prepares it. Without an answer nothing is recorded, and pull requests
+    /// are only prepared.
+    #[serde(default)]
+    pub open_pull_requests: Option<bool>,
     /// The company that works in it. May be left out while there is only
     /// one; with several the owner is asked later.
     #[serde(default)]
@@ -50,6 +56,9 @@ pub struct ConnectedRepository {
     pub template_defaults_applied: bool,
     /// Why the template defaults could not be applied, when one matched.
     pub template_defaults_error: Option<String>,
+    /// Why the answer about finished work could not be saved. The
+    /// repository is connected; pull requests are only prepared.
+    pub open_pull_requests_error: Option<String>,
 }
 
 fn check_target(path: &Path) -> CoreResult<()> {
@@ -123,7 +132,9 @@ impl AppCore {
                         })),
                 )
                 .await;
-                let done = self.finish_connect(actor, done).await?;
+                let done = self
+                    .finish_connect(actor, done, input.open_pull_requests)
+                    .await?;
                 // It is connected either way; the next tick tries again.
                 if let Err(e) = self.start_waiting_for_repository().await {
                     tracing::warn!(error = %e, "tasks waiting for a repository could not be started");
@@ -137,6 +148,55 @@ impl AppCore {
                 Err(e)
             }
         }
+    }
+
+    /// Download a connected repository that has no copy on this computer yet
+    /// into `folder`. Tasks that waited for it start again.
+    pub async fn repository_download(
+        &self,
+        actor: &Actor,
+        id: RepositoryId,
+        folder: PathBuf,
+    ) -> CoreResult<ConnectedRepository> {
+        self.require_repo_owner(actor).await?;
+        let repo = self.git.get_repository(id).await?;
+        if repo.local_path.is_some() {
+            return Err(CoreError::Conflict(format!(
+                "{} is already on this computer",
+                repo.full_name()
+            )));
+        }
+        if repo.account_id.is_none() {
+            return Err(CoreError::Invalid(format!(
+                "{} has no git account to download it with; connect it again",
+                repo.full_name()
+            )));
+        }
+        check_target(&folder)?;
+        let input = ConnectRepositoryInput {
+            account_id: repo.account_id,
+            owner: repo.owner.clone(),
+            name: repo.name.clone(),
+            local_path: folder,
+            clone_url: None,
+            // What the owner chose for it before stays as it is.
+            open_pull_requests: None,
+            company_id: repo.company_id,
+            project_id: repo.project_id,
+        };
+        let defaults = super::template::defaults_for_repository(&repo.owner, &repo.name);
+        let done = self.clone_connected(&repo, &input, defaults).await?;
+        self.record_change(
+            actor,
+            crate::change_audit::ChangeRecord::new("git.repository.download", "repository")
+                .id(id)
+                .details(serde_json::json!({ "repository": repo.full_name() })),
+        )
+        .await;
+        if let Err(e) = self.start_waiting_for_repository().await {
+            tracing::warn!(error = %e, "tasks waiting for a repository could not be started");
+        }
+        Ok(done)
     }
 
     async fn clone_connected(
@@ -215,6 +275,7 @@ impl AppCore {
             checked_out,
             template_defaults_applied: false,
             template_defaults_error: None,
+            open_pull_requests_error: None,
         })
     }
 
@@ -222,10 +283,21 @@ impl AppCore {
         &self,
         actor: &Actor,
         mut done: ConnectedRepository,
+        open_pull_requests: Option<bool>,
     ) -> CoreResult<ConnectedRepository> {
         match self.apply_repo_defaults(actor, &done.repository).await {
             Ok(applied) => done.template_defaults_applied = applied,
             Err(e) => done.template_defaults_error = Some(e.to_string()),
+        }
+        if let Some(opens_itself) = open_pull_requests {
+            let id = done.repository.id;
+            match self
+                .repo_set_finish_choice(actor, &id.to_string(), opens_itself)
+                .await
+            {
+                Ok(_) => done.repository = self.git.get_repository(id).await?,
+                Err(e) => done.open_pull_requests_error = Some(e.to_string()),
+            }
         }
         Ok(done)
     }

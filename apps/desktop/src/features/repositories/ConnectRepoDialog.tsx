@@ -4,6 +4,7 @@ import { Dialog } from "@/components/Dialog";
 import { Button, EmptyState, Field } from "@/components/ui";
 import { toast } from "@/lib/toast";
 import { Loaded, useAdapterLoad } from "./common";
+import { FinishChoiceField } from "./FinishChoice";
 import { parseRepoInput, suggestClonePath, validateClonePath } from "./logic";
 import { CompanyFields, nothingToChoose, type CompanyChoice } from "./RepoCompany";
 import type { CompanyRef, ConnectedRepo, GitAccount, RepositoriesApi } from "./types";
@@ -51,6 +52,7 @@ export function ConnectForm({ api, accounts, companies = [], onClose, onConnecte
   const [repoText, setRepoText] = useState("");
   const [path, setPath] = useState("");
   const [pathTouched, setPathTouched] = useState(false);
+  const [opensItself, setOpensItself] = useState(false);
   // The only company is chosen already; with several the owner says which.
   const [home, setHome] = useState<CompanyChoice>({ companyId: companies.length === 1 ? companies[0]!.id : "", projectId: "" });
   const [busy, setBusy] = useState(false);
@@ -91,7 +93,7 @@ export function ConnectForm({ api, accounts, companies = [], onClose, onConnecte
     if (!ready || !parsed) return;
     setBusy(true);
     try {
-      const repo = await api.connectRepository({ account_id: accountId, owner: parsed.owner, name: parsed.name, local_path: shownPath.trim(), ...(home.companyId ? { company_id: home.companyId } : {}), ...(home.projectId ? { project_id: home.projectId } : {}) });
+      const repo = await api.connectRepository({ account_id: accountId, owner: parsed.owner, name: parsed.name, local_path: shownPath.trim(), open_pull_requests: opensItself, ...(home.companyId ? { company_id: home.companyId } : {}), ...(home.projectId ? { project_id: home.projectId } : {}) });
       toast("success", t("repositories.connect.connected", { name: `${repo.owner}/${repo.name}` }), t("repositories.connect.connectedHint"));
       onConnected(repo);
     } catch (e) {
@@ -150,6 +152,7 @@ export function ConnectForm({ api, accounts, companies = [], onClose, onConnecte
           </select>
         )}
       </Field>
+      <FinishChoiceField value={opensItself} onChange={setOpensItself} disabled={busy} />
       <div className="rp-actions">
         <Button variant="ghost" onClick={onClose}>
           {t("common.cancel")}

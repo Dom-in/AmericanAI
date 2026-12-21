@@ -45,6 +45,10 @@ describe("RunStatusView", () => {
     for (const b of KEEP_GOING_BLOCKS) expect(hasMessage(`runStatus.block.${b}`), b).toBe(true);
   });
 
+  it("sends the owner to the task, where the place to work is chosen", () => {
+    for (const reason of ["choose_repository", "download_repository", "agent_files", "git_missing"] as const) expect(html({ reason, keep_going: null }), reason).toContain('href="/tasks/task-1"');
+  });
+
   it("offers Keep going when the run can continue", () => {
     const out = html({});
     expect(out).toContain("the app closed or was interrupted");

@@ -482,3 +482,35 @@ async fn there_is_no_merge_tool() {
             .await;
     assert_ne!(r.status, ToolStatus::Success);
 }
+
+/// Git follows a Windows junction and would commit the files behind it.
+#[cfg(windows)]
+#[tokio::test]
+async fn commit_all_leaves_out_files_behind_a_junction_and_says_so() {
+    let g = git_fx().await;
+    g.start().await;
+    let wt = g.alice_worktree().await;
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("private.txt"), "private").unwrap();
+    std::fs::write(wt.join("importer.rs"), "pub fn import() {}\n").unwrap();
+    let link = wt.join("linked");
+    let out = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link.to_string_lossy().trim_start_matches(r"\\?\"))
+        .arg(outside.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+
+    let args = json!({"message": "Add importer", "all": true});
+    let r = g.fx.call(&g.fx.alice(ALL_GIT), "git.commit", args).await;
+    ok(&r);
+    assert!(
+        r.content.contains("outside your worktree: linked."),
+        "{}",
+        r.content
+    );
+    let tree = g.cli.open(&wt).await.unwrap().ls_tree("HEAD").await;
+    let names: Vec<_> = tree.unwrap().into_iter().map(|e| e.path).collect();
+    assert_eq!(names, ["README.md", "importer.rs"]);
+}

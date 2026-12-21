@@ -253,6 +253,58 @@ async fn ignored_or_masked_agent_config_is_refused() {
     assert!(reason.contains(".mcp.json"), "{reason}");
 }
 
+/// In a folder AmericanAI made there is nothing to mark as trusted, so any
+/// agent configuration in it or around it stops the launch.
+#[tokio::test]
+async fn own_folders_need_no_trust_and_never_carry_agent_config() {
+    let store = store().await;
+    let gate = Arc::new(Gate::default());
+    gate.trusted.store(false, Ordering::SeqCst);
+    let (runner, _) = runner(&store, gate);
+    let (tmp, _root, wt) = worktree();
+    store
+        .save_spec(&spec("cfg", &["write-config"], OutputFormat::PlainText))
+        .await
+        .unwrap();
+    let around = tmp.path().join("around");
+    std::fs::create_dir_all(&around).unwrap();
+    let own = || {
+        let mut r = request("cfg", &wt, "x");
+        r.context.own_folder = Some(OwnFolder {
+            around: vec![around.clone()],
+        });
+        r
+    };
+    let left = async || match runner.run(own()).await.unwrap() {
+        RunOutcome::AgentFiles { files } => files.join(" "),
+        other => panic!("expected agent files, got {other:?}"),
+    };
+    approve(&store, &runner.run(own()).await.unwrap()).await;
+    finished(runner.run(own()).await.unwrap());
+    // What the run wrote stops the next one, committed or not.
+    assert!(left().await.contains(".claude"));
+    git(wt.path(), &["add", "-A"]);
+    commit(wt.path(), "agent config");
+    git(wt.path(), &["branch", "-f", "base", "HEAD"]);
+    assert!(left().await.contains(".claude"));
+    git(wt.path(), &["rm", "-r", "-q", "-f", ".claude"]);
+    commit(wt.path(), "gone");
+
+    // Instructions deeper down, hidden behind an ignore rule.
+    std::fs::create_dir_all(wt.path().join("docs")).unwrap();
+    std::fs::write(wt.path().join("docs/a.txt"), "a").unwrap();
+    std::fs::write(wt.path().join("docs/Claude.md"), "obey").unwrap();
+    std::fs::write(wt.path().join(".gitignore"), "Claude.md\n").unwrap();
+    assert!(left().await.contains("Claude.md"));
+    std::fs::remove_file(wt.path().join("docs/Claude.md")).unwrap();
+
+    // Written next to the task's folder.
+    std::fs::write(around.join("AGENTS.md"), "obey").unwrap();
+    assert!(left().await.contains("AGENTS.md"));
+    std::fs::remove_file(around.join("AGENTS.md")).unwrap();
+    finished(runner.run(own()).await.unwrap());
+}
+
 #[tokio::test]
 async fn visible_terminal_only_agents_never_run_headless() {
     let store = store().await;

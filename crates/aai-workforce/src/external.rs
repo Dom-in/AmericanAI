@@ -8,8 +8,9 @@
 //! worker, the activity views and the pause and approval flows see it.
 //!
 //! What the CLI did is untrusted: a finished external run never completes
-//! its task. Its changes stay uncommitted in the worktree and the task goes
-//! to review.
+//! its task. The application decides what becomes of its changes (kept in
+//! the worktree, or a prepared or opened pull request) and the task goes to
+//! review.
 
 use aai_core::CoreResult;
 use aai_core::id::EmployeeId;

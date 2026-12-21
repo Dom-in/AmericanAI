@@ -2,12 +2,14 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::repos::{
-    ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage, RepositoryAssignment,
+    ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage, PullRequestView,
+    RepoFinishChoice, RepositoryAssignment,
 };
-use aai_core::id::{CompanyId, ProjectId};
+use aai_core::id::{CompanyId, ProjectId, TaskId};
 use aai_git::service::AccountAccess;
-use aai_git::{GitAccount, GitAccountId, RepositoryId};
+use aai_git::{GitAccount, GitAccountId, ProposalId, RepositoryId};
 use aai_security::Action;
 use tauri::State;
 
@@ -91,6 +93,83 @@ pub async fn git_connect_repository(
 ) -> ApiResult<ConnectedRepository> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.connect_repository(&actor, input).await?)
+}
+
+/// Download a connected repository that has no copy on this computer.
+#[tauri::command]
+pub async fn git_repository_download(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+    folder: std::path::PathBuf,
+) -> ApiResult<ConnectedRepository> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repository_download(&actor, repository_id, folder)
+        .await?)
+}
+
+/// What happens with finished work, per repository the person may see.
+#[tauri::command]
+pub async fn repo_finish_choices(state: State<'_, AppState>) -> ApiResult<Vec<RepoFinishChoice>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.repo_finish_choices(&actor).await?)
+}
+
+/// Whether AmericanAI opens a repository's pull requests by itself: the
+/// owner's standing permission, given and taken back here. Audited.
+#[tauri::command]
+pub async fn repo_finish_choice_set(
+    state: State<'_, AppState>,
+    repository_id: String,
+    opens_itself: bool,
+) -> ApiResult<RepoFinishChoice> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repo_set_finish_choice(&actor, &repository_id, opens_itself)
+        .await?)
+}
+
+/// Pull requests prepared for a task.
+#[tauri::command]
+pub async fn task_pull_requests(
+    state: State<'_, AppState>,
+    task_id: TaskId,
+) -> ApiResult<Vec<PullRequestView>> {
+    Ok(state
+        .reading(Readable::Task(task_id))
+        .await?
+        .task_pull_requests(task_id)
+        .await?)
+}
+
+/// Pull requests prepared in a repository, newest first.
+#[tauri::command]
+pub async fn repo_pull_requests(
+    state: State<'_, AppState>,
+    repository_id: String,
+) -> ApiResult<Vec<PullRequestView>> {
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .repo_pull_requests(&repository_id)
+        .await?)
+}
+
+/// "Open pull request": pushes the task's branch and opens (or updates) it.
+/// `commit` is the one on the screen; newer work is refused.
+#[tauri::command]
+pub async fn pull_request_open(
+    state: State<'_, AppState>,
+    proposal_id: ProposalId,
+    commit: String,
+) -> ApiResult<PullRequestView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .pull_request_open(&actor, proposal_id, &commit)
+        .await?)
 }
 
 /// Give a repository to a company and, optionally, one of its projects.

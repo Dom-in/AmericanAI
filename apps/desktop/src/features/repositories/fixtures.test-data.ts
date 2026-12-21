@@ -217,6 +217,11 @@ export const pendingApi: RepositoriesApi = {
   resetCheckPlan: never,
   saveBuildSettings: never,
   listAccounts: never,
+  finishChoices: never,
+  setFinishChoice: never,
+  pullRequests: never,
+  taskPullRequests: never,
+  openPullRequest: never,
   connectRepository: never,
   listEmployees: never,
 };

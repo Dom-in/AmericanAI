@@ -6,7 +6,9 @@
 use crate::acp::{self, PermissionBroker};
 use crate::auth::AuthMode;
 use crate::connect::detect;
-use crate::diff::{change_set, changed_since, hidden_repo_config, is_repo_config_path};
+use crate::diff::{
+    agent_files, change_set, changed_since, hidden_repo_config, is_repo_config_path,
+};
 use crate::env::{build_env, process_env};
 use crate::error::{ExtAgentError, ExtResult};
 use crate::launch::{LaunchPlan, StdinSource, launch_watched};
@@ -58,6 +60,12 @@ pub enum RunOutcome {
     },
     Denied {
         reason: String,
+    },
+    /// A folder AmericanAI made holds files the CLI would load as its own
+    /// configuration or instructions, written by an earlier run or by hand.
+    /// Nothing was started; a person looks at them first.
+    AgentFiles {
+        files: Vec<String>,
     },
     /// The login or key is at its concurrent-run cap. Not queued here.
     Busy {
@@ -188,6 +196,13 @@ impl ExternalAgentRunner {
             });
         };
         if spec.runs_repo_config()
+            && let Some(own) = &req.context.own_folder
+        {
+            let files = agent_files(&req.worktree, own).await?;
+            if !files.is_empty() {
+                return Ok(RunOutcome::AgentFiles { files });
+            }
+        } else if spec.runs_repo_config()
             && let Some(reason) = self.repo_config_changed(spec, &req).await?
         {
             return Ok(RunOutcome::Denied { reason });

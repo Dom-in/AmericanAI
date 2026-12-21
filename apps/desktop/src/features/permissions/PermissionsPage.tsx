@@ -12,6 +12,7 @@ import { t, tr } from "@/lib/i18n";
 import { ForbidStandingDialog } from "./ForbidStandingDialog";
 import { GrantsPanel } from "./GrantsPanel";
 import { GuardPanel } from "./GuardPanel";
+import { PullRequestPermissions } from "./PullRequestPermissions";
 import "./permissions.css";
 
 /** What AI employees may do without asking each time, and what nobody can ever allow. */
@@ -22,6 +23,7 @@ export function PermissionsPage() {
         {(companyId) => (
           <>
             <GrantsPanel companyId={companyId} />
+            <PullRequestPermissions />
             <StandingPolicy companyId={companyId} />
           </>
         )}

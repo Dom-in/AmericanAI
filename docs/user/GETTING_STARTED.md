@@ -62,7 +62,7 @@ tasks without them. If you want them to work on code, add GitHub later in
 | "The boss sets up models and fallbacks" | Coming soon |
 | Hire an employee by hand | Available now |
 | Hire from a job profile (Researcher, Reverse Engineer and others) | Coming soon |
-| Connect a GitHub repository, work branch, "Keep up to date" | Coming soon |
+| Connect a GitHub repository, work branch, "Keep up to date", pull requests | Available now |
 | Missing-tool popup | Coming soon |
 | Approvals (Allow once / Deny) | Available now |
 | Emergency stop | Available now |

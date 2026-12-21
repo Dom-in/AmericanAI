@@ -130,10 +130,9 @@ impl Dispatcher {
                 };
                 self.tasks.record_result(task_id, result).await?;
                 // An external agent's report is untrusted and its changes are
-                // uncommitted: a person or a reviewer checks them.
-                let t = Transition::to(TaskStatus::Reviewing).with_reason(format!(
-                    "{agent} finished; its changes are in the worktree, uncommitted, and await review"
-                ));
+                // unmerged: a person or a reviewer checks them.
+                let t = Transition::to(TaskStatus::Reviewing)
+                    .with_reason(format!("{agent} finished; its changes await review"));
                 Ok(self.tasks.transition(task_id, t).await?.task)
             }
             AgentStatus::Failed => {
