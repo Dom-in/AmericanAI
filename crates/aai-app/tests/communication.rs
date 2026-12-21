@@ -439,8 +439,11 @@ async fn a_channel_message_starts_no_work_and_the_next_run_is_told_of_it() {
     assert!(w.tasks().await.is_empty());
 
     w.busy_task(ada).await;
-    assert!(w.model_saw("announcements and channels: 2."));
-    assert!(!w.model_saw("walnut"), "only how many, not what they say");
+    let asked = w.mock.requests();
+    let told = asked.last().unwrap().system.clone().unwrap_or_default();
+    assert!(told.contains("announcements and channels: 2."), "{told}");
+    let told_what = told.contains("walnut") || w.model_saw("walnut");
+    assert!(!told_what, "only how many, not what they say");
     w.open();
     w.settle().await;
 
