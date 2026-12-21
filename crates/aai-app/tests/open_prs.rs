@@ -1103,7 +1103,7 @@ async fn engine_task(w: &World, base: Option<&str>, summary: &str, about: &str) 
     let steps = json!([
         {"tool": "git_branch", "arguments": {"action": "start", "name": "bob/notes"}},
         {"tool": "fs_write", "arguments": {"path": "worktrees/clone/bob-notes/NOTES.md", "content": "# Notes\n"}},
-        {"tool": "git_commit", "arguments": {"message": "Add notes"}},
+        {"tool": "git_commit", "arguments": {"message": "Add notes", "all": true}},
         {"tool": "git_push", "arguments": {}},
         {"tool": "git_open_pull_request", "arguments": open},
         {"text": "The notes are in."},
