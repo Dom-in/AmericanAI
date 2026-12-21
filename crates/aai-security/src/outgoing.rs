@@ -183,13 +183,13 @@ fn counts(f: &Finding, text: &str) -> bool {
 fn value_of_typed(text: &str, f: &Finding) -> Option<Option<(usize, usize)>> {
     let before = text[..f.start].trim_end();
     // The second colon can be counted as the start of the value.
-    let path = text[..f.start].ends_with(':') && text[f.start..].starts_with(':');
-    if path || before.ends_with("::") {
-        return Some(None);
-    }
-    let rest = text[f.end..].trim_start().strip_prefix('=')?;
-    if !before.ends_with(':') || rest.starts_with(['=', '>']) {
-        return None;
+    let joined = text[..f.start].ends_with(':') && text[f.start..].starts_with(':');
+    let path = joined || before.ends_with("::");
+    let Some(rest) = text[f.end..].trim_start().strip_prefix('=') else {
+        return path.then_some(None);
+    };
+    if rest.starts_with(['=', '>']) || !(path || before.ends_with(':')) {
+        return path.then_some(None);
     }
     let rest = rest.trim_start();
     let start = text.len() - rest.len() + 1;
