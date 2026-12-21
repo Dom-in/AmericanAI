@@ -75,7 +75,7 @@ Good to know:
   the app starts. If the clock was set back while the app was closed and still
   shows a later time than the app last saw, this cannot be noticed.
 - Some tasks are stricter than the list: automations refuse whatever would
-  ask, and a task can need an approved plan first.
+  ask, except that what can wipe work waits for you, and a task can need an approved plan first.
 - An employee who works through an outside program such as Claude Code is
   different. AmericanAI decides whether the program may start and can stop it,
   but cannot control or list each step the program takes. Its working folder

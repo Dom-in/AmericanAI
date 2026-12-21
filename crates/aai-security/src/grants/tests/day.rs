@@ -12,6 +12,7 @@ use crate::grants::{
     ActionKind, ArgScope, CLOCK_SET_BACK, CallScope, Grant, GrantKind, GrantPolicy, Outcome,
 };
 use crate::roles::Role;
+use crate::tests::{OWNER_PW, pw};
 use aai_core::RiskLevel;
 use aai_core::id::{DeviceId, EmployeeId, RunId};
 use chrono::Duration;
@@ -142,7 +143,13 @@ async fn setting_the_clock_back_ends_it_at_once() {
     assert!(g.p.get(standing.id).await.unwrap().revoked_at.is_none());
     // And a new one can be given under the corrected clock.
     g.e.clock.set_wall(start + Duration::hours(10));
-    let again = day(&g).await;
+    // (The owner signs in again: after ten hours the session had ended.)
+    let user = g.owner.human().unwrap().user_id();
+    let (session, _) = g.e.authority.login(user, &pw(OWNER_PW)).await.unwrap();
+    let again =
+        g.p.allow_for_day(&session.actor(), &g.call(), ArgScope::Exact, "today")
+            .await
+            .unwrap();
     assert_eq!(
         g.eval(g.call()).await,
         Outcome::Allowed { grant_id: again.id }

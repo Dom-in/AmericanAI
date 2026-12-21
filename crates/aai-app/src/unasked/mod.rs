@@ -258,6 +258,15 @@ impl AppCore {
             let (answer, reason) = self
                 .line_answer(&ctx, &line, &effective, allowed, asks_by)
                 .await?;
+            // What nobody can be given is no fact about this employee.
+            let reason = match reason {
+                Reason::NotGiven | Reason::NoAbilities | Reason::CompanyOff
+                    if line.for_everyone =>
+                {
+                    Reason::Nobody
+                }
+                other => other,
+            };
             let shown = LineAnswer {
                 app: line.tool.as_ref().and_then(|(_, permission)| {
                     apps.iter()

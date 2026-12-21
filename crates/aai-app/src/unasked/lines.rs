@@ -167,7 +167,7 @@ fn known() -> Vec<Known> {
         (
             "wiping_command",
             Programs,
-            false,
+            true,
             vec![(
                 "shell.run",
                 json!({"program": "git", "args": ["reset", "--hard"]}),
@@ -276,7 +276,15 @@ fn known() -> Vec<Known> {
             "ask_owner",
             Messages,
             false,
-            vec![("owner.ask", any.clone())],
+            vec![(
+                "owner.ask",
+                json!({
+                    "question": "Which colour?",
+                    "choices": [{"label": "Blue"}, {"label": "Green"}],
+                    "recommended": 1,
+                    "reason": "It is easier to read.",
+                }),
+            )],
         ),
         (
             "git_look",
@@ -342,7 +350,14 @@ fn known() -> Vec<Known> {
             "hire_models",
             OwnWork,
             false,
-            vec![(crate::staffing::SET_UP_TOOL, any.clone())],
+            vec![(
+                crate::staffing::SET_UP_TOOL,
+                json!({
+                    "hire_id": "00000000-0000-7000-8000-000000000000",
+                    "chain": {},
+                    "reason": "Good at this job",
+                }),
+            )],
         ),
         (
             "own_notes",

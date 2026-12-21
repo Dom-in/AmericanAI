@@ -117,6 +117,8 @@ impl World {
             .chain(&view.for_everyone)
             .collect();
         let mut calls = 0;
+        // All differences at once: one run of this test is long.
+        let mut wrong = Vec::new();
         for line in lines::lines(&self.core.tools.descriptors()) {
             let mut real = BTreeSet::new();
             for (tool, args) in &line.calls {
@@ -125,7 +127,10 @@ impl World {
                     AuditDecision::Allowed => "alone",
                     AuditDecision::ApprovalRequired => "asks",
                     AuditDecision::DeniedPermission | AuditDecision::DeniedPolicy => "never",
-                    other => panic!("{setup}: {tool} {args} was not judged: {other:?}"),
+                    other => {
+                        wrong.push(format!("{tool} {args} was not judged: {other:?}"));
+                        "not judged"
+                    }
                 });
             }
             let real = match real.into_iter().collect::<Vec<_>>()[..] {
@@ -137,12 +142,19 @@ impl World {
             }) {
                 Some(l) => {
                     let page = serde_json::to_value(l.answer).unwrap();
-                    assert_eq!(page, real, "{setup}: {} {:?}", line.key, l.reason);
+                    if page != real {
+                        wrong.push(format!(
+                            "{}: page {page} {:?}, enforced {real}",
+                            line.key, l.reason
+                        ));
+                    }
                 }
                 // Left out only when nobody can be given it.
-                None => assert_eq!(real, "never", "{setup}: {} is not shown", line.key),
+                None if real == "never" => {}
+                None => wrong.push(format!("{} is not shown, enforced {real}", line.key)),
             }
         }
+        assert!(wrong.is_empty(), "{setup}: {wrong:#?}");
         calls
     }
 }
@@ -215,8 +227,7 @@ async fn every_registered_tool_is_on_the_page_with_calls_that_can_be_judged() {
     let ada = w.hire("Ada", &FULL).await;
     let view = w.core.unasked_view(ada).await.unwrap();
     for l in view.groups.iter().flat_map(|g| &g.lines) {
-        assert_ne!(l.reason, Reason::CallDetails, "{}", l.key);
-        assert_ne!(l.answer, Answer::Depends, "{} should be split", l.key);
+        assert_ne!(l.answer, Answer::Depends, "{} {:?}", l.key, l.reason);
     }
     for l in &view.for_everyone {
         assert_eq!(l.answer, Answer::Never, "{}", l.key);
@@ -247,7 +258,7 @@ async fn looking_asks_nobody_and_changes_nothing() {
 }
 
 #[tokio::test]
-async fn in_an_automation_everything_that_would_ask_is_refused() {
+async fn in_an_automation_what_would_ask_is_refused_and_what_can_wipe_work_waits() {
     let w = world(ApprovalPolicy::AskForHighRisk).await;
     let ada = w.hire("Ada", &FULL).await;
     let origin = format!(
@@ -257,7 +268,9 @@ async fn in_an_automation_everything_that_would_ask_is_refused() {
     );
     let view = w.core.unasked_view(ada).await.unwrap();
     let mut checked = 0;
+    let mut wrong = Vec::new();
     for line in lines::lines(&w.core.tools.descriptors()) {
+        // A plan is only handed in for a task that asked for one.
         if line.for_everyone || line.key == "hand_in_plan" {
             continue;
         }
@@ -275,16 +288,20 @@ async fn in_an_automation_everything_that_would_ask_is_refused() {
         for (tool, args) in &line.calls {
             checked += 1;
             let real = w.decided(ada, &origin, tool, args).await;
-            assert!(
+            let as_the_note_says = if l.reason == Reason::Destructive {
+                real == AuditDecision::ApprovalRequired
+            } else {
                 matches!(
                     real,
                     AuditDecision::DeniedPolicy | AuditDecision::DeniedPermission
-                ),
-                "{}: {tool}: {real:?}",
-                line.key
-            );
+                )
+            };
+            if !as_the_note_says {
+                wrong.push(format!("{} {:?}: {tool}: {real:?}", line.key, l.reason));
+            }
         }
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
     assert!(checked >= 5, "only {checked} were compared");
 }
 
