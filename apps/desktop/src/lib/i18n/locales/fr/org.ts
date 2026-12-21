@@ -61,6 +61,7 @@ export default {
   create: "Créer",
   departmentCreateFailed: "Impossible de créer le service",
   allEmployees: "Tous les employés",
+  roleAtCompany: "{title} · {role} chez {company}",
   employeeLoadFailed: "Impossible de charger cet employé",
   stopFailed: "Impossible d'arrêter l'exécution",
   reinstated: "{name} réintégré",

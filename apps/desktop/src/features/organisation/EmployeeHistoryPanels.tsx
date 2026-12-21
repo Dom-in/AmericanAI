@@ -3,9 +3,12 @@ import type { EmployeeProfileView } from "@/lib/api";
 import { formatRelative, humanize } from "@/lib/format";
 import { handoverReasonText } from "@/lib/work";
 import { t as tt } from "@/lib/i18n";
+import { modelName } from "@/lib/modelName";
+import { useModels } from "@/lib/queries";
 
 /** Model handovers and recent tool calls; each panel only shows when it has entries. */
 export function EmployeeHistoryPanels({ view }: { view: EmployeeProfileView }) {
+  const models = useModels();
   return (
     <>
       {view.handovers.length > 0 && (
@@ -18,7 +21,7 @@ export function EmployeeHistoryPanels({ view }: { view: EmployeeProfileView }) {
                   {h.from_model ? (
                     <>
                       {" "}
-                      {tt("org.from")} <span className="mono">{h.from_model.model_id}</span>
+                      {tt("org.from")} {modelName(models.data, h.from_model.model_id, h.from_model.account_id)}
                     </>
                   ) : null}
                 </span>

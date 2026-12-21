@@ -61,6 +61,7 @@ export default {
   create: "Створити",
   departmentCreateFailed: "Не вдалося створити відділ",
   allEmployees: "Усі працівники",
+  roleAtCompany: "{title} · {role} у {company}",
   employeeLoadFailed: "Не вдалося завантажити працівника",
   stopFailed: "Не вдалося зупинити запуск",
   reinstated: "{name} поновлено",

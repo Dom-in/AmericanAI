@@ -61,6 +61,7 @@ export default {
   create: "Crear",
   departmentCreateFailed: "No se pudo crear el departamento",
   allEmployees: "Todos los empleados",
+  roleAtCompany: "{title} · {role} en {company}",
   employeeLoadFailed: "No se pudo cargar este empleado",
   stopFailed: "No se pudo detener la ejecución",
   reinstated: "{name} reincorporado",
