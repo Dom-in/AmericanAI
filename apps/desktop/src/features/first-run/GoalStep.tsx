@@ -13,7 +13,7 @@ export function GoalStep({ goal, onGoal, onNext, onBack }: { goal: string; onGoa
   };
   return (
     <form className="start-form" onSubmit={submit} noValidate>
-      <Field label={t("firstRun.goal.label")} hint={t("firstRun.goal.hint")} error={asked && !goal.trim() ? t("firstRun.goal.missing") : null}>
+      <Field label={t("firstRun.goal.label")} labelHidden hint={t("firstRun.goal.hint")} error={asked && !goal.trim() ? t("firstRun.goal.missing") : null}>
         {(p) => <textarea className="textarea start-goal" rows={3} maxLength={2000} autoFocus placeholder={t("firstRun.goal.placeholder")} value={goal} onChange={(e) => onGoal(e.target.value)} {...p} />}
       </Field>
       <ul className="start-examples" aria-label={t("firstRun.goal.examples")}>
