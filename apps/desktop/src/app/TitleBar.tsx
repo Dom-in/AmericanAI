@@ -35,7 +35,7 @@ export function TitleBar({ onOpenPalette, stopState, stopPending, onEngageStop, 
         </button>
       </div>
       <div className="titlebar-end" data-tauri-drag-region>
-        <WorkBar stopPending={stopPending} onStop={onEngageStop} />
+        <WorkBar />
         <NotificationBell />
         <StopControl state={stopState} pending={stopPending} onEngage={onEngageStop} onRequestResume={onRequestResume} />
         <WindowControls />

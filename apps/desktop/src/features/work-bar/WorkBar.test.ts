@@ -32,15 +32,16 @@ describe("runningCount", () => {
   });
 });
 
-const render = (running: number, next: string | null) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(WorkBarView, { running, next, stopPending: false, onStop: () => {} })));
+const render = (running: number, next: string | null) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(WorkBarView, { running, next })));
 
 describe("WorkBar", () => {
-  it("shows how many are working, the next scheduled run and Stop", () => {
+  it("shows how many are working and the next scheduled run, with no Stop of its own", () => {
     const html = render(2, "2026-12-21T14:00:00Z");
     expect(html).toContain("2 working");
     expect(html).toContain("next scheduled run at");
     expect(html).toContain('dateTime="2026-12-21T14:00:00Z"');
-    expect(html).toContain(">Stop<");
+    expect(html).not.toContain("Stop");
+    expect(html).not.toContain("<button");
   });
   it("leaves out the next run when nothing is scheduled", () => {
     const html = render(1, null);

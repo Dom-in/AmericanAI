@@ -1,10 +1,8 @@
 /**
- * Background work, from any screen: "2 working · next scheduled run at 14:00 · Stop".
- * Shown only while something runs. Stop is the app's emergency stop, the same
- * handler as the title bar's Stop button and Ctrl+Shift+E.
+ * Background work, from any screen: "2 working · next scheduled run at 14:00", next to the
+ * title bar's Stop button. Shown only while something runs.
  */
 import { useQuery } from "@tanstack/react-query";
-import { OctagonX } from "lucide-react";
 import { Link } from "react-router";
 import { hasBackend, type IsoDateTime } from "@/lib/api";
 import { automationsApi } from "@/lib/api-automations";
@@ -16,12 +14,7 @@ import { useActiveTurnCount } from "@/lib/turns";
 import { LOOK_AHEAD_MS, nextScheduled, runningCount } from "./logic";
 import "./work-bar.css";
 
-interface Props {
-  stopPending: boolean;
-  onStop: () => void;
-}
-
-export function WorkBar({ stopPending, onStop }: Props) {
+export function WorkBar() {
   useT();
   const work = useWorkCounts();
   const generating = useActiveTurnCount();
@@ -38,17 +31,17 @@ export function WorkBar({ stopPending, onStop }: Props) {
     enabled: shown && hasBackend(),
     refetchInterval: 60_000,
   });
-  return <WorkBarView running={running} next={next.data ?? null} stopPending={stopPending} onStop={onStop} />;
+  return <WorkBarView running={running} next={next.data ?? null} />;
 }
 
-interface ViewProps extends Props {
+interface ViewProps {
   /** Runs in flight; 0 hides the bar. */
   running: number;
   next: IsoDateTime | null;
 }
 
 /** The bar itself, from plain values. */
-export function WorkBarView({ running, next, stopPending, onStop }: ViewProps) {
+export function WorkBarView({ running, next }: ViewProps) {
   if (running <= 0) return null;
   return (
     <div className="work-bar" role="group" aria-label={t("workBar.region")}>
@@ -68,13 +61,6 @@ export function WorkBarView({ running, next, stopPending, onStop }: ViewProps) {
           </Link>
         </>
       )}
-      <span className="work-bar-sep" aria-hidden>
-        ·
-      </span>
-      <button type="button" className="work-bar-stop" onClick={onStop} disabled={stopPending} title={`${t("app.stopTitle")} (Ctrl+Shift+E)`} aria-label={t("app.stopAria")}>
-        <OctagonX size={13} aria-hidden />
-        {t("app.stop")}
-      </button>
     </div>
   );
 }
