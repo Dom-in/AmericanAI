@@ -12,7 +12,7 @@ use aai_projectkit::actions::{
     ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, folder_changes, tree_state,
 };
 use aai_security::{Actor, redact};
-use aai_tools::process::{OutputTap, run_process_tapped};
+use aai_tools::process::{OutputTap, employee_home, run_process_tapped};
 use aai_tools::{CancellationToken, ToolError};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -374,7 +374,13 @@ async fn execute(
     tap: &OutputTap,
 ) -> RunEnd {
     let result = match guarded.tool.prepare(&guarded.ctx, &guarded.args) {
-        Ok(p) => run_process_tapped(p.spec, cancel, Some(tap)).await,
+        Ok(p) => {
+            let ran = run_process_tapped(p.spec, cancel, Some(tap)).await;
+            // The run had a home folder of its own (made up for this run, see
+            // `repo_action_guard`); nothing in it is kept for the next run.
+            remove_home(&guarded.ctx.employee_id.to_string());
+            ran
+        }
         Err(e) => Err(e),
     };
     let (status, exit_code, error) = match result {
@@ -406,6 +412,21 @@ async fn execute(
         output_cut,
         error,
         tree_digest,
+    }
+}
+
+/// Remove the home folder made for one run. A program the run left behind
+/// may still hold a file in it; that is logged, and the folder stays.
+fn remove_home(employee: &str) {
+    match employee_home(employee) {
+        Ok(home) => {
+            if let Err(e) = std::fs::remove_dir_all(&home) {
+                tracing::warn!(error = %e, home = %home.display(), "an action's home folder could not be removed");
+            }
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "an action's home folder could not be found to remove")
+        }
     }
 }
 

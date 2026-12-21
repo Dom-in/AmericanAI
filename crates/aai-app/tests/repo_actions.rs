@@ -332,6 +332,34 @@ async fn an_approved_action_runs_and_its_real_output_is_kept() {
 }
 
 #[tokio::test]
+async fn each_run_has_its_own_home_folder_and_it_is_removed() {
+    let w = world().await;
+    let print = if cfg!(windows) {
+        "echo \"home=$env:USERPROFILE\""
+    } else {
+        "echo \"home=$HOME\""
+    };
+    let a = w.approve(draft(RepoActionKind::Other, "Home", print)).await;
+    let mut seen = Vec::new();
+    for _ in 0..2 {
+        let end = w.ended(w.run(&a, None).await.unwrap().id).await;
+        assert_eq!(end.status, RepoActionRunStatus::Passed, "{end:?}");
+        let home = end
+            .output
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("home="))
+            .unwrap_or_else(|| panic!("{}", end.output))
+            .trim()
+            .to_string();
+        // Not the owner's home: one made for the run, and gone after it.
+        assert!(home.contains("employee-home"), "{home}");
+        assert!(!Path::new(&home).exists(), "{home} was left behind");
+        seen.push(home);
+    }
+    assert_ne!(seen[0], seen[1]);
+}
+
+#[tokio::test]
 async fn only_a_person_approves_and_only_the_text_they_saw() {
     let w = world().await;
     let d = draft(RepoActionKind::Other, "Note", "git log -1 scripts/note.txt");

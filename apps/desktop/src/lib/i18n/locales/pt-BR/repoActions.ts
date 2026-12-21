@@ -59,7 +59,7 @@ export default {
   filesNote: "Se um destes arquivos mudar, você será consultado de novo antes de ela rodar.",
   refused: "Isto não pode ser uma ação: {reason}",
   unusual: "Este não é um comando comum de desenvolvimento. Aprove somente se souber o que ele faz.",
-  power: "Ele roda com as suas permissões, com acesso aos seus arquivos e à internet. Os programas que ele inicia podem fazer mais do que você vê aqui, por exemplo os testes do próprio projeto. Os funcionários não podem executar nem alterar ações.",
+  power: "Ele roda com as suas permissões, com acesso aos seus arquivos e à internet, mas com uma pasta pessoal própria e nova a cada execução em vez da sua, então suas chaves SSH, configurações do git e logins de ferramentas não estão onde ele procura. Os programas que ele inicia podem fazer mais do que você vê aqui, por exemplo os testes do próprio projeto. Os funcionários não podem executar nem alterar ações.",
   taskFiles: "Na pasta de uma tarefa, ela executa tudo o que o funcionário deixou lá: o código e os testes dele, arquivos como os scripts do package.json, build.rs ou conftest.py, e os pacotes instalados. Antes de rodar lá, você vê cada arquivo que difere de como estava no início da tarefa.",
   confirmTitle: "Rodar “{name}” com estas mudanças?",
   confirmBody: "Na pasta de “{task}”, estes itens diferem de como estavam no início da tarefa. Rodar lá os executa com as suas permissões, e o funcionário os escreveu ou alterou. Se o conteúdo de um arquivo mudar depois que você olhar, não roda. Pastas como node_modules e arquivos acima de 64 MB são comparados só por nome, tamanho e horário, então uma mudança cuidadosa ali pode passar despercebida.",

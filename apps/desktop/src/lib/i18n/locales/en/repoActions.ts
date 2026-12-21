@@ -59,7 +59,7 @@ export default {
   filesNote: "If one of these files changes, you are asked again before it runs.",
   refused: "This cannot be an action: {reason}",
   unusual: "This is not a common developer command. Approve it only if you know what it does.",
-  power: "It runs as you, with access to your files and the internet. Programs it starts can do more than you see here, for example the project's own tests. Employees cannot run or change actions.",
+  power: "It runs with your rights, with access to your files and the internet, but with a fresh home folder of its own for each run instead of yours, so your SSH keys, git settings and tool logins are not where it looks. Programs it starts can do more than you see here, for example the project's own tests. Employees cannot run or change actions.",
   taskFiles: "Run in a task's folder, it runs whatever the employee left there: their code and tests, files like package.json scripts, build.rs or conftest.py, and installed packages. Before it runs there, you see every file that differs from where the task started.",
   confirmTitle: "Run \"{name}\" with these changes?",
   confirmBody: "In the folder of \"{task}\", these differ from where the task started. Running there executes them as you, and the employee wrote or changed them. If a file's content changes after you look, it does not run. Folders like node_modules and files over 64 MB are compared only by name, size and time, so a careful change there can go unnoticed.",

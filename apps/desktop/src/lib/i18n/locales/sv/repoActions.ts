@@ -59,7 +59,7 @@ export default {
   filesNote: "Om någon av filerna ändras får du frågan igen innan den körs.",
   refused: "Detta kan inte vara en åtgärd: {reason}",
   unusual: "Detta är inget vanligt utvecklarkommando. Godkänn det bara om du vet vad det gör.",
-  power: "Det körs som du, med tillgång till dina filer och internet. Program som det startar kan göra mer än du ser här, till exempel projektets egna tester. Anställda kan inte köra eller ändra åtgärder.",
+  power: "Det körs med dina rättigheter, med tillgång till dina filer och internet, men med en egen, ny hemmapp för varje körning i stället för din, så dina SSH-nycklar, git-inställningar och verktygsinloggningar finns inte där det letar. Program som det startar kan göra mer än du ser här, till exempel projektets egna tester. Anställda kan inte köra eller ändra åtgärder.",
   taskFiles: "Körs det i en uppgifts mapp kör det allt som den anställda lämnat där: deras kod och tester, filer som skripten i package.json, build.rs eller conftest.py, och installerade paket. Innan det körs där ser du varje fil som skiljer sig från hur det var när uppgiften började.",
   confirmTitle: "Kör ”{name}” med de här ändringarna?",
   confirmBody: "I mappen för ”{task}” skiljer sig de här från hur det var när uppgiften började. Att köra där kör dem som du, och den anställda har skrivit eller ändrat dem. Ändras en fils innehåll efter att du tittat körs det inte. Mappar som node_modules och filer över 64 MB jämförs bara på namn, storlek och tid, så en noggrann ändring där kan gå obemärkt förbi.",
