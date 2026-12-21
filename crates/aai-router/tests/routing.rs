@@ -99,7 +99,10 @@ async fn local_only_is_honoured_directly_and_through_the_policy_preset() {
     let cloud_account = env
         .connect(ProviderKind::Custom, "Cloud", 1, Arc::new(cloud.clone()))
         .await;
-    let (local_account, local) = env.mock("Local", 50, "local-model").await;
+    let local = MockProvider::new(&["local-model"]);
+    let local_account = env
+        .connect(ProviderKind::Ollama, "Local", 50, Arc::new(local.clone()))
+        .await;
 
     assert_eq!(
         env.router
@@ -222,7 +225,14 @@ async fn the_monthly_spend_limit_takes_an_account_out_of_rotation() {
             Arc::new(metered.clone()),
         )
         .await;
-    let (backup, _provider) = env.mock("Backup", 50, "backup-model").await;
+    let backup = env
+        .connect(
+            ProviderKind::Ollama,
+            "Backup",
+            50,
+            Arc::new(MockProvider::new(&["backup-model"])),
+        )
+        .await;
 
     // "Best" ignores price, so the account with the better priority is used while it is allowed.
     let ask = |text: &str| request(simple(text)).with_objective(Objective::Best);
