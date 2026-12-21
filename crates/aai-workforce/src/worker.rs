@@ -317,9 +317,9 @@ impl Worker {
                 s.backoff.remove(&task);
                 s.last_error.remove(&task);
             }
-            Err(CoreError::Conflict(msg)) => {
+            Err(e) if e.code() == "conflict" => {
                 // Someone else is executing it; not an error of the task.
-                tracing::debug!(%task, %msg, "task already being worked elsewhere");
+                tracing::debug!(%task, error = %e, "task already being worked elsewhere");
             }
             Err(e) => {
                 tracing::warn!(%task, error = %e, "worker could not work on task");

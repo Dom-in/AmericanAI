@@ -11,6 +11,7 @@ use crate::run_status::{RunPhase, RunReason, RunStatusLine};
 use crate::safety::pauses::pause_refusal;
 use aai_core::id::TaskId;
 use aai_core::{CoreError, CoreResult, Refusal, RefusalCode};
+use aai_gateway::{HealthStatus, ProviderAccount, ProviderKind};
 use aai_security::Actor;
 use aai_tasks::{TaskError, TaskStatus};
 use aai_workforce::check_pause;
@@ -79,11 +80,17 @@ impl AppCore {
     }
 
     /// Whether some connected AI can be asked now: what an earlier attempt was
-    /// told is then over.
+    /// told is then over. Practice mode counts only where no real AI is
+    /// connected, as it does not stand in for one.
     async fn an_ai_answers(&self) -> CoreResult<bool> {
         let now = chrono::Utc::now();
-        Ok(self.gateway.accounts().await?.iter().any(|a| {
-            a.is_usable_at(now) && a.health.status != aai_gateway::HealthStatus::Unavailable
+        let accounts = self.gateway.accounts().await?;
+        let practice = |a: &ProviderAccount| a.provider == ProviderKind::Mock;
+        let real = accounts.iter().any(|a| a.enabled && !practice(a));
+        Ok(accounts.iter().any(|a| {
+            !(real && practice(a))
+                && a.is_usable_at(now)
+                && a.health.status != HealthStatus::Unavailable
         }))
     }
 

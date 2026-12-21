@@ -58,9 +58,13 @@ async fn owner_of(core: &AppCore) -> aai_security::Actor {
 
 /// Connects an AI, as the owner does in "Connect an AI".
 async fn connect(core: &AppCore, delay: Duration) -> MockProvider {
+    connect_as(core, ProviderKind::Mock, delay).await
+}
+
+async fn connect_as(core: &AppCore, provider: ProviderKind, delay: Duration) -> MockProvider {
     let mock = MockProvider::new(&["m"]);
     let account = NewAccount {
-        provider: ProviderKind::Mock,
+        provider,
         display_name: "Main".into(),
         base_url: None,
         api_key: None,
@@ -380,6 +384,18 @@ async fn what_an_attempt_stopped_on_is_told_until_it_is_put_right() {
     w.held_for(task, RefusalCode::AiKeyRefused).await;
     // Another AI is connected: that no longer holds the work.
     connect(&w.core, Duration::ZERO).await;
+    assert_eq!(w.hold(task).await, None);
+
+    // Practice mode still answers, but it does not stand in for a real AI.
+    let w = world(Duration::ZERO).await;
+    let real = connect_as(&w.core, ProviderKind::Ollama, Duration::ZERO).await;
+    let ada = w.employee("Ada").await;
+    let task = w.task("Write the notes", ada).await;
+    real.push(MockStep::Fail(ProviderError::Auth("bad key".into())));
+    w.core.start_task_work(task).await.unwrap();
+    assert!(w.core.wait_for_idle(WAIT).await);
+    w.held_for(task, RefusalCode::AiKeyRefused).await;
+    connect_as(&w.core, ProviderKind::Ollama, Duration::ZERO).await;
     assert_eq!(w.hold(task).await, None);
 }
 

@@ -970,7 +970,7 @@ async fn reviewed_work_is_completed_only_with_every_criterion_verified_or_sent_b
         )
         .await;
     assert!(
-        matches!(partial, Err(CoreError::Conflict(_))),
+        matches!(&partial, Err(e) if e.is_refused_for(aai_core::RefusalCode::TaskUnproven)),
         "{partial:?}"
     );
     assert_eq!(w.status(task).await, TaskStatus::Reviewing);
