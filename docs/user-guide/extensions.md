@@ -15,7 +15,7 @@ and the emergency stop.
 
 ### Add a server
 
-1. Open **AI Resources > MCP Servers** and choose **Add server**.
+1. Open **More > Outside tools (MCP)** and choose **Add server**.
 2. Under **Kind**, choose **Program on this computer** or **Remote service**.
 3. Enter a **Name**, and either the **Command** (the program and its arguments) or
    the **Address** (https://, or http:// only for this computer).
@@ -54,7 +54,7 @@ Each server panel shows a **Next:** line telling you the next step.
   never goes online. Turn it on only when you know that: a program on this
   computer can still reach the internet, and one started with npx usually does.
   While it is off, every tool of the server counts as going online for "ask me
-  first" in an "Own this result" job. Changing it is recorded in the audit log.
+  first" in an "Own this result" job. Changing it is recorded in the security log.
 - **Withdraw from employees**: its tools stop being offered and calls are refused.
   Grants stay but give nothing until you approve it again.
 - **Remove server**: stops it and deletes its configuration and approvals. Its
@@ -66,7 +66,7 @@ Each server panel shows a **Next:** line telling you the next step.
 A skill is a set of instructions an employee can be given for a kind of work. A
 skill adds no tools or permissions.
 
-Open **Knowledge > Skills**. The built-in package, **AmericanAI starter skills**
+Open **More > Skills**. The built-in package, **AmericanAI starter skills**
 (marked **Built in**), contains: acceptance criteria, bug report triage, code
 review checklist, handover note and research with citations.
 
@@ -92,9 +92,9 @@ A skill you have shows **Downloaded**. Its page lists who has it. There you can 
 to more people (also to people hired later), take it away, or choose **Remove** to take
 it away from everybody and delete the download.
 
-**AmericasM Expert** used to be built in. If a company or employee of yours used it, they
-keep it, and you get a notification about the change. If the app cannot find its copy, the
-notification asks you to download the skill again.
+One skill for a single project used to be built in and is now a download. If a company or
+employee of yours used it, they keep it, and you get a notification about the change. If
+the app cannot find its copy, the notification asks you to download the skill again.
 
 ## Post project news to Discord
 
@@ -129,7 +129,7 @@ Good to know:
 
 ## Grant to a company and an employee
 
-1. Open the company on **Company > Companies**. In **MCP servers and skills**,
+1. Open the company on **More > Companies**. In **MCP servers and skills**,
    switch on what employees of the company may be given.
 2. Open the employee's profile. In the same panel, switch on what this employee may
    use. A grant the company does not allow gives nothing ("allow it for the

@@ -66,10 +66,10 @@ describe("what's new", () => {
   });
 
   it("a version with no notes shows nothing and stores the version", () => {
-    const w = windowOn("0.1.2", "0.1.3");
-    expect(highlightsFor("0.1.3")).toBeNull();
+    const w = windowOn("0.1.2", "0.1.999");
+    expect(highlightsFor("0.1.999")).toBeNull();
     expect(w.look("main")).toBe(false);
-    expect(w.saves).toEqual(["0.1.3"]);
+    expect(w.saves).toEqual(["0.1.999"]);
   });
 
   it("an older version (a downgrade) shows nothing and stores it", () => {

@@ -88,7 +88,7 @@ An employee changes code in a repository when all of this is true:
 - They belong to the company the repository belongs to.
 - **Employees may work here** is ticked for the repository.
 - They may change files and use Git. You choose this when you hire them, and
-  see it again under **Permissions**.
+  see it again under **What AI may do**.
 - They have an AI. If they work through an agent app such as Claude Code, the
   app is installed and signed in, you allow them to use it, and you have said
   that you trust the repository.
@@ -116,7 +116,7 @@ You make this choice when you connect a repository, and change it under
 prepared.
 
 "By itself" is a lasting permission from you, for exactly those two steps in
-that one repository. It is listed under **Permissions**, where you can take it
+that one repository. It is listed under **What AI may do**, where you can take it
 back. It also covers employees and companies set to ask you before every
 change: for these two steps they no longer ask. It never covers merging, or
 pushing to the work branch or to a protected branch. An employee cannot turn
@@ -126,7 +126,7 @@ outside agent made then waits as a prepared pull request on the task.
 The permission ends when the repository goes to another company or its company
 is deleted; pull requests are then only prepared until you choose again.
 
-For employees who work through an outside agent such as Claude Code or Codex:
+For employees who work through an outside agent such as Claude Code:
 
 - When the agent finishes with changes, AmericanAI (not the agent) saves them
   as one commit on the task's own branch, runs the checks from the **Checks**
@@ -144,7 +144,7 @@ For employees who work through an outside agent such as Claude Code or Codex:
 Employees who work with a model you connected yourself push and open pull
 requests themselves. With "by itself" on they do not ask first, as long as they
 push the task's own branch and propose it into the work branch. In every other
-case, and in a fork, the request waits on **Reviews**.
+case, and in a fork, the request waits under **Approvals**.
 
 A task works in its project's own repository. If the project has none, it uses
 the company's. A repository that nobody was chosen for shows **Which company
@@ -253,16 +253,15 @@ Things it never does:
 **Preview sync now** shows what would happen, without doing it. **Sync now**
 does it at once. The **Updates** tab lists past checks.
 
-## Worked example: AmericasM on the `dev` branch
+## Worked example: a project with a `dev` branch
 
-AmericasM (`Vonsek/AmericasM` on GitHub) is a large project. Its team works
-like this: start from `dev`, make a new branch for each change, and propose
-each change back into `dev`. Its automatic checks on GitHub cover formatting,
-code warnings and tests, on Windows and Linux.
+Many teams work like this: start from a branch called `dev`, make a new branch
+for each change, and propose each change back into `dev`. Automatic checks on
+GitHub then look at every proposal.
 
 How you would set it up:
 
-1. **Connect** `Vonsek/AmericasM`, choose a folder for the copy, and choose
+1. **Connect** the repository, choose a folder for the copy, and choose
    what happens when an employee finishes.
 2. Tick **Employees may work here**.
 3. Set the **work branch** to `dev`.
@@ -295,9 +294,8 @@ project, there is a fork mode for that too.
 
 ## Missing tools: the install popup
 
-Some projects need programs on your computer to build and test. For
-AmericasM, that includes Rust and the .NET 8 SDK. When one is missing, a
-popup says so, for example "You're missing Rust", and why it is needed.
+Some projects need programs on your computer to build and test, for example
+Rust or the .NET 8 SDK. When one is missing, a popup says so, for example "You're missing Rust", and why it is needed.
 
 It shows exactly what would be installed: the package, who publishes it, the
 exact install command, and where that recipe came from. Known tools today:

@@ -5,10 +5,10 @@ the way games do: "Playing AmericanAI", with the AmericanAI logo, a line or two
 about the work, how long it has been open and a **Try AmericanAI** button
 that opens <https://github.com/Dom-in/AmericanAI>.
 
-Status: **Built, not wired.** The crate `crates/aai-presence` and the settings
-section `apps/desktop/src/features/discord-presence` are complete with tests;
-the desktop app does not start the service yet. Wiring steps:
-[crates/aai-presence/WIRING.md](../../crates/aai-presence/WIRING.md).
+Status: **in the app.** The desktop app starts the service when it opens. It is on by
+default, set to **Basic**, and can be turned off in **Settings**. The service is
+`crates/aai-presence`; its settings screen is
+`apps/desktop/src/features/discord-presence`.
 
 ## How it works
 
@@ -33,7 +33,7 @@ share. You choose how much it says in **Settings > Discord**.
 
 | Situation | Basic (default) | Detailed |
 |---|---|---|
-| Employees working | "Running an AI company" / "3 employees working" | "Running Acme Robotics" / "Fixing CI on AmericasM" |
+| Employees working | "Running an AI company" / "3 employees working" | "Running Acme Robotics" / "Fixing CI on my-project" |
 | Working, no focus known | as Basic | "Running Acme Robotics" / "3 employees working" |
 | Nobody working | "Running an AI company" / "Idle" | "Running Acme Robotics" / "Idle" |
 | Emergency stop engaged | "Running an AI company" / "Work paused" | "Running Acme Robotics" / "Work paused" |
@@ -57,7 +57,7 @@ output, employee conversations, file or folder paths, account names, keys or
 any other secret. The presence builder is given no field that could hold
 them; the only free text it receives is the company name and the repository
 name, which are shown only at Detailed and are cleaned first (a repository
-must be a plain name like `AmericasM`; anything that looks like a path, an
+must be a plain name like `my-project`; anything that looks like a path, an
 address or contains spaces is dropped). Tests in
 `crates/aai-presence/tests/builder.rs` check every combination of settings
 and state against these rules.

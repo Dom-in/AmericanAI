@@ -9,4 +9,10 @@ export default {
   "v0_1_2.marketplace": "Ein größerer Marktplatz: mehr fertige Mitarbeiter, Fähigkeiten und Apps, jetzt mit Logos.",
   "v0_1_2.discord": "Schreiben Sie Ihren Mitarbeitern aus Discord, über einen eigenen Bot.",
   "v0_1_2.language": "Fehler und Meldungen der App erscheinen jetzt auch in Ihrer Sprache.",
+  "v0_1_3.voice": "Sprechen statt tippen und Antworten vorlesen lassen. Nach einem Download läuft das auf Ihrem PC.",
+  "v0_1_3.knowledge": "Wissensdatenbank: Schreiben Sie auf, was Ihre Mitarbeiter wissen sollen, und legen Sie fest, wer es lesen darf.",
+  "v0_1_3.learned": "„Was Ihr Team gelernt hat“ zeigt jede Lektion und ob sie geholfen hat. Kanäle finden Sie unter Kommunikation.",
+  "v0_1_3.files": "Mitarbeiter, die mit Claude Code arbeiten, können jetzt Dateien ändern, sobald Sie es erlauben.",
+  "v0_1_3.bridge": "Bridge-Netzwerk: Nutzen Sie die KI-Modelle Ihres zweiten PCs zu Hause.",
+  "v0_1_3.refusals": "Wenn etwas abgelehnt wird, sagt die App, warum und was Sie tun können.",
 };
