@@ -60,7 +60,8 @@ pub fn words(n: u64, lang: Lang) -> String {
     }
     let rest = n % 1000;
     if rest > 0 {
-        let joined = lang == Lang::Pt && !parts.is_empty() && (rest < 100 || rest % 100 == 0);
+        let joined =
+            lang == Lang::Pt && !parts.is_empty() && (rest < 100 || rest.is_multiple_of(100));
         let rest = below_thousand(rest, lang);
         parts.push(if joined { format!("e {rest}") } else { rest });
     }
