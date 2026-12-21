@@ -170,6 +170,31 @@ async fn a_conversation_with_an_employee() {
     b.bot.shutdown().await;
 }
 
+/// A question whose answer cannot be looked up (its employee is not there)
+/// is passed over: the questions after it are still answered.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_question_that_cannot_be_looked_up_holds_up_no_other() {
+    let b = bot(world().await).await;
+    b.w.hire("Ada").await;
+    let earlier = chrono::Utc::now() - chrono::Duration::minutes(1);
+    aai_storage::sqlx::query(
+        "INSERT INTO discord_asks (message_id, employee_id, user_id, channel_id, created_at)
+         VALUES (?, ?, ?, NULL, ?)",
+    )
+    .bind(aai_core::id::MessageId::new().to_string())
+    .bind(aai_core::id::EmployeeId::new().to_string())
+    .bind(OWNER)
+    .bind(aai_storage::ts(earlier))
+    .execute(b.w.core.db.pool())
+    .await
+    .unwrap();
+
+    b.w.mock.push(MockStep::Text("On **Friday**.".into()));
+    assert_eq!(b.ask("ask ada: when do we ship?").await, "Sent to Ada.");
+    b.hears("**Ada:** On **Friday**.").await;
+    b.bot.shutdown().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn tasks_status_and_pause() {
     let b = bot(world().await).await;
