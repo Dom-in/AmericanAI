@@ -67,6 +67,49 @@ describe("styles", () => {
     expect(prepareCss("a{height:100vh;min-height:calc(50dvh - 10px);width:100vw}").css).toBe("a{height:380px;min-height:calc(190px - 10px);width:100vw}");
   });
 
+  it("reads addresses with spaces, quotes and brackets, and leaves broken ones as they are", () => {
+    expect(prepareCss(`a{background:URL(  'a b).png'  ) red}`)).toEqual({ css: "a{background:none red}", blocked: 1 });
+    expect(prepareCss("a{background:url()}b{color:red}")).toEqual({ css: "a{background:none}b{color:red}", blocked: 0 });
+    for (const broken of ["url(", 'url("x', "url( a b )", 'url("a" b)', "url(url(a", "url('"]) expect(prepareCss(broken)).toEqual({ css: broken, blocked: 0 });
+    expect(prepareCss("a{width:url(a b);background:url(c.png)}").css).toBe("a{width:url(a b);background:none}");
+  });
+
+  // Searched in a lower-case copy, this was found again and again and never ended.
+  it("keeps its place after letters that get longer in lower case", () => {
+    const before = `/* ${"İ".repeat(40)} */`;
+    expect(prepareCss(`${before}a{background:Url(https://x.test/a.png)}b{color:red}`)).toEqual({ css: `${before}a{background:none}b{color:red}`, blocked: 1 });
+  });
+
+  it("changes only whole heights", () => {
+    expect(prepareCss("a{height:.5vh;--x100vh:1;top:12.5svh}.b100vh{}#a-100vh{}").css).toBe("a{height:1.9px;--x100vh:1;top:47.5px}.b100vh{}#a-100vh{}");
+  });
+
+  // This runs in the app's own window: while it takes long, nothing can be clicked, not even Stop.
+  // Reading one of these from every place again took seconds. A linear read takes a few milliseconds.
+  it.each([
+    ["digits", "1".repeat(58_000)],
+    ["digits and dots", "1.".repeat(29_000)],
+    ["digits before a height", `${"1".repeat(58_000)}vh`],
+    ["many heights", "1vh ".repeat(14_500)],
+    ["an address of spaces", `url(${" ".repeat(58_000)}`],
+    ["spaces after an address", `url(a${" ".repeat(58_000)}b`],
+    ["addresses never closed", "url(".repeat(14_500)],
+    ["addresses with spaces, never closed", "url( ".repeat(11_600)],
+    ["quotes never closed", `url("${"url('".repeat(11_600)}`],
+    ["quotes without an end bracket", 'url("a"'.repeat(8_000)],
+    ["pictures in the text", "url(data:image/svg+xml,<<<<)".repeat(2_000)],
+    ["one long picture", `url("data:image/svg+xml;${"base64 ;".repeat(3_500)},${"<a:".repeat(9_000)}")`],
+    ["importance", `transition:${`!${" ".repeat(28)}`.repeat(2_000)}`],
+    ["one long importance", `transition:!${" ".repeat(58_000)}`],
+  ])("stays quick for %s", (_, css) => {
+    const start = performance.now();
+    prepareCss(css);
+    prepareInlineCss(css);
+    prepareInlineCss(`animation:${css}`);
+    keepsAttribute("img", "src", css);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("lets a style on an element not insist on its animation", () => {
     expect(prepareInlineCss("animation:s 1s infinite !important").css).not.toContain("!important");
     expect(prepareInlineCss("color:red !important").css).toContain("!important");

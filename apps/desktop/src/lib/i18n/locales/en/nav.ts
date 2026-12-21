@@ -34,6 +34,8 @@ export default {
   "area.departments.description": "How each company is divided, who heads each department and how many people work in it.",
   "area.employees.label": "Employees",
   "area.employees.description": "The org chart and employee list: hire, suspend, retire and move people, and see what each one is doing.",
+  "area.learned.label": "What your team has learned",
+  "area.learned.description": "What your employees learned from their work, from which task, and whether it helped. Keep, change or forget each lesson.",
   "area.tasks.label": "Tasks",
   "area.tasks.description": "Every task as a sortable list: create, assign, start work and follow what happened.",
   "area.board.label": "Task Board",

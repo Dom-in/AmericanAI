@@ -79,21 +79,66 @@ export function keepsAttribute(tag: string, name: string, value: string): boolea
 /** Pixels that count as one hundredth of the window's height: a preview has no window of its own. */
 const VH = 3.8;
 
+/** A word of a stylesheet that is a height measured against the window, such as `100vh`. */
+const WINDOW_HEIGHT = /^(\d+(?:\.\d+)?|\.\d+)[sld]?vh$/i;
+/** Longer words are never such a height, and are not worth a closer look. */
+const LONGEST_HEIGHT = 24;
+
+const isSpace = (char: string | undefined) => char === " " || char === "\n" || char === "\t" || char === "\r" || char === "\f";
+
+/**
+ * Takes every address out of a stylesheet that is not a picture in the text or a part of the page.
+ * Read by hand, in one go: every character is looked at a fixed number of times. This runs in the
+ * app's own window, where a pattern that tries again from each place could hold up the Stop button.
+ */
+function takeAddresses(css: string): { css: string; blocked: number } {
+  // On the text itself: a lower-case copy can be longer ("İ" becomes two), and its places would be off.
+  const opening = /url\(/gi;
+  let blocked = 0;
+  let out = "";
+  let copied = 0;
+  let at = 0;
+  for (;;) {
+    opening.lastIndex = at;
+    const start = opening.exec(css)?.index;
+    if (start === undefined) break;
+    at = start + 4;
+    while (isSpace(css[at])) at += 1;
+    const quote = css[at] === '"' || css[at] === "'" ? css[at]! : "";
+    const from = at + quote.length;
+    let to = from;
+    if (quote) {
+      to = css.indexOf(quote, from);
+      if (to < 0) to = css.length;
+    } else {
+      while (to < css.length && css[to] !== ")" && css[to] !== '"' && css[to] !== "'" && !isSpace(css[to])) to += 1;
+    }
+    // From here on whatever happens: what was read once is not read again.
+    at = Math.min(to + quote.length, css.length);
+    while (isSpace(css[at])) at += 1;
+    // Not a whole address. The browser ignores it, and the frame's policy holds either way.
+    if (css[at] !== ")") continue;
+    at += 1;
+    const address = css.slice(from, to);
+    if (address.startsWith("#") || isInlinePicture(address)) continue;
+    if (address && !/^data:/i.test(address)) blocked += 1;
+    out += `${css.slice(copied, start)}none`;
+    copied = at;
+  }
+  return { css: out + css.slice(copied), blocked };
+}
+
 /**
  * Styles as the preview uses them. Heights measured against the window become fixed, so a page
  * that wants to fill the screen gets a sensible height. Says how many outside pictures it asked for.
  */
 export function prepareCss(css: string): { css: string; blocked: number } {
-  let blocked = 0;
-  const out = css
-    .replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/gi, (whole, a?: string, b?: string, c?: string) => {
-      const address = a ?? b ?? c ?? "";
-      if (address.startsWith("#") || isInlinePicture(address)) return whole;
-      if (!/^data:/i.test(address)) blocked += 1;
-      return "none";
-    })
-    .replace(/(?<![\w.#-])(\d*\.?\d+)[sld]?vh\b/gi, (_, n: string) => `${Math.round(Number(n) * VH * 100) / 100}px`);
-  return { css: out, blocked };
+  const own = takeAddresses(css);
+  const fixed = own.css.replace(/[\w.#-]+/g, (word) => {
+    const height = word.length <= LONGEST_HEIGHT ? WINDOW_HEIGHT.exec(word) : null;
+    return height ? `${Math.round(Number(height[1]) * VH * 100) / 100}px` : word;
+  });
+  return { css: fixed, blocked: own.blocked };
 }
 
 /** Styles on one element: they would win over the rule that holds animations still. */

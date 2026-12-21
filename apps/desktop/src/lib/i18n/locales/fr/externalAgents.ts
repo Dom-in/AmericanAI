@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (votre abonnement)",
+  apiKeyApp: "{app} (clé API)",
   title: "Applications IA sur ce PC",
   description: "Des applications IA comme Claude Code avec lesquelles vos employés peuvent travailler. Vous vous connectez vous-même dans l'application, ou vous utilisez une clé enregistrée.",
   checkAgain: "Vérifier à nouveau",

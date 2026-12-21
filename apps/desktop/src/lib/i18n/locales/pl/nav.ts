@@ -34,6 +34,8 @@ export default {
   "area.departments.description": "Jak podzielona jest każda firma, kto kieruje każdym działem i ile osób w nim pracuje.",
   "area.employees.label": "Pracownicy",
   "area.employees.description": "Schemat organizacyjny i lista pracowników: zatrudniaj, zawieszaj, zwalniaj i przenoś osoby oraz sprawdzaj, czym się zajmują.",
+  "area.learned.label": "Czego nauczył się twój zespół",
+  "area.learned.description": "Czego pracownicy nauczyli się ze swojej pracy, z którego zadania i czy to pomogło. Każdą lekcję możesz zachować, zmienić lub zapomnieć.",
   "area.tasks.label": "Zadania",
   "area.tasks.description": "Wszystkie zadania jako lista z sortowaniem: twórz, przydzielaj, rozpoczynaj pracę i śledź, co się wydarzyło.",
   "area.board.label": "Tablica zadań",

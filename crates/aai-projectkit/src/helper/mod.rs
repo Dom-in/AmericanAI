@@ -11,8 +11,13 @@
 //! A program installed for everyone on the computer is updated the same way,
 //! by winget running as the user. Its installer then asks Windows for
 //! administrator permission, and the owner answers Windows. AmericanAI never
-//! runs elevated and never sees, answers or avoids that question; "No" is a
-//! cancelled update.
+//! sees, answers or avoids that question; "No" is a cancelled update. Started
+//! as administrator itself, AmericanAI offers no such update, because Windows
+//! would then ask nothing.
+//!
+//! An installer that already has administrator rights cannot be stopped from
+//! here. After Stop or a time-out the job therefore goes on until that
+//! installer is gone, and work that may use the program waits for the job.
 
 mod catalogue;
 mod host;
@@ -72,6 +77,8 @@ pub enum UpdateRoute {
     /// Installed for everyone, in a way winget does not know or cannot
     /// update without running as administrator itself.
     NeedsAdmin,
+    /// Not while AmericanAI itself runs as administrator.
+    StartNormally,
     /// It was installed another way; update it the same way.
     Elsewhere,
 }
@@ -83,7 +90,7 @@ impl UpdateRoute {
         match self {
             Self::Here => Some(Scope::User),
             Self::HereAskingWindows => Some(Scope::Everyone),
-            Self::Itself | Self::NeedsAdmin | Self::Elsewhere => None,
+            Self::Itself | Self::NeedsAdmin | Self::StartNormally | Self::Elsewhere => None,
         }
     }
 }
@@ -178,6 +185,9 @@ pub enum HelperJobState {
     Running,
     /// Starting the program to see whether it works.
     Checking,
+    /// Stopped or timed out, but an installer that Windows gave administrator
+    /// rights may still be replacing files.
+    Finishing,
     Done,
     Failed,
     Cancelled,
@@ -198,7 +208,8 @@ pub struct HelperJob {
     /// rights, stopping here cannot be relied on to stop it.
     pub scope: Scope,
     pub state: HelperJobState,
-    /// The version found afterwards.
+    /// The version found afterwards. Also set on a stopped job whose
+    /// installer finished all the same.
     pub version: Option<String>,
     pub failure: Option<HelperFailure>,
     /// What winget or the program said, for "Show details".

@@ -73,7 +73,7 @@ export function UpdatesPanel() {
           {phase.kind === "failed" && phase.failure.stage === "check" && <p role="alert"><Status tone="danger">{t("updates.checkFailed")}</Status> {phase.failure.message}</p>}
           {flow.upToDateAt !== null && !flow.checking && phase.kind === "idle" && <p><Status tone="ok">{t("updates.upToDate")}</Status> {t("updates.newest", { version: s.current_version })}</p>}
 
-          {available && phase.kind !== "rejected" && !(phase.kind === "failed" && phase.failure.stage === "check") && (
+          {available && phase.kind !== "rejected" && phase.kind !== "withdrawn" && !(phase.kind === "failed" && phase.failure.stage === "check") && (
             <AvailableUpdate
               update={available}
               downloaded={phase.kind === "ready" || (phase.kind === "failed" && phase.failure.stage === "install")}
@@ -90,6 +90,7 @@ export function UpdatesPanel() {
               <Status tone="danger">{phase.failure.stage === "download" ? t("updates.downloadFailed") : t("updates.installFailed")}</Status> {phase.failure.message}
             </p>
           )}
+          {phase.kind === "withdrawn" && <p role="alert">{t("updateBar.withdrawn", { version: phase.update.version })}</p>}
           {phase.kind === "rejected" && (
             <div className="stack" role="alert">
               <p>

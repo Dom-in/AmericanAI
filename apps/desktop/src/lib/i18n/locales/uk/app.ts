@@ -86,6 +86,7 @@ export default {
   waitingForYou: "Чекають на вас: {count}",
   readingAccounts: "Читання облікових записів…",
   noAccounts: "Немає підключених облікових записів",
+  signedInApp: "Вхід виконано: {apps}",
   accountCount: {"one": "{count} обліковий запис", "few": "{count} облікові записи", "many": "{count} облікових записів", "other": "{count} облікового запису"},
   needAttention: "потребують уваги: {count}",
   modelsAvailable: {"one": "{count} модель доступна", "few": "{count} моделі доступні", "many": "{count} моделей доступно", "other": "{count} моделі доступно"},

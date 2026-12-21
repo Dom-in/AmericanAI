@@ -1,0 +1,76 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import type { LearnedItem } from "@/lib/api-learned";
+import { queryKeys } from "@/lib/events";
+import { LearnedCard } from "./LearnedCard";
+import { LearnedNote } from "./LearnedNote";
+
+const lesson: LearnedItem = {
+  id: "l1",
+  company_id: "c1",
+  employee_id: "e1",
+  employee_name: "Ada",
+  kind: "lesson",
+  rule: "sent_back",
+  tool: null,
+  state: "trying",
+  decided_by_owner: false,
+  text: "Add a summary <b>first</b>",
+  edited: false,
+  task_id: "t1",
+  task_title: "Weekly report",
+  created_at: "2026-12-21T10:00:00Z",
+  times: 1,
+  given_to: 1,
+  measure: { before: { with_problem: 1, tasks: 1 }, after: { with_problem: 0, tasks: 1 }, needed: 3, verdict: "not_enough_data" },
+  can_undo: null,
+  history: [{ at: "2026-12-21T10:00:00Z", by_owner: false, action: "learned", measure: null }],
+};
+
+function html(node: React.ReactNode, items: LearnedItem[] = []): string {
+  const client = new QueryClient();
+  client.setQueryData(queryKeys.taskLearned("t1"), items);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{node}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+const card = (over: Partial<LearnedItem>) => html(<ul><LearnedCard item={{ ...lesson, ...over }} /></ul>);
+
+describe("LearnedCard", () => {
+  it("shows what was learned, from which task and how sure it is, with the owner's choices", () => {
+    const out = card({});
+    expect(out).toContain("Add a summary &lt;b&gt;first&lt;/b&gt;");
+    expect(out).toContain('href="/tasks/t1"');
+    expect(out).toContain("Not enough data yet: 1 of 3 similar tasks");
+    for (const word of [">Keep<", ">Change<", ">Forget<"]) expect(out).toContain(word);
+    expect(out).not.toContain("Undo");
+  });
+
+  it("offers to use a lesson again that was put away, and nothing else", () => {
+    const out = card({ state: "retired", can_undo: "did_not_help" });
+    expect(out).toContain("Use again");
+    expect(out).not.toContain(">Keep<");
+    expect(out).not.toContain(">Change<");
+  });
+
+  it("shows advice as something for the owner to do, never as something the app changed", () => {
+    const out = card({ kind: "advice", rule: "request_rejected", text: "" });
+    expect(out).toContain("You can choose one on the employee’s page");
+    expect(out).toContain("I did this");
+    expect(out).not.toContain(">Change<");
+  });
+});
+
+describe("LearnedNote", () => {
+  it("is quiet until something was learned from the task", () => {
+    expect(html(<LearnedNote taskId="t1" />)).toBe("");
+    expect(html(<LearnedNote taskId="t1" />, [{ ...lesson, state: "forgotten" }])).toBe("");
+    const out = html(<LearnedNote taskId="t1" />, [lesson]);
+    expect(out).toContain("Ada learned from this");
+    expect(out).toContain('href="/learned"');
+  });
+});

@@ -21,6 +21,9 @@ describe("global search", () => {
     expect(searchHint({ detail: "Writer", company_name: "Studio" }, true)).toBe("Writer · Studio");
     expect(searchHint({ detail: "Writer", company_name: "Studio" }, false)).toBe("Writer");
     expect(searchHint({ detail: null, company_name: null }, true)).toBeUndefined();
+    expect(searchHint({ kind: "task", detail: "in progress, Ada", company_name: null }, true)).toBe("In progress, Ada");
+    expect(searchHint({ kind: "project", detail: "active", company_name: "Studio" }, true)).toBe("Active · Studio");
+    expect(searchHint({ kind: "message", detail: "completed", company_name: null }, true)).toBe("completed");
     expect(searchable(" a ")).toBe(false);
     expect(searchable("ad")).toBe(true);
   });

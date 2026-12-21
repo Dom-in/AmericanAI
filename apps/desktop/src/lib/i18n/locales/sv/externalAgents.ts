@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (din prenumeration)",
+  apiKeyApp: "{app} (API-nyckel)",
   title: "AI-appar på den här datorn",
   description: "AI-appar som Claude Code som dina anställda kan arbeta genom. Du loggar själv in i appen eller använder en nyckel du har sparat.",
   checkAgain: "Kontrollera igen",
