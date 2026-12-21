@@ -24,3 +24,8 @@ fieldset.notify-group {
   gap: var(--s3);
   flex-wrap: wrap;
 }
+
+.notify-choice {
+  display: grid;
+  gap: var(--s1);
+}
