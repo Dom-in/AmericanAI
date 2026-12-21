@@ -2,12 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Field, Skeleton } from "@/components/ui";
+import { useWithoutEffect } from "@/features/permissions/WithoutEffect";
 import type { EmployeeId } from "@/lib/api";
 import { automationsApi } from "@/lib/api-automations";
 import { extensionsApi } from "@/lib/api-extensions";
 import type { SkillProposal } from "@/lib/api-skill-proposals";
 import { ownTimeZone } from "@/lib/automations";
 import { queryKeys } from "@/lib/events";
+import { GRANTS_KEY } from "@/lib/grants";
 import { formatDateTime } from "@/lib/format";
 import { formatDate, useT } from "@/lib/i18n";
 import { useOrgView } from "@/lib/queries";
@@ -42,15 +44,17 @@ export function ScheduleSkillDialog({ proposal, onClose }: { proposal: SkillProp
   const missing = grants.data && tool ? missingGrants(grants.data, tool) : null;
   const canUse = missing !== null && !missing.company && !missing.employee;
 
+  const along = useWithoutEffect(person?.id, person?.name ?? "");
   const give = useMutation({
     mutationFn: async (employee: EmployeeId) => {
       if (!tool || !missing) return;
       if (missing.company) await extensionsApi.setGrant(proposal.company_id, null, tool, true);
-      if (missing.employee) await extensionsApi.setGrant(proposal.company_id, employee, tool, true);
+      if (missing.employee) await extensionsApi.setGrant(proposal.company_id, employee, tool, true, along.named);
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: queryKeys.extensions });
       void client.invalidateQueries({ queryKey: queryKeys.org });
+      void client.invalidateQueries({ queryKey: GRANTS_KEY });
     },
   });
   const create = useMutation({
@@ -147,8 +151,9 @@ export function ScheduleSkillDialog({ proposal, onClose }: { proposal: SkillProp
         {person && missing && !canUse && (
           <div className="stack">
             <p>{t("saveAsSkill.notGiven", { name: person.name })}</p>
+            {missing.employee && along.note}
             <div className="row-actions">
-              <Button busy={give.isPending} onClick={() => give.mutate(person.id)}>
+              <Button busy={give.isPending} disabled={!along.named} onClick={() => give.mutate(person.id)}>
                 {t("saveAsSkill.give", { name: person.name })}
               </Button>
             </div>

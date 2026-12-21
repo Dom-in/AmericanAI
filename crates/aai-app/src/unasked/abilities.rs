@@ -89,6 +89,10 @@ impl Ability {
         }
     }
 
+    pub(super) fn given(self) -> &'static [&'static str] {
+        self.tools().0
+    }
+
     /// Whether one of its tools carries `permission` (the baseline everyone
     /// has does not count).
     fn carries(self, permission: &str) -> bool {

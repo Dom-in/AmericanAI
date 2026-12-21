@@ -22,8 +22,9 @@ export default {
   close: "Zamknij",
   // aiCannot, aiUnknown: {ai} is the name of a model.
   choose: "Wybierz, co może robić {name}",
+  withoutEffect: "{name} ma już przyznane, ale dotąd bez skutku: {list}. Gdy włączysz cokolwiek, zacznie działać także to wszystko.",
   messagesHint: "Czyta ogłoszenia i kanały, w których jest, oraz pisze do współpracowników.",
-  basics: "Razem z nim dochodzą podstawy: wgląd we własne zadania i wiadomości, zdawanie sprawy z pracy i własne notatki. Nic więcej nie będzie dozwolone.",
+  basics: "Razem z nim dochodzą podstawy: wgląd we własne zadania i wiadomości, zdawanie sprawy z pracy i własne notatki.",
   aiNeedsTools: "Od tej chwili praca wymaga AI, która potrafi używać narzędzi. Inna przestanie się nadawać.",
   aiCannot: "{name} korzysta teraz z {ai}, a ta AI nie potrafi używać narzędzi. Wybierz inną, bo inaczej praca będzie czekać.",
   aiUnknown: "{name} korzysta teraz z {ai}. Nikt jeszcze nie sprawdził, czy ta AI potrafi używać narzędzi. Jeśli nie, praca poczeka, aż wybierzesz inną.",

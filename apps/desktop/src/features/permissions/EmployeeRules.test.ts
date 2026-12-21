@@ -25,6 +25,7 @@ const view = (over: Partial<UnaskedView> = {}): UnaskedView => ({
   plan_first: null,
   uses_tools: true,
   first_ai: null,
+  without_effect: [],
   groups: [
     {
       group: "files_change",

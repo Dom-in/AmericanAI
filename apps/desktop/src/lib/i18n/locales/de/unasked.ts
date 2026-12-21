@@ -22,8 +22,9 @@ export default {
   close: "Schließen",
   // aiCannot, aiUnknown: {ai} is the name of a model.
   choose: "Festlegen, was {name} darf",
+  withoutEffect: "{name} hat das schon bekommen, bisher aber ohne Wirkung: {list}. Sobald du etwas einschaltest, gilt auch das alles.",
   messagesHint: "Liest Ankündigungen und die eigenen Kanäle und schreibt an Kollegen.",
-  basics: "Die Grundlagen gehören dazu: eigene Aufgaben und Nachrichten sehen, über die Arbeit berichten und Notizen machen. Sonst ist nichts erlaubt.",
+  basics: "Die Grundlagen gehören dazu: eigene Aufgaben und Nachrichten sehen, über die Arbeit berichten und Notizen machen.",
   aiNeedsTools: "Ab dann braucht die Arbeit eine KI, die Werkzeuge nutzen kann. Eine andere ist nicht mehr geeignet.",
   aiCannot: "{name} nutzt jetzt {ai}, und diese KI kann keine Werkzeuge nutzen. Wähle eine andere KI für {name}, sonst wartet die Arbeit.",
   aiUnknown: "{name} nutzt jetzt {ai}. Noch niemand hat geprüft, ob diese KI Werkzeuge nutzen kann. Wenn nicht, wartet die Arbeit, bis du eine andere wählst.",

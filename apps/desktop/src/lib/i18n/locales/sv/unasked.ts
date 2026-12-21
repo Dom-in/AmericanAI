@@ -22,8 +22,9 @@ export default {
   close: "Stäng",
   // aiCannot, aiUnknown: {ai} is the name of a model.
   choose: "Välj vad {name} får göra",
+  withoutEffect: "{name} har redan fått detta, men hittills utan verkan: {list}. Så snart du slår på något börjar allt detta också gälla.",
   messagesHint: "Läser meddelanden till alla och sina egna kanaler och skriver till kollegor.",
-  basics: "Grunderna följer med: att se sina egna uppgifter och meddelanden, rapportera om sitt arbete och föra anteckningar. Inget annat är tillåtet.",
+  basics: "Grunderna följer med: att se sina egna uppgifter och meddelanden, rapportera om sitt arbete och föra anteckningar.",
   aiNeedsTools: "Därefter behöver arbetet en AI som kan använda verktyg. En som inte kan det passar inte längre.",
   aiCannot: "{name} använder {ai} nu, och den kan inte använda verktyg. Välj en annan AI för {name}, annars får arbetet vänta.",
   aiUnknown: "{name} använder {ai} nu, och ingen har kontrollerat om den kan använda verktyg. Om den inte kan det väntar arbetet tills du väljer en annan.",

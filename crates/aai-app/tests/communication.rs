@@ -638,17 +638,76 @@ async fn what_the_first_employee_held_without_effect_is_shown_as_such() {
     messages(&w, &w.owner, alex, false).await.unwrap();
     assert!(!w.core.unasked_view(alex).await.unwrap().uses_tools);
 
-    // Giving a skill or an app on their page counts too.
+    // What would come along has to be named first, and is written down.
+    assert_eq!(v.without_effect.len(), 1);
+    assert_eq!(v.without_effect[0].tool, "fs.read");
+    let unnamed = messages(&w, &w.owner, alex, true).await;
+    assert!(
+        matches!(unnamed, Err(CoreError::Conflict(_))),
+        "{unnamed:?}"
+    );
+    assert_eq!(reach(&w, alex).await, (false, true));
+    let named = ["fs.read".to_string()];
+
+    // The same for a skill or an app on their page.
     let tool = "skill.americanai.starter-skills";
     let grants = w.core.extension_grants(w.company, Some(alex)).await;
     let grants = grants.unwrap();
     let skill = grants.iter().find(|g| g.tool.starts_with(tool)).unwrap();
-    for employee in [None, Some(alex)] {
+    let give = async |who: Option<EmployeeId>, named: &[String]| {
         w.core
-            .extension_grant_set(&w.owner, w.company, employee, &skill.tool, true)
+            .extension_grant_switch(&w.owner, w.company, who, &skill.tool, true, named)
             .await
-            .unwrap();
-    }
+    };
+    give(None, &[]).await.unwrap();
+    let unnamed = give(Some(alex), &[]).await;
+    assert!(
+        matches!(unnamed, Err(CoreError::Conflict(_))),
+        "{unnamed:?}"
+    );
+    assert!(offered(&w, alex).await.is_empty());
+    give(Some(alex), &named).await.unwrap();
+    let q = AuditQuery {
+        action: Some("employee.grant_permissions".into()),
+        outcome: Some(AuditOutcome::Allowed),
+        ..Default::default()
+    };
+    let found = w.core.security.audit().query(&q).await.unwrap().entries;
+    assert!(
+        found.iter().any(
+            |r| r.details["grant"] == skill.tool && r.details["also_in_effect"][0] == "fs.read"
+        ),
+        "{found:?}"
+    );
     assert!(!offered(&w, alex).await.is_empty());
     assert_eq!(reach(&w, alex).await, (true, false));
+}
+
+#[tokio::test]
+async fn giving_an_ability_records_what_comes_along() {
+    let w = world().await;
+    let alex = first_employee(&w).await;
+    let mut profile = w.core.org.get_employee(alex).await.unwrap().profile;
+    profile.tool_permissions = vec!["fs.read".into(), "shell.run".into()];
+    w.core.org.update_profile(alex, profile).await.unwrap();
+    let give = async |named: &[&str]| {
+        let named: Vec<String> = named.iter().map(|t| t.to_string()).collect();
+        w.core
+            .unasked_switch(&w.owner, alex, Ability::SendMessages, true, &named)
+            .await
+    };
+    // One of two named is not enough.
+    assert!(give(&["fs.read"]).await.is_err());
+    assert!(offered(&w, alex).await.is_empty());
+    give(&["fs.read", "shell.run"]).await.unwrap();
+    let v = w.core.unasked_view(alex).await.unwrap();
+    assert!(v.uses_tools && v.without_effect.is_empty());
+    let q = AuditQuery {
+        action: Some("employee.grant_permissions".into()),
+        outcome: Some(AuditOutcome::Allowed),
+        ..Default::default()
+    };
+    let found = w.core.security.audit().query(&q).await.unwrap().entries;
+    let along = serde_json::json!(["fs.read", "shell.run"]);
+    assert!(found.iter().any(|r| r.details["also_in_effect"] == along));
 }

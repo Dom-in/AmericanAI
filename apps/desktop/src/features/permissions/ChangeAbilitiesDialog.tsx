@@ -6,6 +6,7 @@ import { unaskedApi, type AbilityState, type GroupAnswer, type UnaskedView } fro
 import { queryKeys } from "@/lib/events";
 import { GRANTS_KEY } from "@/lib/grants";
 import { t } from "@/lib/i18n";
+import { WithoutEffect } from "./WithoutEffect";
 
 /** The first thing given makes their work use tools: what comes with it, and whether their AI can. */
 export function ToolUse({ view: v }: { view: UnaskedView }) {
@@ -28,7 +29,7 @@ export function ToolUse({ view: v }: { view: UnaskedView }) {
 export function ChangeAbilitiesDialog({ view, group, onClose }: { view: UnaskedView; group: GroupAnswer; onClose: () => void }) {
   const client = useQueryClient();
   const set = useMutation({
-    mutationFn: (a: AbilityState) => unaskedApi.set(view.employee, a.ability, !a.on),
+    mutationFn: (a: AbilityState) => unaskedApi.set(view.employee, a.ability, !a.on, view.without_effect.map((h) => h.tool)),
     // Also after an error: the switches then show what is stored.
     onSettled: () => Promise.all([GRANTS_KEY, queryKeys.org].map((queryKey) => client.invalidateQueries({ queryKey }))),
   });
@@ -45,6 +46,7 @@ export function ChangeAbilitiesDialog({ view, group, onClose }: { view: UnaskedV
       }
     >
       <div className="stack">
+        <WithoutEffect name={view.name} held={view.without_effect} />
         {group.abilities.map((a) => (
           <div key={a.ability} className="rule-switch">
             <Switch label={t(`unasked.ability.${a.ability}`)} checked={a.on} disabled={set.isPending || (!a.on && !a.company_allows)} onChange={() => set.mutate(a)} />

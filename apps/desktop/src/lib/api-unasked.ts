@@ -32,6 +32,11 @@ export interface GroupAnswer {
   lines: LineAnswer[];
   abilities: AbilityState[];
 }
+export interface Held {
+  tool: string;
+  /** The name of the app or skill; the tool itself for an own one. */
+  label: string;
+}
 export interface UnaskedView {
   employee: EmployeeId;
   name: string;
@@ -47,6 +52,8 @@ export interface UnaskedView {
   plan_first: { mode: "always" } | { mode: "large"; min_effort: number | null } | null;
   /** False while they hold nothing: their work then needs no AI that can use tools. */
   uses_tools: boolean;
+  /** Held, but without effect until they are given something. */
+  without_effect: Held[];
   /** The AI they ask first, if it is connected, and whether it can use tools. */
   first_ai: { name: string; tools: "yes" | "no" | "unknown" } | null;
   groups: GroupAnswer[];
@@ -58,7 +65,8 @@ export interface UnaskedView {
 export const unaskedApi = {
   view: (employeeId: EmployeeId) => call<UnaskedView>("unasked_view", { employeeId }),
   /** Taking back reaches work under way; giving counts from the next piece of work. */
-  set: (employeeId: EmployeeId, ability: Ability, on: boolean) => call<null>("unasked_set", { employeeId, ability, on }),
+  /** `named`: the tools the screen said come into effect with it; the backend refuses if one is missing. */
+  set: (employeeId: EmployeeId, ability: Ability, on: boolean, named: string[]) => call<null>("unasked_set", { employeeId, ability, on, named }),
   /** The backend writes the file and opens the save dialog itself. `null`: cancelled. */
   save: (companyId: CompanyId, texts: Record<string, string>) => call<SavedFile | null>("unasked_save", { companyId, texts, offsetMinutes: utcOffsetMinutes() }),
 };

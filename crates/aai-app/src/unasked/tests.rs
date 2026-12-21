@@ -4,6 +4,7 @@
 
 use super::export::{ExportTexts, render};
 use super::*;
+use crate::extensions::skill_official::SkillTarget;
 use aai_core::id::TaskId;
 use aai_org::{NewCompany, NewEmployee, RoleKind};
 use aai_runtime::{AgentIdentity, ModelNeeds, Run, StartRun, ToolExecutor};
@@ -597,4 +598,76 @@ async fn the_file_holds_every_answer_and_no_secret() {
             .await
             .is_err()
     );
+}
+
+/// S228: a company setup file can bring abilities held without effect. Only a
+/// switch that named them first may put them into effect.
+#[tokio::test]
+async fn no_other_way_of_giving_puts_a_held_ability_into_effect() {
+    let w = world(ApprovalPolicy::AskForHighRisk).await;
+    let ada = w.hire("Ada", &["shell.run"]).await;
+    let mut profile = w.core.org.get_employee(ada).await.unwrap().profile;
+    profile.model_policy.requires_tools = false;
+    w.core.org.update_profile(ada, profile).await.unwrap();
+    let still_off = async |way: &str| {
+        let v = w.core.unasked_view(ada).await.unwrap();
+        assert!(!v.uses_tools, "{way}");
+        assert!(
+            v.without_effect.iter().any(|h| h.tool == "shell.run"),
+            "{way}"
+        );
+        let mut all = v.groups.iter().flat_map(|g| &g.lines);
+        assert!(all.all(|l| l.answer == Answer::Never), "{way}");
+    };
+    still_off("held").await;
+
+    w.core.ext_agent_allow_files(&w.owner, ada).await.unwrap();
+    still_off("change files").await;
+
+    let packages = w.core.skill_packages().await.unwrap();
+    let p = packages.iter().find(|p| !p.skills.is_empty()).unwrap();
+    let (package, skill) = (&p.package.id, &p.skills[0].name);
+    w.core
+        .skill_add_to(&w.owner, package, skill, SkillTarget::Company(w.company))
+        .await
+        .unwrap();
+    still_off("a skill for the whole company").await;
+
+    let tool = crate::extensions::skills::skill_permission(package, skill);
+    w.core
+        .extension_grant_set(&w.owner, w.company, Some(ada), &tool, true)
+        .await
+        .unwrap();
+    still_off("a skill for one").await;
+
+    // The analysis files switch theirs on this way (jobs/analysis_files.rs).
+    let analyze = "re.analyze";
+    for who in [None, Some(ada)] {
+        w.core
+            .apply_grant(w.company, who, analyze, true)
+            .await
+            .unwrap();
+    }
+    still_off("analysis files").await;
+
+    // The switches: refused until everything is named.
+    let named: Vec<String> = [&tool, "shell.run", "fs.write", analyze]
+        .map(|t| t.to_string())
+        .into();
+    let few = &named[1..];
+    let send = Ability::SendMessages;
+    let r = w.core.unasked_switch(&w.owner, ada, send, true, few).await;
+    assert!(matches!(r, Err(CoreError::Conflict(_))), "{r:?}");
+    let r = w
+        .core
+        .extension_grant_switch(&w.owner, w.company, Some(ada), &tool, true, &[])
+        .await;
+    assert!(matches!(r, Err(CoreError::Conflict(_))), "{r:?}");
+    still_off("refused").await;
+    w.core
+        .unasked_switch(&w.owner, ada, send, true, &named)
+        .await
+        .unwrap();
+    let v = w.core.unasked_view(ada).await.unwrap();
+    assert!(v.uses_tools && v.without_effect.is_empty());
 }
