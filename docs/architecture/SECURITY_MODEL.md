@@ -203,8 +203,13 @@ extra HTTP headers out of their git
 ([classify.rs](../../crates/aai-tools/src/builtin/shell_policy/classify.rs),
 [home.rs](../../crates/aai-tools/src/process/home.rs),
 [env.rs](../../crates/aai-tools/src/process/env.rs)).
-These are checks on names and on the environment. The command still runs as
-the owner's Windows user, with everything that user can read. Not blocked:
+These are checks on names and on the environment. The owner's command deny
+list (`format`, `diskpart`, `reg`, ...) is a name check too: it looks at the
+program and, for launchers, interpreters given inline code, `find -exec`,
+`awk` with `system()` and git given configuration (`-c`, `--config-env`,
+aliases), at the words of the arguments. A list of names is never complete. The command still runs as the
+owner's user, with everything that user can read and full network access.
+Not blocked:
 
 - a script that builds a program name or setting at run time (`& ('s'+'sh')`,
   an encoded command, a downloaded tool). Running arbitrary scripts needs the
@@ -220,8 +225,26 @@ the owner's Windows user, with everything that user can read. Not blocked:
 - the ssh-agent pipe `\\.\pipe\openssh-ssh-agent` and Pageant, open to every
   process of the user (a Job Object does not restrict named pipes);
 - the Windows Credential Manager reached directly (including the Git
-  Credential Manager's entries), and browser cookies.
+  Credential Manager's entries), and browser cookies;
+- what allowed build and test commands run: `npm run`, `npm test`,
+  `cargo build`, `cargo test`, `cargo fmt`, `make`, `pytest` and
+  `dotnet build` run project files the employee can edit (package scripts,
+  `build.rs`, Makefiles, test files, MSBuild targets), so the guard never sees
+  the commands inside them;
+- the network: commands can reach any address, upload what they read and
+  download and run tools (`network_scope` limits AmericanAI's own network
+  tools, not processes a command starts);
+- AmericanAI's own data folder (`%APPDATA%\com.americanai.desktop`: the
+  database, logs, backups) and the home folders of other employees, all
+  owned by the same user.
+
+On Linux and macOS the same holds: commands run as the owner's account, so
+`~/.ssh`, `ssh-agent` (`SSH_AUTH_SOCK` is dropped, but the socket can be
+found), the keyring (GNOME Keyring, KWallet, macOS Keychain), `~/.config`
+logins (for example `gh`, `gcloud`), AmericanAI's data folder and other
+employees' homes stay reachable.
 
 Only running employees' commands under a separate Windows account or in an
-AppContainer would close these. Until then, approve an unrestricted command
+AppContainer would close these (on Linux a separate user or a sandbox such
+as bubblewrap; on macOS a separate user or the App Sandbox). Until then, approve an unrestricted command
 only when you understand its command line.

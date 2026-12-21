@@ -20,8 +20,8 @@ const SSH_PROGRAMS: &[&str] = &[
     "pageant",
 ];
 
-/// Programs that run another program named in their arguments. Their
-/// arguments get the same deny-list check as a script.
+/// Programs that run another program or code named in their arguments.
+/// Their arguments get the same deny-list check as a script.
 const LAUNCHERS: &[&str] = &[
     "cmd",
     "powershell",
@@ -39,7 +39,126 @@ const LAUNCHERS: &[&str] = &[
     "nohup",
     "timeout",
     "xargs",
+    "sudo",
+    "doas",
+    "mshta",
+    "cscript",
+    "wscript",
+    "rundll32",
+    "regsvr32",
+    "forfiles",
+    "schtasks",
+    "msiexec",
+    "npx",
+    "pnpx",
+    "bunx",
+    "pkexec",
+    "systemd-run",
+    "pcalua",
 ];
+
+/// Interpreters that run code given inline with one of these flags, by base
+/// name (`python3.12`, `pythonw` and `node22` count as `python` and `node`).
+const INLINE_INTERPRETERS: &[(&str, &[&str])] = &[
+    ("python", &["-c"]),
+    ("py", &["-c"]),
+    ("node", &["-e", "--eval", "-p", "--print"]),
+    ("deno", &["eval"]),
+    ("bun", &["-e", "--eval"]),
+    ("perl", &["-e", "-E"]),
+    ("ruby", &["-e"]),
+    ("php", &["-r"]),
+];
+
+/// `python3.12` -> `python`, `pythonw` -> `python`, `node22` -> `node`.
+fn base_name(stem: &str) -> &str {
+    let bare = stem.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    match bare {
+        "pythonw" => "python",
+        other => other,
+    }
+}
+
+/// `arg` gives the short flag `flag` (`-e`), alone, joined to its value
+/// (`-c"code"`, `--eval=...`, via [`flag_hits`]) or inside a bundle of short
+/// flags (`-ne`, `-pe`, `-le`).
+fn gives_flag(arg: &str, flag: &str) -> bool {
+    if flag_hits(arg, flag) {
+        return true;
+    }
+    let mut letters = flag.chars().skip(1);
+    let (Some('-'), Some(letter), None) = (flag.chars().next(), letters.next(), letters.next())
+    else {
+        return false;
+    };
+    arg.strip_prefix('-').is_some_and(|rest| {
+        !rest.starts_with('-')
+            && rest
+                .chars()
+                .take_while(char::is_ascii_alphabetic)
+                .any(|c| c == letter)
+    })
+}
+
+/// git options that set configuration for the command: `core.pager`,
+/// `core.sshCommand`, filters, textconv, `gpg.program`, `protocol.ext` and
+/// aliases all run programs. Only options before the subcommand count.
+fn git_sets_config(args: &[String]) -> bool {
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        if !arg.starts_with('-') {
+            break;
+        }
+        if arg.starts_with("-c") {
+            return true;
+        }
+        if arg == "--config-env" || arg.starts_with("--config-env=") {
+            return true;
+        }
+        // Options that take the next argument as their value.
+        if matches!(
+            arg.as_str(),
+            "-C" | "--git-dir" | "--work-tree" | "--namespace"
+        ) {
+            it.next();
+        }
+    }
+    // An alias defined for later (`git config alias.x '!cmd'`).
+    args.iter().any(|a| a.to_lowercase().contains("alias."))
+}
+
+/// Whether `program` with `args` runs a command line or code taken from its
+/// arguments: a launcher, an interpreter given inline code, `find -exec`,
+/// `su -c`, `script -c`, `wmic process call create`, `awk` with `system()`,
+/// or `git` given configuration.
+fn runs_its_arguments(program: &str, args: &[String]) -> bool {
+    let Some(stem) = program_stem(program) else {
+        return false;
+    };
+    let has = |flags: &[&str]| args.iter().any(|a| flags.iter().any(|f| gives_flag(a, f)));
+    if LAUNCHERS.contains(&stem.as_str()) {
+        return true;
+    }
+    let base = base_name(&stem);
+    if let Some((_, flags)) = INLINE_INTERPRETERS.iter().find(|(p, _)| *p == base) {
+        return has(flags);
+    }
+    match base {
+        "find" => args.iter().any(|a| {
+            ["-exec", "-execdir", "-ok", "-okdir"]
+                .iter()
+                .any(|f| a.eq_ignore_ascii_case(f))
+        }),
+        "su" | "script" => has(&["-c", "--command"]),
+        "wmic" => {
+            let all = args.join(" ").to_lowercase();
+            all.contains("process") && all.contains("create")
+        }
+        "awk" | "gawk" | "mawk" | "nawk" => args.iter().any(|a| a.contains("system")),
+        "git" => git_sets_config(args),
+        _ => false,
+    }
+}
 
 /// Text that would choose the ssh command git runs: `GIT_SSH`,
 /// `GIT_SSH_COMMAND`, `GIT_SSH_VARIANT`, `core.sshCommand` (also through
@@ -90,8 +209,7 @@ impl ShellPolicy {
         {
             return ssh_denied(&format!("{word} is not allowed"));
         }
-        if let Some(stem) = program_stem(program)
-            && LAUNCHERS.contains(&stem.as_str())
+        if runs_its_arguments(program, args)
             && let Some(word) = args
                 .iter()
                 .flat_map(|a| script_words(a))
