@@ -14,6 +14,7 @@ pub mod assistant;
 pub mod attachments;
 pub mod audit;
 pub mod automations;
+pub mod away;
 pub mod backups;
 pub mod chat;
 pub mod chat_tools;

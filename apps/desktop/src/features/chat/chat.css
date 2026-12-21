@@ -1283,3 +1283,17 @@
 .conversation-column > .panel {
   margin-top: var(--s4);
 }
+
+/* "While you were away" above the conversation, the screen the app opens in. */
+.chat-away-recap:empty {
+  display: none;
+}
+.chat-away-recap {
+  flex: none;
+  padding: var(--s3) var(--s4) 0;
+  max-height: 50%;
+  overflow-y: auto;
+}
+.chat-away-recap .panel {
+  margin: 0;
+}

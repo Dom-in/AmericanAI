@@ -18,6 +18,9 @@ import { PeopleColumn } from "./PeopleColumn";
 import { keepOldFollowUps, openTabs, peopleHidden, useStored, withTab, withoutTab } from "./stored";
 import "./chat.css";
 
+// The recap after an absence; loaded on first use so the chat start-up bundle stays small.
+const AwayRecap = lazy(() => import("@/features/home/AwayRecap").then((m) => ({ default: m.AwayRecap })));
+
 const HireDialog = lazy(() => import("@/features/organisation/OrgPage").then((m) => ({ default: m.HireDialog })));
 
 /** Whom to show first: the last open chat, else the newest conversation, else the first person. */
@@ -83,6 +86,11 @@ export function ChatPage() {
       <ChatTabs tabs={open} activeId={person.employee_id} onClose={close} onNew={findSomeone} peopleHidden={hidden} onShowPeople={() => setHidden(false)}>
         <HeaderModel key={person.employee_id} person={person} />
       </ChatTabs>
+      <Suspense fallback={null}>
+        <div className="chat-away-recap">
+          <AwayRecap />
+        </div>
+      </Suspense>
       <Conversation key={person.employee_id} person={person} people={people} />
     </>
   ) : list.isPending ? (

@@ -40,6 +40,7 @@ routing_preview
 global_search
 settings_get
 settings_set
+home_mark_looked
 company_safety_settings_get
 emergency_stop_get
 emergency_stop_set
