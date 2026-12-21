@@ -44,7 +44,8 @@ restart, until you release it.
 
 The rail on the left groups the screens: Home, Company, Work, Chat, AI Resources,
 Build, Knowledge, Marketplace, Insight and Settings. Press **Ctrl+K** to search for any screen
-or command. The bell in the title bar shows notifications (completed tasks,
+or command. Type a question there, such as *how do I hire someone*, for a short answer that
+opens the right screen. The bell in the title bar shows notifications (completed tasks,
 blocked or failed work, approval requests). The status bar at the bottom shows
 how many employees are working and how many items are waiting for you.
 
