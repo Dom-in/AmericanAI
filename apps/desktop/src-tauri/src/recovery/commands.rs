@@ -7,7 +7,7 @@ use crate::error::{ApiError, ApiResult};
 use aai_app::BackupEntry;
 use aai_app::recovery::starts::{StartMode, Starts};
 use aai_app::recovery::{self, LogTail};
-use aai_backup::{RestorePlan, StagedRestore};
+use aai_backup::{RestorePlan, StagedRestore, UndoneSwap, UnexpectedSwap};
 use aai_core::CoreError;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -140,6 +140,44 @@ pub async fn recovery_restore_stage(
         tracing::error!(error = %e, restore = %staged.restore_id, "the restore could not be noted for the audit trail; only this log and the backup log will show it");
     }
     Ok(staged)
+}
+
+/// A restore that was being swapped in although it was not staged last, if
+/// any. It stops every start until it is undone.
+#[tauri::command]
+pub async fn recovery_unfinished_restore(
+    starts: State<'_, Starts>,
+    state: State<'_, RecoveryState>,
+) -> ApiResult<Option<UnexpectedSwap>> {
+    require_failed_open(&starts)?;
+    Ok(state.restore()?.unfinished_restore()?)
+}
+
+/// After the owner confirmed: put back the data that was there before that
+/// restore began. Nothing is deleted; the audit entry follows at the next start.
+#[tauri::command]
+pub async fn recovery_undo_unfinished_restore(
+    starts: State<'_, Starts>,
+    state: State<'_, RecoveryState>,
+    restore_id: String,
+) -> ApiResult<UndoneSwap> {
+    require_failed_open(&starts)?;
+    // Noted first, so the entry is written even if the window closes now.
+    starts
+        .set_unaudited_undo(Some(&restore_id))
+        .map_err(|e| file_error("the undo could not be noted for the audit trail", &e))?;
+    match state.restore()?.undo_unfinished_restore(&restore_id) {
+        Ok(undone) => {
+            tracing::warn!(restore = %undone.restore_id, kept_as = %undone.kept_as.display(), "an unfinished restore was undone from the recovery window");
+            Ok(undone)
+        }
+        Err(e) => {
+            if let Err(clear) = starts.set_unaudited_undo(None) {
+                tracing::warn!(error = %clear, "the undo note could not be cleared");
+            }
+            Err(e.into())
+        }
+    }
 }
 
 fn file_error(what: &str, e: &std::io::Error) -> ApiError {

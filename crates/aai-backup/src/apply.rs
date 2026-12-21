@@ -249,6 +249,98 @@ pub async fn apply_staged_at_startup(
     .await
 }
 
+/// A swap begun for another restore than the one expected (see
+/// [`BackupError::RestoreNotExpected`]): the start stops until it is undone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UnexpectedSwap {
+    pub restore_id: String,
+    pub staged_at: DateTime<Utc>,
+    pub backup_created_at: DateTime<Utc>,
+    /// Labels of what it was replacing (`database`, `root:<name>`).
+    pub replacing: Vec<String>,
+}
+
+/// What [`undo_unexpected_swap`] did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UndoneSwap {
+    pub restore_id: String,
+    /// The marker, kept for a look.
+    pub kept_as: PathBuf,
+    /// Where the data the swap had moved in is kept.
+    pub kept_data: Vec<PathBuf>,
+}
+
+fn unexpected_marker(
+    db_path: &Path,
+    key: &MarkerKey,
+    expected: Option<&str>,
+) -> BackupResult<Option<PendingRestore>> {
+    let Some(marker) = read_pending(db_path, key)? else {
+        return Ok(None);
+    };
+    validate_marker(db_path, &marker)?;
+    Ok(
+        (marker.state == PendingState::Swapping && expected != Some(marker.restore_id.as_str()))
+            .then_some(marker),
+    )
+}
+
+/// The swap that stops the start because it is not for the restore expected, if any.
+pub fn unexpected_swap(
+    db_path: &Path,
+    key: &MarkerKey,
+    expected: Option<&str>,
+) -> BackupResult<Option<UnexpectedSwap>> {
+    Ok(
+        unexpected_marker(db_path, key, expected)?.map(|m| UnexpectedSwap {
+            restore_id: m.restore_id,
+            staged_at: m.staged_at,
+            backup_created_at: m.backup_created_at,
+            replacing: m.items.iter().map(|i| i.label.clone()).collect(),
+        }),
+    )
+}
+
+/// Put back the data that was there before an unexpected swap began
+/// (`restore_id`: the one the owner was shown and confirmed). Nothing is
+/// deleted: what the swap had moved in goes back to its staging folder, and
+/// the marker is kept as `restore-undone-<id>.json`.
+pub fn undo_unexpected_swap(
+    db_path: &Path,
+    key: &MarkerKey,
+    expected: Option<&str>,
+    restore_id: &str,
+) -> BackupResult<UndoneSwap> {
+    let marker = unexpected_marker(db_path, key, expected)?
+        .filter(|m| m.restore_id == restore_id)
+        .ok_or_else(|| {
+            BackupError::Invalid(format!(
+                "there is no unfinished restore {restore_id} to undo any more"
+            ))
+        })?;
+    if let Err(e) = marker.items.iter().rev().try_for_each(rollback_item) {
+        tracing::error!(restore = %restore_id, error = %e, "the unfinished restore could not be undone");
+        return Err(BackupError::ApplyFailed {
+            step: "undo".into(),
+            cause: e.to_string(),
+            rolled_back: false,
+        });
+    }
+    let marker_path = pending_marker_path(db_path);
+    let kept_as = db_path.with_file_name(format!(
+        "restore-undone-{}.json",
+        uuid::Uuid::now_v7().simple()
+    ));
+    fs::rename(&marker_path, &kept_as)
+        .map_err(|e| BackupError::io_at("set aside", &marker_path, e))?;
+    tracing::warn!(restore = %restore_id, kept_as = %kept_as.display(), "an unfinished restore that was not expected was undone");
+    Ok(UndoneSwap {
+        restore_id: marker.restore_id,
+        kept_as,
+        kept_data: marker.staging_dirs,
+    })
+}
+
 /// Keep `marker` (already verified, not expected) where it is never acted
 /// on, and remove its staged copies of the data. Data a restore replaced
 /// (its `previous` folders) is never removed here.
@@ -1194,6 +1286,49 @@ mod tests {
         assert_old_state(&f);
         assert!(exists(&pending_marker_path(&f.db)));
         assert!(exists(&f.marker.items[0].staged));
+    }
+
+    #[test]
+    fn an_unexpected_swap_can_be_undone_and_nothing_is_deleted() {
+        for step in STEPS.iter().filter(|s| **s != "commit") {
+            let f = fixture(true);
+            let crashed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                apply_blocking(&f.db, &key(), Some("r1"), &|s| {
+                    if s == *step {
+                        panic!("simulated crash at {s}")
+                    } else {
+                        Ok(())
+                    }
+                })
+            }));
+            assert!(crashed.is_err(), "{step}");
+            // The restore is no longer the one expected: the start stops.
+            assert!(matches!(
+                apply_blocking(&f.db, &key(), None, &no_hook),
+                Err(BackupError::RestoreNotExpected(_))
+            ));
+            assert_eq!(unexpected_swap(&f.db, &key(), Some("r1")).unwrap(), None);
+            let shown = unexpected_swap(&f.db, &key(), None)
+                .unwrap()
+                .expect("shown");
+            assert_eq!(shown.restore_id, "r1");
+            assert!(undo_unexpected_swap(&f.db, &key(), None, "another").is_err());
+
+            let undone = undo_unexpected_swap(&f.db, &key(), None, "r1").unwrap();
+            assert_old_state(&f);
+            assert!(!exists(&pending_marker_path(&f.db)), "{step}");
+            assert!(fs::read_to_string(&undone.kept_as).unwrap().contains("r1"));
+            assert_eq!(
+                fs::read(&f.marker.items[0].staged).unwrap(),
+                NEW_DB,
+                "{step}: what it moved in is kept"
+            );
+            assert_eq!(undone.kept_data, f.marker.staging_dirs);
+            assert_eq!(
+                apply_blocking(&f.db, &key(), None, &no_hook).unwrap(),
+                ApplyOutcome::NothingPending
+            );
+        }
     }
 
     #[test]

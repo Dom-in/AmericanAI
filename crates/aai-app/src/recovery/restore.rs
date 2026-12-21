@@ -11,8 +11,8 @@ use super::backup_files;
 use crate::AppCore;
 use crate::backups::{data_layout, marker};
 use aai_backup::{
-    AppliedRestore, BackupConfig, BackupEventKind, Control, Passphrase, RestoreManager,
-    RestorePlan, StageOptions, StagedRestore,
+    AppliedRestore, BackupConfig, BackupEventKind, Control, MarkerKey, Passphrase, RestoreManager,
+    RestorePlan, StageOptions, StagedRestore, UndoneSwap, UnexpectedSwap,
 };
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::SecretStore;
@@ -24,6 +24,7 @@ pub struct OfflineRestore {
     data_dir: PathBuf,
     manager: RestoreManager,
     secrets: Arc<dyn SecretStore>,
+    key: MarkerKey,
 }
 
 impl OfflineRestore {
@@ -31,12 +32,36 @@ impl OfflineRestore {
     /// staged restore: the next start would refuse it.
     pub fn open(data_dir: &Path, secrets: Arc<dyn SecretStore>) -> CoreResult<Self> {
         let key = marker::marker_key(secrets.as_ref())?;
-        let config = BackupConfig::new(data_layout(data_dir), key)?;
+        let config = BackupConfig::new(data_layout(data_dir), key.clone())?;
         Ok(Self {
             data_dir: data_dir.to_path_buf(),
             manager: RestoreManager::new(config)?,
             secrets,
+            key,
         })
+    }
+
+    /// A restore that was being swapped in although it is not the one staged
+    /// last. It stops every start until it is undone.
+    pub fn unfinished_restore(&self) -> CoreResult<Option<UnexpectedSwap>> {
+        let expected = marker::expected_restore(self.secrets.as_ref())?;
+        Ok(aai_backup::unexpected_swap(
+            &data_layout(&self.data_dir).db_path,
+            &self.key,
+            expected.as_deref(),
+        )?)
+    }
+
+    /// Put back the data that was there before that restore began, after the
+    /// owner confirmed `restore_id`. Nothing is deleted.
+    pub fn undo_unfinished_restore(&self, restore_id: &str) -> CoreResult<UndoneSwap> {
+        let expected = marker::expected_restore(self.secrets.as_ref())?;
+        Ok(aai_backup::undo_unexpected_swap(
+            &data_layout(&self.data_dir).db_path,
+            &self.key,
+            expected.as_deref(),
+            restore_id,
+        )?)
     }
 
     /// Step 1: verify one of the listed backups and describe what it replaces.
@@ -124,6 +149,26 @@ impl AppCore {
         }));
         self.security.audit().record(entry).await?;
         Ok(true)
+    }
+
+    /// Write the audit entry for an unfinished restore that the owner undid
+    /// in the recovery window, where the database could not be opened.
+    pub async fn audit_offline_undo(&self, restore_id: &str) -> CoreResult<()> {
+        let entry = AuditEntry::new(
+            &Actor::System,
+            Action::BackupRestore,
+            &Resource::App,
+            AuditOutcome::Allowed,
+        )
+        .with_reason(
+            "An unfinished restore that was not the one staged last was undone from the recovery window: the data that was there before it was put back. Nobody was signed in, because the database could not be opened.",
+        )
+        .with_details(serde_json::json!({
+            "from_recovery_window": true,
+            "undone_unexpected_restore": restore_id,
+        }));
+        self.security.audit().record(entry).await?;
+        Ok(())
     }
 
     async fn applied_in_log(&self, restore_id: &str) -> CoreResult<Option<AppliedRestore>> {

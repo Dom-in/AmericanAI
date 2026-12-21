@@ -1,4 +1,4 @@
-import { Archive, Copy, FolderOpen, LayoutDashboard, Play, ScrollText, ShieldCheck } from "lucide-react";
+import { Archive, Copy, FolderOpen, LayoutDashboard, Play, ScrollText, ShieldCheck, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Button, EmptyState, ErrorState, Skeleton } from "@/components/ui";
@@ -8,7 +8,7 @@ import { formatBytes, formatDateTime } from "@/lib/format";
 import { plural, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { BackupEntry } from "@/lib/api-backups";
-import { recoveryApi, type RecoveryOverview } from "./api";
+import { recoveryApi, type RecoveryOverview, type UnfinishedRestore } from "./api";
 import { BringBackDialog } from "./BringBackDialog";
 import { clearStoredLayout } from "./layoutReset";
 
@@ -61,6 +61,7 @@ export function RecoveryScreen() {
         <p className="muted">{t("recovery.startSafelyHint")}</p>
       </header>
       {overview.state === "failed" && <ErrorState compact error={overview.error} title={t("recovery.loadFailed")} onRetry={reload} />}
+      {overview.state === "ready" && overview.value.can_restore && <UnfinishedRestoreSection />}
       <LogSection />
       <BackupsSection canRestore={overview.state === "ready" && overview.value.can_restore} />
       <LayoutSection asked={overview.state === "ready" && overview.value.layout_reset_asked} />
@@ -206,6 +207,60 @@ function BackupsSection({ canRestore }: { canRestore: boolean }) {
           {chosen && <BringBackDialog backup={chosen} onClose={() => setChosen(null)} />}
         </>
       )}
+    </Block>
+  );
+}
+
+/**
+ * A restore that was being put in place although it is not the one chosen last stops every start.
+ * The owner can put back the data that was there before; nothing is deleted.
+ */
+function UnfinishedRestoreSection() {
+  const t = useT();
+  const [found, reload] = useLoad<UnfinishedRestore | null>(recoveryApi.unfinishedRestore);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  if (found.state === "loading") return null;
+  if (found.state === "failed") return <ErrorState compact error={found.error} title={t("recovery.unfinishedFailed")} onRetry={reload} />;
+  const unfinished = found.value;
+  if (!unfinished) return null;
+
+  const undo = async () => {
+    setBusy(true);
+    try {
+      await recoveryApi.undoUnfinishedRestore(unfinished.restore_id);
+      setDone(true);
+    } catch (e) {
+      toast("error", t("recovery.undoFailed"), message(e));
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <Block
+      title={t("recovery.unfinishedTitle")}
+      actions={
+        <Button size="sm" icon={Undo2} onClick={() => setConfirming(true)} disabled={done}>
+          {t("recovery.undoUnfinished")}
+        </Button>
+      }
+    >
+      {done ? (
+        <p role="status">{t("recovery.undoDone")}</p>
+      ) : (
+        <>
+          <p>{t("recovery.unfinishedBody", { date: formatDateTime(unfinished.backup_created_at) })}</p>
+          <p className="muted">{t("recovery.unfinishedKept")}</p>
+        </>
+      )}
+      <ConfirmDialog open={confirming} onClose={() => setConfirming(false)} onConfirm={() => void undo()} title={t("recovery.undoTitle")} confirmLabel={t("recovery.undoUnfinished")} busy={busy}>
+        <p>{t("recovery.undoBody")}</p>
+        <p className="muted">{t("recovery.unfinishedKept")}</p>
+      </ConfirmDialog>
     </Block>
   );
 }

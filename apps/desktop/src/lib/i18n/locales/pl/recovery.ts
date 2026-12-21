@@ -44,4 +44,13 @@ export default {
   bringBackFailed: "Nie udało się przywrócić kopii",
   noCopy: "Nie udało się najpierw skopiować obecnych danych",
   noCopyHint: "Możesz kontynuować bez tej kopii. Obecne pliki i tak zostaną odłożone na bok i zachowane na tym komputerze.",
+  unfinishedTitle: "Niedokończone przywracanie blokuje uruchomienie",
+  unfinishedBody: "Kopia zapasowa z {date} była właśnie wstawiana, ale to nie ta, którą wybrano ostatnio. Ktoś mógł podłożyć starą. Możesz to cofnąć, a wrócą dane, które były wcześniej.",
+  unfinishedKept: "Nic nie jest usuwane. Częściowo skopiowane dane i notatka o nich zostają w folderze danych.",
+  undoUnfinished: "Cofnij",
+  undoTitle: "Cofnąć niedokończone przywracanie?",
+  undoBody: "Dane sprzed rozpoczęcia tego przywracania wracają na miejsce. Dziennik bezpieczeństwa zapisze to przy następnym uruchomieniu.",
+  undoDone: "Cofnięto. Wcześniejsze dane wróciły. Uruchom aplikację ponownie.",
+  undoFailed: "Nie udało się cofnąć przywracania",
+  unfinishedFailed: "To okno nie mogło sprawdzić, czy jest niedokończone przywracanie",
 };

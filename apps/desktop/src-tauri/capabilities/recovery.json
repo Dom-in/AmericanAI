@@ -13,6 +13,8 @@
     "allow-recovery-start",
     "allow-recovery-reset-layout",
     "allow-recovery-restore-plan",
-    "allow-recovery-restore-stage"
+    "allow-recovery-restore-stage",
+    "allow-recovery-unfinished-restore",
+    "allow-recovery-undo-unfinished-restore"
   ]
 }

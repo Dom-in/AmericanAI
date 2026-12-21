@@ -12,6 +12,14 @@ export interface RecoveryOverview {
   can_restore: boolean;
 }
 
+/** aai-backup `UnexpectedSwap`: a restore being swapped in that was not staged last. */
+export interface UnfinishedRestore {
+  restore_id: string;
+  staged_at: string;
+  backup_created_at: string;
+  replacing: string[];
+}
+
 export interface LogTail {
   file_name: string;
   text: string;
@@ -29,6 +37,8 @@ export const recoveryApi = {
   restorePlan: (path: string, passphrase: string | null) => call<RestorePlan>("recovery_restore_plan", { path, passphrase }),
   restoreStage: (confirmationToken: string, passphrase: string | null, allowWithoutSafetyBackup: boolean) =>
     call<StagedRestore>("recovery_restore_stage", { confirmationToken, passphrase, allowWithoutSafetyBackup }),
+  unfinishedRestore: () => call<UnfinishedRestore | null>("recovery_unfinished_restore"),
+  undoUnfinishedRestore: (restoreId: string) => call<unknown>("recovery_undo_unfinished_restore", { restoreId }),
 } as const;
 
 /** Only the app's own window may call these. */

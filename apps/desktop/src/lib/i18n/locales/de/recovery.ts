@@ -44,4 +44,13 @@ export default {
   bringBackFailed: "Die Sicherung konnte nicht zurückgeholt werden",
   noCopy: "Ihre aktuellen Daten konnten vorher nicht kopiert werden",
   noCopyHint: "Sie können ohne diese Kopie fortfahren. Die aktuellen Dateien werden trotzdem beiseitegelegt und bleiben auf diesem Computer.",
+  unfinishedTitle: "Eine unfertige Wiederherstellung verhindert den Start",
+  unfinishedBody: "Eine Sicherung vom {date} wurde gerade eingesetzt, aber es ist nicht die, die Sie zuletzt gewählt haben. Vielleicht hat jemand eine alte zurückgelegt. Sie können das rückgängig machen, dann sind die vorherigen Daten wieder da.",
+  unfinishedKept: "Nichts wird gelöscht. Die teilweise kopierten Daten und ein Vermerk dazu bleiben im Datenordner.",
+  undoUnfinished: "Rückgängig machen",
+  undoTitle: "Unfertige Wiederherstellung rückgängig machen?",
+  undoBody: "Die Daten von vor dieser Wiederherstellung werden zurückgelegt. Das Sicherheitsprotokoll vermerkt es beim nächsten Start.",
+  undoDone: "Rückgängig gemacht. Ihre früheren Daten sind wieder da. Starten Sie die App erneut.",
+  undoFailed: "Die Wiederherstellung konnte nicht rückgängig gemacht werden",
+  unfinishedFailed: "Dieses Fenster konnte nicht prüfen, ob eine Wiederherstellung unfertig ist",
 };

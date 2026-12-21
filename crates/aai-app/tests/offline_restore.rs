@@ -112,3 +112,35 @@ async fn only_listed_backups_are_read() {
         "{refused:?}"
     );
 }
+
+#[tokio::test]
+async fn an_undone_restore_is_recorded_and_a_clean_folder_has_none() {
+    let dir = tempfile::tempdir().unwrap();
+    let secrets = Arc::new(MemorySecretStore::default());
+    let core = open(dir.path(), &secrets).await.unwrap();
+    let restore = OfflineRestore::open(dir.path(), secrets.clone()).unwrap();
+    assert!(restore.unfinished_restore().unwrap().is_none());
+    assert!(
+        restore.undo_unfinished_restore("r9").is_err(),
+        "nothing to undo"
+    );
+
+    core.audit_offline_undo("r9").await.unwrap();
+    let authority = core.security.take_session_authority().unwrap();
+    authority.bootstrap_owner("Owner", None).await.unwrap();
+    let actor = authority.start_unlocked_session().await.unwrap().0.actor();
+    let page = core
+        .audit_page(
+            &actor,
+            &AuditQuery {
+                action: Some("backup.restore".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.entries.len(), 1, "{:?}", page.entries);
+    assert_eq!(page.entries[0].details["undone_unexpected_restore"], "r9");
+    assert!(core.verify_audit_trail().await.problems.is_empty());
+    core.db.close().await;
+}

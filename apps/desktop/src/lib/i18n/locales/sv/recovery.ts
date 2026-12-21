@@ -44,4 +44,13 @@ export default {
   bringBackFailed: "Säkerhetskopian kunde inte återställas",
   noCopy: "Dina nuvarande data kunde inte kopieras först",
   noCopyHint: "Du kan fortsätta utan den kopian. De nuvarande filerna läggs ändå undan och finns kvar på datorn.",
+  unfinishedTitle: "En ofullbordad återställning stoppar starten",
+  unfinishedBody: "En säkerhetskopia från {date} höll på att sättas på plats, men det är inte den du valde senast. Någon kan ha lagt tillbaka en gammal. Du kan ångra den, så kommer det som fanns innan tillbaka.",
+  unfinishedKept: "Inget tas bort. De delvis kopierade uppgifterna och en anteckning om dem ligger kvar i datamappen.",
+  undoUnfinished: "Ångra",
+  undoTitle: "Ångra den ofullbordade återställningen?",
+  undoBody: "Det som fanns innan återställningen började läggs tillbaka. Säkerhetsloggen noterar det vid nästa start.",
+  undoDone: "Ångrat. Dina tidigare uppgifter är tillbaka. Starta appen igen.",
+  undoFailed: "Återställningen kunde inte ångras",
+  unfinishedFailed: "Det här fönstret kunde inte kontrollera om en återställning är ofullbordad",
 };
