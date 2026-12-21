@@ -6,8 +6,8 @@ use aai_app::TaskView;
 use aai_app::{Change, Readable};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId, ProjectId, TaskId};
 use aai_tasks::{
-    Board, ColumnKey, KindSuggestion, MoveOutcome, NewTask, Priority, ProposedAssignment, Task, TaskCategory,
-    TaskFilter, TaskPatch, TaskSpec, Transition, TransitionOutcome,
+    Board, ColumnKey, KindSuggestion, MoveOutcome, NewTask, Priority, ProposedAssignment, Task,
+    TaskCategory, TaskFilter, TaskPatch, TaskSpec, Transition, TransitionOutcome,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer};
