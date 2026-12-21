@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-speak-end"
+description = "Enables the voice_speak_end command without any pre-configured scope."
+commands.allow = ["voice_speak_end"]
+
+[[permission]]
+identifier = "deny-voice-speak-end"
+description = "Denies the voice_speak_end command without any pre-configured scope."
+commands.deny = ["voice_speak_end"]
