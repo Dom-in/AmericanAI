@@ -27,6 +27,7 @@ const off: BridgeStatus = {
   own_models: [],
   work: null,
   requests: [],
+  may_see_work: true,
 };
 const pc: PairedComputer = {
   id: "d1",

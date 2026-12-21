@@ -3,8 +3,10 @@
 
 use super::*;
 use aai_app::bridge::{HandOverStage, RequestState, WorkRequest, WorkRules};
+use aai_comms::{NotificationFilter, NotificationKind};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
+use aai_security::{CompanyScope, NewCredential, NewUser, Role as UserRole, Secret};
 use aai_tasks::{NewTask, TaskStatus};
 use std::path::{Path, PathBuf};
 
@@ -538,4 +540,165 @@ async fn a_task_does_not_outlive_the_app() {
         .bridge_take_back(&w.main.owner, task)
         .await
         .unwrap();
+}
+
+/// "Off" is saved before the tasks are taken back, whatever becomes of them.
+#[tokio::test]
+async fn off_stays_off_when_a_task_cannot_come_back() {
+    let w = World::ready().await;
+    let stuck = w.hanging("stuck").await;
+    let other = w.task("comes back").await;
+    w.hand_over(other).await;
+    w.reaches(other, HandOverStage::Asking).await;
+    // Something it needs is open again, so it cannot be assigned.
+    let needed = w.task("needed first").await;
+    sqlx::query("INSERT INTO task_dependencies (task_id, depends_on_id) VALUES (?, ?)")
+        .bind(stuck.to_string())
+        .bind(needed.to_string())
+        .execute(w.main.core.db.pool())
+        .await
+        .unwrap();
+
+    let core = &w.main.core;
+    core.bridge_set_on(&w.main.owner, false).await.unwrap();
+    let s = w.main.status().await;
+    assert!(!s.on && s.listening.is_none());
+    assert_eq!(w.status(stuck).await, TaskStatus::InProgress);
+    assert_eq!(w.status(other).await, TaskStatus::Assigned);
+    assert_eq!(w.stage(other).await, HandOverStage::TakenBack);
+    until("it ended there", || async {
+        let all = w.other.status().await.requests;
+        all.iter().all(|r| r.state == RequestState::Stopped)
+    })
+    .await;
+
+    let restarted = AppCore::assemble(
+        core.db.clone(),
+        core.secrets.clone(),
+        w.main._dir.path().join("ws"),
+    )
+    .await
+    .unwrap();
+    restarted.start_bridge().await;
+    let s = restarted.bridge_status(&w.main.owner).await.unwrap();
+    assert!(!s.on && s.listening.is_none());
+}
+
+/// Offer after offer does not become notification after notification.
+#[tokio::test]
+async fn one_notification_while_a_question_is_open() {
+    let w = World::ready().await;
+    let told = || async {
+        let filter = NotificationFilter {
+            kinds: vec![NotificationKind::ApprovalNeeded],
+            ..Default::default()
+        };
+        let all = w.other.core.notifications.list(&filter).await;
+        all.unwrap().len()
+    };
+    let mut tasks = Vec::new();
+    for title in ["one", "two", "three"] {
+        let task = w.task(title).await;
+        w.hand_over(task).await;
+        w.reaches(task, HandOverStage::Asking).await;
+        assert_eq!(told().await, 1, "{title}");
+        tasks.push(task);
+    }
+    assert_eq!(w.other.status().await.requests.len(), 3);
+    for task in &tasks {
+        let core = &w.main.core;
+        core.bridge_take_back(&w.main.owner, *task).await.unwrap();
+    }
+    let all_closed = || async {
+        let all = w.other.status().await.requests;
+        all.iter().all(|r| r.state == RequestState::Stopped)
+    };
+    until("closed there", all_closed).await;
+
+    // Nothing is open: the next question is told again.
+    let task = tasks[0];
+    w.hand_over(task).await;
+    w.reaches(task, HandOverStage::Asking).await;
+    assert_eq!(told().await, 2);
+    let core = &w.main.core;
+    core.bridge_take_back(&w.main.owner, task).await.unwrap();
+    until("closed there", all_closed).await;
+
+    // But not without end.
+    for _ in 0..20 {
+        sqlx::query(
+            "INSERT INTO bridge_requests (lease_id, device_id, device_name, title, body, state, created_at)
+             SELECT ?, device_id, device_name, title, body, 'stopped', ? FROM bridge_requests LIMIT 1",
+        )
+        .bind(uuid::Uuid::now_v7().to_string())
+        .bind(chrono::Utc::now().to_rfc3339())
+        .execute(w.other.core.db.pool())
+        .await
+        .unwrap();
+    }
+    w.hand_over(task).await;
+    w.reaches(task, HandOverStage::Asking).await;
+    assert_eq!(told().await, 2);
+    // The page still asks.
+    let open = w.other.status().await.requests;
+    assert!(open.iter().any(|r| r.state == RequestState::Asking));
+}
+
+/// Every manager may look at the page. The work itself is for those who may
+/// see the company that does it.
+#[tokio::test]
+async fn others_do_not_see_the_text_or_the_folder() {
+    let mut w = World::ready().await;
+    let task = w.task("Private").await;
+    w.hand_over(task).await;
+    w.reaches(task, HandOverStage::Asking).await;
+    // More than one person needs the app lock, which signs everyone out.
+    let password = |name: &str| format!("{name} long enough 4711");
+    let authority = &w.other.authority;
+    let (session, _) = authority.start_unlocked_session().await.unwrap();
+    let lock = NewCredential::password(password("Owner"));
+    let security = &w.other.core.security;
+    security.enable_app_lock(&session, lock).await.unwrap();
+    let secret = Secret::new(password("Owner"));
+    let login = authority.login(session.user_id(), &secret).await;
+    w.other.owner = login.unwrap().0.actor();
+
+    let core = &w.other.core;
+    let elsewhere = core.org.create_company(NewCompany::named("Elsewhere"));
+    let elsewhere = elsewhere.await.unwrap().id;
+    let here = w.other.status().await.work.unwrap().company_id;
+
+    let mut seen = Vec::new();
+    for (name, company) in [("Not theirs", elsewhere), ("Theirs", here)] {
+        let new = NewUser {
+            display_name: name.into(),
+            role: UserRole::Manager,
+            scope: CompanyScope::only([company]),
+            credential: NewCredential::password(password(name)),
+        };
+        let user = core.security.create_user(&w.other.owner, new).await;
+        let secret = Secret::new(password(name));
+        let login = w.other.authority.login(user.unwrap().id, &secret).await;
+        let manager = login.unwrap().0.actor();
+        seen.push(core.bridge_status(&manager).await.unwrap());
+        let id = w.request().await.id;
+        if company == elsewhere {
+            assert!(core.bridge_work_answer(&manager, id, true).await.is_err());
+        }
+    }
+    seen.push(w.other.status().await);
+
+    let hidden = &seen[0];
+    assert!(!hidden.may_see_work);
+    assert_eq!(hidden.work.as_ref().unwrap().folder, "");
+    assert_eq!(hidden.requests.len(), 1);
+    assert_eq!(hidden.requests[0].body, "");
+    let whole = serde_json::to_string(hidden).unwrap();
+    assert!(!whole.contains("Use the folder."));
+    for s in &seen[1..] {
+        assert!(s.may_see_work);
+        let folder = &s.work.as_ref().unwrap().folder;
+        assert_eq!(Path::new(folder).file_name().unwrap(), "mine");
+        assert_eq!(s.requests[0].body, "Use the folder.");
+    }
 }

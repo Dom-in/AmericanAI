@@ -49,14 +49,14 @@ function OpenRequest({ r, status, action }: { r: WorkRequest; status: BridgeStat
         <strong>{r.title}</strong>
         {r.body && <p>{r.body}</p>}
       </div>
-      {asking && w && <p className="bridge-pc-note">{t(w.change_files ? "bridge.work.mayChange" : "bridge.work.mayRead", { folder: w.folder })}</p>}
+      {asking && w?.folder && <p className="bridge-pc-note">{t(w.change_files ? "bridge.work.mayChange" : "bridge.work.mayRead", { folder: w.folder })}</p>}
       <div className="toolbar">
         {asking ? (
           <>
-            <Button variant="primary" busy={action.busy} disabled={status.stopped} onClick={() => action.run(() => bridgeApi.workAnswer(r.id, true))}>
+            <Button variant="primary" busy={action.busy} disabled={status.stopped || !status.may_see_work} onClick={() => action.run(() => bridgeApi.workAnswer(r.id, true))}>
               {t("bridge.work.yes")}
             </Button>
-            <Button disabled={action.busy} onClick={() => action.run(() => bridgeApi.workAnswer(r.id, false))}>
+            <Button disabled={action.busy || !status.may_see_work} onClick={() => action.run(() => bridgeApi.workAnswer(r.id, false))}>
               {t("bridge.work.no")}
             </Button>
           </>

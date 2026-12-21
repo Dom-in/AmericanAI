@@ -254,8 +254,10 @@ impl AppCore {
             }
             if !asked {
                 asked = true;
+                if requests.is_worth_telling(request.id).await? {
+                    self.tell_owner_of_request(request).await;
+                }
                 ctx.status(ASKING).await;
-                self.tell_owner_of_request(request).await;
             }
             self.wait_a_moment(cancel).await;
         }

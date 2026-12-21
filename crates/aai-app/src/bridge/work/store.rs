@@ -8,6 +8,8 @@ use std::str::FromStr;
 
 /// How many finished ones the page shows.
 const RECENT: i64 = 5;
+/// After this many questions in an hour the owner is not notified of more.
+const TELL_PER_HOUR: i64 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -160,6 +162,25 @@ impl Requests {
         .await
         .map_err(internal)?;
         rows.iter().map(from_row).collect()
+    }
+
+    /// Whether the owner is notified of this question. Not while an earlier
+    /// one is open, because the page shows them together, and not without
+    /// end: the main computer could ask and take back again and again.
+    pub(super) async fn is_worth_telling(&self, id: LeaseId) -> CoreResult<bool> {
+        let hour_ago = (Utc::now() - chrono::Duration::hours(1)).to_rfc3339();
+        let (open, asked): (i64, i64) = sqlx::query_as(
+            "SELECT COUNT(CASE WHEN state = 'asking' THEN 1 END),
+                    COUNT(CASE WHEN by_allowance = 0 AND created_at > ? THEN 1 END)
+             FROM bridge_requests
+             WHERE rowid < (SELECT rowid FROM bridge_requests WHERE lease_id = ?)",
+        )
+        .bind(hour_ago)
+        .bind(id.to_string())
+        .fetch_one(&self.0)
+        .await
+        .map_err(internal)?;
+        Ok(open == 0 && asked < TELL_PER_HOUR)
     }
 
     /// Asking to running, once. False: it was answered or taken back already.

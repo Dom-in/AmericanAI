@@ -182,13 +182,20 @@ impl AppCore {
                 .await?;
             // Not behind `change`: a pairing under way may hold it for a while.
             self.bridge.shut(false);
-            self.take_back_left(true).await?;
         }
-        let _change = self.bridge.change.lock().await;
-        let mut s = self.bridge_settings().await?;
-        s.on = on;
-        self.save_bridge_settings(&s).await?;
-        self.bridge_apply().await
+        {
+            let _change = self.bridge.change.lock().await;
+            let mut s = self.bridge_settings().await?;
+            s.on = on;
+            self.save_bridge_settings(&s).await?;
+            self.bridge_apply().await?;
+        }
+        // Only once "off" is saved: a task that cannot come back must not
+        // keep the Bridge on.
+        if !on && let Err(e) = self.take_back_left(true).await {
+            tracing::error!(error = %e, "tasks on linked computers could not be taken back");
+        }
+        Ok(())
     }
 
     /// Make the one code that links one computer to this one. An earlier,

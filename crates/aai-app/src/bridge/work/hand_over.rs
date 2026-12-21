@@ -64,7 +64,8 @@ impl AppCore {
     }
 
     /// Let a linked computer do this task. Its title, text and acceptance
-    /// criteria, and who does it here, are sent; no files and no accounts.
+    /// criteria, and the name and title of who does it here, are sent; no
+    /// role instructions, no files and no accounts.
     pub async fn bridge_hand_over(
         &self,
         actor: &Actor,
@@ -157,7 +158,8 @@ impl AppCore {
 
     /// Take back what the owner moved on here meanwhile (finished, paused,
     /// cancelled), so the other computer does not go on with it; everything
-    /// when the Bridge is switched off (`all`).
+    /// when the Bridge is switched off (`all`). One that cannot come back is
+    /// logged and does not hold up the others.
     pub(in crate::bridge) async fn take_back_left(&self, all: bool) -> CoreResult<()> {
         let Some(engine) = self.bridge.engine_if_built() else {
             return Ok(());
@@ -167,8 +169,10 @@ impl AppCore {
                 Ok(t) => t.status != TaskStatus::InProgress,
                 Err(_) => true,
             };
-            if all || gone {
-                engine.work.recall(o.task_id).await?;
+            if (all || gone)
+                && let Err(e) = engine.work.recall(o.task_id).await
+            {
+                tracing::error!(task = %o.task_id, error = %e, "a task on a linked computer could not be taken back");
             }
         }
         Ok(())

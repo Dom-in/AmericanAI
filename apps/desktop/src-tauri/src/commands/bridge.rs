@@ -16,7 +16,8 @@ use tauri::State;
 #[tauri::command]
 pub async fn bridge_status(state: State<'_, AppState>) -> ApiResult<BridgeStatus> {
     let core = state.app_action(Action::DeviceView).await?;
-    Ok(core.bridge_status().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(core.bridge_status(&actor).await?)
 }
 
 #[tauri::command]

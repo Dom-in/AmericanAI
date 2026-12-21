@@ -42,6 +42,7 @@ use super::*;
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
+use aai_security::{Action, Actor, Decision, Resource};
 use aai_storage::Db;
 use aai_workforce::CompanyFolders;
 use chrono::{DateTime, Utc};
@@ -116,6 +117,20 @@ impl AppCore {
     ) -> CoreResult<Option<WorkSetup>> {
         let allowed = self.work_allowed().await?;
         Ok(allowed.filter(|a| Some(a.main) == main).map(Into::into))
+    }
+
+    /// Whether `actor` may see the company that does this work. A plain
+    /// question: the page asks it again and again, so a no is not audited.
+    pub(super) async fn may_see_work(&self, actor: &Actor) -> CoreResult<bool> {
+        let Some(allowed) = self.work_allowed().await? else {
+            return Ok(false);
+        };
+        let company = Resource::Company(allowed.company);
+        let seen = self
+            .security
+            .authorize(actor, Action::CompanyView, &company)
+            .await?;
+        Ok(seen == Decision::Allow)
     }
 
     async fn save_work_allowed(&self, allowed: &Allowed) -> CoreResult<()> {

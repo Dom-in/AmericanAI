@@ -10,7 +10,7 @@ use aai_app::bridge::{
 use aai_bridge::identity::DeviceIdentity;
 use aai_core::id::{AccountId, DeviceId};
 use aai_gateway::{CallContext, ChatRequest, Message, NewAccount, ProviderKind};
-use aai_security::{Actor, AuditQuery};
+use aai_security::{Actor, AuditQuery, SessionAuthority};
 use axum::extract::State;
 use axum::{Json, Router, routing};
 use serde_json::{Value, json};
@@ -76,6 +76,7 @@ impl Model {
 struct Pc {
     core: AppCore,
     owner: Actor,
+    authority: SessionAuthority,
     _dir: tempfile::TempDir,
 }
 
@@ -92,6 +93,7 @@ impl Pc {
         Self {
             core,
             owner,
+            authority,
             _dir: dir,
         }
     }
@@ -113,7 +115,7 @@ impl Pc {
     }
 
     async fn status(&self) -> aai_app::bridge::BridgeStatus {
-        self.core.bridge_status().await.unwrap()
+        self.core.bridge_status(&self.owner).await.unwrap()
     }
 
     /// The computer this one is paired with, seen from here.
@@ -582,7 +584,7 @@ async fn it_comes_back_after_a_restart() {
     .await
     .unwrap();
     restarted.start_bridge().await;
-    let s = restarted.bridge_status().await.unwrap();
+    let s = restarted.bridge_status(&main.owner).await.unwrap();
     assert!(s.listening.is_none());
     assert_eq!(s.problem, Some(BridgeProblem::PortInUse));
 
@@ -590,12 +592,21 @@ async fn it_comes_back_after_a_restart() {
     // By itself, a little later; here right away.
     restarted.start_bridge().await;
     assert_eq!(
-        restarted.bridge_status().await.unwrap().listening,
+        restarted
+            .bridge_status(&main.owner)
+            .await
+            .unwrap()
+            .listening,
         Some(address)
     );
-    let id: DeviceId = restarted.bridge_status().await.unwrap().computers[0].id;
+    let id: DeviceId = restarted
+        .bridge_status(&main.owner)
+        .await
+        .unwrap()
+        .computers[0]
+        .id;
     until("connected", || async {
-        let s = restarted.bridge_status().await.unwrap();
+        let s = restarted.bridge_status(&main.owner).await.unwrap();
         s.computers[0].id == id && s.computers[0].connected && other.other().await.connected
     })
     .await;
@@ -635,15 +646,22 @@ async fn a_lost_key_is_reported_and_starting_over_helps() {
     .await
     .unwrap();
     moved.start_bridge().await;
-    let s = moved.bridge_status().await.unwrap();
+    let s = moved.bridge_status(&main.owner).await.unwrap();
     assert_eq!(s.problem, Some(BridgeProblem::KeyMissing));
     assert!(s.listening.is_none());
     moved.bridge_start_over(&main.owner).await.unwrap();
-    let s = moved.bridge_status().await.unwrap();
+    let s = moved.bridge_status(&main.owner).await.unwrap();
     assert!(!s.on && s.problem.is_none() && s.computers.is_empty());
     moved
         .bridge_accept_computers(&main.owner, HERE)
         .await
         .unwrap();
-    assert!(moved.bridge_status().await.unwrap().listening.is_some());
+    assert!(
+        moved
+            .bridge_status(&main.owner)
+            .await
+            .unwrap()
+            .listening
+            .is_some()
+    );
 }

@@ -13,7 +13,7 @@ export function WorkTerms({ c, work: w, action, stopped, onEdit }: { c: PairedCo
   const until = w.without_asking_until;
   return (
     <div className="bridge-terms">
-      <p>{t(w.change_files ? "bridge.work.mayChange" : "bridge.work.mayRead", { folder: w.folder })}</p>
+      {w.folder && <p>{t(w.change_files ? "bridge.work.mayChange" : "bridge.work.mayRead", { folder: w.folder })}</p>}
       <p>{w.paid && w.monthly_limit_usd !== null ? t("bridge.work.withPaid", { model: w.model_id, limit: formatUsd(w.monthly_limit_usd) }) : t("bridge.work.with", { model: w.model_id })}</p>
       <p>{until ? t("bridge.work.noAsking", { time: formatClock(until) }) : t("bridge.work.asks")}</p>
       <div className="toolbar">

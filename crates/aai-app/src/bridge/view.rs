@@ -7,6 +7,7 @@ use aai_bridge::net::{LocalAddress, local_addresses};
 use aai_bridge::pairing::check_number;
 use aai_bridge::peers::{PeerRecord, PeerRole, PeerStatus};
 use aai_core::{CoreError, CoreResult};
+use aai_security::Actor;
 use aai_workforce::GatewayInferenceBackend;
 use chrono::{DateTime, Utc};
 
@@ -87,6 +88,9 @@ pub struct BridgeStatus {
     pub work: Option<WorkSetup>,
     /// Its tasks: open ones first, then the last ones that ended.
     pub requests: Vec<WorkRequest>,
+    /// False: this person may not see the company that does them, so their
+    /// text, how they ended and the folder are left out.
+    pub may_see_work: bool,
 }
 
 fn model_names(models: &[serde_json::Value]) -> Vec<String> {
@@ -100,7 +104,8 @@ fn model_names(models: &[serde_json::Value]) -> Vec<String> {
 }
 
 impl AppCore {
-    pub async fn bridge_status(&self) -> CoreResult<BridgeStatus> {
+    /// The page as `actor` may see it.
+    pub async fn bridge_status(&self, actor: &Actor) -> CoreResult<BridgeStatus> {
         let settings = self.bridge_settings().await?;
         let engine = self.bridge.engine_if_built();
         let mut computers = Vec::new();
@@ -121,10 +126,20 @@ impl AppCore {
         };
         let own = GatewayInferenceBackend::new(self.gateway.clone()).on_this_pc_only();
         let own_models = model_names(&own.models().await);
-        let work = self.work_setup_for(main.as_ref().map(|m| m.id)).await?;
+        let mut work = self.work_setup_for(main.as_ref().map(|m| m.id)).await?;
         let store = super::work::Requests::new(&self.db);
         let mut requests = store.open().await?;
         requests.extend(store.recent().await?);
+        let may_see_work = self.may_see_work(actor).await?;
+        if !may_see_work {
+            if let Some(w) = &mut work {
+                w.folder.clear();
+            }
+            for r in &mut requests {
+                r.body.clear();
+                r.detail = None;
+            }
+        }
         let parts = self.bridge.parts();
         let now = Utc::now();
         Ok(BridgeStatus {
@@ -144,6 +159,7 @@ impl AppCore {
             own_models,
             work,
             requests,
+            may_see_work,
         })
     }
 

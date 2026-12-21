@@ -143,6 +143,12 @@ owner sets it up for the main PC:
   enforce.
 - **A yes for each task,** given on that PC, or an allowance of at most 12
   hours after which running work stops. Nothing the other PC sends can answer.
+  One notification is shown while a question is open, and at most 20 an hour.
+
+The main PC sends the task's title, text and acceptance criteria and the name
+and title of the employee who has it there; not the employee's instructions. On
+the PC that works, people who may not see the company that does the task see
+neither its text nor the folder.
 
 The task then runs as an ordinary local task of an employee in a company made
 for this, with the local permission rules, approvals and spending limits. The
