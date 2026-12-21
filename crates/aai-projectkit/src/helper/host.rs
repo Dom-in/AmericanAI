@@ -47,7 +47,9 @@ pub trait HelperHost: Send + Sync {
 
 /// Runs a program confined to a job that dies with it, without a shell, in
 /// the temp folder, as the user (never elevated) and without secrets in its
-/// environment.
+/// environment. An installer that needs administrator rights asks Windows for
+/// them itself; the owner answers Windows, and nothing here sees or changes
+/// that question.
 async fn run_confined(
     program: &Path,
     args: Vec<String>,

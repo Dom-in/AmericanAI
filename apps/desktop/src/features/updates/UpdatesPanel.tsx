@@ -20,7 +20,8 @@ export function UpdatesPanel() {
   // Shared with the top banner and the status-bar version, so a download started there shows here.
   const flow = useUpdateState();
   const checkBar = useRef<HTMLDivElement>(null);
-  const focus = (useLocation().state as { focus?: string } | null)?.focus;
+  const at = useLocation().state as { focus?: string; part?: string } | null;
+  const focus = at?.part ? undefined : at?.focus;
   useEffect(() => {
     if (focus !== FOCUS_UPDATES.focus || !status.data) return;
     const button = checkBar.current?.querySelector("button");
