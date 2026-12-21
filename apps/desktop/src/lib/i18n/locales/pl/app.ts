@@ -101,7 +101,7 @@ export default {
   stopTitle: "Natychmiast wstrzymaj całą aktywność modeli",
   stopped: "Zatrzymano",
   stop: "Stop",
-  release: "Wznów",
+  release: "Wyłącz",
   windowActionFailed: "Operacja na oknie nie powiodła się",
   minimize: "Minimalizuj",
   restore: "Przywróć",
