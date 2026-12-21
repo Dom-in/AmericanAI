@@ -64,10 +64,10 @@ const bodies: Record<string, () => string[]> = {
 };
 
 function Stream() {
-  const text = `Here is the banner:\n\n${fenced(S.banner)}\n\nTell me if you want another colour.\n`;
+  const text = `Here is the banner:\n\n${fenced(S.banner)}\n\nTell me if you want another colour.\n\n${fenced(S.app)}\n\n${fenced(S.svg)}\n\nDone.\n`;
   const [end, setEnd] = useState(1);
   useEffect(() => {
-    const timer = window.setInterval(() => setEnd((n) => Math.min(n + 12, text.length)), 30);
+    const timer = window.setInterval(() => setEnd((n) => Math.min(n + 60, text.length)), 30);
     return () => window.clearInterval(timer);
   }, [text]);
   return (

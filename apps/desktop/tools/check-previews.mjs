@@ -112,7 +112,8 @@ function check(name, ok, detail = "") {
 const NEVER = "window.__ran ??= (addEventListener('message', (e) => typeof e.data === 'string' && e.data.startsWith('preview-ran') && __ran.push(e.data)), []); location.href";
 
 async function click(page, x, y) {
-  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
+  // Never answered when the frame under the mouse is replaced in between, so it is not waited for long.
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await Promise.race([page.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }), sleep(800)]);
 }
 async function press(page, key, code) {
   for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code });
@@ -236,11 +237,12 @@ try {
     await page.send("Page.navigate", { url: `${HARNESS}?show=stream&again=1&base=${BASE}` });
     const seen = await (async () => {
       for (let i = 0; i < 60 && !(await page.run("!!document.querySelector('.bubble')").catch(() => false)); i++) await sleep(100);
-      return page.run(`(async () => { const seen = []; for (let i = 0; i < 600; i++) { const card = document.querySelector('[data-preview]'); if (card) { const s = (card.querySelector('pre') ? 'code' : 'page') + ' ' + card.offsetHeight; if (seen.at(-1) !== s) seen.push(s); } if (document.querySelector('[data-ended]') && i > 400) break; await new Promise((r) => requestAnimationFrame(r)); } return seen; })()`);
+      return page.run(`(async () => { const seen = {}; for (let i = 0; i < 600; i++) { document.querySelectorAll('[data-preview]').forEach((card, n) => { const list = (seen[n] ??= []); const s = (card.querySelector('pre') ? 'code' : 'page') + ' ' + card.offsetHeight; if (list.at(-1) !== s) list.push(s); }); if (document.querySelector('[data-ended]') && i > 400) break; await new Promise((r) => requestAnimationFrame(r)); } return Object.values(seen); })()`);
     })();
-    const states = seen.map((s) => s.split(" ")[0]);
-    const pages = seen.filter((s) => s.startsWith("page"));
-    check(`streaming: code first, then the page once, at one height (${seen.at(-1)})`, states[0] === "code" && states.lastIndexOf("code") < states.indexOf("page") && pages.length === 1, seen.join(" > "));
+    // A page, one that needs JavaScript (stays code), and a picture. Code only grows; then one change.
+    const once = (list) => list.filter((s) => s.startsWith("page")).length <= 1 && list.findLastIndex((s) => s.startsWith("code")) < (list.findIndex((s) => s.startsWith("page")) + 1 || Infinity);
+    const path = seen.map((list) => list.join(" > ")).join(" | ");
+    check(`streaming: code first, then the page once, at one height (${seen.map((list) => list.at(-1)).join(", ")})`, seen.length === 3 && seen.every(once) && seen[0].at(-1).startsWith("page") && seen[1].every((s) => s.startsWith("code")) && seen[2].at(-1).startsWith("page"), path);
   }
 } finally {
   await closeBrowser();

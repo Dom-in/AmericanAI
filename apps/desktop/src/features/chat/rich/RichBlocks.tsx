@@ -23,12 +23,15 @@ function languageOf(code: { properties?: Record<string, unknown> } | undefined):
 
 /** Whether the code being shown is still arriving: a half-written diagram or page is not drawn. */
 const OpenFence = createContext(false);
+/** Whether the block first appeared while the reply was being written. */
+const Arrived = createContext(false);
 
 function Fenced({ code, language }: { code: string; language: string | null }) {
   const open = useContext(OpenFence);
+  const arrived = useContext(Arrived);
   if (isDiagramLanguage(language)) return <DiagramCard source={code} open={open} />;
   const kind = previewKind(language);
-  return kind ? <PreviewCard source={code} kind={kind} open={open} /> : <CodeCard code={code} language={language} />;
+  return kind ? <PreviewCard source={code} kind={kind} open={open} live={arrived} /> : <CodeCard code={code} language={language} />;
 }
 
 /** A checklist mark. It shows what the model wrote and is not a control. */
@@ -88,11 +91,13 @@ const Block = memo(
     }
     return (
       <div className={className}>
-        <OpenFence value={open}>
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-            {text}
-          </ReactMarkdown>
-        </OpenFence>
+        <Arrived value={arrived}>
+          <OpenFence value={open}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+              {text}
+            </ReactMarkdown>
+          </OpenFence>
+        </Arrived>
       </div>
     );
   },

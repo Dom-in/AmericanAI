@@ -1,5 +1,5 @@
 import { Copy, Maximize2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Dialog } from "@/components/Dialog";
 import { copyText } from "@/lib/clipboard";
 import { plural, useT } from "@/lib/i18n";
@@ -15,6 +15,8 @@ const PROBLEM_KEY = { tooLarge: "htmlPreview.tooLarge", empty: "htmlPreview.empt
 /** The tallest a preview gets inside a message (`--rr-frame-limit` in rich.css). */
 export const INLINE_LIMIT = 420;
 const FIRST_HEIGHT = 200;
+/** A frame is made this far before it comes into view. */
+const MARGIN = 600;
 
 /** Heights already measured, so a preview that comes back into view does not push the chat around. */
 const heights = new Map<string, number>();
@@ -27,11 +29,16 @@ function rememberHeight(source: string, height: number) {
 /** Whether the element is on the screen or close to it. Far away the frame is taken down again. */
 function useNear(ref: RefObject<Element | null>): boolean {
   const [near, setNear] = useState(false);
+  // Known before the first picture on the screen, so the card does not start as something else.
+  useLayoutEffect(() => {
+    const box = ref.current?.getBoundingClientRect();
+    if (box && box.top < window.innerHeight + MARGIN && box.bottom > -MARGIN) setNear(true);
+  }, [ref]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     // The chat scrolls inside the window, which `rootMargin` does not reach; `scrollMargin` does.
-    const options: IntersectionObserverInit & { scrollMargin: string } = { rootMargin: "600px", scrollMargin: "600px" };
+    const options: IntersectionObserverInit & { scrollMargin: string } = { rootMargin: `${MARGIN}px`, scrollMargin: `${MARGIN}px` };
     const observer = new IntersectionObserver((entries) => setNear(entries[entries.length - 1]!.isIntersecting), options);
     observer.observe(el);
     return () => observer.disconnect();
@@ -51,14 +58,13 @@ function prepare(source: string, kind: PreviewKind, blockedLabel: string): Prepa
 
 /**
  * A web page or an SVG picture from a reply, shown as it looks. `open` means its code is still
- * arriving: only the code is shown. The page is untrusted; see `PreviewFrame` for what holds it.
+ * arriving: only the code is shown. `live` means it came while the reply was being written. The page is untrusted; see `PreviewFrame` for what holds it.
  */
-export function PreviewCard({ source, kind, open }: { source: string; kind: PreviewKind; open: boolean }) {
+export function PreviewCard({ source, kind, open, live = false }: { source: string; kind: PreviewKind; open: boolean; live?: boolean }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const near = useNear(ref);
   const [view, setView] = useState<CardView>("preview");
-  const [writtenHere] = useState(open);
   const [height, setHeight] = useState<number | null>(() => heights.get(source) ?? null);
   const [expanded, setExpanded] = useState(false);
   const [clicks, setClicks] = useState(0);
@@ -74,7 +80,7 @@ export function PreviewCard({ source, kind, open }: { source: string; kind: Prev
   const title = t("htmlPreview.title", { language: name });
   const showCode = open || problem !== null || view === "code";
   // Just written: the code stays until the picture has its height, then they change places once.
-  const waiting = !showCode && writtenHere && height === null;
+  const waiting = !showCode && live && height === null;
   const shown = Math.min(height ?? FIRST_HEIGHT, INLINE_LIMIT);
   const cut = height !== null && height > INLINE_LIMIT;
   const notes = preview && (
