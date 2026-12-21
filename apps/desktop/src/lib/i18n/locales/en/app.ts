@@ -129,6 +129,7 @@ export default {
   showAllFeaturesHint: "Puts every group on the bar at the left.",
   navWaiting: "waiting for you: {count}",
   navWorking: "working now: {count}",
+  navUnread: "unread conversations: {count}",
   search: "Search",
   "shortcut.Ctrl+/.description": "Show keyboard shortcuts",
   "shortcut.?.description": "Show keyboard shortcuts (outside text fields)",

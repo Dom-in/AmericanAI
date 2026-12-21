@@ -129,6 +129,7 @@ export default {
   showAllFeaturesHint: "Umieszcza wszystkie grupy na pasku po lewej.",
   navWaiting: "czeka na ciebie: {count}",
   navWorking: "pracuje teraz: {count}",
+  navUnread: "nieprzeczytane rozmowy: {count}",
   search: "Szukaj",
   "shortcut.Ctrl+/.description": "Pokaż skróty klawiszowe",
   "shortcut.?.description": "Pokaż skróty klawiszowe (poza polami tekstowymi)",

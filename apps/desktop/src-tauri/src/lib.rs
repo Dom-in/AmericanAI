@@ -761,6 +761,7 @@ pub fn run() {
             commands::team_chat::team_chat_set_wakes,
             commands::chat_tools::team_chat_pins,
             commands::chat_tools::team_chat_set_pinned,
+            commands::chat_tools::team_chat_set_archived,
             commands::chat_tools::team_chat_mark_unread,
             commands::chat_tools::team_chat_reply,
             commands::bundle::bundle_export,

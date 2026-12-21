@@ -11,6 +11,8 @@ import { Tooltip } from "@/components/Tooltip";
 import { cx } from "@/components/ui";
 import { t, useT } from "@/lib/i18n";
 import { useWorkCounts } from "@/lib/queries";
+import { useChatList } from "@/features/chat/data";
+import { unreadChats } from "@/features/chat/people";
 import { AreaRow, badgeLabel } from "./AreaRow";
 import { MorePanel } from "./MorePanel";
 import { areaForPath, areasOfHub, hubById, navBadges, railFor, togglePinned, type HubId, type RailItem } from "./nav";
@@ -33,7 +35,7 @@ export function Sidebar({ collapsed, onToggle, showAll, onShowAllChange, pinned,
   useT();
   const { pathname } = useLocation();
   const current = areaForPath(pathname);
-  const badges = navBadges(useWorkCounts().data);
+  const badges = navBadges(useWorkCounts().data, unreadChats(useChatList().data));
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {

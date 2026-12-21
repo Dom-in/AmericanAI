@@ -16,6 +16,7 @@
 //! is a message: it never approves a held call and never changes a grant,
 //! a budget or a pause. Those have their own commands and checks.
 
+mod archive;
 mod cli;
 mod context;
 mod queue;
@@ -103,6 +104,9 @@ pub struct ChatRow {
     pub last_message: Option<LastMessage>,
     pub unread: u64,
     pub activity: ChatActivity,
+    /// This person archived the conversation and nothing newer came since:
+    /// it is kept out of their list until they look for it.
+    pub archived: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -124,7 +128,7 @@ pub struct ChatCompany {
 pub struct ChatList {
     /// The companies this person may message.
     pub companies: Vec<ChatCompany>,
-    /// Sum of the rows' unread counts.
+    /// Sum of the unread counts of the rows that are not archived.
     pub unread: u64,
 }
 
@@ -216,6 +220,7 @@ impl AppCore {
             .filter_map(|d| Some((d.other.employee_id()?, d)))
             .collect();
         let mut activity = self.chat_activity().await?;
+        let mut archived_at = self.chat_archived_at(actor).await?;
         let mut companies = Vec::new();
         let mut unread = 0;
         for company in allowed {
@@ -236,8 +241,13 @@ impl AppCore {
                 if retired && direct.as_ref().is_none_or(|d| d.last.is_none()) {
                     continue;
                 }
+                let activity = activity.remove(&e.id).unwrap_or(ChatActivity::IDLE);
+                let last = direct.as_ref().and_then(|d| d.last.as_ref());
+                let archived =
+                    archive::stays_archived(archived_at.remove(&e.id), last, activity.presence);
                 let row = ChatRow {
-                    activity: activity.remove(&e.id).unwrap_or(ChatActivity::IDLE),
+                    activity,
+                    archived,
                     employee_id: e.id,
                     name: e.name,
                     title: e.title,
@@ -247,7 +257,9 @@ impl AppCore {
                     unread: direct.as_ref().map_or(0, |d| d.unread),
                     last_message: direct.and_then(|d| d.last),
                 };
-                unread += row.unread;
+                if !row.archived {
+                    unread += row.unread;
+                }
                 employees.push(row);
             }
             companies.push(ChatCompany {

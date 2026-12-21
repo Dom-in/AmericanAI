@@ -129,6 +129,7 @@ export default {
   showAllFeaturesHint: "Розміщує всі групи на панелі ліворуч.",
   navWaiting: "чекає на вас: {count}",
   navWorking: "працює зараз: {count}",
+  navUnread: "непрочитані розмови: {count}",
   search: "Пошук",
   "shortcut.Ctrl+/.description": "Показати комбінації клавіш",
   "shortcut.?.description": "Показати комбінації клавіш (поза текстовими полями)",

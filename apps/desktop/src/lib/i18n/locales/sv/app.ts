@@ -129,6 +129,7 @@ export default {
   showAllFeaturesHint: "Lägger alla grupper i fältet till vänster.",
   navWaiting: "väntar på dig: {count}",
   navWorking: "arbetar nu: {count}",
+  navUnread: "olästa konversationer: {count}",
   search: "Sök",
   "shortcut.Ctrl+/.description": "Visa kortkommandon",
   "shortcut.?.description": "Visa kortkommandon (utanför textfält)",

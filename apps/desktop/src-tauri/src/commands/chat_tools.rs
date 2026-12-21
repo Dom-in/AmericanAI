@@ -1,5 +1,5 @@
-//! Pin a conversation, mark one unread and answer a quoted passage (aai-app
-//! team_chat/tools.rs). Every command needs a signed-in person; aai-app
+//! Pin or archive a conversation, mark one unread and answer a quoted
+//! passage (aai-app team_chat/tools.rs and archive.rs). Every command needs a signed-in person; aai-app
 //! checks role and company scope as `employee.message`.
 
 use crate::error::ApiResult;
@@ -26,6 +26,20 @@ pub async fn team_chat_set_pinned(
     Ok(state
         .core
         .team_chat_set_pinned(&actor, employee_id, pinned)
+        .await?)
+}
+
+/// Archive the conversation for the signed-in person, or bring it back.
+#[tauri::command]
+pub async fn team_chat_set_archived(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    archived: bool,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .team_chat_set_archived(&actor, employee_id, archived)
         .await?)
 }
 

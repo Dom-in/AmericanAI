@@ -560,6 +560,7 @@ team_chat_wakes
 team_chat_set_wakes
 team_chat_pins
 team_chat_set_pinned
+team_chat_set_archived
 team_chat_mark_unread
 team_chat_reply
 # bundle

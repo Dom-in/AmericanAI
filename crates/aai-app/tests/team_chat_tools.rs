@@ -79,6 +79,15 @@ impl World {
         comms.post(new).await.unwrap()
     }
 
+    /// Whether `who`'s conversation is archived for `actor`, and the list's
+    /// unread total.
+    async fn archived(&self, actor: &Actor, who: EmployeeId) -> (bool, u64) {
+        let list = self.core.team_chat_list(actor).await.unwrap();
+        let mut rows = list.companies.iter().flat_map(|c| &c.employees);
+        let row = rows.find(|r| r.employee_id == who).unwrap();
+        (row.archived, list.unread)
+    }
+
     async fn unread(&self, who: EmployeeId) -> (u64, Option<MessageId>) {
         let page = self
             .core
@@ -239,6 +248,8 @@ async fn another_company_and_other_actors_are_refused() {
         let core = &w.core;
         let pin = core.team_chat_set_pinned(&actor, w.bo, true).await;
         assert!(matches!(pin, Err(CoreError::PermissionDenied(_))));
+        let put_away = core.team_chat_set_archived(&actor, w.bo, true).await;
+        assert!(matches!(put_away, Err(CoreError::PermissionDenied(_))));
         let unread = core.team_chat_mark_unread(&actor, w.bo, None).await;
         assert!(matches!(unread, Err(CoreError::PermissionDenied(_))));
         let q = quote(hello.id, "Hello");
@@ -246,4 +257,52 @@ async fn another_company_and_other_actors_are_refused() {
         assert!(matches!(reply, Err(CoreError::PermissionDenied(_))));
     }
     assert!(w.core.team_chat_pins(&Actor::System).await.is_err());
+}
+
+#[tokio::test]
+async fn archiving_hides_a_conversation_for_one_person_until_something_new() {
+    let w = world().await;
+    let (core, owner) = (&w.core, &w.owner);
+    w.says(w.ada, "first").await;
+    assert_eq!(w.archived(owner, w.ada).await, (false, 1));
+
+    // Archiving unpins, keeps every message and leaves the unread total.
+    core.team_chat_set_pinned(owner, w.ada, true).await.unwrap();
+    core.team_chat_set_archived(owner, w.ada, true)
+        .await
+        .unwrap();
+    assert!(core.team_chat_pins(owner).await.unwrap().is_empty());
+    assert_eq!(w.archived(owner, w.ada).await, (true, 0));
+    let page = core.team_chat_page(owner, w.ada, Page::default()).await;
+    assert_eq!(page.unwrap().messages.len(), 1);
+
+    // Someone else's list is their own.
+    let manager = w.user("Mia", Role::Manager).await;
+    assert!(!w.archived(&manager, w.ada).await.0);
+
+    // A newer message brings it back by itself.
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    w.says(w.ada, "second").await;
+    assert_eq!(w.archived(owner, w.ada).await, (false, 2));
+
+    // Bringing it back by hand, and pinning, both take it out of the archive.
+    core.team_chat_set_archived(owner, w.ada, true)
+        .await
+        .unwrap();
+    core.team_chat_set_archived(owner, w.ada, false)
+        .await
+        .unwrap();
+    assert!(!w.archived(owner, w.ada).await.0);
+    core.team_chat_set_archived(owner, w.ada, true)
+        .await
+        .unwrap();
+    core.team_chat_set_pinned(owner, w.ada, true).await.unwrap();
+    assert!(!w.archived(owner, w.ada).await.0);
+    assert_eq!(core.team_chat_pins(owner).await.unwrap(), [w.ada]);
+
+    // No message is needed to archive.
+    core.team_chat_set_archived(owner, w.bo, true)
+        .await
+        .unwrap();
+    assert!(w.archived(owner, w.bo).await.0);
 }

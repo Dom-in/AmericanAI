@@ -180,6 +180,16 @@
 .people-stack ~ .people-chevron {
   margin-left: 0;
 }
+.people-group-icon {
+  flex: none;
+  color: var(--text-faint);
+}
+.people-group-hint {
+  padding: 0 var(--s3) var(--s2);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+  line-height: 1.4;
+}
 .people-group > ul {
   display: grid;
   gap: 2px;

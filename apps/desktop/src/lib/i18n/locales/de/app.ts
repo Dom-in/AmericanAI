@@ -129,6 +129,7 @@ export default {
   showAllFeaturesHint: "Zeigt alle Gruppen in der Leiste links.",
   navWaiting: "wartet auf dich: {count}",
   navWorking: "arbeitet gerade: {count}",
+  navUnread: "ungelesene Gespräche: {count}",
   search: "Suchen",
   "shortcut.Ctrl+/.description": "Tastenkürzel anzeigen",
   "shortcut.?.description": "Tastenkürzel anzeigen (außerhalb von Textfeldern)",
