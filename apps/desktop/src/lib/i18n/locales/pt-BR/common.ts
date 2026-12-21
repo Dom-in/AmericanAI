@@ -2,6 +2,7 @@ export default {
   save: "Salvar",
   cancel: "Cancelar",
   close: "Fechar",
+  back: "Voltar",
   delete: "Excluir",
   edit: "Editar",
   retry: "Tentar novamente",

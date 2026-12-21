@@ -42,6 +42,7 @@ import {
   type HireDraft,
   type HireStep,
   type ModelChoice,
+  toolLabel,
 } from "./logic";
 import { JobProfilesDialog } from "./JobProfilesManager";
 import { ProfileCard, ProfilePreview, PurposeForm, ReverseEngineerRules, TierBadge } from "./ProfileViews";
@@ -402,7 +403,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
             <dt>{t("hireFromProfile.approvalTitle")}</dt>
             <dd>{APPROVAL_LABEL[profile.spec.approval_policy]}</dd>
             <dt>{t("hireFromProfile.tools")}</dt>
-            <dd className="mono">{profile.spec.tools.join(", ")}</dd>
+            <dd>{profile.spec.tools.map(toolLabel).join(", ")}</dd>
           </dl>
           {chosen?.unrated && (
             <p className="hfp-model-reason">
