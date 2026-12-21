@@ -18,7 +18,8 @@ use aai_bridge::app::{
 };
 use aai_core::id::AccountId;
 use aai_gateway::{
-    CallContext, ChatRequest, FailureClass, Gateway, GatewayError, ProviderAccount, Support,
+    CallContext, ChatRequest, FailureClass, Gateway, GatewayError, InfoSource, ModelInfo,
+    ProviderAccount, Support, probe_allowed,
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -29,6 +30,7 @@ use std::sync::Arc;
 pub struct GatewayInferenceBackend {
     gateway: Gateway,
     only: Option<Vec<AccountId>>,
+    this_pc_only: bool,
 }
 
 impl GatewayInferenceBackend {
@@ -37,6 +39,7 @@ impl GatewayInferenceBackend {
         Self {
             gateway,
             only: None,
+            this_pc_only: false,
         }
     }
 
@@ -46,9 +49,19 @@ impl GatewayInferenceBackend {
         self
     }
 
+    /// Serve only models that run on this very computer: accounts whose server
+    /// answers on a loopback address, and of those no model the server itself
+    /// passes on to a cloud. A model of another paired device is never passed
+    /// on either way.
+    pub fn on_this_pc_only(mut self) -> Self {
+        self.this_pc_only = true;
+        self
+    }
+
     fn servable(&self, account: &ProviderAccount) -> bool {
         account.enabled
-            && account.provider.descriptor().local
+            && account.provider.on_this_computer()
+            && (!self.this_pc_only || probe_allowed(account).is_ok())
             && self
                 .only
                 .as_ref()
@@ -63,6 +76,9 @@ impl GatewayInferenceBackend {
                 continue;
             }
             for model in self.gateway.models(Some(account.id)).await? {
+                if runs_in_a_cloud(&model.info, self.this_pc_only) {
+                    continue;
+                }
                 if !model.available || out.iter().any(|(_, id, _)| *id == model.info.model_id) {
                     continue;
                 }
@@ -78,6 +94,21 @@ impl GatewayInferenceBackend {
         }
         Ok(out)
     }
+}
+
+/// Ollama offers models that run on its own servers under a local name,
+/// tagged `cloud` (`gpt-oss:120b-cloud`, `glm-4.6:cloud`), and signs in with
+/// the owner's account there. The gateway stores no zero price for them.
+fn runs_in_a_cloud(model: &ModelInfo, strict: bool) -> bool {
+    let tagged = model
+        .model_id
+        .rsplit_once(':')
+        .is_some_and(|(_, tag)| tag == "cloud" || tag.ends_with("-cloud"));
+    let local = model
+        .pricing
+        .as_ref()
+        .is_some_and(|p| p.source == InfoSource::Local);
+    tagged || (strict && !local)
 }
 
 fn class_name(class: FailureClass) -> &'static str {
@@ -172,5 +203,34 @@ impl InferenceBackend for GatewayInferenceBackend {
             .encode()),
             Err(e) => Err(model_error("account_unavailable", "gateway", e.to_string())),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aai_gateway::Pricing;
+
+    #[test]
+    fn a_model_that_a_local_server_passes_on_is_not_on_this_computer() {
+        let model = |id: &str, source: Option<InfoSource>| ModelInfo {
+            pricing: source.map(|source| Pricing {
+                input_per_mtok: 0.0,
+                output_per_mtok: 0.0,
+                source,
+            }),
+            ..ModelInfo::basic(id)
+        };
+        let local = || Some(InfoSource::Local);
+        for id in ["glm-4.6:cloud", "gpt-oss:120b-cloud"] {
+            assert!(runs_in_a_cloud(&model(id, local()), false), "{id}");
+            assert!(runs_in_a_cloud(&model(id, local()), true), "{id}");
+        }
+        for id in ["llama3:8b", "cloud-writer", "cloud:7b"] {
+            assert!(!runs_in_a_cloud(&model(id, local()), true), "{id}");
+        }
+        // Not known to run here: offered only where that is accepted.
+        assert!(runs_in_a_cloud(&model("llama3", None), true));
+        assert!(!runs_in_a_cloud(&model("llama3", None), false));
     }
 }

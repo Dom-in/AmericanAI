@@ -15,6 +15,7 @@ use crate::AppCore;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
+use aai_memory::knowledge::Work;
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
 use aai_workforce::{ExternalOutcome, ExternalWork};
@@ -125,6 +126,30 @@ impl ExternalWork for ExtWork {
                 String::new()
             }
         };
+        // Its program has none of our tools, so what the Knowledge Base says
+        // about the task goes along.
+        let about = format!("{} {}", task.title, task.description);
+        let known = core
+            .knowledge_for_cli(
+                task.company,
+                run.employee_id,
+                Some(&Work::Run(run.id)),
+                &about,
+            )
+            .await;
+        // What the employee learned from earlier work, as the engine's
+        // employees are given it (`LearningPreparer`).
+        let lessons = match core
+            .learning
+            .lesson_context(run.employee_id, &run.objective)
+            .await
+        {
+            Ok(lessons) => lessons,
+            Err(e) => {
+                tracing::warn!(task = %task.id, error = %e, "could not read the employee's lessons; continuing without them");
+                Default::default()
+            }
+        };
         let permissions = core
             .ext_run_permissions(run, task.company, agent, &place.worktree.path)
             .await?;
@@ -139,9 +164,18 @@ impl ExternalWork for ExtWork {
                     own_folder: place.own.clone(),
                     spec_id: agent.to_string(),
                     worktree: place.open()?,
-                    prompt: format!("{}{}\n\n{goal}", run.objective, place.briefing())
-                        .trim_end()
-                        .to_string(),
+                    prompt: [
+                        run.objective.as_str(),
+                        place.briefing(),
+                        &goal,
+                        &known,
+                        &lessons.block,
+                    ]
+                    .into_iter()
+                    .map(str::trim_end)
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n\n"),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(place.worktree.base_commit.clone()),
@@ -153,6 +187,14 @@ impl ExternalWork for ExtWork {
         Ok(match outcome {
             RunOutcome::Finished(report) => {
                 record_trace(core, run, agent, &report).await;
+                // Given only once the app really ran.
+                if let Err(e) = core
+                    .learning
+                    .note_given(run.id, task.id, &lessons.lessons)
+                    .await
+                {
+                    tracing::warn!(run = %run.id, error = %e, "could not record which lessons the run was given");
+                }
                 let published = match &place.repository {
                     Some(repo) => {
                         publish::after_run(

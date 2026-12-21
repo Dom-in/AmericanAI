@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-set-permission"
+description = "Enables the bridge_set_permission command without any pre-configured scope."
+commands.allow = ["bridge_set_permission"]
+
+[[permission]]
+identifier = "deny-bridge-set-permission"
+description = "Denies the bridge_set_permission command without any pre-configured scope."
+commands.deny = ["bridge_set_permission"]

@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (twoja subskrypcja)",
+  apiKeyApp: "{app} (klucz API)",
   title: "Aplikacje AI na tym komputerze",
   description: "Aplikacje AI, takie jak Claude Code, przez które mogą pracować twoi pracownicy. Logujesz się w aplikacji samodzielnie albo używasz zapisanego klucza.",
   checkAgain: "Sprawdź ponownie",
@@ -49,7 +51,6 @@ export default {
   notEnabled: "{name} (niewłączony)",
   repos: "Zaufane repozytoria",
   reposNote: "Niektóre aplikacje czytają ustawienia z repozytorium. Działają tylko w repozytorium, któremu tu ufasz, i nigdy, gdy gałąź zmieniła te ustawienia.",
-  noRepos: "Ta firma nie ma połączonych repozytoriów.",
   noClone: "Brak lokalnej kopii",
   trustConfig: "Ufaj jego konfiguracji",
   trustFailed: "Nie udało się zmienić zaufania dla {name}",
@@ -60,4 +61,7 @@ export default {
   usageSeen: "zgłoszono {when}",
   companyStays: "Zasady firmy zostały już zmienione i nie udało się ich przywrócić: {reason}",
   quotaNotReported: "Niedostępne: ta aplikacja nie zgłosiła jeszcze swojego zużycia podczas pracy. AmericanAI pokazuje tylko to, co zgłasza sama aplikacja, i niczego nie szacuje.",
+  "keyExposure": "Z kluczem API aplikacja dostaje ten klucz na tym komputerze, więc AI, która w niej pracuje, może go odczytać. AmericanAI szuka klucza w wynikach i zmianach, ale nie powstrzyma wysłania go gdzie indziej. Użyj klucza z limitem wydatków, tylko do tej aplikacji, i wymień go, jeśli raport pokaże wyciek.",
+  oneAccount: "Jedno konto naraz: twórca tej aplikacji nie opisuje sposobu, w jaki inne programy mogłyby rozdzielać kilka kont.",
+  manageAccount: "Zarządzaj tym kontem",
 };

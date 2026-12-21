@@ -246,13 +246,13 @@ impl RepoStore {
         Ok(())
     }
 
-    /// Update the mutable settings of a connected repository.
+    /// Update the mutable settings of a connected repository. Whose it is
+    /// changes only through [`RepoStore::assign`]: a caller may hold a record
+    /// read before the owner chose (a download takes minutes).
     pub async fn update(&self, r: &ConnectedRepo) -> Result<bool, StorageError> {
         let res = sqlx::query(
-            "UPDATE git_repositories SET company_id=?, project_id=?, default_branch=?, local_path=?, pr_mode=?, merge_strategy=?, policy=?, templates=?, updated_at=? WHERE id=?",
+            "UPDATE git_repositories SET default_branch=?, local_path=?, pr_mode=?, merge_strategy=?, policy=?, templates=?, updated_at=? WHERE id=?",
         )
-        .bind(r.company_id.map(|c| c.to_string()))
-        .bind(r.project_id.map(|p| p.to_string()))
         .bind(&r.default_branch)
         .bind(r.local_path.as_ref().map(|p| p.to_string_lossy().into_owned()))
         .bind(enum_str(&r.pr_mode)?)

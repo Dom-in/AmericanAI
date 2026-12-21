@@ -120,6 +120,7 @@ impl From<aai_undo::UndoError> for ApiError {
                 CoreError::Invalid(message)
             }
             E::NotFound(what) => CoreError::not_found("file snapshot", what),
+            E::FilesChanged => CoreError::Conflict(message),
             E::NotHuman(_) => CoreError::PermissionDenied(message),
             _ => CoreError::Internal(message),
         }

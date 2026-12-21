@@ -12,6 +12,7 @@
 //! originate from an AI employee must go through [`crate::recruitment`], which
 //! adds authority and approval checks on top.
 
+mod comeback;
 mod companies;
 mod departments;
 mod employees;
@@ -19,6 +20,7 @@ mod queries;
 mod run_settings;
 mod template;
 
+pub use comeback::{Comeback, ComebackObstacle, ComebackPreview};
 pub use run_settings::SettingsChange;
 
 pub use template::{InstantiatedCompany, TemplateOptions};

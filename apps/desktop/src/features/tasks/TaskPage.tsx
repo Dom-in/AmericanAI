@@ -9,6 +9,7 @@ import { queryKeys } from "@/lib/events";
 import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
+import { LeftAssignee } from "./LeftAssignee";
 import { TaskDialog } from "./TaskDialog";
 import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
 import { MoreOptions } from "./MoreOptions";
@@ -16,6 +17,7 @@ import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { WorkPlaceCard, useWorkPlace } from "@/features/work-place/WorkPlaceCard";
 import { GoalReason } from "@/features/goals/GoalReason";
+import { LearnedNote } from "@/features/learned/LearnedNote";
 import { MergeStatusCard } from "@/features/merged-done/MergedDone";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
 import { SpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
@@ -25,6 +27,7 @@ import { pendingPlan } from "@/features/plan-first/logic";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
+import { BackendReason } from "@/components/BackendReason";
 import { taskTitle } from "@/lib/backendText";
 import { shownBody } from "@/features/chat/people";
 import { SaveAsButton } from "@/features/save-as/SaveAs";
@@ -79,6 +82,8 @@ function TaskBody({ view }: { view: TaskView }) {
   const toCheck = task.status === "reviewing" && !view.executing && pendingApprovals.length === 0;
   const ungiven = open && !task.assignee && !view.executing && pendingApprovals.length === 0;
   const people = (org.data?.employees ?? []).map((r) => r.employee).filter((e) => e.status !== "retired" || e.id === task.assignee);
+  // Its employee is retired or suspended: the backend does not start it.
+  const left = !view.executing && view.assignee && view.left_assignee ? { code: view.left_assignee, who: view.assignee } : null;
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -222,7 +227,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words. */}
-            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && <span className="muted selectable">{task.status_reason.message}</span>}
+            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && <span className="muted selectable"><BackendReason text={task.status_reason.message} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
@@ -243,18 +248,24 @@ function TaskBody({ view }: { view: TaskView }) {
               </Button>
             ) : (
               open &&
-              task.assignee && (
+              task.assignee &&
+              !left && (
                 <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
                   {view.runs.length > 0 ? tt("tasks.continueWork") : tt("tasks.startWork")}
                 </Button>
               )
             )}
-            <Button icon={Pencil} onClick={() => setEditing(true)} disabled={!open}>
+            <Button icon={Pencil} onClick={() => setEditing(true)} why={!open && tt("whyOff.taskOver")}>
               {tt("common.edit")}
             </Button>
           </div>
         </div>
         {ungiven && <GiveTask people={people} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />}
+        {left && (
+          <LeftAssignee code={left.code} name={left.who.name} id={left.who.id} canGive={pendingApprovals.length === 0}>
+            <GiveTask people={people.filter((e) => e.status !== "retired" && e.status !== "suspended")} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />
+          </LeftAssignee>
+        )}
         {!done && facts}
       </section>
 
@@ -268,6 +279,8 @@ function TaskBody({ view }: { view: TaskView }) {
 
       <PullRequests api={repositoriesApi} load={() => repositoriesApi.taskPullRequests(task.id)} loadKey={`${task.id}:${task.updated_at}`} onOpened={refresh} />
       <MergeStatusCard taskId={task.id} />
+
+      <LearnedNote taskId={task.id} />
 
       {done && (
         <section className="panel">{facts}</section>
@@ -428,10 +441,10 @@ function GiveTask({ people, busy, onGive, onAssign }: { people: readonly { id: s
           </option>
         ))}
       </select>
-      <Button variant="primary" type="submit" icon={Play} busy={busy} disabled={!who}>
+      <Button variant="primary" type="submit" icon={Play} busy={busy} why={!who && tt("whyOff.person")}>
         {tt("tasks.assignAndStart")}
       </Button>
-      <Button variant="ghost" onClick={() => onAssign(who)} disabled={!who || busy}>
+      <Button variant="ghost" onClick={() => onAssign(who)} why={!who && tt("whyOff.person")} disabled={busy}>
         {tt("tasks.onlyAssign")}
       </Button>
     </form>
@@ -489,7 +502,7 @@ function Dependencies({ view, disabled }: { view: TaskView; disabled: boolean })
               </option>
             ))}
           </select>
-          <Button size="sm" disabled={!adding} busy={change.isPending} onClick={() => change.mutate({ id: adding, add: true })}>
+          <Button size="sm" why={!adding && tt("whyOff.choose")} busy={change.isPending} onClick={() => change.mutate({ id: adding, add: true })}>
             {tt("tasks.addDependency")}
           </Button>
         </div>

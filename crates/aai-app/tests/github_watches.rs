@@ -509,9 +509,7 @@ async fn creating_one_is_for_the_owner_and_stays_in_the_company() {
         .unwrap()
         .id;
     let repos = RepoStore::new(w.core.db.pool().clone());
-    let mut repo = repos.get(w.repo).await.unwrap().unwrap();
-    repo.project_id = Some(project);
-    repos.update(&repo).await.unwrap();
+    assert!(repos.assign(w.repo, other, Some(project)).await.unwrap());
     w.happens(1, ALICE);
     let before = w.requests();
     let t = w

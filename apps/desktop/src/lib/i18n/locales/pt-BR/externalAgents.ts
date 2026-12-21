@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (sua assinatura)",
+  apiKeyApp: "{app} (chave de API)",
   title: "Apps de IA neste computador",
   description: "Apps de IA como o Claude Code pelos quais seus funcionários podem trabalhar. Você entra no app ou usa uma chave que salvou.",
   checkAgain: "Verificar de novo",
@@ -49,7 +51,6 @@ export default {
   notEnabled: "{name} (não ativado)",
   repos: "Repositórios confiáveis",
   reposNote: "Alguns apps leem configurações de um repositório. Eles só trabalham em um repositório em que você confia aqui, e nunca quando uma branch mudou essas configurações.",
-  noRepos: "Esta empresa não tem repositórios conectados.",
   noClone: "Sem cópia local",
   trustConfig: "Confiar na configuração dele",
   trustFailed: "Não foi possível mudar a confiança em {name}",
@@ -60,4 +61,7 @@ export default {
   usageSeen: "informado {when}",
   companyStays: "As regras da sua empresa já tinham sido alteradas e não foi possível voltar atrás: {reason}",
   quotaNotReported: "Indisponível: este app ainda não informou seu uso durante uma execução. O AmericanAI mostra só o que o próprio app informa e nunca faz estimativas.",
+  "keyExposure": "Com uma chave de API, o aplicativo recebe a chave neste computador, então a IA que trabalha nele poderia lê-la. O AmericanAI procura a chave nos resultados e nas mudanças, mas não pode impedir que ela seja enviada para outro lugar. Use uma chave com limite de gastos, só para este aplicativo, e troque-a se um relatório disser que vazou.",
+  oneAccount: "Uma conta por vez: quem faz este aplicativo não descreve uma forma de outros programas manterem várias separadas.",
+  manageAccount: "Gerenciar esta conta",
 };

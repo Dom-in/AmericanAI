@@ -159,10 +159,21 @@ async fn a_projects_own_repository_comes_first_and_stays_with_its_project() {
     // The web project's repository is not the shop's.
     assert!(of(Some(shop)).await.is_empty());
     assert_eq!(of(None).await, ["webrepo"]);
-    w.connect("common", Some(acme), None).await;
+    let common = w.connect("common", Some(acme), None).await;
     assert_eq!(of(Some(web)).await, ["webrepo"]);
     assert_eq!(of(Some(shop)).await, ["common"]);
     assert_eq!(of(None).await, ["common", "webrepo"]);
+
+    // Saving settings read before the owner chose does not undo the choice.
+    let before = w.core.git.get_repository(common).await.unwrap();
+    let globex = w.company("Globex").await;
+    assert_eq!(
+        w.assign(common, globex).await.repository.company_id,
+        Some(globex)
+    );
+    w.core.git.update_repository(&before).await.unwrap();
+    let after = w.core.git.get_repository(common).await.unwrap();
+    assert_eq!(after.company_id, Some(globex));
 }
 
 #[tokio::test]

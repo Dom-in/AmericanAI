@@ -48,7 +48,7 @@ pub const EMPLOYEE_EMAIL_DOMAIN: &str = "employees.americanai.invalid";
 pub use accounts::{AccountStore, AuthKind, ConnectedRepo, GitAccount, RepoStore};
 pub use error::{GitError, GitResult};
 pub use ids::{ClaimId, GitAccountId, ProposalId, RepositoryId, TraceId, WatchId, WorktreeId};
-pub use local::{GitAuth, GitCli, Identity, Repo};
+pub use local::{GitAuth, GitCli, GitHold, Identity, Repo};
 pub use policy::{ChangeSet, PolicyReport, RepoPolicy, Violation, evaluate_change};
 pub use pr::{MergeReadiness, PrMode, Templates, TraceRecord, TraceStore, merge_readiness};
 pub use provider::{

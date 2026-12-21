@@ -104,4 +104,5 @@ export default {
   startNoneHost: "Lido do host do repositório quando a primeira pasta de trabalho é criada.",
   startSubject: "Mensagem do commit: “{subject}”",
   startNoHost: "Este repositório não tem uma conta de host no aplicativo, então o primeiro ponto de partida foi tirado deste computador como estava na época. Confira se o commit acima é o que você espera.",
+  folderNotUsable: "As ações não podem rodar na pasta desta tarefa agora.",
 };

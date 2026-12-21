@@ -34,6 +34,7 @@
 #[cfg(all(feature = "test-profile", not(debug_assertions)))]
 compile_error!("test-profile is for debug builds only; a release must never contain it");
 
+pub mod accounts;
 pub mod acp;
 pub mod argcheck;
 pub mod auth;

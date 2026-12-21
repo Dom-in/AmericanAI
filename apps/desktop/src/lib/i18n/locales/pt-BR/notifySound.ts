@@ -1,0 +1,15 @@
+export default {
+  play: "Tocar um som",
+  hint: "Quando alguém precisa de você ou algo falhou. Trabalho concluído fica sem som, e o horário de silêncio também.",
+  test: "Enviar uma notificação de teste",
+  saveFirst: "Salve as alterações primeiro.",
+  turnOnFirst: "Ative primeiro as notificações do Windows.",
+  testTitle: "Notificação de teste",
+  testBody: "É assim que o AmericanAI avisa que alguém precisa de você.",
+  sent: "Notificação de teste enviada",
+  sentWithSound: "Ela foi enviada com o som de notificação do Windows. Se você não ouviu nada, verifique o volume e as configurações de notificação do Windows.",
+  sentSoundOff: "Sem som, porque o som está desativado.",
+  sentQuiet: "Sem som, porque é horário de silêncio.",
+  sentSilent: "Sem som.",
+  failed: "Não foi possível mostrar a notificação de teste",
+};

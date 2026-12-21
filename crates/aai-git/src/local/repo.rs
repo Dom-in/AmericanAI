@@ -160,6 +160,29 @@ pub struct Repo {
     dir: PathBuf,
 }
 
+/// The first folder on the way to `path` (as git lists it) that lies outside
+/// `root`, or whose place cannot be told. A link at the end of the path is
+/// fine: git stores it as a link, not what it leads to.
+fn way_out(
+    root: &Path,
+    path: &str,
+    known: &mut std::collections::HashMap<String, bool>,
+) -> Option<String> {
+    for (end, _) in path.match_indices('/') {
+        let folder = &path[..end];
+        let outside = *known.entry(folder.to_string()).or_insert_with(|| {
+            let at = root.join(folder);
+            // Nothing there: files that were deleted.
+            std::fs::symlink_metadata(&at).is_ok()
+                && !std::fs::canonicalize(&at).is_ok_and(|p| p.starts_with(root))
+        });
+        if outside {
+            return Some(folder.to_string());
+        }
+    }
+    None
+}
+
 impl GitCli {
     /// `git init` in `dir` (created if missing) with the given initial branch.
     pub async fn init(&self, dir: &Path, initial_branch: &str) -> GitResult<Repo> {
@@ -663,6 +686,36 @@ impl Repo {
         Ok(())
     }
 
+    /// [`Repo::add_all`] without the files behind a link or Windows junction
+    /// that leads out of the working tree: git follows a junction and would
+    /// store them as the tree's own. Returns the links that were left out,
+    /// with forward slashes. What was staged behind
+    /// them before is unstaged; what is already committed is not looked at.
+    pub async fn add_all_inside(&self) -> GitResult<Vec<String>> {
+        let root = std::fs::canonicalize(&self.dir)?;
+        let mut known = std::collections::HashMap::new();
+        let left_out: std::collections::BTreeSet<String> = self
+            .status()
+            .await?
+            .entries
+            .iter()
+            .filter_map(|e| way_out(&root, &e.path, &mut known))
+            .collect();
+        if left_out.is_empty() {
+            self.add_all().await?;
+            return Ok(Vec::new());
+        }
+        let mut add = self.cmd(["add", "--all", "--", "."]);
+        let mut reset = self.cmd(["reset", "--quiet", "--"]);
+        for p in &left_out {
+            add = add.arg(format!(":(exclude,literal){p}"));
+            reset = reset.arg(format!(":(literal){p}"));
+        }
+        self.cli.run(add).await?;
+        self.cli.run(reset).await?;
+        Ok(left_out.into_iter().collect())
+    }
+
     /// Remove paths from the index, keeping the files (`git restore --staged`).
     pub async fn unstage<P: AsRef<Path>>(&self, paths: &[P]) -> GitResult<()> {
         if paths.is_empty() {
@@ -1053,6 +1106,20 @@ impl Repo {
                 self.cmd(["worktree", "add", "--quiet", "-b", branch])
                     .arg(path)
                     .arg(base),
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// `git worktree add <path> <branch>`: a new directory on a branch that
+    /// exists. Git refuses when another worktree has it checked out.
+    pub async fn worktree_add_existing(&self, path: &Path, branch: &str) -> GitResult<()> {
+        check_ref(branch, "branch")?;
+        self.cli
+            .run(
+                self.cmd(["worktree", "add", "--quiet"])
+                    .arg(path)
+                    .arg(branch),
             )
             .await?;
         Ok(())

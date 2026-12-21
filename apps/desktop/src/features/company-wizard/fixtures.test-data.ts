@@ -86,6 +86,7 @@ export const pendingApi: CompanyWizardApi = {
   listTemplates: never,
   listConnectedPool: never,
   checkEligibility: never,
+  rateModel: never,
   proposeChain: never,
   createCompany: never,
 };

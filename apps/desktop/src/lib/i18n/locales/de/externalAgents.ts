@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (Ihr Abo)",
+  apiKeyApp: "{app} (API-Schlüssel)",
   title: "KI-Apps auf diesem PC",
   description: "KI-Apps wie Claude Code, über die deine Mitarbeitenden arbeiten können. Du meldest dich selbst in der App an oder nutzt einen gespeicherten Schlüssel.",
   checkAgain: "Erneut prüfen",
@@ -49,7 +51,6 @@ export default {
   notEnabled: "{name} (nicht aktiviert)",
   repos: "Vertrauenswürdige Repositorys",
   reposNote: "Manche Apps lesen Einstellungen aus einem Repository. Sie arbeiten nur in einem Repository, dem du hier vertraust, und nie, wenn ein Branch diese Einstellungen geändert hat.",
-  noRepos: "Diese Firma hat keine verbundenen Repositorys.",
   noClone: "Keine lokale Kopie",
   trustConfig: "Seiner Konfiguration vertrauen",
   trustFailed: "Das Vertrauen für {name} konnte nicht geändert werden",
@@ -60,4 +61,7 @@ export default {
   usageSeen: "gemeldet {when}",
   companyStays: "Die Regeln deiner Firma wurden schon geändert und ließen sich nicht zurücksetzen: {reason}",
   quotaNotReported: "Nicht verfügbar: Diese App hat ihre Nutzung während eines Laufs noch nicht gemeldet. AmericanAI zeigt nur, was die App selbst meldet, und schätzt nie.",
+  "keyExposure": "Mit einem API-Schlüssel erhält die App den Schlüssel auf diesem Computer; die KI darin könnte ihn also lesen. AmericanAI sucht den Schlüssel in Ausgabe und Änderungen, kann aber nicht verhindern, dass er anderswohin gesendet wird. Nutzen Sie einen Schlüssel mit Ausgabenlimit nur für diese App und ersetzen Sie ihn, wenn ein Bericht ein Leck meldet.",
+  oneAccount: "Immer nur ein Konto: Der Hersteller dieser App beschreibt keinen Weg, wie andere Programme mehrere trennen können.",
+  manageAccount: "Dieses Konto verwalten",
 };

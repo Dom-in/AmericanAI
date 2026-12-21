@@ -201,4 +201,5 @@ export default {
   "place.state.task": "Pliki są w osobnym folderze tego zadania. Gdy zaakceptujesz pracę, trafią do folderu projektu.",
   "place.state.kept": "Pliki są w folderze projektu. Następne zadania zaczną od nich.",
   "place.state.apart": "Te pliki zmieniły się też w folderze projektu, więc niczego tam nie nadpisano. Pliki tego zadania są nadal w jego osobnym folderze.",
+  "place.leftOut": "Tych nie dodano, bo prowadzą w inne miejsce na tym komputerze albo mają niedozwolone nazwy:",
 };

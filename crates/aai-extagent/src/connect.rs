@@ -86,7 +86,13 @@ pub async fn detect(spec: &ExternalAgentSpec) -> Detection {
     };
     d.installed = true;
     d.path = Some(exe.clone());
-    let plan = probe_plan(spec, exe, &spec.version_args, VERSION_TIMEOUT);
+    let plan = match probe_plan(spec, exe, &spec.version_args, VERSION_TIMEOUT) {
+        Ok(plan) => plan,
+        Err(e) => {
+            d.problem = Some(e.to_string());
+            return d;
+        }
+    };
     match launch(&plan, &CancellationToken::new()).await {
         Ok(out) if out.exit == ExitKind::TimedOut => {
             d.problem = Some("the version command timed out".into());
@@ -130,17 +136,17 @@ pub(crate) fn probe_plan(
     program: PathBuf,
     args: &[String],
     timeout: Duration,
-) -> LaunchPlan {
-    LaunchPlan {
+) -> ExtResult<LaunchPlan> {
+    Ok(LaunchPlan {
         program,
         args: args.iter().map(OsString::from).collect(),
         cwd: probe_cwd(),
-        env: build_env(spec, &process_env, None),
+        env: build_env(spec, &process_env, None)?,
         stdin: StdinSource::Null,
         timeout,
         max_stdout_bytes: PROBE_OUTPUT_BYTES,
         max_stderr_bytes: PROBE_OUTPUT_BYTES,
-    }
+    })
 }
 
 /// The connection state shown in the Agents tab.
@@ -221,7 +227,7 @@ async fn run_status_check(
         exe,
         &check.args,
         Duration::from_secs(check.timeout_secs),
-    );
+    )?;
     let out = launch(&plan, &CancellationToken::new()).await?;
     // The output is only searched for the markers, then dropped: it may name
     // the signed-in account and is not stored or shown to a model.

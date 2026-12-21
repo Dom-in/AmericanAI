@@ -106,7 +106,7 @@ export function GuardPanel({ api = defaultApi }: { api?: GuardApi }) {
               aria-invalid={touched && problem !== null}
               maxLength={600}
             />
-            <Button type="submit" size="sm" busy={save.isPending} disabled={full}>
+            <Button type="submit" size="sm" busy={save.isPending} why={full && t("whyOff.full")}>
               {t("guard.add")}
             </Button>
             <span className="faint">{t("guard.count", { count: data.extra_patterns.length, max: data.max_patterns })}</span>

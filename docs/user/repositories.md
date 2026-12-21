@@ -86,7 +86,8 @@ your computer.
 - When you accept the work, the files are added to the project's folder. The
   next tasks of the project start from there. If you or another task changed
   the same file meanwhile, nothing is overwritten: the task says which files
-  it kept apart.
+  it kept apart. Links that lead out of the task's folder are never followed;
+  the task lists what was left out.
 - Nothing in these folders is sent to GitHub, and no pull request is opened.
 - The history of the files is kept with Git. If Git is missing, the task
   offers to install it.
@@ -120,6 +121,26 @@ for example `ai/ada/fix-login-timeout`. You can change it, for example to
 
 Turn it off and employees only work on branches you assign to a task. Outside
 agents then do not start in this repository, and the task says why.
+
+## See the work of each task
+
+Every task that changes code gets its own copy of the repository: a **work
+folder** with its own branch. **Development** lists these folders, with the
+employee, the branch, what is running and how many files changed. Open one to:
+
+- see every changed file and what changed in it;
+- run the build, test and server actions you approved, watch their output and
+  stop them;
+- open the folder on your computer;
+- go to the task, the approvals and the pull request;
+- **Clean up**: delete the folder when you no longer need it. The branch and
+  its commits stay. Anything that is in no commit is listed first, and nothing
+  is deleted if the folder changes after you looked. If the task goes on, the
+  folder comes back.
+
+A work folder is not a sandbox. It keeps tasks from overwriting each other,
+but a program that runs there has the same rights as you and can reach your
+other files and the internet.
 
 ## Keep up to date
 
@@ -243,5 +264,12 @@ is one. Nothing is updated until you click.
   Windows may ask for each one.
 
 Updates are refused while an employee, a chat reply or a repository action is
-running. New tasks wait until the update ends. Updating rustup does not change
+running. New tasks wait until the update ends. While Git itself is updated, other
+Git work, such as a clone you start, is refused with the reason. After **Stop**,
+an installer that already has administrator permission may go on, so AmericanAI
+waits until it has ended, or one minute if it cannot see it.
+
+If AmericanAI was started as administrator, Windows would ask nothing. Programs
+installed for everyone are then not updated here: start AmericanAI normally.
+Updating rustup does not change
 the Rust compiler versions you have.

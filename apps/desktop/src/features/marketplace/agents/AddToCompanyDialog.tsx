@@ -73,10 +73,10 @@ export function AddToCompanyDialog({ target, onClose }: { target: AddTarget; onC
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={() => add.mutate("later")} busy={add.isPending && add.variables === "later"} disabled={!companyId || add.isPending}>
+          <Button onClick={() => add.mutate("later")} busy={add.isPending && add.variables === "later"} why={!companyId && t("whyOff.choose")} disabled={add.isPending}>
             {t("marketplaceAgents.onlyAdd")}
           </Button>
-          <Button variant="primary" type="submit" form="add-agent" busy={add.isPending && add.variables === "hire"} disabled={!companyId || add.isPending}>
+          <Button variant="primary" type="submit" form="add-agent" busy={add.isPending && add.variables === "hire"} why={!companyId && t("whyOff.choose")} disabled={add.isPending}>
             {t("marketplaceAgents.addAndHire")}
           </Button>
         </>

@@ -201,4 +201,5 @@ export default {
   "place.state.task": "Die Dateien liegen im eigenen Ordner dieser Aufgabe. Wenn du die Arbeit annimmst, kommen sie in den Projektordner.",
   "place.state.kept": "Die Dateien liegen im Projektordner. Die nächsten Aufgaben bauen darauf auf.",
   "place.state.apart": "Diese Dateien wurden auch im Projektordner geändert, deshalb wurde dort nichts überschrieben. Die Dateien dieser Aufgabe liegen weiter in ihrem eigenen Ordner.",
+  "place.leftOut": "Diese wurden nicht hinzugefügt, weil sie an einen anderen Ort auf diesem Computer führen oder ihre Namen nicht erlaubt sind:",
 };
