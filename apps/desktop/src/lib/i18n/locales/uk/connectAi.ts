@@ -17,6 +17,8 @@ export default {
   practiceAction: "Спробувати режим практики",
   "place.practice": "Практика",
   "place.thisPc": "На цьому комп'ютері",
+  "place.otherPc": "На іншому вашому комп'ютері",
+  manageOtherPc: "Керувати на сторінці «Мережа Bridge»",
   "place.online": "Онлайн",
   "state.ready": "Готово",
   "state.trouble": "Має проблеми",

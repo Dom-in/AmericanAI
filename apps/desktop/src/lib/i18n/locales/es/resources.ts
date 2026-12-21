@@ -95,6 +95,8 @@ export default {
   "access.open_endpoint.note": "Una dirección que se usa sin clave. Si cuesta algo, lo decide quien la gestiona.",
   "access.local_server.label": "En este equipo",
   "access.local_server.note": "Se ejecuta en este equipo. No se registra ningún cobro por mensaje.",
+  "access.paired_computer.label": "En otro PC tuyo",
+  "access.paired_computer.note": "Se ejecuta en tu propio equipo. No se registra ningún cobro por mensaje.",
   "access.demo.label": "Modo de práctica (sin IA)",
   "access.demo.note": "Incluido para probar la app. Responde con texto preparado y nunca contacta con nadie.",
   "limitSource.configured_monthly_budget": "Presupuesto mensual que fijaste",
