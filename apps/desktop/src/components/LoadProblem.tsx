@@ -3,6 +3,7 @@ import { isNotConnected } from "@/lib/api";
 import { errorText } from "@/lib/i18n/errors";
 import { t } from "@/lib/i18n";
 import { EmptyState, ErrorState } from "./ui";
+import { backendText } from "@/lib/backendText";
 
 /**
  * A failed load. A command whose subsystem is not wired yet (`not_connected`) is
@@ -19,5 +20,8 @@ export function LoadProblem({ error, title, onRetry, compact }: { error: unknown
   return <ErrorState error={error} title={title} onRetry={onRetry} compact={compact} />;
 }
 
-/** An action's failure as one translated line, for toasts. */
-export const failText = (error: unknown) => errorText(error, t);
+/** An action's failure as one translated line, for toasts. A sentence the app knows is translated first. */
+export const failText = (error: unknown) => {
+  const known = backendText(error instanceof Error ? error.message : typeof error === "string" ? error : null);
+  return known.key ? known.text : errorText(error, t);
+};

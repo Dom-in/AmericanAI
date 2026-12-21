@@ -22,6 +22,7 @@ import { toast } from "@/lib/toast";
 import { GuideLink, HomeGuideCard } from "@/features/onboarding/GuideEntry";
 import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { formatDate, t } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
 
 const NEED_TONE: Record<NeedKind, Exclude<Tone, "neutral">> = {
   approval: "warn",
@@ -164,7 +165,7 @@ export function HomePage() {
                         <span className="truncate">{r.employee_name}</span>
                         <AgentStatusMark status={r.status} />
                       </span>
-                      <span className="home-run-task truncate">{r.task_title ?? t("ui.noTask")}</span>
+                      <span className="home-run-task truncate">{taskTitle(r.task_title) ?? t("ui.noTask")}</span>
                       <span className="home-run-meta truncate">
                         {t("home.nSteps", { count: r.steps })} · {formatRelative(r.updated_at)}
                       </span>
@@ -275,7 +276,7 @@ function DoneToday() {
       ) : (
         <List label={t("home.doneToday")}>
           {done.data.slice(0, 6).map((task) => (
-            <ListRow key={task.id} to={`/tasks/${task.id}`} title={task.title} meta={[task.assignee_name, task.company_name, formatRelative(task.updated_at)].filter(Boolean).join(" · ")} />
+            <ListRow key={task.id} to={`/tasks/${task.id}`} title={taskTitle(task.title)} meta={[task.assignee_name, task.company_name, formatRelative(task.updated_at)].filter(Boolean).join(" · ")} />
           ))}
         </List>
       )}

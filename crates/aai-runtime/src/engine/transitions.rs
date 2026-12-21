@@ -182,7 +182,8 @@ impl Engine {
                     status_label(status)
                 ),
                 run,
-                json!({"status": status, "reason": run.state.status_reason}),
+                // The name lets the activity line be written in the owner's language.
+                json!({"status": status, "reason": run.state.status_reason, "name": run.state.identity.name}),
             );
         }
         Ok(())

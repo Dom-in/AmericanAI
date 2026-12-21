@@ -157,6 +157,11 @@ async fn a_backup_restores_through_a_restart() {
         "{:?}",
         integrity.problems
     );
+    // The same fact travels as data, so the UI can say it in the owner's language.
+    assert_eq!(
+        integrity.restored_backup_made_at,
+        Some(applied.backup_created_at)
+    );
     // The replaced data was kept until the owner discards it.
     let actor = owner(&core).await;
     for d in &applied.previous_state_dirs {

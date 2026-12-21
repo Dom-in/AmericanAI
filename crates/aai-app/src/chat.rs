@@ -566,7 +566,12 @@ impl AppCore {
                     retry_after_secs,
                 }
             }
-            RouterError::NoRoute(_) => TurnError {
+            // The employee's walk found nothing usable: the same failure as no
+            // route, so the chat shows it in the owner's language (the list of
+            // options and reasons stays in `message`).
+            RouterError::NoRoute(_)
+            | RouterError::OptionsExhausted(_)
+            | RouterError::NoEligibleOption(_) => TurnError {
                 kind: "no_route".into(),
                 class: "account_unavailable".into(),
                 message: e.to_string(),

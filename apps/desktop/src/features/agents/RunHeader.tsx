@@ -12,6 +12,8 @@ import { cliTotals, runTotals, stepTrace } from "@/lib/run-trace";
 import { toast } from "@/lib/toast";
 import { runFinished } from "@/lib/work";
 import "./runs.css";
+import { BackendReason } from "@/components/BackendReason";
+import { taskTitle } from "@/lib/backendText";
 
 /** Now, ticking once a second while `live`. */
 function useNow(live: boolean): number {
@@ -67,7 +69,7 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
           </Link>
           {r.task_id ? (
             <Link to={`/tasks/${r.task_id}`} className="link-btn truncate">
-              {r.task_title ?? t("runs.task")}
+              {taskTitle(r.task_title) ?? t("runs.task")}
             </Link>
           ) : (
             <span className="muted">{t("runs.none")}</span>
@@ -101,7 +103,7 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
           <dd className="num">{cost}</dd>
         </div>
       </dl>
-      {r.status_reason && <p className="muted selectable run-header-reason">{r.status_reason}</p>}
+      {r.status_reason && <p className="muted selectable run-header-reason"><BackendReason text={r.status_reason} /></p>}
     </header>
   );
 }

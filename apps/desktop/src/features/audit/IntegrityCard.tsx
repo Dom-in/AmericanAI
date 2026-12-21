@@ -3,7 +3,8 @@ import { ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, ErrorState, Skeleton, cx } from "@/components/ui";
 import { auditApi } from "@/lib/api-audit";
-import { describeAnchor } from "@/lib/audit";
+import { describeAnchor, integrityProblems } from "@/lib/audit";
+import { RawDetail } from "@/components/BackendReason";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -59,8 +60,11 @@ export function IntegrityCard() {
       )}
       {data && data.problems.length > 0 && (
         <ul className="plain-list selectable">
-          {data.problems.map((p) => (
-            <li key={p}>{p}</li>
+          {integrityProblems(data).map((p) => (
+            <li key={p.text}>
+              {p.text}
+              <RawDetail detail={p.detail} />
+            </li>
           ))}
         </ul>
       )}

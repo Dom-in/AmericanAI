@@ -15,7 +15,7 @@ export default {
   releaseStop: "Release stop",
   releaseStopTitle: "Release the emergency stop?",
   releaseStopBody: "Model requests and tools will be allowed again. Replies that were halted are not restarted; you can regenerate them from the conversation. Work that was paused stays paused: continue it with Continue work on the task page, or with Start on the company's team map.",
-  auditAttention: "The security audit trail needs attention.",
+  auditAttention: "The security log needs attention.",
   andMore: "(and {count} more)",
   openAuditLog: "Open the audit log",
   sectionActions: "Actions",

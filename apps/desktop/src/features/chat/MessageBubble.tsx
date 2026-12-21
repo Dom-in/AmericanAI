@@ -13,6 +13,7 @@ import { useT } from "@/lib/i18n";
 import type { Outgoing } from "./data";
 import { RichReply } from "./rich/RichReply";
 import { taskOf, type QuestionState } from "./work";
+import { BackendReason } from "@/components/BackendReason";
 
 /** Kinds worth naming above the text; plain chat and the owner's own words are not. */
 const NAMED: ReadonlySet<ChatMessageKind> = new Set<ChatMessageKind>([
@@ -88,7 +89,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
         )}
         {reply?.state === "stopped" && (
           <p className="bubble-incomplete">
-            {t("chat.answerIncomplete")} {reply.reason && <span className="selectable">{reply.reason}</span>}
+            {t("chat.answerIncomplete")} {reply.reason && <BackendReason className="selectable" text={reply.reason} />}
           </p>
         )}
         {reply?.usage && !reply.usage.counted_in_limits && <NotCounted />}

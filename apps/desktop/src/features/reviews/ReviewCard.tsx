@@ -12,6 +12,7 @@ import { t as tt, tr } from "@/lib/i18n";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
 import { acceptedMessage } from "@/features/merged-done/MergedDone";
 import { cleanComments, composeFeedback, type ReviewComment } from "./inbox-logic";
+import { taskTitle } from "@/lib/backendText";
 
 /**
  * Handed-in work. In the inbox, `fingerprint` is what the owner is looking at: completing goes
@@ -63,7 +64,7 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
         <div className="approval-who-text">
           <strong>
             <Link to={`/tasks/${task.id}`} className="strong-link">
-              {task.title}
+              {taskTitle(task.title)}
             </Link>
           </strong>
           <small className="muted">

@@ -19,6 +19,7 @@ import { SpendChip } from "./TaskCost";
 import { DueMark } from "./DueMark";
 import { isChatAnswer, matchesAssignee, matchesText } from "./due";
 import { t as tt } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
 
 export function BoardPage() {
   const [creating, setCreating] = useState(false);
@@ -336,7 +337,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           }}
                         >
                           <Link to={`/tasks/${task.id}`} className="board-card-title" draggable={false}>
-                            {task.title}
+                            {taskTitle(task.title)}
                           </Link>
                           <GoalReason companyId={companyId} taskId={task.id} />
                           <div className="board-card-meta">
@@ -400,7 +401,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
       )}
       {drag && (
         <div className="board-card board-ghost" style={{ left: drag.x, top: drag.y, width: drag.width }} aria-hidden>
-          <span className="board-card-title">{drag.task.title}</span>
+          <span className="board-card-title">{taskTitle(drag.task.title)}</span>
         </div>
       )}
       <ConfirmDialog
