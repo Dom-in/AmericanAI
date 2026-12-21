@@ -45,9 +45,9 @@ pub use config::{
 pub use error::{ErrorClass, McpError, McpResult, RpcError};
 pub use import::{ImportOptions, ImportedSecret, RequiredSecret, SecretValue};
 pub use manager::{
-    CallApproval, CallPreview, CallRequest, ConnectionState, ImportReport, LaunchStatus, McpConfig,
-    McpManager, McpToolInfo, ServerStatus, ToolSyncReport, WorkforceApproval, WorkforceServer,
-    WorkforceState, WorkforceTool,
+    CallApproval, CallGate, CallPreview, CallRequest, ConnectionState, ImportReport, LaunchStatus,
+    McpConfig, McpManager, McpToolInfo, ServerStatus, ToolSyncReport, WorkforceApproval,
+    WorkforceServer, WorkforceState, WorkforceTool,
 };
 pub use model_view::{ModelToolView, TokenCaps, TokenCapsOverride, TokenSettings};
 pub use oauth::{

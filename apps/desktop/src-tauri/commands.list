@@ -178,6 +178,8 @@ app_connect
 app_test
 app_accept_tools
 app_disconnect
+github_account_use
+github_tools_use_account
 mcp_servers
 mcp_server_add
 mcp_approve_launch

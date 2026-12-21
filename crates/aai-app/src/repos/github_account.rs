@@ -12,6 +12,7 @@
 
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
+use crate::extensions::apps::GITHUB_APP;
 use aai_core::{CoreError, CoreResult};
 use aai_git::provider::RepoQuery;
 use aai_git::service::{
@@ -159,6 +160,13 @@ impl AppCore {
                 })),
         )
         .await;
+        if replace.is_some() {
+            self.github_tools_follow(account.id).await.map_err(|e| {
+                CoreError::Internal(format!(
+                    "the new token is connected, but the employees' GitHub tools still use the old one ({e}); replace the token once more"
+                ))
+            })?;
+        }
         let access = match self.git.account_access(account.id).await {
             Ok(access) => Some(Box::new(access)),
             Err(error) => {
@@ -213,7 +221,8 @@ impl AppCore {
     }
 
     /// Delete the stored token and forget the account and its repository
-    /// connections. Cloned folders stay. The token itself lives on at GitHub
+    /// connections, and take away the employees' GitHub tools when they use
+    /// this account. Cloned folders stay. The token itself lives on at GitHub
     /// until the person revokes it there; the screen says so.
     pub async fn disconnect_github(&self, actor: &Actor, id: GitAccountId) -> CoreResult<()> {
         self.security
@@ -231,6 +240,10 @@ impl AppCore {
             ACCOUNTS,
             json!({ "change": "github_disconnect", "git_account": id, "login": account.login }),
         )];
+        // The tools first: if that fails, the account is still there to try again.
+        if self.github_tools_use(id).await? {
+            self.app_disconnect(actor, GITHUB_APP).await?;
+        }
         self.audited(actor, &checks, async {
             self.git.remove_account(id).await?;
             Ok(())

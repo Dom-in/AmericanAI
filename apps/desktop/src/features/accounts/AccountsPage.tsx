@@ -15,7 +15,7 @@ import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
 import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
-import { GitHubAccounts } from "@/features/github-account/GitHubAccounts";
+import { GitHubMoved } from "@/features/github-account/GitHubMoved";
 import { AccountDialog } from "./AccountDialog";
 import { AccountItem } from "./AccountItem";
 import { ConnectWays } from "./ConnectWays";
@@ -205,7 +205,7 @@ export function AccountsPage() {
         </div>
       )}
 
-      <GitHubAccounts />
+      <GitHubMoved />
 
       {(adding || editing) && catalog.data && (
         <AccountDialog

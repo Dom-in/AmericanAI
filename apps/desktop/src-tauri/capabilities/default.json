@@ -192,6 +192,8 @@
     "allow-app-test",
     "allow-app-accept-tools",
     "allow-app-disconnect",
+    "allow-github-account-use",
+    "allow-github-tools-use-account",
     "allow-mcp-servers",
     "allow-mcp-server-add",
     "allow-mcp-approve-launch",
