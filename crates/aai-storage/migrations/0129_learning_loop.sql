@@ -27,6 +27,8 @@ CREATE TABLE learned_items (
     -- The kind of work it is about; later tasks of this kind are compared.
     work_kind     TEXT NOT NULL,
     task_id       TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+    -- A colleague's lesson the owner passed on: the lesson it was copied from.
+    shared_from   TEXT REFERENCES learned_items(id) ON DELETE SET NULL,
     -- trying | kept | retired (did not help, or made room) | forgotten
     state         TEXT NOT NULL CHECK (state IN ('trying', 'kept', 'retired', 'forgotten')),
     -- owner | system: who put it in this state. The app never changes what
@@ -96,3 +98,19 @@ CREATE TABLE learned_events (
     detail        TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX idx_learned_events_item ON learned_events(learned_id, seq);
+
+-- Work a company does again and again, and the skill proposal made for it.
+-- One row per kind of repeated work, so the owner is asked once.
+CREATE TABLE repeated_work (
+    company_id    TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    -- The kind of work and the words of the task title, without numbers.
+    work_key      TEXT NOT NULL,
+    -- Tasks of this kind when it was noticed.
+    times         INTEGER NOT NULL,
+    task_id       TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+    -- NULL while the draft is being made.
+    proposal_id   TEXT REFERENCES skill_proposals(id) ON DELETE CASCADE,
+    at            TEXT NOT NULL,
+    PRIMARY KEY (company_id, work_key)
+);
+CREATE INDEX idx_learned_shared ON learned_items(shared_from);
