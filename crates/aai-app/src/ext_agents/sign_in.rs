@@ -415,7 +415,8 @@ impl AppCore {
         id: &str,
     ) -> CoreResult<VendorSignInView> {
         require_human(actor, "cancel a sign-in")?;
-        self.vendor_app(id).await?;
+        let (_, spec, _) = self.vendor_app(id).await?;
+        self.require_sees_account(actor, &spec).await?;
         if let Some(r) = self
             .ext_agents
             .sign_ins
@@ -437,6 +438,7 @@ impl AppCore {
         })?;
         self.require_no_program_update()?;
         let (profile, spec, _) = self.vendor_app(id).await?;
+        self.require_sees_account(actor, &spec).await?;
         self.ext_agent_audit(actor, json!({ "external_agent": id, "change": "sign_out" }))
             .await?;
         sign_out(&spec, profile, owner).await?;

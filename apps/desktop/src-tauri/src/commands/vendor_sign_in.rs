@@ -9,7 +9,8 @@ use crate::state::AppState;
 use aai_app::ext_agents::{SignInVia, VendorPage, VendorSignInView};
 use tauri::State;
 
-/// Every vendor whose terms let the owner use their own account here.
+/// Every vendor whose terms let the owner use their own account here, with the
+/// app's first account only: nobody's name is in it.
 #[tauri::command]
 pub async fn vendor_sign_ins(state: State<'_, AppState>) -> ApiResult<Vec<VendorSignInView>> {
     Ok(state.signed_in().await?.vendor_sign_ins().await?)
@@ -18,7 +19,8 @@ pub async fn vendor_sign_ins(state: State<'_, AppState>) -> ApiResult<Vec<Vendor
 /// One vendor: installed, signed in, a sign-in in progress, how it ended.
 #[tauri::command]
 pub async fn vendor_sign_in(state: State<'_, AppState>, id: String) -> ApiResult<VendorSignInView> {
-    Ok(state.signed_in().await?.vendor_sign_in(&id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.vendor_sign_in_for(&actor, &id).await?)
 }
 
 /// Starts the vendor's own sign-in and resolves at once; poll
@@ -60,7 +62,8 @@ pub async fn vendor_accounts(
     state: State<'_, AppState>,
     id: String,
 ) -> ApiResult<Vec<VendorSignInView>> {
-    Ok(state.signed_in().await?.vendor_accounts(&id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.vendor_accounts_for(&actor, &id).await?)
 }
 
 /// Adds a further account of the app `id`, called `name` by the owner. It

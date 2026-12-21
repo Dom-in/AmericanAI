@@ -397,6 +397,14 @@ impl AppCore {
         })?;
         require_owner(actor)?;
         let (spec, _, _) = self.ext_agent_spec(id).await?;
+        // This window is not followed, so an account could be removed while
+        // it is open and get its login afterwards.
+        if spec.account_of.is_some() {
+            return Err(CoreError::Invalid(
+                "sign in to this account under Connect an AI".into(),
+            ));
+        }
+        self.require_no_program_update()?;
         self.ext_agent_audit(
             actor,
             json!({ "external_agent": id, "change": "open_login" }),

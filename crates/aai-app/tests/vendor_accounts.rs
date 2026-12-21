@@ -13,7 +13,9 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_extagent::{CancellationToken, PERM_EXTERNAL_AGENT, presets};
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_projectkit::helper::{HelperHost, HelperService, HostRun};
-use aai_security::{Actor, AuditQuery};
+use aai_security::{
+    Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role, Secret, SessionAuthority, UserId,
+};
 use log_capture::LogCapture;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -22,14 +24,21 @@ use std::time::Duration;
 
 const FAKE: &str = env!("CARGO_BIN_EXE_aai-app-fake-cli");
 const FIRST: &str = "claude-code";
+const PASSWORD: &str = "a-long-Passw0rd";
 const PRIVATE: [&str; 2] = ["private-person@example.com", "fake-oauth-0123456789"];
 
 struct World {
     core: AppCore,
+    authority: SessionAuthority,
     owner: Actor,
     company: CompanyId,
     server: TcpListener,
     dir: tempfile::TempDir,
+}
+
+async fn log_in(authority: &SessionAuthority, user: UserId) -> Actor {
+    let secret = Secret::new(PASSWORD.to_string());
+    authority.login(user, &secret).await.unwrap().0.actor()
 }
 
 /// The app with its first Claude account signed in and in use.
@@ -39,9 +48,11 @@ async fn world() -> World {
         .await
         .unwrap();
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Owner", None).await.unwrap();
-    let (session, _) = authority.start_unlocked_session().await.unwrap();
-    let owner = session.actor();
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(PASSWORD)))
+        .await
+        .unwrap();
+    let owner = log_in(&authority, boot.owner.id).await;
     let exe = dir
         .path()
         .join(format!("claude{}", std::env::consts::EXE_SUFFIX));
@@ -64,6 +75,7 @@ async fn world() -> World {
     core.org.update_company(company.id, patch).await.unwrap();
     World {
         core,
+        authority,
         owner,
         company: company.id,
         server: TcpListener::bind("127.0.0.1:0").unwrap(),
@@ -72,6 +84,22 @@ async fn world() -> World {
 }
 
 impl World {
+    async fn person(&self, role: Role, scope: CompanyScope) -> Actor {
+        let new = NewUser {
+            display_name: format!("{role:?}"),
+            role,
+            scope,
+            credential: NewCredential::password(PASSWORD),
+        };
+        let user = self
+            .core
+            .security
+            .create_user(&self.owner, new)
+            .await
+            .unwrap();
+        log_in(&self.authority, user.id).await
+    }
+
     fn mode(&self, mode: &str) {
         std::fs::write(self.dir.path().join("mode"), mode).unwrap();
     }
@@ -425,6 +453,8 @@ async fn no_account_is_used_while_a_program_is_updated() {
         "{removed:?}"
     );
     assert!(w.folder(&unused).exists());
+    let window = w.core.ext_agent_open_login(&w.owner, FIRST).await;
+    assert!(matches!(window, Err(CoreError::Conflict(_))), "{window:?}");
     let out = w.core.vendor_sign_out(&w.owner, &work).await;
     assert!(matches!(out, Err(CoreError::Conflict(_))), "{out:?}");
 
@@ -445,6 +475,60 @@ async fn no_account_is_used_while_a_program_is_updated() {
     }
     w.start(&unused).await.unwrap();
     assert!(w.ended(&unused).await.in_use);
+}
+
+#[tokio::test]
+async fn people_of_one_company_get_no_name_of_another() {
+    let w = world().await;
+    let id = w.signed_in("Divorce lawyer").await.agent_id;
+    w.hire("Zofia", &id).await;
+    let farm = w
+        .core
+        .org
+        .create_company(NewCompany::named("Farm"))
+        .await
+        .unwrap();
+    let shown = |v: &dyn std::fmt::Debug| format!("{v:?}");
+    let quiet = |text: String| {
+        assert!(!text.contains("Zofia"), "{text}");
+        assert!(!text.contains("lawyer"), "{text}");
+    };
+    for role in [Role::Manager, Role::Member, Role::Viewer] {
+        let p = w.person(role, CompanyScope::only([farm.id])).await;
+        let seen = w.core.vendor_accounts_for(&p, FIRST).await.unwrap();
+        assert_eq!(seen.len(), 1, "{role:?}: only the app's first account");
+        quiet(shown(&seen));
+        quiet(shown(&w.core.vendor_sign_in_for(&p, FIRST).await.unwrap()));
+        for refused in [
+            w.core.vendor_sign_in_for(&p, &id).await,
+            w.core.vendor_sign_in_cancel(&p, &id).await,
+            w.core.vendor_sign_out(&p, &id).await,
+        ] {
+            assert!(
+                matches!(refused, Err(CoreError::PermissionDenied(_))),
+                "{role:?}: {refused:?}"
+            );
+            quiet(shown(&refused));
+        }
+    }
+    quiet(shown(&w.core.vendor_sign_ins().await.unwrap()));
+
+    let admin = w.person(Role::Admin, CompanyScope::All).await;
+    for actor in [&w.owner, &admin] {
+        let seen = w.core.vendor_accounts_for(actor, FIRST).await.unwrap();
+        assert_eq!(seen[1].name.as_deref(), Some("Divorce lawyer"));
+        assert_eq!(seen[1].used_by, ["Zofia"]);
+    }
+    assert!(w.core.vendor_sign_in(&id).await.unwrap().in_use);
+}
+
+#[tokio::test]
+async fn the_older_login_window_does_not_open_for_a_further_account() {
+    let w = world().await;
+    let id = w.add("Work").await.agent_id;
+    let refused = w.core.ext_agent_open_login(&w.owner, &id).await;
+    assert!(matches!(refused, Err(CoreError::Invalid(_))), "{refused:?}");
+    assert!(!w.folder(&id).join("signed-in").exists());
 }
 
 #[tokio::test]

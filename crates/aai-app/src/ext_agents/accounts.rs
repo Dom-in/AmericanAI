@@ -13,13 +13,13 @@
 
 use super::sign_in::VendorSignInView;
 use super::{require_human, require_owner, staffed_on, staffing};
-use crate::AppCore;
+use crate::{AppCore, Readable};
 use aai_core::event::{Event, EventKind};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::accounts::{create_folder, further_account, name_of, remove_folder};
 use aai_extagent::signin::{AccountState, account_state, sign_out};
 use aai_extagent::{ExternalAgentSpec, StoredSpec};
-use aai_security::Actor;
+use aai_security::{Action, Actor, Resource};
 use serde_json::json;
 
 /// More than anyone needs to keep apart; each one is asked for its status.
@@ -64,6 +64,47 @@ impl AppCore {
             views.push(view?);
         }
         Ok(views)
+    }
+
+    /// [`AppCore::vendor_accounts`] for `actor`. The names of further accounts
+    /// and of the employees on them, of every company, are the owner's own:
+    /// anyone but owner and admin is shown the app's first account only.
+    pub async fn vendor_accounts_for(
+        &self,
+        actor: &Actor,
+        of: &str,
+    ) -> CoreResult<Vec<VendorSignInView>> {
+        let may = self
+            .security
+            .authorize(actor, Action::OwnerDataView, &Resource::App)
+            .await?;
+        if may.is_allowed() {
+            return self.vendor_accounts(of).await;
+        }
+        Ok(vec![self.vendor_sign_in_for(actor, of).await?])
+    }
+
+    /// [`AppCore::vendor_sign_in`] for `actor`.
+    pub async fn vendor_sign_in_for(
+        &self,
+        actor: &Actor,
+        id: &str,
+    ) -> CoreResult<VendorSignInView> {
+        let (_, spec, _) = self.vendor_app(id).await?;
+        self.require_sees_account(actor, &spec).await?;
+        self.vendor_sign_in(id).await
+    }
+
+    /// A further account is shown, and ended, by owner and admin only.
+    pub(super) async fn require_sees_account(
+        &self,
+        actor: &Actor,
+        spec: &ExternalAgentSpec,
+    ) -> CoreResult<()> {
+        if spec.account_of.is_some() {
+            self.reading(actor, Readable::OwnerData).await?;
+        }
+        Ok(())
     }
 
     /// Add a further account of the app `of`, called `name`. It is not signed
@@ -204,7 +245,7 @@ impl AppCore {
     fn account_changed(&self, spec: &ExternalAgentSpec) {
         self.bus.publish(Event::new(
             EventKind::ExternalAgentStatusChanged,
-            format!("{}: account added or removed", spec.display_name),
+            "an account of an agent app was added or removed",
             json!({ "external_agent": spec.id }),
         ));
     }

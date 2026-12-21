@@ -52,6 +52,7 @@ describe("external agents", () => {
     const a = agent();
     expect(canSignIn({ ...a, spec: { ...a.spec, auth: { ...a.spec.auth, vendor_login: { status: "not_allowed", reason: "no" } } } })).toBe(false);
     expect(canSignIn({ ...a, spec: { ...a.spec, auth: { ...a.spec.auth, mode: "api_key" } } })).toBe(false);
+    expect(canSignIn({ ...a, spec: { ...a.spec, id: "claude-code-account-1", account_of: "claude-code" } })).toBe(false);
   });
 });
 
