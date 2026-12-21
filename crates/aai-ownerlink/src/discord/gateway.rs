@@ -360,11 +360,21 @@ impl Gateway {
                     return Ok(());
                 };
                 match self.link.receive(m).await {
-                    Ok(Some(a)) => {
-                        if self.commands.try_send(a).is_err() {
-                            tracing::warn!("too many Discord commands wait; one was dropped");
+                    Ok(Some(a)) => match self.commands.try_send(a) {
+                        Ok(()) => {}
+                        // Not carried out, and whoever wrote it is told.
+                        Err(mpsc::error::TrySendError::Full(a)) => {
+                            tracing::warn!("too many Discord commands wait; one was turned away");
+                            if let Err(e) = self.link.busy(a).await {
+                                tracing::warn!(error = %e, "a turned-away Discord command could not be answered");
+                            }
                         }
-                    }
+                        Err(mpsc::error::TrySendError::Closed(_)) => {
+                            tracing::warn!(
+                                "the Discord commands are no longer carried out; one was dropped"
+                            );
+                        }
+                    },
                     Ok(None) => {}
                     // Not handled, and not tried again: nothing was done.
                     Err(e) => {
