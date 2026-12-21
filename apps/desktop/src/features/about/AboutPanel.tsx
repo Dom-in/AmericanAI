@@ -1,4 +1,4 @@
-import { ExternalLink, ScrollText } from "lucide-react";
+import { Bug, ExternalLink, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { NAV_AREAS } from "@/app/nav";
 import { Disclosure } from "@/components/Disclosure";
@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { LicenceDialog } from "./LicenceDialog";
 import { NoticesDialog } from "./NoticesDialog";
 import { COMMERCIAL_LICENCE_URL, COPYRIGHT, LICENCE_NAME, logoRulesUrl, sourceUrl } from "./links";
+import { ReportDialog } from "./ReportDialog";
 import "./about.css";
 
 /**
@@ -16,7 +17,7 @@ import "./about.css";
  * version is not known. Checking for updates is in the Updates panel right above.
  */
 export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
-  const [open, setOpen] = useState<"licence" | "notices" | null>(null);
+  const [open, setOpen] = useState<"licence" | "notices" | "report" | null>(null);
   const close = () => setOpen(null);
   const version = system?.app_version ?? null;
   const debug = system?.debug_build ?? false;
@@ -42,6 +43,9 @@ export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
           <dd>{t("about.warrantyText")}</dd>
         </dl>
         <div className="toolbar">
+          <Button icon={Bug} onClick={() => setOpen("report")}>
+            {t("reportProblem.title")}
+          </Button>
           <WebButton href={sourceUrl(version, debug)} label={t("about.source")} />
           <Button icon={ScrollText} onClick={() => setOpen("licence")}>
             {t("about.readLicence")}
@@ -66,6 +70,7 @@ export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
           </Disclosure>
         )}
       </div>
+      {open === "report" && <ReportDialog system={system} onClose={close} />}
       {open === "licence" && <LicenceDialog onClose={close} />}
       {open === "notices" && <NoticesDialog logoRules={logoRulesUrl(version, debug)} onClose={close} />}
     </Panel>

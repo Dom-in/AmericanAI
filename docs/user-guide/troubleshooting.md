@@ -106,3 +106,7 @@ passphrase for an encrypted backup is wrong. Your data is unchanged.
 
 **The app shows an error box at start and closes.** The data folder or database
 could not be opened. The box gives the reason and the folder path.
+
+**Something else is wrong.** Open **Settings > This app** and choose **Report a
+problem**. It opens a public form on GitHub with only the version and Windows
+filled in. You write the rest and send it yourself.
