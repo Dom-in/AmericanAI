@@ -596,6 +596,23 @@ impl ChatStore {
         tx.commit().await.map_err(db)
     }
 
+    /// Messages handed to a run whose note was taken back but which could not
+    /// be marked as waiting again (see `chat_rewrite`): they wait again, to be
+    /// sent with the text the conversation shows. Returns how many.
+    pub async fn requeue_lost_notes(&self) -> Res<u64> {
+        let done = sqlx::query(
+            "UPDATE chat_deliveries SET state = 'waiting', reason = NULL, cause = NULL, needs = NULL,
+                    note_id = NULL, task_id = NULL, reply_id = NULL, updated_at = ?
+             WHERE state = 'in_run' AND note_id IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM owner_notes n WHERE n.id = chat_deliveries.note_id)",
+        )
+        .bind(ts(aai_core::now()))
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(done.rows_affected())
+    }
+
     pub async fn in_run(
         &self,
         message: MessageId,

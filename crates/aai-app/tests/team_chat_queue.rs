@@ -146,6 +146,114 @@ async fn a_note_that_cannot_change_is_taken_back_and_sent_again_as_edited() {
     );
 }
 
+/// Make the database refuse `what`, as a locked or full one would. `name` drops it again.
+async fn refuse(w: &World, name: &str, what: &str) {
+    let sql = format!(
+        "CREATE TRIGGER {name} {what} BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+    );
+    aai_storage::sqlx::query(aai_storage::sqlx::AssertSqlSafe(sql))
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+}
+
+async fn allow(w: &World, name: &str) {
+    let sql = format!("DROP TRIGGER {name}");
+    aai_storage::sqlx::query(aai_storage::sqlx::AssertSqlSafe(sql))
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_note_that_can_neither_change_nor_go_back_leaves_the_old_text_in_the_chat() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, _] = writing(&w, ada).await;
+    refuse(&w, "no_change", "BEFORE UPDATE OF body ON owner_notes").await;
+    refuse(&w, "no_take_back", "BEFORE DELETE ON owner_notes").await;
+    let r = w
+        .core
+        .team_chat_edit(&w.owner, ada, one.id, "Never read")
+        .await;
+    assert!(r.is_err(), "{r:?}");
+    let page = w.page(ada).await;
+    let shown = page.messages.iter().find(|m| m.id == one.id).unwrap();
+    assert_eq!(
+        shown.body, "First follow-up",
+        "the chat shows what the run will read"
+    );
+    assert!(changes(&w).await.is_empty());
+    allow(&w, "no_change").await;
+    allow(&w, "no_take_back").await;
+
+    w.open();
+    w.until(ada, |p| p.queue.is_empty()).await;
+    w.settle().await;
+    assert!(w.model_saw("First follow-up") && !w.model_saw("Never read"));
+}
+
+#[tokio::test]
+async fn when_even_the_old_text_cannot_go_back_the_owner_is_told() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, _] = writing(&w, ada).await;
+    refuse(&w, "no_change", "BEFORE UPDATE OF body ON owner_notes").await;
+    refuse(&w, "no_take_back", "BEFORE DELETE ON owner_notes").await;
+    refuse(
+        &w,
+        "no_old_text",
+        "BEFORE UPDATE OF body ON comms_messages WHEN NEW.body = 'First follow-up'",
+    )
+    .await;
+    let r = w
+        .core
+        .team_chat_edit(&w.owner, ada, one.id, "Never read")
+        .await;
+    assert!(r.is_err(), "{r:?}");
+    let told = w
+        .core
+        .notifications
+        .list(&aai_comms::NotificationFilter::default())
+        .await
+        .unwrap();
+    assert!(
+        told.iter()
+            .any(|n| n.title.contains("other words") && n.body.contains(&one.id.to_string())),
+        "{told:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_message_left_without_its_note_is_sent_again_at_the_next_start() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, _] = writing(&w, ada).await;
+    // The note is taken back, but the message cannot be marked as waiting again.
+    refuse(&w, "no_change", "BEFORE UPDATE OF body ON owner_notes").await;
+    refuse(
+        &w,
+        "no_waiting",
+        "BEFORE UPDATE OF state ON chat_deliveries WHEN NEW.state = 'waiting'",
+    )
+    .await;
+    let r = w
+        .core
+        .team_chat_edit(&w.owner, ada, one.id, "First, said again")
+        .await;
+    assert!(r.is_err(), "{r:?}");
+    allow(&w, "no_change").await;
+    allow(&w, "no_waiting").await;
+
+    // What startup finds: it waits again and goes out with the text the chat shows.
+    w.core.recover_interrupted_work().await.unwrap();
+    w.open();
+    w.until(ada, |p| p.queue.is_empty()).await;
+    w.settle().await;
+    assert!(w.model_saw("First, said again"));
+    assert!(!w.model_saw("First follow-up"));
+}
+
 #[tokio::test]
 async fn an_edit_the_conversation_refuses_leaves_the_run_the_old_text() {
     let w = world().await;
