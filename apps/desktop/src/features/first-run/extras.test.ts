@@ -17,7 +17,7 @@ vi.stubGlobal("localStorage", {
 
 function fakeBackend(prefs: Partial<Preferences> = {}, presence: Partial<PresenceSettings> = {}) {
   const state = {
-    prefs: { theme: "dark", accent: "cobalt", pinned: ["models"], nav_collapsed: false, show_all_features: false, auto_check_updates: null, ...prefs } as Preferences,
+    prefs: { theme: "dark", accent: "cobalt", pinned: ["models"], nav_collapsed: false, show_all_features: false, auto_check_updates: null, last_seen_version: null, ...prefs } as Preferences,
     presence: { enabled: true, detail: "detailed", show_elapsed_time: false, show_button: true, ...presence } as PresenceSettings,
   };
   const backend: ExtrasBackend = {

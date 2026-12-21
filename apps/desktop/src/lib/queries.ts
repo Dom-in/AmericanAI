@@ -26,7 +26,7 @@ import { toast } from "./toast";
 import { t } from "@/lib/i18n";
 import { backendLine } from "./backendText";
 
-export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "orange", pinned: [], nav_collapsed: false, show_all_features: false, auto_check_updates: null };
+export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "orange", pinned: [], nav_collapsed: false, show_all_features: false, auto_check_updates: null, last_seen_version: null };
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
