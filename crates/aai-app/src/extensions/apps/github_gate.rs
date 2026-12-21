@@ -21,13 +21,10 @@
 use super::github::GITHUB_APP;
 use super::model::{AppConnection, SETTING_APP_CONNECTIONS};
 use aai_core::CoreResult;
-use aai_core::id::CompanyId;
-use aai_git::{ConnectedRepo, GitService, ProviderKind};
+use aai_git::{GitService, ProviderKind};
 use aai_mcp::sanitize::sanitize_line;
 use aai_mcp::{CallGate, CallScope, McpError, McpResult, McpServer};
-use aai_org::OrgService;
 use aai_storage::Db;
-use aai_tasks::TaskService;
 use async_trait::async_trait;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -318,8 +315,6 @@ fn leads_out(value: &Value) -> bool {
 pub(crate) struct GithubGate {
     pub(crate) db: Db,
     pub(crate) git: GitService,
-    pub(crate) org: OrgService,
-    pub(crate) tasks: TaskService,
 }
 
 impl GithubGate {
@@ -343,19 +338,6 @@ impl GithubGate {
                 .any(|r| record.secret_refs.iter().any(|s| s == r.as_str())))
     }
 
-    /// The company that owns a repository: through its project, or the only
-    /// company. The same answer as [`crate::AppCore::repo_company`].
-    async fn company_of(&self, repo: &ConnectedRepo) -> CoreResult<Option<CompanyId>> {
-        if let Some(project) = repo.project_id {
-            return Ok(Some(self.tasks.get_project(project).await?.company));
-        }
-        let companies = self.org.list_companies().await?;
-        Ok(match companies.as_slice() {
-            [only] => Some(only.id),
-            _ => None,
-        })
-    }
-
     /// Whether `owner/name` on github.com is connected to `company`.
     async fn connected_to(&self, company: &str, owner: &str, name: &str) -> CoreResult<bool> {
         let accounts = self.git.list_accounts().await?;
@@ -370,12 +352,7 @@ impl GithubGate {
                     && a.provider == ProviderKind::GitHub
                     && a.base_url.is_none()
             });
-            if on_github
-                && self
-                    .company_of(&repo)
-                    .await?
-                    .is_some_and(|c| c.to_string() == company)
-            {
+            if on_github && repo.company_id.is_some_and(|c| c.to_string() == company) {
                 return Ok(true);
             }
         }

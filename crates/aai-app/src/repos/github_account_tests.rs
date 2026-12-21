@@ -545,6 +545,7 @@ mod with_the_tools {
             let project = self.core.tasks.create_project(project).await.unwrap();
             let new = NewConnectedRepo {
                 account_id: account,
+                company_id: Some(company),
                 project_id: Some(project.id),
                 owner: owner.into(),
                 name: name.into(),

@@ -524,8 +524,6 @@ impl AppCore {
         .with_call_gate(Arc::new(extensions::apps::GithubGate {
             db: db.clone(),
             git: git.clone(),
-            org: org.clone(),
-            tasks: tasks.clone(),
         }))?;
         let mcp_tools = McpToolset::new(mcp.clone());
         let mcp_registration = mcp_tools.register(&mut registry).await?;
