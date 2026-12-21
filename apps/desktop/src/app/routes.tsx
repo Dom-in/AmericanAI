@@ -31,6 +31,7 @@ function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => ComponentType): Rea
 const agents = () => import("@/features/agents/AgentsPage");
 const org = () => import("@/features/organisation/OrgPage");
 const marketplace = () => import("@/features/marketplace/MarketplacePage");
+const communication = () => import("@/features/communication/CommunicationPage");
 const workspace = () => import("@/features/workspace/WorkspacePage");
 
 export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
@@ -42,6 +43,8 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   // The messenger. `/chat/<employee id>` opens that conversation with the message box focused.
   { path: "/chat", element: <ChatPage /> },
   { path: "/chat/:employeeId", element: <ChatPage /> },
+  { path: "/communication", element: lazyPage(communication, (m) => m.CommunicationPage) },
+  { path: "/communication/:channelId", element: lazyPage(communication, (m) => m.CommunicationPage) },
   { path: "/workspace", element: lazyPage(workspace, (m) => m.WorkspacePage) },
   { path: "/workspace/:conversationId", element: lazyPage(workspace, (m) => m.WorkspacePage) },
   { path: "/assistant", element: lazyPage(() => import("@/features/assistant/AssistantPage"), (m) => m.AssistantPage) },
@@ -70,12 +73,14 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/providers", element: lazyPage(() => import("@/features/provider-dashboard/ProviderDashboardPage"), (m) => m.ProviderDashboardPage) },
   { path: "/local", element: lazyPage(() => import("@/features/local/LocalPage"), (m) => m.LocalPage) },
   { path: "/external-agents", element: lazyPage(() => import("@/features/external-agents/ExternalAgentsPage"), (m) => m.ExternalAgentsPage) },
+  { path: "/bridge", element: lazyPage(() => import("@/features/bridge/BridgePage"), (m) => m.BridgePage) },
   { path: "/mcp", element: lazyPage(() => import("@/features/extensions/McpPage"), (m) => m.McpPage) },
   { path: "/skills", element: lazyPage(() => import("@/features/extensions/SkillsPage"), (m) => m.SkillsPage) },
   { path: "/marketplace", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
   { path: "/marketplace/:tab", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
   { path: "/marketplace/:tab/:itemId", element: lazyPage(marketplace, (m) => m.MarketplacePage) },
   { path: "/analytics", element: lazyPage(() => import("@/features/analytics/AnalyticsPage"), (m) => m.AnalyticsPage) },
+  { path: "/learned", element: lazyPage(() => import("@/features/learned/LearnedPage"), (m) => m.LearnedPage) },
   { path: "/reports", element: lazyPage(() => import("@/features/reports/ReportsPage"), (m) => m.ReportsPage) },
   { path: "/activity", element: lazyPage(() => import("@/features/activity/ActivityPage"), (m) => m.ActivityPage) },
   { path: "/resources", element: lazyPage(() => import("@/features/resources/ResourcesPage"), (m) => m.ResourcesPage) },
@@ -89,4 +94,6 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/permissions", element: lazyPage(() => import("@/features/permissions/PermissionsPage"), (m) => m.PermissionsPage) },
   { path: "/checkup", element: lazyPage(() => import("@/features/checkup/CheckupPage"), (m) => m.CheckupPage) },
   { path: "/repositories", element: lazyPage(() => import("@/features/repositories/RepositoriesPage"), (m) => m.RepositoriesPage) },
+  { path: "/development", element: lazyPage(() => import("@/features/development/DevelopmentPage"), (m) => m.DevelopmentPage) },
+  { path: "/development/:workspaceId", element: lazyPage(() => import("@/features/development/WorkspaceDetailPage"), (m) => m.WorkspaceDetailPage) },
 ];

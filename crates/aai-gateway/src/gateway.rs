@@ -23,6 +23,7 @@ use std::time::Instant;
 mod build;
 mod chatgpt;
 mod connection;
+mod devices;
 mod effort;
 mod models;
 mod probe;
@@ -33,6 +34,7 @@ pub use connection::{
     ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, PAID_TEST_NEEDS_CONSENT,
     TestBilling,
 };
+pub use devices::PairedDevices;
 pub use probe::{ProbeRefusal, probe_allowed};
 
 #[derive(Debug, thiserror::Error)]
@@ -113,6 +115,7 @@ struct Inner {
     pool: sqlx::SqlitePool,
     chatgpt: RwLock<crate::chatgpt::ChatGptPlans>,
     providers: RwLock<HashMap<AccountId, Arc<dyn ModelProvider>>>,
+    devices: RwLock<Option<Arc<dyn PairedDevices>>>,
 }
 
 impl Gateway {
@@ -136,6 +139,7 @@ impl Gateway {
                 pool: db.pool().clone(),
                 chatgpt: RwLock::new(chatgpt),
                 providers: RwLock::new(HashMap::new()),
+                devices: RwLock::new(None),
             }),
         }
     }
@@ -224,6 +228,7 @@ impl Gateway {
     ) -> Result<ProviderAccount, GatewayError> {
         let mut a = self.account(id).await?;
         self.check_plan_patch(&a, &patch).await?;
+        Self::check_device_patch(&a, &patch)?;
         let previous_server = a.effective_base_url();
         let new_key = patch
             .api_key
@@ -311,6 +316,7 @@ impl Gateway {
 
     pub async fn remove_account(&self, id: AccountId) -> Result<(), GatewayError> {
         let a = self.account(id).await?;
+        Self::check_device_removal(&a)?;
         self.end_plan_session(&a).await?;
         self.inner.accounts.delete(id).await?;
         self.inner.secrets.delete(&a.secret_ref())?;

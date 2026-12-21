@@ -24,6 +24,7 @@ dependencies = [
  "aai-assistant",
  "aai-automation",
  "aai-backup",
+ "aai-bridge",
  "aai-browser",
  "aai-budget",
  "aai-bundle",
@@ -65,6 +66,7 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "chrono",
+ "data-encoding",
  "futures",
  "getrandom 0.4.4",
  "reqwest",
@@ -173,6 +175,7 @@ name = "aai-browser"
 version = "0.1.2"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",
@@ -835,6 +838,7 @@ version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",

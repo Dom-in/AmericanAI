@@ -9,7 +9,8 @@ use crate::state::AppState;
 use aai_app::ext_agents::{SignInVia, VendorPage, VendorSignInView};
 use tauri::State;
 
-/// Every vendor whose terms let the owner use their own account here.
+/// Every vendor whose terms let the owner use their own account here, with the
+/// app's first account only: nobody's name is in it.
 #[tauri::command]
 pub async fn vendor_sign_ins(state: State<'_, AppState>) -> ApiResult<Vec<VendorSignInView>> {
     Ok(state.signed_in().await?.vendor_sign_ins().await?)
@@ -18,7 +19,8 @@ pub async fn vendor_sign_ins(state: State<'_, AppState>) -> ApiResult<Vec<Vendor
 /// One vendor: installed, signed in, a sign-in in progress, how it ended.
 #[tauri::command]
 pub async fn vendor_sign_in(state: State<'_, AppState>, id: String) -> ApiResult<VendorSignInView> {
-    Ok(state.signed_in().await?.vendor_sign_in(&id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.vendor_sign_in_for(&actor, &id).await?)
 }
 
 /// Starts the vendor's own sign-in and resolves at once; poll
@@ -42,7 +44,8 @@ pub async fn vendor_sign_in_cancel(
     Ok(state.core.vendor_sign_in_cancel(&actor, &id).await?)
 }
 
-/// Signs the vendor's app out for everything on this computer. The screen
+/// Signs the vendor's app out for everything on this computer, or a further
+/// account by itself. The screen
 /// asks the owner first.
 #[tauri::command]
 pub async fn vendor_sign_out(
@@ -51,6 +54,35 @@ pub async fn vendor_sign_out(
 ) -> ApiResult<VendorSignInView> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.vendor_sign_out(&actor, &id).await?)
+}
+
+/// Every account of one vendor app: its first one, then the further ones.
+#[tauri::command]
+pub async fn vendor_accounts(
+    state: State<'_, AppState>,
+    id: String,
+) -> ApiResult<Vec<VendorSignInView>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.vendor_accounts_for(&actor, &id).await?)
+}
+
+/// Adds a further account of the app `id`, called `name` by the owner. It
+/// still has to be signed in (`vendor_sign_in_start` with its own id).
+#[tauri::command]
+pub async fn vendor_account_add(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+) -> ApiResult<VendorSignInView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.vendor_account_add(&actor, &id, &name).await?)
+}
+
+/// Signs a further account out and removes it. The screen asks first.
+#[tauri::command]
+pub async fn vendor_account_remove(state: State<'_, AppState>, id: String) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.vendor_account_remove(&actor, &id).await?)
 }
 
 /// New employees work through this app; `null` puts them on AmericanAI's own

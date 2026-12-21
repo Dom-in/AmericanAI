@@ -63,6 +63,9 @@ pub enum EventKind {
     /// payload `stage` is `warned` (a note was added to the conversation) or
     /// `parked` (the run was blocked for a person to look at).
     AgentLoopDetected,
+    /// Text from a file, a page or a tool tries to give the employee who read
+    /// it orders. The text is not in the payload.
+    OrdersInContent,
     ManagerReassigned,
     // Work management
     TaskUpdated,

@@ -119,7 +119,8 @@ export interface RepoActionsView {
 }
 
 export const repoActionsApi = {
-  list: (repositoryId: string) => call<RepoActionsView>("repo_actions", { repositoryId }),
+  /** `taskId`: only that task's folder and runs. */
+  list: (repositoryId: string, taskId?: TaskId) => call<RepoActionsView>("repo_actions", { repositoryId, taskId: taskId ?? null }),
   check: (repositoryId: string, draft: RepoActionDraft) => call<RepoActionCheck>("repo_action_check", { repositoryId, draft }),
   approve: (repositoryId: string, draft: RepoActionDraft, sha256: string, replaces: string | null) => call<RepoAction>("repo_action_approve", { repositoryId, draft, sha256, replaces }),
   remove: (actionId: string) => call<void>("repo_action_remove", { actionId }),

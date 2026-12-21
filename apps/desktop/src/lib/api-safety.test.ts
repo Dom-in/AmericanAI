@@ -34,8 +34,9 @@ describe("safety commands", () => {
     expect(invoke).toHaveBeenLastCalledWith("undo_recent_runs", { limit: 50 });
     await undoApi.changes("r1");
     expect(invoke).toHaveBeenLastCalledWith("undo_changes", { runId: "r1" });
-    await undoApi.restoreRun("r1", false);
-    expect(invoke).toHaveBeenLastCalledWith("undo_restore_run", { runId: "r1", force: false });
+    const seen = [{ path: "C:/w/a.txt", after: { state: "present" as const, hash: "h" } }];
+    await undoApi.restoreRun("r1", seen, false);
+    expect(invoke).toHaveBeenLastCalledWith("undo_restore_run", { runId: "r1", seen, force: false });
     await undoApi.restoreFile("r1", "C:/w/a.txt", true);
     expect(invoke).toHaveBeenLastCalledWith("undo_restore_file", { runId: "r1", path: "C:/w/a.txt", force: true });
     await undoApi.setKept("r1", true);

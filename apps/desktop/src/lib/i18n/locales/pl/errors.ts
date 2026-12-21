@@ -43,6 +43,7 @@ export default {
   "session.choose_user": "Wybierz, kto się loguje.",
   "policy.emergency_stop": "Zatrzymanie awaryjne jest włączone. Nic się nie uruchomi, dopóki nie zostanie zwolnione.",
   "helper.work_running": "{app} nie zostało zaktualizowane, bo trwa praca. Zaktualizuj, gdy pracownicy i czaty skończą.",
+  "helper.sign_in_running": "{app} nie zostało zaktualizowane, bo trwa logowanie. Najpierw je dokończ albo anuluj.",
   "helper.updating": "Trwa aktualizacja {app}. Spróbuj ponownie, gdy się skończy.",
   "policy.human_only": "Tylko zalogowana osoba może to zrobić.",
   "policy.outside_scope": "Nie masz dostępu do tej firmy.",
@@ -66,6 +67,9 @@ export default {
   "update.check_first": "Najpierw sprawdź aktualizacje.",
   "update.download_first": "Najpierw pobierz aktualizację.",
   "update.download_superseded": "Podczas pobierania uruchomiono inne sprawdzanie aktualizacji. Pobierz ponownie.",
+  "update.recheck_failed": "Nie udało się zapytać serwera aktualizacji, czy ta wersja jest nadal dostępna. Nic nie zainstalowano.",
+  "update.withdrawn": "Ta wersja nie jest już dostępna. Nic nie zainstalowano.",
+  "update.replaced": "Teraz dostępny jest inny pakiet. Nic nie zainstalowano. Pobierz go ponownie.",
   "update.dev_build": "To wersja deweloperska. Aktualizacje można sprawdzać, ale nie instalować.",
   "update.signature_mismatch": "Pobrana aktualizacja nie zgadza się już z podpisem i została odrzucona.",
   "update.installer_failed": "Nie udało się uruchomić instalatora.",
@@ -85,4 +89,5 @@ export default {
   "feature.company_wizard": "Tworzenie firmy kreatorem",
   "feature.staffing_pool": "Dobieranie modeli dla pracowników z podłączonych kont",
   "feature.skill_from_run": "Zapisywanie pracy jako umiejętności",
+  "undo.files_changed": "Pliki tej pracy zmieniły się po otwarciu listy, więc niczego nie przywrócono. Sprawdź listę jeszcze raz.",
 };

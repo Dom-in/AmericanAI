@@ -46,4 +46,5 @@ export default {
   instead: "O que funciona no lugar: uma chave gratuita, uma IA neste PC, outra conta do ChatGPT ou o Claude.",
   insteadFreeKey: "Obter uma chave gratuita",
   insteadLocal: "Usar uma IA neste PC",
+  noSwitchAtLimit: "A OpenAI não permite trocar de conta para contornar um limite.",
 };

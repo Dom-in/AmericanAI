@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-bring-back"
+description = "Enables the employee_bring_back command without any pre-configured scope."
+commands.allow = ["employee_bring_back"]
+
+[[permission]]
+identifier = "deny-employee-bring-back"
+description = "Denies the employee_bring_back command without any pre-configured scope."
+commands.deny = ["employee_bring_back"]

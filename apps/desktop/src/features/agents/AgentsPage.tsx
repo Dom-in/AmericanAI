@@ -131,7 +131,7 @@ export function AgentsPage() {
               flush
               actions={
                 waitingForModel.length > 0 ? (
-                  <Button size="sm" icon={RotateCw} onClick={() => resume.mutate()} busy={resume.isPending} disabled={stopState.data?.engaged} title={stopState.data?.engaged ? t("runs.releaseStopFirst") : undefined}>
+                  <Button size="sm" icon={RotateCw} onClick={() => resume.mutate()} busy={resume.isPending} why={stopState.data?.engaged === true && t("runs.releaseStopFirst")}>
                     {t("runs.retryWaiting", { count: waitingForModel.length })}
                   </Button>
                 ) : undefined

@@ -189,6 +189,7 @@ export default {
   "signal.sent_back": "Aus einer Rücksendung",
   "signal.accepted": "Aus angenommener Arbeit",
   "signal.repeated_failure": "Aus wiederholten Fehlschlägen",
+  "signal.failure": "Aus Arbeit, die schiefging",
   "reviewer.you": "Sie",
   "reviewer.system": "das System",
   "reviewer.manager": "ein Manager",

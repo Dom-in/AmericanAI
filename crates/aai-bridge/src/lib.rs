@@ -58,6 +58,7 @@ pub mod hub;
 pub mod identity;
 pub mod lease;
 mod link;
+pub mod net;
 pub mod node;
 pub mod pairing;
 pub mod peers;

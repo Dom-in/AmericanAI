@@ -8,6 +8,7 @@ import { BranchName, Loaded, useAdapterLoad } from "./common";
 import { DEFAULT_BRANCH_PATTERN, INTERVAL_OPTIONS, SAMPLE_VARS, MAX_CI_FIX_ATTEMPTS, MIN_CI_FIX_ATTEMPTS, diffSettings, formatInterval, isEmptyPatch, patternPreview, validateFixAttempts, validateInterval, validateMode, validateUpstreamRemote } from "./logic";
 import type { CiWatchSettings, RemoteMode, RepoSyncSettings, RepoSyncView, RepositoriesApi, UpdateStrategy } from "./types";
 import { PrCommentsPanel } from "../pr-comments/PrCommentsPanel";
+import { RepoCompany } from "./RepoCompany";
 import { WorkBranchPicker } from "./WorkBranchPicker";
 import { useT } from "@/lib/i18n";
 
@@ -16,6 +17,8 @@ export interface SettingsTabProps {
   view: RepoSyncView;
   employees: ReadonlyMap<string, string>;
   onChanged: (after: RepoSyncSettings) => void;
+  /** The repository's company or project changed: read the list again. */
+  onCompany: () => void;
 }
 
 interface Draft {
@@ -34,7 +37,7 @@ const draftOf = (s: RepoSyncSettings): Draft => ({
   interval_seconds: s.interval_seconds,
 });
 
-export function SettingsTab({ api, view, employees, onChanged }: SettingsTabProps) {
+export function SettingsTab({ api, view, employees, onChanged, onCompany }: SettingsTabProps) {
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => draftOf(view.settings));
   const [busy, setBusy] = useState(false);
@@ -67,6 +70,7 @@ export function SettingsTab({ api, view, employees, onChanged }: SettingsTabProp
 
   return (
     <div className="rp-stack">
+      {view.company_id && <RepoCompany api={api} view={view} onSaved={onCompany} />}
       <Panel title={t("repositories.list.workBranch")}>
         <div className="rp-form">
           <div className="field">

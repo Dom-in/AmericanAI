@@ -141,11 +141,11 @@ impl AppCore {
                     .await?;
                 Ok(applied("The skill package was switched off"))
             }
-            FixAction::RevokeBridgePeer { .. } => Err(CoreError::Invalid(
-                "unpairing a device is not available yet: the app has no Bridge device command; \
-                 unpair it on the device screen of the Bridge service"
-                    .into(),
-            )),
+            FixAction::RevokeBridgePeer { device_id } => {
+                self.bridge_remove(actor, parse("paired computer", device_id)?)
+                    .await?;
+                Ok(applied("The paired computer was removed"))
+            }
         }
     }
 }
