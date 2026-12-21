@@ -376,6 +376,7 @@ github_repositories
 github_disconnect
 github_open_page
 git_connect_repository
+git_repository_assign
 # repo sync
 repo_sync_list
 repo_sync_remote_branches

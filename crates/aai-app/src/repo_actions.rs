@@ -256,7 +256,7 @@ impl AppCore {
         repo: &ConnectedRepo,
         task: Option<TaskId>,
     ) -> CoreResult<(PathBuf, Option<CompanyId>, String)> {
-        let company = self.repo_company(repo).await?;
+        let company = repo.company_id;
         let clone = clone_of(repo)?;
         let Some(t) = task else {
             let head = commit_of(&clone, "HEAD").await?;
@@ -304,7 +304,7 @@ impl AppCore {
     ) -> CoreResult<Vec<ChangedFile>> {
         let repo = self.git.get_repository(id).await?;
         // Allowed first: a refusal must not tell whether the task exists.
-        self.repo_action_require_view(actor, self.repo_company(&repo).await?)
+        self.repo_action_require_view(actor, repo.company_id)
             .await?;
         let (folder, _, base) = self.repo_action_folder(actor, &repo, Some(task)).await?;
         Ok(folder_changes(&clone_of(&repo)?, &folder, &base).await?)
@@ -332,7 +332,7 @@ impl AppCore {
             ));
         }
         let repo = self.git.get_repository(id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         let clone = clone_of(&repo)?;
         let approval = Uuid::new_v4();
         self.repo_action_authorise(
@@ -514,7 +514,7 @@ impl AppCore {
         id: RepositoryId,
     ) -> CoreResult<RepoActionsView> {
         let repo = self.git.get_repository(id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         self.repo_action_require_view(actor, company).await?;
         self.settle_interrupted_actions().await?;
         let store = self.repo_action_store();
@@ -671,7 +671,7 @@ impl AppCore {
         draft: ActionDraft,
     ) -> CoreResult<RepoActionCheck> {
         let repo = self.git.get_repository(id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         self.repo_action_require_view(actor, company).await?;
         self.repo_action_checked(&repo, company, draft)
     }
@@ -687,7 +687,7 @@ impl AppCore {
         replaces: Option<Uuid>,
     ) -> CoreResult<RepoAction> {
         let repo = self.git.get_repository(id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         owner_or_admin(actor)?;
         let store = self.repo_action_store();
         let old = match replaces {
@@ -750,7 +750,7 @@ impl AppCore {
         let store = self.repo_action_store();
         let action = store.get(action_id).await?;
         let repo = self.git.get_repository(action.repository_id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         self.repo_action_authorise(
             actor,
             company,

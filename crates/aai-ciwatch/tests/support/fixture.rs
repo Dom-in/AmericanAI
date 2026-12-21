@@ -96,6 +96,7 @@ impl Fx {
             .insert(&ConnectedRepo {
                 id: repo,
                 account_id: None,
+                company_id: None,
                 project_id: None,
                 owner: "acme".into(),
                 name: "widgets".into(),

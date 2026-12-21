@@ -598,6 +598,7 @@ pub fn run() {
             commands::git::github_disconnect,
             commands::git::github_open_page,
             commands::git::git_connect_repository,
+            commands::git::git_repository_assign,
             commands::repo_sync::repo_sync_list,
             commands::repo_sync::repo_sync_remote_branches,
             commands::repo_sync::repo_sync_work_branch_preview,
