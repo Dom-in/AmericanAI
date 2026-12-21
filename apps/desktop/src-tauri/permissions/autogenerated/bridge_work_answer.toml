@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-work-answer"
+description = "Enables the bridge_work_answer command without any pre-configured scope."
+commands.allow = ["bridge_work_answer"]
+
+[[permission]]
+identifier = "deny-bridge-work-answer"
+description = "Denies the bridge_work_answer command without any pre-configured scope."
+commands.deny = ["bridge_work_answer"]

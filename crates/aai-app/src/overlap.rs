@@ -149,7 +149,7 @@ impl AppCore {
     }
 
     fn company_root(&self, company: CompanyId) -> PathBuf {
-        aai_workforce::company_workspace(self.workspaces_dir(), Some(company))
+        self.folders.of(Some(company))
     }
 
     /// The files and modules a task is expected to touch. Uses the code

@@ -1,21 +1,19 @@
 # Bridge
 
 The Bridge links computers the owner controls. In the application (page
-Bridge Network) it does one thing: the companies on one PC, the **main**
-computer (hub), use the AI models running on another PC (node). The node dials
-the hub; the hub never dials a node.
+Bridge Network) the companies on one PC, the **main** computer (hub), use the
+AI models running on another PC (node), and hand it single tasks if its owner
+allows that. The node dials the hub; the hub never dials a node.
 
 **Status: built, off by default.** `aai_app::bridge` opens a listener only
 after the owner turned it on, on one address the owner chose. Tested with two
 application instances over loopback TCP
-(`crates/aai-app/tests/bridge.rs`). **Two physical computers, a real network
+(`crates/aai-app/tests/bridge.rs`, `tests/bridge_tasks`). **Two physical computers, a real network
 and the question Windows asks were not tested.**
 
-The crate can do more than the application uses: leased tasks, file transfer
-and log reading exist in `aai-bridge` and stay off. The page cannot grant them
-and the application installs no handler for them. Remote tasks were left out on
-purpose: the executor would run on the accounts of the other PC, without the
-approvals of the owner there.
+The crate can do more than the application uses: file transfer and log reading
+exist in `aai-bridge` and stay off. The page cannot grant them and the
+application installs no handler for them.
 
 ## Parts
 
@@ -127,6 +125,44 @@ and no adversarial testing has been done.
   are in `bridge_audit`.
 - AmericanAI adds no firewall rule. Windows may ask when the port opens for the
   first time; private networks are enough.
+
+## Tasks
+
+The PC that does the work decides (`aai-app/src/bridge/work`). Off until its
+owner sets it up for the main PC:
+
+- **One folder.** Drive roots, the home folder itself, hidden folders in it,
+  system folders, `.git` and the application's own data are refused. Paths and
+  links that lead out of the folder are refused by the same tools and rules
+  local employees have.
+- **Two or three tools:** read a file, search in files and, if chosen, change
+  files. **No programs, no internet, no git.** This is a limit of the feature,
+  not a setting.
+- **One AI model.** Models running on that PC by default. An online service of
+  that PC needs its own switch and a monthly limit, which the spending rules
+  enforce.
+- **A yes for each task,** given on that PC, or an allowance of at most 12
+  hours after which running work stops. Nothing the other PC sends can answer.
+
+The task then runs as an ordinary local task of an employee in a company made
+for this, with the local permission rules, approvals and spending limits. The
+text from the other PC is data: name, title and body are cut and cleaned, every
+other field is ignored, and the employee's instructions say that it cannot
+change the rules. That last part is advice to a model; the limits above are
+what holds.
+
+Before a task starts the settings are checked again. If the employee got other
+tools, another model or another company meanwhile, the task is refused until the
+owner sets it up again.
+
+Work stops when either owner stops it, either emergency stop is on, the
+allowance ends, the permission is switched off, the PCs are unlinked or the
+connection is lost. A closed application ends its requests; nothing resumes by
+itself. The result comes back to the main PC as "awaiting review" and is never
+counted as checked. Both PCs write it to their security log.
+
+What the employee writes in its answer goes to the main PC. The owner is told
+that what is in the folder can be read and sent there.
 
 ## Limits
 

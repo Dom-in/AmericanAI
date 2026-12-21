@@ -64,7 +64,42 @@ function localTime(utc: string): string {
   return formatDate(d, { hour: "2-digit", minute: "2-digit" });
 }
 
+/** Why a linked PC did not do a task (aai-app bridge/work, aai-workforce bridge_work/settle.rs). */
+const DEVICE_WHY: [RegExp, string][] = [
+  [/^its owner said no$/, "no"],
+  [/^nobody answered there$/, "noAnswer"],
+  [/^(?:it was taken back|the lease was taken back|taken back by the owner)$/, "taken"],
+  [/^its owner stopped it$/, "ownerStopped"],
+  [/^the time allowed without asking is over$/, "timeOver"],
+  [/^(?:the emergency stop is on there|the owner engaged the emergency stop)$/, "emergency"],
+  [/^the app was closed there$/, "appClosed"],
+  [/^the computers are no longer linked$/, "unlinked"],
+  [/^(?:the owner of that computer does not allow tasks|tasks are not set up on that computer)$/, "notAllowed"],
+  [/^(?:its settings for this work were changed; its owner has to set it up again|its owner changed the settings for this work)$/, "changed"],
+  [/^the folder chosen for this work is not there$/, "folder"],
+  [/^it stopped answering \(disconnected or too slow\)$/, "lost"],
+  [/^it could not be started there\b/, "notStarted"],
+  [/^it declined the task$/, "declined"],
+  [/^it gave the task back$/, "gaveBack"],
+];
+
+/** "what (reason)": the reason says more, so it is shown when it is known. */
+export function deviceWhy(why: string): string {
+  const known = (s: string | undefined) => (s === undefined ? undefined : DEVICE_WHY.find(([re]) => re.test(s))?.[1]);
+  const [, what, reason] = /^(.+?) \(([^()]+)\)$/s.exec(why) ?? [];
+  const key = known(reason) ?? known(why) ?? known(what);
+  return key ? t(`backend.device.${key}`) : why;
+}
+
 const RULES: Rule[] = [
+  // aai-workforce bridge_work, aai-app bridge/work: a task done on a linked PC
+  [/^Handed to paired device "(.+)"$/, (m) => ({ key: "device.handed", params: { name: m[1] ?? "" }, detail: false })],
+  [/^Returned from paired device "([^"]+)": (.+)$/s, (m) => ({ key: "device.returned", params: { name: m[1] ?? "", why: deviceWhy(m[2] ?? "") }, detail: true })],
+  [/^Taken back from paired device "(.+)"$/, (m) => ({ key: "device.takenBack", params: { name: m[1] ?? "" }, detail: false })],
+  [/^Done on paired device "(.+)"; awaiting review\./, (m) => ({ key: "device.done", params: { name: m[1] ?? "" }, detail: false })],
+  [/^The work failed on paired device "([^"]+)": (.+)$/s, (m) => ({ key: "device.failed", params: { name: m[1] ?? "", why: deviceWhy(m[2] ?? "") }, detail: true })],
+  [/^([^\n]{1,64}) asks this computer to do a task$/, (m) => ({ key: "device.asks", params: { name: m[1] ?? "" }, detail: false })],
+  ...DEVICE_WHY.map(([re, key]): Rule => [re, () => ({ key: `device.${key}`, detail: false })]),
   // aai-router selection/types.rs CircuitOpen and AccountCoolingDown: what the owner can do comes before the general sentence
   [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account paused after rejected credentials: needs the owner's attention`), (m) => ({ key: "router.badKey", params: { name: m[1] ?? "" }, detail: true })],
   [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account (?:in cooldown|paused after [a-z ]+) until (\\d\\d:\\d\\d) UTC`), (m) => ({ key: "router.resting", params: { name: m[1] ?? "", time: localTime(m[2] ?? "") }, detail: true })],

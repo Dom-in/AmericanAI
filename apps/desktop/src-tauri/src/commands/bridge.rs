@@ -4,8 +4,11 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::bridge::{BridgePermission, BridgeStatus, JoinOutcome, PairingCode};
-use aai_core::id::DeviceId;
+use aai_app::bridge::{
+    BridgePermission, BridgeStatus, HandOver, JoinOutcome, PairingCode, RequestId, WorkModel,
+    WorkRules,
+};
+use aai_core::id::{DeviceId, TaskId};
 use aai_security::Action;
 use std::net::Ipv4Addr;
 use tauri::State;
@@ -82,4 +85,89 @@ pub async fn bridge_remove(state: State<'_, AppState>, id: DeviceId) -> ApiResul
 pub async fn bridge_start_over(state: State<'_, AppState>) -> ApiResult<()> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.bridge_start_over(&actor).await?)
+}
+
+// ---- tasks: this computer working for its main one --------------------
+
+#[tauri::command]
+pub async fn bridge_work_models(state: State<'_, AppState>) -> ApiResult<Vec<WorkModel>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.bridge_work_models(&actor).await?)
+}
+
+/// The system's folder dialog. The choice is only checked and used once it
+/// comes back with [`bridge_work_allow`].
+#[tauri::command]
+pub async fn bridge_work_pick_folder(
+    state: State<'_, AppState>,
+    window: tauri::Window,
+) -> ApiResult<Option<std::path::PathBuf>> {
+    state.app_action(Action::DeviceView).await?;
+    crate::save_dialog::pick_folder(&window).await
+}
+
+#[tauri::command]
+pub async fn bridge_work_allow(
+    state: State<'_, AppState>,
+    id: DeviceId,
+    rules: WorkRules,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.bridge_work_allow(&actor, id, rules).await?)
+}
+
+#[tauri::command]
+pub async fn bridge_work_without_asking(
+    state: State<'_, AppState>,
+    id: DeviceId,
+    hours: u32,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .bridge_work_without_asking(&actor, id, hours)
+        .await?)
+}
+
+#[tauri::command]
+pub async fn bridge_work_answer(
+    state: State<'_, AppState>,
+    request: RequestId,
+    yes: bool,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.bridge_work_answer(&actor, request, yes).await?)
+}
+
+#[tauri::command]
+pub async fn bridge_work_stop(state: State<'_, AppState>, request: RequestId) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.bridge_work_stop(&actor, request).await?)
+}
+
+// ---- tasks: given to a linked computer --------------------------------
+
+#[tauri::command]
+pub async fn bridge_hand_over(
+    state: State<'_, AppState>,
+    task: TaskId,
+    device: DeviceId,
+) -> ApiResult<HandOver> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.bridge_hand_over(&actor, task, device).await?)
+}
+
+#[tauri::command]
+pub async fn bridge_take_back(state: State<'_, AppState>, task: TaskId) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.bridge_take_back(&actor, task).await?)
+}
+
+#[tauri::command]
+pub async fn bridge_hand_over_of(
+    state: State<'_, AppState>,
+    task: TaskId,
+) -> ApiResult<Option<HandOver>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.bridge_hand_over_of(&actor, task).await?)
 }

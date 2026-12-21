@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-take-back"
+description = "Enables the bridge_take_back command without any pre-configured scope."
+commands.allow = ["bridge_take_back"]
+
+[[permission]]
+identifier = "deny-bridge-take-back"
+description = "Denies the bridge_take_back command without any pre-configured scope."
+commands.deny = ["bridge_take_back"]

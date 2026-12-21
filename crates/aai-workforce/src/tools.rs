@@ -12,6 +12,7 @@
 
 pub use crate::cancel::RunCancellation;
 use crate::dispatch::RunPreparer;
+use crate::folders::CompanyFolders;
 use crate::run_context::{RunContextSource, RunGrantContext};
 use aai_core::id::{CompanyId, RunId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
@@ -216,8 +217,8 @@ pub fn company_workspace(workspaces: &Path, company: Option<CompanyId>) -> PathB
 pub struct RegistryTools {
     registry: Arc<ToolRegistry>,
     org: OrgService,
-    /// Each company works in its own folder under this directory.
-    workspaces: PathBuf,
+    /// Each company works in its own folder.
+    folders: CompanyFolders,
     emergency_stop: Arc<AtomicBool>,
     grants: RwLock<HashMap<RunId, Grant>>,
     offers: Vec<Arc<dyn ToolOffer>>,
@@ -240,7 +241,7 @@ impl RegistryTools {
         Self {
             registry,
             org,
-            workspaces: workspaces.into(),
+            folders: CompanyFolders::from(workspaces.into()),
             emergency_stop,
             grants: RwLock::new(HashMap::new()),
             offers: Vec::new(),
@@ -256,6 +257,12 @@ impl RegistryTools {
     /// instance has its own, reachable through [`Self::cancellation`].
     pub fn with_cancellation(mut self, cancellation: RunCancellation) -> Self {
         self.cancellation = cancellation;
+        self
+    }
+
+    /// Honour the folders the owner chose for some companies.
+    pub fn with_folders(mut self, folders: CompanyFolders) -> Self {
+        self.folders = folders;
         self
     }
 
@@ -318,9 +325,9 @@ impl RunPreparer for RegistryTools {
             }
             None => ApprovalPolicy::default(),
         };
-        let root = company_workspace(&self.workspaces, run.company_id);
-        std::fs::create_dir_all(&root).map_err(|e| {
-            CoreError::Internal(format!("cannot create workspace {}: {e}", root.display()))
+        let root = self.folders.ready(run.company_id).map_err(|e| {
+            let folder = self.folders.of(run.company_id);
+            CoreError::Internal(format!("cannot open workspace {}: {e}", folder.display()))
         })?;
         let context = match &self.run_context {
             None => RunGrantContext::default(),

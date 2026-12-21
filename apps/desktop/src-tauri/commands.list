@@ -662,3 +662,12 @@ bridge_set_permission
 bridge_set_main_address
 bridge_remove
 bridge_start_over
+bridge_work_models
+bridge_work_pick_folder
+bridge_work_allow
+bridge_work_without_asking
+bridge_work_answer
+bridge_work_stop
+bridge_hand_over
+bridge_take_back
+bridge_hand_over_of

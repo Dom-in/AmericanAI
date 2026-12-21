@@ -65,7 +65,7 @@ export default {
   "area.mcp.label": "Outils externes (MCP)",
   "area.mcp.description": "Serveurs d'outils tiers : ajoutez-les, approuvez chaque étape et décidez si les employés IA peuvent les utiliser.",
   "area.bridge.label": "Réseau Bridge",
-  "area.bridge.description": "Reliez un autre de vos PC pour que vos entreprises puissent utiliser les modèles d'IA qui y fonctionnent.",
+  "area.bridge.description": "Reliez un autre de vos PC pour que vos entreprises puissent utiliser les modèles d'IA qui y fonctionnent ou lui confier des tâches.",
   "area.repositories.label": "Dépôts",
   "area.repositories.description": "Connectez des dépôts pour que les employés lisent le code, travaillent sur des branches et proposent des modifications à valider.",
   "area.development.label": "Développement",

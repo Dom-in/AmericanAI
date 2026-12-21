@@ -130,3 +130,41 @@
   margin: 0;
   padding-left: var(--s5);
 }
+.bridge-terms {
+  display: grid;
+  gap: var(--s2);
+  max-width: 68ch;
+}
+.bridge-terms p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bridge-task {
+  display: grid;
+  gap: var(--s2);
+  max-width: 68ch;
+}
+.bridge-task p {
+  max-height: 16em;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bridge-hand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.bridge-hand > div {
+  flex: 1;
+  min-width: 0;
+}
+.bridge-hand p {
+  margin: 0;
+}

@@ -1,4 +1,4 @@
-//! The system "Save as" dialog, opened from Rust.
+//! The system "Save as" and "Choose folder" dialogs, opened from Rust.
 //!
 //! The webview has no dialog or file-system access (capabilities/default.json
 //! grants none of the dialog plugin's permissions). A command that saves a
@@ -57,6 +57,24 @@ pub async fn save(
             ApiError::from(CoreError::Invalid(format!("could not write the file: {e}")))
         })?;
     Ok(Some(SavedFile { name }))
+}
+
+/// Ask for a folder. `None` when the person cancels. Only the path is given
+/// back; nothing is read or written there.
+pub async fn pick_folder(window: &Window) -> ApiResult<Option<PathBuf>> {
+    let (tx, rx) = tokio::sync::oneshot::channel::<Option<FilePath>>();
+    let dialog = window.dialog().file().set_parent(window);
+    dialog.pick_folder(move |picked| {
+        // The receiver only goes away if the command was dropped.
+        let _ = tx.send(picked);
+    });
+    let picked = rx
+        .await
+        .map_err(|_| internal("the folder dialog closed without an answer"))?;
+    picked
+        .map(FilePath::into_path)
+        .transpose()
+        .map_err(|e| internal(&format!("the chosen place is not a folder: {e}")))
 }
 
 fn internal(message: &str) -> ApiError {

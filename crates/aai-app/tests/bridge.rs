@@ -14,10 +14,13 @@ use aai_security::{Actor, AuditQuery};
 use axum::extract::State;
 use axum::{Json, Router, routing};
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+mod bridge_tasks;
 
 const HERE: Ipv4Addr = Ipv4Addr::LOCALHOST;
 
@@ -27,17 +30,26 @@ struct Model {
     asked: AtomicUsize,
     /// Never answer.
     hang: AtomicBool,
+    /// What it says next; then always the same greeting.
+    script: Mutex<VecDeque<Value>>,
+    /// Everything it was sent.
+    heard: Mutex<String>,
 }
 
-async fn complete(State(model): State<Arc<Model>>) -> Json<Value> {
+async fn complete(State(model): State<Arc<Model>>, body: String) -> Json<Value> {
     model.asked.fetch_add(1, Ordering::SeqCst);
+    model.heard.lock().unwrap().push_str(&body);
     if model.hang.load(Ordering::SeqCst) {
         std::future::pending::<()>().await;
     }
+    let next = model.script.lock().unwrap().pop_front();
+    let message = next.unwrap_or_else(
+        || json!({ "role": "assistant", "content": "Hello from the other computer" }),
+    );
+    let tool = message.get("tool_calls").is_some();
     Json(json!({
         "model": "tiny-chat",
-        "choices": [{ "message": { "role": "assistant", "content": "Hello from the other computer" },
-                      "finish_reason": "stop" }],
+        "choices": [{ "message": message, "finish_reason": if tool { "tool_calls" } else { "stop" } }],
         "usage": { "prompt_tokens": 5, "completion_tokens": 6 }
     }))
 }
