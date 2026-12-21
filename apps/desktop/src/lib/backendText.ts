@@ -46,6 +46,9 @@ const RULES: Rule[] = [
   [/^blocked; it needs your help$/, () => ({ key: "reply.blocked", detail: false })],
   [/^no model is available$/, () => ({ key: "wait.model", detail: false })],
   [/^interrupted$/, () => ({ key: "reply.interrupted", detail: false })],
+  // aai-app team_chat/view.rs and replies.rs: a reply whose task was cancelled, an answer held back
+  [/^its task was cancelled$/, () => ({ key: "reply.cancelled", detail: false })],
+  [/^the answer was not posted: too many messages in a short time; it is in the run$/, () => ({ key: "reply.notPosted", detail: false })],
   // src-tauri commands/system.rs, lifecycle/mod.rs: how the emergency stop was turned on
   // (aai-app emergency_stop.rs adds "; recorded late, engaged at <time>" when it was written later)
   [/^engaged from the desktop app(;.*)?$/s, (m) => ({ key: "stop.fromApp", detail: m[1] !== undefined })],

@@ -14,6 +14,8 @@ export default {
   "reply.paused": "Pausiert.",
   "reply.blocked": "Blockiert; braucht Ihre Hilfe.",
   "reply.interrupted": "Unterbrochen.",
+  "reply.cancelled": "Die Aufgabe dieser Antwort wurde abgebrochen.",
+  "reply.notPosted": "Die Antwort wurde nicht veröffentlicht: zu viele Nachrichten in kurzer Zeit. Sie steht im Arbeitslauf.",
   "stop.fromApp": "In der App eingeschaltet",
   "stop.fromTray": "Über das Menü im Infobereich eingeschaltet",
   "stop.title": "Der Notstopp ist an",

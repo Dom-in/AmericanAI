@@ -14,6 +14,8 @@ export default {
   "reply.paused": "Paused.",
   "reply.blocked": "Blocked; it needs your help.",
   "reply.interrupted": "Interrupted.",
+  "reply.cancelled": "Its task was cancelled.",
+  "reply.notPosted": "The answer was not posted: too many messages in a short time. It is in the run.",
   "stop.fromApp": "Turned on in the app",
   "stop.fromTray": "Turned on from the tray menu",
   "stop.title": "Emergency stop is on",

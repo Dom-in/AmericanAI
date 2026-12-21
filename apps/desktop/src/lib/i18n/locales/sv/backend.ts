@@ -14,6 +14,8 @@ export default {
   "reply.paused": "Pausad.",
   "reply.blocked": "Blockerad; den behöver din hjälp.",
   "reply.interrupted": "Avbruten.",
+  "reply.cancelled": "Svarets uppgift avbröts.",
+  "reply.notPosted": "Svaret publicerades inte: för många meddelanden på kort tid. Det finns i körningen.",
   "stop.fromApp": "Påslaget i appen",
   "stop.fromTray": "Påslaget från menyn i aktivitetsfältet",
   "stop.title": "Nödstoppet är på",
