@@ -10,6 +10,7 @@ import { LOCALES, setLocale, t } from "@/lib/i18n";
 import type { StartBackend } from "./actions";
 import { FIRST_JOBS, FirstJobs, jobText } from "./FirstJobs";
 import { FirstRun, type FirstRunProps } from "./FirstRun";
+import { HireStep } from "./HireStep";
 import { model as raw, option as model, plan, probe, service, signIn } from "./fixtures.test-data";
 import { EMPTY_PROGRESS, SHOWN_CHOICES, accountOption, withPlans } from "./flow";
 import { appLocaleAdapter } from "./locale";
@@ -19,7 +20,7 @@ import type { Progress } from "./types";
 const never = () => {
   throw new Error("rendering must call nothing");
 };
-const backend: StartBackend = { addAccount: never, removeAccount: never, discover: never, models: never, begin: never, allowPlan: never };
+const backend: StartBackend = { addAccount: never, removeAccount: never, discover: never, models: never, begin: never, connect: never, allowPlan: never };
 const render = (patch: Partial<FirstRunProps> = {}) =>
   renderToStaticMarkup(
     createElement(
@@ -50,9 +51,10 @@ afterEach(() => setLocale("en"));
 describe("step 1, connect", () => {
   it("offers practice mode and a key when nothing was found, and says what each costs", () => {
     const html = render();
-    expect(ways(html)).toEqual(["Just look around", "I have an API key"]);
+    expect(ways(html)).toEqual(["Just look around", "I have an API key", "Go on without an AI"]);
     const text = textOf(html);
-    expect(text).toContain("It's not a real AI: the replies are made up");
+    expect(text).toContain("It's not a real AI and doesn't answer your messages");
+    expect(text).not.toContain("made up");
     expect(text).toContain("Most services charge you for each use");
     expect(text).toContain("Step 1 of 3");
   });
@@ -60,9 +62,9 @@ describe("step 1, connect", () => {
   it("puts accounts first, then this computer, shows three ways and keeps the key last", () => {
     const html = render({ accounts: [{ id: "x", render: () => createElement("div", null, "ACCOUNT CARD") }], probes: [probe("ollama"), probe("lm_studio")] });
     const text = textOf(html);
-    expect(html.match(/<li>/g)).toHaveLength(SHOWN_CHOICES);
+    expect(html.match(/<li>/g), "and going on without an AI, always").toHaveLength(SHOWN_CHOICES + 1);
     expect(text.indexOf("ACCOUNT CARD")).toBeLessThan(text.indexOf("Use Ollama"));
-    expect(ways(html)).toEqual(["Use Ollama", "Use LM Studio"]);
+    expect(ways(html)).toEqual(["Use Ollama", "Use LM Studio", "Go on without an AI"]);
     expect(text).toContain("More ways to connect");
   });
 
@@ -82,6 +84,53 @@ describe("step 1, connect", () => {
 
   it("comes back here when the chosen AI is gone", () => {
     expect(textOf(render({ initialProgress: at("hire") }))).toContain("Connect an AI");
+  });
+});
+
+describe("without an AI", () => {
+  const later = (patch: Partial<Progress> = {}) => textOf(render({ models: [model("m", "a")], initialProgress: at("hire", { pick: null, later: true, goal: "Plan my week", ...patch }) }));
+
+  it("still makes the company and the employee, whose work waits, and says so", () => {
+    const text = later();
+    expect(text).toContain("Your first employee");
+    expect(text).toContain("No AI yet. Work waits until you connect one.");
+    expect(text).toContain("Your employee can answer once you connect an AI");
+    expect(text).not.toMatch(/costs nothing|charges you|Nothing is sent until/i);
+  });
+
+  it("offers no AI as a choice next to the connected ones, and practice mode once, by its name", () => {
+    const models = [model("m", "a"), model("mock-fast", "t", "test_only"), model("mock-smart", "t", "test_only")];
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(HireStep, { name: "Alex", title: "Planner", company: "Mine", model: null, models, busy: false, initialDetails: true, onChange: never, onModel: never, onStart: never, onBack: never })));
+    const options = [...html.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map((m) => m[1]);
+    expect(options).toEqual(["Model m · Account a", "Practice mode (not a real AI)", "No AI yet: connect one later"]);
+    expect(html).toMatch(/<option value="later" selected="">/);
+  });
+
+  it("is never offered when connecting an AI for an employee", () => {
+    const html = render({ connectFor: { employeeId: "e", name: "Ola", onConnected: never } });
+    expect(ways(html)).not.toContain("Go on without an AI");
+    const text = textOf(html);
+    expect(text).toContain("Connect an AI for Ola");
+    expect(text).toContain("Not now");
+    expect(text).not.toContain("Step 1 of 3");
+  });
+
+  it("asks to connect the chosen AI to the employee, with one button", () => {
+    const html = render({ models: [model("m", "a")], connectFor: { employeeId: "e", name: "Ola", onConnected: never }, initialProgress: at("connect") });
+    const text = textOf(html);
+    expect(text).toContain("Ola can answer with this AI");
+    expect(text).toContain("Model m (Account a)");
+    expect(html.match(/btn-primary/g)).toHaveLength(1);
+    expect(text).toContain("Connect to Ola");
+  });
+});
+
+describe("practice mode", () => {
+  it("has its plain name on the card, never the model's", () => {
+    const html = render({ models: [model("mock-fast", "t", "test_only")], initialProgress: at("hire", { pick: { accountId: "t", modelId: "mock-fast" } }) });
+    const text = textOf(html);
+    expect(text).toContain("Answers in practice mode (not a real AI)");
+    expect(text).not.toContain("mock");
   });
 });
 
@@ -113,7 +162,7 @@ describe("the owner's own Claude account", () => {
 
   it("is one click once it is signed in, and says what it costs", () => {
     const html = render({ accounts: [{ id: "claude-code", render: (use) => createElement(OwnAccount, { agentId: "claude-code", title: null, option: own, onUse: use }) }], models: [own] });
-    expect(ways(html)).toEqual(["Use your Claude account", "Just look around", "I have an API key"]);
+    expect(ways(html)).toEqual(["Use your Claude account", "Just look around", "I have an API key", "Go on without an AI"]);
     expect(textOf(html)).toContain("Uses your own plan, within its limits");
   });
 
@@ -172,8 +221,9 @@ describe("every step", () => {
 });
 
 describe("the first chat", () => {
-  const starter = { employeeId: "e", employee: "Alex", title: "Planner", goal: "Plan my week", demo: false };
-  const jobs = (demo = false) => textOf(renderToStaticMarkup(createElement(FirstJobs, { starter: { ...starter, demo }, onChoose: never })));
+  const starter = { employeeId: "e", employee: "Alex", title: "Planner", goal: "Plan my week", demo: false, noAi: false };
+  const html = (patch: Partial<typeof starter> = {}) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(FirstJobs, { starter: { ...starter, ...patch }, onChoose: never })));
+  const jobs = (demo = false) => textOf(html({ demo }));
 
   it("opens with a welcome from the app and three ways to begin", () => {
     const text = jobs();
@@ -184,6 +234,15 @@ describe("the first chat", () => {
     expect(FIRST_JOBS).toHaveLength(3);
     expect(text).not.toContain("practice mode");
     expect(jobs(true)).toContain("practice mode");
+    expect(text, "the goal is not put in the message box").not.toContain("is in the message box");
+  });
+
+  it("without an AI, says so and has one button: connect one", () => {
+    const page = html({ noAi: true });
+    expect(textOf(page)).toContain("I don't have an AI yet");
+    expect(page.match(/<a /g)).toHaveLength(1);
+    expect(page).toContain('href="/connect-ai/e"');
+    expect(page).not.toContain("start-job");
   });
 
   it("builds each job from the owner's own words", () => {

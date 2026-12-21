@@ -1,7 +1,7 @@
 /** What each button of the guided start does, and every way it can go wrong. */
 import { describe, expect, it, vi } from "vitest";
 import { AppError } from "@/lib/api";
-import { begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
+import { attach, begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
 import { account, model, probe, service } from "./fixtures.test-data";
 import { modelOption } from "./flow";
 
@@ -15,6 +15,7 @@ function backend(patch: Partial<StartBackend> = {}): StartBackend {
     models: vi.fn(async () => [model("other", "old"), model("best", "new"), model("next", "new")]),
     begin: vi.fn(async () => ({ company_id: "co", employee_id: "e" })),
     allowPlan: vi.fn(async () => null),
+    connect: vi.fn(async () => null),
     ...patch,
   };
 }
@@ -90,5 +91,30 @@ describe("starting", () => {
   it("offers another AI when this one went away, and another try otherwise", async () => {
     expect(problem(await begin(backend({ begin: async () => Promise.reject(failure("invalid")) }), request)).fix).toBe("other_ai");
     expect(problem(await begin(backend({ begin: async () => Promise.reject(failure("internal")) }), request)).fix).toBe("retry");
+  });
+});
+
+describe("connecting an AI for an employee made without one", () => {
+  const ai = { kind: "model" as const, account_id: "new", model_id: "best" };
+
+  it("gives it to that employee, and calls nothing else", async () => {
+    const b = backend();
+    expect(await attach(b, "e", ai)).toEqual({ ok: true, value: null });
+    expect(b.connect).toHaveBeenCalledWith("e", ai);
+    expect(b.begin).not.toHaveBeenCalled();
+    expect(b.allowPlan).not.toHaveBeenCalled();
+  });
+
+  it("lets employees use the ChatGPT plan first when asked, and stops when that fails", async () => {
+    const b = backend();
+    await attach(b, "e", ai, "plan");
+    expect(b.allowPlan).toHaveBeenCalledWith("plan");
+    const refused = backend({ allowPlan: async () => Promise.reject(failure("internal")) });
+    expect(problem(await attach(refused, "e", ai, "plan")).fix).toBe("retry");
+    expect(refused.connect).not.toHaveBeenCalled();
+  });
+
+  it("offers another AI when this one is refused", async () => {
+    expect(problem(await attach(backend({ connect: async () => Promise.reject(failure("invalid")) }), "e", ai)).fix).toBe("other_ai");
   });
 });

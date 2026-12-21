@@ -6,7 +6,7 @@ import type { VendorSignInView } from "@/lib/api-vendor-sign-in";
 import type { Chosen, Progress, Step } from "./types";
 
 export const STEPS: readonly Step[] = ["connect", "goal", "hire"];
-export const EMPTY_PROGRESS: Progress = { step: "connect", pick: null, goal: "", name: null, title: null, company: null };
+export const EMPTY_PROGRESS: Progress = { step: "connect", pick: null, later: false, goal: "", name: null, title: null, company: null };
 
 /** Ways to connect shown before "More ways to connect". */
 export const SHOWN_CHOICES = 3;
@@ -33,8 +33,9 @@ export function loadProgress(): Progress {
     const v = JSON.parse(store()?.getItem(PROGRESS_KEY) ?? "null") as Partial<Progress> | null;
     if (!v || !STEPS.includes(v.step as Step)) return EMPTY_PROGRESS;
     const pick = v.pick && typeof v.pick.accountId === "string" && typeof v.pick.modelId === "string" ? { accountId: v.pick.accountId, modelId: v.pick.modelId } : null;
-    // Without a chosen AI only the first step makes sense.
-    return { step: pick ? (v.step as Step) : "connect", pick, goal: textOrNull(v.goal) ?? "", name: textOrNull(v.name), title: textOrNull(v.title), company: textOrNull(v.company) };
+    const later = !pick && v.later === true;
+    // Without a chosen AI, or the choice to go on without one, only the first step makes sense.
+    return { step: pick || later ? (v.step as Step) : "connect", pick, later, goal: textOrNull(v.goal) ?? "", name: textOrNull(v.name), title: textOrNull(v.title), company: textOrNull(v.company) };
   } catch {
     return EMPTY_PROGRESS;
   }

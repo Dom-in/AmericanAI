@@ -132,6 +132,7 @@ company_goal_link
 # guided start
 simple_start_models
 simple_start_begin
+simple_start_connect
 # done waits for the merge
 task_merge_status
 task_merge_check

@@ -1,12 +1,13 @@
 /**
  * The guided start over the app's real backend. Shown by App on first launch
  * while there is no company, and by `/welcome` for as long as there is none.
+ * With `connectFor`, its first step only: connect an AI for an employee the
+ * start made without one (`/connect-ai/<employee>`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { AccountDialog } from "@/features/accounts/AccountDialog";
-import { drafts, withDraft } from "@/features/chat/stored";
 import { useChatGptAccounts } from "@/features/chatgpt-sign-in";
 import { FreeKeyGuide } from "@/features/free-key-guide/FreeKeyGuide";
 import { api } from "@/lib/api";
@@ -18,7 +19,8 @@ import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { setOnboardingDismissed } from "@/lib/onboarding";
 import { useCatalog, useCompanies, useLocalProbes } from "@/lib/queries";
-import { saveStarter } from "@/lib/starter";
+import { runStatusApi } from "@/lib/api-run-status";
+import { saveStarter, starterFor } from "@/lib/starter";
 import { ErrorState, Skeleton } from "@/components/ui";
 import { connectKey, type StartBackend } from "./actions";
 import type { AccountSlot } from "./ConnectStep";
@@ -44,10 +46,21 @@ const backend: StartBackend = {
   discover: api.modelsDiscover,
   models: simpleStartApi.models,
   begin: simpleStartApi.begin,
+  connect: simpleStartApi.connect,
   allowPlan: (id) => chatgptApi.setBackgroundUse(id, true),
 };
 
-export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (path: string) => void; firstLaunch?: boolean }) {
+/** Work that waited for an AI goes on, when it can. Not being able to is no failure: the chat says why it waits. */
+async function keepGoing(employeeId: string): Promise<void> {
+  try {
+    const line = await runStatusApi.employee(employeeId);
+    if (line?.phase === "waiting" && line.keep_going) await runStatusApi.keepGoing(line.run_id);
+  } catch (e) {
+    console.warn("waiting work did not go on after an AI was connected", e);
+  }
+}
+
+export function FirstRunScreen({ onFinish, firstLaunch = false, connectFor }: { onFinish: (path: string) => void; firstLaunch?: boolean; connectFor?: { employeeId: string; name: string } }) {
   const client = useQueryClient();
   const catalog = useCatalog();
   const probes = useLocalProbes();
@@ -84,8 +97,19 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
     void refresh();
   };
   const leave = (path: string) => {
-    markFirstRunDone();
+    if (!connectFor) markFirstRunDone();
     onFinish(path);
+  };
+  const connectedFor = connectFor && {
+    ...connectFor,
+    onConnected: (demo: boolean) => {
+      const starter = starterFor(connectFor.employeeId);
+      if (starter) saveStarter({ ...starter, demo, noAi: false });
+      void keepGoing(connectFor.employeeId).finally(() => {
+        for (const key of [queryKeys.org, queryKeys.staffing, queryKeys.teamChatList, queryKeys.work, queryKeys.tasks]) void client.invalidateQueries({ queryKey: key });
+        onFinish(`/chat/${connectFor.employeeId}`);
+      });
+    },
   };
 
   if (models.isPending || catalog.isPending) return <Skeleton lines={6} />;
@@ -122,11 +146,12 @@ export function FirstRunScreen({ onFinish, firstLaunch = false }: { onFinish: (p
           setCurrentCompanyId(made.company_id);
           // The checklist would ask for the same things again; Settings still has it.
           setOnboardingDismissed(true);
-          saveStarter({ employeeId: made.employee_id, employee: who.name, title: who.title, goal: who.goal, demo: who.demo });
-          drafts.set((all) => withDraft(all, made.employee_id, who.goal));
+          // The goal is the company's (its mission), not a message: the box stays empty until the owner writes.
+          saveStarter({ employeeId: made.employee_id, employee: who.name, title: who.title, goal: who.goal, demo: who.demo, noAi: who.noAi });
           leave(`/chat/${made.employee_id}`);
         }}
-        onSkip={() => leave("/")}
+        onSkip={() => leave(connectFor ? `/chat/${connectFor.employeeId}` : "/")}
+        connectFor={connectedFor}
       />
       {overlay === "free-key" && (
         <Dialog open onClose={close} title={t("firstRun.key.free")}>

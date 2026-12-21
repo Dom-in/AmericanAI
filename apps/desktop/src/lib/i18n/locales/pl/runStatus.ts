@@ -51,4 +51,7 @@ export default {
   startAgain: "Zacznij od nowa",
   failed: "Nie udało się kontynuować pracy",
   loadFailed: "Nie udało się odczytać bieżącego stanu",
+  "line.no_ai": "Czeka: {name} nie ma jeszcze AI.",
+  "hint.no_ai": "Podłącz AI, a {name} zajmie się tym.",
+  "link.connectAi": "Podłącz AI",
 };

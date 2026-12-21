@@ -51,4 +51,7 @@ export default {
   startAgain: "Neu starten",
   failed: "Die Arbeit konnte nicht fortgesetzt werden",
   loadFailed: "Der aktuelle Stand konnte nicht gelesen werden",
+  "line.no_ai": "Wartet: {name} hat noch keine KI.",
+  "hint.no_ai": "Verbinde eine KI, dann fängt {name} damit an.",
+  "link.connectAi": "KI verbinden",
 };
