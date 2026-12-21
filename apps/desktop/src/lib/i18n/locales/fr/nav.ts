@@ -69,7 +69,7 @@ export default {
   "area.development.label": "Développement",
   "area.development.description": "Espaces de développement isolés où les employés modifient, compilent et exécutent du code selon votre politique d'approbation.",
   "area.testing.label": "Tests",
-  "area.testing.description": "Tests lancés par les employés, avec résultats joints à la tâche comme preuve d'achèvement.",
+  "area.testing.description": "Tous les tests lancés avec leur résultat enregistré : quel projet, qui les a lancés et pour quelle tâche. Relancez les tests d'un projet.",
   "area.knowledge.label": "Base de connaissances",
   "area.knowledge.description": "Documents et notes que les employés peuvent rechercher et citer, avec contrôle de qui peut lire quoi.",
   "area.skills.label": "Compétences",

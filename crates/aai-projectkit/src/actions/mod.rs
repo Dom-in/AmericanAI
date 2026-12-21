@@ -22,12 +22,15 @@ mod store;
 mod tree;
 
 pub use pins::{PinnedFile, changed_pins, pin_files};
-pub use project_files::{ChangedFile, commit_of, folder_changes, is_project_file, objects_git};
+pub use project_files::{
+    ChangedFile, CodeState, code_state, commit_of, folder_changes, is_project_file, objects_git,
+};
 pub use store::RepoActionStore;
 pub use tree::{TreeState, tree_state};
 
 use crate::error::{KitResult, ProjectKitError};
 use crate::plan::{MAX_COMMAND_CHARS, safe_relative};
+use crate::testruns::TestCounts;
 use aai_core::id::TaskId;
 use aai_git::RepositoryId;
 use chrono::{DateTime, Utc};
@@ -384,4 +387,8 @@ pub struct RunEnd {
     pub output_cut: bool,
     pub error: Option<String>,
     pub tree_digest: Option<String>,
+    /// Of a test: the counts its output reports.
+    pub counts: Option<TestCounts>,
+    /// Of a test: its code stayed as it was recorded at the start.
+    pub code_kept: bool,
 }

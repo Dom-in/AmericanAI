@@ -95,6 +95,7 @@ pub mod simple_start;
 pub mod staffing;
 pub mod storage_health;
 pub mod task_cost;
+pub mod test_runs;
 pub mod thinking;
 pub mod undo_hooks;
 pub mod update_posts;
@@ -295,6 +296,8 @@ pub struct AppCore {
     pub ext_agents: ext_agents::ExtAgents,
     /// Approved repository actions that are running now (see `repo_actions`).
     repo_action_runs: repo_actions::LiveRuns,
+    /// Test commands employees are running now (see `test_runs`).
+    live_tests: test_runs::LiveTests,
     /// Repository sync, CI watch and their approval queue (see `repos`).
     pub repos: repos::RepoServices,
 }
@@ -438,8 +441,16 @@ impl AppCore {
             aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
         )
         .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
+        let test_run_store = aai_projectkit::testruns::TestRunStore::new(&db);
+        let live_tests = test_runs::LiveTests::default();
         let mut registry = ToolRegistry::new(db.pool().clone())
             .with_events(bus.clone())
+            // What an employee's test command really ended with.
+            .with_call_watch(Arc::new(test_runs::watch::TestWatch::new(
+                test_run_store.clone(),
+                aai_git::WorktreeManager::new(db.pool().clone(), GitCli::new(), workspaces.clone()),
+                live_tests.clone(),
+            )))
             .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(
                 undo.clone(),
                 aai_runtime::RunStore::new(&db),
@@ -475,6 +486,7 @@ impl AppCore {
         let learning = LessonRecorder::new(memory.clone(), tasks.clone());
         toolkit.memory = Some(memory);
         toolkit.tasks = Some(tasks.clone());
+        toolkit.test_runs = Some(test_run_store);
         let automation_comms = comms.clone();
         toolkit.comms = Some(comms.clone());
         register_workforce_tools(
@@ -890,6 +902,7 @@ impl AppCore {
             helper_apps: helper_apps::HelperService::new(Arc::new(helper_apps::ThisComputer)),
             ext_agents,
             repo_action_runs: repo_actions::LiveRuns::default(),
+            live_tests,
             repos,
         };
         automation_starter.bind(core.clone());

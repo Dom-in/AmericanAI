@@ -57,6 +57,8 @@ pub struct ToolkitServices {
     pub memory: Option<MemoryService>,
     pub tasks: Option<TaskService>,
     pub comms: Option<CommsService>,
+    /// The test runs the app recorded, shown by `task.get`.
+    pub test_runs: Option<aai_projectkit::testruns::TestRunStore>,
 }
 
 impl ToolkitServices {
@@ -69,6 +71,7 @@ impl ToolkitServices {
             memory: None,
             tasks: None,
             comms: None,
+            test_runs: None,
         }
     }
 }
@@ -124,6 +127,7 @@ pub fn register_toolkit(
         let s = tasks::TaskTools {
             tasks: task_service,
             comms: services.comms.clone(),
+            test_runs: services.test_runs,
             org: org.clone(),
         };
         tools.push(Arc::new(tasks::TaskGet::new(s.clone())));

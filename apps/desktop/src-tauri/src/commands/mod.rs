@@ -90,6 +90,7 @@ pub mod steer;
 pub mod suggested_work;
 pub mod task_cost;
 pub mod team_chat;
+pub mod test_runs;
 pub mod thinking;
 pub mod undo;
 pub mod update_posts;

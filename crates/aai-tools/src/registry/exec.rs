@@ -261,6 +261,11 @@ impl ToolRegistry {
             );
         }
 
+        let watched = match &self.watch {
+            Some(w) => w.begin(ctx, &descriptor.id, &args).await,
+            None => None,
+        };
+
         let limit = ctx
             .timeout
             .map_or(descriptor.timeout, |t| t.min(descriptor.timeout));
@@ -286,6 +291,10 @@ impl ToolRegistry {
             // released before we report. The join result is the expected
             // cancellation error (or a late completion we deliberately discard).
             let _ = (&mut handle).await;
+        }
+
+        if let Some(w) = watched {
+            w.end(&outcome).await;
         }
 
         let result = match outcome {

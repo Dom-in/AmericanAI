@@ -69,7 +69,7 @@ export default {
   "area.development.label": "Entwicklung",
   "area.development.description": "Isolierte Entwicklungsumgebungen, in denen Mitarbeiter Code nach Ihren Genehmigungsregeln bearbeiten, bauen und ausführen.",
   "area.testing.label": "Tests",
-  "area.testing.description": "Von Mitarbeitern gestartete Testläufe, deren Ergebnisse als Nachweis an die Aufgabe angehängt werden.",
+  "area.testing.description": "Alle Testläufe mit ihrem aufgezeichneten Ergebnis: welches Projekt, wer sie ausgeführt hat und für welche Aufgabe. Die Tests eines Projekts erneut ausführen.",
   "area.knowledge.label": "Wissensdatenbank",
   "area.knowledge.description": "Dokumente und Notizen, die Mitarbeiter durchsuchen und zitieren können, mit Kontrolle, wer was lesen darf.",
   "area.skills.label": "Skills",

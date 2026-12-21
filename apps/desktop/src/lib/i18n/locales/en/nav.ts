@@ -69,7 +69,7 @@ export default {
   "area.development.label": "Development",
   "area.development.description": "Sandboxed development workspaces where employees edit, build and run code under your approval policy.",
   "area.testing.label": "Testing",
-  "area.testing.description": "Test runs started by employees, with results attached to the task as completion evidence.",
+  "area.testing.description": "Every test run with its recorded result: which project, who ran it and for which task. Run a project's tests again.",
   "area.knowledge.label": "Knowledge Base",
   "area.knowledge.description": "Documents and notes a company's employees can search and cite, with control over who can read what.",
   "area.skills.label": "Skills",

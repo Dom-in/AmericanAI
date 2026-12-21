@@ -183,8 +183,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },
   { id: "development", path: "/development", label: "Development", icon: Code2, hub: "later", status: "planned", phase: 4,
     description: "Sandboxed development workspaces where employees edit, build and run code under your approval policy." },
-  { id: "testing", path: "/testing", label: "Testing", icon: FlaskConical, hub: "later", status: "planned", phase: 4,
-    description: "Test runs started by employees, with results attached to the task as completion evidence.", keywords: "qa" },
+  { id: "testing", path: "/testing", label: "Testing", icon: FlaskConical, hub: "work", status: "live", phase: 4,
+    description: "Every test run with its recorded result: which project, who ran it and for which task. Run a project's tests again.", keywords: "qa tests test runs passed failed proof" },
 
   { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "later", status: "planned", phase: 5,
     description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory" },

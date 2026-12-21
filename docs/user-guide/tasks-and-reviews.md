@@ -85,6 +85,27 @@ When an employee hands in a task that has acceptance criteria, it stops on
    - **Send back**: write **What needs to change**. Keep **Start work again
      straight away** on to have the employee work on it again immediately.
 
+## See the tests
+
+**Work > Testing** lists every test run of a company, newest first: the command,
+who ran it, the project and task, how it ended and when. Filter by project or
+result, and open a run to read what it printed (secrets removed).
+
+- **Where results come from.** The app starts the test command itself and records
+  its exit code. Employees have no way to write a result. "Passed" needs exit code
+  0 from the test tool itself; a script that ends without an error is shown as
+  **Unclear**, and a command that ran nothing as **No tests ran**.
+- **Out of date** means files in the task's folder changed after the run.
+  Committing the same files does not count as a change. Files git ignores, such as
+  build output, are not compared.
+- **Run tests** runs a test command you approved for a repository, in its own
+  folder or a task's. **Run again** on a run opens the same choice.
+- **As proof.** A task's page and its card in Reviews show its recorded runs. Open
+  one that passed and choose **Use as proof** for a criterion. A run never proves
+  anything by itself, because the employee may have changed the tests too.
+- **Not listed:** tests an employee runs inside another app, such as Claude Code.
+  That app does not report exit codes to this one.
+
 ## Own this result
 
 **Work > Results** gives one employee a result to reach instead of a list of

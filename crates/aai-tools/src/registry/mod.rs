@@ -24,6 +24,7 @@ use crate::error::ToolError;
 use crate::output::{ToolResult, ToolStatus};
 use crate::schema;
 use crate::tool::{CallAssessment, Tool};
+use crate::watch::CallWatch;
 use aai_core::{ApprovalDecision, EventBus};
 use aai_gateway::ToolSpec;
 use attempt::{Attempt, check_approval_usable, validate_against};
@@ -47,6 +48,8 @@ pub struct ToolRegistry {
     events: Option<EventBus>,
     /// Takes undo snapshots before an approved destructive call runs.
     snapshots: Option<Arc<dyn UndoSnapshot>>,
+    /// Told about every call that runs, and how it ended.
+    watch: Option<Arc<dyn CallWatch>>,
 }
 
 /// A call that passed existence, permission, argument and assessment checks.
@@ -68,6 +71,7 @@ impl ToolRegistry {
             audit: AuditLog::new(pool),
             events: None,
             snapshots: None,
+            watch: None,
         }
     }
 
@@ -77,8 +81,12 @@ impl ToolRegistry {
         self
     }
 
-    /// Register a tool. Fails on a malformed descriptor, an input schema that
-    /// uses unsupported keywords, or an id/model-name collision.
+    /// Tell `watch` about every call that runs (see [`CallWatch`]).
+    pub fn with_call_watch(mut self, watch: Arc<dyn CallWatch>) -> Self {
+        self.watch = Some(watch);
+        self
+    }
+
     /// Snapshot the files an approved destructive call touches before it
     /// runs (see [`crate::destructive`]).
     pub fn with_undo_snapshots(mut self, snapshots: Arc<dyn UndoSnapshot>) -> Self {
@@ -86,6 +94,8 @@ impl ToolRegistry {
         self
     }
 
+    /// Register a tool. Fails on a malformed descriptor, an input schema that
+    /// uses unsupported keywords, or an id/model-name collision.
     pub fn register(&mut self, tool: impl Tool) -> Result<(), ToolError> {
         self.register_arc(Arc::new(tool))
     }

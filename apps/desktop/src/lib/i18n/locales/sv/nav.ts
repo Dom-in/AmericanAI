@@ -69,7 +69,7 @@ export default {
   "area.development.label": "Utveckling",
   "area.development.description": "Isolerade utvecklingsmiljöer där medarbetare redigerar, bygger och kör kod enligt din godkännandepolicy.",
   "area.testing.label": "Testning",
-  "area.testing.description": "Testkörningar som startas av medarbetare, med resultat bifogade till uppgiften som bevis på slutförande.",
+  "area.testing.description": "Alla testkörningar med sitt registrerade resultat: vilket projekt, vem som körde dem och för vilken uppgift. Kör ett projekts tester igen.",
   "area.knowledge.label": "Kunskapsbas",
   "area.knowledge.description": "Dokument och anteckningar som företagets medarbetare kan söka i och citera, med kontroll över vem som får läsa vad.",
   "area.skills.label": "Färdigheter",

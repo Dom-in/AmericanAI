@@ -69,7 +69,7 @@ export default {
   "area.development.label": "Programowanie",
   "area.development.description": "Izolowane środowiska, w których pracownicy edytują, budują i uruchamiają kod zgodnie z twoją polityką zatwierdzeń.",
   "area.testing.label": "Testy",
-  "area.testing.description": "Testy uruchamiane przez pracowników, z wynikami dołączonymi do zadania jako dowód ukończenia.",
+  "area.testing.description": "Wszystkie uruchomienia testów z zapisanym wynikiem: w którym projekcie, kto je uruchomił i do jakiego zadania. Możesz ponownie uruchomić testy projektu.",
   "area.knowledge.label": "Baza wiedzy",
   "area.knowledge.description": "Dokumenty i notatki, które pracownicy firmy mogą przeszukiwać i cytować, z kontrolą, kto co może czytać.",
   "area.skills.label": "Umiejętności",
