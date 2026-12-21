@@ -74,6 +74,12 @@ describe("styles", () => {
     expect(prepareCss("a{width:url(a b);background:url(c.png)}").css).toBe("a{width:url(a b);background:none}");
   });
 
+  // Searched in a lower-case copy, this was found again and again and never ended.
+  it("keeps its place after letters that get longer in lower case", () => {
+    const before = `/* ${"İ".repeat(40)} */`;
+    expect(prepareCss(`${before}a{background:Url(https://x.test/a.png)}b{color:red}`)).toEqual({ css: `${before}a{background:none}b{color:red}`, blocked: 1 });
+  });
+
   it("changes only whole heights", () => {
     expect(prepareCss("a{height:.5vh;--x100vh:1;top:12.5svh}.b100vh{}#a-100vh{}").css).toBe("a{height:1.9px;--x100vh:1;top:47.5px}.b100vh{}#a-100vh{}");
   });

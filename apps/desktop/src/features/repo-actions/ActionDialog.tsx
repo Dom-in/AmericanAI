@@ -68,7 +68,7 @@ export function ActionDialog({ repositoryId, draft: initial, replaces, hasSetup,
             >
               {t("repoActions.back")}
             </Button>
-            <Button variant="primary" busy={busy} disabled={check.refused !== null} onClick={() => void approve(check)}>
+            <Button variant="primary" busy={busy} why={check.refused !== null && t("whyOff.above")} onClick={() => void approve(check)}>
               {t("repoActions.approve")}
             </Button>
           </>

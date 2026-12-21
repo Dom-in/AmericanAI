@@ -9,7 +9,13 @@
 //! * `store` and `read` keep it all (migration 0129) with a history that
 //!   every change is added to.
 //! * `service` is the loop itself, on [`crate::LessonRecorder`]; `owner` is
-//!   what the owner decides about its results.
+//!   what the owner decides about its results, and `share` passes a lesson on
+//!   to colleagues when the owner says so.
+//!
+//! Work done again and again (`repeat`) becomes a drafted skill that waits
+//! for the owner.
+//!
+//! `best` sets employees and models side by side per kind of work.
 //!
 //! What an improvement can be is narrow on purpose. A *lesson* is reference
 //! text for one employee's later runs, in the fenced block of
@@ -22,15 +28,19 @@
 //! or kept here. A lesson from a failure is always the application's own
 //! wording; the only outside value in it is a tool's name, and only a plain one.
 
+mod best;
 pub mod cause;
 pub mod measure;
 mod model;
 mod owner;
 mod read;
+mod repeat;
 mod screen;
 mod service;
+mod share;
 mod store;
 
+pub use best::{Best, BestFor, Candidate, Compared, ENOUGH_TASKS};
 pub use cause::{FailureFacts, FailureRule};
 pub use measure::{Measure, Tally, Verdict};
 pub use model::{
@@ -38,5 +48,7 @@ pub use model::{
     LearnedState,
 };
 pub use owner::LESSON_MAX_CHARS;
+pub use repeat::{NewRepeat, REPEATED_TIMES, RepeatedWork};
 pub(crate) use screen::gives_orders;
+pub use share::ShareTarget;
 pub(crate) use store::ImproveStore;

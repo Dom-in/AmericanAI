@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { LoadProblem } from "@/components/LoadProblem";
 import { Badge, Button, Panel, Segmented } from "@/components/ui";
 import { CutOffNote } from "@/features/capped-output/CutOffNote";
+import { toolText } from "@/lib/api-knowledge";
 import type { ContentPart, RunDetail } from "@/lib/api";
 import { rewindApi, type ArchivedMessage } from "@/lib/api-rewind";
 import { formatRelative } from "@/lib/format";
@@ -183,7 +184,7 @@ export function PartView({ part }: { part: ContentPart }) {
       return (
         <div className="transcript-tool">
           <span className={part.is_error ? "tone-danger" : "faint"}>{part.is_error ? t("runs.toolError") : t("runs.toolResult")}</span>
-          <pre className="code-plain selectable">{part.content}</pre>
+          <pre className="code-plain selectable">{toolText(part.content)}</pre>
         </div>
       );
     case "image":

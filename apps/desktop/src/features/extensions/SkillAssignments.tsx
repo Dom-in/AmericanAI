@@ -105,7 +105,7 @@ export function SkillAssignments({ packageId, name, assignments, names }: { pack
             <option value="on">{t("extensions.optOn")}</option>
             <option value="off">{t("extensions.optOff")}</option>
           </select>
-          <Button size="sm" busy={assign.isPending} disabled={!scope || busy} onClick={() => scope && assign.mutate(scope)}>
+          <Button size="sm" busy={assign.isPending} why={!scope && t("whyOff.choose")} disabled={busy} onClick={() => scope && assign.mutate(scope)}>
             {t("extensions.assign")}
           </Button>
         </div>

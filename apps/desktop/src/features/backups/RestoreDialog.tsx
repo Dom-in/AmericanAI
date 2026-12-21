@@ -151,7 +151,7 @@ export function RestoreDialog({ source, onClose }: { source: RestoreSource | nul
             <Button variant="ghost" onClick={close} disabled={stage.isPending}>
               {t("backups.keepCurrent")}
             </Button>
-            <Button variant="danger" type="submit" form="confirm-restore" disabled={!confirmed} busy={stage.isPending}>
+            <Button variant="danger" type="submit" form="confirm-restore" why={!confirmed && t("whyOff.typeWord")} busy={stage.isPending}>
               {stage.isPending ? t("backups.preparing") : t("backups.replaceAndPrepare")}
             </Button>
           </>
@@ -182,7 +182,7 @@ export function RestoreDialog({ source, onClose }: { source: RestoreSource | nul
               {(p) => (
                 <div className="toolbar">
                   <input className="input" type="password" autoComplete="current-password" value={appPassphrase} onChange={(e) => setAppPassphrase(e.target.value)} {...p} />
-                  <Button onClick={() => reauth.mutate()} busy={reauth.isPending} disabled={appPassphrase === ""}>
+                  <Button onClick={() => reauth.mutate()} busy={reauth.isPending} why={appPassphrase === "" && t("whyOff.missing")}>
                     {t("backups.confirmContinue")}
                   </Button>
                 </div>

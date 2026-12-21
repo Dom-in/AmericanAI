@@ -196,6 +196,34 @@ async fn the_answer_is_given_the_conversation_and_the_messages_sent_together() {
     assert_eq!(page.replies.len(), 2, "the two messages share one answer");
 }
 
+/// The program looks nothing up itself, so the app's record of what it handed
+/// over is the only thing to show under the answer.
+#[tokio::test]
+async fn an_answer_shows_the_documents_the_program_was_given() {
+    use aai_app::knowledge::{Audience, DocumentDraft, KnowledgeSave};
+    let w = World::allowed().await;
+    let draft = DocumentDraft {
+        title: "Return policy".into(),
+        body: "Customers return a kettle within 30 days.".into(),
+        file_name: None,
+        audience: Audience::Company,
+    };
+    let save = KnowledgeSave {
+        replacing: None,
+        draft,
+    };
+    w.core
+        .knowledge_save(&w.owner, w.company, save)
+        .await
+        .unwrap();
+    w.say("scenario:facts can customers return a kettle").await;
+    let page = w.until(|p| p.messages.len() == 2).await;
+    assert!(page.messages[1].body.contains("within 30 days"));
+    let sources = &page.replies[0].sources;
+    assert_eq!(sources.documents.len(), 1);
+    assert_eq!(sources.documents[0].title, "Return policy");
+}
+
 #[tokio::test]
 async fn a_message_during_an_answer_waits_and_a_stop_holds_it() {
     let w = World::allowed().await;

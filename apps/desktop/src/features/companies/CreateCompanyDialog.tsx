@@ -61,7 +61,7 @@ export function CreateCompanyDialog({ onClose, onCreated }: { onClose: () => voi
           <Button variant="ghost" onClick={onClose}>
             {tt("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="create-company" busy={create.isPending} disabled={mode === "template" && !chosenId}>
+          <Button variant="primary" type="submit" form="create-company" busy={create.isPending} why={mode === "template" && !chosenId && tt("whyOff.choose")}>
             {tt("companies.createCompanyBtn")}
           </Button>
         </>
