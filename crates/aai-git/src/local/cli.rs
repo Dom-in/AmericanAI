@@ -649,20 +649,32 @@ pub(crate) fn validate_remote_url(url: &str) -> GitResult<()> {
     Ok(())
 }
 
-/// An ssh address: `ssh://`, `git+ssh://`, `ssh+git://`, or the short form
-/// `[user@]host:path` (but not a Windows drive like `C:\\repo`).
+/// An ssh address, by git's own rule (`connect.c`): a URL whose scheme is
+/// `ssh`, `git+ssh` or `ssh+git`; otherwise anything with a colon before the
+/// first slash that is not a Windows drive (`C:...`) is the short
+/// `[user@]host:path` form, whatever follows (`github.com:a://b`, `[::1]:r`).
+/// The desktop app has the same check; both read `ssh_addresses.json`.
 pub fn is_ssh_remote(url: &str) -> bool {
     let url = url.trim();
-    let lower = url.to_ascii_lowercase();
-    if let Some((scheme, _)) = lower.split_once("://") {
-        return matches!(scheme, "ssh" | "git+ssh" | "ssh+git");
+    // git's `is_url`: a scheme of letters, digits, '+', '-' and '.' (not first).
+    if let Some((scheme, _)) = url.split_once("://")
+        && let Some(first) = scheme.chars().next()
+        && first.is_ascii_alphanumeric()
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    {
+        let scheme = scheme.to_ascii_lowercase();
+        return matches!(scheme.as_str(), "ssh" | "git+ssh" | "ssh+git");
     }
-    match url.split_once(':') {
-        Some((host, _)) => {
-            host.chars().count() > 1 && !host.contains(['/', '\\']) && !host.is_empty()
-        }
-        None => false,
-    }
+    // git's `url_is_local_not_ssh`, with Windows' directory separators.
+    let Some(colon) = url.find(':') else {
+        return false;
+    };
+    let slash = url.find(['/', '\\']);
+    let bytes = url.as_bytes();
+    let drive = colon == 1 && bytes[0].is_ascii_alphabetic();
+    !(slash.is_some_and(|s| s < colon) || drive)
 }
 
 /// The app reaches repositories over https with a token, or in a local
@@ -807,30 +819,21 @@ mod tests {
 
     /// Every command, with or without a token, starts with no credential
     /// helper, so the one stored for the owner is never asked.
+    /// The cases the desktop app's check is tested against too.
     #[test]
     fn ssh_addresses_are_recognised() {
-        for url in [
-            "ssh://git@github.com/a/b.git",
-            "SSH://github.com/a/b",
-            "git+ssh://git@host/a/b",
-            "ssh+git://host/a/b",
-            "git@github.com:a/b.git",
-            "github.com:a/b.git",
-            "  git@host:b  ",
-        ] {
+        #[derive(serde::Deserialize)]
+        struct Cases {
+            ssh: Vec<String>,
+            not_ssh: Vec<String>,
+        }
+        let cases: Cases = serde_json::from_str(include_str!("ssh_addresses.json")).unwrap();
+        assert!(cases.ssh.len() > 10 && cases.not_ssh.len() > 10);
+        for url in &cases.ssh {
             assert!(is_ssh_remote(url), "{url}");
             assert!(refuse_ssh_remote(url).is_err(), "{url}");
         }
-        for url in [
-            "https://github.com/a/b.git",
-            "http://127.0.0.1:8080/a.git",
-            "file:///D:/repos/a",
-            "C:\\repos\\a",
-            "D:/repos/a",
-            "/srv/git/a.git",
-            "../a.git",
-            "a/b:c",
-        ] {
+        for url in &cases.not_ssh {
             assert!(!is_ssh_remote(url), "{url}");
         }
     }

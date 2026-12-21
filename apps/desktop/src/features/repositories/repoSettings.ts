@@ -32,18 +32,21 @@ export function validateUpstreamRemote(name: string): string | null {
 }
 
 /**
- * An ssh address (`ssh://`, `git+ssh://`, or `[user@]host:path`), as aai-git's
- * `is_ssh_remote` reads it. AmericanAI reaches repositories over https with a
- * token and refuses these.
+ * An ssh address by git's own rule, exactly as aai-git's `is_ssh_remote`
+ * (both are tested against crates/aai-git/src/local/ssh_addresses.json): a URL
+ * with an ssh scheme, or anything with a colon before the first slash that is
+ * not a Windows drive. AmericanAI reaches repositories over https with a token
+ * and refuses these.
  */
 export function isSshRemote(url: string): boolean {
   const u = url.trim();
-  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(u);
+  const scheme = /^([a-z0-9][a-z0-9+.-]*):\/\//i.exec(u);
   if (scheme) return ["ssh", "git+ssh", "ssh+git"].includes((scheme[1] ?? "").toLowerCase());
   const colon = u.indexOf(":");
   if (colon < 0) return false;
-  const host = u.slice(0, colon);
-  return host.length > 1 && !/[\/\\]/.test(host);
+  const slash = u.search(/[\/\\]/);
+  const drive = colon === 1 && /^[a-z]/i.test(u);
+  return !((slash >= 0 && slash < colon) || drive);
 }
 
 /** A git error that comes from ssh (an existing copy whose remote is an ssh address). */

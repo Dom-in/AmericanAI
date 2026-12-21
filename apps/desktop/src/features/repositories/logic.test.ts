@@ -1,3 +1,4 @@
+import sshAddresses from "../../../../../crates/aai-git/src/local/ssh_addresses.json?raw";
 import { describe, expect, it } from "vitest";
 import { EMP_ADA, RUN, SETUP, branch, ci, settings, stale, step, view } from "./fixtures.test-data";
 import {
@@ -276,8 +277,11 @@ describe("sync plans and runs", () => {
   });
 
   it("recognises ssh addresses as aai-git does", () => {
-    for (const url of ["ssh://git@github.com/a/b.git", "SSH://h/a", "git+ssh://h/a", "ssh+git://h/a", "git@github.com:a/b.git", "github.com:a/b.git"]) expect(isSshRemote(url)).toBe(true);
-    for (const url of ["https://github.com/a/b.git", "http://127.0.0.1:8080/a.git", "file:///D:/r/a", "C:\\r\\a", "D:/r/a", "/srv/a.git", "a/b:c"]) expect(isSshRemote(url)).toBe(false);
+    // The same file aai-git's test reads.
+    const cases = JSON.parse(sshAddresses) as { ssh: string[]; not_ssh: string[] };
+    expect(cases.ssh.length).toBeGreaterThan(10);
+    for (const url of cases.ssh) expect([url, isSshRemote(url)]).toEqual([url, true]);
+    for (const url of cases.not_ssh) expect([url, isSshRemote(url)]).toEqual([url, false]);
   });
 });
 
