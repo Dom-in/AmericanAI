@@ -824,6 +824,17 @@ Forbidden: "Pooling, transferring, reselling, gifting, or sharing ChatGPT plan
 usage or Authentication Tokens", and bypassing usage limits by "Creating
 multiple accounts, splitting usage, rotating accounts".
 
+**Free accounts** (checked 2026-12-21). Plan use in other apps is "available with
+Go, Plus, Pro, and Business", and "Buying credits or signing in again does not
+make an account eligible". The same page also says "Supported open-source tools
+remain available to all ChatGPT users", without saying which tools
+([Help Center](https://help.openai.com/en/articles/20001542)). So the card
+names the four plans before the sign-in and blocks nothing. A refused account
+(`subscription_sharing_user_not_eligible`, or a 403 with only a `detail` text)
+is told so, with other ways to connect: "do not repeat the same request or loop
+through OAuth"
+([errors](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)).
+
 **Reading for AmericanAI.** If OpenAI accepts AmericanAI, this is the cleanest
 "no key" route found: the owner clicks "Continue with ChatGPT", signs in on
 OpenAI's page, and AmericanAI's own employees run on the owner's plan. It
@@ -854,6 +865,24 @@ No page says whether another app may launch the signed-in CLI. Verdict:
   turn off training"; Business, Enterprise and Edu are not used by default
   ([Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan), checked 2026-12-18).
   Training use for Free and Go is not stated (unconfirmed).
+- **Checked again 2026-12-21, verdict still "ask vendor".** Nothing is built,
+  and no employee can work through Codex. What OpenAI's pages say:
+  - "Codex is included across ChatGPT plans, including Free and Go"
+    ([Help Center](https://help.openai.com/en/articles/11369540)).
+  - "`codex exec` reuses saved CLI authentication by default", but "API keys are
+    the right default for automation" and "Use this path only if you
+    specifically need to run as your Codex account"
+    ([non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)).
+  - The SDK page lists "Integrate Codex within your own application"
+    ([SDK](https://learn.chatgpt.com/docs/codex-sdk)).
+  - "If you've built a local or open-source application using Codex app-server
+    authentication, you can continue using it, though we recommend migrating to
+    Sign in with ChatGPT"; "App-server authentication has never been permitted
+    for commercial or hosted services"
+    ([app-server](https://learn.chatgpt.com/docs/app-server)). AmericanAI also
+    has a paid commercial licence, so this needs a clear answer.
+  - No page found says whether another app may start the owner's signed-in
+    `codex exec`.
 - **Never:** `--sandbox danger-full-access` ("only in a controlled
   environment"); `--approve-for-me` (an automatic model review of approvals);
   copying `auth.json` (OpenAI's CI guide does this for CI runners; AmericanAI

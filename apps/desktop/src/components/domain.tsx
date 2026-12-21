@@ -39,7 +39,7 @@ export function HealthDetail({ health }: { health: AccountHealth }) {
   if (health.status === "healthy" || (health.status === "unknown" && !health.last_error)) {
     return <span className="muted">{health.last_success_at ? t("ui.lastSuccess", { when: formatRelative(health.last_success_at) }) : t("ui.noRequestYet")}</span>;
   }
-  const copy = failureCopy(health.last_error_kind);
+  const copy = failureCopy(health.last_error_kind, health.last_error);
   return (
     <span className="health-detail">
       <strong>{copy.title}</strong>

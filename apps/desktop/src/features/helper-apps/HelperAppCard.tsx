@@ -1,5 +1,5 @@
 /**
- * One helper app (Claude Code, Codex CLI, Git): what it is, who makes it,
+ * One helper app (Claude Code, for example): what it is, who makes it,
  * where it comes from and what a click does, then the install as it happens.
  *
  * Self-contained: it loads its own data and needs no company or employee.
@@ -12,6 +12,7 @@ import { hasBackend, toAppError } from "@/lib/api";
 import { helperAppsApi, type HelperApp, type HelperAppId, type HelperJob } from "@/lib/api-helper-apps";
 import { formatList, useT } from "@/lib/i18n";
 import { errorText } from "@/lib/i18n/errors";
+import { AsksWindows } from "./AsksWindows";
 import { isRunning, useHelperApps, useHelperJob } from "./useHelperApp";
 import "./helper-apps.css";
 
@@ -103,7 +104,8 @@ export function HelperAppCardView({ app, busy, error, onStart, onCancel, onOpenP
           {offer ? (
             <>
               <p>{t(updating ? "helperApps.whatHappensUpdate" : "helperApps.whatHappens", names)}</p>
-              {app.may_ask_admin && <p className="helper-app-note">{t("helperApps.mayAskAdmin", names)}</p>}
+              {offer.scope === "everyone" && <AsksWindows app={app} />}
+              {offer.scope === "user" && app.may_ask_admin && <p className="helper-app-note">{t("helperApps.mayAskAdmin", names)}</p>}
               {app.left_out.length > 0 && <p className="helper-app-note">{t("helperApps.leftOut", { ...names, items: formatList(app.left_out) })}</p>}
               <p className="field-hint">
                 {t("helperApps.termsNote", names)}{" "}
@@ -157,7 +159,9 @@ function RunningJob({ job, names, busy, onCancel }: { job: HelperJob; names: { a
       <Spinner label={t(text, names)} />
       {job.state === "running" && (
         <>
-          <p className="field-hint">{t("helperApps.noProgress")}</p>
+          <p className="field-hint">
+            {t("helperApps.noProgress")} {job.scope === "everyone" && t("helperApps.lookForQuestion")}
+          </p>
           <div>
             <Button size="sm" icon={X} onClick={() => onCancel(job.id)} busy={busy}>
               {t("helperApps.stop")}
@@ -178,13 +182,22 @@ function EndedJob({ job, name, there }: { job: HelperJob; name: string; there: b
       </p>
     ) : null;
   }
-  if (job.state === "cancelled") return <p role="status">{t(there ? "helperApps.cancelledThere" : "helperApps.cancelled", { app: name })}</p>;
+  if (job.state === "cancelled") {
+    if (job.failure === "declined_in_installer") return <p role="status">{t("helperApps.declined", { app: name })}</p>;
+    return (
+      <p role="status">
+        {t(there ? "helperApps.cancelledThere" : "helperApps.cancelled", { app: name })} {job.scope === "everyone" && t("helperApps.mayContinue")}
+      </p>
+    );
+  }
   return (
     <div role="alert">
       <p>
         <Status tone="danger">{t(job.action === "update" ? "helperApps.updateFailed" : "helperApps.installFailed", { app: name })}</Status>
       </p>
-      <p>{t(`helperApps.why.${job.failure ?? "other"}`, { app: name })}</p>
+      <p>
+        {t(`helperApps.why.${job.failure ?? "other"}`, { app: name })} {job.failure === "timed_out" && job.scope === "everyone" && t("helperApps.mayContinue")}
+      </p>
       {job.details && (
         <details className="helper-app-details">
           <summary>{t("helperApps.details")}</summary>
