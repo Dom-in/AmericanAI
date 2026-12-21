@@ -125,6 +125,11 @@ pub const ANTHROPIC_DEFAULT_MAX_TOKENS: u32 = 8192;
 /// The output limit `kind`'s adapter puts in the request body for `req`, or
 /// `None` when it sends none. The Anthropic adapter encodes exactly this.
 pub fn sent_output_limit(kind: ProviderKind, req: &ChatRequest) -> Option<u32> {
+    // A ChatGPT plan takes no output limit: its adapter drops `max_tokens`
+    // (OpenAI lists it as unsupported), so nothing holds the answer to it.
+    if kind == ProviderKind::ChatGptPlan {
+        return None;
+    }
     req.max_tokens.or_else(|| match kind {
         ProviderKind::Anthropic => {
             Some(output_limit(req.effort).unwrap_or(ANTHROPIC_DEFAULT_MAX_TOKENS))
@@ -390,6 +395,20 @@ mod tests {
             counted_output(ProviderKind::OpenAi, &req(None, None), 1024),
             1024
         );
+    }
+
+    /// A ChatGPT plan's adapter drops `max_tokens`, so no limit is sent there
+    /// even when the request sets one.
+    #[test]
+    fn a_chatgpt_plan_is_sent_no_output_limit() {
+        let req = ChatRequest {
+            model: "some-model".into(),
+            messages: vec![crate::types::Message::user("q")],
+            max_tokens: Some(4096),
+            ..Default::default()
+        };
+        assert_eq!(sent_output_limit(ProviderKind::ChatGptPlan, &req), None);
+        assert_eq!(sent_output_limit(ProviderKind::OpenAi, &req), Some(4096));
     }
 
     /// Under a cap or a cost ceiling every adapter sends the set limit, and

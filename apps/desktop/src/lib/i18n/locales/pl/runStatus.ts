@@ -20,6 +20,7 @@ export default {
   "line.blocker": "Zatrzymano: {name} zgłasza problem i potrzebuje Twojej pomocy.",
   "line.launch_refused": "Zatrzymano: zewnętrzna aplikacja AI nie dostała zgody na uruchomienie.",
   "line.no_run_limit": "Zatrzymano: obowiązuje limit tokenów, a ta zewnętrzna aplikacja AI nie ma udokumentowanego sposobu, by zmieścić całą pracę w limicie tokenów, więc nie wystartowała.",
+  "line.no_token_limit_sent": "Zatrzymano: obowiązuje limit tokenów, a tego konta AI nie da się ograniczyć do liczby tokenów, więc żadna AI nie została wywołana.",
   "line.rewound": "Zatrzymano: praca została cofnięta do wcześniejszego kroku.",
   "line.work_error": "Zatrzymano: praca nie mogła być kontynuowana.",
   "line.task_closed": "Zatrzymano: to zadanie jest zamknięte.",

@@ -22,10 +22,12 @@
 //! A model with no known price gives an unpriced estimate, which `aai-budget`
 //! blocks under a money cap unless the company allows unpriced usage.
 
-use aai_budget::{BlockReason, BudgetGate, Decision, Estimate, IncidentRef, Origin};
+use aai_budget::{BlockReason, BudgetGate, Decision, Estimate, IncidentRef, Metric, Origin};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_core::{Event, EventBus, EventKind};
-use aai_gateway::{CallContext, ChatRequest, ChatResponse, Gateway, ModelInfo, effort};
+use aai_gateway::{
+    CallContext, ChatRequest, ChatResponse, Gateway, ModelInfo, ProviderKind, effort,
+};
 use aai_runtime::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 use async_trait::async_trait;
 use serde_json::json;
@@ -40,6 +42,13 @@ pub const BUDGET_CHECK_FAILED: &str = "budget_check_failed";
 /// `ModelFailure::code` of a call a [`CallLimit`] refused. The run waits until
 /// someone changes the limit and continues it.
 pub const CALL_LIMITED: &str = "call_limited";
+/// `ModelFailure::code` when a token limit applies and the account cannot be
+/// held to the output limit that would be counted (a ChatGPT plan takes
+/// none), so the tokens of the call cannot be bounded before it is made.
+pub const NO_TOKEN_LIMIT_SENT: &str = "no_token_limit_sent";
+/// The reason given with [`NO_TOKEN_LIMIT_SENT`].
+const NO_TOKEN_LIMIT_SENT_REASON: &str = "a token limit applies, and this AI account cannot be \
+     held to a number of output tokens, so it was not called under that limit";
 /// How long a run waits after a failed budget check before trying again.
 pub const CHECK_RETRY: Duration = Duration::from_secs(60);
 /// Output reserve when the request sets no `max_tokens` (the router's default).
@@ -64,6 +73,8 @@ enum Decided {
     NoCompany,
     /// Refused by the [`CallLimit`].
     Limited(String),
+    /// A token limit applies and the account sends no output limit.
+    Unbounded,
     /// Checked by the budget gate.
     Checked(Box<Checked>),
 }
@@ -161,37 +172,42 @@ impl BudgetedModels {
             .map(|m| m.info))
     }
 
-    /// Whether any cap of `company` applies to a call for `employee`: the
-    /// company's own caps, and that employee's.
+    /// What the caps of `company` that apply to a call for `employee` (the
+    /// company's own caps, and that employee's) count.
     async fn capped(
         &self,
         company: CompanyId,
         employee: Option<EmployeeId>,
-    ) -> Result<bool, String> {
+    ) -> Result<Vec<Metric>, String> {
         Ok(self
             .gate
             .caps(company)
             .await
             .map_err(|e| e.to_string())?
             .iter()
-            .any(|c| c.scope.employee.is_none() || c.scope.employee == employee))
+            .filter(|c| c.scope.employee.is_none() || c.scope.employee == employee)
+            .map(|c| c.limit.metric())
+            .collect())
     }
 
-    async fn estimate(
-        &self,
-        model: &ModelRef,
+    /// The provider of the account `model` is on.
+    async fn kind(&self, model: &ModelRef) -> Result<ProviderKind, String> {
+        Ok(self
+            .gateway
+            .account(model.account_id)
+            .await
+            .map_err(|e| e.to_string())?
+            .provider)
+    }
+
+    fn estimate(
+        kind: ProviderKind,
         info: Option<&ModelInfo>,
         req: &ChatRequest,
     ) -> Result<Estimate, String> {
         let input = req.estimate_tokens();
         // What the account's adapter really sends as the limit, or what a
         // thinking level allows when it sends none.
-        let kind = self
-            .gateway
-            .account(model.account_id)
-            .await
-            .map_err(|e| e.to_string())?
-            .provider;
         let output = effort::counted_output(kind, req, DEFAULT_OUTPUT_RESERVE);
         let pricing = info.and_then(|i| i.pricing.as_ref());
         let cost = pricing.map(|p| {
@@ -219,14 +235,18 @@ impl BudgetedModels {
         let info = self.info(model).await?;
         // Under a cap the request is sent the output limit that is counted,
         // so the estimate is a ceiling. With no cap it is left as it is.
-        let capped = if self.capped(company, employee).await? {
-            effort::with_capped_output(req, info.as_ref().and_then(|i| i.max_output_tokens))
-        } else {
+        let metrics = self.capped(company, employee).await?;
+        let capped = if metrics.is_empty() {
             None
+        } else {
+            effort::with_capped_output(req, info.as_ref().and_then(|i| i.max_output_tokens))
         };
-        let estimate = self
-            .estimate(model, info.as_ref(), capped.as_ref().unwrap_or(req))
-            .await?;
+        let kind = self.kind(model).await?;
+        let sent = capped.as_ref().unwrap_or(req);
+        if unbounded(kind, sent, &metrics) {
+            return Ok(Decided::Unbounded);
+        }
+        let estimate = Self::estimate(kind, info.as_ref(), sent)?;
         if let Some(limit) = &self.limit
             && let Some(reason) = limit.refuse(ctx, &estimate).await?
         {
@@ -326,6 +346,13 @@ impl ModelClient for BudgetedModels {
                     reason,
                 ));
             }
+            Decided::Unbounded => {
+                return Err(ModelFailure::new(
+                    FailureKind::NoRoute,
+                    NO_TOKEN_LIMIT_SENT,
+                    NO_TOKEN_LIMIT_SENT_REASON,
+                ));
+            }
             Decided::Checked(c) => *c,
         };
         self.act_on(company, decision, ctx)?;
@@ -389,5 +416,36 @@ impl BudgetedModels {
             }
         }
         Ok(())
+    }
+}
+
+/// Whether a call under these caps cannot be bounded in tokens beforehand: a
+/// token limit applies, and the account sends no output limit for `req`, so
+/// the answer's length is not held to anything that could be counted.
+fn unbounded(kind: ProviderKind, req: &ChatRequest, metrics: &[Metric]) -> bool {
+    metrics.contains(&Metric::Tokens) && effort::sent_output_limit(kind, req).is_none()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plan_is_not_called_under_a_token_limit() {
+        let capped = effort::with_capped_output(&ChatRequest::default(), None).unwrap();
+        let plan = ProviderKind::ChatGptPlan;
+        assert!(unbounded(plan, &capped, &[Metric::Tokens]));
+        assert!(unbounded(plan, &capped, &[Metric::Money, Metric::Tokens]));
+        // A money limit alone, or no limit, does not refuse it here.
+        assert!(!unbounded(plan, &capped, &[Metric::Money]));
+        assert!(!unbounded(plan, &capped, &[]));
+        // Accounts that send the counted limit are called.
+        for kind in [
+            ProviderKind::OpenAi,
+            ProviderKind::Anthropic,
+            ProviderKind::Mock,
+        ] {
+            assert!(!unbounded(kind, &capped, &[Metric::Tokens]), "{kind:?}");
+        }
     }
 }
