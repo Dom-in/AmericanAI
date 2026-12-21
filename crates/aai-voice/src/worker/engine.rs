@@ -1,6 +1,7 @@
 //! ONNX Runtime: loading the library and the models.
 
 use crate::packs::{PackId, RUNTIME_DLL};
+use ort::environment::Environment;
 use ort::session::Session;
 use std::path::Path;
 
@@ -8,7 +9,7 @@ use std::path::Path;
 const MOST_THREADS: usize = 4;
 
 /// Load the downloaded library, after checking once more that it is the one we know.
-pub fn load_library(folder: &Path) -> Result<(), String> {
+pub fn load_library(folder: &Path) -> Result<Environment, String> {
     let path = folder.join(RUNTIME_DLL);
     let wanted = PackId::Hearing
         .pack()
@@ -24,17 +25,17 @@ pub fn load_library(folder: &Path) -> Result<(), String> {
         .map_err(|e| format!("the speech library cannot be loaded: {e}"))?
         .with_name("aai-voice")
         .with_telemetry(false)
-        .commit();
-    Ok(())
+        .build()
+        .map_err(|e| format!("the speech library cannot be started: {e}"))
 }
 
 pub fn threads() -> usize {
     std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, MOST_THREADS))
 }
 
-pub fn model(path: &Path, threads: usize) -> Result<Session, String> {
+pub fn model(library: &Environment, path: &Path, threads: usize) -> Result<Session, String> {
     let options = || -> ort::Result<_> {
-        Ok(Session::builder()?
+        Ok(Session::builder(library)?
             .with_intra_threads(threads)?
             .with_inter_threads(1)?
             // Without this, the 8-bit speech model writes nonsense on processors

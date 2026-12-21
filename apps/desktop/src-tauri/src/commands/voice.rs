@@ -2,11 +2,13 @@
 //! opened by the app itself, so the webview needs no microphone permission,
 //! and only between `voice_listen_start` and its end. The words come back to
 //! the screen as text; the screen sends them with the ordinary chat commands.
+//! For reading out, the screen hands over text it already shows, in pieces.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::voice::{
-    ListenId, Listened, PackId, VoicePage, VoiceProblem, VoiceSettings, VoiceStatus,
+    ListenId, Listened, PackId, SpeakId, VoicePage, VoiceProblem, VoiceSettings, VoiceStatus,
+    Voices,
 };
 use aai_security::Action;
 use serde::Serialize;
@@ -104,6 +106,45 @@ pub async fn voice_listen_cancel(
     id: Option<ListenId>,
 ) -> ApiResult<()> {
     state.signed_in().await?.voice.cancel(id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn voice_voices(state: State<'_, AppState>) -> ApiResult<Voices> {
+    Ok(state.signed_in().await?.voices().await)
+}
+
+/// Begin to read something out. `language`: the one the app is shown in.
+#[tauri::command]
+pub async fn voice_speak_start(
+    state: State<'_, AppState>,
+    language: String,
+) -> ApiResult<VoiceAnswer<SpeakId>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.voice_speak(&actor, &language).await?.into())
+}
+
+/// The next sentences. `false`: this is no longer being read out.
+#[tauri::command]
+pub async fn voice_speak_add(
+    state: State<'_, AppState>,
+    id: SpeakId,
+    text: String,
+) -> ApiResult<bool> {
+    Ok(state.signed_in().await?.voice.speak_more(id, &text))
+}
+
+/// There is no more text; what is there is still said.
+#[tauri::command]
+pub async fn voice_speak_end(state: State<'_, AppState>, id: SpeakId) -> ApiResult<()> {
+    state.signed_in().await?.voice.speak_end(id);
+    Ok(())
+}
+
+/// Silence. Without an id: whatever is being said.
+#[tauri::command]
+pub async fn voice_speak_stop(state: State<'_, AppState>, id: Option<SpeakId>) -> ApiResult<()> {
+    state.signed_in().await?.voice.hush(id);
     Ok(())
 }
 

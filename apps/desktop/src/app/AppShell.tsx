@@ -5,6 +5,7 @@ import { Announcer } from "@/components/Announcer";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Toasts } from "@/components/Toasts";
 import { PrereqPopup } from "@/features/prereq-popup/PrereqPopup";
+import { SpeakingBar } from "@/features/voice/SpeakingBar";
 import { UpdateBanner } from "@/features/updates/UpdateBanner";
 import { prereqApi } from "@/lib/api-prereqs";
 import { Button } from "@/components/ui";
@@ -107,6 +108,7 @@ export function AppShell() {
           <div className="app-content">
             <Outlet />
           </div>
+          <SpeakingBar />
         </main>
       </div>
       <StatusBar showAll={preferences.show_all_features} />

@@ -1,6 +1,6 @@
 [package]
 name = "aai-voice"
-description = "AmericanAI voice: speech to text on this computer, the microphone, and the downloads it needs."
+description = "AmericanAI voice: speech to text and text to speech on this computer, and the downloads they need."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -24,9 +24,16 @@ tar = { version = "0.4", default-features = false }
 # agreed and loaded by the worker process only. "api-24": the oldest interface that has all we use.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24"] }
 
-# The microphone (WASAPI). Shares windows 0.62 with the rest of the tree.
+# Reading out: which language a text is in, its numbers, and its letters in the form the voices know.
+whatlang = { version = "0.18", default-features = false }
+regex = "1"
+unicode-normalization = "0.1"
+
+# The microphone and loudspeaker (WASAPI). Shares windows 0.62 with the rest of the tree.
 [target.'cfg(windows)'.dependencies]
 cpal = "0.18"
+# The voices that come with Windows.
+windows = { version = "0.62", features = ["Foundation_Collections", "Media_SpeechSynthesis", "Storage_Streams"] }
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry"] }
 
 [dev-dependencies]

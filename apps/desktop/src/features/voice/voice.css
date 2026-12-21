@@ -127,3 +127,59 @@
   flex-wrap: wrap;
   gap: var(--s3);
 }
+
+/* Reading aloud: the bar under the page, and the two kinds of voices. */
+.speaking-bar {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex: none;
+  gap: var(--s3);
+  max-width: calc(100% - 2 * var(--s4));
+  margin: var(--s2) var(--s4) var(--s3);
+  padding: var(--s1h) var(--s1h) var(--s1h) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-1);
+  font-size: var(--t-13);
+}
+.speaking-bar p {
+  margin: 0;
+}
+.speaking-bar > svg {
+  flex: none;
+}
+.speaking-bar:not(.is-problem) p {
+  white-space: nowrap;
+}
+.speaking-bar.is-problem {
+  border-radius: var(--r-bubble);
+  background: var(--warn-soft);
+}
+.select.voice-speed {
+  flex: none;
+  width: 84px;
+}
+.voice-choice {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-bubble);
+}
+.voice-choice h3 {
+  margin: 0;
+  font-size: var(--t-14);
+}
+.voice-choice .voice-progress,
+.voice-choice .voice-sources {
+  width: 100%;
+}
+.voice-fields {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}

@@ -1,10 +1,11 @@
-//! Talking to the app, through `aai_voice`.
+//! Talking to the app, and hearing its answers, through `aai_voice`.
 //!
 //! Only the signed-in person at this computer opens the microphone or
 //! downloads something, and never under the emergency stop. What they said
 //! comes back as text; sending it goes through the same command as typed
 //! text, so it has the same rights and approves nothing. The words are
-//! neither logged nor audited here.
+//! neither logged nor audited here. Reading out makes sound from text the
+//! owner can already see and does nothing else.
 
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
@@ -14,21 +15,51 @@ use aai_security::{Action, Actor, Resource};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+pub use aai_voice::mouth::{Choice, WindowsVoice};
 pub use aai_voice::packs::PackId;
 pub use aai_voice::service::{EndReason, PackStatus};
 pub use aai_voice::worker::run_if_asked;
 pub use aai_voice::{
-    Heard, ListenId, Listened, VoiceEvent, VoiceProblem, VoiceService, VoiceStatus,
+    Heard, ListenId, Listened, SpeakId, SpeakState, SpeakWith, VoiceEvent, VoiceProblem,
+    VoiceService, VoiceStatus,
 };
 
 const KEY: &str = "voice";
 
-/// How the owner wants to talk to the app.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Half to double the voice's own speed, in percent.
+const SPEEDS: std::ops::RangeInclusive<u16> = 50..=200;
+
+/// How the owner wants to talk to the app, and to hear it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct VoiceSettings {
     /// Put the words in the message box instead of sending them at once.
     pub check_before_sending: bool,
+    /// Read new answers aloud without being asked each time.
+    pub speak_answers: bool,
+    /// "natural:F1" or "windows:<id>"; `None`: not chosen yet.
+    pub voice: Option<String>,
+    /// In percent; 100 is the voice's own speed.
+    pub speed: u16,
+}
+
+impl Default for VoiceSettings {
+    fn default() -> Self {
+        Self {
+            check_before_sending: false,
+            speak_answers: false,
+            voice: None,
+            speed: 100,
+        }
+    }
+}
+
+/// The voices the owner can choose from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Voices {
+    /// Need the download. Each speaks every language of the app.
+    pub natural: Vec<&'static str>,
+    pub windows: Vec<WindowsVoice>,
 }
 
 /// A page about a download, by name: the webview never sends an address.
@@ -44,7 +75,7 @@ fn person(actor: &Actor) -> CoreResult<()> {
         return Ok(());
     }
     Err(CoreError::PermissionDenied(
-        "only the person at this computer can use the microphone".into(),
+        "only the person at this computer can use voice".into(),
     ))
 }
 
@@ -54,7 +85,16 @@ impl AppCore {
     }
 
     pub async fn set_voice_settings(&self, settings: VoiceSettings) -> CoreResult<VoiceSettings> {
+        if let Some(voice) = &settings.voice
+            && Choice::parse(voice).is_none()
+        {
+            return Err(CoreError::Invalid("there is no such voice".into()));
+        }
+        if !SPEEDS.contains(&settings.speed) {
+            return Err(CoreError::Invalid("the speed must be 50 to 200".into()));
+        }
         self.db.settings().set(KEY, &settings).await?;
+        self.voice.set_speed(f32::from(settings.speed) / 100.0);
         self.bus.publish(Event::new(
             EventKind::SettingsChanged,
             "Voice settings updated",
@@ -137,6 +177,41 @@ impl AppCore {
         Ok(id)
     }
 
+    pub async fn voices(&self) -> Voices {
+        Voices {
+            natural: aai_voice::worker::VOICES.to_vec(),
+            windows: self.voice.windows_voices().await,
+        }
+    }
+
+    /// Begin to read something out with the chosen voice; the text follows with
+    /// `voice.speak_more`. `likely`: the language the owner uses the app in.
+    pub async fn voice_speak(
+        &self,
+        actor: &Actor,
+        likely: &str,
+    ) -> CoreResult<Result<SpeakId, VoiceProblem>> {
+        person(actor)?;
+        let settings = self.voice_settings().await?;
+        if self.is_stopped() {
+            return Ok(Err(VoiceProblem::Stopped));
+        }
+        let Some(voice) = settings.voice.as_deref().and_then(Choice::parse) else {
+            return Ok(Err(VoiceProblem::NotInstalled));
+        };
+        let id = self.voice.speak(SpeakWith {
+            voice,
+            speed: f32::from(settings.speed.clamp(*SPEEDS.start(), *SPEEDS.end())) / 100.0,
+            likely: likely.chars().take(16).collect(),
+        });
+        // The stop may have come in between.
+        if self.is_stopped() {
+            self.voice.stop_all();
+            return Ok(Err(VoiceProblem::Stopped));
+        }
+        Ok(id)
+    }
+
     /// Show where a download comes from, or its licence, in the browser.
     pub fn voice_open_page(&self, id: PackId, source: usize, page: VoicePage) -> CoreResult<()> {
         let source = id
@@ -154,6 +229,7 @@ impl AppCore {
 fn name(id: PackId) -> &'static str {
     match id {
         PackId::Hearing => "hearing",
+        PackId::Speaking => "speaking",
     }
 }
 

@@ -1,14 +1,15 @@
 /**
- * Talking to the app (aai-voice; src-tauri commands/voice.rs). The app opens
+ * Talking to the app and hearing it (aai-voice; src-tauri commands/voice.rs). The app opens
  * the microphone itself, between `start` and its end; the words come back as
- * text and are sent with the ordinary chat commands. Same mirroring rules as
- * `api.ts`.
+ * text and are sent with the ordinary chat commands. Reading out
+ * gets text the screen already shows. Same mirroring rules as `api.ts`.
  */
 import { call } from "./api";
 
-export type VoicePackId = "hearing";
+export type VoicePackId = "hearing" | "speaking";
 /** Counts up from 1 in this run of the app. */
 export type ListenId = number;
+export type SpeakId = number;
 
 /** aai-voice `VoiceProblem`. */
 export type VoiceProblem =
@@ -20,7 +21,9 @@ export type VoiceProblem =
   | "already_listening"
   | "not_listening"
   | "stopped"
-  | "engine_failed";
+  | "engine_failed"
+  | "no_loudspeaker"
+  | "no_voice_for_language";
 
 /** An expected refusal is an answer. Serde `tag = "outcome"`. */
 export type VoiceAnswer<T> = { outcome: "done"; value: T } | { outcome: "refused"; problem: VoiceProblem };
@@ -51,16 +54,33 @@ export type VoicePack = {
 export interface VoiceStatus {
   packs: VoicePack[];
   listening: ListenId | null;
+  speaking: SpeakId | null;
 }
 
 export interface VoiceSettings {
   check_before_sending: boolean;
+  /** Read new answers aloud. */
+  speak_answers: boolean;
+  /** "natural:F1" or "windows:<id>"; null: not chosen yet. */
+  voice: string | null;
+  /** Percent of the voice's own speed, 50 to 200. */
+  speed: number;
+}
+
+export interface Voices {
+  /** F1 to F5 are women's voices, M1 to M5 men's. */
+  natural: string[];
+  windows: { id: string; name: string; language: string; female: boolean }[];
 }
 
 export type EndReason = "too_long" | "microphone_lost" | "stopped";
 
 /** src-tauri events.rs VOICE. Serde `tag = "kind"`. */
-export type VoiceEvent = { kind: "level"; id: ListenId; level: number } | { kind: "ended"; id: ListenId; reason: EndReason } | { kind: "pack"; status: VoicePack };
+export type VoiceEvent =
+  | { kind: "level"; id: ListenId; level: number }
+  | { kind: "ended"; id: ListenId; reason: EndReason }
+  | { kind: "pack"; status: VoicePack }
+  | ({ kind: "speaking"; id: SpeakId } & ({ state: "preparing" | "speaking" } | { state: "ended"; problem: VoiceProblem | null }));
 export const VOICE_EVENT = "aai://voice";
 
 export const voiceApi = {
@@ -75,5 +95,13 @@ export const voiceApi = {
   finish: (id: ListenId) => call<VoiceAnswer<Listened>>("voice_listen_finish", { id }),
   /** Without an id: whatever is open. */
   cancel: (id: ListenId | null) => call<void>("voice_listen_cancel", { id }),
+  voices: () => call<Voices>("voice_voices"),
+  /** `language`: the one the app is shown in. */
+  speakStart: (language: string) => call<VoiceAnswer<SpeakId>>("voice_speak_start", { language }),
+  /** False: this is no longer being read out. */
+  speakAdd: (id: SpeakId, text: string) => call<boolean>("voice_speak_add", { id, text }),
+  speakEnd: (id: SpeakId) => call<void>("voice_speak_end", { id }),
+  /** Without an id: whatever is being said. */
+  speakStop: (id: SpeakId | null) => call<void>("voice_speak_stop", { id }),
   openMicrophoneSettings: () => call<void>("voice_open_microphone_settings"),
 };

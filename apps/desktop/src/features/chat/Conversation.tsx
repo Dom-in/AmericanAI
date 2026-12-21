@@ -12,6 +12,7 @@ import { useT } from "@/lib/i18n";
 import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
 import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
+import { useSpeakNew } from "@/features/voice/useSpeech";
 import { DraftBubble, EndedSilently, HeldNotice, ReplyLine } from "./Answers";
 import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
 import { FirstJobs } from "@/features/first-run/FirstJobs";
@@ -23,7 +24,7 @@ import type { ChatQuote } from "@/lib/api-chat-tools";
 import { ChatComposer } from "./ChatComposer";
 import { useChatPages, useSendMessage } from "./data";
 import { MessageBubble, OutgoingBubble } from "./MessageBubble";
-import { plainPreview, type Person } from "./people";
+import { plainPreview, shownBody, type Person } from "./people";
 import { PersonAvatar } from "./PersonAvatar";
 import { QueuedLine } from "./Queued";
 import { deliveriesOf, endedSilently, heldOf, queuedOf, repliesOf, underWay, withoutPlainAnswers } from "./replies";
@@ -42,6 +43,10 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const [draft, setDraft] = useDraft(p.employee_id);
   const { outgoing, send, drop } = useSendMessage(p.employee_id);
   const messages = useMemo(() => messagesOf(pages.data?.pages), [pages.data]);
+  useSpeakNew(
+    p.employee_id,
+    useMemo(() => messages.filter((m) => m.author.type === "employee").map((m) => ({ id: m.id, at: m.created_at, text: shownBody(m.body, false) })), [messages]),
+  );
 
   // Where the "new" line goes is decided when the conversation opens and stays put after that.
   const opened = useRef<string | null | undefined>(undefined);

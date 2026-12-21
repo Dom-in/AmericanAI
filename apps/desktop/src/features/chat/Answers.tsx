@@ -10,6 +10,7 @@ import { formatInt, formatLatency, formatUsd } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useEmergencyStop } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { useSpeakLive } from "@/features/voice/useSpeech";
 import { useLiveText } from "./data";
 import { RichReply } from "./rich/RichReply";
 import { causeKey, tokensOf, type Held } from "./replies";
@@ -19,6 +20,7 @@ import { BackendReason } from "@/components/BackendReason";
 /** Text an employee is writing right now. It is replaced by the finished message. */
 export function DraftBubble({ employeeId, reply, fresh }: { employeeId: string; reply: ChatReply; fresh: boolean }) {
   const text = useLiveText(employeeId, reply, fresh);
+  useSpeakLive(employeeId, text);
   if (text.trim() === "") return null;
   return (
     // Not announced while it grows: the finished message is read out once.

@@ -5,6 +5,8 @@ import { hasBackend } from "@/lib/api";
 import { VOICE_EVENT, voiceApi, type VoiceEvent, type VoicePack, type VoicePackId, type VoiceStatus } from "@/lib/api-voice";
 
 const STATUS_KEY = ["voice-status"] as const;
+/** Windows may have got a new voice: read again whenever Settings opens. */
+export const VOICES_KEY = ["voice-voices"] as const;
 export const VOICE_SETTINGS_KEY = ["voice-settings"] as const;
 
 const listeners = new Set<(event: VoiceEvent) => void>();
@@ -18,8 +20,9 @@ export function onVoiceEvent(listener: (event: VoiceEvent) => void): () => void 
     void listen<VoiceEvent>(VOICE_EVENT, ({ payload }) => listeners.forEach((l) => l(payload))).catch(() => {
       connected = false;
     });
-    // This window was just loaded: whatever an earlier load left listening ends.
+    // This window was just loaded: whatever an earlier load left listening or speaking ends.
     voiceApi.cancel(null).catch(() => undefined);
+    voiceApi.speakStop(null).catch(() => undefined);
   }
   return () => void listeners.delete(listener);
 }

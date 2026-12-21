@@ -12,6 +12,7 @@ import { t, useT } from "@/lib/i18n";
 import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
 import { RawDetail } from "@/components/BackendReason";
+import { SpeakButton } from "@/features/voice/SpeakButton";
 import { shownBody } from "@/features/chat/people";
 
 const NO_FILES: readonly Attachment[] = [];
@@ -108,6 +109,7 @@ export const MessageView = memo(function MessageView({ message, files = NO_FILES
           </time>
           <span className="msg-tools">
             {text && <IconButton icon={Copy} label={t("workspace.copyReply")} size={13} onClick={() => void copyText(text, t("workspace.replyCopied"))} />}
+            {text && <SpeakButton id={message.id} text={text} />}
             {onRegenerate && !message.error && <IconButton icon={RotateCcw} label={t("workspace.regenerate")} size={13} onClick={onRegenerate} />}
           </span>
         </header>
