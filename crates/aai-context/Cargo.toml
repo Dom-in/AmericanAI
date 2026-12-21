@@ -11,3 +11,5 @@ aai-gateway.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+# Compatibility decomposition, so fence tags spelled in fullwidth, mathematical or accented letters are read as plain ones (already in the tree via stringprep).
+unicode-normalization = "0.1"

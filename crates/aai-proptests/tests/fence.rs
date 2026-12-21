@@ -96,6 +96,9 @@ proptest! {
             for o in ["\\u003c", "\\x3c", "&#x3c;", "&#60;", "&lt;", "<", "\u{FF1C}", "\u{FE64}", "\u{2039}"] {
                 s = s.replace(o, "");
             }
+            for o in TOOLS_OTHER_BRACKETS {
+                s = s.replace(o, "");
+            }
             s
         };
         prop_assert_eq!(strip(&out), strip(&text));
