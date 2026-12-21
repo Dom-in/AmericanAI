@@ -336,7 +336,8 @@ impl RegistryTools {
             .with_permissions(grant.permissions)
             .with_policy(grant.policy)
             .with_attendance(grant.context.attendance)
-            .with_delegated_by(grant.context.delegated_by);
+            .with_delegated_by(grant.context.delegated_by)
+            .with_origin_known(grant.context.origin_known);
         if let Some(t) = task {
             ctx = ctx.with_task(t);
         }
@@ -349,9 +350,9 @@ impl RegistryTools {
         ctx
     }
 
-    /// The rules the calls of `employee` would be decided under in a new,
-    /// ordinary task somebody follows in the app, for
-    /// [`ToolRegistry::preview`]. Built by the same code as a run's; the
+    /// The rules the calls of `employee` would be decided under in a new task,
+    /// for [`ToolRegistry::preview`]. `context` says whose work it would be:
+    /// the default is an ordinary task somebody follows in the app. Built by the same code as a run's; the
     /// emergency stop is left out, so the answer is what applies once it is
     /// released.
     pub async fn look_context(
@@ -359,6 +360,7 @@ impl RegistryTools {
         employee: EmployeeId,
         company: CompanyId,
         workspace: Workspace,
+        context: RunGrantContext,
     ) -> CoreResult<ToolContext> {
         let (permissions, policy) = self.rules(employee).await?;
         let grant = Grant {
@@ -366,7 +368,7 @@ impl RegistryTools {
             permissions,
             workspace,
             policy,
-            context: RunGrantContext::default(),
+            context,
         };
         Ok(self.context(grant, RunId::new(), Some(TaskId::new()), Some(company)))
     }
@@ -457,6 +459,7 @@ impl RunPreparer for RegistryTools {
                         approver_reachable: false,
                     },
                     delegated_by: Vec::new(),
+                    origin_known: false,
                 }
             }),
         };

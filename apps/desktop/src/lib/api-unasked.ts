@@ -50,6 +50,8 @@ export interface UnaskedView {
   /** The AI they ask first, if it is connected, and whether it can use tools. */
   first_ai: { name: string; tools: "yes" | "no" | "unknown" } | null;
   groups: GroupAnswer[];
+  /** Opens and searches ordinary files alone also in work an automation started; nearly everything else is refused there. */
+  reads_in_automations: boolean;
   for_everyone: LineAnswer[];
 }
 

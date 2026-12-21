@@ -17,6 +17,9 @@ pub(super) const EXAMPLE_FOLDER: &str = "old-folder";
 /// The file in it.
 pub(super) const EXAMPLE_FILE: &str = "old-folder/notes.txt";
 
+/// The line for opening, listing and searching ordinary files.
+pub(super) const READ_FILES: &str = "read_files";
+
 /// The lines the owner's choice "open a pull request by itself" can cover.
 pub(super) const OPENS_BY_ITSELF: [&str; 2] = ["git_push", "git_pull_request"];
 

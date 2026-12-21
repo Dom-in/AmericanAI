@@ -266,56 +266,70 @@ async fn looking_asks_nobody_and_changes_nothing() {
     );
 }
 
+/// The sentence about automations beside the list, against the decisions for
+/// every line: ordinary files are read alone only where the page says so,
+/// what can wipe work waits, and everything else is refused, also what is done
+/// alone in ordinary tasks.
 #[tokio::test]
-async fn in_an_automation_what_would_ask_is_refused_and_what_can_wipe_work_waits() {
-    let w = world(ApprovalPolicy::AskForHighRisk).await;
-    let ada = w.hire("Ada", &FULL).await;
+async fn in_an_automation_only_reading_goes_on_and_what_can_wipe_work_waits() {
+    use ApprovalPolicy::{AllowWithinLimits, AlwaysAsk, AskForHighRisk};
     let origin = format!(
         "Created by automation \"Nightly\" ({}{}?run=r&depth=1).",
         aai_workforce::AUTOMATION_ORIGIN_PREFIX,
         uuid::Uuid::now_v7()
     );
-    let view = w.core.unasked_view(ada).await.unwrap();
-    let mut checked = 0;
-    let mut wrong = Vec::new();
-    for line in lines::lines(&w.core.tools.descriptors()) {
-        // A plan is only handed in for a task that asked for one.
-        // Pushing needs a repository (see `World::compare`).
-        if line.for_everyone
-            || line.key == "hand_in_plan"
-            || lines::OPENS_BY_ITSELF.contains(&&*line.key)
-        {
-            continue;
-        }
-        let Some(l) = view
-            .groups
-            .iter()
-            .flat_map(|g| &g.lines)
-            .find(|l| l.key == line.key)
-        else {
-            continue;
-        };
-        if l.answer != Answer::Asks {
-            continue;
-        }
-        for (tool, args) in &line.calls {
-            checked += 1;
-            let real = w.decided(ada, &origin, tool, args).await;
-            let as_the_note_says = if l.reason == Reason::Destructive {
-                real == AuditDecision::ApprovalRequired
-            } else {
-                matches!(
-                    real,
-                    AuditDecision::DeniedPolicy | AuditDecision::DeniedPermission
-                )
+    for (policy, own, tools, reads) in [
+        (AskForHighRisk, None, &FULL[..], true),
+        (AllowWithinLimits, None, &FULL[..], true),
+        (AlwaysAsk, None, &FULL[..], false),
+        (AllowWithinLimits, Some(AlwaysAsk), &FULL[..], false),
+        (AskForHighRisk, None, &["web.fetch"][..], false),
+    ] {
+        let setup = format!("{policy:?}, own {own:?}, {} tools", tools.len());
+        let w = world(policy).await;
+        let ada = w.hire("Ada", tools).await;
+        let mut profile = w.core.org.get_employee(ada).await.unwrap().profile;
+        profile.approval_policy = own;
+        w.core.org.update_profile(ada, profile).await.unwrap();
+        let view = w.core.unasked_view(ada).await.unwrap();
+        assert_eq!(view.reads_in_automations, reads, "{setup}");
+        let mut checked = [0, 0, 0];
+        let mut wrong = Vec::new();
+        for line in lines::lines(&w.core.tools.descriptors()) {
+            // A plan is only handed in for a task that asked for one.
+            // Pushing needs a repository (see `World::compare`).
+            if line.key == "hand_in_plan" || lines::OPENS_BY_ITSELF.contains(&&*line.key) {
+                continue;
+            }
+            let shown = view.groups.iter().flat_map(|g| &g.lines);
+            let shown = shown.chain(&view.for_everyone).find(|l| l.key == line.key);
+            let Some(l) = shown else {
+                continue;
             };
-            if !as_the_note_says {
-                wrong.push(format!("{} {:?}: {tool}: {real:?}", line.key, l.reason));
+            for (tool, args) in &line.calls {
+                let real = w.decided(ada, &origin, tool, args).await;
+                let (nth, as_said) = if l.reason == Reason::Destructive {
+                    (0, real == AuditDecision::ApprovalRequired)
+                } else if view.reads_in_automations && line.key == lines::READ_FILES {
+                    (1, real == AuditDecision::Allowed)
+                } else {
+                    let refused = matches!(
+                        real,
+                        AuditDecision::DeniedPolicy | AuditDecision::DeniedPermission
+                    );
+                    (2, refused)
+                };
+                checked[nth] += 1;
+                if !as_said {
+                    wrong.push(format!("{} {:?}: {tool}: {real:?}", line.key, l.reason));
+                }
             }
         }
+        assert!(wrong.is_empty(), "{setup}: {wrong:#?}");
+        assert_eq!(checked[1], if reads { 3 } else { 0 }, "{setup}");
+        assert!(checked[2] >= 40, "{setup}: {checked:?}");
+        assert!(checked[0] >= 1 || tools.len() == 1, "{setup}: {checked:?}");
     }
-    assert!(wrong.is_empty(), "{wrong:#?}");
-    assert!(checked >= 5, "only {checked} were compared");
 }
 
 #[tokio::test]
@@ -515,6 +529,7 @@ fn texts() -> ExportTexts {
         keys.extend(names.iter().map(|n| format!("{prefix}.{n}")));
     };
     add("answer", &["alone", "asks", "never", "depends"]);
+    add("automation", &["reads", "nothing"]);
     add(
         "policy",
         &["always_ask", "ask_for_high_risk", "allow_within_limits"],
@@ -571,6 +586,7 @@ async fn the_file_holds_every_answer_and_no_secret() {
         let key = format!("line.{}", l.key).replace('_', "\\_");
         assert!(file.contents.contains(&key), "{key} is missing");
     }
+    assert!(view.reads_in_automations && file.contents.contains("automation.reads"));
     // A word that is missing is an error, not a hole in the list.
     let mut short = texts();
     short.0.remove("answer.alone");

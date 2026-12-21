@@ -50,6 +50,7 @@ export function exportTexts(): Record<string, string> {
     for (const name of names) texts[`${prefix}.${name}`] = t(`${from}.${name}`);
   };
   add("answer", ANSWERS);
+  add("automation", ["reads", "nothing"]);
   add("group", GROUPS);
   add("reason", REASONS);
   add("line", LINE_KEYS);

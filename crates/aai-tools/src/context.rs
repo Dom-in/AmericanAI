@@ -39,6 +39,9 @@ pub struct ToolContext {
     pub grants: Option<Arc<dyn GrantCheck>>,
     /// Whether a person can answer an approval request for this run.
     pub attendance: Attendance,
+    /// `attendance` and `delegated_by` were read from the work's records.
+    /// False when they could not be read, or nobody said.
+    pub origin_known: bool,
     /// Who delegated this work, nearest first. Empty when not delegated.
     pub delegated_by: Vec<EmployeeId>,
     /// The network allowlist of the run's third-party package content.
@@ -69,6 +72,7 @@ impl std::fmt::Debug for ToolContext {
             .field("timeout", &self.timeout)
             .field("grants", &self.grants.is_some())
             .field("attendance", &self.attendance)
+            .field("origin_known", &self.origin_known)
             .field("delegated_by", &self.delegated_by)
             .field("network_scope", &self.network_scope)
             .field("refuse_instead_of_holding", &self.refuse_instead_of_holding)
@@ -92,6 +96,7 @@ impl ToolContext {
             timeout: None,
             grants: None,
             attendance: Attendance::Attended,
+            origin_known: false,
             delegated_by: Vec::new(),
             network_scope: None,
             secrets_allowed: false,
@@ -175,6 +180,12 @@ impl ToolContext {
     /// check: refuse what a person would have to approve first.
     pub fn refusing_instead_of_holding(mut self) -> Self {
         self.refuse_instead_of_holding = true;
+        self
+    }
+
+    /// Attendance and delegation come from the work's records.
+    pub fn with_origin_known(mut self, known: bool) -> Self {
+        self.origin_known = known;
         self
     }
 

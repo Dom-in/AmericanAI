@@ -51,11 +51,28 @@ Code, links and tables are left out. You choose the voice in **Settings > Voice*
 The natural voices have a licence of their own. It forbids misuse, such as
 pretending to be a real person. You accept it by downloading them.
 
+## Hold a conversation
+
+Press the headphones at the top of a conversation. A bar opens over the message box
+and answers are read aloud while it is open. You can hold the microphone as usual, or
+switch on **Hands-free**:
+
+- The microphone stays on, and the red dot says so. After a short pause your words
+  are sent. With **Check the text before sending** they go into the message box.
+- While an answer is read aloud the app does not listen, because it would hear
+  itself. Press **Interrupt** and speak.
+- With **I'm wearing headphones** switched on, speaking interrupts the voice. Use it
+  only with headphones.
+- Everybody in the room is heard, and a television too.
+- The microphone turns off when you close the bar, minimise or close the window,
+  lock the app or Windows, use the emergency stop, or say nothing for three minutes.
+  It stays on while another window covers this one.
+
 ## What stays on your computer
 
 - Speech is turned into text, and text into speech, on this computer. The sound is
   not sent to anyone, and using it is not billed.
-- What you say with the microphone button is not kept as sound. Only a voice
+- What you say with the microphone button or hands-free is not kept as sound. Only a voice
   message keeps its recording.
 - Only the text goes to the AI you write to, as when you type.
 - Speaking approves nothing. You still press the button yourself.

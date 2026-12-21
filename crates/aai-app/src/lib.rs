@@ -1199,6 +1199,9 @@ pub(crate) fn stop_refusal(message: &str) -> CoreError {
 }
 
 #[cfg(test)]
+mod unattended_reads_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

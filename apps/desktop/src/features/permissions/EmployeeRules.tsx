@@ -139,7 +139,7 @@ function Rules({ employeeId }: { employeeId: string }) {
       <Disclosure inline title={t("unasked.notesTitle")}>
         <ul className="rule-notes">
           <li>{t("unasked.noteSecret")}</li>
-          <li>{t("unasked.noteAutomation")}</li>
+          <li>{t(v.reads_in_automations ? "unasked.automation.reads" : "unasked.automation.nothing")}</li>
           <li>{t("unasked.noteCheck")}</li>
           <li>{t("unasked.notePlan")}</li>
           <li>{t("unasked.noteJob")}</li>

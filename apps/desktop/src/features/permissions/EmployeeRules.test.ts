@@ -37,6 +37,7 @@ const view = (over: Partial<UnaskedView> = {}): UnaskedView => ({
     },
     { group: "git", answer: "never", lines: [{ key: "git_push", tool_name: null, app: null, answer: "never", reason: "company_off" }], abilities: [{ ability: "use_git", on: false, company_allows: false }] },
   ],
+  reads_in_automations: true,
   for_everyone: [{ key: "secret_files", tool_name: null, app: null, answer: "never", reason: "nobody" }],
   ...over,
 });
@@ -70,6 +71,14 @@ describe("the rules of one employee", () => {
     const html = page(view({ stopped: true, standing: "suspended" }));
     expect(html).toContain("Everything is stopped now");
     expect(html).toContain("On leave");
+  });
+
+  it("says for each employee what is left in work an automation started", () => {
+    const reads = "opens and searches ordinary files there alone";
+    expect(page(view())).toContain(reads);
+    const html = page(view({ reads_in_automations: false }));
+    expect(html).not.toContain(reads);
+    expect(html).toContain("Whatever this employee does there is refused");
   });
 
   it("offers one employee only rules stricter than the company's", () => {

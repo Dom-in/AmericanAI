@@ -5,7 +5,7 @@
 
 use super::GrantPolicy;
 use super::hard_refused::hard_refusal;
-use super::inherit::deny_when_no_approver;
+use super::inherit::{deny_when_no_approver, may_read_unattended};
 use super::scope::{fingerprint, normalize_folder};
 use super::store;
 use super::types::{ArgScope, CallScope, Grant, GrantRequest, Outcome, RefusalKind};
@@ -36,8 +36,13 @@ enum Decided {
     },
 }
 
-/// Hold for a person, or refuse when nobody can answer.
+/// Hold for a person, or refuse when nobody can answer. The few reads allowed
+/// without anybody to ask are left to the approval policy, which allows them,
+/// so nothing is refused or recorded as refused.
 fn ask_a_person(req: &GrantRequest, reason: String) -> Decided {
+    if may_read_unattended(req) {
+        return Decided::NeedsHuman { reason };
+    }
     let held = Outcome::NeedsHuman { reason };
     match deny_when_no_approver(held, req.attendance, &req.call.summary) {
         Outcome::Refused { kind, reason } => Decided::Refused {

@@ -9,9 +9,12 @@
 //!   person may; what is taken is gone at once, also for work under way.
 //! * [`export`] writes the list as a file.
 //!
-//! The answers are for an ordinary task somebody follows in the app. What is
-//! stricter in some tasks (automations, plan first, "ask me first" of a job,
-//! the network limit of a downloaded skill) is said beside the list.
+//! The answers are for an ordinary task somebody follows in the app. In work
+//! an automation started nearly everything is refused; the one thing that may
+//! differ between employees, [`UnaskedView::reads_in_automations`], is asked of
+//! the gatekeeper too. What else is stricter in some tasks (plan first, "ask
+//! me first" of a job, the network limit of a downloaded skill) is said beside
+//! the list.
 
 mod abilities;
 pub mod export;
@@ -23,6 +26,7 @@ pub use abilities::{Ability, AbilityState};
 pub use lines::{Group, Line};
 
 use crate::AppCore;
+use crate::grant_choices::automation_work;
 use crate::plan_first::PlanScope;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
@@ -30,7 +34,7 @@ use aai_org::EmploymentStatus;
 use aai_security::{Action, Actor};
 use aai_staffing::{ChainStep, ConnectionStatus, Support, TryTarget};
 use aai_tools::{AskReason, Preview, PreviewAnswer, ToolContext, Workspace};
-use aai_workforce::PlanFirstMode;
+use aai_workforce::{PlanFirstMode, RunGrantContext};
 use serde::Serialize;
 use serde_json::json;
 
@@ -147,6 +151,10 @@ pub struct UnaskedView {
     /// The AI they ask first, if it is connected.
     pub first_ai: Option<FirstAi>,
     pub groups: Vec<GroupAnswer>,
+    /// Opens, lists and searches ordinary files alone also in work an
+    /// automation started. Everything else without a permission of its own is
+    /// refused there, and what can wipe work waits.
+    pub reads_in_automations: bool,
     /// Refused for every employee.
     pub for_everyone: Vec<LineAnswer>,
 }
@@ -277,12 +285,23 @@ impl AppCore {
         } else {
             Reason::OwnRule
         };
+        let example = self.example_workspace()?;
         let mut ctx = self
             .run_rules
-            .look_context(employee, company.id, self.example_workspace()?)
+            .look_context(
+                employee,
+                company.id,
+                example.clone(),
+                RunGrantContext::default(),
+            )
+            .await?;
+        let mut automation = self
+            .run_rules
+            .look_context(employee, company.id, example, automation_work(Vec::new()))
             .await?;
         if !uses_tools {
             ctx.permissions = Default::default();
+            automation.permissions = Default::default();
         }
         let apps = self.mcp_slugs().await?;
         let descriptors = self.tools.descriptors();
@@ -290,7 +309,14 @@ impl AppCore {
 
         let mut groups: Vec<GroupAnswer> = Vec::new();
         let mut for_everyone = Vec::new();
+        let mut reads_in_automations = false;
         for line in lines::lines(&descriptors) {
+            if line.key == lines::READ_FILES {
+                let (answer, _) = self
+                    .line_answer(&automation, &line, &effective, allowed, asks_by)
+                    .await?;
+                reads_in_automations = answer == Answer::Alone;
+            }
             let (answer, reason) = self
                 .line_answer(&ctx, &line, &effective, allowed, asks_by)
                 .await?;
@@ -380,6 +406,7 @@ impl AppCore {
             uses_tools,
             first_ai: self.first_ai(employee).await?,
             groups,
+            reads_in_automations,
             for_everyone,
         })
     }

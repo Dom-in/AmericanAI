@@ -140,6 +140,9 @@ const RULES: Rule[] = [
   ...AUTOMATION_CHECK.map(([sentence, key]): Rule => [new RegExp(`^(?:the first check did not work|pre-check failed): ${sentence}`), () => ({ key: `autoCheck.${key}`, detail: true })]),
   // aai-workforce dispatch.rs: why a task waits or stopped
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
+  // aai-runtime engine/approval.rs: the same wait, as the run says it
+  [/^waiting for a person to approve `([^`]+)` \(approval [\w-]+\)$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
+  [/^Work did not continue: (.+)$/s, (m) => ({ key: "start.notContinued", params: { why: backendLine(m[1]) }, detail: true })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
   // aai-app ext_agents/work.rs: the start of an AI app waits for the owner
   [/^Waiting for a person to approve running [\w.-]+: /, () => ({ key: "wait.approveApp", detail: true })],
@@ -195,6 +198,8 @@ const RULES: Rule[] = [
   [/^this folder holds commits that are on no branch \(([^)]+)\)/, (m) => ({ key: "folder.looseCommits", params: { commit: m[1] ?? "" }, detail: false })],
   [/^the workspace's folder is no longer on this computer$/, () => ({ key: "folder.gone", detail: false })],
   [/ was replaced by a link to another place, so the app does not touch it$/, () => ({ key: "folder.link", detail: true })],
+  // aai-extagent paths.rs: the task's folder is not where this company keeps them, for example after the data was moved
+  [/^path refused: .+: outside the company's worktree folder /s, () => ({ key: "folder.outside", detail: true })],
   [/^a program still uses this folder, so nothing was deleted\b/, () => ({ key: "folder.inUse", detail: true })],
   [/^some files of the folder could not be deleted\b/, () => ({ key: "folder.leftOver", detail: true })],
   // aai-comms notification/mapping.rs: titles, "<title>" or "<title>: <name>"
@@ -253,7 +258,14 @@ const RULES: Rule[] = [
   [/^([^\n:]{1,80}) resumed work: ([^\n]+)/, (m) => ({ key: "notify.resumedTask", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
   // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
   [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
+  // aai-security grants/evaluate.rs: why an action was held, as the audit log has it
+  [/^no standing or run permission covers this exact action$/, () => ({ key: "perm.none", detail: false })],
+  [/^this work was delegated by employee \S+, who has no permission for this action;/, () => ({ key: "perm.asker", detail: true })],
+  [/^\S+ actions at \w+ risk need a person's approval every time;/, () => ({ key: "perm.always", detail: true })],
+  // aai-org service/employees.rs
+  [/^Updated details of ([^\n]+) \([^\n]+\)$/, (m) => ({ key: "audit.details", params: { name: m[1] ?? "" }, detail: true })],
   // aai-app jobs/kept_rules.rs: the approval rule of a job counts again after an update
+  [/^the approval rule of the job this employee was hired for counts again$/, () => ({ key: "jobRules.again", detail: false })],
   [/^Employees ask you first, as their job says$/, () => ({ key: "jobRules.restoredTitle", detail: false })],
   [/^An earlier version did not keep to it\. Now they do: (.+)$/s, (m) => ({ key: "jobRules.restoredBody", params: { names: m[1] ?? "" }, detail: false })],
   [/^Decide when these employees ask you$/, () => ({ key: "jobRules.unclearTitle", detail: false })],

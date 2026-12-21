@@ -632,7 +632,7 @@ async fn what_the_first_employee_held_without_effect_is_shown_as_such() {
     assert_eq!(reach(&w, alex).await, (false, true));
     let v = w.core.unasked_view(alex).await.unwrap();
     let on = v.groups.iter().flat_map(|g| &g.abilities).any(|a| a.on);
-    assert!(!on && !v.uses_tools);
+    assert!(!on && !v.uses_tools && !v.reads_in_automations);
 
     // Taking another one back does not put it into effect either.
     messages(&w, &w.owner, alex, false).await.unwrap();

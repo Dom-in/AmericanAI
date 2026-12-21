@@ -22,7 +22,8 @@ const MAX_TEXTS: usize = 300;
 
 /// The words of the file, by the screen's keys: `answer.alone`,
 /// `group.internet`, `line.web_search`, `reason.policy`, `policy.always_ask`,
-/// and those named in [`render`].
+/// `automation.reads`,
+/// `automation.nothing` and those named in [`render`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(transparent)]
 pub struct ExportTexts(pub HashMap<String, String>);
@@ -120,6 +121,12 @@ pub fn render(
         if v.plan_first.is_some() {
             let _ = writeln!(s, "{}\n", t("plan_first")?);
         }
+        let automation = if v.reads_in_automations {
+            "automation.reads"
+        } else {
+            "automation.nothing"
+        };
+        let _ = writeln!(s, "{}\n", t(automation)?);
         for g in &v.groups {
             let _ = writeln!(
                 s,

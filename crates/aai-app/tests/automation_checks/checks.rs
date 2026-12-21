@@ -4,7 +4,7 @@ use aai_automation::{RunStatus, WorkflowId};
 use aai_browser::BrowserConfig;
 use aai_core::ApprovalPolicy;
 use aai_core::id::EmployeeId;
-use aai_gateway::MockStep;
+use aai_gateway::{ChatResponse, ContentPart, Message, MockStep, Role, StopReason, Usage};
 use aai_git::{AccountStore, AuthKind, ConnectedRepo, GitAccount, GitAccountId, ProviderKind};
 use aai_git::{RepoStore, RepositoryId};
 use aai_org::CompanyPatch;
@@ -555,4 +555,34 @@ async fn the_emergency_stop_stops_looking_too() {
     w.hour().await;
     assert!(w.tasks().await.is_empty());
     assert!(w.runs(id).await.iter().all(|r| r.check.is_none()));
+}
+
+/// The work a change starts can use the employee's tools like any other.
+#[tokio::test]
+async fn the_work_can_read_what_the_employee_may_read() {
+    let w = world().await;
+    let (_, model) = w.account("Main", 1, None).await;
+    let ada = w.hire(&["fs.read"]).await;
+    w.write("a.txt", "one");
+    w.create(&w.draft(ada, path("a.txt"))).await.unwrap();
+    w.write("a.txt", "two");
+    w.write("details.txt", "the full story");
+    w.hour().await;
+    model.push(MockStep::Respond(ChatResponse {
+        model: "main".into(),
+        message: Message {
+            role: Role::Assistant,
+            content: vec![ContentPart::ToolCall {
+                id: "c1".into(),
+                name: "fs_read".into(),
+                arguments: json!({ "path": "details.txt" }),
+            }],
+        },
+        stop_reason: StopReason::ToolUse,
+        usage: Usage::default(),
+    }));
+    model.push(MockStep::Text("Done.".into()));
+    w.work(w.tasks().await[0].id).await;
+    let asked = serde_json::to_string(&model.requests()).unwrap();
+    assert!(asked.contains("the full story"), "{asked}");
 }
