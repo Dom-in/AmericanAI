@@ -22,6 +22,9 @@ const LOOK_AGAIN: usize = RATE as usize * 3 / 2;
 const LOOK_AT: usize = RATE as usize * 5 / 2;
 /// Left of a turn that was only the voice so far: the owner may have just begun.
 const KEPT: usize = RATE as usize;
+/// While the voice speaks, quieter than this is what gets out of the
+/// headphones, not somebody at the microphone (about -54 dB).
+const QUIETEST: f32 = 0.12;
 const METER_EVERY: usize = RATE as usize / 15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -214,7 +217,13 @@ impl VoiceService {
                 Err(VoiceProblem::Stopped) => return EndReason::Stopped,
                 Err(_) => return EndReason::Failed,
             };
+            let audible = speaker.is_audible();
             for (n, (step, likely)) in steps.chunks(STEP).zip(likely).enumerate() {
+                let likely = if audible && level(step) < QUIETEST {
+                    0.0
+                } else {
+                    likely
+                };
                 match turns.push(step, likely) {
                     None => {}
                     Some(Turn::Began) => {

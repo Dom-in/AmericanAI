@@ -363,7 +363,9 @@ async fn a_conversation_is_held_and_the_voice_is_never_taken_for_the_owner() {
             assert_eq!(state(&mut events).await, SpeakState::Speaking);
             let first = asked.elapsed();
             let nothing = tokio::time::timeout(Duration::from_secs(8), voice.next_turn(turn));
-            assert!(nothing.await.is_err(), "it heard itself");
+            if let Ok(heard) = nothing.await {
+                panic!("it heard itself: {heard:?}");
+            }
             assert_eq!(voice.status().speaking, Some(id), "it interrupted itself");
             if !headphones {
                 voice.hush(Some(id));
