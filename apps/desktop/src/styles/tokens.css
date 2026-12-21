@@ -21,6 +21,10 @@
   --s10: 40px;
   --s12: 48px;
 
+  /* A page shown inside a message is on white paper in both themes, as in a browser. */
+  --preview-paper: #ffffff;
+  --preview-ink: #000000;
+
   /* Type */
   --font-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;

@@ -24,7 +24,7 @@ interface HeadProps {
 }
 
 /** Head of the profile: who this is, what state they are in and the everyday actions. */
-export function EmployeeHero({ view, org, busy, onAct, onEdit }: HeadProps & { onEdit: () => void }) {
+export function EmployeeHero({ view, org, busy, onAct, onEdit, onBringBack }: HeadProps & { onEdit: () => void; onBringBack: () => void }) {
   const e = view.employee;
   const retired = e.status === "retired";
   return (
@@ -41,7 +41,12 @@ export function EmployeeHero({ view, org, busy, onAct, onEdit }: HeadProps & { o
         </div>
       </div>
       <div className="profile-actions">
-        {(e.status === "suspended" || retired) && (
+        {retired && (
+          <Button size="sm" variant="primary" onClick={onBringBack} busy={busy}>
+            {tt("org.reinstate")}
+          </Button>
+        )}
+        {e.status === "suspended" && (
           <Button size="sm" variant="primary" onClick={() => onAct({ what: tt("org.reinstated", { name: e.name }), refused: tt("org.reinstateRefused"), run: () => api.employeeReinstate(e.id) })} busy={busy}>
             {tt("org.reinstate")}
           </Button>

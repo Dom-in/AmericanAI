@@ -5,6 +5,7 @@
 //! work layer's live state. A value that is not known is `None`.
 
 use crate::AppCore;
+use crate::left_assignee::LeftAssignee;
 use crate::work::{ActiveWork, RecoveryReport, WorkError};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
@@ -190,6 +191,9 @@ pub struct TaskView {
     pub approvals: Vec<ApprovalRequest>,
     pub executing: bool,
     pub last_error: Option<WorkError>,
+    /// The open task's employee is retired or suspended: it does not start
+    /// until someone else has it or they are brought back.
+    pub left_assignee: Option<LeftAssignee>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -758,15 +762,15 @@ impl AppCore {
     pub async fn task_view(&self, id: TaskId) -> CoreResult<TaskView> {
         let detail = self.tasks.task_detail(id).await?;
         let company = self.org.get_company(detail.task.company).await?;
-        let assignee = match detail.task.assignee {
-            Some(e) => self
-                .org
-                .get_employee(e)
-                .await
-                .ok()
-                .map(|e| EmployeeSummary::of(&e, None)),
+        let employee = match detail.task.assignee {
+            Some(e) => self.org.get_employee(e).await.ok(),
             None => None,
         };
+        let left_assignee = employee
+            .as_ref()
+            .filter(|_| !detail.task.status.is_terminal())
+            .and_then(LeftAssignee::of);
+        let assignee = employee.map(|e| EmployeeSummary::of(&e, None));
         let running = self.running_map();
         let titles = HashMap::from([(id, detail.task.title.clone())]);
         let runs = self.engine.store().list_for_task(id).await?;
@@ -795,6 +799,7 @@ impl AppCore {
             approvals,
             executing: running.contains_key(&id),
             last_error: self.work_error(id),
+            left_assignee,
             detail,
         })
     }

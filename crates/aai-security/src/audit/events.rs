@@ -14,6 +14,7 @@
 //! | `SettingsChanged` | configuration, possibly security-relevant |
 //! | `CompanyCreated`, `CompanyUpdated`, `CompanyDeleted` | company policy (approval policy, allowed tools) lives on the company |
 //! | `EmployeeHired`, `EmployeeUpdated`, `EmployeeRetired`, `ManagerReassigned` | who exists, what they may do, who can approve for them |
+//! | `OrdersInContent` | someone may be trying to steer an employee through a file, a page or a tool |
 //! | `AgentLoopDetected`, `TaskDelegationCapped` | runaway protection stepped in: a run was warned or parked, a task was handed to the owner |
 //!
 //! Everything else (task traffic, model requests, agent lifecycle) is
@@ -62,6 +63,7 @@ pub fn recorded_risk(kind: EventKind) -> Option<RiskLevel> {
             Some(RiskLevel::Medium)
         }
         EventKind::EmployeeRetired => Some(RiskLevel::High),
+        EventKind::OrdersInContent => Some(RiskLevel::Medium),
         EventKind::AgentLoopDetected | EventKind::TaskDelegationCapped => Some(RiskLevel::Medium),
         _ => None,
     }

@@ -254,6 +254,10 @@ impl AppCore {
             let left = format!("{} no longer works here", e.name);
             return Ok(Some(Why::new(HoldCause::Left, left)));
         }
+        if e.status == aai_org::EmploymentStatus::Suspended {
+            let why = format!("{} is suspended", e.name);
+            return Ok(Some(Why::new(HoldCause::Suspended, why)));
+        }
         if let Err(why) = self.ensure_company_running(e.company_id).await {
             return Ok(Some(Why::new(HoldCause::CompanyStopped, reason_of(&why))));
         }

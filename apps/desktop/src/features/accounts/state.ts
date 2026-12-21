@@ -1,6 +1,6 @@
 /** Plain-language state of a connected account. No JSX; unit tested in `accounts.test.ts`. */
 import type { Tone } from "@/components/ui";
-import type { FailureKind, ProviderAccount, ProviderDescriptor } from "@/lib/api";
+import { PAIRED_DEVICE, type FailureKind, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
 
 export type AccountState = "ready" | "trouble" | "down" | "unchecked" | "off" | "needsKey";
 
@@ -35,7 +35,8 @@ export function nextStep(state: AccountState, lastError: FailureKind | null): "t
 }
 
 /** Where the AI runs, which also decides who bills for it. */
-export function placeOf(provider: Pick<ProviderDescriptor, "kind" | "local">): "practice" | "thisPc" | "online" {
+export function placeOf(provider: Pick<ProviderDescriptor, "kind" | "local">): "practice" | "thisPc" | "otherPc" | "online" {
   if (provider.kind === "mock") return "practice";
+  if (provider.kind === PAIRED_DEVICE) return "otherPc";
   return provider.local ? "thisPc" : "online";
 }

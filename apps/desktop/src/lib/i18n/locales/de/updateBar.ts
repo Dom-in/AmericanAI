@@ -33,5 +33,11 @@ export default {
   pauseFailed: "Neue Arbeit konnte nicht pausiert werden",
   paused: "Neue Arbeit ist in allen Firmen pausiert. Setzen Sie sie nach dem Neustart in der Übersicht jeder Firma fort.",
   workFinished: "Die laufende Arbeit ist beendet. Starten Sie neu, um das Update abzuschließen, wenn es Ihnen passt.",
+  withdrawn: "v{version} wird nicht mehr angeboten. Der Download wurde verworfen und nichts wurde installiert. Du behältst deine jetzige Version.",
+  replaced: "Dein Download wurde durch v{version} ersetzt, und nichts wurde installiert. Aktualisiere erneut, um sie zu erhalten.",
+  unconfirmedTitle: "Diese Version konnte nicht noch einmal geprüft werden",
+  unconfirmedBody: "AmericanAI konnte den Update-Server nicht fragen, ob v{version} noch angeboten wird. Prüfe deine Internetverbindung. Der Download ist erhalten und seine Signatur wurde geprüft, aber die Version könnte inzwischen zurückgezogen worden sein. Du kannst sie jetzt installieren oder es später erneut versuchen.",
+  checkAgain: "Erneut prüfen",
+  installAnyway: "Trotzdem installieren",
   connectionFailed: "Der Update-Server war nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
 };

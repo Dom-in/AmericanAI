@@ -32,7 +32,8 @@ impl CommsService {
         Ok(r.rows_affected() > 0)
     }
 
-    /// Remove a member along with their read state. Returns `false` if they were not one.
+    /// Remove a member along with their read state and what waits for them
+    /// from this channel in their inbox. Returns `false` if they were not one.
     pub async fn remove_member(
         &self,
         channel: ChannelId,
@@ -55,6 +56,13 @@ impl CommsService {
             .bind(participant.key())
             .execute(&mut *tx)
             .await?;
+        sqlx::query(
+            "DELETE FROM comms_inbox WHERE channel_id = ? AND recipient = ? AND handled_at IS NULL",
+        )
+        .bind(channel.to_string())
+        .bind(participant.key())
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(r.rows_affected() > 0)
     }

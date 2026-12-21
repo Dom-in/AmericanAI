@@ -81,6 +81,8 @@ fn input(tmp: &Path, url: &str, owner: &str, name: &str) -> ConnectRepositoryInp
         name: name.into(),
         local_path: tmp.join(format!("clones/{name}")),
         clone_url: Some(url.into()),
+        company_id: None,
+        project_id: None,
     }
 }
 

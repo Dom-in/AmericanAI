@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { HelperApp, HelperJob } from "@/lib/api-helper-apps";
 import { HelperAppCardView } from "./HelperAppCard";
 import { HelperAppRow } from "./HelperAppUpdates";
-import { HelperUpdateBannerView } from "./HelperUpdateBanner";
+import { HelperUpdateBannerView, UpdatingBanner } from "./HelperUpdateBanner";
 import { bannerApps, saveLater, updateAll, type UpdateAllState } from "./logic";
 
 const base: HelperApp = {
@@ -121,6 +121,21 @@ describe("a program installed for everyone", () => {
     expect(row({ ...git, job: { ...gitJob, state: "cancelled" } })).toContain("may still finish by itself");
     expect(row({ ...outdated, job: { ...job, action: "update", state: "cancelled" } })).not.toContain("may still finish");
   });
+  it("says after Stop that new work waits for Windows' installer, and offers no second Stop", () => {
+    const html = row({ ...git, offer: null, job: { ...gitJob, state: "finishing" } });
+    expect(html).toContain("New tasks wait");
+    expect(html).not.toContain("<button");
+  });
+  it("tells when the installer finished although the owner had stopped", () => {
+    const html = row({ ...git, offer: null, job: { ...gitJob, state: "cancelled", version: "2.56.1.2" } });
+    expect(html).toContain("Git 2.56.1.2 is ready");
+    expect(html).not.toContain("may still finish");
+  });
+  it("asks to start AmericanAI normally when it runs as administrator", () => {
+    const html = row({ ...git, offer: null, installed: { ...git.installed!, update_route: "start_normally" } });
+    expect(html).toContain("Start it normally");
+    expect(html).not.toContain(">Update<");
+  });
   it("offers the publisher's page too after a failure", () => {
     const html = row({ ...git, job: { ...gitJob, state: "failed", failure: "no_update_found" } });
     expect(html).toContain("Publisher&#x27;s page");
@@ -175,6 +190,11 @@ describe("the notice", () => {
     expect(notice([git])).toContain("Git 2.55.0 to 2.56.1.2");
     expect(notice([outdated, git])).toContain("Updates available: Claude Code and Git");
   });
+  it("says why new work waits while a program is updated", () => {
+    const busy = (state: HelperJob["state"]) => renderToStaticMarkup(createElement(UpdatingBanner, { app: { ...git, job: { ...gitJob, state } } }));
+    expect(busy("running")).toContain("Git is being updated. New tasks wait");
+    expect(busy("finishing")).toContain("installer may still be working");
+  });
   it("puts all of them off with one Later", () => {
     expect(bannerApps([outdated, git], saveLater({}, [outdated, git]))).toEqual([]);
   });
@@ -188,6 +208,6 @@ describe("bannerApps", () => {
   });
   it("leaves out apps that update themselves or are being updated", () => {
     expect(bannerApps([{ ...outdated, installed: { ...outdated.installed!, update_route: "itself" } }], {})).toEqual([]);
-    expect(bannerApps([{ ...outdated, job }], {})).toEqual([]);
+    for (const state of ["running", "finishing"] as const) expect(bannerApps([{ ...outdated, job: { ...job, state } }], {})).toEqual([]);
   });
 });

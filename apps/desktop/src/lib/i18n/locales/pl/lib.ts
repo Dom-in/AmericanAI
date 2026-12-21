@@ -189,6 +189,7 @@ export default {
   "signal.sent_back": "Z odesłania do poprawy",
   "signal.accepted": "Z zaakceptowanej pracy",
   "signal.repeated_failure": "Z powtarzających się błędów",
+  "signal.failure": "Z pracy, która się nie udała",
   "reviewer.you": "ty",
   "reviewer.system": "system",
   "reviewer.manager": "kierownik",

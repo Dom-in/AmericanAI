@@ -38,6 +38,12 @@ export interface VendorSignInView {
   has_api_key_page: boolean;
   default_for_new: boolean;
   employees_allowed: boolean;
+  /** For a further account: the agent id of the app's first one. */
+  account_of: string | null;
+  /** For a further account: what the owner called it. */
+  name: string | null;
+  /** For a further account: who works through it. */
+  used_by: string[];
 }
 
 export const vendorSignInApi = {
@@ -46,6 +52,12 @@ export const vendorSignInApi = {
   start: (id: string, via: SignInVia) => call<VendorSignInView>("vendor_sign_in_start", { id, via }),
   cancel: (id: string) => call<VendorSignInView>("vendor_sign_in_cancel", { id }),
   signOut: (id: string) => call<VendorSignInView>("vendor_sign_out", { id }),
+  /** Every account of one app: its first one, then the further ones. */
+  accounts: (id: string) => call<VendorSignInView[]>("vendor_accounts", { id }),
+  /** A further account of the app `id`. It still has to be signed in, under the id it gets. */
+  addAccount: (id: string, name: string) => call<VendorSignInView>("vendor_account_add", { id, name }),
+  /** Signs a further account out through the vendor's app and removes it. Ask first. */
+  removeAccount: (id: string) => call<null>("vendor_account_remove", { id }),
   /** New employees work through this app; null puts them on AmericanAI's own engine again. */
   setDefault: (id: string | null) => call<null>("vendor_set_default", { id }),
   /** The address comes from the backend; only the vendor's own pages open. */

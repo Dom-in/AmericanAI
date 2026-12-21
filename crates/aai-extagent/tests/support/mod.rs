@@ -55,6 +55,8 @@ pub fn spec(id: &str, args: &[&str], format: OutputFormat) -> ExternalAgentSpec 
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
