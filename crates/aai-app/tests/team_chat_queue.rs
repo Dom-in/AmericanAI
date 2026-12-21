@@ -285,7 +285,7 @@ async fn handing_over_is_all_or_none() {
         p.queue.len() == 2 && p.queue.iter().any(|q| q.state != MessageDelivery::NextStep)
     })
     .await;
-    w.settle().await;
+    // The run is still writing, so nothing settles: what is recorded is checked as it stands.
     notes_match_deliveries(&w).await;
     assert_eq!(notes_with(&w, "Second follow-up").await, (0, 0));
     allow(&w, "no_hand_over").await;
