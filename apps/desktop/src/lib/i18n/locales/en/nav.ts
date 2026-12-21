@@ -51,7 +51,7 @@ export default {
   "area.workflows.label": "Automations",
   "area.workflows.description": "Scheduled and event-driven automations from starters: switch on or off, run now, decide on held steps, and see every run.",
   "area.communication.label": "Communication",
-  "area.communication.description": "Channels and direct messages between you and your employees, and between employees, with a durable record.",
+  "area.communication.description": "Channels, announcements and everything your employees wrote to each other, easy to search.",
   "area.resources.label": "AI health and limits",
   "area.resources.description": "Every account and model on this computer: whether it works, recent errors, recorded use, known limits and who is using it now; also the backup order.",
   "area.models.label": "AI Models",

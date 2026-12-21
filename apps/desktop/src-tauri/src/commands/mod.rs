@@ -20,6 +20,7 @@ pub mod bridge;
 pub mod chat;
 pub mod chat_tools;
 pub mod chatgpt;
+pub mod communication;
 pub mod companies;
 pub mod context_meter;
 pub mod discord_bot;

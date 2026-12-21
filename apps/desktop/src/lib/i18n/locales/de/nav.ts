@@ -51,7 +51,7 @@ export default {
   "area.workflows.label": "Automatisierungen",
   "area.workflows.description": "Zeitgesteuerte und ereignisgesteuerte Automatisierungen aus Vorlagen: ein- oder ausschalten, jetzt ausführen, über angehaltene Schritte entscheiden und jeden Lauf sehen.",
   "area.communication.label": "Kommunikation",
-  "area.communication.description": "Kanäle und Direktnachrichten zwischen Ihnen und Ihren Mitarbeitern sowie untereinander, dauerhaft gespeichert.",
+  "area.communication.description": "Kanäle, Ankündigungen und alles, was Ihre Mitarbeiter einander geschrieben haben, mit Suche.",
   "area.resources.label": "KI-Status und Limits",
   "area.resources.description": "Alle Konten und Modelle auf diesem Computer: ob sie funktionieren, letzte Fehler, erfasste Nutzung, bekannte Limits und wer sie gerade nutzt; dazu die Ersatzreihenfolge.",
   "area.models.label": "KI-Modelle",

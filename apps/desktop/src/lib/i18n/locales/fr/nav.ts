@@ -51,7 +51,7 @@ export default {
   "area.workflows.label": "Automatisations",
   "area.workflows.description": "Automatisations planifiées ou déclenchées par événement à partir de modèles : activez ou désactivez, lancez maintenant, décidez des étapes en attente et consultez chaque exécution.",
   "area.communication.label": "Communication",
-  "area.communication.description": "Canaux et messages directs entre vous et vos employés, et entre employés, avec un historique durable.",
+  "area.communication.description": "Canaux, annonces et tout ce que vos employés se sont écrit, avec recherche.",
   "area.resources.label": "État et limites de l’IA",
   "area.resources.description": "Tous les comptes et modèles sur cet ordinateur : s'ils fonctionnent, erreurs récentes, utilisation enregistrée, limites connues et qui les utilise ; aussi l'ordre de secours.",
   "area.models.label": "Modèles IA",

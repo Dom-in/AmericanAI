@@ -576,6 +576,16 @@ team_chat_set_pinned
 team_chat_set_archived
 team_chat_mark_unread
 team_chat_reply
+# channels, announcements and the record of messages
+communication_list
+communication_page
+communication_search
+communication_mark_read
+channel_post
+channel_announce
+channel_create
+channel_update
+channel_set_archived
 # bundle
 bundle_export
 bundle_preview

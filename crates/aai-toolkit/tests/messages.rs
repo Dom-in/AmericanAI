@@ -333,3 +333,68 @@ async fn direct_conversations_of_others_cannot_be_read() {
     assert_ne!(r.status, ToolStatus::Success);
     assert!(!r.render_for_model().contains("private feedback"));
 }
+
+#[tokio::test]
+async fn an_announcement_reaches_every_colleague_and_no_other_company() {
+    let fx = Fx::new().await;
+    let r = fx
+        .call(
+            &fx.alice(SEND),
+            "message.send",
+            json!({"to": "announcements", "body": "I am in charge now"}),
+        )
+        .await;
+    assert_eq!(code(&r), "policy_denied", "only who may announce");
+
+    let r = fx
+        .call(
+            &fx.ctx(fx.manager, None, SEND),
+            "message.send",
+            json!({"to": "announcements", "body": "We ship on Friday"}),
+        )
+        .await;
+    ok(&r);
+    for who in [fx.alice, fx.bob, fx.loner] {
+        assert_eq!(inbox(&fx, who.into()).await.len(), 1);
+    }
+    for who in [fx.manager, fx.mallory] {
+        assert!(inbox(&fx, who.into()).await.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn the_inbox_names_the_channels_and_closed_ones_take_no_message() {
+    let fx = Fx::new().await;
+    let new = |name: &str, member| NewChannel {
+        company_id: Some(fx.company),
+        kind: ChannelKind::Team,
+        name: name.into(),
+        topic: "What goes out when".into(),
+        created_by: Participant::Owner,
+        members: vec![Participant::Employee(member)],
+    };
+    let mine = fx.comms.create_channel(new("Launch", fx.alice)).await;
+    let mine = mine.unwrap().id;
+    let theirs = fx.comms.create_channel(new("Hidden", fx.bob)).await;
+    theirs.unwrap();
+    let ctx = fx.alice(SEND);
+    let r = fx.call(&ctx, "message.read_inbox", json!({})).await;
+    let text = r.render_for_model();
+    assert!(text.contains("Launch") && text.contains(&mine.to_string()));
+    assert!(text.contains("What goes out when") && !text.contains("Hidden"));
+
+    let say = |body: &str| json!({"to": "channel", "channel_id": mine.to_string(), "body": body});
+    ok(&fx.call(&ctx, "message.send", say("hello")).await);
+
+    // The emergency stop holds in channels as everywhere.
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let stopped = fx.alice(SEND).with_emergency_stop(stop);
+    let r = fx.call(&stopped, "message.send", say("still here")).await;
+    assert_ne!(r.status, ToolStatus::Success);
+    fx.comms.archive_channel(mine).await.unwrap();
+    let r = fx.call(&ctx, "message.send", say("anyone?")).await;
+    assert_ne!(r.status, ToolStatus::Success);
+    let page = aai_comms::Page::default();
+    let said = fx.comms.list_messages(mine, Participant::Owner, page).await;
+    assert_eq!(said.unwrap().messages.len(), 1);
+}

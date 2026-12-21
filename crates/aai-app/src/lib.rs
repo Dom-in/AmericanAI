@@ -695,6 +695,13 @@ impl AppCore {
         // A reply in the chat also gets the conversation it belongs to.
         let chat_context =
             team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), known);
+        // And everyone hears of news in their company's channels.
+        let chat_context = team_chat::NewsPreparer::new(
+            comms.clone(),
+            org.clone(),
+            engine.store().clone(),
+            Arc::new(chat_context),
+        );
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current

@@ -51,7 +51,7 @@ export default {
   "area.workflows.label": "Automatyzacje",
   "area.workflows.description": "Automatyzacje harmonogramowe i zdarzeniowe z gotowych wzorów: włączaj, wyłączaj, uruchamiaj teraz, decyduj o wstrzymanych krokach i przeglądaj historię uruchomień.",
   "area.communication.label": "Komunikacja",
-  "area.communication.description": "Kanały i wiadomości bezpośrednie między tobą a pracownikami oraz między pracownikami, z trwałym zapisem.",
+  "area.communication.description": "Kanały, ogłoszenia i wszystko, co pracownicy napisali do siebie, z wyszukiwaniem.",
   "area.resources.label": "Stan i limity AI",
   "area.resources.description": "Wszystkie konta i modele na tym komputerze: czy działają, ostatnie błędy, zapisane użycie, znane limity i kto z nich teraz korzysta; także kolejność zapasowa.",
   "area.models.label": "Modele AI",

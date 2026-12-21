@@ -25,7 +25,7 @@ export function messagesOf(pages: readonly ChatPage[] | undefined): ChatMessage[
   return [...byId.values()].sort((a, b) => a.seq - b.seq);
 }
 
-export const authorKey = (m: Pick<ChatMessage, "author">): string => (m.author.type === "employee" ? m.author.id : m.author.type);
+export const authorKey = (m: Pick<ChatMessage, "author">): string => ("id" in m.author ? m.author.id : m.author.type);
 
 const ms = (iso: string) => Date.parse(iso);
 
