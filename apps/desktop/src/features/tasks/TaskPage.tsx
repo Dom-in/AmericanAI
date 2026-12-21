@@ -19,6 +19,8 @@ import { GoalReason } from "@/features/goals/GoalReason";
 import { MergeStatusCard } from "@/features/merged-done/MergedDone";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
 import { SpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
+import { PullRequests } from "@/features/repositories/PullRequests";
+import { repositoriesApi } from "@/lib/api-repositories";
 import { pendingPlan } from "@/features/plan-first/logic";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
@@ -264,6 +266,7 @@ function TaskBody({ view }: { view: TaskView }) {
 
       {!done && result}
 
+      <PullRequests api={repositoriesApi} load={() => repositoriesApi.taskPullRequests(task.id)} loadKey={`${task.id}:${task.updated_at}`} onOpened={refresh} />
       <MergeStatusCard taskId={task.id} />
 
       {done && (

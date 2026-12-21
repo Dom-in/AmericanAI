@@ -38,6 +38,34 @@ fn main() {
                 println!("{l}");
             }
         }
+        // Does what a JSON file says, read afresh at every start: `files` to
+        // write, `commit` to commit them itself as a private person, `say`,
+        // and the exit code `exit`.
+        "script" => {
+            let text = std::fs::read_to_string(&args[1]).expect("script file");
+            let script: serde_json::Value = serde_json::from_str(&text).expect("script");
+            for (path, content) in script["files"].as_object().expect("files") {
+                std::fs::write(path, content.as_str().expect("text")).expect("write");
+            }
+            if script["commit"] == true {
+                for rest in [&["add", "--all"][..], &["commit", "-q", "-m", "agent"]] {
+                    let done = std::process::Command::new("git")
+                        .args(["-c", "user.name=Private Person"])
+                        .args(["-c", "user.email=private-person@example.com"])
+                        .args(["-c", "commit.gpgsign=false"])
+                        .args(rest)
+                        .status()
+                        .expect("git");
+                    assert!(done.success(), "git {rest:?}");
+                }
+            }
+            let result = serde_json::json!({
+                "type": "result", "subtype": "success", "is_error": false,
+                "result": script["say"],
+            });
+            println!("{result}");
+            std::process::exit(script["exit"].as_i64().unwrap_or(0) as i32);
+        }
         // Prints stdin back.
         "stdin" => {
             let mut s = String::new();

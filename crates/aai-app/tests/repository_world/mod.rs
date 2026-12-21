@@ -170,6 +170,7 @@ impl World {
                     name: name.into(),
                     local_path: self.dir.path().join("clones").join(name),
                     clone_url: Some(self.url.clone()),
+                    open_pull_requests: None,
                     company_id,
                     project_id,
                 },

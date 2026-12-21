@@ -4,10 +4,11 @@
 //!
 //! Bound to the [`AppCore`] once it is built (the dispatcher is created
 //! before it). What the CLI says is untrusted: only its fenced summary
-//! reaches the task, and its changes stay uncommitted for review.
+//! reaches the task. What becomes of its changes is [`publish`]'s.
 
 use super::ExtRunInput;
 use super::place::WorkPlace;
+use super::publish::{self, Finished};
 use super::staffing::staffed_on;
 use super::usage::{observed, reported_reset, waiting_for_reset};
 use crate::AppCore;
@@ -40,7 +41,11 @@ impl ExtWork {
     }
 }
 
-fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
+fn finished(
+    report: &ExternalRunReport,
+    place: &WorkPlace,
+    published: Option<String>,
+) -> ExternalOutcome {
     if let Some(h) = &report.handover {
         return ExternalOutcome::Later {
             reason: h.message.clone(),
@@ -50,7 +55,7 @@ fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
     let success = report.succeeded();
     let mut summary = report.fenced_summary.clone();
     summary.push_str("\n\n");
-    summary.push_str(&place.changes_note(report.change_set.files.len()));
+    summary.push_str(&place.changes_note(report.change_set.files.len(), published.as_deref()));
     if !success {
         summary.push_str(&match (report.timed_out, report.exit_code) {
             (true, _) => " The run timed out.".to_string(),
@@ -140,7 +145,7 @@ impl ExternalWork for ExtWork {
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(place.worktree.base_commit.clone()),
-                    permissions: Some(permissions),
+                    permissions: Some(permissions.clone()),
                 },
                 core.is_stopped(),
             )
@@ -148,10 +153,27 @@ impl ExternalWork for ExtWork {
         Ok(match outcome {
             RunOutcome::Finished(report) => {
                 record_trace(core, run, agent, &report).await;
-                if !place.publishes() {
-                    core.record_own_results(run, &place.worktree).await;
-                }
-                finished(&report, &place)
+                let published = match &place.repository {
+                    Some(repo) => {
+                        publish::after_run(
+                            core,
+                            Finished {
+                                task,
+                                run,
+                                repo,
+                                worktree: &place.worktree,
+                                report: &report,
+                                permissions,
+                            },
+                        )
+                        .await
+                    }
+                    None => {
+                        core.record_own_results(run, &place.worktree).await;
+                        None
+                    }
+                };
+                finished(&report, &place, published)
             }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
                 reason: format!(

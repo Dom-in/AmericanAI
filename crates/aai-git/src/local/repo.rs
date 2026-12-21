@@ -719,6 +719,14 @@ impl Repo {
         Ok(out.stdout)
     }
 
+    /// Move the current branch to `commit`, leaving the index and the files
+    /// as they are (`git reset --soft`).
+    pub async fn soft_reset(&self, commit: &str) -> GitResult<()> {
+        check_ref(commit, "revision")?;
+        self.git(["reset", "--quiet", "--soft", commit]).await?;
+        Ok(())
+    }
+
     /// Commit what is staged, authored and committed by `identity`. Returns the commit id.
     pub async fn commit(&self, message: &str, identity: &Identity) -> GitResult<String> {
         identity.validate()?;
@@ -759,6 +767,15 @@ impl Repo {
         refuse_ssh_remote(url)?;
         self.git(["remote", "add", name, url]).await?;
         Ok(())
+    }
+
+    /// Every address a push to `name` goes to, as git resolves them.
+    pub async fn push_urls(&self, name: &str) -> GitResult<Vec<String>> {
+        check_ref(name, "remote")?;
+        let out = self
+            .git(["remote", "get-url", "--push", "--all", name])
+            .await?;
+        Ok(out.trim().lines().map(str::to_string).collect())
     }
 
     pub async fn remote_url(&self, name: &str) -> GitResult<Option<String>> {

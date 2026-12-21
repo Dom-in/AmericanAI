@@ -13,8 +13,8 @@ use crate::local::check_branch_name;
 use crate::local::{DiffOptions, DiffTarget, GitAuth, GitCli, Identity, PushOptions, Repo};
 use crate::policy::{ChangeSet, PolicyReport, RepoPolicy, Stage, check_push, evaluate_change};
 use crate::pr::{
-    BranchLink, MergeInputs, MergeReadiness, PrMode, TemplateVars, Templates, TracePrState,
-    TraceStore, merge_readiness,
+    BranchLink, MergeInputs, MergeReadiness, NewProposal, PrMode, ProposalState, ProposalStore,
+    TemplateVars, Templates, TracePrState, TraceStore, merge_readiness,
 };
 use crate::provider::{
     GitProvider, MergeRequest, MergeStrategy, NewPullRequest, NewRelease, Page, ProviderFactory,
@@ -29,13 +29,19 @@ use std::sync::Arc;
 mod access;
 mod events;
 mod merge_state;
+mod publish;
 mod sync_ops;
+mod work_branch;
 
 pub use access::{
     AccountAccess, CLASSIC_TOKENS_PAGE, NEEDED_RIGHTS, NEW_TOKEN_PAGE, ReachableRepository,
     RightCheck, RightState, TOKENS_PAGE, TokenKind, TokenRight,
 };
 pub use events::PullRequestOpened;
+pub use publish::{
+    CollectedWork, FinishedWork, PublishGuard, PublishTarget, Published, WorkOutcome,
+};
+pub use work_branch::WorkBranches;
 
 /// A new provider connection. The token is moved into the token store and never persisted elsewhere.
 #[derive(Clone)]
@@ -142,10 +148,12 @@ pub struct GitService {
     accounts: AccountStore,
     repos: RepoStore,
     trace: TraceStore,
+    proposals: ProposalStore,
     tokens: Arc<dyn TokenStore>,
     providers: Arc<dyn ProviderFactory>,
     cli: GitCli,
     pr_opened: tokio::sync::broadcast::Sender<PullRequestOpened>,
+    work_branches: Arc<std::sync::OnceLock<Arc<dyn WorkBranches>>>,
 }
 
 impl GitService {
@@ -159,16 +167,23 @@ impl GitService {
         Self {
             accounts: AccountStore::new(pool.clone()),
             repos: RepoStore::new(pool.clone()),
-            trace: TraceStore::new(pool),
+            trace: TraceStore::new(pool.clone()),
+            proposals: ProposalStore::new(pool),
             tokens,
             providers,
             cli,
             pr_opened: events::channel(),
+            work_branches: Arc::default(),
         }
     }
 
     pub fn trace(&self) -> &TraceStore {
         &self.trace
+    }
+
+    /// The pull requests prepared for finished work.
+    pub fn proposals(&self) -> &ProposalStore {
+        &self.proposals
     }
 
     pub fn cli(&self) -> &GitCli {
@@ -504,6 +519,11 @@ impl GitService {
         Ok(self.repos.delete(id).await?)
     }
 
+    /// The web address of an account's host (`https://github.com/`).
+    pub async fn web_address(&self, id: GitAccountId) -> GitResult<String> {
+        Ok(web_origin(&self.require_account(id).await?))
+    }
+
     /// The provider client for a connected repository.
     pub async fn provider(&self, repo: &ConnectedRepo) -> GitResult<Arc<dyn GitProvider>> {
         let id = repo.account_id.ok_or_else(|| {
@@ -578,7 +598,8 @@ impl GitService {
         branch: &str,
         force: bool,
     ) -> GitResult<PolicyReport> {
-        self.push_checked(repo, workdir, branch, &repo.default_branch, force, None)
+        let base = self.work_branch(repo).await?;
+        self.push_checked(repo, workdir, branch, &base, force, None)
             .await
     }
 
@@ -685,10 +706,10 @@ impl GitService {
         request: PullRequestRequest,
         mode_override: Option<PrMode>,
     ) -> GitResult<PullRequestOutcome> {
-        let base = request
-            .base
-            .clone()
-            .unwrap_or_else(|| repo.default_branch.clone());
+        let base = match &request.base {
+            Some(b) => b.clone(),
+            None => self.work_branch(repo).await?,
+        };
         if request.head == base {
             return Err(GitError::invalid(
                 "pull request head and base are the same branch",
@@ -738,6 +759,23 @@ impl GitService {
 
         match mode_override.unwrap_or(repo.pr_mode) {
             PrMode::Manual => {
+                self.proposals
+                    .save(&NewProposal {
+                        repository_id: repo.id,
+                        branch: request.head.clone(),
+                        task_id: link.task_id,
+                        employee_id: link.employee_id,
+                        base_branch: base.clone(),
+                        head_commit: git
+                            .rev_parse(&format!("refs/heads/{}", request.head))
+                            .await?,
+                        title: title.clone(),
+                        body: body.clone(),
+                        files: publish::files(&diff.stat),
+                        state: ProposalState::Ready,
+                        problem: None,
+                    })
+                    .await?;
                 self.trace
                     .set_pull_request(
                         repo.id,
@@ -769,6 +807,12 @@ impl GitService {
                     reviewers: request.reviewers,
                 };
                 let pr = provider.create_pull_request(&repo.repo_ref(), &new).await?;
+                // One prepared earlier for this branch is open now.
+                if let Some(prepared) = self.proposals.for_branch(repo.id, &request.head).await? {
+                    self.proposals
+                        .opened(prepared.id, &prepared.head_commit, pr.number, &pr.html_url)
+                        .await?;
+                }
                 self.trace
                     .set_pull_request(
                         repo.id,

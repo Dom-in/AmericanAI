@@ -103,8 +103,7 @@ pub async fn grant_set_forbid_standing(
     let actor = state.owner.current().await?.actor();
     let revoked = state
         .core
-        .grants
-        .set_forbid_standing(&actor, company_id, forbid, &reason)
+        .forbid_standing_permissions(&actor, company_id, forbid, &reason)
         .await?;
     if !revoked.is_empty() {
         state.core.bus.publish(Event::new(

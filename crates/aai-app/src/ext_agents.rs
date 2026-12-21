@@ -12,6 +12,7 @@ mod gate;
 mod own_folder;
 mod permission;
 mod place;
+mod publish;
 mod service;
 mod sign_in;
 mod staffing;

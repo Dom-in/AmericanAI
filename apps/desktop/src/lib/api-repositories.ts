@@ -7,6 +7,8 @@
  */
 import { api, call } from "./api";
 import { projectsApi } from "./api-projects";
+import { t } from "./i18n";
+import { toast } from "./toast";
 import type {
   CheckPlan,
   CiWatchSettings,
@@ -15,10 +17,12 @@ import type {
   ConnectRepositoryInput,
   ConnectedRepo,
   EmployeeRef,
+  FinishChoice,
   GitAccount,
   OpenAgentBranch,
   PlanRecord,
   PrCiStatus,
+  PreparedPullRequest,
   ProjectSetupView,
   RepoApproval,
   RepoApprovalOutcome,
@@ -41,6 +45,8 @@ export interface ConnectedRepository {
   checked_out: string;
   template_defaults_applied: boolean;
   template_defaults_error: string | null;
+  /** Why the answer about finished work was not saved; pull requests are then only prepared. */
+  open_pull_requests_error: string | null;
 }
 
 /** Every employee of every company, as `{ id, name }` for the screen's pickers and labels. */
@@ -83,7 +89,16 @@ export const repositoriesApi: RepositoriesApi = {
   resetCheckPlan: (repositoryId) => call<PlanRecord>("project_plan_reset", { repositoryId }),
   saveBuildSettings: (repositoryId, build: BuildSettings) => call<BuildSettings>("project_build_settings_set", { repositoryId, settings: build }),
   listAccounts: () => call<GitAccount[]>("git_accounts_list"),
-  connectRepository: async (input: ConnectRepositoryInput) => (await call<ConnectedRepository>("git_connect_repository", { input })).repository,
+  connectRepository: async (input: ConnectRepositoryInput) => {
+    const done = await call<ConnectedRepository>("git_connect_repository", { input });
+    if (done.open_pull_requests_error) toast("error", t("pullRequests.choice.notSavedOnConnect"), done.open_pull_requests_error);
+    return done.repository;
+  },
+  finishChoices: () => call<FinishChoice[]>("repo_finish_choices"),
+  setFinishChoice: (repositoryId, opensItself) => call<FinishChoice>("repo_finish_choice_set", { repositoryId, opensItself }),
+  pullRequests: (repositoryId) => call<PreparedPullRequest[]>("repo_pull_requests", { repositoryId }),
+  taskPullRequests: (taskId) => call<PreparedPullRequest[]>("task_pull_requests", { taskId }),
+  openPullRequest: (proposalId) => call<PreparedPullRequest>("pull_request_open", { proposalId }),
   assignRepository: (repositoryId, companyId, projectId) => call<RepositoryAssignment>("git_repository_assign", { repositoryId, companyId, projectId }),
   listCompanies,
   listEmployees,

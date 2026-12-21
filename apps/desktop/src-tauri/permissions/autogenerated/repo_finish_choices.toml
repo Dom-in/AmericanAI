@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repo-finish-choices"
+description = "Enables the repo_finish_choices command without any pre-configured scope."
+commands.allow = ["repo_finish_choices"]
+
+[[permission]]
+identifier = "deny-repo-finish-choices"
+description = "Denies the repo_finish_choices command without any pre-configured scope."
+commands.deny = ["repo_finish_choices"]
