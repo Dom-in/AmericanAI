@@ -86,7 +86,18 @@ pub async fn voice_open_page(
 #[tauri::command]
 pub async fn voice_listen_start(state: State<'_, AppState>) -> ApiResult<VoiceAnswer<ListenId>> {
     let actor = state.owner.current().await?.actor();
-    Ok(state.core.voice_listen(&actor).await?.into())
+    let id = state.core.voice_listen(&actor).await?;
+    open_only_for_the_owner(&state).await?;
+    Ok(id.into())
+}
+
+/// The app may have been locked while the microphone was opening.
+async fn open_only_for_the_owner(state: &AppState) -> ApiResult<()> {
+    if let Err(locked) = state.signed_in().await {
+        state.core.voice.cancel(None);
+        return Err(locked);
+    }
+    Ok(())
 }
 
 /// The owner let go: the microphone closes and the words come back.
