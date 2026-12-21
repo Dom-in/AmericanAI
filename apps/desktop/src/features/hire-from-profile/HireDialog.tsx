@@ -420,8 +420,8 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
               ))}
             </ul>
           )}
-          {!chosen?.selectable && models.status === "ready" && models.models.length === 0 ? (
-            <NoModels />
+          {!chosen?.selectable && models.status === "ready" && !canPick(choices) ? (
+            <NoModels connected={models.models.length > 0} />
           ) : !chosen?.selectable && (
             <Button size="sm" variant="ghost" onClick={() => setStep("details")}>
               {t("hireFromProfile.changeDetails")}
@@ -498,13 +498,21 @@ interface ModelPickerProps {
   onRetry: () => void;
 }
 
-/** Without an AI nobody can be hired here: the way to connect one, and that this dialog does not wait. */
-export function NoModels() {
+/** Something the person can choose here, or have checked here and then choose. */
+const canPick = (choices: readonly ModelChoice[]) => choices.some((c) => c.selectable || c.check !== null);
+
+/** Without an AI that can take the job nobody can be hired here: the ways to one, and that this dialog does not wait. */
+export function NoModels({ connected = false }: { connected?: boolean }) {
   const t = useT();
   return (
     <div className="stack">
-      <p>{t("hireFromProfile.noModels")}</p>
+      <p>{t(connected ? "hireFromProfile.noModelFits" : "hireFromProfile.noModels")}</p>
       <div className="row-actions">
+        {connected && (
+          <Link to="/models" className="btn btn-secondary btn-sm">
+            <span>{t("nav.area.models.label")}</span>
+          </Link>
+        )}
         <Link to="/accounts?add=1" className="btn btn-secondary btn-sm">
           <span>{t("aiResources.connect")}</span>
         </Link>
@@ -564,6 +572,7 @@ function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, on
           })}
         </div>
       )}
+      {models.status === "ready" && models.key === wantKey && choices.length > 0 && !canPick(choices) && <NoModels connected />}
     </fieldset>
   );
 }

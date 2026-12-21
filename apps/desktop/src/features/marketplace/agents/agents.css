@@ -47,6 +47,11 @@
   align-items: center;
   gap: var(--s3);
 }
+.agent-company-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .agent-company-select {
   max-width: 320px;
 }

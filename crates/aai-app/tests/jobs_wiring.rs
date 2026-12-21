@@ -396,6 +396,9 @@ async fn stays_refused(w: &World, model: HireModelRef, profile_id: &str) {
         .unwrap();
     assert_eq!(m.tier, aai_staffing::Tier::Unrated);
     assert!(!m.eligible && !m.unrated_choice && !m.can_check_tools);
+    // The missing rating is not what stands in the way, so it is not named.
+    let reason = m.reason.as_deref().unwrap();
+    assert!(!reason.contains("Unrated"), "{reason}");
     let hire = ProfileHire {
         profile_id: profile_id.into(),
         profile_version: w.core.jobs.get(profile_id).await.unwrap().version,

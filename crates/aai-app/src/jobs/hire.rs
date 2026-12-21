@@ -481,6 +481,9 @@ pub(super) async fn hire_models(
             let unrated_choice = reasons.is_empty() && unrated;
             match (min.and_then(Tier::rank), tier.rank()) {
                 (Some(need), Some(have)) if have >= need => {}
+                // A model nobody has rated may still be chosen; only what else is
+                // against it is worth saying.
+                (Some(_), _) if unrated && !reasons.is_empty() => {}
                 (Some(_), _) => {
                     tools_open &= unrated;
                     reasons.push(format!(

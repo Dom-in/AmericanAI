@@ -8,7 +8,7 @@ import { knowledgeApi, type DocumentId, type KnowledgeDocument } from "@/lib/api
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { audienceLabel, type Names } from "@/lib/knowledge";
+import { audienceLabel, authorName, type Names } from "@/lib/knowledge";
 import { markParts } from "@/lib/knowledge-sources";
 import { toast } from "@/lib/toast";
 
@@ -63,7 +63,7 @@ export function DocumentDialog({
       size="lg"
       onClose={onClose}
       title={info?.title ?? t("knowledge.document")}
-      description={info && t("knowledge.savedBy", { name: info.author, when: formatRelative(info.updated_at) })}
+      description={info && t("knowledge.savedBy", { name: authorName(info.author), when: formatRelative(info.updated_at) })}
       footer={
         doc.data &&
         canEdit && (

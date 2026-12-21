@@ -399,7 +399,7 @@ export function outcomeText(outcome: HireOutcome): { tone: "ok" | "warn" | "dang
       return {
         tone: "ok",
         title: t("hireFromProfile.hired", { name: outcome.employee_name }),
-        detail: outcome.tools_withheld.length ? t("hireFromProfile.withheld", { tools: outcome.tools_withheld.join(", ") }) : null,
+        detail: outcome.tools_withheld.length ? t("hireFromProfile.withheld", { tools: outcome.tools_withheld.map(toolLabel).join(", ") }) : null,
       };
     case "use_existing":
       return { tone: "warn", title: t("hireFromProfile.alreadyCovers", { name: outcome.employee_name }), detail: outcome.reason };

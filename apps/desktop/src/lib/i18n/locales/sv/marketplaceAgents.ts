@@ -43,6 +43,7 @@ export default {
   "withheld.not_known": "inte ett AmericanAI-verktyg",
   hireNote: "Sedan väljer du ett namn och en av dina anslutna AI:er. Ingen anställs innan du bekräftar, och företagets regler gäller fortfarande.",
   alreadyIn: "Redan tillagd i",
+  hireLabel: "Anställ {name} i {company}",
   remove: "Ta bort",
   removeLabel: "Ta bort {name} från {company}",
   notFoundTitle: "Den här agenten finns inte i listan",
