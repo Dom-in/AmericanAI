@@ -58,4 +58,5 @@ export default {
   usageResets: "resets {when}",
   usageSeen: "reported {when}",
   companyStays: "Your company's rules were already changed and could not be changed back: {reason}",
+  quotaNotReported: "Not available: this app has not reported its usage during a run yet. AmericanAI shows only what the app itself reports and never estimates.",
 };

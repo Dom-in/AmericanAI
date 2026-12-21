@@ -6,6 +6,7 @@ import { t, useT } from "@/lib/i18n";
 import { UPDATES_APP_ID } from "../../update-posts/model";
 import { UpdatesAppDetail } from "../../update-posts/UpdatesAppDetail";
 import { DetailHeader, DetailLayout, DetailSection, InfoBlock, type InfoRow } from "../components";
+import { detailsAreForeign, localSummary } from "../localized";
 import { marketplacePath, type MarketplaceDetailProps } from "../registry";
 import { AppLogo } from "./AppLogo";
 import { ConnectDialog } from "./ConnectDialog";
@@ -69,7 +70,7 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
   return (
     <DetailLayout
       backTo={backTo}
-      header={<DetailHeader name={app.name} publisher={app.publisher} provenance={app.provenance} version={app.version} summary={app.summary} icon={<AppLogo id={app.id} name={app.name} />} actions={actions} />}
+      header={<DetailHeader name={app.name} publisher={app.publisher} provenance={app.provenance} version={app.version} summary={localSummary(app)} icon={<AppLogo id={app.id} name={app.name} />} actions={actions} />}
       aside={
         <>
           <InfoBlock rows={info} />
@@ -80,6 +81,7 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
       {setUpHere && <DiscordBotPanel />}
       {connection && <ConnectionPanel app={app} connection={connection} />}
       <DetailSection title={t("marketplaceApps.whatItDoes")}>
+        {detailsAreForeign() && <p className="muted">{t("marketplace.detailsInEnglish")}</p>}
         <p>{app.description}</p>
       </DetailSection>
       {/* Its panel above already guides through all of this. */}

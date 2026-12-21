@@ -58,4 +58,5 @@ export default {
   usageResets: "reinicia {when}",
   usageSeen: "informado {when}",
   companyStays: "As regras da sua empresa já tinham sido alteradas e não foi possível voltar atrás: {reason}",
+  quotaNotReported: "Indisponível: este app ainda não informou seu uso durante uma execução. O AmericanAI mostra só o que o próprio app informa e nunca faz estimativas.",
 };

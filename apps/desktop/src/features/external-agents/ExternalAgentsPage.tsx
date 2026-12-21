@@ -52,7 +52,7 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
           </>
         )}
         <dt>{t("externalAgents.quota")}</dt>
-        <dd>{usageLines(agent.usage).join("; ") || agent.quota_note}{usageSeen(agent.usage) && <span className="muted"> ({usageSeen(agent.usage)})</span>}</dd>
+        <dd>{usageLines(agent.usage).join("; ") || t("externalAgents.quotaNotReported")}{usageSeen(agent.usage) && <span className="muted"> ({usageSeen(agent.usage)})</span>}</dd>
         <dt>{t("externalAgents.terms")}</dt>
         <dd>{agent.spec.auth.terms_source}</dd>
       </dl>

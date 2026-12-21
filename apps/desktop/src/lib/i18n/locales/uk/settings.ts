@@ -70,4 +70,12 @@ export default {
   turnOff: "Вимкнути",
   currentPassphrase: "Поточна парольна фраза",
   sectionsLabel: "Розділи налаштувань",
+  "accentName.orange": "Помаранчевий",
+  "accentName.clay": "Глиняний",
+  "accentName.cobalt": "Кобальтовий",
+  "accentName.teal": "Бірюзовий",
+  "accentName.green": "Зелений",
+  "accentName.amber": "Бурштиновий",
+  "accentName.violet": "Фіолетовий",
+  "accentName.rose": "Рожевий",
 };

@@ -7,10 +7,11 @@ import { REPORT_KINDS, reportsApi, type RangePreset, type ReportKind, type Repor
 import { copyText } from "@/lib/clipboard";
 import { queryKeys } from "@/lib/events";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { t as tt } from "@/lib/i18n";
+import { t as tt, useLocale } from "@/lib/i18n";
 import { useCompanies } from "@/lib/queries";
 import { utcOffsetMinutes } from "@/lib/ranges";
 import { REPORT_KIND, REPORT_PERIODS, columnLabel, formatCell, isNumericCell } from "@/lib/reports";
+import { cellText, reportLines, sectionTitle, tableTitle } from "@/lib/reportText";
 import "../records/records.css";
 
 export function ReportsPage() {
@@ -101,24 +102,32 @@ export function ReportsPage() {
 }
 
 function SectionView({ section }: { section: ReportSection }) {
+  const locale = useLocale();
+  const narrative = reportLines(section.narrative);
+  const notes = reportLines(section.notes);
+  // A line the screen cannot translate yet is shown as the report sent it, in English.
+  const english = locale !== "en" && [...narrative, ...notes].some((l) => !l.translated);
   return (
-    <Section title={section.title}>
-      {section.narrative.length > 0 && (
+    <Section title={sectionTitle(section)}>
+      {narrative.length > 0 && (
         <div className="rec-lead">
-          {section.narrative.map((line) => (
-            <p key={line} className="selectable">
-              {line}
+          {narrative.map((line, i) => (
+            <p key={i} className="selectable" lang={line.translated ? undefined : "en"}>
+              {line.text}
             </p>
           ))}
         </div>
       )}
       {section.tables.map((t) => (
-        <TableView key={t.name} table={t} />
+        <TableView key={t.name} sectionKind={section.kind} table={t} />
       ))}
-      {section.notes.length > 0 && (
+      {notes.length > 0 && (
         <ul className="rec-notes selectable">
-          {section.notes.map((n) => (
-            <li key={n}>{n}</li>
+          {english && <li className="muted">{tt("reportText.note.someEnglish")}</li>}
+          {notes.map((n, i) => (
+            <li key={i} lang={n.translated ? undefined : "en"}>
+              {n.text}
+            </li>
           ))}
         </ul>
       )}
@@ -126,15 +135,16 @@ function SectionView({ section }: { section: ReportSection }) {
   );
 }
 
-function TableView({ table }: { table: ReportTable }) {
+function TableView({ sectionKind, table }: { sectionKind: string; table: ReportTable }) {
+  const title = tableTitle(sectionKind, table);
   return (
     <div className="rec-day">
-      <h3 className="rec-day-title">{table.title}</h3>
+      <h3 className="rec-day-title">{title}</h3>
       {table.rows.length === 0 ? (
         <p className="rec-foot">{tt("reports.noRows")}</p>
       ) : (
         <div className="rec-table">
-          <table aria-label={table.title} className="table">
+          <table aria-label={title} className="table">
             <thead>
               <tr>
                 {table.columns.map((c, i) => (
@@ -149,7 +159,7 @@ function TableView({ table }: { table: ReportTable }) {
                 <tr key={r}>
                   {row.map((cell, i) => (
                     <td key={i} className={isNumericCell(cell) ? "col-num" : cell.t === "unknown" ? cellAlign(table, i) : "selectable"}>
-                      {formatCell(cell)}
+                      {cell.t === "text" ? cellText(table.columns[i] ?? "", cell.v) : formatCell(cell)}
                     </td>
                   ))}
                 </tr>

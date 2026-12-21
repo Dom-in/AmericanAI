@@ -4,6 +4,7 @@ import { Badge, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import type { AppCard, AppsOverview } from "@/lib/api-apps";
 import { t, useT } from "@/lib/i18n";
 import { CardGrid, MarketCard, MarketSection } from "../components";
+import { localSummary } from "../localized";
 import { marketplacePath, type MarketplaceListProps } from "../registry";
 import { AppLogo } from "./AppLogo";
 import { featuredApps, filterApps, needsSummary, notReady } from "./logic";
@@ -89,7 +90,7 @@ function AppCardView({ card }: { card: AppCard }) {
       name={app.name}
       publisher={app.publisher}
       provenance={app.provenance}
-      summary={app.summary}
+      summary={localSummary(app)}
       icon={<AppLogo id={app.id} name={app.name} />}
       action={action}
       meta={<span className="muted">{t(`marketplaceApps.needsShort.${needsSummary(app)}`)}</span>}
