@@ -314,6 +314,7 @@ async fn world_with(opens_itself: bool, tools: &[&str]) -> World {
     let tools = tools.iter().map(|t| t.to_string());
     hire.profile.tool_permissions.extend(tools);
     let ada = core.admin_hire_employee(&owner, hire).await.unwrap().id;
+    core.ext_agent_allow_files(&owner, ada).await.unwrap();
 
     let account = core
         .git
