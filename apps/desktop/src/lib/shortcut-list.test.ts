@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { TEXT_SCALES } from "@/app/appearance";
+import { comboKeys } from "@/components/ui";
 import { shortcutSections } from "@/app/ShortcutSheet";
 import { CHORDS, PLACE_SHORTCUTS, SHORTCUT_HELP, SHORTCUT_PLACES, eventKeyOf, parseCombo } from "@/app/shortcuts";
 import shellSource from "@/app/AppShell.tsx?raw";
@@ -82,6 +83,15 @@ describe("the sheet", () => {
     const rows = shortcutSections("enter", "", labels).flatMap((s) => s.rows);
     expect(rows.find((r) => r.keys.join() === "J,K")?.kind).toBe("set");
     expect(rows.find((r) => r.keys[0] === "G")?.kind).toBe("chord");
+  });
+});
+
+describe("key caps", () => {
+  it("split combinations but keep a plus key whole", () => {
+    expect(comboKeys("Ctrl+Shift+E")).toEqual(["Ctrl", "Shift", "E"]);
+    expect(comboKeys("+")).toEqual(["+"]);
+    expect(comboKeys("Ctrl++")).toEqual(["Ctrl", "+"]);
+    expect(comboKeys("Alt+↑")).toEqual(["Alt", "↑"]);
   });
 });
 

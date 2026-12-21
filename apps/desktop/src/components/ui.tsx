@@ -88,10 +88,15 @@ export function StatusDot({ tone, label, className }: { tone: Tone; label: strin
   );
 }
 
+/** Splits "Ctrl+K" into its keys; a "+" that is itself the key ("+", "Ctrl++") stays a key. */
+export function comboKeys(combo: string): string[] {
+  return combo.split(/\+(?=.)/);
+}
+
 export function Kbd({ children }: { children: string }) {
   return (
     <span className="kbd-group">
-      {children.split("+").map((key) => (
+      {comboKeys(children).map((key) => (
         <kbd key={key} className="kbd">
           {key}
         </kbd>
