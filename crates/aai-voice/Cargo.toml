@@ -33,7 +33,7 @@ unicode-normalization = "0.1"
 [target.'cfg(windows)'.dependencies]
 cpal = "0.18"
 # The voices that come with Windows.
-windows = { version = "0.62", features = ["Foundation_Collections", "Media_SpeechSynthesis", "Storage_Streams"] }
+windows = { version = "0.62", features = ["Foundation_Collections", "Media_Core", "Media_SpeechSynthesis", "Storage_Streams"] }
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry"] }
 
 [dev-dependencies]

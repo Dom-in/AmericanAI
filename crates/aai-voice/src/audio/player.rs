@@ -85,7 +85,7 @@ pub struct SystemLoudspeaker;
 mod windows {
     use super::*;
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    use cpal::{ErrorKind, Sample, SampleFormat, SizedSample};
+    use cpal::{ErrorKind, SampleFormat, SizedSample};
     use std::sync::mpsc;
 
     /// A device that has not answered by now will not.
