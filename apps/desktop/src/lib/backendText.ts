@@ -24,13 +24,18 @@ export interface BackendText {
 type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<string, string>; detail: boolean }];
 
 /** Prefixes the backend's error types put before the message. */
-const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|storage error|routing failed): /i;
+const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|storage error|routing failed|planner model failed): /i;
 
 const RULES: Rule[] = [
   // aai-router fallback/plan.rs OptionsExhausted / NoEligibleOption
   [/^all options exhausted: no models are registered/, () => ({ key: "router.noModels", detail: false })],
   [/^all options exhausted\b/, () => ({ key: "router.exhausted", detail: true })],
   [/^no eligible option, waiting for the owner\b/, () => ({ key: "router.notAllowed", detail: true })],
+  // aai-router selection/types.rs: a request that is not work, for example drafting a plan
+  [/^no model can serve this request: no models are registered/, () => ({ key: "router.noModels", detail: false })],
+  [/^no model can serve this request\b/, () => ({ key: "router.exhausted", detail: true })],
+  // aai-planner service/draft.rs
+  [/^the model produced no valid output in \d+ attempt/, () => ({ key: "plan.noValidOutput", detail: true })],
   // aai-workforce dispatch.rs: why a task waits or stopped
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
@@ -100,7 +105,8 @@ const RULES: Rule[] = [
 const WAITING_FOR_MODEL = /^Waiting for an available model(?::\s*(.*))?$/s;
 
 function translate(text: string): { key: string; params: Record<string, string>; detail: boolean } | null {
-  const body = text.replace(PREFIX, "");
+  let body = text;
+  while (PREFIX.test(body)) body = body.replace(PREFIX, "");
   for (const [re, pick] of RULES) {
     const m = re.exec(body);
     if (m) {
