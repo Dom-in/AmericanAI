@@ -71,6 +71,25 @@ pub enum Attendance {
     Unattended { approver_reachable: bool },
 }
 
+/// What the gatekeeper found out about a call before asking about grants. The
+/// grant check needs it to tell which reading unattended work may do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct CallStanding {
+    /// The approval policy lets the call run without a person, also after the
+    /// tool's own demand for one and the destructive-command guard.
+    pub policy_allows: bool,
+    /// The stricter policy of company and employee is "always ask", which
+    /// lets low-risk calls run too.
+    pub always_ask: bool,
+    /// The tool only reads, and only inside the workspace.
+    pub reads_workspace: bool,
+    /// The employee may read files that usually hold credentials.
+    pub reads_sensitive: bool,
+    /// Attendance and delegation were read from the work's records, not
+    /// assumed because they could not be read.
+    pub origin_known: bool,
+}
+
 /// One vetted call, as the grant check sees it. Carries no authority.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct GrantCall {
@@ -94,6 +113,8 @@ pub struct GrantCall {
     /// Who delegated this work, nearest first.
     pub delegated_by: Vec<EmployeeId>,
     pub attendance: Attendance,
+    /// `None`: not known here, so unattended work gets nothing by it.
+    pub standing: Option<CallStanding>,
 }
 
 /// Why a call was refused outright.

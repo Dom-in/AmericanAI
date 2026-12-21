@@ -25,9 +25,7 @@ use aai_workforce::{AutomationOrigin, RunContextSource, RunGrantContext};
 use async_trait::async_trait;
 use serde::Serialize;
 use serde_json::json;
-
-/// How far up the parent chain delegation is followed.
-const MAX_DELEGATION_DEPTH: usize = 16;
+use std::collections::HashSet;
 
 /// Attendance and delegation chain of runs, from the task records.
 #[derive(Clone)]
@@ -40,61 +38,61 @@ impl TaskRunContext {
         Self { tasks }
     }
 
-    /// Who delegated `task`: the assignees of its parent tasks, nearest first,
-    /// without `me` and without repeats.
-    async fn delegation_chain(
+    /// Where `task` comes from: whether an automation created it or any task
+    /// it is part of, and who delegated it (the assignees of those tasks,
+    /// nearest first, without `me` and without repeats). An error when the
+    /// way up could not be read to its end.
+    async fn origin(
         &self,
         task: TaskId,
         me: EmployeeId,
-    ) -> Result<Vec<EmployeeId>, String> {
+    ) -> Result<(bool, Vec<EmployeeId>), String> {
+        let mut automated = false;
         let mut chain = Vec::new();
-        let mut next = self
-            .tasks
-            .get_task(task)
-            .await
-            .map_err(|e| e.to_string())?
-            .parent;
-        for _ in 0..MAX_DELEGATION_DEPTH {
-            let Some(id) = next else { break };
-            let parent = self.tasks.get_task(id).await.map_err(|e| e.to_string())?;
-            if let Some(a) = parent.assignee
+        let mut seen = HashSet::new();
+        let mut next = Some(task);
+        while let Some(id) = next {
+            if !seen.insert(id) {
+                return Err(format!("task {id} is recorded as part of itself"));
+            }
+            let t = self.tasks.get_task(id).await.map_err(|e| e.to_string())?;
+            automated |= !AutomationOrigin::find_all(&t.description).is_empty();
+            if id != task
+                && let Some(a) = t.assignee
                 && a != me
                 && !chain.contains(&a)
             {
                 chain.push(a);
             }
-            next = parent.parent;
+            next = t.parent;
         }
-        Ok(chain)
+        Ok((automated, chain))
     }
 }
 
 #[async_trait]
 impl RunContextSource for TaskRunContext {
-    /// Work on a task an automation created is unattended, with nobody to
-    /// approve (no remote approval channel is connected in this version): a
-    /// call that needs a person is refused with a reason instead of waiting.
+    /// Work on a task an automation created, or on a part of one, is
+    /// unattended, with nobody to approve (no remote approval channel is
+    /// connected in this version): a call that needs a person is refused with
+    /// a reason instead of waiting.
     /// Everything else is started or followed by the owner in the app, where
     /// held calls wait on the Reviews screen.
     async fn context(&self, run: &Run) -> Result<RunGrantContext, String> {
         let Some(task_id) = run.task_id else {
             return Ok(RunGrantContext::default());
         };
-        let task = self
-            .tasks
-            .get_task(task_id)
-            .await
-            .map_err(|e| e.to_string())?;
-        let attendance = if AutomationOrigin::find_all(&task.description).is_empty() {
-            Attendance::Attended
-        } else {
-            Attendance::Unattended {
-                approver_reachable: false,
-            }
-        };
+        let (automated, delegated_by) = self.origin(task_id, run.employee_id).await?;
         Ok(RunGrantContext {
-            attendance,
-            delegated_by: self.delegation_chain(task_id, run.employee_id).await?,
+            attendance: if automated {
+                Attendance::Unattended {
+                    approver_reachable: false,
+                }
+            } else {
+                Attendance::Attended
+            },
+            delegated_by,
+            origin_known: true,
         })
     }
 }

@@ -66,9 +66,9 @@ pub use inherit::{
 };
 pub use scope::{ArgPattern, FieldPattern, fingerprint, normalize_folder};
 pub use types::{
-    ActionKind, ArgScope, Attendance, CallScope, DEFAULT_EXPIRY_DAYS, DEFAULT_SUGGEST_AFTER, Grant,
-    GrantId, GrantKind, GrantProposal, GrantRequest, MAX_EXPIRY_DAYS, Outcome, RUN_GRANT_MAX_HOURS,
-    RefusalKind,
+    ActionKind, ArgScope, Attendance, CallScope, CallStanding, DEFAULT_EXPIRY_DAYS,
+    DEFAULT_SUGGEST_AFTER, Grant, GrantId, GrantKind, GrantProposal, GrantRequest, MAX_EXPIRY_DAYS,
+    Outcome, RUN_GRANT_MAX_HOURS, RefusalKind,
 };
 
 use crate::actor::Actor;

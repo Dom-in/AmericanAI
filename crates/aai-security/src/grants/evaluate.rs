@@ -2,7 +2,7 @@
 
 use super::GrantPolicy;
 use super::hard_refused::hard_refusal;
-use super::inherit::deny_when_no_approver;
+use super::inherit::{deny_when_no_approver, may_read_unattended};
 use super::scope::{fingerprint, normalize_folder};
 use super::store;
 use super::types::{ArgScope, CallScope, Grant, GrantRequest, Outcome, RefusalKind};
@@ -74,6 +74,11 @@ impl GrantPolicy {
         } else {
             self.match_grants(req, &folder).await?
         };
+        // Nobody has to be asked for this, so nothing is refused or recorded
+        // as refused: the approval policy, which allows it, decides.
+        if matches!(outcome, Outcome::NeedsHuman { .. }) && may_read_unattended(req) {
+            return Ok(outcome);
+        }
         match deny_when_no_approver(outcome, req.attendance, &call.summary) {
             Outcome::Refused { kind, reason } => self.refuse(req, kind, reason, None).await,
             other => Ok(other),

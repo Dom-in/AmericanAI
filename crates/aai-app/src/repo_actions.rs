@@ -456,6 +456,7 @@ impl AppCore {
             summary: draft.name.clone(),
             delegated_by: Vec::new(),
             attendance: aai_tools::Attendance::Attended,
+            standing: None,
         });
         if refused.is_none() {
             match tool.assess(&ctx, &args) {

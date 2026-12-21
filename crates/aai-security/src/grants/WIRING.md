@@ -45,7 +45,7 @@ call = CallScope {
     working_folder: ctx.workspace root,
     summary:        assessment.summary,
 }
-outcome = GrantPolicy::evaluate(GrantRequest { call, run: ctx.run_id, delegated_by, attendance })
+outcome = GrantPolicy::evaluate(GrantRequest { call, run: ctx.run_id, delegated_by, attendance, standing })
 ```
 
 | `evaluate` returns | gatekeeper does |
@@ -56,6 +56,14 @@ outcome = GrantPolicy::evaluate(GrantRequest { call, run: ctx.run_id, delegated_
 | `Allowed { grant_id }` | if the emergency stop is engaged, still deny; otherwise run with `AuditDecision::Allowed`, recording `grant_id` on the tool audit row |
 | `NeedsHuman { reason }` | fall through to the existing `approval_policy.decide`; if that says `RequireApproval`, hold as today and put `reason` on the card |
 | `Err(_)` | treat as not allowed: hold for approval if the policy would, otherwise refuse. Never run. |
+
+Unattended work with nobody to ask gets `NeedsHuman` instead of `Refused` for
+one narrow case, and the approval policy, which allows it, then lets it run:
+low-risk `fs.read`, `fs.list` and `fs.search` in the workspace, for work that
+nobody delegated, by an employee who neither always asks nor holds
+`fs.sensitive` (`inherit::may_read_unattended`). `standing` carries what the
+gatekeeper knows about that; without it nothing is let through. It is no grant:
+none is counted, and nothing is recorded as refused.
 
 Important orderings:
 

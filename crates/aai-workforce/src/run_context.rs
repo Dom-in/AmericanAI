@@ -13,6 +13,9 @@ pub struct RunGrantContext {
     pub attendance: Attendance,
     /// Who delegated the work, nearest first.
     pub delegated_by: Vec<EmployeeId>,
+    /// Both were read from the work's records. False when they could not be:
+    /// then an empty `delegated_by` does not mean "not delegated".
+    pub origin_known: bool,
 }
 
 /// Supplies [`RunGrantContext`] for the runs of [`crate::RegistryTools`].

@@ -4,6 +4,7 @@ mod create;
 mod evaluate;
 mod pure;
 mod suggest;
+mod unattended;
 
 use super::GrantPolicy;
 use super::types::{ActionKind, Attendance, CallScope, GrantRequest, Outcome};
@@ -62,6 +63,7 @@ impl G {
             run: self.run,
             delegated_by: vec![],
             attendance: Attendance::Attended,
+            standing: None,
         }
     }
 

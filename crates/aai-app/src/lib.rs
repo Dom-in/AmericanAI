@@ -1151,6 +1151,9 @@ impl AppCore {
 }
 
 #[cfg(test)]
+mod unattended_reads_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

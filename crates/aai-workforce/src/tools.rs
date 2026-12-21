@@ -374,6 +374,7 @@ impl RunPreparer for RegistryTools {
                         approver_reachable: false,
                     },
                     delegated_by: Vec::new(),
+                    origin_known: false,
                 }
             }),
         };
@@ -450,7 +451,8 @@ impl ToolExecutor for RegistryTools {
             .with_emergency_stop(self.emergency_stop.clone())
             .with_cancel(self.cancellation.run_token(run.id))
             .with_attendance(grant.context.attendance)
-            .with_delegated_by(grant.context.delegated_by);
+            .with_delegated_by(grant.context.delegated_by)
+            .with_origin_known(grant.context.origin_known);
         if let Some(t) = run.task_id {
             ctx = ctx.with_task(t);
         }

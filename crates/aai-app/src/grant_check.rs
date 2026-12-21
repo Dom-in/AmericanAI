@@ -7,8 +7,8 @@
 use aai_core::id::{CompanyId, RunId};
 use aai_security::Actor;
 use aai_security::grants::{
-    ActionKind, Attendance, CallScope, GrantPolicy, GrantRequest, Outcome, RefusalKind,
-    hard_refusal,
+    ActionKind, Attendance, CallScope, CallStanding, GrantPolicy, GrantRequest, Outcome,
+    RefusalKind, hard_refusal,
 };
 use aai_tools::{GrantAction, GrantAnswer, GrantCall, GrantCheck, GrantRefusal};
 use async_trait::async_trait;
@@ -42,6 +42,16 @@ fn attendance(a: aai_tools::Attendance) -> Attendance {
         aai_tools::Attendance::Unattended { approver_reachable } => {
             Attendance::Unattended { approver_reachable }
         }
+    }
+}
+
+fn standing(s: aai_tools::CallStanding) -> CallStanding {
+    CallStanding {
+        policy_allows: s.policy_allows,
+        always_ask: s.always_ask,
+        reads_workspace: s.reads_workspace,
+        reads_sensitive: s.reads_sensitive,
+        origin_known: s.origin_known,
     }
 }
 
@@ -81,6 +91,7 @@ impl GrantCheck for PolicyGrants {
                 run: call.run,
                 delegated_by: call.delegated_by.clone(),
                 attendance: attendance(call.attendance),
+                standing: call.standing.map(standing),
             })
             .await
             .map_err(|e| e.to_string())?;
@@ -169,6 +180,7 @@ mod tests {
                 summary: format!("Run {command}"),
                 delegated_by: vec![],
                 attendance: aai_tools::Attendance::Attended,
+                standing: None,
             }
         }
     }

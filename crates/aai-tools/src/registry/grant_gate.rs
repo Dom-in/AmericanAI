@@ -7,10 +7,10 @@
 
 use super::{ToolRegistry, Vetted};
 use crate::context::ToolContext;
-use crate::descriptor::{ExecEnvironment, ToolDescriptor};
+use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
 use crate::error::ToolError;
-use crate::grants::{GrantAction, GrantAnswer, GrantCall, GrantRefusal};
-use aai_core::{ApprovalDecision, RiskLevel};
+use crate::grants::{CallStanding, GrantAction, GrantAnswer, GrantCall, GrantRefusal};
+use aai_core::{ApprovalDecision, ApprovalPolicy, RiskLevel};
 use serde_json::Value;
 
 /// What the gatekeeper does after asking about grants.
@@ -48,6 +48,24 @@ pub(super) fn grant_call(
         summary: summary.to_string(),
         delegated_by: ctx.delegated_by.clone(),
         attendance: ctx.attendance,
+        standing: None,
+    }
+}
+
+/// `decision` is the approval policy's, after the tool's own demand for a
+/// person and the destructive-command guard.
+fn standing(
+    ctx: &ToolContext,
+    descriptor: &ToolDescriptor,
+    decision: ApprovalDecision,
+) -> CallStanding {
+    CallStanding {
+        policy_allows: decision == ApprovalDecision::Allow,
+        always_ask: ctx.approval_policy == ApprovalPolicy::AlwaysAsk,
+        reads_workspace: descriptor.effect == Effect::Read
+            && descriptor.environment == ExecEnvironment::Workspace,
+        reads_sensitive: ctx.permissions.has(perm::FS_SENSITIVE),
+        origin_known: ctx.origin_known,
     }
 }
 
@@ -66,7 +84,8 @@ impl ToolRegistry {
             return GrantStep::Policy { note: None };
         };
         let descriptor = vetted.tool.descriptor();
-        let call = grant_call(ctx, descriptor, &vetted.assessment.summary, risk, args);
+        let mut call = grant_call(ctx, descriptor, &vetted.assessment.summary, risk, args);
+        call.standing = Some(standing(ctx, descriptor, decision));
         match grants.check(&call).await {
             // Critical risk and deletions are one-time-only: a grant never
             // covers them, whatever the grant check says.

@@ -380,6 +380,7 @@ impl AppCore {
                         approver_reachable: false,
                     },
                     delegated_by: Vec::new(),
+                    origin_known: false,
                 }
             });
         let (spec, _, _) = self.ext_agent_spec(agent).await?;
