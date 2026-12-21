@@ -57,7 +57,10 @@ impl StartupAudit {
         starts: &aai_app::recovery::starts::Starts,
         core: &AppCore,
     ) -> Option<Self> {
-        if core.applied_restore().is_none() && starts.unaudited_restore().is_none() {
+        if core.applied_restore().is_none()
+            && starts.unaudited_restore().is_none()
+            && starts.unaudited_undo().is_none()
+        {
             return None;
         }
         core.verify_audit_trail_after_restore().await;

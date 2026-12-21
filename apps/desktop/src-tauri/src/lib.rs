@@ -278,6 +278,8 @@ pub fn run() {
             recovery::commands::recovery_reset_layout,
             recovery::commands::recovery_restore_plan,
             recovery::commands::recovery_restore_stage,
+            recovery::commands::recovery_unfinished_restore,
+            recovery::commands::recovery_undo_unfinished_restore,
             commands::companies::company_templates,
             commands::companies::company_template,
             commands::companies::companies_list,
